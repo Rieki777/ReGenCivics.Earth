@@ -11,7 +11,9 @@ measured its half from its own code rather than from its documentation. **Update
 `pledgedTotal` defect in section 4 is fixed. **Updated 2026-09-25:** contract version 4
 adds the need window and give-or-lend fields, verified money routes and the `progress`
 reading (section 10). **Updated 2026-09-27:** the fund-channel mechanic in sections 1, 6
-and 7 is held pending counsel (v1.2); no field, procedure or version changes.
+and 7 is held pending counsel (v1.2); no field, procedure or version changes. **Updated
+2026-12-12:** section 11 adds the other direction, a village's own campaign shown on the
+hub from a signed document, and `meta.contract` gains `crowdpoolShare` (ADR-81).
 
 ---
 
@@ -300,3 +302,48 @@ Ruled by Rye on 2026-09-14, relayed by the village-os economics session: "add a
 version number, not that the history matters right now as nobody is running it, but
 going forward this will be helpful as both sides will be evolving rapidly over the next
 months."
+
+## 11. The other direction: a village's own campaign on the hub
+
+**Added 2026-12-12 (ADR-81).** Sections 1 to 10 describe a village READING a hub
+campaign. Since Village OS's crowdpool module became the place a village runs its own
+campaign, a village can also SHARE one, and the hub shows it. **The village is the
+record**: every offer, figure and name lives in the village. The hub fetches one signed
+public document per shared campaign, verifies it against the key it pinned, shows it,
+and its only action is a join button that opens the village's own page. The hub
+records no offer, takes no pledge, holds no name beyond the current document, and moves
+no money for it.
+
+**The contract is Village OS's, and this section only points at it.** The human half is
+`share-contract.md` in the crowdpool program folder
+(`village-os-ops/internal/spec/crowdpool/share-contract.md`); the machine half is
+`shared/crowdpool/share.ts` in Village OS. Where they and this repo disagree, they win and
+this repo is fixed. The hub's side:
+
+| Part | Where |
+|---|---|
+| The reader (a port of the village's `readShareDoc`, plus the hub's own field checks) | `shared/villageShare.ts` |
+| Pinning, verifying against the pinned key, refreshing, the link's states | `server/lib/village-share.ts` |
+| The guarded fetcher (allow-listed origins, https only, private addresses refused at connect time, every redirect re-checked, 10 seconds, 256 KB) | `server/lib/village-share-fetch.ts` |
+| The links, which are also the fetch allow-list | `village_campaign_links`, migration 0303 |
+| Public reads `villageCampaigns.list`, `get`, `names`; admin `adminList`, `link`, `refresh`, `acceptKey`, `unlink` | `server/routes/villageCampaigns.ts` |
+| The page and card | `client/src/pages/VillageCampaign.tsx`, `client/src/components/crowdpool/VillageCampaignCard.tsx` |
+
+**The two directions never feed each other.** The hub never adds a village campaign's
+figures to its own campaign totals, rings, impact strip or map, and a village never adds a
+hub campaign's figures to its own.
+
+**Versions.** `meta.contract` answers `crowdpoolShare`: the version of the village's share
+document this hub reads. A village serves a new version only once the hub says it reads
+it, and reads a missing key as 1. An added field is not a bump; the hub ignores fields it
+does not know. The village's tally v1.2 (four tallies, offered and confirmed public by
+default, shortlisted and delivered private unless the village makes them public, R29
+item 7) is read under version 1: a private tally arrives as null or not at all, and the
+hub shows only the tallies that arrive.
+
+**crowdpoolShare**
+
+| Version | Meaning | Since |
+|---|---|---|
+| 1 | The hub reads share document `v` 1 (share-contract.md section 4): verified against the key pinned from the village's `/.well-known/village.json` at link time, refused whole when it breaks a privacy rule (section 6), and shown with only the tallies it carries. | ADR-81, 2026-12-12 |
+
