@@ -88,7 +88,7 @@ own terms, including what it calls a gift and what it gives back.
 ## Campaigns a village runs itself
 
 A village on Village OS can run its own crowdpool, where people co-found the village by
-taking a lot or a seat and committing a role plus whatever else they bring. That village
+taking a lot or a place and committing a role plus whatever else they bring. That village
 keeps every offer, figure and name itself. When its steward shares a campaign, the
 village publishes a signed summary, and this site shows it in its own section of the
 gallery, marked as the village's own. The join button opens the village's page, where

@@ -2434,9 +2434,9 @@ export const STORIES: Record<string, Story> = {
     render: renderVillagePage,
   },
 
-  /** By seats, with a stale copy, after the visitor tapped to see the named co-founders. */
+  /** By places (mode `seats`), with a stale copy, after the visitor tapped to see the named co-founders. */
   "village-campaign-seats-stale": {
-    title: "A village campaign by seats, an old copy, names shown on tap",
+    title: "A village campaign by places, an old copy, names shown on tap",
     setup: () => {
       mockData["villageCampaigns.get"] = villageView(VILLAGE_SHARE_V1, (d) => { villageLotsBusy(d); villageSeats(d); }, { stale: true, asOf: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString() });
       mockData["villageCampaigns.names"] = [{ displayName: "Ana Ribeiro", seatKind: "household" }, { displayName: "Kai Moreno", seatKind: "person" }, { displayName: "Seed Commons", seatKind: "organisation" }];
@@ -2452,7 +2452,7 @@ export const STORIES: Record<string, Story> = {
       mockData["campaigns.listOpenNeeds"] = { needs: [], examples: [], realCampaignCount: 0 };
       mockData["villageCampaigns.list"] = [
         VILLAGE_CARD(),
-        VILLAGE_CARD({ id: 8, villageName: "River Bend", originHost: "riverbend.example", title: "Twelve seats for the first winter", mode: "seats", status: "accepting", closesOn: null, tiers: [{ tier: "confirmed", offers: 2, places: 2 }], stale: true }),
+        VILLAGE_CARD({ id: 8, villageName: "River Bend", originHost: "riverbend.example", title: "Twelve places for the first winter", mode: "seats", status: "accepting", closesOn: null, tiers: [{ tier: "confirmed", offers: 2, places: 2 }], stale: true }),
       ];
     },
     render: () => (
@@ -2470,7 +2470,7 @@ export const STORIES: Record<string, Story> = {
       const base = { origin: "https://village.example", slug: "founding", title: "Founding the village", villageName: "Test Village", kid: "k1", pendingKid: null, lastProblem: null, linkedAt: at(5000), stale: false };
       mockData["villageCampaigns.adminList"] = [
         { ...base, id: 1, state: "ok", docFetchedAt: at(12), lastAttemptAt: at(12) },
-        { ...base, id: 2, slug: "winter", title: "Twelve seats for the first winter", origin: "https://riverbend.example", villageName: "River Bend", state: "paused-key-changed", lastProblem: "KEY_CHANGED", pendingKid: "k2", docFetchedAt: at(400), lastAttemptAt: at(20), stale: true },
+        { ...base, id: 2, slug: "winter", title: "Twelve places for the first winter", origin: "https://riverbend.example", villageName: "River Bend", state: "paused-key-changed", lastProblem: "KEY_CHANGED", pendingKid: "k2", docFetchedAt: at(400), lastAttemptAt: at(20), stale: true },
         { ...base, id: 3, slug: "orchard", title: "The orchard lots", state: "refused", lastProblem: "TOTAL_BELOW_FLOOR", docFetchedAt: at(180), lastAttemptAt: at(3), stale: true },
         { ...base, id: 4, slug: "old", title: null, villageName: null, state: "withdrawn", docFetchedAt: null, lastAttemptAt: at(30) },
       ];

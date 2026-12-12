@@ -118,6 +118,23 @@ describe("the village campaign page", () => {
     expect(document.body.textContent).not.toMatch(/shortlisted|delivered/i);
   });
 
+  it("a campaign run by seats says places, as Village OS does", () => {
+    namesQuery.mockReturnValue({ data: undefined });
+    const v = view("village-share-v1.json", (d) => {
+      d.campaign.mode = "seats";
+      d.categories = [];
+      d.lots = [];
+      d.terms.valuePerSeatMinor = 20_000_000;
+      d.cashPerOpenPlace = { perSeatMinor: 4_000_000, openPlaces: 7, basis: "confirmed" };
+    });
+    render(<VillageCampaignBody view={v} now={NOW} />);
+    const page = document.body.textContent ?? "";
+    expect(page).toContain("By places");
+    expect(page).toContain("Each place: €200,000");
+    expect(page).toContain("€40,000 per open place, with 7 open");
+    expect(page).not.toMatch(/\bseats?\b/i);
+  });
+
   it("loads the named co-founders only after a tap", () => {
     namesQuery.mockImplementation((_input: unknown, opts: { enabled: boolean }) => ({ data: opts.enabled ? [{ displayName: "Ana", seatKind: "household" }] : undefined }));
     render(<VillageCampaignBody view={view("village-share-v1.json")} now={NOW} />);

@@ -9,9 +9,10 @@
  * the village's, verbatim.
  *
  * Writing rules apply (STEERING.md section 1). Guarded by
- * scripts/check-banned-terms.mjs. "Seats" is the village's own mode word
- * (Rye's R10, "crowdpooling either goes by lots or by seats"), so those lines
- * carry an allow.
+ * scripts/check-banned-terms.mjs. A campaign the document marks `seats` reads
+ * "places" here, as it does in Village OS, where a person holds a role and a
+ * place in the village (Rye, 2026-10-21; relayed by the program coordinator,
+ * 2026-12-12). The mode value in the document stays `seats`.
  */
 import { formatCloseDate } from "./campaignProgress";
 import { formatMinor, type CampaignMode, type CampaignStatus, type LinkState, type SeatKind, type ShareProblem, type TallyTier } from "./villageShare";
@@ -44,7 +45,7 @@ export const VILLAGE_GALLERY = {
 
 export const MODE_WORDS: Record<CampaignMode, string> = {
   lots: "By lots",
-  seats: "By seats", // banned-terms-allow: the village's own mode word (R10)
+  "seats": "By places",
 };
 
 export const STATUS_WORDS: Record<CampaignStatus, string> = {
@@ -88,7 +89,7 @@ export const VILLAGE_PAGE = {
   loading: "Loading the village's campaign",
 
   askHeading: "What a place asks",
-  perSeat: (amount: string) => `Each seat: ${amount}`, // banned-terms-allow: the village's own mode word (R10)
+  perSeat: (amount: string) => `Each place: ${amount}`,
   lotsLine: (lots: number, categories: number) => `${plural(lots, "lot", "lots")} in ${plural(categories, "category", "categories")}`,
   categoryLine: (label: string, minimum: string) => `${label}: from ${minimum}`,
   categoryOpen: (open: number, lots: number) => `${open} of ${plural(lots, "lot", "lots")} open`,
@@ -108,7 +109,7 @@ export const VILLAGE_PAGE = {
 
   targetsLine: (value: string, cash: string, places: number) => `The village needs ${value} in all, ${cash} of it in cash, across ${plural(places, "place", "places")}.`,
   cashHeading: "Cash still needed",
-  cashPerSeat: (amount: string, open: number) => `${amount} per open seat, with ${open} open`, // banned-terms-allow: the village's own mode word (R10)
+  cashPerSeat: (amount: string, open: number) => `${amount} per open place, with ${open} open`,
   cashPerLot: "Each open lot's share of the cash still needed:",
   noOpenPlaces: "Every place is taken.",
 

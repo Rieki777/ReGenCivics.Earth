@@ -475,7 +475,7 @@ The hub-side pipeline (ADR-46, matching amended by ADR-47) that carries on-chain
 
 ---
 
-**Village campaign** (ADR-81). A crowdpool campaign a village runs on its own Village OS, where people co-found the village by taking a lot or a seat and committing a role plus whatever else they bring. The village is the record. When its steward shares it, the hub shows it from the village's signed document in its own gallery section, marked as the village's own, and the join button opens the village's page. The hub records nothing for it. Not a hub campaign (`campaigns`, `/project/:key`), which the hub records itself. Code: `shared/villageShare.ts`, `server/lib/village-share.ts`, `/campaigns/village/:id`.
+**Village campaign** (ADR-81). A crowdpool campaign a village runs on its own Village OS, where people co-found the village by taking a lot or a place and committing a role plus whatever else they bring. A campaign run by seats (its mode value) reads "places" on the hub, as in Village OS. The village is the record. When its steward shares it, the hub shows it from the village's signed document in its own gallery section, marked as the village's own, and the join button opens the village's page. The hub records nothing for it. Not a hub campaign (`campaigns`, `/project/:key`), which the hub records itself. Code: `shared/villageShare.ts`, `server/lib/village-share.ts`, `/campaigns/village/:id`.
 
 **The four tallies** (Village OS R29 item 7). Offered, shortlisted, confirmed and delivered: how many offers have reached each step. They nest, so they are never added together, and cash is part of value, so the two are never added either. Offered and confirmed are public by default; shortlisted and delivered stay in the village's admin unless it publishes them.
 
