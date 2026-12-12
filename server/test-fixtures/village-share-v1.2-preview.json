@@ -1,0 +1,242 @@
+{
+  "note": "Signed by Village OS's own buildShareDoc and signDocument with a throwaway test key",
+  "villageJson": {
+    "protocol": "village-export/1",
+    "kind": "village",
+    "instanceId": "inst-1",
+    "name": "Test Village",
+    "publicKey": {
+      "alg": "ed25519",
+      "kid": "k-test",
+      "publicKeyBase64url": "R2MXFiMhTrYq7VFcIiW9AfAM3KL8jVz1phoBmQVNe60",
+      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAR2MXFiMhTrYq7VFcIiW9AfAM3KL8jVz1phoBmQVNe60=\n-----END PUBLIC KEY-----\n"
+    },
+    "supports": [
+      "crowdpool-share/1"
+    ],
+    "proof": {
+      "alg": "ed25519",
+      "kid": "k-test",
+      "signedAt": "2027-01-01T00:00:00.000Z",
+      "signature": "aHxRjYZoqyGnUkn9LEGNGpSjlGCxr0d7_f7NpOcIZ1OtYdXHTekk2ads0xhaREVQuF3vvE1mdNHq6lcWEx98CQ"
+    }
+  },
+  "signed": {
+    "type": "crowdpool-campaign",
+    "v": 1,
+    "contract": 1,
+    "shared": true,
+    "instanceId": "inst-1",
+    "village": {
+      "name": "Test Village",
+      "origin": "https://village.example"
+    },
+    "campaign": {
+      "id": "camp-1",
+      "slug": "founding",
+      "title": "Founding",
+      "summary": "Join us",
+      "status": "open",
+      "currency": "EUR",
+      "mode": "lots",
+      "closesOn": null
+    },
+    "terms": {
+      "valuePerSeatMinor": null,
+      "minCashPerPlaceMinor": 0,
+      "maxYears": 5,
+      "roleRequired": true
+    },
+    "targets": {
+      "valueMinor": 85000000,
+      "cashMinor": 30000000,
+      "places": 8
+    },
+    "tally": {
+      "offered": {
+        "offers": 1,
+        "places": 1,
+        "placesByCategory": {
+          "cat-c": 1
+        },
+        "valueMinor": null,
+        "cashMinor": null
+      },
+      "shortlisted": null,
+      "confirmed": {
+        "offers": 1,
+        "places": 1,
+        "placesByCategory": {
+          "cat-c": 1
+        },
+        "valueMinor": null,
+        "cashMinor": null
+      },
+      "delivered": null,
+      "waitingOnPerson": null,
+      "floor": 3
+    },
+    "cashPerOpenPlace": {
+      "perSeatMinor": null,
+      "openPlaces": 7,
+      "basis": null
+    },
+    "categories": [
+      {
+        "id": "cat-a",
+        "label": "Category A",
+        "minimumMinor": 5000000,
+        "lots": 3,
+        "offered": 0,
+        "shortlisted": null,
+        "confirmed": 0
+      },
+      {
+        "id": "cat-b",
+        "label": "Category B",
+        "minimumMinor": 12000000,
+        "lots": 2,
+        "offered": 0,
+        "shortlisted": null,
+        "confirmed": 0
+      },
+      {
+        "id": "cat-c",
+        "label": "Category C",
+        "minimumMinor": 25000000,
+        "lots": 1,
+        "offered": 1,
+        "shortlisted": null,
+        "confirmed": 1
+      },
+      {
+        "id": "cat-d",
+        "label": "Category D",
+        "minimumMinor": 10000000,
+        "lots": 2,
+        "offered": 0,
+        "shortlisted": null,
+        "confirmed": 0
+      }
+    ],
+    "lots": [
+      {
+        "id": "a1",
+        "label": "A1",
+        "categoryId": "cat-a",
+        "minimumMinor": 5000000,
+        "taken": null,
+        "cashShareMinor": 2500000
+      },
+      {
+        "id": "a2",
+        "label": "A2",
+        "categoryId": "cat-a",
+        "minimumMinor": 5000000,
+        "taken": null,
+        "cashShareMinor": 2500000
+      },
+      {
+        "id": "a3",
+        "label": "A3",
+        "categoryId": "cat-a",
+        "minimumMinor": 6000000,
+        "taken": null,
+        "cashShareMinor": 3000000
+      },
+      {
+        "id": "b1",
+        "label": "B1",
+        "categoryId": "cat-b",
+        "minimumMinor": 12000000,
+        "taken": null,
+        "cashShareMinor": 6000000
+      },
+      {
+        "id": "b2",
+        "label": "B2",
+        "categoryId": "cat-b",
+        "minimumMinor": 12000000,
+        "taken": null,
+        "cashShareMinor": 6000000
+      },
+      {
+        "id": "c1",
+        "label": "C1",
+        "categoryId": "cat-c",
+        "minimumMinor": 25000000,
+        "taken": "confirmed",
+        "cashShareMinor": null
+      },
+      {
+        "id": "d1",
+        "label": "D1",
+        "categoryId": "cat-d",
+        "minimumMinor": 10000000,
+        "taken": null,
+        "cashShareMinor": 5000000
+      },
+      {
+        "id": "d2",
+        "label": "D2",
+        "categoryId": "cat-d",
+        "minimumMinor": 10000000,
+        "taken": null,
+        "cashShareMinor": 5000000
+      }
+    ],
+    "needs": [
+      {
+        "id": "n-role",
+        "kind": "role",
+        "hubResource": "role",
+        "label": "Gardener",
+        "wanted": 2,
+        "offered": 0,
+        "shortlisted": null,
+        "confirmed": 0,
+        "delivered": null
+      }
+    ],
+    "cofounders": {
+      "confirmed": 1,
+      "named": [
+        {
+          "displayName": "Ana",
+          "seatKind": "household"
+        }
+      ]
+    },
+    "disclaimer": {
+      "text": "Crowdpooling is for people joining as co-founders to help make the village happen. Anyone looking to invest goes through the investor route.",
+      "investorUrl": "https://village.example/invest"
+    },
+    "joinUrl": "https://village.example/crowdpool/founding?from=hub",
+    "generatedAt": "2027-01-01T00:00:00.000Z",
+    "refreshSeconds": 900,
+    "proof": {
+      "alg": "ed25519",
+      "kid": "k-test",
+      "signedAt": "2027-01-01T00:00:01.000Z",
+      "signature": "x6l1cweMl5t0plYGQzOdlZ4bRJNu4YkNVLHuXi6yMvX9KALWKuqUrSaCHl4oD1mnGY1d31ts9uuw7vZCelp1Cg"
+    }
+  },
+  "withdrawn": {
+    "type": "crowdpool-campaign",
+    "v": 1,
+    "contract": 1,
+    "shared": false,
+    "instanceId": "inst-1",
+    "campaign": {
+      "id": "camp-1",
+      "slug": "founding"
+    },
+    "generatedAt": "2027-01-02T00:00:00.000Z",
+    "proof": {
+      "alg": "ed25519",
+      "kid": "k-test",
+      "signedAt": "2027-01-02T00:00:01.000Z",
+      "signature": "F9XCtrhVhhaCKpnb_6Y8UkAIXiB3gMd8mfO8qhbSK6GUV4rEXEPoOHR7VNSP5CXW8_wmu7GH6P0IdPTTpPdYCQ"
+    }
+  }
+}

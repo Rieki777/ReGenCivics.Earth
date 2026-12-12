@@ -1,0 +1,572 @@
+/**
+ * A village's shared crowdpool campaign, as the hub reads it (ADR-81).
+ *
+ * THE VILLAGE IS THE RECORD. A village on Village OS runs its own crowdpool and,
+ * when its steward turns "Share on ReGen Civics" on, publishes one signed public
+ * document per shared campaign. The hub fetches it, checks the signature against
+ * the key it pinned when an admin linked the campaign, reads it here, and shows
+ * it. The hub records no offer, takes no pledge and moves no money for it. Its
+ * only action is the join button, which opens the village's own page.
+ *
+ * The contract is share-contract.md in the Village OS crowdpool program
+ * (village-os-ops/internal/spec/crowdpool/), and its machine half is
+ * shared/crowdpool/share.ts in Village OS. `readShareDoc` below ports that file's
+ * reader, refusal codes and all, and adds the hub's own checks:
+ *
+ *  - Every field the hub shows is type-checked and length-capped. The village's
+ *    reader trusts its own builder; the hub trusts nothing it fetched, so a
+ *    title that is an object, a 5 MB label or a negative count is refused
+ *    (BAD_FIELD) instead of reaching React.
+ *  - The document must be the linked campaign: the pinned instanceId, the
+ *    linked origin and the linked slug (NOT_THIS_CAMPAIGN).
+ *  - A named co-founder whose name is shaped like an email address or a long
+ *    number is refused as carrying more than a name, as the village's own
+ *    `publishableName` would have dropped it.
+ *  - What comes back is a fresh object holding only the fields named here.
+ *    Unknown fields are ignored (an added field is not a version bump), and
+ *    ignoring means they are never stored or shown.
+ *
+ * TALLIES (R29 item 7, contract v1.2). There are four: offered, shortlisted,
+ * confirmed and delivered. A village publishes offered and confirmed by default
+ * and keeps shortlisted and delivered in its admin unless it makes them public.
+ * A tally the village keeps private arrives as null or not at all, and the hub
+ * shows only the tallies that arrive. The v1 document (no `offered`, three tiers
+ * present) reads the same way. The tiers nest, so they are never added together,
+ * and cash sits inside value, so the two are never added either.
+ *
+ * Pure: no clock, no network, no crypto. Safe in the browser bundle. The
+ * signature check lives in server/lib/village-share.ts.
+ */
+
+/** The document's type field. Anything else is refused. */
+export const SHARE_DOC_TYPE = "crowdpool-campaign" as const;
+
+/** The document versions this hub reads. Served as `crowdpoolShare` by meta.contract. */
+export const SHARE_DOC_VERSION = 1 as const;
+
+/** The least time between two fetches of one campaign, whatever the village asks. */
+export const SHARE_REFRESH_SECONDS = 900;
+/** The most the hub waits between fetches, whatever the village asks. */
+export const SHARE_REFRESH_MAX_SECONDS = 24 * 60 * 60;
+
+/** Fetch limits (share-contract section 7). */
+export const SHARE_FETCH_TIMEOUT_MS = 10_000;
+export const SHARE_FETCH_MAX_BYTES = 256 * 1024;
+export const SHARE_FETCH_MAX_REDIRECTS = 3;
+
+/** A 404 seen this many times, spread over at least this long, hides the campaign. */
+export const SHARE_NOT_FOUND_HIDE_COUNT = 3;
+export const SHARE_NOT_FOUND_HIDE_MS = 24 * 60 * 60 * 1000;
+
+/** Length caps on what the hub shows. The village's own caps are NAME_MAX and DISCLAIMER_MAX. */
+export const NAME_MAX = 60;
+export const DISCLAIMER_MAX = 600;
+export const VILLAGE_NAME_MAX = 120;
+export const TITLE_MAX = 200;
+export const SUMMARY_MAX = 2000;
+export const LABEL_MAX = 120;
+export const ID_MAX = 120;
+export const URL_MAX = 512;
+/** List caps: far above any real campaign, and well under the 256 KB body cap. */
+export const LIST_MAX = { categories: 100, lots: 1000, needs: 200, named: 1000 } as const;
+
+export const CAMPAIGN_MODES = ["lots", "seats"] as const;
+export type CampaignMode = (typeof CAMPAIGN_MODES)[number];
+
+export const CAMPAIGN_STATUSES = ["open", "accepting", "closed"] as const;
+export type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number];
+
+export const SEAT_KINDS = ["person", "household", "organisation"] as const;
+export type SeatKind = (typeof SEAT_KINDS)[number];
+
+/** The village's part kinds. `cash` never appears as a need in a share document. */
+export const PART_KINDS = ["role", "cash", "equipment", "land", "materials", "connections", "knowledge", "other"] as const;
+export type PartKind = (typeof PART_KINDS)[number];
+
+/** The hub's own resource words a need may carry (share-contract 4.1). Anything else reads as none. */
+export const HUB_RESOURCE_WORDS = ["role", "shift", "equipment", "land", "materials", "network", "knowledge"] as const;
+export type HubResourceWord = (typeof HUB_RESOURCE_WORDS)[number];
+
+/** The four tallies, in the order a person reads them. */
+export const TALLY_TIERS = ["offered", "shortlisted", "confirmed", "delivered"] as const;
+export type TallyTier = (typeof TALLY_TIERS)[number];
+
+export interface ShareTier {
+  offers: number;
+  /** Places held at this tier. Delivered carries none. */
+  places: number | null;
+  placesByCategory: Record<string, number>;
+  /** Null below the floor. */
+  valueMinor: number | null;
+  /** Part of valueMinor, never added to it. Null below the floor. */
+  cashMinor: number | null;
+}
+
+export interface ShareTally {
+  /** A tally the village keeps private is null. */
+  offered: ShareTier | null;
+  shortlisted: ShareTier | null;
+  confirmed: ShareTier | null;
+  delivered: ShareTier | null;
+  /** Accepted places waiting for the person to confirm, or null when the village keeps it private. */
+  waitingOnPerson: number | null;
+  floor: number;
+}
+
+/** Counts per tier on a need or a category: null where the village keeps that tally private. */
+export type TierCounts = Record<TallyTier, number | null>;
+
+export interface ShareNeed extends TierCounts {
+  id: string;
+  kind: Exclude<PartKind, "cash">;
+  hubResource: HubResourceWord | null;
+  label: string;
+  wanted: number;
+}
+
+export interface ShareCategory extends TierCounts {
+  id: string;
+  label: string;
+  minimumMinor: number;
+  lots: number;
+}
+
+export interface ShareLot {
+  id: string;
+  label: string;
+  categoryId: string;
+  minimumMinor: number;
+  /** The furthest tier an offer holding this lot reached, or null while it is open. */
+  taken: TallyTier | null;
+  /** While open: its share of the cash still needed. Null once taken. */
+  cashShareMinor: number | null;
+}
+
+export interface ShareNamed {
+  displayName: string;
+  seatKind: SeatKind;
+}
+
+export interface ShareDocShared {
+  type: typeof SHARE_DOC_TYPE;
+  v: typeof SHARE_DOC_VERSION;
+  shared: true;
+  instanceId: string;
+  village: { name: string; origin: string };
+  campaign: { id: string; slug: string; title: string; summary: string; currency: string; status: CampaignStatus; mode: CampaignMode; closesOn: string | null };
+  terms: { valuePerSeatMinor: number | null; minCashPerPlaceMinor: number; maxYears: number; roleRequired: true };
+  targets: { valueMinor: number; cashMinor: number; places: number };
+  tally: ShareTally;
+  /** `basis` is informative: the tier the village counted against, or null when it does not say. */
+  cashPerOpenPlace: { perSeatMinor: number | null; openPlaces: number; basis: TallyTier | null };
+  categories: ShareCategory[];
+  lots: ShareLot[];
+  needs: ShareNeed[];
+  cofounders: { confirmed: number | null; named: ShareNamed[] };
+  disclaimer: { text: string; investorUrl: string | null };
+  joinUrl: string;
+  generatedAt: string;
+  refreshSeconds: number;
+}
+
+export interface ShareDocWithdrawn {
+  type: typeof SHARE_DOC_TYPE;
+  v: typeof SHARE_DOC_VERSION;
+  shared: false;
+  instanceId: string;
+  campaign: { id: string; slug: string };
+  generatedAt: string;
+}
+
+export type ShareDoc = ShareDocShared | ShareDocWithdrawn;
+
+/**
+ * Why a document was refused. The first nine are the village reader's own codes
+ * (shared/crowdpool/share.ts); the rest are the hub's. Each has words for the
+ * admin in SHARE_PROBLEM_WORDS, and a new code fails the compiler until it has
+ * them.
+ */
+export type ShareProblem =
+  | "NOT_AN_OBJECT"
+  | "WRONG_TYPE"
+  | "UNKNOWN_VERSION"
+  | "MISSING_FIELD"
+  | "JOIN_OFF_ORIGIN"
+  | "NAMED_ENTRY_CARRIES_MORE"
+  | "CASH_NEED_PRESENT"
+  | "TOTAL_BELOW_FLOOR"
+  | "NO_DISCLAIMER"
+  | "BAD_FIELD"
+  | "NOT_THIS_CAMPAIGN";
+
+/** What the link pinned: the document must be this village's copy of this campaign. */
+export interface ShareExpect {
+  origin: string;
+  instanceId: string;
+  slug: string;
+}
+
+export type ShareReadResult = { ok: true; doc: ShareDoc } | { ok: false; problem: ShareProblem };
+
+// ── Canonical bytes ─────────────────────────────────────────────────────────
+
+/**
+ * Deterministic JSON, byte for byte the village's `canonicalJson`
+ * (Village OS shared/canonicalJson.ts): every object's keys sorted at every
+ * depth, arrays in order, no spaces. A signature is over these bytes, so any
+ * difference here makes every real document fail to verify.
+ */
+export function canonicalJson(value: unknown): string {
+  const walk = (v: any): any => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === "object" && !(v instanceof Date)) {
+      const out: Record<string, any> = {};
+      for (const k of Object.keys(v).sort()) out[k] = walk(v[k]);
+      return out;
+    }
+    return v;
+  };
+  return JSON.stringify(walk(value));
+}
+
+/** The exact bytes a signature covers: the document without `proof`, with `signedAt` from the proof. */
+export function signingBody(signed: Record<string, unknown> & { proof?: { signedAt?: unknown } }): string {
+  const { proof, ...doc } = signed;
+  return canonicalJson({ ...doc, signedAt: proof?.signedAt });
+}
+
+// ── Small checks ────────────────────────────────────────────────────────────
+
+const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v);
+const isCount = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+const isCountOrNull = (v: unknown): v is number | null => v === null || isCount(v);
+const isText = (v: unknown, max: number, min = 0): v is string => typeof v === "string" && v.length <= max && v.trim().length >= min;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const CURRENCY_RE = /^[A-Z]{3}$/;
+/** What the village's `publishableName` refuses: an address or a long number beside a name. */
+const ADDRESS_SHAPED = /@|\d{6,}/;
+
+/** A plain https origin with no path, no credentials and the default port, or null. */
+export function httpsOriginOf(raw: unknown): string | null {
+  if (typeof raw !== "string" || raw.length > URL_MAX) return null;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:" || u.username || u.password || u.port) return null;
+    return u.origin;
+  } catch {
+    return null;
+  }
+}
+
+/** An https link with no credentials, as a string, or null. */
+function httpsLink(raw: unknown): string | null {
+  if (typeof raw !== "string" || raw.length > URL_MAX) return null;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:" || u.username || u.password) return null;
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
+/** The floor exactly as the village reads it (`floorOf`): at least 1, 3 when unreadable. */
+export function floorOf(raw: unknown): number {
+  const n = Number(raw);
+  return Math.max(1, Math.floor(Number.isFinite(n) ? n : 3));
+}
+
+class Refused extends Error {
+  constructor(readonly problem: ShareProblem) {
+    super(problem);
+  }
+}
+function refuse(problem: ShareProblem): never {
+  throw new Refused(problem);
+}
+
+/** Counts per tier, tolerating the v1 shape (three tiers) and the v1.2 shape (four, private ones null). */
+function tierCounts(o: Record<string, any>): TierCounts {
+  const out = {} as TierCounts;
+  for (const t of TALLY_TIERS) {
+    const v = o[t];
+    if (v === undefined || v === null) out[t] = null;
+    else if (isCount(v)) out[t] = v;
+    else refuse("BAD_FIELD");
+  }
+  return out;
+}
+
+function readTier(raw: unknown, floor: number, withPlaces: boolean): ShareTier | null {
+  if (raw === undefined || raw === null) return null;
+  if (!isObj(raw) || typeof raw.offers !== "number") return refuse("MISSING_FIELD");
+  if (raw.offers < floor && (raw.valueMinor != null || raw.cashMinor != null)) refuse("TOTAL_BELOW_FLOOR");
+  if (!isCount(raw.offers) || !isCountOrNull(raw.valueMinor ?? null) || !isCountOrNull(raw.cashMinor ?? null)) refuse("BAD_FIELD");
+  let places: number | null = null;
+  if (withPlaces) {
+    if (!isCount(raw.places)) refuse("BAD_FIELD");
+    places = raw.places;
+  }
+  const placesByCategory: Record<string, number> = {};
+  if (raw.placesByCategory !== undefined && raw.placesByCategory !== null) {
+    if (!isObj(raw.placesByCategory)) refuse("BAD_FIELD");
+    const entries = Object.entries(raw.placesByCategory);
+    if (entries.length > LIST_MAX.categories) refuse("BAD_FIELD");
+    for (const [k, v] of entries) {
+      if (k.length > ID_MAX || !isCount(v)) refuse("BAD_FIELD");
+      placesByCategory[k] = v as number;
+    }
+  }
+  return { offers: raw.offers, places, placesByCategory, valueMinor: raw.valueMinor ?? null, cashMinor: raw.cashMinor ?? null };
+}
+
+function readList<T>(raw: unknown, max: number, read: (item: any) => T): T[] {
+  if (!Array.isArray(raw)) return refuse("MISSING_FIELD");
+  if (raw.length > max) refuse("BAD_FIELD");
+  return raw.map(read);
+}
+
+// ── The reader ──────────────────────────────────────────────────────────────
+
+/**
+ * Read a document a village served, after its signature has been checked
+ * against the pinned key. Refuses what it does not know, anything that breaks
+ * the privacy rules or drops the disclaimer (share-contract section 6), and
+ * anything that is not the linked campaign. Returns a fresh copy holding only
+ * the known fields.
+ *
+ * The checks run in the village reader's order, so the same broken document
+ * gets the same code from both. Pass `expect` everywhere but the parity test.
+ */
+export function readShareDoc(raw: unknown, expect?: ShareExpect): ShareReadResult {
+  try {
+    return { ok: true, doc: read(raw, expect) };
+  } catch (e) {
+    if (e instanceof Refused) return { ok: false, problem: e.problem };
+    // Anything unforeseen in a hostile document is a refusal, never a crash.
+    return { ok: false, problem: "BAD_FIELD" };
+  }
+}
+
+function read(raw: unknown, expect?: ShareExpect): ShareDoc {
+  if (!isObj(raw)) return refuse("NOT_AN_OBJECT");
+  const d = raw;
+  if (d.type !== SHARE_DOC_TYPE) refuse("WRONG_TYPE");
+  if (d.v !== SHARE_DOC_VERSION) refuse("UNKNOWN_VERSION");
+  if (typeof d.instanceId !== "string" || !isObj(d.campaign) || typeof d.campaign.slug !== "string" || typeof d.generatedAt !== "string") refuse("MISSING_FIELD");
+  if (!isText(d.instanceId, ID_MAX, 1) || !isText(d.campaign.slug, ID_MAX, 1) || !Number.isFinite(Date.parse(d.generatedAt))) refuse("BAD_FIELD");
+  if (expect && (d.instanceId !== expect.instanceId || d.campaign.slug !== expect.slug)) refuse("NOT_THIS_CAMPAIGN");
+
+  // A withdrawal is honoured on the least it needs: the village, the slug and a
+  // good signature. Refusing one over a stray field would keep the campaign up.
+  if (d.shared === false) {
+    const id = typeof d.campaign.id === "string" ? d.campaign.id.slice(0, ID_MAX) : "";
+    return { type: SHARE_DOC_TYPE, v: SHARE_DOC_VERSION, shared: false, instanceId: d.instanceId, campaign: { id, slug: d.campaign.slug }, generatedAt: d.generatedAt };
+  }
+
+  if (
+    d.shared !== true || !isObj(d.village) || typeof d.village.origin !== "string" || !isObj(d.tally) || !Array.isArray(d.needs) || !Array.isArray(d.lots) ||
+    !Array.isArray(d.categories) || !isObj(d.cofounders) || !Array.isArray(d.cofounders.named) || typeof d.joinUrl !== "string" ||
+    !(CAMPAIGN_MODES as readonly string[]).includes(d.campaign.mode)
+  ) {
+    refuse("MISSING_FIELD");
+  }
+  if (!isObj(d.disclaimer) || typeof d.disclaimer.text !== "string" || d.disclaimer.text.trim() === "") refuse("NO_DISCLAIMER");
+
+  const origin = httpsOriginOf(d.village.origin);
+  let join: URL | null = null;
+  try {
+    join = new URL(d.joinUrl);
+  } catch {
+    refuse("JOIN_OFF_ORIGIN");
+  }
+  if (!origin || !join || join.origin !== origin || join.protocol !== "https:" || join.username || join.password || d.joinUrl.length > URL_MAX) refuse("JOIN_OFF_ORIGIN");
+  if (expect && origin !== expect.origin) refuse("NOT_THIS_CAMPAIGN");
+
+  const named = readList(d.cofounders.named, LIST_MAX.named, (n): ShareNamed => {
+    if (!isObj(n) || Object.keys(n).some((k) => k !== "displayName" && k !== "seatKind") || !(SEAT_KINDS as readonly string[]).includes(n.seatKind)) {
+      return refuse("NAMED_ENTRY_CARRIES_MORE");
+    }
+    if (typeof n.displayName !== "string" || ADDRESS_SHAPED.test(n.displayName)) return refuse("NAMED_ENTRY_CARRIES_MORE");
+    if (!isText(n.displayName, NAME_MAX, 1)) return refuse("BAD_FIELD");
+    return { displayName: n.displayName.replace(/\s+/g, " ").trim(), seatKind: n.seatKind };
+  });
+
+  const needs = readList(d.needs, LIST_MAX.needs, (n): ShareNeed => {
+    if (!isObj(n) || !(PART_KINDS as readonly string[]).includes(n.kind)) return refuse("MISSING_FIELD");
+    if (n.kind === "cash") return refuse("CASH_NEED_PRESENT");
+    if (!isText(n.id, ID_MAX) || !isText(n.label, LABEL_MAX, 1) || !isCount(n.wanted)) return refuse("BAD_FIELD");
+    const hubResource = (HUB_RESOURCE_WORDS as readonly string[]).includes(n.hubResource) ? (n.hubResource as HubResourceWord) : null;
+    return { id: n.id, kind: n.kind, hubResource, label: n.label, wanted: n.wanted, ...tierCounts(n) };
+  });
+
+  const floor = floorOf(d.tally.floor);
+  const tally: ShareTally = {
+    offered: readTier(d.tally.offered, floor, true),
+    shortlisted: readTier(d.tally.shortlisted, floor, true),
+    confirmed: readTier(d.tally.confirmed, floor, true),
+    delivered: readTier(d.tally.delivered, floor, false),
+    waitingOnPerson: d.tally.waitingOnPerson === undefined || d.tally.waitingOnPerson === null ? null : isCount(d.tally.waitingOnPerson) ? d.tally.waitingOnPerson : refuse("BAD_FIELD"),
+    floor,
+  };
+
+  // From here on, every field the page shows.
+  const v = d.village;
+  const c = d.campaign;
+  if (!isText(v.name, VILLAGE_NAME_MAX, 1)) refuse("BAD_FIELD");
+  if (!isText(c.id, ID_MAX) || !isText(c.title, TITLE_MAX, 1) || !isText(c.summary, SUMMARY_MAX) || typeof c.currency !== "string" || !CURRENCY_RE.test(c.currency)) refuse("BAD_FIELD");
+  if (!(CAMPAIGN_STATUSES as readonly string[]).includes(c.status)) refuse("BAD_FIELD");
+  if (!(c.closesOn === null || (typeof c.closesOn === "string" && DATE_RE.test(c.closesOn)))) refuse("BAD_FIELD");
+
+  const t = d.terms;
+  if (!isObj(t) || !isCountOrNull(t.valuePerSeatMinor) || !isCount(t.minCashPerPlaceMinor) || !isCount(t.maxYears) || t.maxYears < 1 || t.maxYears > 99 || t.roleRequired !== true) refuse("BAD_FIELD");
+  const g = d.targets;
+  if (!isObj(g) || !isCount(g.valueMinor) || !isCount(g.cashMinor) || !isCount(g.places)) refuse("BAD_FIELD");
+  const cp = d.cashPerOpenPlace;
+  if (!isObj(cp) || !isCountOrNull(cp.perSeatMinor) || !isCount(cp.openPlaces)) refuse("BAD_FIELD");
+  const basis: TallyTier | null = (TALLY_TIERS as readonly string[]).includes(cp.basis) ? cp.basis : null;
+
+  const categories = readList(d.categories, LIST_MAX.categories, (x): ShareCategory => {
+    if (!isObj(x) || !isText(x.id, ID_MAX) || !isText(x.label, LABEL_MAX, 1) || !isCount(x.minimumMinor) || !isCount(x.lots)) return refuse("BAD_FIELD");
+    return { id: x.id, label: x.label, minimumMinor: x.minimumMinor, lots: x.lots, ...tierCounts(x) };
+  });
+  const lots = readList(d.lots, LIST_MAX.lots, (x): ShareLot => {
+    if (!isObj(x) || !isText(x.id, ID_MAX) || !isText(x.label, LABEL_MAX, 1) || !isText(x.categoryId, ID_MAX) || !isCount(x.minimumMinor) || !isCountOrNull(x.cashShareMinor)) return refuse("BAD_FIELD");
+    if (!(x.taken === null || (TALLY_TIERS as readonly string[]).includes(x.taken))) return refuse("BAD_FIELD");
+    return { id: x.id, label: x.label, categoryId: x.categoryId, minimumMinor: x.minimumMinor, taken: x.taken, cashShareMinor: x.cashShareMinor };
+  });
+
+  const disclaimerText: string = d.disclaimer.text.trim();
+  if (disclaimerText.length > DISCLAIMER_MAX) refuse("BAD_FIELD");
+  let investorUrl: string | null = null;
+  if (d.disclaimer.investorUrl !== null && d.disclaimer.investorUrl !== undefined) {
+    investorUrl = httpsLink(d.disclaimer.investorUrl);
+    if (!investorUrl) refuse("BAD_FIELD");
+  }
+  if (!isCountOrNull(d.cofounders.confirmed ?? null)) refuse("BAD_FIELD");
+  const refresh = d.refreshSeconds === undefined ? SHARE_REFRESH_SECONDS : isCount(d.refreshSeconds) ? d.refreshSeconds : refuse("BAD_FIELD");
+
+  return {
+    type: SHARE_DOC_TYPE,
+    v: SHARE_DOC_VERSION,
+    shared: true,
+    instanceId: d.instanceId,
+    village: { name: v.name, origin: origin as string },
+    campaign: { id: c.id, slug: c.slug, title: c.title, summary: c.summary, currency: c.currency, status: c.status, mode: c.mode, closesOn: c.closesOn },
+    terms: { valuePerSeatMinor: t.valuePerSeatMinor, minCashPerPlaceMinor: t.minCashPerPlaceMinor, maxYears: t.maxYears, roleRequired: true },
+    targets: { valueMinor: g.valueMinor, cashMinor: g.cashMinor, places: g.places },
+    tally,
+    cashPerOpenPlace: { perSeatMinor: cp.perSeatMinor, openPlaces: cp.openPlaces, basis },
+    categories,
+    lots,
+    needs,
+    cofounders: { confirmed: d.cofounders.confirmed ?? null, named },
+    disclaimer: { text: disclaimerText, investorUrl },
+    joinUrl: (join as URL).href,
+    generatedAt: d.generatedAt,
+    refreshSeconds: refresh,
+  };
+}
+
+// ── Reading for display ─────────────────────────────────────────────────────
+
+/** The tallies the village made public, in reading order. Never summed. */
+export function publicTiers(tally: ShareTally): Array<{ tier: TallyTier; data: ShareTier }> {
+  const out: Array<{ tier: TallyTier; data: ShareTier }> = [];
+  for (const tier of TALLY_TIERS) {
+    const data = tally[tier];
+    if (data) out.push({ tier, data });
+  }
+  return out;
+}
+
+/** Whether a tier is public in this document, so its counts may show on needs, categories and lots. */
+export function isPublicTier(tally: ShareTally, tier: TallyTier): boolean {
+  return tally[tier] !== null;
+}
+
+/** How long to wait between fetches: the village's hint, held between the hub's floor and ceiling. */
+export function refreshIntervalMs(hintSeconds: number | null | undefined): number {
+  const s = typeof hintSeconds === "number" && Number.isFinite(hintSeconds) ? hintSeconds : SHARE_REFRESH_SECONDS;
+  return Math.min(SHARE_REFRESH_MAX_SECONDS, Math.max(SHARE_REFRESH_SECONDS, Math.floor(s))) * 1000;
+}
+
+/** How many decimal places a currency's minor unit has (2 for EUR and USD, 0 for JPY). */
+export function minorDigits(currency: string): number {
+  try {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  } catch {
+    return 2;
+  }
+}
+
+/**
+ * An amount in minor units, shown exactly in its own currency: never converted,
+ * never rounded. Whole amounts drop the cents ("€850,000"); anything else
+ * shows every minor digit ("€1,234.50").
+ */
+export function formatMinor(minor: number, currency: string): string {
+  const digits = minorDigits(currency);
+  const scale = 10 ** digits;
+  const whole = minor % scale === 0;
+  const shown = whole ? 0 : digits;
+  try {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency, minimumFractionDigits: shown, maximumFractionDigits: shown }).format(minor / scale);
+  } catch {
+    return `${currency} ${(minor / scale).toFixed(shown)}`;
+  }
+}
+
+// ── Linking ─────────────────────────────────────────────────────────────────
+
+const SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9._~-]{0,119}$/;
+
+export type CampaignAddress = { ok: true; origin: string; slug: string } | { ok: false; reason: "not-https" | "not-a-campaign-address" | "address-host" };
+
+/**
+ * The address a hub admin pastes, for example https://village.example/crowdpool/founding.
+ * The hub keeps only the origin and the slug. https on the default port only,
+ * no credentials, and a named host: an IP literal, `localhost` or a bare word
+ * is refused here, before any fetch.
+ */
+export function parseCampaignAddress(raw: string): CampaignAddress {
+  let u: URL;
+  try {
+    u = new URL(String(raw).trim());
+  } catch {
+    return { ok: false, reason: "not-a-campaign-address" };
+  }
+  if (u.protocol !== "https:" || u.port) return { ok: false, reason: "not-https" };
+  if (u.username || u.password) return { ok: false, reason: "not-a-campaign-address" };
+  const host = u.hostname.toLowerCase();
+  if (!host.includes(".") || host.startsWith("[") || /^[\d.]+$/.test(host) || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
+    return { ok: false, reason: "address-host" };
+  }
+  const m = u.pathname.match(/^\/crowdpool\/([^/]+)\/?$/);
+  if (!m) return { ok: false, reason: "not-a-campaign-address" };
+  let slug: string;
+  try {
+    slug = decodeURIComponent(m[1]);
+  } catch {
+    return { ok: false, reason: "not-a-campaign-address" };
+  }
+  if (!SLUG_RE.test(slug)) return { ok: false, reason: "not-a-campaign-address" };
+  return { ok: true, origin: u.origin, slug };
+}
+
+/** Where a village serves a campaign's document (share-contract section 3). */
+export function shareDocUrl(origin: string, slug: string): string {
+  return `${origin}/api/public/crowdpool/${encodeURIComponent(slug)}/share.json`;
+}
+
+/** Where a village serves its identity and key (share-contract section 2). */
+export function villageJsonUrl(origin: string): string {
+  return `${origin}/.well-known/village.json`;
+}
+
+/** The link's states (share-contract section 10.1, plus the hub's own `refused` and `not-found`). */
+export const LINK_STATES = ["ok", "paused-key-changed", "unreachable", "refused", "withdrawn", "not-found"] as const;
+export type LinkState = (typeof LINK_STATES)[number];
+
+/** States in which the last verified document still shows, with its age. */
+export const SHOWING_STATES: readonly LinkState[] = ["ok", "paused-key-changed", "unreachable", "refused"];

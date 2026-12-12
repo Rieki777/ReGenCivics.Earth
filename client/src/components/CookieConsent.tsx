@@ -9,7 +9,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { Cookie, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
+import { holdsFirstScreen } from "@/lib/firstScreen";
 
 const CONSENT_KEY = "rc_cookie_consent";
 const CONSENT_EXPIRY_MS = 365 * 24 * 60 * 60 * 1000; // 1 year
@@ -61,15 +62,29 @@ export default function CookieConsent() {
     requestAnimationFrame(() => setAnimating(true));
   }, []);
 
+  const [location] = useLocation();
+
   useEffect(() => {
     // Check if user has already made a choice
     const consent = getStoredConsent();
-    if (consent === null) {
-      // Small delay so it doesn't flash on page load
-      const timer = setTimeout(showBanner, 1500);
-      return () => clearTimeout(timer);
+    if (consent !== null) return;
+    // A page whose first screen must reach the visitor uncovered (a village's
+    // shared campaign, HUB-4): the banner waits for their first scroll, so it
+    // never sits over the numbers on arrival. Analytics wait for a choice
+    // either way (AnalyticsLoader), so nothing loads early.
+    if (holdsFirstScreen(location)) {
+      // Arriving here from another page with the banner still open: step it
+      // aside until the visitor scrolls this one.
+      setAnimating(false);
+      setVisible(false);
+      const onScroll = () => showBanner();
+      window.addEventListener("scroll", onScroll, { passive: true, once: true });
+      return () => window.removeEventListener("scroll", onScroll);
     }
-  }, [showBanner]);
+    // Small delay so it doesn't flash on page load
+    const timer = setTimeout(showBanner, 1500);
+    return () => clearTimeout(timer);
+  }, [showBanner, location]);
 
   // Listen for "Manage Cookies" event
   useEffect(() => {

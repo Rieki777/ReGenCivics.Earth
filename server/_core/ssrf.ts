@@ -74,7 +74,29 @@ function isPrivateIPv6(ip: string): boolean {
   // IPv4-compat IPv6 (deprecated but still possible: ::a.b.c.d)
   const v4Compat = lower.match(/^::([0-9.]+)$/);
   if (v4Compat) return isPrivateIPv4(v4Compat[1]);
+  // The same two forms written in hex (::ffff:7f00:1 is 127.0.0.1). Missed
+  // until 2026-12-12: only the dotted form was tested.
+  const v4Hex = lower.match(/^::(?:ffff:)?([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (v4Hex) {
+    const hi = parseInt(v4Hex[1], 16);
+    const lo = parseInt(v4Hex[2], 16);
+    return isPrivateIPv4(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+  }
   return false;
+}
+
+/**
+ * Whether a literal address (v4 or v6) is one the server must never dial:
+ * loopback, private, link-local, CGNAT, multicast, reserved. Anything that is
+ * not a literal address counts as private, so a caller can only get `false`
+ * for something it can actually connect to safely.
+ */
+export function isPrivateAddress(ip: string): boolean {
+  const bare = ip.replace(/^\[|\]$/g, "");
+  const family = net.isIP(bare);
+  if (family === 4) return isPrivateIPv4(bare);
+  if (family === 6) return isPrivateIPv6(bare);
+  return true;
 }
 
 /**

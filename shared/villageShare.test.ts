@@ -1,0 +1,218 @@
+/**
+ * The hub's reader of a village's share document (ADR-81, share-contract
+ * sections 4, 6 and 8). The documents here were built and signed by Village
+ * OS's own `buildShareDoc` and `signDocument` (server/test-fixtures/
+ * village-share-*.json; how they were made is in that file's `note`), so the
+ * reader is tested on the village's real output, not on a hand-copied shape.
+ *
+ * The parity block repeats every case of the village's own reader test
+ * (Village OS shared/crowdpool/share.test.ts, SPEC-C25) and expects the same
+ * refusal code.
+ */
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import {
+  canonicalJson,
+  formatMinor,
+  parseCampaignAddress,
+  publicTiers,
+  readShareDoc,
+  refreshIntervalMs,
+  signingBody,
+  type ShareDocShared,
+} from "./villageShare";
+
+const load = (f: string) => JSON.parse(readFileSync(`server/test-fixtures/${f}`, "utf8"));
+const V1 = load("village-share-v1.json");
+const V12 = load("village-share-v1.2-preview.json");
+const EXPECT = { origin: "https://village.example", instanceId: "inst-1", slug: "founding" };
+
+/** The v1 document without its proof, fresh each time. */
+const doc = (): Record<string, any> => {
+  const { proof, ...rest } = structuredClone(V1.signed);
+  return rest;
+};
+
+describe("canonical bytes match the village's", () => {
+  it("writes the village's own pinned fixture byte for byte (Village OS shared/canonicalJson.test.ts)", () => {
+    const FIXTURE = { b: [3, { z: 1, a: [2, 1] }], a: "x", n: null, c: { y: true, x: 0 } };
+    expect(canonicalJson(FIXTURE)).toBe('{"a":"x","b":[3,{"a":[2,1],"z":1}],"c":{"x":0,"y":true},"n":null}');
+  });
+
+  it("signingBody is the document without proof, with signedAt from the proof", () => {
+    const signed = V1.signed;
+    expect(signingBody(signed)).toBe(canonicalJson({ ...doc(), signedAt: signed.proof.signedAt }));
+    expect(signingBody(signed)).not.toContain('"proof"');
+  });
+});
+
+describe("parity with the village's reader (SPEC-C25)", () => {
+  it("accepts what the village builds, and the withdrawn form", () => {
+    expect(readShareDoc(doc())).toMatchObject({ ok: true });
+    const { proof, ...withdrawn } = V1.withdrawn;
+    expect(readShareDoc(withdrawn)).toMatchObject({ ok: true, doc: { shared: false } });
+  });
+
+  it("refuses an amount beside a name", () => {
+    const bad = doc();
+    bad.cofounders.named[0].cashMinor = 100;
+    expect(readShareDoc(bad)).toEqual({ ok: false, problem: "NAMED_ENTRY_CARRIES_MORE" });
+  });
+
+  it("refuses totals below the floor, a cash need, a join link off the village, a missing disclaimer, an unknown version", () => {
+    const t = doc();
+    t.tally.confirmed.cashMinor = 100;
+    expect(readShareDoc(t)).toEqual({ ok: false, problem: "TOTAL_BELOW_FLOOR" });
+    const n = doc();
+    n.needs.push({ id: "x", kind: "cash" });
+    expect(readShareDoc(n)).toEqual({ ok: false, problem: "CASH_NEED_PRESENT" });
+    const j = doc();
+    j.joinUrl = "https://elsewhere.example/crowdpool/founding";
+    expect(readShareDoc(j)).toEqual({ ok: false, problem: "JOIN_OFF_ORIGIN" });
+    const d = doc();
+    d.disclaimer.text = " ";
+    expect(readShareDoc(d)).toEqual({ ok: false, problem: "NO_DISCLAIMER" });
+    expect(readShareDoc({ ...doc(), v: 2 })).toEqual({ ok: false, problem: "UNKNOWN_VERSION" });
+  });
+
+  it("refuses what is not a campaign document at all", () => {
+    expect(readShareDoc(null)).toEqual({ ok: false, problem: "NOT_AN_OBJECT" });
+    expect(readShareDoc([doc()])).toEqual({ ok: false, problem: "NOT_AN_OBJECT" });
+    expect(readShareDoc({ ...doc(), type: "village" })).toEqual({ ok: false, problem: "WRONG_TYPE" });
+    expect(readShareDoc({ ...doc(), campaign: { ...doc().campaign, mode: "auction" } })).toEqual({ ok: false, problem: "MISSING_FIELD" });
+    const noDisclaimer = doc();
+    delete noDisclaimer.disclaimer;
+    expect(readShareDoc(noDisclaimer)).toEqual({ ok: false, problem: "NO_DISCLAIMER" });
+  });
+});
+
+describe("the hub's own checks", () => {
+  it("refuses a document for another village or another campaign", () => {
+    expect(readShareDoc(doc(), EXPECT)).toMatchObject({ ok: true });
+    expect(readShareDoc(doc(), { ...EXPECT, instanceId: "inst-2" })).toEqual({ ok: false, problem: "NOT_THIS_CAMPAIGN" });
+    expect(readShareDoc(doc(), { ...EXPECT, slug: "other" })).toEqual({ ok: false, problem: "NOT_THIS_CAMPAIGN" });
+    expect(readShareDoc(doc(), { ...EXPECT, origin: "https://other.example" })).toEqual({ ok: false, problem: "NOT_THIS_CAMPAIGN" });
+    // A withdrawal for another campaign never hides this one.
+    const { proof, ...withdrawn } = V1.withdrawn;
+    expect(readShareDoc({ ...withdrawn, campaign: { id: "c", slug: "other" } }, EXPECT)).toEqual({ ok: false, problem: "NOT_THIS_CAMPAIGN" });
+  });
+
+  it("refuses a join link that is http, carries credentials, or is not a URL", () => {
+    for (const joinUrl of ["http://village.example/crowdpool/founding", "https://me:pw@village.example/crowdpool/founding", "javascript:alert(1)", "/crowdpool/founding"]) {
+      expect(readShareDoc({ ...doc(), joinUrl }), joinUrl).toEqual({ ok: false, problem: "JOIN_OFF_ORIGIN" });
+    }
+  });
+
+  it("refuses a name shaped like an address or a long number, as the village's publishableName would", () => {
+    for (const displayName of ["ana@mail.example", "Ana 5551234567"]) {
+      const d = doc();
+      d.cofounders.named[0].displayName = displayName;
+      expect(readShareDoc(d), displayName).toEqual({ ok: false, problem: "NAMED_ENTRY_CARRIES_MORE" });
+    }
+  });
+
+  it("refuses a field the page shows with the wrong shape or length", () => {
+    const cases: Array<(d: Record<string, any>) => void> = [
+      (d) => (d.campaign.title = { html: "<b>x</b>" }),
+      (d) => (d.campaign.title = "x".repeat(201)),
+      (d) => (d.campaign.summary = "x".repeat(2001)),
+      (d) => (d.campaign.currency = "euro"),
+      (d) => (d.campaign.closesOn = "next June"),
+      (d) => (d.campaign.status = "booming"),
+      (d) => (d.terms.roleRequired = false),
+      (d) => (d.targets.cashMinor = -1),
+      (d) => (d.targets.valueMinor = 1.5),
+      (d) => (d.needs[0].label = "x".repeat(121)),
+      (d) => (d.needs[0].wanted = "2"),
+      (d) => (d.lots[0].taken = "maybe"),
+      (d) => (d.disclaimer.investorUrl = "http://village.example/invest"),
+      (d) => (d.disclaimer.investorUrl = "javascript:alert(1)"),
+      (d) => (d.disclaimer.text = "x".repeat(601)),
+      (d) => (d.cofounders.named[0].displayName = "x".repeat(61)),
+      (d) => (d.lots = Array.from({ length: 1001 }, (_, i) => ({ ...d.lots[0], id: `l${i}` }))),
+      (d) => (d.tally.waitingOnPerson = -2),
+      (d) => (d.generatedAt = "yesterday"),
+    ];
+    for (const [i, mutate] of cases.entries()) {
+      const d = doc();
+      mutate(d);
+      expect(readShareDoc(d), `case ${i}`).toEqual({ ok: false, problem: "BAD_FIELD" });
+    }
+  });
+
+  it("keeps only the fields it knows, so an added field is never stored or shown", () => {
+    const d = doc();
+    d.secret = "kept by nobody";
+    d.campaign.internalNote = "x";
+    d.needs[0].assignedTo = "someone";
+    const read = readShareDoc(d, EXPECT);
+    expect(read.ok).toBe(true);
+    const out = JSON.stringify(read.ok && read.doc);
+    expect(out).not.toContain("secret");
+    expect(out).not.toContain("internalNote");
+    expect(out).not.toContain("assignedTo");
+  });
+
+  it("never throws on hostile input", () => {
+    const d = doc();
+    Object.defineProperty(d, "tally", { get: () => { throw new Error("boom"); }, enumerable: true });
+    expect(readShareDoc(d)).toMatchObject({ ok: false });
+  });
+});
+
+describe("the four tallies, public ones only (R29 item 7, contract v1.2)", () => {
+  it("reads the village's v1.2 preview: offered and confirmed public, shortlisted and delivered private", () => {
+    const { proof, ...d } = V12.signed;
+    const read = readShareDoc(d, EXPECT);
+    expect(read.ok).toBe(true);
+    const shared = (read as { doc: ShareDocShared }).doc;
+    expect(publicTiers(shared.tally).map((t) => t.tier)).toEqual(["offered", "confirmed"]);
+    expect(shared.tally.shortlisted).toBeNull();
+    expect(shared.tally.delivered).toBeNull();
+    expect(shared.tally.waitingOnPerson).toBeNull();
+    // A private tally stays private on every need and category too.
+    expect(shared.needs[0].shortlisted).toBeNull();
+    expect(shared.categories[0].shortlisted).toBeNull();
+  });
+
+  it("reads v1's three tallies as public", () => {
+    const read = readShareDoc(doc(), EXPECT);
+    const shared = (read as { doc: ShareDocShared }).doc;
+    expect(publicTiers(shared.tally).map((t) => t.tier)).toEqual(["shortlisted", "confirmed", "delivered"]);
+  });
+
+  it("holds the floor on the offered tier too", () => {
+    const { proof, ...d } = structuredClone(V12.signed);
+    d.tally.offered.valueMinor = 5;
+    expect(readShareDoc(d)).toEqual({ ok: false, problem: "TOTAL_BELOW_FLOOR" });
+  });
+});
+
+describe("amounts, addresses and timing", () => {
+  it("formats minor units exactly in the campaign's own currency", () => {
+    expect(formatMinor(85_000_000, "EUR")).toBe("€850,000");
+    expect(formatMinor(123_450, "EUR")).toBe("€1,234.50");
+    expect(formatMinor(5_000, "JPY")).toBe("¥5,000");
+    expect(formatMinor(1, "USD")).toBe("$0.01");
+  });
+
+  it("keeps only the origin and slug of a campaign address, https on the default port only", () => {
+    expect(parseCampaignAddress("https://village.example/crowdpool/founding")).toEqual({ ok: true, origin: "https://village.example", slug: "founding" });
+    expect(parseCampaignAddress(" https://Village.Example/crowdpool/founding/?from=x ")).toEqual({ ok: true, origin: "https://village.example", slug: "founding" });
+    expect(parseCampaignAddress("http://village.example/crowdpool/founding")).toMatchObject({ ok: false, reason: "not-https" });
+    expect(parseCampaignAddress("https://village.example:8443/crowdpool/founding")).toMatchObject({ ok: false, reason: "not-https" });
+    for (const host of ["127.0.0.1", "[::1]", "localhost", "metadata.internal", "intranet", "2130706433", "printer.local"]) {
+      expect(parseCampaignAddress(`https://${host}/crowdpool/founding`), host).toMatchObject({ ok: false });
+    }
+    expect(parseCampaignAddress("https://me:pw@village.example/crowdpool/founding")).toMatchObject({ ok: false });
+    expect(parseCampaignAddress("https://village.example/admin")).toMatchObject({ ok: false, reason: "not-a-campaign-address" });
+    expect(parseCampaignAddress("https://village.example/crowdpool/a%2Fb")).toMatchObject({ ok: false, reason: "not-a-campaign-address" });
+  });
+
+  it("waits at least 900 seconds and at most a day between fetches", () => {
+    expect(refreshIntervalMs(60)).toBe(900_000);
+    expect(refreshIntervalMs(1800)).toBe(1_800_000);
+    expect(refreshIntervalMs(10_000_000)).toBe(86_400_000);
+    expect(refreshIntervalMs(undefined)).toBe(900_000);
+  });
+});
