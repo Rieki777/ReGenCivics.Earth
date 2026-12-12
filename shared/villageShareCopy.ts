@@ -162,7 +162,7 @@ export const LINK_STATE_WORDS: Record<LinkState, string> = {
   unreachable: "Can't reach the village",
   refused: "Refused the last copy",
   withdrawn: "The village stopped sharing it",
-  "not-found": "Gone for a day, hidden",
+  "not-found": "Not shared or not live, hidden",
 };
 
 /** Words for each refusal code. A new code fails the compiler until it has words here. */
@@ -193,7 +193,8 @@ const LINK_PROBLEM_WORDS: Record<string, string> = {
   "too-large": "The village's answer was larger than 256 KB.",
   "not-json": "The village's answer wasn't readable.",
   network: "The hub couldn't connect to the village.",
-  HTTP_404: "The village answered that the campaign isn't there.",
+  HTTP_404: "The village answered that the campaign isn't shared, or its crowdpool isn't live. The pin is kept, so it shows again once the village shares it.",
+  GONE_FOR_A_DAY: "The village has answered that the campaign isn't there for more than a day.",
   HTTP_503: "The village can't sign documents right now.",
 };
 

@@ -58,7 +58,7 @@ export const SHARE_FETCH_TIMEOUT_MS = 10_000;
 export const SHARE_FETCH_MAX_BYTES = 256 * 1024;
 export const SHARE_FETCH_MAX_REDIRECTS = 3;
 
-/** A 404 seen this many times, spread over at least this long, hides the campaign. */
+/** A 404 hides a campaign at once; seen this many times, spread over at least this long, it also alerts an admin. */
 export const SHARE_NOT_FOUND_HIDE_COUNT = 3;
 export const SHARE_NOT_FOUND_HIDE_MS = 24 * 60 * 60 * 1000;
 

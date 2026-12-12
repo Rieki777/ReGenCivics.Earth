@@ -276,23 +276,33 @@ describe("a refresh (HUB-1, HUB-2)", () => {
     expect(update.state).toBe("withdrawn");
   });
 
-  it("a 404 alone is never read as withdrawn; three spread over 24 hours hide it", async () => {
+  it("a 404 (not shared, or the module off or in preview) hides the campaign at once, keeps the pin, and is never read as withdrawn", async () => {
     const f = village({ [DOC_URL]: status(404) });
     const first = await decideRefresh(link(k), NOW, f);
-    expect(first.update).toMatchObject({ state: "unreachable", notFoundCount: 1, firstNotFoundAt: NOW });
-    expect("doc" in first.update).toBe(false);
+    expect(first.event).toBe("not-found");
+    expect(first.update).toMatchObject({ state: "not-found", lastProblem: "HTTP_404", doc: null, docFetchedAt: null, notFoundCount: 1, firstNotFoundAt: NOW });
+    expect("kid" in first.update || "publicKeyB64" in first.update).toBe(false);
 
+    // Three spread over a day also tell an admin; two a day apart, or three within an hour, do not.
     const soon = new Date(NOW.getTime() + 60 * 60 * 1000);
-    const third = await decideRefresh(link(k, { notFoundCount: 2, firstNotFoundAt: NOW }), soon, f);
-    expect(third.update.state).toBe("unreachable");
-
     const dayLater = new Date(NOW.getTime() + 24 * 60 * 60 * 1000);
-    // Two a day apart are not three: the count matters, not only the time.
-    const second = await decideRefresh(link(k, { notFoundCount: 1, firstNotFoundAt: NOW }), dayLater, f);
-    expect(second.update).toMatchObject({ state: "unreachable", notFoundCount: 2 });
-    const hidden = await decideRefresh(link(k, { notFoundCount: 2, firstNotFoundAt: NOW }), dayLater, f);
-    expect(hidden.event).toBe("hidden-not-found");
-    expect(hidden.update).toMatchObject({ state: "not-found", doc: null });
+    const hidden = (over: Partial<LinkRow>) => link(k, { state: "not-found", doc: null, docFetchedAt: null, lastProblem: "HTTP_404", ...over });
+    expect((await decideRefresh(hidden({ notFoundCount: 2, firstNotFoundAt: NOW }), soon, f)).event).toBe("not-found");
+    expect((await decideRefresh(hidden({ notFoundCount: 1, firstNotFoundAt: NOW }), dayLater, f)).event).toBe("not-found");
+    const day = await decideRefresh(hidden({ notFoundCount: 2, firstNotFoundAt: NOW }), dayLater, f);
+    expect(day.event).toBe("hidden-not-found");
+    expect(day.update).toMatchObject({ state: "not-found", lastProblem: "GONE_FOR_A_DAY", doc: null });
+  });
+
+  it("a hidden campaign comes back on the next document that verifies under the kept pin", async () => {
+    const back = await decideRefresh(link(k, { state: "not-found", doc: null, docFetchedAt: null, notFoundCount: 4, firstNotFoundAt: NOW }), NOW, village({ [DOC_URL]: json(k.sign(body())) }));
+    expect(back.update).toMatchObject({ state: "ok", notFoundCount: 0, firstNotFoundAt: null });
+    expect(back.update.doc).toBeTruthy();
+  });
+
+  it("an outage after a 404 keeps the campaign hidden", async () => {
+    const { update } = await decideRefresh(link(k, { state: "not-found", doc: null }), NOW, village({ [DOC_URL]: status(502) }));
+    expect(update.state).toBe("not-found");
   });
 });
 

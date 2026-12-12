@@ -18,9 +18,13 @@
  *  - REFRESH at most once per the village's refreshSeconds (900 at least), on a
  *    schedule and when a visitor opens a page that is due. A failed fetch keeps
  *    the last verified document, shown with its age. A changed key PAUSES the
- *    link until an admin accepts it. A withdrawn document hides the campaign at
- *    once and drops its names. A 404 seen three times over at least 24 hours
- *    hides it too and tells an admin.
+ *    link until an admin accepts it. A withdrawn document ("stopped sharing")
+ *    hides the campaign at once and drops its names, keeping the pin. A 404
+ *    ("not shared, or the village's crowdpool module is off or in preview";
+ *    the village gates its share routes on the module's lifecycle) hides it at
+ *    once too, the same way; three 404s spread over at least 24 hours also
+ *    tell an admin. A 5xx or a timeout is an outage: the last good copy stays,
+ *    with its age.
  *
  * PRIVACY. The stored document is replaced whole on every good fetch, so a name
  * that leaves the village's document leaves the hub at the next fetch. Names
@@ -144,7 +148,7 @@ export interface LinkRow {
 export type LinkUpdate = Partial<Omit<LinkRow, "id" | "origin" | "slug">> & { lastAttemptAt: Date };
 
 /** Why a link is not showing a fresh document, for the admin. */
-export type LinkProblem = ShareProblem | VillageFetchFailure | "BAD_SIGNATURE" | "KEY_CHANGED" | "INSTANCE_CHANGED" | "OLDER_THAN_HELD" | `HTTP_${number}`;
+export type LinkProblem = ShareProblem | VillageFetchFailure | "BAD_SIGNATURE" | "KEY_CHANGED" | "INSTANCE_CHANGED" | "OLDER_THAN_HELD" | "GONE_FOR_A_DAY" | `HTTP_${number}`;
 
 export type RefreshEvent = "verified" | "withdrawn" | "key-changed" | "refused" | "unreachable" | "not-found" | "hidden-not-found";
 
@@ -167,13 +171,16 @@ export async function decideRefresh(link: LinkRow, now: Date, fetchJson: FetchJs
 
   if (res.kind === "status") {
     if (res.status === 404) {
+      // Not shared, or the module is off or in preview: hide at once and drop
+      // the names. Never read as withdrawn, and the pin stays, so the campaign
+      // comes back on the next document that verifies.
       const count = link.notFoundCount + 1;
       const first = link.firstNotFoundAt ?? now;
-      const counters = { notFoundCount: count, firstNotFoundAt: first };
-      if (count >= SHARE_NOT_FOUND_HIDE_COUNT && now.getTime() - first.getTime() >= SHARE_NOT_FOUND_HIDE_MS) {
-        return { update: { lastAttemptAt: now, state: "not-found", lastProblem: "HTTP_404", doc: null, docFetchedAt: null, ...counters }, event: "hidden-not-found" };
-      }
-      return failed(link, now, "HTTP_404", "not-found", counters);
+      const goneADay = count >= SHARE_NOT_FOUND_HIDE_COUNT && now.getTime() - first.getTime() >= SHARE_NOT_FOUND_HIDE_MS;
+      return {
+        update: { lastAttemptAt: now, state: "not-found", lastProblem: goneADay ? "GONE_FOR_A_DAY" : "HTTP_404", doc: null, docFetchedAt: null, notFoundCount: count, firstNotFoundAt: first },
+        event: goneADay ? "hidden-not-found" : "not-found",
+      };
     }
     // A 503 is a village that cannot sign right now: an outage, never an unsigned document.
     return failed(link, now, `HTTP_${res.status}`, "unreachable");
@@ -255,7 +262,8 @@ export function refreshLink(id: number, deps: VillageFetchDeps = {}, now: Date =
     if (!db) return null;
     await db.update(villageCampaignLinks).set(update).where(eq(villageCampaignLinks.id, id));
     if (event !== "verified") log.info(`link ${id}: ${event} (${update.lastProblem ?? "no problem"})`);
-    if (ALERT_EVENTS.includes(event) && link.state !== update.state) {
+    // Alert once per new problem: a link already hidden for a 404 still alerts when it has been gone a day.
+    if (ALERT_EVENTS.includes(event) && (link.state !== update.state || link.lastProblem !== update.lastProblem)) {
       try {
         const { notifyOwner } = await import("../_core/notification");
         await notifyOwner({

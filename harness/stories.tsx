@@ -2474,6 +2474,7 @@ export const STORIES: Record<string, Story> = {
         { ...base, id: 2, slug: "winter", title: "Twelve places for the first winter", origin: "https://riverbend.example", villageName: "River Bend", state: "paused-key-changed", lastProblem: "KEY_CHANGED", pendingKid: "k2", docFetchedAt: at(400), lastAttemptAt: at(20), stale: true },
         { ...base, id: 3, slug: "orchard", title: "The orchard lots", state: "refused", lastProblem: "TOTAL_BELOW_FLOOR", docFetchedAt: at(180), lastAttemptAt: at(3), stale: true },
         { ...base, id: 4, slug: "old", title: null, villageName: null, state: "withdrawn", docFetchedAt: null, lastAttemptAt: at(30) },
+        { ...base, id: 5, slug: "spring", title: null, villageName: null, state: "not-found", lastProblem: "HTTP_404", docFetchedAt: null, lastAttemptAt: at(8) },
       ];
     },
     render: () => <AdminVillageCampaigns />,
