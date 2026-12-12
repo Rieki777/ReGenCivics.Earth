@@ -336,10 +336,12 @@ hub campaign's figures to its own.
 **Versions.** `meta.contract` answers `crowdpoolShare`: the version of the village's share
 document this hub reads. A village serves a new version only once the hub says it reads
 it, and reads a missing key as 1. An added field is not a bump; the hub ignores fields it
-does not know. The village's tally v1.2 (four tallies, offered and confirmed public by
-default, shortlisted and delivered private unless the village makes them public, R29
-item 7) is read under version 1: a private tally arrives as null or not at all, and the
-hub shows only the tallies that arrive.
+does not know. Contract v1.2 (Village OS `wt/crowdpool-spec` b0a1d320) kept the document at
+version 1: four tallies, offered and confirmed public by default, shortlisted and delivered
+kept in the village's admin unless it makes them public (R29 item 7). Every tally key is
+present and a private one is null; the hub shows only the tallies that are there, never
+reads a null as zero, and refuses a document missing a key. A campaign whose mode is
+`seats` reads "a place in the village" on the hub, as in Village OS.
 
 **crowdpoolShare**
 

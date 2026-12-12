@@ -4,7 +4,7 @@
  * the foot join button, the join button opening `joinUrl` in this tab, the
  * tallies shown apart and never added, only public tallies shown, and names
  * only after a tap. The documents are the ones Village OS's own code built
- * (server/test-fixtures/village-share-*.json).
+ * and signed for contract v1.2 (server/test-fixtures/village-share-v1.2*.json).
  */
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -38,13 +38,13 @@ const NOW = new Date("2027-01-03T11:12:00.000Z");
 describe("the village campaign page", () => {
   it("has no form and no field: the only action is the join link", () => {
     namesQuery.mockReturnValue({ data: undefined });
-    const { container } = render(<VillageCampaignBody view={view("village-share-v1.json")} now={NOW} />);
+    const { container } = render(<VillageCampaignBody view={view("village-share-v1.2-all-public.json")} now={NOW} />);
     expect(container.querySelectorAll("form, input, textarea, select")).toHaveLength(0);
   });
 
   it("shows the village's disclaimer verbatim at the top and beside the foot join button, with its investor link", () => {
     namesQuery.mockReturnValue({ data: undefined });
-    const v = view("village-share-v1.json");
+    const v = view("village-share-v1.2-all-public.json");
     render(<VillageCampaignBody view={v} now={NOW} />);
     expect(screen.getByTestId("village-disclaimer-top").textContent).toBe(v.doc.disclaimer.text);
     expect(screen.getByTestId("village-disclaimer-foot").textContent).toBe(v.doc.disclaimer.text);
@@ -55,7 +55,7 @@ describe("the village campaign page", () => {
 
   it("the join button opens the document's joinUrl, in this tab", () => {
     namesQuery.mockReturnValue({ data: undefined });
-    const v = view("village-share-v1.json");
+    const v = view("village-share-v1.2-all-public.json");
     render(<VillageCampaignBody view={v} now={NOW} />);
     for (const place of ["top", "foot"]) {
       const join = screen.getByTestId(`village-join-${place}`);
@@ -67,7 +67,7 @@ describe("the village campaign page", () => {
   it("shows each tally apart and never a sum of tallies, or of cash and value", () => {
     namesQuery.mockReturnValue({ data: undefined });
     // Above the floor, so every total shows.
-    const v = view("village-share-v1.json", (d) => {
+    const v = view("village-share-v1.2-all-public.json", (d) => {
       d.tally.floor = 1;
       // No two of these add up to a third, so any sum on the page is a real sum.
       d.tally.shortlisted = { offers: 3, places: 3, placesByCategory: {}, valueMinor: 310_000_000, cashMinor: 130_000_000 };
@@ -100,16 +100,16 @@ describe("the village campaign page", () => {
 
   it("below the floor shows the counts and places, never an amount or a zero", () => {
     namesQuery.mockReturnValue({ data: undefined });
-    render(<VillageCampaignBody view={view("village-share-v1.json")} now={NOW} />);
+    render(<VillageCampaignBody view={view("village-share-v1.2-all-public.json")} now={NOW} />);
     const box = screen.getByTestId("village-tallies");
     expect(within(box).getAllByText("1 offer").length).toBeGreaterThan(0);
     expect(within(box).queryByText(/€/)).toBeNull();
-    expect(within(box).getAllByText("Amounts show from 3 offers up.").length).toBe(3);
+    expect(within(box).getAllByText("Amounts show from 3 offers up.").length).toBe(4);
   });
 
-  it("shows only the tallies the village made public (R29 item 7)", () => {
+  it("shows only the tallies the village made public, and nothing for a null one (R29 item 7)", () => {
     namesQuery.mockReturnValue({ data: undefined });
-    render(<VillageCampaignBody view={view("village-share-v1.2-preview.json")} now={NOW} />);
+    render(<VillageCampaignBody view={view("village-share-v1.2.json")} now={NOW} />);
     const box = screen.getByTestId("village-tallies");
     expect(within(box).getByText("Offered")).toBeTruthy();
     expect(within(box).getByText("Confirmed")).toBeTruthy();
@@ -118,9 +118,9 @@ describe("the village campaign page", () => {
     expect(document.body.textContent).not.toMatch(/shortlisted|delivered/i);
   });
 
-  it("a campaign run by seats says places, as Village OS does", () => {
+  it("a campaign run by seats says a place in the village, as Village OS does", () => {
     namesQuery.mockReturnValue({ data: undefined });
-    const v = view("village-share-v1.json", (d) => {
+    const v = view("village-share-v1.2-all-public.json", (d) => {
       d.campaign.mode = "seats";
       d.categories = [];
       d.lots = [];
@@ -129,15 +129,15 @@ describe("the village campaign page", () => {
     });
     render(<VillageCampaignBody view={v} now={NOW} />);
     const page = document.body.textContent ?? "";
-    expect(page).toContain("By places");
-    expect(page).toContain("Each place: €200,000");
+    expect(page).toContain("A place in the village");
+    expect(page).toContain("One place in the village: €200,000");
     expect(page).toContain("€40,000 per open place, with 7 open");
     expect(page).not.toMatch(/\bseats?\b/i);
   });
 
   it("loads the named co-founders only after a tap", () => {
     namesQuery.mockImplementation((_input: unknown, opts: { enabled: boolean }) => ({ data: opts.enabled ? [{ displayName: "Ana", seatKind: "household" }] : undefined }));
-    render(<VillageCampaignBody view={view("village-share-v1.json")} now={NOW} />);
+    render(<VillageCampaignBody view={view("village-share-v1.2-all-public.json")} now={NOW} />);
     expect(document.body.textContent).not.toContain("Ana");
     expect(namesQuery).toHaveBeenLastCalledWith({ id: 7 }, expect.objectContaining({ enabled: false }));
     fireEvent.click(screen.getByRole("button", { name: /Show the 1 co-founder who chose to be named/ }));
@@ -147,7 +147,7 @@ describe("the village campaign page", () => {
 
   it("says when the copy is stale, with its age", () => {
     namesQuery.mockReturnValue({ data: undefined });
-    render(<VillageCampaignBody view={{ ...view("village-share-v1.json"), stale: true }} now={new Date("2027-01-03T14:00:00.000Z")} />);
+    render(<VillageCampaignBody view={{ ...view("village-share-v1.2-all-public.json"), stale: true }} now={new Date("2027-01-03T14:00:00.000Z")} />);
     expect(screen.getByRole("status").textContent).toMatch(/last copy that checked out, from 3 hours ago/);
   });
 });

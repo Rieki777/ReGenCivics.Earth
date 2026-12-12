@@ -26,13 +26,17 @@
  *    Unknown fields are ignored (an added field is not a version bump), and
  *    ignoring means they are never stored or shown.
  *
- * TALLIES (R29 item 7, contract v1.2). There are four: offered, shortlisted,
- * confirmed and delivered. A village publishes offered and confirmed by default
- * and keeps shortlisted and delivered in its admin unless it makes them public.
- * A tally the village keeps private arrives as null or not at all, and the hub
- * shows only the tallies that arrive. The v1 document (no `offered`, three tiers
- * present) reads the same way. The tiers nest, so they are never added together,
- * and cash sits inside value, so the two are never added either.
+ * TALLIES (R29 item 7, contract v1.2, Village OS wt/crowdpool-spec b0a1d320).
+ * There are four: offered, shortlisted, confirmed and delivered. A village
+ * publishes offered and confirmed by default and keeps shortlisted and delivered
+ * in its admin unless it makes them public. Every tally key is always present;
+ * a tally kept in admin is null, and so are its counts on needs and categories,
+ * `waitingOnPerson` and `cofounders.confirmed`. The hub shows only the tallies
+ * that are there and never reads a null as zero. A document missing a tally key
+ * is refused (MISSING_FIELD), as the village's own reader does. The tiers nest,
+ * so they are never added together, and cash sits inside value, so the two are
+ * never added either. The document version stays 1 (no hub had read the
+ * three-tally shape before v1.2 replaced it).
  *
  * Pure: no clock, no network, no crypto. Safe in the browser bundle. The
  * signature check lives in server/lib/village-share.ts.
@@ -401,6 +405,8 @@ function read(raw: unknown, expect?: ShareExpect): ShareDoc {
   });
 
   const floor = floorOf(d.tally.floor);
+  // Every key is present in v1.2: null for a tally kept in admin, never absent.
+  for (const t of TALLY_TIERS) if (!(t in d.tally)) refuse("MISSING_FIELD");
   const tally: ShareTally = {
     offered: readTier(d.tally.offered, floor, true),
     shortlisted: readTier(d.tally.shortlisted, floor, true),

@@ -115,10 +115,11 @@ For a project on village-os, the token a contribution earns is one of the villag
 platform tokens, never its `equity` row. On village-os the `equity` row is a read-only
 mirror of the Hypha token and can never be posted to: the village's ledger refuses it
 (`validateLeg` in its `server/lib/ledger.ts`, checked at every boot). A co-founder in a
-village's own crowdpool earns the village's Earned Equity for work, and its invested
-equity for cash and goods. Both are platform tokens a member may later claim across to
-Hypha on Base, and a village may show them as one balance (corrected 2026-12-12,
-share-contract section 10.6 and the program's C8).
+village's own crowdpool earns one token of the village's own, for the role they take and
+for the cash and goods they bring as a co-founder. What they bring is a contribution to
+the village and never an investment. Behind the scenes that token is the village's Earned
+Equity, a platform token a member may later claim across to Hypha on Base (corrected
+2026-12-12, share-contract section 10.6, contract v1.2, after Rye's R18 and R31).
 
 **Tokens for work arrive as the work is delivered**, on the project's own schedule,
 typically weekly or monthly. How a project credits labor is its own entity's decision.

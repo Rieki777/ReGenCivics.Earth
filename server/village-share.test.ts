@@ -8,9 +8,10 @@
  * off-origin and disclaimer-less documents are never shown, and never replace
  * the last good copy.
  *
- * server/test-fixtures/village-share-*.json were signed by Village OS's own
- * signDocument with a throwaway key, so the first block proves this verifier
- * reads the real signer's bytes. Cases that need a document the village's code
+ * server/test-fixtures/village-share-v1.2*.json were built and signed by
+ * Village OS's own buildShareDoc and signDocument (contract v1.2, b0a1d320)
+ * with a throwaway key, so the first block proves this verifier reads the real
+ * signer's bytes. Cases that need a document the village's code
  * would never build ("a village running old or altered code") re-sign it with
  * a test key the same way, quoted in share-contract section 5.
  */
@@ -22,7 +23,9 @@ import { decideRefresh, isDue, prepareLink, readVillageJson, toCard, toView, ver
 import type { VillageFetchResult } from "./lib/village-share-fetch";
 
 const load = (f: string) => JSON.parse(readFileSync(`server/test-fixtures/${f}`, "utf8"));
-const V1 = load("village-share-v1.json");
+/** A campaign whose village made all four tallies public; DEFAULT keeps two in admin. */
+const V1 = load("village-share-v1.2-all-public.json");
+const DEFAULT = load("village-share-v1.2.json");
 const ORIGIN = "https://village.example";
 
 /** A test village key, signing exactly as Village OS's signDocument does. */
@@ -98,6 +101,9 @@ describe("verifying against the village's real signer", () => {
     if (!key.ok) throw new Error("no key");
     expect(verifiesUnderPin(V1.signed, key)).toBe(true);
     expect(verifiesUnderPin(V1.withdrawn, key)).toBe(true);
+    const own = readVillageJson(DEFAULT.villageJson);
+    if (!own.ok) throw new Error("no key");
+    expect(verifiesUnderPin(DEFAULT.signed, own)).toBe(true);
   });
 
   it("fails a one-figure change, a changed name and a moved signedAt (tampered)", () => {
@@ -338,7 +344,7 @@ describe("what the public reads (HUB-3)", () => {
     const text = JSON.stringify(card);
     expect(text).not.toContain("Ana");
     expect(text).not.toMatch(/Minor/);
-    expect(card?.tiers.map((t) => t.tier)).toEqual(["shortlisted", "confirmed", "delivered"]);
+    expect(card?.tiers.map((t) => t.tier)).toEqual(["offered", "shortlisted", "confirmed", "delivered"]);
   });
 
   it("shows nothing for a withdrawn or hidden link, or a stored copy that no longer reads", async () => {

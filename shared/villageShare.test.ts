@@ -6,8 +6,9 @@
  * reader is tested on the village's real output, not on a hand-copied shape.
  *
  * The parity block repeats every case of the village's own reader test
- * (Village OS shared/crowdpool/share.test.ts, SPEC-C25) and expects the same
- * refusal code.
+ * (Village OS shared/crowdpool/share.test.ts, SPEC-C25, contract v1.2 at
+ * b0a1d320) and expects the same refusal code. ALL is a campaign whose village
+ * made all four tallies public; DEFAULT keeps shortlisted and delivered in admin.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -23,8 +24,8 @@ import {
 } from "./villageShare";
 
 const load = (f: string) => JSON.parse(readFileSync(`server/test-fixtures/${f}`, "utf8"));
-const V1 = load("village-share-v1.json");
-const V12 = load("village-share-v1.2-preview.json");
+const V1 = load("village-share-v1.2-all-public.json");
+const V12 = load("village-share-v1.2.json");
 const EXPECT = { origin: "https://village.example", instanceId: "inst-1", slug: "founding" };
 
 /** The v1 document without its proof, fresh each time. */
@@ -49,6 +50,8 @@ describe("canonical bytes match the village's", () => {
 describe("parity with the village's reader (SPEC-C25)", () => {
   it("accepts what the village builds, and the withdrawn form", () => {
     expect(readShareDoc(doc())).toMatchObject({ ok: true });
+    const { proof: _p, ...byDefault } = V12.signed;
+    expect(readShareDoc(byDefault)).toMatchObject({ ok: true });
     const { proof, ...withdrawn } = V1.withdrawn;
     expect(readShareDoc(withdrawn)).toMatchObject({ ok: true, doc: { shared: false } });
   });
@@ -80,6 +83,10 @@ describe("parity with the village's reader (SPEC-C25)", () => {
     expect(readShareDoc([doc()])).toEqual({ ok: false, problem: "NOT_AN_OBJECT" });
     expect(readShareDoc({ ...doc(), type: "village" })).toEqual({ ok: false, problem: "WRONG_TYPE" });
     expect(readShareDoc({ ...doc(), campaign: { ...doc().campaign, mode: "auction" } })).toEqual({ ok: false, problem: "MISSING_FIELD" });
+    // v1.2: every tally key is present; a private one is null, never absent.
+    const missing = doc();
+    delete missing.tally.offered;
+    expect(readShareDoc(missing)).toEqual({ ok: false, problem: "MISSING_FIELD" });
     const noDisclaimer = doc();
     delete noDisclaimer.disclaimer;
     expect(readShareDoc(noDisclaimer)).toEqual({ ok: false, problem: "NO_DISCLAIMER" });
@@ -161,7 +168,7 @@ describe("the hub's own checks", () => {
 });
 
 describe("the four tallies, public ones only (R29 item 7, contract v1.2)", () => {
-  it("reads the village's v1.2 preview: offered and confirmed public, shortlisted and delivered private", () => {
+  it("reads the village's default: offered and confirmed public, shortlisted and delivered private", () => {
     const { proof, ...d } = V12.signed;
     const read = readShareDoc(d, EXPECT);
     expect(read.ok).toBe(true);
@@ -175,10 +182,11 @@ describe("the four tallies, public ones only (R29 item 7, contract v1.2)", () =>
     expect(shared.categories[0].shortlisted).toBeNull();
   });
 
-  it("reads v1's three tallies as public", () => {
+  it("reads all four when the village publishes them, in reading order", () => {
     const read = readShareDoc(doc(), EXPECT);
     const shared = (read as { doc: ShareDocShared }).doc;
-    expect(publicTiers(shared.tally).map((t) => t.tier)).toEqual(["shortlisted", "confirmed", "delivered"]);
+    expect(publicTiers(shared.tally).map((t) => t.tier)).toEqual(["offered", "shortlisted", "confirmed", "delivered"]);
+    expect(shared.tally.waitingOnPerson).toBe(0);
   });
 
   it("holds the floor on the offered tier too", () => {

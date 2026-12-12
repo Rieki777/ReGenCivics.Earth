@@ -1,5 +1,5 @@
 {
-  "note": "Signed by Village OS's own buildShareDoc and signDocument with a throwaway test key",
+  "note": "Built and signed by Village OS's own buildShareDoc and signDocument (wt/crowdpool-spec b0a1d320, contract v1.2) with a throwaway test key; public tallies: all four",
   "villageJson": {
     "protocol": "village-export/1",
     "kind": "village",
@@ -8,8 +8,8 @@
     "publicKey": {
       "alg": "ed25519",
       "kid": "k-test",
-      "publicKeyBase64url": "R2MXFiMhTrYq7VFcIiW9AfAM3KL8jVz1phoBmQVNe60",
-      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAR2MXFiMhTrYq7VFcIiW9AfAM3KL8jVz1phoBmQVNe60=\n-----END PUBLIC KEY-----\n"
+      "publicKeyBase64url": "VXYBInViIfMyoSy2l02wq19M8-Piub6IlK8Gd7jgh1g",
+      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAVXYBInViIfMyoSy2l02wq19M8+Piub6IlK8Gd7jgh1g=\n-----END PUBLIC KEY-----\n"
     },
     "supports": [
       "crowdpool-share/1"
@@ -18,7 +18,7 @@
       "alg": "ed25519",
       "kid": "k-test",
       "signedAt": "2027-01-01T00:00:00.000Z",
-      "signature": "aHxRjYZoqyGnUkn9LEGNGpSjlGCxr0d7_f7NpOcIZ1OtYdXHTekk2ads0xhaREVQuF3vvE1mdNHq6lcWEx98CQ"
+      "signature": "UD68P_ECRZLU0EOhAFuaI4kN4XioyOZ7C1DgaXhMlIX7YdrMAwbIOxnqXlWX5pGB1VmLU-mGF5juVn0FRBEbCg"
     }
   },
   "signed": {
@@ -62,7 +62,15 @@
         "valueMinor": null,
         "cashMinor": null
       },
-      "shortlisted": null,
+      "shortlisted": {
+        "offers": 1,
+        "places": 1,
+        "placesByCategory": {
+          "cat-c": 1
+        },
+        "valueMinor": null,
+        "cashMinor": null
+      },
       "confirmed": {
         "offers": 1,
         "places": 1,
@@ -72,8 +80,12 @@
         "valueMinor": null,
         "cashMinor": null
       },
-      "delivered": null,
-      "waitingOnPerson": null,
+      "delivered": {
+        "offers": 0,
+        "valueMinor": null,
+        "cashMinor": null
+      },
+      "waitingOnPerson": 0,
       "floor": 3
     },
     "cashPerOpenPlace": {
@@ -88,7 +100,7 @@
         "minimumMinor": 5000000,
         "lots": 3,
         "offered": 0,
-        "shortlisted": null,
+        "shortlisted": 0,
         "confirmed": 0
       },
       {
@@ -97,7 +109,7 @@
         "minimumMinor": 12000000,
         "lots": 2,
         "offered": 0,
-        "shortlisted": null,
+        "shortlisted": 0,
         "confirmed": 0
       },
       {
@@ -106,7 +118,7 @@
         "minimumMinor": 25000000,
         "lots": 1,
         "offered": 1,
-        "shortlisted": null,
+        "shortlisted": 1,
         "confirmed": 1
       },
       {
@@ -115,7 +127,7 @@
         "minimumMinor": 10000000,
         "lots": 2,
         "offered": 0,
-        "shortlisted": null,
+        "shortlisted": 0,
         "confirmed": 0
       }
     ],
@@ -193,9 +205,9 @@
         "label": "Gardener",
         "wanted": 2,
         "offered": 0,
-        "shortlisted": null,
+        "shortlisted": 0,
         "confirmed": 0,
-        "delivered": null
+        "delivered": 0
       }
     ],
     "cofounders": {
@@ -218,7 +230,7 @@
       "alg": "ed25519",
       "kid": "k-test",
       "signedAt": "2027-01-01T00:00:01.000Z",
-      "signature": "x6l1cweMl5t0plYGQzOdlZ4bRJNu4YkNVLHuXi6yMvX9KALWKuqUrSaCHl4oD1mnGY1d31ts9uuw7vZCelp1Cg"
+      "signature": "5pVbp08X6rTsC9jwMHsjwYqh08eC8dv3RIqi4Kal89H4NRIIsiIrd11nWuUBVCl1wUjqZvjOxo8kjw_EAGysBg"
     }
   },
   "withdrawn": {
@@ -236,7 +248,7 @@
       "alg": "ed25519",
       "kid": "k-test",
       "signedAt": "2027-01-02T00:00:01.000Z",
-      "signature": "F9XCtrhVhhaCKpnb_6Y8UkAIXiB3gMd8mfO8qhbSK6GUV4rEXEPoOHR7VNSP5CXW8_wmu7GH6P0IdPTTpPdYCQ"
+      "signature": "-8MWKCl64Bw3-2RIZvYRpW4aGCKsZI9ehIe8MmPehIaASj6zy0xEzv_GKBXdUSGaQNCO-_q2zEggbymaClDbDw"
     }
   }
 }

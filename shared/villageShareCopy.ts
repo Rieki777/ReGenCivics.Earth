@@ -10,9 +10,9 @@
  *
  * Writing rules apply (STEERING.md section 1). Guarded by
  * scripts/check-banned-terms.mjs. A campaign the document marks `seats` reads
- * "places" here, as it does in Village OS, where a person holds a role and a
- * place in the village (Rye, 2026-10-21; relayed by the program coordinator,
- * 2026-12-12). The mode value in the document stays `seats`.
+ * "a place in the village" here, as it does in Village OS, where a person holds
+ * a role and a place in the village and never a seat (Rye, 2026-10-21; contract
+ * v1.2 section 9). The mode value in the document stays `seats`.
  */
 import { formatCloseDate } from "./campaignProgress";
 import { formatMinor, type CampaignMode, type CampaignStatus, type LinkState, type SeatKind, type ShareProblem, type TallyTier } from "./villageShare";
@@ -44,8 +44,8 @@ export const VILLAGE_GALLERY = {
 } as const;
 
 export const MODE_WORDS: Record<CampaignMode, string> = {
-  lots: "By lots",
-  "seats": "By places",
+  lots: "By lot",
+  "seats": "A place in the village",
 };
 
 export const STATUS_WORDS: Record<CampaignStatus, string> = {
@@ -89,7 +89,7 @@ export const VILLAGE_PAGE = {
   loading: "Loading the village's campaign",
 
   askHeading: "What a place asks",
-  perSeat: (amount: string) => `Each place: ${amount}`,
+  perSeat: (amount: string) => `One place in the village: ${amount}`,
   lotsLine: (lots: number, categories: number) => `${plural(lots, "lot", "lots")} in ${plural(categories, "category", "categories")}`,
   categoryLine: (label: string, minimum: string) => `${label}: from ${minimum}`,
   categoryOpen: (open: number, lots: number) => `${open} of ${plural(lots, "lot", "lots")} open`,

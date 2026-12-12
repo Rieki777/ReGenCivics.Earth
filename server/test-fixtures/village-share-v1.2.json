@@ -1,5 +1,5 @@
 {
-  "note": "Signed by Village OS's own buildShareDoc and signDocument with a throwaway test key",
+  "note": "Built and signed by Village OS's own buildShareDoc and signDocument (wt/crowdpool-spec b0a1d320, contract v1.2) with a throwaway test key; public tallies: the default, offered and confirmed",
   "villageJson": {
     "protocol": "village-export/1",
     "kind": "village",
@@ -8,8 +8,8 @@
     "publicKey": {
       "alg": "ed25519",
       "kid": "k-test",
-      "publicKeyBase64url": "4ev0OsN-vD7-CQJ0bPN6sDQbHVcIm_-e97ZZyllVi3U",
-      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA4ev0OsN+vD7+CQJ0bPN6sDQbHVcIm/+e97ZZyllVi3U=\n-----END PUBLIC KEY-----\n"
+      "publicKeyBase64url": "5Dk1yb89yDVeTRU1OXKaTAFPurcwF5e2QD8FSGKSGFg",
+      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA5Dk1yb89yDVeTRU1OXKaTAFPurcwF5e2QD8FSGKSGFg=\n-----END PUBLIC KEY-----\n"
     },
     "supports": [
       "crowdpool-share/1"
@@ -18,7 +18,7 @@
       "alg": "ed25519",
       "kid": "k-test",
       "signedAt": "2027-01-01T00:00:00.000Z",
-      "signature": "uG2v6tn89n9wwisH2gzQQ94_RXeYuLNNS8-28Oq_yxBpEHDF7MOiZqkvpQ25n8Ynu1O5Gz4AeNSmIqdqX2WyAg"
+      "signature": "8qxe_Rl6kFagCYQVSXde_9gjchzePKobzSagjn_2jxa_qQzKHCwwv_axgIzuIx9Q5gbX5tWB7N5QwA0VwjEtBg"
     }
   },
   "signed": {
@@ -53,7 +53,7 @@
       "places": 8
     },
     "tally": {
-      "shortlisted": {
+      "offered": {
         "offers": 1,
         "places": 1,
         "placesByCategory": {
@@ -62,6 +62,7 @@
         "valueMinor": null,
         "cashMinor": null
       },
+      "shortlisted": null,
       "confirmed": {
         "offers": 1,
         "places": 1,
@@ -71,18 +72,14 @@
         "valueMinor": null,
         "cashMinor": null
       },
-      "delivered": {
-        "offers": 0,
-        "valueMinor": null,
-        "cashMinor": null
-      },
-      "waitingOnPerson": 0,
+      "delivered": null,
+      "waitingOnPerson": null,
       "floor": 3
     },
     "cashPerOpenPlace": {
       "perSeatMinor": null,
       "openPlaces": 7,
-      "basis": "shortlisted"
+      "basis": null
     },
     "categories": [
       {
@@ -90,7 +87,8 @@
         "label": "Category A",
         "minimumMinor": 5000000,
         "lots": 3,
-        "shortlisted": 0,
+        "offered": 0,
+        "shortlisted": null,
         "confirmed": 0
       },
       {
@@ -98,7 +96,8 @@
         "label": "Category B",
         "minimumMinor": 12000000,
         "lots": 2,
-        "shortlisted": 0,
+        "offered": 0,
+        "shortlisted": null,
         "confirmed": 0
       },
       {
@@ -106,7 +105,8 @@
         "label": "Category C",
         "minimumMinor": 25000000,
         "lots": 1,
-        "shortlisted": 1,
+        "offered": 1,
+        "shortlisted": null,
         "confirmed": 1
       },
       {
@@ -114,7 +114,8 @@
         "label": "Category D",
         "minimumMinor": 10000000,
         "lots": 2,
-        "shortlisted": 0,
+        "offered": 0,
+        "shortlisted": null,
         "confirmed": 0
       }
     ],
@@ -191,9 +192,10 @@
         "hubResource": "role",
         "label": "Gardener",
         "wanted": 2,
-        "shortlisted": 0,
+        "offered": 0,
+        "shortlisted": null,
         "confirmed": 0,
-        "delivered": 0
+        "delivered": null
       }
     ],
     "cofounders": {
@@ -216,7 +218,7 @@
       "alg": "ed25519",
       "kid": "k-test",
       "signedAt": "2027-01-01T00:00:01.000Z",
-      "signature": "THZBnJ05XQykexcSRZ0kpaZJNQ3DoM11nUmbGO4kZCQeSVBcS8P6Hs0OPxwwQiSVUETHCvn5U1HyEjCb0bCRDw"
+      "signature": "TB-j5Lmn627iAF_ISeEifMpzjjT6QuXfzaJ536okVUJXgT7TnLTNJPlWvIXLJbXXAPDtKScgz6XhAIkMt3D4BQ"
     }
   },
   "withdrawn": {
@@ -234,7 +236,7 @@
       "alg": "ed25519",
       "kid": "k-test",
       "signedAt": "2027-01-02T00:00:01.000Z",
-      "signature": "oGAzZvEi6eNqgJSToD37_Sr7LTY7PVh44EG99lcLAJKnBOK4H0wODVAGGXyerGUj2rFlp5agWdxsVk0FHhruBQ"
+      "signature": "JR4chraRjfEDCswTp3epGPvtPH7Uv7JgYjtlW-5YlYmV8kY4IbcTqVSn9Sp5o9Mm3WHyixwg6QnaRnwkg0rTAg"
     }
   }
 }

@@ -45,8 +45,8 @@ import VillageCampaign from "@/pages/VillageCampaign";
 import CrowdPoolingProjects from "@/pages/CrowdPoolingProjects";
 import { AdminVillageCampaigns } from "@/components/admin/AdminVillageCampaigns";
 import { readShareDoc, type ShareDocShared } from "@shared/villageShare";
-import VILLAGE_SHARE_V1 from "../server/test-fixtures/village-share-v1.json";
-import VILLAGE_SHARE_V12 from "../server/test-fixtures/village-share-v1.2-preview.json";
+import VILLAGE_SHARE_V1 from "../server/test-fixtures/village-share-v1.2-all-public.json";
+import VILLAGE_SHARE_V12 from "../server/test-fixtures/village-share-v1.2.json";
 import { Router, Route } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { defaultBoardState } from "@shared/sessionBoard";
@@ -925,8 +925,9 @@ function villageView(source: { signed: Record<string, any> }, mutate?: (d: Recor
     stale: over.stale ?? false,
   };
 }
-/** A busier campaign by lots: totals above the floor on two tallies, one below it. */
+/** A busier campaign by lots, all four tallies public: totals above the floor on three, one below it. */
 const villageLotsBusy = (d: Record<string, any>) => {
+  d.tally.offered = { offers: 9, places: 8, placesByCategory: { "cat-a": 3, "cat-b": 3, "cat-c": 2 }, valueMinor: 88_000_000, cashMinor: 26_000_000 };
   d.tally.shortlisted = { offers: 5, places: 5, placesByCategory: { "cat-a": 2, "cat-b": 2, "cat-c": 1 }, valueMinor: 61_000_000, cashMinor: 18_500_000 };
   d.tally.confirmed = { offers: 4, places: 4, placesByCategory: { "cat-a": 2, "cat-b": 1, "cat-c": 1 }, valueMinor: 49_000_000, cashMinor: 14_000_000 };
   d.tally.delivered = { offers: 1, valueMinor: null, cashMinor: null };
@@ -2425,7 +2426,7 @@ export const STORIES: Record<string, Story> = {
     render: renderVillagePage,
   },
 
-  /** Contract v1.2: the village keeps shortlisted and delivered private, so only offered and confirmed show. */
+  /** Contract v1.2's default: the village keeps shortlisted and delivered in admin, so only offered and confirmed show. */
   "village-campaign-private-tallies": {
     title: "A village campaign with two tallies kept private (R29 item 7)",
     setup: () => {
