@@ -78,6 +78,7 @@ function link(k: { kid: string; publicKeyB64: string }, over: Partial<LinkRow> =
     lastProblem: null,
     doc: GOOD_COPY,
     docFetchedAt: new Date("2027-01-03T11:00:00.000Z"),
+    lastSignedAt: null,
     refreshSeconds: 900,
     lastAttemptAt: new Date("2027-01-03T11:00:00.000Z"),
     notFoundCount: 0,
@@ -216,6 +217,26 @@ describe("a refresh (HUB-1, HUB-2)", () => {
     expect(update).toMatchObject({ state: "refused", lastProblem: "INSTANCE_CHANGED" });
   });
 
+  it("never goes back in time: an older signed copy is refused, the same copy again is fine", async () => {
+    const newer = "2027-01-03T10:00:00.000Z";
+    const accepted = await decideRefresh(link(k), NOW, village({ [DOC_URL]: json(k.sign(body(), newer)) }));
+    expect(accepted.update.lastSignedAt).toBe(newer);
+    const again = await decideRefresh(link(k, { lastSignedAt: newer }), NOW, village({ [DOC_URL]: json(k.sign(body(), newer)) }));
+    expect(again.event).toBe("verified");
+    const older = await decideRefresh(link(k, { lastSignedAt: newer }), NOW, village({ [DOC_URL]: json(k.sign(body(), "2027-01-02T00:00:00.000Z")) }));
+    expect(older.update).toMatchObject({ state: "refused", lastProblem: "OLDER_THAN_HELD" });
+    expect("doc" in older.update).toBe(false);
+  });
+
+  it("an old shared copy served after a withdrawal never brings the campaign or its names back", async () => {
+    const { proof, ...w } = V1.withdrawn;
+    const withdrawn = await decideRefresh(link(k), NOW, village({ [DOC_URL]: json(k.sign(w, "2027-01-03T10:00:00.000Z")) }));
+    expect(withdrawn.update).toMatchObject({ state: "withdrawn", doc: null, lastSignedAt: "2027-01-03T10:00:00.000Z" });
+    const replay = await decideRefresh(link(k, { ...withdrawn.update, doc: null }), NOW, village({ [DOC_URL]: json(k.sign(body(), "2027-01-03T09:00:00.000Z")) }));
+    expect(replay.update.state).toBe("withdrawn");
+    expect("doc" in replay.update).toBe(false);
+  });
+
   it("a paused link is never due; others are due once their interval passes", () => {
     expect(isDue({ state: "paused-key-changed", lastAttemptAt: null, refreshSeconds: 900 }, NOW)).toBe(false);
     expect(isDue({ state: "ok", lastAttemptAt: new Date(NOW.getTime() - 899_000), refreshSeconds: 900 }, NOW)).toBe(false);
@@ -260,6 +281,9 @@ describe("a refresh (HUB-1, HUB-2)", () => {
     expect(third.update.state).toBe("unreachable");
 
     const dayLater = new Date(NOW.getTime() + 24 * 60 * 60 * 1000);
+    // Two a day apart are not three: the count matters, not only the time.
+    const second = await decideRefresh(link(k, { notFoundCount: 1, firstNotFoundAt: NOW }), dayLater, f);
+    expect(second.update).toMatchObject({ state: "unreachable", notFoundCount: 2 });
     const hidden = await decideRefresh(link(k, { notFoundCount: 2, firstNotFoundAt: NOW }), dayLater, f);
     expect(hidden.event).toBe("hidden-not-found");
     expect(hidden.update).toMatchObject({ state: "not-found", doc: null });

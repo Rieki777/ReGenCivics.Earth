@@ -184,6 +184,7 @@ const LINK_PROBLEM_WORDS: Record<string, string> = {
   BAD_SIGNATURE: "The copy isn't signed by the village's pinned key.",
   KEY_CHANGED: "The village now signs with a different key.",
   INSTANCE_CHANGED: "The address now answers as a different village. Remove the link and link it again only if that is right.",
+  OLDER_THAN_HELD: "The village served an older copy than the one the hub already accepted.",
   "not-allowed": "The address isn't a linked village's https address.",
   "address-refused": "The village's name points at a private or local address.",
   "redirect-refused": "The village redirected the hub somewhere else.",

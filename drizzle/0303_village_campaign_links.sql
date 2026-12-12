@@ -15,6 +15,10 @@
 -- village withdraws the campaign or it is gone for a day, so a co-founder's
 -- name never outlives the village's own document.
 --
+-- `lastSignedAt` is the proof.signedAt of the newest document accepted (shared
+-- or withdrawn). An older signed copy is refused, so a stale copy served again
+-- cannot bring back a withdrawn campaign or a name the village has removed.
+--
 -- Safe to apply before the deploy: old code reads none of it.
 --   npx tsx scripts/run-migration.ts drizzle/0303_village_campaign_links.sql
 
@@ -31,6 +35,7 @@ CREATE TABLE IF NOT EXISTS `village_campaign_links` (
   `lastProblem` VARCHAR(64) NULL DEFAULT NULL,
   `doc` MEDIUMTEXT NULL,
   `docFetchedAt` TIMESTAMP NULL DEFAULT NULL,
+  `lastSignedAt` VARCHAR(40) NULL DEFAULT NULL,
   `refreshSeconds` INT NOT NULL DEFAULT 900,
   `lastAttemptAt` TIMESTAMP NULL DEFAULT NULL,
   `notFoundCount` INT NOT NULL DEFAULT 0,

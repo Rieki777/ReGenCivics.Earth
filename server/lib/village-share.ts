@@ -133,6 +133,8 @@ export interface LinkRow {
   lastProblem: string | null;
   doc: string | null;
   docFetchedAt: Date | null;
+  /** proof.signedAt of the newest document accepted, shared or withdrawn. */
+  lastSignedAt: string | null;
   refreshSeconds: number;
   lastAttemptAt: Date | null;
   notFoundCount: number;
@@ -142,7 +144,7 @@ export interface LinkRow {
 export type LinkUpdate = Partial<Omit<LinkRow, "id" | "origin" | "slug">> & { lastAttemptAt: Date };
 
 /** Why a link is not showing a fresh document, for the admin. */
-export type LinkProblem = ShareProblem | VillageFetchFailure | "BAD_SIGNATURE" | "KEY_CHANGED" | "INSTANCE_CHANGED" | `HTTP_${number}`;
+export type LinkProblem = ShareProblem | VillageFetchFailure | "BAD_SIGNATURE" | "KEY_CHANGED" | "INSTANCE_CHANGED" | "OLDER_THAN_HELD" | `HTTP_${number}`;
 
 export type RefreshEvent = "verified" | "withdrawn" | "key-changed" | "refused" | "unreachable" | "not-found" | "hidden-not-found";
 
@@ -194,7 +196,13 @@ export async function decideRefresh(link: LinkRow, now: Date, fetchJson: FetchJs
 
   const read = readShareDoc(res.body, { origin: link.origin, instanceId: link.instanceId, slug: link.slug });
   if (!read.ok) return failed(link, now, read.problem, "refused");
-  const reset = { notFoundCount: 0, firstNotFoundAt: null, lastProblem: null, pendingKid: null, pendingPublicKeyB64: null };
+  // Never go back in time: a signed copy older than the newest one accepted is
+  // refused, so a stale copy served again cannot bring back a withdrawn
+  // campaign or a name the village has since removed. The same copy again
+  // (the village caches for 5 minutes) is fine.
+  const signedAt = signedAtOf(res.body);
+  if (!signedAt || (link.lastSignedAt && Date.parse(signedAt) < Date.parse(link.lastSignedAt))) return failed(link, now, "OLDER_THAN_HELD", "refused");
+  const reset = { notFoundCount: 0, firstNotFoundAt: null, lastProblem: null, pendingKid: null, pendingPublicKeyB64: null, lastSignedAt: signedAt };
   if (!read.doc.shared) {
     // Switched off: hide at once and drop every name held for it.
     return { update: { lastAttemptAt: now, state: "withdrawn", doc: null, docFetchedAt: null, ...reset }, event: "withdrawn" };
@@ -203,6 +211,12 @@ export async function decideRefresh(link: LinkRow, now: Date, fetchJson: FetchJs
     update: { lastAttemptAt: now, state: "ok", doc: JSON.stringify(read.doc), docFetchedAt: now, refreshSeconds: Math.round(refreshIntervalMs(read.doc.refreshSeconds) / 1000), ...reset },
     event: "verified",
   };
+}
+
+/** The proof's signedAt, when it is a real time. Only read after the signature verified. */
+function signedAtOf(signed: unknown): string | null {
+  const at = (signed as { proof?: { signedAt?: unknown } })?.proof?.signedAt;
+  return typeof at === "string" && at.length <= 40 && Number.isFinite(Date.parse(at)) ? at : null;
 }
 
 /** Whether a link is due a fetch. A paused link waits for an admin. */
@@ -309,7 +323,7 @@ export async function linkVillageCampaign(address: string, linkedBy: number, dep
 
   const prepared = await prepareLink(origin, slug, (url) => fetchVillageJson(url, origin, deps));
   if (!prepared.ok) return prepared;
-  const { key, doc } = prepared;
+  const { key, doc, signedAt } = prepared;
   try {
     const [res] = await db.insert(villageCampaignLinks).values({
       origin,
@@ -320,6 +334,7 @@ export async function linkVillageCampaign(address: string, linkedBy: number, dep
       state: "ok",
       doc: JSON.stringify(doc),
       docFetchedAt: now,
+      lastSignedAt: signedAt,
       refreshSeconds: Math.round(refreshIntervalMs(doc.refreshSeconds) / 1000),
       lastAttemptAt: now,
       linkedBy,
@@ -336,7 +351,7 @@ export async function prepareLink(
   origin: string,
   slug: string,
   fetchJson: FetchJson,
-): Promise<{ ok: true; key: Extract<VillageKey, { ok: true }>; doc: ShareDocShared } | { ok: false; refusal: LinkRefusal; problem?: ShareProblem }> {
+): Promise<{ ok: true; key: Extract<VillageKey, { ok: true }>; doc: ShareDocShared; signedAt: string | null } | { ok: false; refusal: LinkRefusal; problem?: ShareProblem }> {
   const vj = await fetchJson(villageJsonUrl(origin));
   if (vj.kind === "status" && vj.status === 503) return { ok: false, refusal: "village-cannot-sign" };
   if (vj.kind !== "json") return { ok: false, refusal: "village-unreachable" };
@@ -351,7 +366,7 @@ export async function prepareLink(
   const read = readShareDoc(share.body, { origin, instanceId: key.instanceId, slug });
   if (!read.ok) return { ok: false, refusal: "document-refused", problem: read.problem };
   if (!read.doc.shared) return { ok: false, refusal: "campaign-not-shared" };
-  return { ok: true, key, doc: read.doc };
+  return { ok: true, key, doc: read.doc, signedAt: signedAtOf(share.body) };
 }
 
 /** Accept the key a paused link found, then fetch at once under it. */
