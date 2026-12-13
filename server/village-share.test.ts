@@ -172,6 +172,8 @@ describe("a refresh (HUB-1, HUB-2)", () => {
 
   const refused: Array<[string, (d: Record<string, any>) => void, string]> = [
     ["below the floor", (d) => (d.tally.confirmed.valueMinor = 25_000_000), "TOTAL_BELOW_FLOOR"],
+    ["one offer's totals under a floor the document set to 1", (d) => ((d.tally.floor = 1), (d.tally.confirmed.valueMinor = 25_000_000), (d.tally.confirmed.cashMinor = 5_000_000)), "TOTAL_BELOW_FLOOR"],
+    ["a disclaimer of zero-width characters", (d) => (d.disclaimer.text = String.fromCharCode(0x200b, 0x200b, 0xfeff, 0x2060)), "NO_DISCLAIMER"],
     ["an amount beside a name", (d) => (d.cofounders.named[0].valueMinor = 25_000_000), "NAMED_ENTRY_CARRIES_MORE"],
     ["a role beside a name", (d) => (d.cofounders.named[0].role = "Gardener"), "NAMED_ENTRY_CARRIES_MORE"],
     ["a cash need", (d) => d.needs.push({ id: "n-cash", kind: "cash", hubResource: null, label: "Cash", wanted: 1, shortlisted: 0, confirmed: 0, delivered: 0 }), "CASH_NEED_PRESENT"],

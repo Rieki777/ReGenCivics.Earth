@@ -66,13 +66,12 @@ describe("the village campaign page", () => {
 
   it("shows each tally apart and never a sum of tallies, or of cash and value", () => {
     namesQuery.mockReturnValue({ data: undefined });
-    // Above the floor, so every total shows.
+    // At or above the floor of 3, so every total shows.
     const v = view("village-share-v1.2-all-public.json", (d) => {
-      d.tally.floor = 1;
       // No two of these add up to a third, so any sum on the page is a real sum.
-      d.tally.shortlisted = { offers: 3, places: 3, placesByCategory: {}, valueMinor: 310_000_000, cashMinor: 130_000_000 };
-      d.tally.confirmed = { offers: 2, places: 2, placesByCategory: {}, valueMinor: 170_000_000, cashMinor: 50_000_000 };
-      d.tally.delivered = { offers: 1, valueMinor: 70_000_000, cashMinor: 25_000_000 };
+      d.tally.shortlisted = { offers: 5, places: 5, placesByCategory: {}, valueMinor: 310_000_000, cashMinor: 130_000_000 };
+      d.tally.confirmed = { offers: 4, places: 4, placesByCategory: {}, valueMinor: 170_000_000, cashMinor: 50_000_000 };
+      d.tally.delivered = { offers: 3, valueMinor: 70_000_000, cashMinor: 25_000_000 };
     });
     render(<VillageCampaignBody view={v} now={NOW} />);
     const box = screen.getByTestId("village-tallies");
@@ -125,7 +124,8 @@ describe("the village campaign page", () => {
       d.categories = [];
       d.lots = [];
       d.terms.valuePerSeatMinor = 20_000_000;
-      d.cashPerOpenPlace = { perSeatMinor: 4_000_000, openPlaces: 7, basis: "confirmed" };
+      // Worked from the cash target alone, as the village does below its floor.
+      d.cashPerOpenPlace = { perSeatMinor: 4_000_000, openPlaces: 7, basis: null };
     });
     render(<VillageCampaignBody view={v} now={NOW} />);
     const page = document.body.textContent ?? "";

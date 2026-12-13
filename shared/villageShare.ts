@@ -22,6 +22,14 @@
  *  - A named co-founder whose name is shaped like an email address or a long
  *    number is refused as carrying more than a name, as the village's own
  *    `publishableName` would have dropped it.
+ *  - THE HUB'S OWN FLOOR. Totals show only from HUB_MIN_FLOOR (3) offers up,
+ *    whatever floor the document claims: a document that set its floor to 1
+ *    would show one person's offer (ADV, K11). A cash-per-place basis below
+ *    that floor is refused for the same reason.
+ *  - VISIBLE TEXT. The disclaimer, the title, the names and every label must
+ *    carry visible text once zero-width, format and space characters are
+ *    stripped; a disclaimer made of zero-width characters is no disclaimer
+ *    (ADV, K11).
  *  - What comes back is a fresh object holding only the fields named here.
  *    Unknown fields are ignored (an added field is not a version bump), and
  *    ignoring means they are never stored or shown.
@@ -71,6 +79,13 @@ export const SUMMARY_MAX = 2000;
 export const LABEL_MAX = 120;
 export const ID_MAX = 120;
 export const URL_MAX = 512;
+/**
+ * The least number of offers a tally needs before its totals show, whatever
+ * the document says (ADV, K11). The village's default is also 3; a village may
+ * set a higher floor, never a lower one here.
+ */
+export const HUB_MIN_FLOOR = 3;
+
 /** List caps: far above any real campaign, and well under the 256 KB body cap. */
 export const LIST_MAX = { categories: 100, lots: 1000, needs: 200, named: 1000 } as const;
 
@@ -244,7 +259,18 @@ export function signingBody(signed: Record<string, unknown> & { proof?: { signed
 const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v);
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
 const isCountOrNull = (v: unknown): v is number | null => v === null || isCount(v);
-const isText = (v: unknown, max: number, min = 0): v is string => typeof v === "string" && v.length <= max && v.trim().length >= min;
+/**
+ * Characters that show nothing: every Unicode format character (zero-width
+ * space, joiners, the byte order mark, direction marks, soft hyphen), every
+ * separator, ordinary white space, and the blank-looking fillers. Built from
+ * code points so this file carries none of them.
+ */
+const INVISIBLE = new RegExp(`[\\p{Cf}\\p{Z}\\s${[0x034f, 0x115f, 0x1160, 0x180e, 0x3164, 0xffa0].map((c) => String.fromCharCode(c)).join("")}]`, "gu");
+/** Whether a string has any character a person would see. */
+export function hasVisibleText(s: string): boolean {
+  return s.replace(INVISIBLE, "").length > 0;
+}
+const isText = (v: unknown, max: number, min = 0): v is string => typeof v === "string" && v.length <= max && (min === 0 || hasVisibleText(v));
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const CURRENCY_RE = /^[A-Z]{3}$/;
 /** What the village's `publishableName` refuses: an address or a long number beside a name. */
@@ -274,10 +300,10 @@ function httpsLink(raw: unknown): string | null {
   }
 }
 
-/** The floor exactly as the village reads it (`floorOf`): at least 1, 3 when unreadable. */
+/** The floor as the village reads it (`floorOf`: at least 1, 3 when unreadable), raised to the hub's own floor. */
 export function floorOf(raw: unknown): number {
   const n = Number(raw);
-  return Math.max(1, Math.floor(Number.isFinite(n) ? n : 3));
+  return Math.max(HUB_MIN_FLOOR, Math.floor(Number.isFinite(n) ? n : 3));
 }
 
 class Refused extends Error {
@@ -375,7 +401,7 @@ function read(raw: unknown, expect?: ShareExpect): ShareDoc {
   ) {
     refuse("MISSING_FIELD");
   }
-  if (!isObj(d.disclaimer) || typeof d.disclaimer.text !== "string" || d.disclaimer.text.trim() === "") refuse("NO_DISCLAIMER");
+  if (!isObj(d.disclaimer) || typeof d.disclaimer.text !== "string" || !hasVisibleText(d.disclaimer.text)) refuse("NO_DISCLAIMER");
 
   const origin = httpsOriginOf(d.village.origin);
   let join: URL | null = null;
@@ -431,6 +457,9 @@ function read(raw: unknown, expect?: ShareExpect): ShareDoc {
   const cp = d.cashPerOpenPlace;
   if (!isObj(cp) || !isCountOrNull(cp.perSeatMinor) || !isCount(cp.openPlaces)) refuse("BAD_FIELD");
   const basis: TallyTier | null = (TALLY_TIERS as readonly string[]).includes(cp.basis) ? cp.basis : null;
+  // The village names a basis only once that tally reached its floor; below the
+  // hub's floor the cash per place could be worked back to one person's cash.
+  if (basis !== null && (tally[basis] === null || (tally[basis] as ShareTier).offers < floor)) refuse("TOTAL_BELOW_FLOOR");
 
   const categories = readList(d.categories, LIST_MAX.categories, (x): ShareCategory => {
     if (!isObj(x) || !isText(x.id, ID_MAX) || !isText(x.label, LABEL_MAX, 1) || !isCount(x.minimumMinor) || !isCount(x.lots)) return refuse("BAD_FIELD");

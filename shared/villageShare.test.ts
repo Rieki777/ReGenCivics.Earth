@@ -167,6 +167,62 @@ describe("the hub's own checks", () => {
   });
 });
 
+describe("what ADV broke on the reader side (K11)", () => {
+  /** Characters that show nothing, built from code points so the test file carries none. */
+  const invisible = String.fromCharCode(0x200b, 0x200c, 0x200d, 0x2060, 0xfeff, 0x00ad, 0x200e, 0x3164, 0x20, 0xa0, 0x3000);
+
+  it("enforces a floor of 3 whatever the document says", () => {
+    const d = doc();
+    d.tally.floor = 1;
+    d.tally.confirmed.valueMinor = 25_000_000;
+    d.tally.confirmed.cashMinor = 5_000_000;
+    expect(readShareDoc(d)).toEqual({ ok: false, problem: "TOTAL_BELOW_FLOOR" });
+    // Control: three offers carry totals under a document floor of 1, and the floor reads as 3.
+    const ok = doc();
+    ok.tally.floor = 1;
+    ok.tally.confirmed = { offers: 3, places: 3, placesByCategory: {}, valueMinor: 75_000_000, cashMinor: 15_000_000 };
+    const read = readShareDoc(ok);
+    expect(read).toMatchObject({ ok: true });
+    expect((read as { doc: ShareDocShared }).doc.tally.floor).toBe(3);
+    // A village may set a higher floor, and the hub holds it to it.
+    const five = doc();
+    five.tally.floor = 5;
+    five.tally.confirmed = { offers: 4, places: 4, placesByCategory: {}, valueMinor: 1, cashMinor: null };
+    expect(readShareDoc(five)).toEqual({ ok: false, problem: "TOTAL_BELOW_FLOOR" });
+  });
+
+  it("refuses cash per place worked from a tally below the floor, or from a private one", () => {
+    const d = doc();
+    d.cashPerOpenPlace.basis = "confirmed";
+    expect(readShareDoc(d)).toEqual({ ok: false, problem: "TOTAL_BELOW_FLOOR" });
+    const { proof, ...byDefault } = structuredClone(V12.signed);
+    byDefault.cashPerOpenPlace.basis = "shortlisted";
+    expect(readShareDoc(byDefault)).toEqual({ ok: false, problem: "TOTAL_BELOW_FLOOR" });
+    // Control: a basis that reached the floor reads.
+    const ok = doc();
+    ok.tally.confirmed = { offers: 3, places: 3, placesByCategory: {}, valueMinor: 75_000_000, cashMinor: 15_000_000 };
+    ok.cashPerOpenPlace.basis = "confirmed";
+    expect(readShareDoc(ok)).toMatchObject({ ok: true });
+  });
+
+  it("refuses a disclaimer with no visible text, zero-width characters and all", () => {
+    const d = doc();
+    d.disclaimer.text = invisible;
+    expect(readShareDoc(d)).toEqual({ ok: false, problem: "NO_DISCLAIMER" });
+    const ok = doc();
+    ok.disclaimer.text = `${invisible}Join as a co-founder.${invisible}`;
+    expect(readShareDoc(ok)).toMatchObject({ ok: true });
+  });
+
+  it("refuses an invisible title, label or name", () => {
+    for (const mutate of [(d: Record<string, any>) => (d.campaign.title = invisible), (d: Record<string, any>) => (d.needs[0].label = invisible), (d: Record<string, any>) => (d.cofounders.named[0].displayName = invisible), (d: Record<string, any>) => (d.village.name = invisible)]) {
+      const d = doc();
+      mutate(d);
+      expect(readShareDoc(d)).toEqual({ ok: false, problem: "BAD_FIELD" });
+    }
+  });
+});
+
 describe("the four tallies, public ones only (R29 item 7, contract v1.2)", () => {
   it("reads the village's default: offered and confirmed public, shortlisted and delivered private", () => {
     const { proof, ...d } = V12.signed;

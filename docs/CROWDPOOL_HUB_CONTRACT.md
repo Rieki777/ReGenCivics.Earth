@@ -343,6 +343,13 @@ present and a private one is null; the hub shows only the tallies that are there
 reads a null as zero, and refuses a document missing a key. A campaign whose mode is
 `seats` reads "a place in the village" on the hub, as in Village OS.
 
+**Where the hub is stricter than the village's reader (K11).** Totals show only from 3
+offers up whatever floor the document claims, and a cash-per-place `basis` below that floor
+is refused. A disclaimer, title, label or name with no visible text once zero-width, format
+and space characters are stripped is refused. From contract v1.2.2 the village's public
+money figures arrive rounded down to $10,000 and refreshed once a day; the hub shows them
+as given and never computes a difference between two copies.
+
 **crowdpoolShare**
 
 | Version | Meaning | Since |
