@@ -1,5 +1,5 @@
 {
-  "note": "Built and signed by Village OS's own buildShareDoc and signDocument (wt/crowdpool-spec 6ba207e7, contract v1.2.2) with a throwaway test key; public tallies: all four",
+  "note": "Built and signed by Village OS's own buildShareDoc and signDocument (wt/crowdpool-spec 0cbf2af3, contract v1.2.3) with a throwaway test key; public tallies: all four",
   "villageJson": {
     "protocol": "village-export/1",
     "kind": "village",
@@ -8,8 +8,8 @@
     "publicKey": {
       "alg": "ed25519",
       "kid": "k-test",
-      "publicKeyBase64url": "Vg2MjA4lRJ5Yk0udB25_CsZ9RaLU9Y8DEGkh_JhkK0c",
-      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAVg2MjA4lRJ5Yk0udB25/CsZ9RaLU9Y8DEGkh/JhkK0c=\n-----END PUBLIC KEY-----\n"
+      "publicKeyBase64url": "2NUR9zia8vZE5F030ij6b2xPKDitf9eu0iJ5wNbhsf0",
+      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA2NUR9zia8vZE5F030ij6b2xPKDitf9eu0iJ5wNbhsf0=\n-----END PUBLIC KEY-----\n"
     },
     "supports": [
       "crowdpool-share/1"
@@ -18,7 +18,7 @@
       "alg": "ed25519",
       "kid": "k-test",
       "signedAt": "2027-01-01T00:00:00.000Z",
-      "signature": "vdB0wqYbKnhvul5EFE2_yTtKj-IUGOeuoSe7EQVizcymjpu0trGIMK6RixyabBPQJCIh9iHK4EN3efcEQ6IJBQ"
+      "signature": "FOyLF0maeYMAo7pg3UqsMw74x9Sae8iYV5_ezm4sgC2kb0LiKST4lkQDP0ULZAbg0H1HovvPeGMMvCABUI4DBA"
     }
   },
   "signed": {
@@ -230,7 +230,7 @@
       "alg": "ed25519",
       "kid": "k-test",
       "signedAt": "2027-01-01T00:00:01.000Z",
-      "signature": "M036g5Nc_ZQXM9jwp62Vx4a9Sq-4f0C54oGkUvdKFuj0BliGhr-Yl82z9D5Q1z6VyHd0Kj30QWFNs0IeqNWiCg"
+      "signature": "pYR8nfNRxhwPTD-cHUojN3cNL5QEuA8B5Xmd9Pkhnw6bLZ-3oIVuRRid7aW_4yrsS53J0omjAeXpNsVFZTqrBA"
     }
   },
   "withdrawn": {
@@ -248,7 +248,7 @@
       "alg": "ed25519",
       "kid": "k-test",
       "signedAt": "2027-01-02T00:00:01.000Z",
-      "signature": "ufxwL6QKOY4uQT_AOSwI1WU4zqCR3xHd4bBlXBDEXNqdys7aHGVEnIklZFUqcAGyw-k8zk28wtOvkJSybnX5DQ"
+      "signature": "Pc17YOVUcxKnnib_EutkB5ae_7u7U9KibVJCxFtPs0apZ1vIo65Fs3CcdsATjhtWzhQmCwuQTqXyrwowTmcXCg"
     }
   }
 }

@@ -206,7 +206,7 @@ describe("what ADV broke on the reader side (K11)", () => {
 
   it("refuses a disclaimer of any default-ignorable characters: Hangul fillers, variation selectors, tags", () => {
     const ignorable = String.fromCodePoint(0x115f, 0x1160, 0x3164, 0xffa0, 0x034f, 0x17b4, 0x17b5, 0x180b, 0x180f, 0xfe00, 0xfe0f, 0x2065, 0xfff0, 0x1bca0, 0xe0001, 0xe0020, 0xe0100);
-    for (const text of [ignorable, String.fromCodePoint(0x3164).repeat(40), String.fromCodePoint(0xfe0f, 0x17b4, 0xe0100)]) {
+    for (const text of [ignorable, String.fromCodePoint(0x3164).repeat(40), String.fromCodePoint(0xfe0f, 0x17b4, 0xe0100), String.fromCodePoint(0x2800).repeat(12)]) {
       const d = doc();
       d.disclaimer.text = text;
       expect(readShareDoc(d)).toEqual({ ok: false, problem: "NO_DISCLAIMER" });
@@ -236,10 +236,12 @@ describe("what ADV broke on the reader side (K11)", () => {
     const spaced = doc();
     spaced.cofounders.named[0].displayName = invisible;
     expect(readShareDoc(spaced)).toEqual({ ok: false, problem: "NAMED_ENTRY_CARRIES_MORE" });
-    // A name of zero-width characters alone passes that rule, and the hub still refuses it.
-    const zeroWidth = doc();
-    zeroWidth.cofounders.named[0].displayName = String.fromCharCode(0x200b, 0x200d, 0x2060);
-    expect(readShareDoc(zeroWidth)).toEqual({ ok: false, problem: "BAD_FIELD" });
+    // A name of zero-width characters or Braille blanks alone is no name to the village's rule either (v1.2.3).
+    for (const name of [String.fromCharCode(0x200b, 0x200d, 0x2060), String.fromCharCode(0x2800, 0x2800)]) {
+      const zeroWidth = doc();
+      zeroWidth.cofounders.named[0].displayName = name;
+      expect(readShareDoc(zeroWidth)).toEqual({ ok: false, problem: "NAMED_ENTRY_CARRIES_MORE" });
+    }
   });
 });
 
@@ -259,6 +261,14 @@ describe("the village reader's tighter checks, matched (v1.2.2 6ba207e7, less th
     old.tally.confirmed = above(1_234_567, 89);
     expect(readShareDoc(old)).toMatchObject({ ok: true });
     expect(JSON.stringify((readShareDoc(old) as { doc: ShareDocShared }).doc)).not.toContain("publicRoundingWhole");
+  });
+
+  it("refuses money that isn't a whole, non-negative count of minor units (v1.2.3)", () => {
+    for (const valueMinor of ["75000000", -1_000_000, 1.5, undefined, Number.MAX_SAFE_INTEGER + 2]) {
+      const d = doc();
+      d.tally.confirmed = { ...above(75_000_000, 15_000_000), valueMinor };
+      expect(readShareDoc(d), String(valueMinor)).toEqual({ ok: false, problem: "MISSING_FIELD" });
+    }
   });
 
   it("requires the campaign's currency", () => {

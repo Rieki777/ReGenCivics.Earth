@@ -1,5 +1,5 @@
 {
-  "note": "Built and signed by Village OS's own buildShareDoc and signDocument (wt/crowdpool-spec 6ba207e7, contract v1.2.2) with a throwaway test key; public tallies: the default, offered and confirmed",
+  "note": "Built and signed by Village OS's own buildShareDoc and signDocument (wt/crowdpool-spec 0cbf2af3, contract v1.2.3) with a throwaway test key; public tallies: the default, offered and confirmed",
   "villageJson": {
     "protocol": "village-export/1",
     "kind": "village",
@@ -8,8 +8,8 @@
     "publicKey": {
       "alg": "ed25519",
       "kid": "k-test",
-      "publicKeyBase64url": "VqnZq0FRt69OaRd0WKk553BZ1t8uDg4CdF9eC4Fvu1A",
-      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAVqnZq0FRt69OaRd0WKk553BZ1t8uDg4CdF9eC4Fvu1A=\n-----END PUBLIC KEY-----\n"
+      "publicKeyBase64url": "uuTtS20Z4RXce8V2--HaYvshN9odZOJin5qn_kN6ips",
+      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAuuTtS20Z4RXce8V2++HaYvshN9odZOJin5qn/kN6ips=\n-----END PUBLIC KEY-----\n"
     },
     "supports": [
       "crowdpool-share/1"
@@ -18,7 +18,7 @@
       "alg": "ed25519",
       "kid": "k-test",
       "signedAt": "2027-01-01T00:00:00.000Z",
-      "signature": "TKfbIwhvv3xD53o5lNuZI6PIMLOvwcLwpvAu4845WmEu6W5hwvKJkZWYUmkxKh3khWHBWHrP3huPoF-CcNF_Cw"
+      "signature": "F0un8-oJfFw2fVoNiAbZrnfzerHyaBiW4BbAJ0blcqBthEwtJ1IQeOAFiKuMkae2Cmx1o2l34QlDZT69ls2BCA"
     }
   },
   "signed": {
@@ -218,7 +218,7 @@
       "alg": "ed25519",
       "kid": "k-test",
       "signedAt": "2027-01-01T00:00:01.000Z",
-      "signature": "wqeUSBuGfHApplFXUah4lqNCRezL6dJpkOKB8B0fcMxrk1NwWONKnEhkC6yvK5IlXp8OIyXYo4XSwLn0_eFPAQ"
+      "signature": "aS3KMyR9Vx8CWYkg-fTuqX-BhXbnfnjL7VAIgJEDpHAUNzTJ5T0uLfvJDitYvU_xNKEd0HGrF5k_PV6VJJpjCw"
     }
   },
   "withdrawn": {
@@ -236,7 +236,7 @@
       "alg": "ed25519",
       "kid": "k-test",
       "signedAt": "2027-01-02T00:00:01.000Z",
-      "signature": "ugmpmEF3ix51dVxohRMcZhuy506MiLRvCteE34sejymrV5j_5O-hXo8Du5RXVyJnFy-i4tWW4CzucuTZtnZCBA"
+      "signature": "v6Q-8jdA2UYyDLKmhqMTS1bQG03dpEPgEfQkb5X4ws2Y7ccfBxUaSUaMbMQiJgds9u1lStgIeFgO4aosIhUUDg"
     }
   }
 }

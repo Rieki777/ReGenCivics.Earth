@@ -33,7 +33,7 @@
  *    TOTAL_NOT_ROUNDED (K11's rounding and K20 (a) to (c) are superseded); the
  *    floor of 3 above stays.
  *  - VISIBLE TEXT. The disclaimer, the title, the names and every label must
- *    carry visible text once default-ignorable, format and space characters are
+ *    carry visible text once default-ignorable characters, the Braille blank and spaces are
  *    stripped; a disclaimer made of zero-width characters is no disclaimer
  *    (ADV, K11).
  *  - What comes back is a fresh object holding only the fields named here.
@@ -266,16 +266,15 @@ const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === "obj
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
 const isCountOrNull = (v: unknown): v is number | null => v === null || isCount(v);
 /**
- * Characters that show nothing: every Unicode default-ignorable code point
- * (zero-width characters, joiners, the byte order mark, direction marks, the
- * soft hyphen, Hangul fillers, variation selectors, tags, and the reserved
- * ones), every other format character, every separator, and ordinary white
- * space. Written as Unicode properties, so this file carries none of them.
- * Default-ignorable joined 2026-12-12 after the adversary lane's v1.2.2 report:
- * the zero-width and format list alone let variation selectors and the like
- * through as "visible".
+ * Characters that show nothing, exactly as the village's `visibleText`
+ * (Village OS shared/crowdpool/states.ts, contract v1.2.3) strips them: every
+ * Unicode default-ignorable code point (zero-width characters, joiners, the
+ * byte order mark, direction marks, the soft hyphen, Hangul fillers, variation
+ * selectors, tags), the Braille blank (U+2800), and white space. Written as a
+ * property and an escape, so this file carries none of them. Matching the
+ * village's set keeps both readers refusing the same documents.
  */
-const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Z}\s]/gu;
+const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\u2800\s]/gu;
 /** Whether a string has any character a person would see. */
 export function hasVisibleText(s: string): boolean {
   return s.replace(INVISIBLE, "").length > 0;
@@ -306,7 +305,8 @@ export function httpsOriginOf(raw: unknown): string | null {
  */
 export function publishableName(raw: string): string | null {
   const one = String(raw ?? "").replace(/\s+/g, " ").trim();
-  if (one === "" || one.includes("@") || /\d{6,}/.test(one)) return null;
+  // A name nobody can see is no name (v1.2.3).
+  if (!hasVisibleText(one) || one.includes("@") || /\d{6,}/.test(one)) return null;
   return one.length > NAME_MAX ? one.slice(0, NAME_MAX).trim() : one;
 }
 
@@ -353,6 +353,10 @@ function readTier(raw: unknown, floor: number, withPlaces: boolean): ShareTier |
   if (raw === undefined || raw === null) return null;
   if (!isObj(raw) || typeof raw.offers !== "number") return refuse("MISSING_FIELD");
   if (raw.offers < floor && (raw.valueMinor != null || raw.cashMinor != null)) refuse("TOTAL_BELOW_FLOOR");
+  // Money is exact (R45): a whole count of minor units, never negative, never text (v1.2.3).
+  for (const money of [raw.valueMinor, raw.cashMinor]) {
+    if (money !== null && !(Number.isSafeInteger(money) && money >= 0)) refuse("MISSING_FIELD");
+  }
   if (!isCount(raw.offers) || !isCountOrNull(raw.valueMinor ?? null) || !isCountOrNull(raw.cashMinor ?? null)) refuse("BAD_FIELD");
   let places: number | null = null;
   if (withPlaces) {
