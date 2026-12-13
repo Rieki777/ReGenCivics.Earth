@@ -302,6 +302,39 @@ describe("the village reader's tighter checks, matched (v1.2.2 6ba207e7, less th
     expect(readShareDoc(d)).toEqual({ ok: false, problem: "TOTAL_BELOW_FLOOR" });
   });
 
+  it("finds an address or a long number however it is written (ADV on v1.2.4)", () => {
+    const cp = (...c: number[]) => String.fromCodePoint(...c);
+    const fullWidth = (digits: string) => [...digits].map((d) => cp(0xff10 + Number(d))).join("");
+    const arabicIndic = (digits: string) => [...digits].map((d) => cp(0x0660 + Number(d))).join("");
+    const bypasses = [
+      `Ana ${fullWidth("8885551234")}`,
+      `Ana ${arabicIndic("8885551234")}`,
+      `Ana 888${cp(0x200b)}555${cp(0x2060)}12${cp(0x00ad)}34`,
+      `ana${cp(0xff20)}mail.example`,
+      `ana${cp(0xfe6b)}mail.example`,
+      `Ana 88${fullWidth("8")}5${arabicIndic("55")}`,
+    ];
+    for (const displayName of bypasses) {
+      const d = doc();
+      d.cofounders.named[0].displayName = displayName;
+      expect(readShareDoc(d), JSON.stringify(displayName)).toEqual({ ok: false, problem: "NAMED_ENTRY_CARRIES_MORE" });
+    }
+    // Control: a short number and plain words still read.
+    for (const displayName of ["Ana Ribeiro", "Ana 12345", `Ana ${fullWidth("12345")}`]) {
+      const d = doc();
+      d.cofounders.named[0].displayName = displayName;
+      expect(readShareDoc(d), displayName).toMatchObject({ ok: true });
+    }
+  });
+
+  it("shows a name without the characters nobody sees", () => {
+    const d = doc();
+    d.cofounders.named[0].displayName = `Ana${String.fromCodePoint(0x200b)} Rib${String.fromCodePoint(0x00ad)}eiro${String.fromCodePoint(0xfe0f)}`;
+    const read = readShareDoc(d);
+    expect(read).toMatchObject({ ok: true });
+    expect((read as { doc: ShareDocShared }).doc.cofounders.named[0].displayName).toBe("Ana Ribeiro");
+  });
+
   it("re-runs the village's own name rule on every name", () => {
     for (const displayName of ["Ana  Ribeiro", " Ana", "Ana ", "x".repeat(61), "ana@mail.example", "Ana 5551234567"]) {
       const d = doc();

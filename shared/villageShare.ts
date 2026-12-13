@@ -21,7 +21,10 @@
  *    linked origin and the linked slug (NOT_THIS_CAMPAIGN).
  *  - A named co-founder whose name is shaped like an email address or a long
  *    number is refused as carrying more than a name, as the village's own
- *    `publishableName` would have dropped it.
+ *    `publishableName` would have dropped it. The test folds the name first
+ *    (NFKC, hidden characters removed, any script's digits), so full-width
+ *    digits, Arabic-Indic digits, a full-width at sign, or a number split by
+ *    zero-width characters cannot slip through (`carriesContact`).
  *  - THE HUB'S OWN FLOOR. Totals show only from HUB_MIN_FLOOR (3) offers up,
  *    whatever floor the document claims: a document that set its floor to 1
  *    would show one person's offer (ADV, K11). A cash-per-place basis below
@@ -284,7 +287,22 @@ const isText = (v: unknown, max: number, min = 0): v is string => typeof v === "
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const CURRENCY_RE = /^[A-Z]{3}$/;
 /** What the village's `publishableName` refuses: an address or a long number beside a name. */
-const ADDRESS_SHAPED = /@|\d{6,}/;
+/** Characters a name can carry that a person never sees: format characters and every default-ignorable code point. */
+const HIDDEN_IN_NAME = /[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu;
+
+/**
+ * Whether a name carries an address or a long number, however it is written
+ * (ADV on v1.2.4). The name is folded first: NFKC turns full-width digits and
+ * a full-width or small at sign into their plain forms, and every hidden
+ * character (zero-width space, word joiner, soft hyphen) is removed so it
+ * cannot split a number. A digit is any decimal digit (`\p{Nd}`), so
+ * Arabic-Indic and other scripts' digits count. Village OS's v1.2.5 does the
+ * same in its own rule.
+ */
+export function carriesContact(name: string): boolean {
+  const folded = name.normalize("NFKC").replace(HIDDEN_IN_NAME, "");
+  return folded.includes("@") || /\p{Nd}{6,}/u.test(folded);
+}
 
 /** A plain https origin with no path, no credentials and the default port, or null. */
 export function httpsOriginOf(raw: unknown): string | null {
@@ -445,10 +463,12 @@ function read(raw: unknown, expect?: ShareExpect): ShareDoc {
     if (!isObj(n) || Object.keys(n).some((k) => k !== "displayName" && k !== "seatKind") || !(SEAT_KINDS as readonly string[]).includes(n.seatKind)) {
       return refuse("NAMED_ENTRY_CARRIES_MORE");
     }
-    // The village's own name rule, re-run: no address, no long number, nothing blank, already trimmed and short.
-    if (typeof n.displayName !== "string" || ADDRESS_SHAPED.test(n.displayName) || publishableName(n.displayName) !== n.displayName) return refuse("NAMED_ENTRY_CARRIES_MORE");
+    // The village's own name rule, re-run (nothing blank, already trimmed and short), and the hub's folded
+    // contact test: no address and no long number in any script or width, nor split by hidden characters.
+    if (typeof n.displayName !== "string" || carriesContact(n.displayName) || publishableName(n.displayName) !== n.displayName) return refuse("NAMED_ENTRY_CARRIES_MORE");
     if (!isText(n.displayName, NAME_MAX, 1)) return refuse("BAD_FIELD");
-    return { displayName: n.displayName, seatKind: n.seatKind };
+    // Shown without the characters nobody sees.
+    return { displayName: n.displayName.replace(HIDDEN_IN_NAME, ""), seatKind: n.seatKind };
   });
 
   const needs = readList(d.needs, LIST_MAX.needs, (n): ShareNeed => {

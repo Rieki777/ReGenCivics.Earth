@@ -354,7 +354,10 @@ live and exact and show as given: Rye ruled (R45, 2026-12-12) that people guessi
 which offer is fine, so there is no rounding step and no rounding check. As in the village's
 own reader, the currency is required, money that is not a whole, non-negative count is
 refused, a waiting count without a public shortlist is refused, and every named co-founder
-must already be what the village's name rule makes of it.
+must already be what the village's name rule makes of it. The address and long-number test
+runs on the name folded (NFKC, format and default-ignorable characters removed, digits of
+any script), so width, script or a hidden splitter cannot get a contact past it, and a name
+shows without its hidden characters.
 
 **crowdpoolShare**
 
