@@ -26,12 +26,16 @@
  *    whatever floor the document claims: a document that set its floor to 1
  *    would show one person's offer (ADV, K11). A cash-per-place basis below
  *    that floor is refused for the same reason.
- *  - ROUNDED MONEY (v1.2.2). A tally's value and cash must sit on a step of
- *    PUBLIC_ROUNDING_MIN_WHOLE (10,000) whole units of the campaign's currency;
- *    anything finer is refused (TOTAL_NOT_ROUNDED), because a finer figure lets
- *    a reader difference two copies into one offer. The village rounds down and
+ *  - ROUNDED MONEY (v1.2.2, K20). A tally's value and cash must sit on the
+ *    document's own step, `publicRoundingWhole` whole units of the campaign's
+ *    currency, never under PUBLIC_ROUNDING_MIN_WHOLE (10,000); anything finer
+ *    is refused (TOTAL_NOT_ROUNDED), because a finer figure lets a reader
+ *    difference two copies into one offer. A document without the field reads
+ *    as 10,000. The server pins the step on first read and refuses a later
+ *    smaller one (server/lib/village-share.ts). The village rounds down and
  *    refreshes once a day; the hub shows the figures as given and never
- *    compares two copies.
+ *    compares two copies. WHERE the field sits is SPEC's v1.2.3 to say: until
+ *    then the reader takes `tally.publicRoundingWhole`, else a top-level one.
  *  - VISIBLE TEXT. The disclaimer, the title, the names and every label must
  *    carry visible text once default-ignorable, format and space characters are
  *    stripped; a disclaimer made of zero-width characters is no disclaimer
@@ -185,6 +189,8 @@ export interface ShareDocShared {
   terms: { valuePerSeatMinor: number | null; minCashPerPlaceMinor: number; maxYears: number; roleRequired: true };
   targets: { valueMinor: number; cashMinor: number; places: number };
   tally: ShareTally;
+  /** The public rounding step in whole units of the currency, 10,000 at least (K20). */
+  publicRoundingWhole: number;
   /** `basis` is informative: the tier the village counted against, or null when it does not say. */
   cashPerOpenPlace: { perSeatMinor: number | null; openPlaces: number; basis: TallyTier | null };
   categories: ShareCategory[];
@@ -461,7 +467,11 @@ function read(raw: unknown, expect?: ShareExpect): ShareDoc {
   });
 
   const floor = floorOf(d.tally.floor);
-  const step = PUBLIC_ROUNDING_MIN_WHOLE * 10 ** minorDigits(d.campaign.currency);
+  // The document's own step (K20), never under 10,000 whole units; absent reads as 10,000.
+  const rawStep = d.tally.publicRoundingWhole ?? d.publicRoundingWhole;
+  const stepWhole = rawStep === undefined || rawStep === null ? PUBLIC_ROUNDING_MIN_WHOLE : rawStep;
+  if (!Number.isSafeInteger(stepWhole) || stepWhole < PUBLIC_ROUNDING_MIN_WHOLE) refuse("TOTAL_NOT_ROUNDED");
+  const step = stepWhole * 10 ** minorDigits(d.campaign.currency);
   // The waiting count travels only with a public shortlist (share-contract 4.3).
   if (d.tally.shortlisted === null && d.tally.waitingOnPerson !== null && d.tally.waitingOnPerson !== undefined) refuse("TOTAL_BELOW_FLOOR");
   // Every key is present in v1.2: null for a tally kept in admin, never absent.
@@ -524,6 +534,7 @@ function read(raw: unknown, expect?: ShareExpect): ShareDoc {
     terms: { valuePerSeatMinor: t.valuePerSeatMinor, minCashPerPlaceMinor: t.minCashPerPlaceMinor, maxYears: t.maxYears, roleRequired: true },
     targets: { valueMinor: g.valueMinor, cashMinor: g.cashMinor, places: g.places },
     tally,
+    publicRoundingWhole: stepWhole,
     cashPerOpenPlace: { perSeatMinor: cp.perSeatMinor, openPlaces: cp.openPlaces, basis },
     categories,
     lots,

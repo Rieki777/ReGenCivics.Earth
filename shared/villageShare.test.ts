@@ -265,6 +265,32 @@ describe("v1.2.2's tighter reader, matched (6ba207e7)", () => {
     expect(readShareDoc(yen)).toEqual({ ok: false, problem: "TOTAL_NOT_ROUNDED" });
   });
 
+  it("checks rounding against the document's own step, never under 10,000 (K20)", () => {
+    const at = (where: "tally" | "top", whole: number) => {
+      const d = doc();
+      if (where === "tally") d.tally.publicRoundingWhole = whole;
+      else d.publicRoundingWhole = whole;
+      return d;
+    };
+    for (const where of ["tally", "top"] as const) {
+      const fine = at(where, 20_000);
+      fine.tally.confirmed = above(80_000_000, 20_000_000);
+      const read = readShareDoc(fine);
+      expect(read, where).toMatchObject({ ok: true });
+      expect((read as { doc: ShareDocShared }).doc.publicRoundingWhole).toBe(20_000);
+      // On the old 10,000 step, off the document's own 20,000 step.
+      const off = at(where, 20_000);
+      off.tally.confirmed = above(81_000_000, 20_000_000); // 810,000: a multiple of 10,000, not of 20,000
+      expect(readShareDoc(off), where).toEqual({ ok: false, problem: "TOTAL_NOT_ROUNDED" });
+    }
+    for (const whole of [5_000, 9_999, 10_000.5, -10_000]) {
+      expect(readShareDoc(at("tally", whole)), String(whole)).toEqual({ ok: false, problem: "TOTAL_NOT_ROUNDED" });
+    }
+    // Absent reads as 10,000.
+    const plain = readShareDoc(doc());
+    expect((plain as { doc: ShareDocShared }).doc.publicRoundingWhole).toBe(10_000);
+  });
+
   it("requires the campaign's currency", () => {
     const d = doc();
     delete d.campaign.currency;

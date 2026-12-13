@@ -82,6 +82,7 @@ function link(k: { kid: string; publicKeyB64: string }, over: Partial<LinkRow> =
     doc: GOOD_COPY,
     docFetchedAt: new Date("2027-01-03T11:00:00.000Z"),
     lastSignedAt: null,
+    pinnedStepWhole: null,
     refreshSeconds: 900,
     lastAttemptAt: new Date("2027-01-03T11:00:00.000Z"),
     notFoundCount: 0,
@@ -243,6 +244,35 @@ describe("a refresh (HUB-1, HUB-2)", () => {
     const replay = await decideRefresh(link(k, { ...withdrawn.update, doc: null }), NOW, village({ [DOC_URL]: json(k.sign(body(), "2027-01-03T09:00:00.000Z")) }));
     expect(replay.update.state).toBe("withdrawn");
     expect("doc" in replay.update).toBe(false);
+  });
+
+  it("pins the rounding step on first read; a later step may rise by a whole multiple, never fall (K20)", async () => {
+    const withStep = (whole: number | undefined) => {
+      const d = body();
+      if (whole !== undefined) d.tally.publicRoundingWhole = whole;
+      return d;
+    };
+    const first = await decideRefresh(link(k), NOW, village({ [DOC_URL]: json(k.sign(withStep(20_000))) }));
+    expect(first.update).toMatchObject({ state: "ok", pinnedStepWhole: 20_000 });
+    const pinned = (over: Partial<LinkRow> = {}) => link(k, { pinnedStepWhole: 20_000, ...over });
+    // Smaller, or absent (which reads as 10,000), is refused and the copy kept.
+    for (const step of [10_000, undefined]) {
+      const r = await decideRefresh(pinned(), NOW, village({ [DOC_URL]: json(k.sign(withStep(step))) }));
+      expect(r.update, String(step)).toMatchObject({ state: "refused", lastProblem: "STEP_BELOW_PIN" });
+      expect("doc" in r.update).toBe(false);
+    }
+    // A raise that isn't a whole multiple (20,000 to 50,000) is refused; 20,000 to 40,000 is fine and re-pins.
+    const odd = await decideRefresh(pinned(), NOW, village({ [DOC_URL]: json(k.sign(withStep(50_000))) }));
+    expect(odd.update).toMatchObject({ state: "refused", lastProblem: "STEP_BELOW_PIN" });
+    const raised = await decideRefresh(pinned(), NOW, village({ [DOC_URL]: json(k.sign(withStep(40_000))) }));
+    expect(raised.update).toMatchObject({ state: "ok", pinnedStepWhole: 40_000 });
+    // A withdrawal keeps the pin, and so does a key change: neither writes it.
+    const { proof, ...w } = V1.withdrawn;
+    const gone = await decideRefresh(pinned(), NOW, village({ [DOC_URL]: json(k.sign(w)) }));
+    expect("pinnedStepWhole" in gone.update).toBe(false);
+    const rotated = villageKey("k2");
+    const rekey = await decideRefresh(pinned(), NOW, village({ [DOC_URL]: json(rotated.sign(withStep(20_000))), [VJ_URL]: json(rotated.villageJson()) }));
+    expect("pinnedStepWhole" in rekey.update).toBe(false);
   });
 
   it("a paused link is never due; others are due once their interval passes", () => {

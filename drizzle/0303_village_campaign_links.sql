@@ -19,6 +19,11 @@
 -- or withdrawn). An older signed copy is refused, so a stale copy served again
 -- cannot bring back a withdrawn campaign or a name the village has removed.
 --
+-- `pinnedStepWhole` is the public rounding step (whole units of the campaign's
+-- currency) pinned the first time the campaign was read, as the key is (K20).
+-- A later document with a smaller step, or a raise that isn't a whole multiple
+-- of it, is refused; nothing but removing the link resets it.
+--
 -- Safe to apply before the deploy: old code reads none of it.
 --   npx tsx scripts/run-migration.ts drizzle/0303_village_campaign_links.sql
 
@@ -36,6 +41,7 @@ CREATE TABLE IF NOT EXISTS `village_campaign_links` (
   `doc` MEDIUMTEXT NULL,
   `docFetchedAt` TIMESTAMP NULL DEFAULT NULL,
   `lastSignedAt` VARCHAR(40) NULL DEFAULT NULL,
+  `pinnedStepWhole` INT NULL DEFAULT NULL,
   `refreshSeconds` INT NOT NULL DEFAULT 900,
   `lastAttemptAt` TIMESTAMP NULL DEFAULT NULL,
   `notFoundCount` INT NOT NULL DEFAULT 0,

@@ -351,7 +351,11 @@ variation selectors included). From contract v1.2.2 (Village OS
 `wt/crowdpool-spec` 6ba207e7) the village's public money figures arrive rounded down to a
 step of 10,000 whole units of the campaign's currency and refreshed once a day; a tally
 total off that step is refused (`TOTAL_NOT_ROUNDED`), the figures show as given, and the
-hub never computes a difference between two copies. As in the village's own v1.2.2 reader,
+hub never computes a difference between two copies. Under K20 the step is the document's
+own `publicRoundingWhole` (never under 10,000 whole units), pinned the first time the hub
+reads the campaign; a later smaller step, or a raise that is not a whole multiple of the
+pinned one, is refused and the last copy kept. Until v1.2.3 says where the field sits, the
+hub reads `tally.publicRoundingWhole`, else a top-level one. As in the village's own v1.2.2 reader,
 the currency is required, a waiting count without a public shortlist is refused, and every
 named co-founder must already be what the village's name rule makes of it.
 
