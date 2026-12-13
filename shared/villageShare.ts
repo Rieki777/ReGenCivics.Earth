@@ -288,16 +288,42 @@ const isText = (v: unknown, max: number, min = 0): v is string => typeof v === "
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const CURRENCY_RE = /^[A-Z]{3}$/;
 /** What the village's `publishableName` refuses: an address or a long number beside a name. */
-/**
- * What a published name never carries: control characters and bidi controls (the village's PUBLISH_STRIP, v1.2.6).
- * Joiners (the Persian ZWNJ, the Sinhala and Malayalam ZWJ, emoji sequences), variation selectors and flags stay:
- * they are the person's own text.
+/*
+ * The village's name rule, copied byte for byte from Village OS
+ * shared/crowdpool/share.ts at contract v1.2.7 (wt/crowdpool-spec de033a60),
+ * from PUBLISH_STRIP to the end of publishableName. The one change: the
+ * village's visibleText(published) === "" reads !hasVisibleText(published)
+ * here, the same character set under the hub's name. Copy it again when the
+ * village changes it; never edit it here.
  */
-const PUBLISH_STRIP = /[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
-/** What the TEST copy drops before it is checked: every control, format and default-ignorable character (TEST_STRIP). */
-const TEST_STRIP = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
-/** Six or more digits in any script with anything but letters between them: a phone, an account or a date (LONG_NUMBER). */
-const LONG_NUMBER = /\p{Nd}(?:[^\p{L}\p{Nd}]*\p{Nd}){5,}/u;
+/**
+ * What a published name never carries: control characters and bidi controls (ADV on v1.2.3 to v1.2.5). Joiners
+ * (the Persian ZWNJ, the Sinhala and Malayalam ZWJ, emoji sequences), variation selectors and flags stay: they are
+ * the person's own text.
+ */
+const PUBLISH_STRIP = new RegExp("[\\p{Cc}\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]", "gu");
+/** One invisible character of the kinds the test copy drops: in a published name it is refused unless allowed below (v1.2.7). */
+const HIDDEN = new RegExp("[\\p{Cc}\\p{Cf}\\p{Default_Ignorable_Code_Point}]", "u");
+/** A subdivision flag (England, Scotland, Wales): U+1F3F4, two tag letters, one to three tag letters or digits, U+E007F. */
+const TAG_FLAG = new RegExp("\\u{1F3F4}[\\u{E0061}-\\u{E007A}]{2}[\\u{E0030}-\\u{E0039}\\u{E0061}-\\u{E007A}]{1,3}\\u{E007F}", "gu");
+/** U+FE0E or U+FE0F directly after a character that takes a variation selector (an emoji or a keycap base). */
+const EMOJI_SELECTOR = new RegExp("(\\p{Emoji})[\\uFE0E\\uFE0F]", "gu");
+/** A ZWJ or ZWNJ straight after a visible character: never a run of them, never after a space or at the start. */
+const LONE_JOINER = new RegExp("(?<=[^\\u200C\\u200D\\s])[\\u200C\\u200D]", "gu");
+
+/**
+ * Whether a published name carries an invisible character a viewer cannot see but any program can read (ADV on
+ * v1.2.6: an address in tag characters after "Pia One", or a payload in variation selectors). Allowed, as real text
+ * needs them: a ZWJ or ZWNJ after a visible character (Persian, Sinhala, Malayalam, emoji sequences), one emoji
+ * variation selector, and a subdivision flag's tags. Anything else is refused, never stripped, so the rule stays
+ * idempotent.
+ */
+function carriesHiddenText(published: string): boolean {
+  const rest = published.replace(TAG_FLAG, "\uD83C\uDFF4").replace(EMOJI_SELECTOR, "$1").replace(LONE_JOINER, "");
+  return HIDDEN.test(rest);
+}
+/** Six or more digits in any script with anything but letters between them: a phone, an account or a date (ADV on v1.2.5). */
+const LONG_NUMBER = new RegExp("\\p{Nd}(?:[^\\p{L}\\p{Nd}]*\\p{Nd}){5,}", "u");
 
 type GraphemeSegmenter = new (locale?: string, options?: { granularity: "grapheme" }) => { segment(text: string): Iterable<{ segment: string }> };
 
@@ -314,6 +340,24 @@ function cutAtGrapheme(text: string, max: number): string {
   return out;
 }
 
+/**
+ * A name fit to publish: one line, trimmed, short, and nothing shaped like an address. Null when it is not.
+ *
+ * Two copies (ADV on v1.2.5). What is PUBLISHED is the person's own text, less controls and bidi controls only, never
+ * re-normalised, so running the rule on its own answer changes nothing: the hub's reader re-runs it and must see the
+ * same name. What is TESTED is a separate copy in NFKC, so a full-width @ is an @; a name carrying text a viewer cannot
+ * see is refused before that (v1.2.7), so no invisible character can split a number or hide an address.
+ */
+export function publishableName(raw: string): string | null {
+  const published = cutAtGrapheme(String(raw ?? "").replace(/\s+/g, " ").replace(PUBLISH_STRIP, "").replace(/\s+/g, " ").trim(), NAME_MAX).trim();
+  // Since v1.2.7 no hidden character reaches the checks (a name carrying one is refused first), and the few allowed
+  // invisibles are no letters, so a digit run counts straight across them.
+  const test = published.normalize("NFKC");
+  // A name nobody can see is no name (HUB, v1.2.3): the reader refuses it, so the builder never publishes it.
+  if (!hasVisibleText(published) || carriesHiddenText(published) || test.includes("@") || LONG_NUMBER.test(test)) return null;
+  return published;
+}
+
 /** A plain https origin with no path, no credentials and the default port, or null. */
 export function httpsOriginOf(raw: unknown): string | null {
   if (typeof raw !== "string" || raw.length > URL_MAX) return null;
@@ -324,26 +368,6 @@ export function httpsOriginOf(raw: unknown): string | null {
   } catch {
     return null;
   }
-}
-
-/**
- * The village's own `publishableName`, rule for rule (Village OS
- * shared/crowdpool/share.ts, contract v1.2.6 at 77ec19a3). Two copies (ADV on
- * v1.2.5): what is PUBLISHED is the person's own text, less control and bidi
- * characters, white space collapsed, cut at NAME_MAX UTF-16 units on a
- * grapheme boundary, and never re-normalised, so running the rule on its own
- * answer changes nothing. What is TESTED is a separate copy in NFKC with every
- * control, format and default-ignorable character dropped, so a full-width or
- * small at sign is an at sign and no invisible character can split a number.
- * A name in a document must already be what this returns, or it carries more
- * than a name.
- */
-export function publishableName(raw: string): string | null {
-  const published = cutAtGrapheme(String(raw ?? "").replace(/\s+/g, " ").replace(PUBLISH_STRIP, "").replace(/\s+/g, " ").trim(), NAME_MAX).trim();
-  const test = published.normalize("NFKC").replace(TEST_STRIP, "");
-  // A name nobody can see is no name (v1.2.3).
-  if (!hasVisibleText(published) || test.includes("@") || LONG_NUMBER.test(test)) return null;
-  return published;
 }
 
 /** An https link with no credentials, as a string, or null. */

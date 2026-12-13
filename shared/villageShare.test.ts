@@ -333,15 +333,35 @@ describe("the village reader's tighter checks, matched (v1.2.2 6ba207e7, less th
     }
   });
 
-  it("shows the person's own text, joiners and marks kept, and refuses a name the rule would change (v1.2.6)", () => {
-    const own = `Ana${String.fromCodePoint(0x200b)} Rib${String.fromCodePoint(0x00ad)}eiro${String.fromCodePoint(0xfe0f)}`;
-    const d = doc();
-    d.cofounders.named[0].displayName = own;
-    const read = readShareDoc(d);
-    expect(read).toMatchObject({ ok: true });
-    expect((read as { doc: ShareDocShared }).doc.cofounders.named[0].displayName).toBe(own);
-    // A bidi override or a doubled space is something the rule would change.
-    for (const changed of [`${String.fromCodePoint(0x202e)}Ana`, "Ana  Ribeiro"]) {
+  it("shows the person's own text with the invisibles real names need, and refuses hidden text (v1.2.7)", () => {
+    const cp = (...c: number[]) => String.fromCodePoint(...c);
+    const tags = (text: string) => [...text].map((ch) => cp(0xe0000 + ch.charCodeAt(0))).join("");
+    const kept = [
+      cp(0x0645, 0x06cc, 0x200c, 0x062e, 0x0648, 0x0627, 0x0647, 0x0645), // Persian, a ZWNJ after a letter
+      `Ana ${cp(0x1f469, 0x200d, 0x1f469, 0x200d, 0x1f467)}`, // an emoji family joined by ZWJ
+      `Ana ${cp(0x2764, 0xfe0f)}`, // one emoji variation selector after an emoji base
+      `Rhys ${cp(0x1f3f4)}${tags("gbwls")}${cp(0xe007f)}`, // the Wales flag, tags in the subdivision shape
+    ];
+    for (const own of kept) {
+      const d = doc();
+      d.cofounders.named[0].displayName = own;
+      const read = readShareDoc(d);
+      expect(read, JSON.stringify(own)).toMatchObject({ ok: true });
+      expect((read as { doc: ShareDocShared }).doc.cofounders.named[0].displayName).toBe(own);
+    }
+    const refused = [
+      `Pia One${tags("ana@mail.example")}`, // an address in tag characters behind a visible name
+      `Pia${cp(0xe0100, 0xe0101, 0xe0102)}`, // a payload in ideographic variation selectors
+      `Ana ${cp(0x1f3f4)}${tags("gbabcd")}${cp(0xe007f)}`, // tags dressed as a flag, longer than the subdivision shape
+      `Ana ${cp(0x1f3f4)}${tags("gbsendmailto")}${cp(0xe007f)}`, // a payload in tags behind a black flag
+      `Ana${cp(0x200b)} Ribeiro`, // a zero-width space
+      `Rib${cp(0x00ad)}eiro`, // a soft hyphen
+      `Ana${cp(0x200d, 0x200d)}`, // a run of joiners
+      `Ana${cp(0xfe0f)}`, // a variation selector after a letter, not an emoji
+      `${cp(0x202e)}Ana`, // a bidi override, which the rule would strip
+      "Ana  Ribeiro", // a doubled space, which the rule would collapse
+    ];
+    for (const changed of refused) {
       const c = doc();
       c.cofounders.named[0].displayName = changed;
       expect(readShareDoc(c), JSON.stringify(changed)).toEqual({ ok: false, problem: "NAMED_ENTRY_CARRIES_MORE" });

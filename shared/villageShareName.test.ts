@@ -1,8 +1,9 @@
 /**
  * The village's name rule, tested as the village tests it: the describe blocks
  * below are copied byte for byte from Village OS shared/crowdpool/share.test.ts
- * at contract v1.2.6 (wt/crowdpool-spec 77ec19a3), SPEC-C101, C130, C131 and
- * C135 to C141, the 20,000-name idempotence test included. The only change is
+ * at contract v1.2.7 (wt/crowdpool-spec de033a60), from SPEC-C101 to the
+ * end of the file: the name rule's blocks, the 20,000-name idempotence test
+ * and v1.2.7's hidden-text cases included. The only change is
  * where a document comes from: the village builds one with buildShareDoc; the
  * hub reads the document Village OS's own code built and signed
  * (server/test-fixtures/village-share-v1.2-all-public.json), without its proof.
@@ -23,8 +24,8 @@ const doc = (): Record<string, any> => {
 describe("a name nobody can see is no name, on both sides (HUB, v1.2.3) [SPEC-C101]", () => {
   it("the village never publishes it, and the reader refuses it", () => {
     for (const invisible of ["\u200B", "\u200B\u200C\u200D", "\uFEFF \u200B", "\u2800\u2800"]) expect(publishableName(invisible)).toBeNull();
-    // Since v1.2.6 the published name is the person's own text: a zero-width space inside a visible name stays.
-    expect(publishableName("A\u200Bna")).toBe("A\u200Bna");
+    // Since v1.2.7 a zero-width space inside a visible name is a hidden character, refused (a look-alike risk).
+    expect(publishableName("A\u200Bna")).toBeNull();
     const d = doc();
     d.cofounders.named[0].displayName = "\u200B\u200C";
     expect(readShareDoc(d)).toEqual({ ok: false, problem: "NAMED_ENTRY_CARRIES_MORE" });
@@ -47,7 +48,7 @@ describe("no control character reaches the public page (ADV on v1.2.3) [SPEC-C13
   });
 });
 
-describe("the name rule holds in every script (ADV on v1.2.4) [SPEC-C130, C131]", () => {
+describe("the name rule holds in every script (ADV on v1.2.4) [SPEC-C130]", () => {
   it("refuses a long number however it is written", () => {
     for (const raw of [
       "Ana \uFF18\uFF18\uFF18\uFF15\uFF15\uFF15\uFF11\uFF12\uFF13\uFF14",
@@ -148,5 +149,69 @@ describe("the name rule tests a stripped copy and publishes the person's own tex
   it("strips controls and bidi controls from what is published", () => {
     expect(publishableName("A\u0007na")).toBe("Ana");
     expect(publishableName("A\u202Ena \u2066Ruiz\u2069")).toBe("Ana Ruiz");
+  });
+});
+
+describe("a name carries no text a viewer cannot see (ADV on v1.2.6) [SPEC-C142 to C147]", () => {
+  const tags = (text: string) => Array.from(text, (c) => String.fromCodePoint(0xe0000 + c.codePointAt(0)!)).join("");
+
+  it("refuses ADV's case: an address in tag characters after a visible name", () => {
+    expect(publishableName("Pia One" + tags("pia@mail.example"))).toBeNull();
+    expect(publishableName("Pia One" + tags("4111 1111"))).toBeNull();
+  });
+
+  it("refuses a payload in variation selectors, a run of joiners, and any other invisible character", () => {
+    expect(publishableName("Pia \u{1F600}\uFE00\uFE01\uFE02")).toBeNull();
+    expect(publishableName("Pia \u{1F600}\uFE0F\uFE0F")).toBeNull();
+    expect(publishableName("Pia One\u200D\u200C\u200D\u200C")).toBeNull();
+    for (const hidden of ["\u200B", "\u2060", "\u00AD", "\u180E", "\u{E0100}", "\u3164"]) expect(publishableName(`Pi${hidden}a One`)).toBeNull();
+    // A BOM is whitespace to the rule, so it becomes an ordinary, visible space: nothing hidden is published.
+    expect(publishableName("Pi\uFEFFa One")).toBe("Pi a One");
+  });
+
+  it("keeps what real text needs: joiners after a letter, one emoji selector, a subdivision flag", () => {
+    for (const name of [
+      "\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645",
+      "\u0D28\u0D4D\u200D",
+      "Ana \u{1F469}\u200D\u{1F469}\u200D\u{1F467}",
+      "Ana \u2764\uFE0F",
+      "Ana \u{1F3F3}\uFE0F\u200D\u{1F308}",
+      "Ana #\uFE0F\u20E3",
+      "Ana \u{1F3F4}" + tags("gbeng") + "\u{E007F}",
+      "Ana \u{1F3F4}" + tags("gbsct") + "\u{E007F}",
+    ]) expect(publishableName(name)).toBe(name);
+  });
+
+  it("a flag's tags are a subdivision code, never a payload", () => {
+    expect(publishableName("Ana \u{1F3F4}" + tags("4111111111") + "\u{E007F}")).toBeNull();
+    expect(publishableName("Ana \u{1F3F4}" + tags("gbeng"))).toBeNull();
+  });
+
+  it("refuses every hidden payload: 10,000 random names with tags, selectors, joiner runs or other invisibles", () => {
+    const bases = ["Pia One", "Ana", "\u0645\u06CC", "Rene\u0301", "\u{1F600}", "\u0DC1\u0DCA", "Zo\u00EB B"];
+    const hiddenPool = [
+      ...Array.from({ length: 95 }, (_, k) => String.fromCodePoint(0xe0020 + k)),
+      ...Array.from({ length: 16 }, (_, k) => String.fromCodePoint(0xfe00 + k)),
+      "\u{E0100}", "\u{E01EF}", "\u200B", "\u2060", "\u00AD", "\u180E", "\u3164", "\u034F", "\u{1BCA0}",
+    ];
+    let seed = 1_212_027;
+    const next = () => (seed = (seed * 48_271) % 2_147_483_647);
+    let leaked = 0;
+    let first = "";
+    for (let i = 0; i < 10_000; i += 1) {
+      const base = bases[next() % bases.length]!;
+      const kind = next() % 3;
+      let payload = "";
+      if (kind === 0) for (let j = 0, n = 2 + (next() % 18); j < n; j += 1) payload += hiddenPool[next() % hiddenPool.length];
+      else if (kind === 1) for (let j = 0, n = 2 + (next() % 18); j < n; j += 1) payload += next() % 2 === 0 ? "\u200D" : "\u200C";
+      else payload = hiddenPool[next() % hiddenPool.length]! + hiddenPool[next() % hiddenPool.length]!;
+      const at = next() % 2 === 0 ? base.length : 1;
+      const raw = base.slice(0, at) + payload + base.slice(at);
+      if (publishableName(raw) !== null) {
+        leaked += 1;
+        if (first === "") first = JSON.stringify(raw);
+      }
+    }
+    expect(leaked, `first: ${first}`).toBe(0);
   });
 });
