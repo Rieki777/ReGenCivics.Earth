@@ -46,6 +46,8 @@ import {
   type GallerySort,
 } from "@/components/crowdpool/GalleryCard";
 import { NeedsTab } from "@/components/crowdpool/NeedsTab";
+import { VillageCampaignCard } from "@/components/crowdpool/VillageCampaignCard";
+import { VILLAGE_GALLERY } from "@shared/villageShareCopy";
 import { SeasonDefaults } from "@/components/crowdpool/SeasonDefaults";
 import { ApplicationsNotice } from "@/components/ApplicationsNotice";
 import { FollowControl } from "@/components/crowdpool/FollowControl";
@@ -333,6 +335,11 @@ export default function CrowdPoolingProjects() {
   const { data: openNeeds, isLoading: needsLoading } = trpc.campaigns.listOpenNeeds.useQuery(undefined, {
     staleTime: 60 * 1000,
   });
+  // Villages' own campaigns, shown from their signed documents (ADR-81). Their
+  // own section, never in the impact strip, the map or the tab counts.
+  const { data: villageRows } = trpc.villageCampaigns.list.useQuery(undefined, {
+    staleTime: 5 * 60 * 1000,
+  });
 
   const campaigns = useMemo<GalleryCampaign[]>(() => {
     return (campaignRows ?? [])
@@ -367,6 +374,12 @@ export default function CrowdPoolingProjects() {
   }, [campaigns, activeTab, activeTags, sortBy, noOfferCounts]);
 
   const realShown = shown.filter(p => !p.isDemo);
+  const villageShown = useMemo(() => {
+    if (activeTags.length > 0) return [];
+    return (villageRows ?? []).filter(v =>
+      activeTab === "active" ? v.status !== "closed" : activeTab === "complete" ? v.status === "closed" : false
+    );
+  }, [villageRows, activeTab, activeTags]);
   const exampleShown = shown.filter(p => p.isDemo);
 
   const toggleTag = (tag: string) => {
@@ -527,7 +540,8 @@ export default function CrowdPoolingProjects() {
             <Leaf className="w-4 h-4 text-[#7dd87d] flex-shrink-0" aria-hidden="true" />
             <span>
               {pageCopy.crowdPoolingProjects.callout.text}{" "}
-              <Link href="/crowd-pooling" className="font-medium text-[#7dd87d] hover:underline">
+              {/* Underlined, not colour alone: a link in running text (WCAG 1.4.1). */}
+              <Link href="/crowd-pooling" className="font-medium text-[#7dd87d] underline underline-offset-2 hover:text-white">
                 {pageCopy.crowdPoolingProjects.callout.link}
               </Link>
             </span>
@@ -659,7 +673,7 @@ export default function CrowdPoolingProjects() {
                 </div>
               )}
 
-              {!isLoading && campaigns.length === 0 && (
+              {!isLoading && campaigns.length === 0 && villageShown.length === 0 && (
                 <div className="text-center py-16 text-white/75">
                   <Sparkles className="w-10 h-10 mx-auto mb-3 opacity-30" aria-hidden="true" />
                   <p className="text-white/85 font-medium mb-1">{GALLERY.noCampaigns}</p>
@@ -688,6 +702,23 @@ export default function CrowdPoolingProjects() {
               {!isLoading && (
                 <div className={viewMode === "map" ? "hidden" : ""}>
                   <CardGrid campaigns={realShown} />
+
+                  {/* Villages' own campaigns, apart from hub-run ones (ADR-81) */}
+                  {villageShown.length > 0 && (
+                    <section aria-labelledby="village-campaigns-heading" className="mt-12">
+                      <h2 id="village-campaigns-heading" className="text-2xl font-bold text-white" style={{ fontFamily: 'var(--font-display)' }}>
+                        {VILLAGE_GALLERY.heading}
+                      </h2>
+                      <p className="text-white/80 text-sm mt-1 mb-5">{VILLAGE_GALLERY.caption}</p>
+                      <ul className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {villageShown.map((v) => (
+                          <li key={v.id} className="min-w-0">
+                            <VillageCampaignCard campaign={v} />
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
 
                   {/* Example campaigns in their own labelled section */}
                   {exampleShown.length > 0 && (

@@ -70,12 +70,17 @@ import { useUserStream } from "./hooks/useUserStream";
 import { useEffect, useState } from "react";
 import { useLocation as useWouterLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
+import { holdsFirstScreen } from "@/lib/firstScreen";
 const OnboardingWizard = lazy(() => import("./components/OnboardingWizard").then(m => ({ default: m.OnboardingWizard })));
 const RegenIntroGate = lazy(() => import("./components/RegenIntroGate").then(m => ({ default: m.RegenIntroGate })));
 
-/** Pages where the first-visit welcome stays closed: a private offer, and the forms people are sent to fill in. */
+/**
+ * Pages where the first-visit welcome stays closed: a private offer, the forms
+ * people are sent to fill in, and a village's shared campaign, whose first
+ * screen is its ask (HUB-4, client/src/lib/firstScreen.ts).
+ */
 export function skipsIntroGate(path: string): boolean {
-  return path === "/offer" || path === "/apply" || path.startsWith("/apply/") || path === "/tools/submit";
+  return path === "/offer" || path === "/apply" || path.startsWith("/apply/") || path === "/tools/submit" || holdsFirstScreen(path);
 }
 
 // Routes that bypass site chrome (nav, footer, background effects)
@@ -169,6 +174,7 @@ const AdminBuildersPool = lazy(() => import("./pages/AdminBuildersPool"));
 const Showcase = lazy(() => import("./pages/Showcase"));
 const CrowdPooling = lazy(() => import("./pages/CrowdPooling"));
 const CrowdPoolingProjects = lazy(() => import("./pages/CrowdPoolingProjects"));
+const VillageCampaign = lazy(() => import("./pages/VillageCampaign"));
 const PlayerProfile = lazy(() => import("./pages/PlayerProfile"));
 const PlayerProfileByHandle = lazy(() => import("./pages/PlayerProfileByHandle"));
 const BridgeHypha = lazy(() => import("./pages/BridgeHypha"));
@@ -412,6 +418,7 @@ function Router() {
       <Route path={"/gov/:slug"}><EB><GovTenant /></EB></Route>
       <Route path={"/create-campaign"}><EB><CreateCampaign /></EB></Route>
       <Route path={"/campaigns"}><EB><CrowdPoolingProjects /></EB></Route>
+      <Route path={"/campaigns/village/:id"}><EB><VillageCampaign /></EB></Route>
       <Route path={"/campaign/:id"}><EB><CampaignRedirect /></EB></Route>
       <Route path={"/campaign/:id/manage"}><EB><CampaignManage /></EB></Route>
       <Route path={"/campaign/:id/analytics"}><EB><CampaignAnalytics /></EB></Route>

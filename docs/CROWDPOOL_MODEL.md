@@ -85,6 +85,18 @@ own terms, including what it calls a gift and what it gives back.
 
 ---
 
+## Campaigns a village runs itself
+
+A village on Village OS can run its own crowdpool, where people co-found the village by
+taking a lot or a place and committing a role plus whatever else they bring. That village
+keeps every offer, figure and name itself. When its steward shares a campaign, the
+village publishes a signed summary, and this site shows it in its own section of the
+gallery, marked as the village's own. The join button opens the village's page, where
+the offer is made. This site records nothing for that campaign and never adds its numbers
+to anything of its own (ADR-81, `docs/CROWDPOOL_HUB_CONTRACT.md` section 11).
+
+---
+
 ## What you hold
 
 **Tokens here are contribution accounting.** They record what you pooled into a project.
@@ -97,8 +109,17 @@ $ReGen.
 records which campaign each amount came from. Village-os creates the tokens: the site
 records a contribution, the village issues the token, and the village may refuse an
 issue at its cap. A refusal comes back to the site, so nobody is told they received
-tokens they did not. For a project on village-os the token is, as the norm, its `equity`
-token, which lives on Hypha on Base and is claimed through the Hypha bridge.
+tokens they did not.
+
+For a project on village-os, the token a contribution earns is one of the village's own
+platform tokens, never its `equity` row. On village-os the `equity` row is a read-only
+mirror of the Hypha token and can never be posted to: the village's ledger refuses it
+(`validateLeg` in its `server/lib/ledger.ts`, checked at every boot). A co-founder in a
+village's own crowdpool earns one token of the village's own, for the role they take and
+for the cash and goods they bring as a co-founder. What they bring is a contribution to
+the village and never an investment. Behind the scenes that token is the village's Earned
+Equity, a platform token a member may later claim across to Hypha on Base (corrected
+2026-12-12, share-contract section 10.6, contract v1.2, after Rye's R18 and R31).
 
 **Tokens for work arrive as the work is delivered**, on the project's own schedule,
 typically weekly or monthly. How a project credits labor is its own entity's decision.
