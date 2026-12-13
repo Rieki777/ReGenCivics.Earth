@@ -33,7 +33,7 @@
  *    refreshes once a day; the hub shows the figures as given and never
  *    compares two copies.
  *  - VISIBLE TEXT. The disclaimer, the title, the names and every label must
- *    carry visible text once zero-width, format and space characters are
+ *    carry visible text once default-ignorable, format and space characters are
  *    stripped; a disclaimer made of zero-width characters is no disclaimer
  *    (ADV, K11).
  *  - What comes back is a fresh object holding only the fields named here.
@@ -270,12 +270,16 @@ const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === "obj
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
 const isCountOrNull = (v: unknown): v is number | null => v === null || isCount(v);
 /**
- * Characters that show nothing: every Unicode format character (zero-width
- * space, joiners, the byte order mark, direction marks, soft hyphen), every
- * separator, ordinary white space, and the blank-looking fillers. Built from
- * code points so this file carries none of them.
+ * Characters that show nothing: every Unicode default-ignorable code point
+ * (zero-width characters, joiners, the byte order mark, direction marks, the
+ * soft hyphen, Hangul fillers, variation selectors, tags, and the reserved
+ * ones), every other format character, every separator, and ordinary white
+ * space. Written as Unicode properties, so this file carries none of them.
+ * Default-ignorable joined 2026-12-12 after the adversary lane's v1.2.2 report:
+ * the zero-width and format list alone let variation selectors and the like
+ * through as "visible".
  */
-const INVISIBLE = new RegExp(`[\\p{Cf}\\p{Z}\\s${[0x034f, 0x115f, 0x1160, 0x180e, 0x3164, 0xffa0].map((c) => String.fromCharCode(c)).join("")}]`, "gu");
+const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Z}\s]/gu;
 /** Whether a string has any character a person would see. */
 export function hasVisibleText(s: string): boolean {
   return s.replace(INVISIBLE, "").length > 0;

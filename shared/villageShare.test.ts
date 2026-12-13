@@ -204,6 +204,19 @@ describe("what ADV broke on the reader side (K11)", () => {
     expect(readShareDoc(ok)).toMatchObject({ ok: true });
   });
 
+  it("refuses a disclaimer of any default-ignorable characters: Hangul fillers, variation selectors, tags", () => {
+    const ignorable = String.fromCodePoint(0x115f, 0x1160, 0x3164, 0xffa0, 0x034f, 0x17b4, 0x17b5, 0x180b, 0x180f, 0xfe00, 0xfe0f, 0x2065, 0xfff0, 0x1bca0, 0xe0001, 0xe0020, 0xe0100);
+    for (const text of [ignorable, String.fromCodePoint(0x3164).repeat(40), String.fromCodePoint(0xfe0f, 0x17b4, 0xe0100)]) {
+      const d = doc();
+      d.disclaimer.text = text;
+      expect(readShareDoc(d)).toEqual({ ok: false, problem: "NO_DISCLAIMER" });
+    }
+    // Control: real words among them still read.
+    const ok = doc();
+    ok.disclaimer.text = `${ignorable}Join as a co-founder.`;
+    expect(readShareDoc(ok)).toMatchObject({ ok: true });
+  });
+
   it("refuses a disclaimer with no visible text, zero-width characters and all", () => {
     const d = doc();
     d.disclaimer.text = invisible;
