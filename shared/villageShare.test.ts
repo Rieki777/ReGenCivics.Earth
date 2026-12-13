@@ -318,8 +318,6 @@ describe("the village reader's tighter checks, matched (v1.2.2 6ba207e7, less th
       "Ana (888) 555.1234",
       "Ana 12/34/56",
       "Ana 12-34-56",
-      // Full width alone is a change the rule would make.
-      `Ana ${fullWidth("12345")}`,
     ];
     for (const displayName of bypasses) {
       const d = doc();
@@ -327,21 +325,27 @@ describe("the village reader's tighter checks, matched (v1.2.2 6ba207e7, less th
       expect(readShareDoc(d), JSON.stringify(displayName)).toEqual({ ok: false, problem: "NAMED_ENTRY_CARRIES_MORE" });
     }
     // Control: a short number, a short split one, and plain words in any script still read.
-    for (const displayName of ["Ana Ribeiro", "Ana 12345", "Ana 12 34 5", "José Núñez", "Anaïs-Marie O'Neill"]) {
+    // Since v1.2.6 the person's own characters are kept, full width included; only the test copy is folded.
+    for (const displayName of ["Ana Ribeiro", "Ana 12345", "Ana 12 34 5", "José Núñez", "Anaïs-Marie O'Neill", `Ana ${fullWidth("12345")}`]) {
       const d = doc();
       d.cofounders.named[0].displayName = displayName;
       expect(readShareDoc(d), displayName).toMatchObject({ ok: true });
     }
   });
 
-  it("refuses a name the rule would change, hidden characters included", () => {
+  it("shows the person's own text, joiners and marks kept, and refuses a name the rule would change (v1.2.6)", () => {
+    const own = `Ana${String.fromCodePoint(0x200b)} Rib${String.fromCodePoint(0x00ad)}eiro${String.fromCodePoint(0xfe0f)}`;
     const d = doc();
-    d.cofounders.named[0].displayName = `Ana${String.fromCodePoint(0x200b)} Rib${String.fromCodePoint(0x00ad)}eiro${String.fromCodePoint(0xfe0f)}`;
-    expect(readShareDoc(d)).toEqual({ ok: false, problem: "NAMED_ENTRY_CARRIES_MORE" });
-    // What the rule makes of it is a name the reader takes.
-    const clean = doc();
-    clean.cofounders.named[0].displayName = "Ana Ribeiro";
-    expect(readShareDoc(clean)).toMatchObject({ ok: true });
+    d.cofounders.named[0].displayName = own;
+    const read = readShareDoc(d);
+    expect(read).toMatchObject({ ok: true });
+    expect((read as { doc: ShareDocShared }).doc.cofounders.named[0].displayName).toBe(own);
+    // A bidi override or a doubled space is something the rule would change.
+    for (const changed of [`${String.fromCodePoint(0x202e)}Ana`, "Ana  Ribeiro"]) {
+      const c = doc();
+      c.cofounders.named[0].displayName = changed;
+      expect(readShareDoc(c), JSON.stringify(changed)).toEqual({ ok: false, problem: "NAMED_ENTRY_CARRIES_MORE" });
+    }
   });
 
   it("re-runs the village's own name rule on every name", () => {

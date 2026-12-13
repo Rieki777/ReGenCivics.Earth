@@ -22,9 +22,10 @@
  *  - A named co-founder whose name is shaped like an email address or a long
  *    number is refused as carrying more than a name, as the village's own
  *    `publishableName` would have dropped it. The rule is the village's own
- *    (v1.2.5): NFKC first, hidden characters stripped, any script's digits,
- *    separators allowed in a run, so width, script or a splitter cannot get a
- *    contact past it, and a name the rule would change is refused.
+ *    (v1.2.6): it tests a stripped NFKC copy (any script's digits, anything
+ *    but letters allowed in a run), so width, script or a splitter cannot get a
+ *    contact past it; it publishes the person's own text less controls and
+ *    bidi characters; a name the rule would change is refused.
  *  - THE HUB'S OWN FLOOR. Totals show only from HUB_MIN_FLOOR (3) offers up,
  *    whatever floor the document claims: a document that set its floor to 1
  *    would show one person's offer (ADV, K11). A cash-per-place basis below
@@ -287,10 +288,31 @@ const isText = (v: unknown, max: number, min = 0): v is string => typeof v === "
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const CURRENCY_RE = /^[A-Z]{3}$/;
 /** What the village's `publishableName` refuses: an address or a long number beside a name. */
-/** What a published name may never carry: control, format and default-ignorable characters (the village's NAME_STRIP). */
-const NAME_STRIP = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
-/** Six or more digits in any script, with spaces, hyphens, dots, slashes or brackets between them (the village's LONG_NUMBER). */
-const LONG_NUMBER = /\p{Nd}(?:[\s\-.\/()]*\p{Nd}){5,}/u;
+/**
+ * What a published name never carries: control characters and bidi controls (the village's PUBLISH_STRIP, v1.2.6).
+ * Joiners (the Persian ZWNJ, the Sinhala and Malayalam ZWJ, emoji sequences), variation selectors and flags stay:
+ * they are the person's own text.
+ */
+const PUBLISH_STRIP = /[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
+/** What the TEST copy drops before it is checked: every control, format and default-ignorable character (TEST_STRIP). */
+const TEST_STRIP = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
+/** Six or more digits in any script with anything but letters between them: a phone, an account or a date (LONG_NUMBER). */
+const LONG_NUMBER = /\p{Nd}(?:[^\p{L}\p{Nd}]*\p{Nd}){5,}/u;
+
+type GraphemeSegmenter = new (locale?: string, options?: { granularity: "grapheme" }) => { segment(text: string): Iterable<{ segment: string }> };
+
+/** At most `max` UTF-16 units, cut on a grapheme boundary: never half a surrogate pair, never a split emoji. */
+function cutAtGrapheme(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const Segmenter = (Intl as unknown as { Segmenter?: GraphemeSegmenter }).Segmenter;
+  const pieces = Segmenter ? Array.from(new Segmenter(undefined, { granularity: "grapheme" }).segment(text), (s) => s.segment) : Array.from(text);
+  let out = "";
+  for (const piece of pieces) {
+    if (out.length + piece.length > max) break;
+    out += piece;
+  }
+  return out;
+}
 
 /** A plain https origin with no path, no credentials and the default port, or null. */
 export function httpsOriginOf(raw: unknown): string | null {
@@ -306,19 +328,22 @@ export function httpsOriginOf(raw: unknown): string | null {
 
 /**
  * The village's own `publishableName`, rule for rule (Village OS
- * shared/crowdpool/share.ts, contract v1.2.5 at f6742386): NFKC first, so
- * full-width digits and a full-width or small at sign read as what they are;
- * every control, format and default-ignorable character removed, so a
- * zero-width space or a soft hyphen cannot split a number; spaces collapsed;
- * then nothing blank, no at sign, and no run of six digits in any script, even
- * with spaces, hyphens, dots, slashes or brackets between them. A name in a
- * document must already be what this returns, or it carries more than a name.
+ * shared/crowdpool/share.ts, contract v1.2.6 at 77ec19a3). Two copies (ADV on
+ * v1.2.5): what is PUBLISHED is the person's own text, less control and bidi
+ * characters, white space collapsed, cut at NAME_MAX UTF-16 units on a
+ * grapheme boundary, and never re-normalised, so running the rule on its own
+ * answer changes nothing. What is TESTED is a separate copy in NFKC with every
+ * control, format and default-ignorable character dropped, so a full-width or
+ * small at sign is an at sign and no invisible character can split a number.
+ * A name in a document must already be what this returns, or it carries more
+ * than a name.
  */
 export function publishableName(raw: string): string | null {
-  const one = String(raw ?? "").normalize("NFKC").replace(/\s+/g, " ").replace(NAME_STRIP, "").replace(/\s+/g, " ").trim();
+  const published = cutAtGrapheme(String(raw ?? "").replace(/\s+/g, " ").replace(PUBLISH_STRIP, "").replace(/\s+/g, " ").trim(), NAME_MAX).trim();
+  const test = published.normalize("NFKC").replace(TEST_STRIP, "");
   // A name nobody can see is no name (v1.2.3).
-  if (!hasVisibleText(one) || one.includes("@") || LONG_NUMBER.test(one)) return null;
-  return one.length > NAME_MAX ? one.slice(0, NAME_MAX).trim() : one;
+  if (!hasVisibleText(published) || test.includes("@") || LONG_NUMBER.test(test)) return null;
+  return published;
 }
 
 /** An https link with no credentials, as a string, or null. */

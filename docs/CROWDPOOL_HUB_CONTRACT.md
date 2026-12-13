@@ -354,10 +354,12 @@ live and exact and show as given: Rye ruled (R45, 2026-12-12) that people guessi
 which offer is fine, so there is no rounding step and no rounding check. As in the village's
 own reader, the currency is required, money that is not a whole, non-negative count is
 refused, a waiting count without a public shortlist is refused, and every named co-founder
-must already be what the village's name rule makes of it. That rule is v1.2.5's (Village OS
-`wt/crowdpool-spec` f6742386): NFKC first, every control, format and default-ignorable
-character stripped, no at sign, and no run of six digits in any script even across spaces,
-hyphens, dots, slashes or brackets. A name the rule would change is refused.
+must already be what the village's name rule makes of it. That rule is v1.2.6's (Village OS
+`wt/crowdpool-spec` 77ec19a3): it TESTS a separate copy in NFKC with every control, format and
+default-ignorable character dropped, for an at sign and for six digits of any script with
+anything but letters between them, and it PUBLISHES the person's own text less control and
+bidi characters, cut at 60 units on a grapheme boundary and never re-normalised, so running
+it twice gives the same name. A name the rule would change is refused.
 
 **crowdpoolShare**
 
