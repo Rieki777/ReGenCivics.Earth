@@ -217,6 +217,24 @@ describe("what ADV broke on the reader side (K11)", () => {
     expect(readShareDoc(ok)).toMatchObject({ ok: true });
   });
 
+  it("refuses a disclaimer or name made of control and format characters (v1.2.4)", () => {
+    const controls = String.fromCodePoint(0x0001, 0x0007, 0x007f, 0x0085, 0x009f, 0xfff9, 0xfffb, 0x13430, 0x0600);
+    const d = doc();
+    d.disclaimer.text = controls;
+    expect(readShareDoc(d)).toEqual({ ok: false, problem: "NO_DISCLAIMER" });
+    const n = doc();
+    n.cofounders.named[0].displayName = controls;
+    expect(readShareDoc(n)).toEqual({ ok: false, problem: "NAMED_ENTRY_CARRIES_MORE" });
+    // A control character inside a real name is more than a name: the village's rule strips it, so the two differ.
+    const inside = doc();
+    inside.cofounders.named[0].displayName = `Ana${String.fromCharCode(0x0007)}`;
+    expect(readShareDoc(inside)).toEqual({ ok: false, problem: "NAMED_ENTRY_CARRIES_MORE" });
+    // Control: words among them still read as a disclaimer.
+    const ok = doc();
+    ok.disclaimer.text = `${controls}Join as a co-founder.`;
+    expect(readShareDoc(ok)).toMatchObject({ ok: true });
+  });
+
   it("refuses a disclaimer with no visible text, zero-width characters and all", () => {
     const d = doc();
     d.disclaimer.text = invisible;

@@ -33,7 +33,7 @@
  *    TOTAL_NOT_ROUNDED (K11's rounding and K20 (a) to (c) are superseded); the
  *    floor of 3 above stays.
  *  - VISIBLE TEXT. The disclaimer, the title, the names and every label must
- *    carry visible text once default-ignorable characters, the Braille blank and spaces are
+ *    carry visible text once default-ignorable, control and format characters, the Braille blank and spaces are
  *    stripped; a disclaimer made of zero-width characters is no disclaimer
  *    (ADV, K11).
  *  - What comes back is a fresh object holding only the fields named here.
@@ -267,14 +267,15 @@ const isCount = (v: unknown): v is number => typeof v === "number" && Number.isS
 const isCountOrNull = (v: unknown): v is number | null => v === null || isCount(v);
 /**
  * Characters that show nothing, exactly as the village's `visibleText`
- * (Village OS shared/crowdpool/states.ts, contract v1.2.3) strips them: every
+ * (Village OS shared/crowdpool/states.ts, contract v1.2.4) strips them: every
  * Unicode default-ignorable code point (zero-width characters, joiners, the
  * byte order mark, direction marks, the soft hyphen, Hangul fillers, variation
- * selectors, tags), the Braille blank (U+2800), and white space. Written as a
- * property and an escape, so this file carries none of them. Matching the
+ * selectors, tags), every control and format character (U+0001, U+FFF9,
+ * U+13430 and the like), the Braille blank (U+2800), and white space. Written
+ * as properties and an escape, so this file carries none of them. Matching the
  * village's set keeps both readers refusing the same documents.
  */
-const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\u2800\s]/gu;
+const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cf}\u2800\s]/gu;
 /** Whether a string has any character a person would see. */
 export function hasVisibleText(s: string): boolean {
   return s.replace(INVISIBLE, "").length > 0;
@@ -304,7 +305,8 @@ export function httpsOriginOf(raw: unknown): string | null {
  * be what this returns, or it carries more than a name.
  */
 export function publishableName(raw: string): string | null {
-  const one = String(raw ?? "").replace(/\s+/g, " ").trim();
+  // Spaces collapse to one; control characters never reach a published name (v1.2.4).
+  const one = String(raw ?? "").replace(/\s+/g, " ").replace(/[\u0000-\u001F\u007F-\u009F]/g, "").trim();
   // A name nobody can see is no name (v1.2.3).
   if (!hasVisibleText(one) || one.includes("@") || /\d{6,}/.test(one)) return null;
   return one.length > NAME_MAX ? one.slice(0, NAME_MAX).trim() : one;

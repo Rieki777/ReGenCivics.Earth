@@ -345,10 +345,11 @@ reads a null as zero, and refuses a document missing a key. A campaign whose mod
 
 **Where the hub is stricter than the village's reader (K11).** Totals show only from 3
 offers up whatever floor the document claims, and a cash-per-place `basis` below that floor
-is refused. Text checks match the village's own (contract v1.2.3, Village OS
-`wt/crowdpool-spec` 0cbf2af3): a disclaimer, title, label or name with no visible text, once
-every Unicode default-ignorable code point, the Braille blank and white space are stripped,
-is refused (Hangul fillers and variation selectors included). Public money figures arrive
+is refused. Text checks match the village's own (contract v1.2.4, Village OS
+`wt/crowdpool-spec` 4d49d68d): a disclaimer, title, label or name with no visible text, once
+every Unicode default-ignorable code point, every control and format character, the Braille
+blank and white space are stripped, is refused (Hangul fillers and variation selectors
+included), and a name carrying a control character is more than a name. Public money figures arrive
 live and exact and show as given: Rye ruled (R45, 2026-12-12) that people guessing who made
 which offer is fine, so there is no rounding step and no rounding check. As in the village's
 own reader, the currency is required, money that is not a whole, non-negative count is
