@@ -302,7 +302,7 @@ describe("the village reader's tighter checks, matched (v1.2.2 6ba207e7, less th
     expect(readShareDoc(d)).toEqual({ ok: false, problem: "TOTAL_BELOW_FLOOR" });
   });
 
-  it("finds an address or a long number however it is written (ADV on v1.2.4)", () => {
+  it("finds an address or a long number however it is written (ADV on v1.2.4, the rule of v1.2.5)", () => {
     const cp = (...c: number[]) => String.fromCodePoint(...c);
     const fullWidth = (digits: string) => [...digits].map((d) => cp(0xff10 + Number(d))).join("");
     const arabicIndic = (digits: string) => [...digits].map((d) => cp(0x0660 + Number(d))).join("");
@@ -313,26 +313,35 @@ describe("the village reader's tighter checks, matched (v1.2.2 6ba207e7, less th
       `ana${cp(0xff20)}mail.example`,
       `ana${cp(0xfe6b)}mail.example`,
       `Ana 88${fullWidth("8")}5${arabicIndic("55")}`,
+      // Separators inside a run no longer break it (v1.2.5).
+      "Ana 888 555 1234",
+      "Ana (888) 555.1234",
+      "Ana 12/34/56",
+      "Ana 12-34-56",
+      // Full width alone is a change the rule would make.
+      `Ana ${fullWidth("12345")}`,
     ];
     for (const displayName of bypasses) {
       const d = doc();
       d.cofounders.named[0].displayName = displayName;
       expect(readShareDoc(d), JSON.stringify(displayName)).toEqual({ ok: false, problem: "NAMED_ENTRY_CARRIES_MORE" });
     }
-    // Control: a short number and plain words still read.
-    for (const displayName of ["Ana Ribeiro", "Ana 12345", `Ana ${fullWidth("12345")}`]) {
+    // Control: a short number, a short split one, and plain words in any script still read.
+    for (const displayName of ["Ana Ribeiro", "Ana 12345", "Ana 12 34 5", "José Núñez", "Anaïs-Marie O'Neill"]) {
       const d = doc();
       d.cofounders.named[0].displayName = displayName;
       expect(readShareDoc(d), displayName).toMatchObject({ ok: true });
     }
   });
 
-  it("shows a name without the characters nobody sees", () => {
+  it("refuses a name the rule would change, hidden characters included", () => {
     const d = doc();
     d.cofounders.named[0].displayName = `Ana${String.fromCodePoint(0x200b)} Rib${String.fromCodePoint(0x00ad)}eiro${String.fromCodePoint(0xfe0f)}`;
-    const read = readShareDoc(d);
-    expect(read).toMatchObject({ ok: true });
-    expect((read as { doc: ShareDocShared }).doc.cofounders.named[0].displayName).toBe("Ana Ribeiro");
+    expect(readShareDoc(d)).toEqual({ ok: false, problem: "NAMED_ENTRY_CARRIES_MORE" });
+    // What the rule makes of it is a name the reader takes.
+    const clean = doc();
+    clean.cofounders.named[0].displayName = "Ana Ribeiro";
+    expect(readShareDoc(clean)).toMatchObject({ ok: true });
   });
 
   it("re-runs the village's own name rule on every name", () => {

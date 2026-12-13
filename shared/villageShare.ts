@@ -21,10 +21,10 @@
  *    linked origin and the linked slug (NOT_THIS_CAMPAIGN).
  *  - A named co-founder whose name is shaped like an email address or a long
  *    number is refused as carrying more than a name, as the village's own
- *    `publishableName` would have dropped it. The test folds the name first
- *    (NFKC, hidden characters removed, any script's digits), so full-width
- *    digits, Arabic-Indic digits, a full-width at sign, or a number split by
- *    zero-width characters cannot slip through (`carriesContact`).
+ *    `publishableName` would have dropped it. The rule is the village's own
+ *    (v1.2.5): NFKC first, hidden characters stripped, any script's digits,
+ *    separators allowed in a run, so width, script or a splitter cannot get a
+ *    contact past it, and a name the rule would change is refused.
  *  - THE HUB'S OWN FLOOR. Totals show only from HUB_MIN_FLOOR (3) offers up,
  *    whatever floor the document claims: a document that set its floor to 1
  *    would show one person's offer (ADV, K11). A cash-per-place basis below
@@ -287,22 +287,10 @@ const isText = (v: unknown, max: number, min = 0): v is string => typeof v === "
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const CURRENCY_RE = /^[A-Z]{3}$/;
 /** What the village's `publishableName` refuses: an address or a long number beside a name. */
-/** Characters a name can carry that a person never sees: format characters and every default-ignorable code point. */
-const HIDDEN_IN_NAME = /[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu;
-
-/**
- * Whether a name carries an address or a long number, however it is written
- * (ADV on v1.2.4). The name is folded first: NFKC turns full-width digits and
- * a full-width or small at sign into their plain forms, and every hidden
- * character (zero-width space, word joiner, soft hyphen) is removed so it
- * cannot split a number. A digit is any decimal digit (`\p{Nd}`), so
- * Arabic-Indic and other scripts' digits count. Village OS's v1.2.5 does the
- * same in its own rule.
- */
-export function carriesContact(name: string): boolean {
-  const folded = name.normalize("NFKC").replace(HIDDEN_IN_NAME, "");
-  return folded.includes("@") || /\p{Nd}{6,}/u.test(folded);
-}
+/** What a published name may never carry: control, format and default-ignorable characters (the village's NAME_STRIP). */
+const NAME_STRIP = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
+/** Six or more digits in any script, with spaces, hyphens, dots, slashes or brackets between them (the village's LONG_NUMBER). */
+const LONG_NUMBER = /\p{Nd}(?:[\s\-.\/()]*\p{Nd}){5,}/u;
 
 /** A plain https origin with no path, no credentials and the default port, or null. */
 export function httpsOriginOf(raw: unknown): string | null {
@@ -317,16 +305,19 @@ export function httpsOriginOf(raw: unknown): string | null {
 }
 
 /**
- * The village's own `publishableName`, byte for byte (Village OS
- * shared/crowdpool/share.ts): one line, trimmed, at most NAME_MAX, nothing
- * shaped like an address or a long number. A name in a document must already
- * be what this returns, or it carries more than a name.
+ * The village's own `publishableName`, rule for rule (Village OS
+ * shared/crowdpool/share.ts, contract v1.2.5 at f6742386): NFKC first, so
+ * full-width digits and a full-width or small at sign read as what they are;
+ * every control, format and default-ignorable character removed, so a
+ * zero-width space or a soft hyphen cannot split a number; spaces collapsed;
+ * then nothing blank, no at sign, and no run of six digits in any script, even
+ * with spaces, hyphens, dots, slashes or brackets between them. A name in a
+ * document must already be what this returns, or it carries more than a name.
  */
 export function publishableName(raw: string): string | null {
-  // Spaces collapse to one; control characters never reach a published name (v1.2.4).
-  const one = String(raw ?? "").replace(/\s+/g, " ").replace(/[\u0000-\u001F\u007F-\u009F]/g, "").trim();
+  const one = String(raw ?? "").normalize("NFKC").replace(/\s+/g, " ").replace(NAME_STRIP, "").replace(/\s+/g, " ").trim();
   // A name nobody can see is no name (v1.2.3).
-  if (!hasVisibleText(one) || one.includes("@") || /\d{6,}/.test(one)) return null;
+  if (!hasVisibleText(one) || one.includes("@") || LONG_NUMBER.test(one)) return null;
   return one.length > NAME_MAX ? one.slice(0, NAME_MAX).trim() : one;
 }
 
@@ -463,12 +454,10 @@ function read(raw: unknown, expect?: ShareExpect): ShareDoc {
     if (!isObj(n) || Object.keys(n).some((k) => k !== "displayName" && k !== "seatKind") || !(SEAT_KINDS as readonly string[]).includes(n.seatKind)) {
       return refuse("NAMED_ENTRY_CARRIES_MORE");
     }
-    // The village's own name rule, re-run (nothing blank, already trimmed and short), and the hub's folded
-    // contact test: no address and no long number in any script or width, nor split by hidden characters.
-    if (typeof n.displayName !== "string" || carriesContact(n.displayName) || publishableName(n.displayName) !== n.displayName) return refuse("NAMED_ENTRY_CARRIES_MORE");
+    // The village's own name rule, re-run: a name the rule would change carries more than a name.
+    if (typeof n.displayName !== "string" || publishableName(n.displayName) !== n.displayName) return refuse("NAMED_ENTRY_CARRIES_MORE");
     if (!isText(n.displayName, NAME_MAX, 1)) return refuse("BAD_FIELD");
-    // Shown without the characters nobody sees.
-    return { displayName: n.displayName.replace(HIDDEN_IN_NAME, ""), seatKind: n.seatKind };
+    return { displayName: n.displayName, seatKind: n.seatKind };
   });
 
   const needs = readList(d.needs, LIST_MAX.needs, (n): ShareNeed => {
