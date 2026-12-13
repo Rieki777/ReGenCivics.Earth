@@ -928,7 +928,7 @@ function villageView(source: { signed: Record<string, any> }, mutate?: (d: Recor
 /** A busier campaign by lots, all four tallies public: totals above the floor on three, one below it. */
 const villageLotsBusy = (d: Record<string, any>) => {
   d.tally.offered = { offers: 9, places: 8, placesByCategory: { "cat-a": 3, "cat-b": 3, "cat-c": 2 }, valueMinor: 88_000_000, cashMinor: 26_000_000 };
-  d.tally.shortlisted = { offers: 5, places: 5, placesByCategory: { "cat-a": 2, "cat-b": 2, "cat-c": 1 }, valueMinor: 61_000_000, cashMinor: 18_500_000 };
+  d.tally.shortlisted = { offers: 5, places: 5, placesByCategory: { "cat-a": 2, "cat-b": 2, "cat-c": 1 }, valueMinor: 61_000_000, cashMinor: 18_000_000 };
   d.tally.confirmed = { offers: 4, places: 4, placesByCategory: { "cat-a": 2, "cat-b": 1, "cat-c": 1 }, valueMinor: 49_000_000, cashMinor: 14_000_000 };
   d.tally.delivered = { offers: 1, valueMinor: null, cashMinor: null };
   d.tally.waitingOnPerson = 1;

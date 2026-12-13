@@ -1,5 +1,5 @@
 {
-  "note": "Built and signed by Village OS's own buildShareDoc and signDocument (wt/crowdpool-spec b0a1d320, contract v1.2) with a throwaway test key; public tallies: the default, offered and confirmed",
+  "note": "Built and signed by Village OS's own buildShareDoc and signDocument (wt/crowdpool-spec 6ba207e7, contract v1.2.2) with a throwaway test key; public tallies: the default, offered and confirmed",
   "villageJson": {
     "protocol": "village-export/1",
     "kind": "village",
@@ -8,8 +8,8 @@
     "publicKey": {
       "alg": "ed25519",
       "kid": "k-test",
-      "publicKeyBase64url": "5Dk1yb89yDVeTRU1OXKaTAFPurcwF5e2QD8FSGKSGFg",
-      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA5Dk1yb89yDVeTRU1OXKaTAFPurcwF5e2QD8FSGKSGFg=\n-----END PUBLIC KEY-----\n"
+      "publicKeyBase64url": "VqnZq0FRt69OaRd0WKk553BZ1t8uDg4CdF9eC4Fvu1A",
+      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAVqnZq0FRt69OaRd0WKk553BZ1t8uDg4CdF9eC4Fvu1A=\n-----END PUBLIC KEY-----\n"
     },
     "supports": [
       "crowdpool-share/1"
@@ -18,7 +18,7 @@
       "alg": "ed25519",
       "kid": "k-test",
       "signedAt": "2027-01-01T00:00:00.000Z",
-      "signature": "8qxe_Rl6kFagCYQVSXde_9gjchzePKobzSagjn_2jxa_qQzKHCwwv_axgIzuIx9Q5gbX5tWB7N5QwA0VwjEtBg"
+      "signature": "TKfbIwhvv3xD53o5lNuZI6PIMLOvwcLwpvAu4845WmEu6W5hwvKJkZWYUmkxKh3khWHBWHrP3huPoF-CcNF_Cw"
     }
   },
   "signed": {
@@ -218,7 +218,7 @@
       "alg": "ed25519",
       "kid": "k-test",
       "signedAt": "2027-01-01T00:00:01.000Z",
-      "signature": "TB-j5Lmn627iAF_ISeEifMpzjjT6QuXfzaJ536okVUJXgT7TnLTNJPlWvIXLJbXXAPDtKScgz6XhAIkMt3D4BQ"
+      "signature": "wqeUSBuGfHApplFXUah4lqNCRezL6dJpkOKB8B0fcMxrk1NwWONKnEhkC6yvK5IlXp8OIyXYo4XSwLn0_eFPAQ"
     }
   },
   "withdrawn": {
@@ -236,7 +236,7 @@
       "alg": "ed25519",
       "kid": "k-test",
       "signedAt": "2027-01-02T00:00:01.000Z",
-      "signature": "JR4chraRjfEDCswTp3epGPvtPH7Uv7JgYjtlW-5YlYmV8kY4IbcTqVSn9Sp5o9Mm3WHyixwg6QnaRnwkg0rTAg"
+      "signature": "ugmpmEF3ix51dVxohRMcZhuy506MiLRvCteE34sejymrV5j_5O-hXo8Du5RXVyJnFy-i4tWW4CzucuTZtnZCBA"
     }
   }
 }

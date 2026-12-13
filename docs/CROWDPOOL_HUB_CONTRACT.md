@@ -346,9 +346,13 @@ reads a null as zero, and refuses a document missing a key. A campaign whose mod
 **Where the hub is stricter than the village's reader (K11).** Totals show only from 3
 offers up whatever floor the document claims, and a cash-per-place `basis` below that floor
 is refused. A disclaimer, title, label or name with no visible text once zero-width, format
-and space characters are stripped is refused. From contract v1.2.2 the village's public
-money figures arrive rounded down to $10,000 and refreshed once a day; the hub shows them
-as given and never computes a difference between two copies.
+and space characters are stripped is refused. From contract v1.2.2 (Village OS
+`wt/crowdpool-spec` 6ba207e7) the village's public money figures arrive rounded down to a
+step of 10,000 whole units of the campaign's currency and refreshed once a day; a tally
+total off that step is refused (`TOTAL_NOT_ROUNDED`), the figures show as given, and the
+hub never computes a difference between two copies. As in the village's own v1.2.2 reader,
+the currency is required, a waiting count without a public shortlist is refused, and every
+named co-founder must already be what the village's name rule makes of it.
 
 **crowdpoolShare**
 

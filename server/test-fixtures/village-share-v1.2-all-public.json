@@ -1,5 +1,5 @@
 {
-  "note": "Built and signed by Village OS's own buildShareDoc and signDocument (wt/crowdpool-spec b0a1d320, contract v1.2) with a throwaway test key; public tallies: all four",
+  "note": "Built and signed by Village OS's own buildShareDoc and signDocument (wt/crowdpool-spec 6ba207e7, contract v1.2.2) with a throwaway test key; public tallies: all four",
   "villageJson": {
     "protocol": "village-export/1",
     "kind": "village",
@@ -8,8 +8,8 @@
     "publicKey": {
       "alg": "ed25519",
       "kid": "k-test",
-      "publicKeyBase64url": "VXYBInViIfMyoSy2l02wq19M8-Piub6IlK8Gd7jgh1g",
-      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAVXYBInViIfMyoSy2l02wq19M8+Piub6IlK8Gd7jgh1g=\n-----END PUBLIC KEY-----\n"
+      "publicKeyBase64url": "Vg2MjA4lRJ5Yk0udB25_CsZ9RaLU9Y8DEGkh_JhkK0c",
+      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAVg2MjA4lRJ5Yk0udB25/CsZ9RaLU9Y8DEGkh/JhkK0c=\n-----END PUBLIC KEY-----\n"
     },
     "supports": [
       "crowdpool-share/1"
@@ -18,7 +18,7 @@
       "alg": "ed25519",
       "kid": "k-test",
       "signedAt": "2027-01-01T00:00:00.000Z",
-      "signature": "UD68P_ECRZLU0EOhAFuaI4kN4XioyOZ7C1DgaXhMlIX7YdrMAwbIOxnqXlWX5pGB1VmLU-mGF5juVn0FRBEbCg"
+      "signature": "vdB0wqYbKnhvul5EFE2_yTtKj-IUGOeuoSe7EQVizcymjpu0trGIMK6RixyabBPQJCIh9iHK4EN3efcEQ6IJBQ"
     }
   },
   "signed": {
@@ -230,7 +230,7 @@
       "alg": "ed25519",
       "kid": "k-test",
       "signedAt": "2027-01-01T00:00:01.000Z",
-      "signature": "5pVbp08X6rTsC9jwMHsjwYqh08eC8dv3RIqi4Kal89H4NRIIsiIrd11nWuUBVCl1wUjqZvjOxo8kjw_EAGysBg"
+      "signature": "M036g5Nc_ZQXM9jwp62Vx4a9Sq-4f0C54oGkUvdKFuj0BliGhr-Yl82z9D5Q1z6VyHd0Kj30QWFNs0IeqNWiCg"
     }
   },
   "withdrawn": {
@@ -248,7 +248,7 @@
       "alg": "ed25519",
       "kid": "k-test",
       "signedAt": "2027-01-02T00:00:01.000Z",
-      "signature": "-8MWKCl64Bw3-2RIZvYRpW4aGCKsZI9ehIe8MmPehIaASj6zy0xEzv_GKBXdUSGaQNCO-_q2zEggbymaClDbDw"
+      "signature": "ufxwL6QKOY4uQT_AOSwI1WU4zqCR3xHd4bBlXBDEXNqdys7aHGVEnIklZFUqcAGyw-k8zk28wtOvkJSybnX5DQ"
     }
   }
 }

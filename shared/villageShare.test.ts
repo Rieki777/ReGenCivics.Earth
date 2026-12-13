@@ -6,8 +6,8 @@
  * reader is tested on the village's real output, not on a hand-copied shape.
  *
  * The parity block repeats every case of the village's own reader test
- * (Village OS shared/crowdpool/share.test.ts, SPEC-C25, contract v1.2 at
- * b0a1d320) and expects the same refusal code. ALL is a campaign whose village
+ * (Village OS shared/crowdpool/share.test.ts, SPEC-C25, contract v1.2.2 at
+ * 6ba207e7) and expects the same refusal code. ALL is a campaign whose village
  * made all four tallies public; DEFAULT keeps shortlisted and delivered in admin.
  */
 import { describe, expect, it } from "vitest";
@@ -135,7 +135,6 @@ describe("the hub's own checks", () => {
       (d) => (d.disclaimer.investorUrl = "http://village.example/invest"),
       (d) => (d.disclaimer.investorUrl = "javascript:alert(1)"),
       (d) => (d.disclaimer.text = "x".repeat(601)),
-      (d) => (d.cofounders.named[0].displayName = "x".repeat(61)),
       (d) => (d.lots = Array.from({ length: 1001 }, (_, i) => ({ ...d.lots[0], id: `l${i}` }))),
       (d) => (d.tally.waitingOnPerson = -2),
       (d) => (d.generatedAt = "yesterday"),
@@ -215,10 +214,62 @@ describe("what ADV broke on the reader side (K11)", () => {
   });
 
   it("refuses an invisible title, label or name", () => {
-    for (const mutate of [(d: Record<string, any>) => (d.campaign.title = invisible), (d: Record<string, any>) => (d.needs[0].label = invisible), (d: Record<string, any>) => (d.cofounders.named[0].displayName = invisible), (d: Record<string, any>) => (d.village.name = invisible)]) {
+    for (const mutate of [(d: Record<string, any>) => (d.campaign.title = invisible), (d: Record<string, any>) => (d.needs[0].label = invisible), (d: Record<string, any>) => (d.village.name = invisible)]) {
       const d = doc();
       mutate(d);
       expect(readShareDoc(d)).toEqual({ ok: false, problem: "BAD_FIELD" });
+    }
+    // A name with spaces in it fails the village's own name rule first, as on the village side.
+    const spaced = doc();
+    spaced.cofounders.named[0].displayName = invisible;
+    expect(readShareDoc(spaced)).toEqual({ ok: false, problem: "NAMED_ENTRY_CARRIES_MORE" });
+    // A name of zero-width characters alone passes that rule, and the hub still refuses it.
+    const zeroWidth = doc();
+    zeroWidth.cofounders.named[0].displayName = String.fromCharCode(0x200b, 0x200d, 0x2060);
+    expect(readShareDoc(zeroWidth)).toEqual({ ok: false, problem: "BAD_FIELD" });
+  });
+});
+
+describe("v1.2.2's tighter reader, matched (6ba207e7)", () => {
+  /** A tally at or above the floor, with totals. */
+  const above = (valueMinor: number, cashMinor: number) => ({ offers: 3, places: 3, placesByCategory: {}, valueMinor, cashMinor });
+
+  it("refuses money that isn't on the public step of 10,000 in the campaign's currency", () => {
+    const fine = doc();
+    fine.tally.confirmed = above(75_000_000, 15_000_000);
+    expect(readShareDoc(fine)).toMatchObject({ ok: true });
+    for (const [valueMinor, cashMinor] of [[75_000_001, 15_000_000], [75_000_000, 15_500_000], [-1_000_000, 0], [1.5, 0]]) {
+      const d = doc();
+      d.tally.confirmed = above(valueMinor, cashMinor);
+      expect(readShareDoc(d), `${valueMinor} ${cashMinor}`).toEqual({ ok: false, problem: "TOTAL_NOT_ROUNDED" });
+    }
+    // The step follows the currency's minor unit: 10,000 yen is 10,000 minor units.
+    const yen = doc();
+    yen.campaign.currency = "JPY";
+    yen.tally.confirmed = above(30_000, 10_000);
+    expect(readShareDoc(yen)).toMatchObject({ ok: true });
+    yen.tally.confirmed = above(35_000, 10_000);
+    expect(readShareDoc(yen)).toEqual({ ok: false, problem: "TOTAL_NOT_ROUNDED" });
+  });
+
+  it("requires the campaign's currency", () => {
+    const d = doc();
+    delete d.campaign.currency;
+    expect(readShareDoc(d)).toEqual({ ok: false, problem: "MISSING_FIELD" });
+  });
+
+  it("refuses a waiting count without a public shortlist", () => {
+    const { proof, ...d } = structuredClone(V12.signed);
+    expect(readShareDoc(d)).toMatchObject({ ok: true });
+    d.tally.waitingOnPerson = 0;
+    expect(readShareDoc(d)).toEqual({ ok: false, problem: "TOTAL_BELOW_FLOOR" });
+  });
+
+  it("re-runs the village's own name rule on every name", () => {
+    for (const displayName of ["Ana  Ribeiro", " Ana", "Ana ", "x".repeat(61), "ana@mail.example", "Ana 5551234567"]) {
+      const d = doc();
+      d.cofounders.named[0].displayName = displayName;
+      expect(readShareDoc(d), JSON.stringify(displayName)).toEqual({ ok: false, problem: "NAMED_ENTRY_CARRIES_MORE" });
     }
   });
 });
