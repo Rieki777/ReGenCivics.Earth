@@ -271,15 +271,17 @@ const isCount = (v: unknown): v is number => typeof v === "number" && Number.isS
 const isCountOrNull = (v: unknown): v is number | null => v === null || isCount(v);
 /**
  * Characters that show nothing, exactly as the village's `visibleText`
- * (Village OS shared/crowdpool/states.ts, contract v1.2.4) strips them: every
+ * (Village OS shared/crowdpool/states.ts, contract v1.2.9) strips them: every
  * Unicode default-ignorable code point (zero-width characters, joiners, the
  * byte order mark, direction marks, the soft hyphen, Hangul fillers, variation
  * selectors, tags), every control and format character (U+0001, U+FFF9,
- * U+13430 and the like), the Braille blank (U+2800), and white space. Written
+ * U+13430 and the like), the characters that draw nothing (the Braille blank
+ * U+2800, the half fill space U+303F, the null notehead U+1D159; v1.2.9), and
+ * white space. Written
  * as properties and an escape, so this file carries none of them. Matching the
  * village's set keeps both readers refusing the same documents.
  */
-const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cf}\u2800\s]/gu;
+const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cf}\u2800\u303F\u{1D159}\s]/gu;
 /** Whether a string has any character a person would see. */
 export function hasVisibleText(s: string): boolean {
   return s.replace(INVISIBLE, "").length > 0;
@@ -290,11 +292,10 @@ const CURRENCY_RE = /^[A-Z]{3}$/;
 /** What the village's `publishableName` refuses: an address or a long number beside a name. */
 /*
  * The village's name rule, copied byte for byte from Village OS
- * shared/crowdpool/share.ts at contract v1.2.7 (wt/crowdpool-spec de033a60),
- * from PUBLISH_STRIP to the end of publishableName. The one change: the
- * village's visibleText(published) === "" reads !hasVisibleText(published)
- * here, the same character set under the hub's name. Copy it again when the
- * village changes it; never edit it here.
+ * shared/crowdpool/share.ts at contract v1.2.9 (wt/crowdpool-spec 3110553f),
+ * the final rule (K28 (a) to (i)), from PUBLISH_STRIP to the end of
+ * nameVerdict, unchanged. Copy it again when the village changes it; never
+ * edit it here.
  */
 /**
  * What a published name never carries: control characters and bidi controls (ADV on v1.2.3 to v1.2.5). Joiners
@@ -302,26 +303,165 @@ const CURRENCY_RE = /^[A-Z]{3}$/;
  * the person's own text.
  */
 const PUBLISH_STRIP = new RegExp("[\\p{Cc}\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]", "gu");
-/** One invisible character of the kinds the test copy drops: in a published name it is refused unless allowed below (v1.2.7). */
-const HIDDEN = new RegExp("[\\p{Cc}\\p{Cf}\\p{Default_Ignorable_Code_Point}]", "u");
-/** A subdivision flag (England, Scotland, Wales): U+1F3F4, two tag letters, one to three tag letters or digits, U+E007F. */
-const TAG_FLAG = new RegExp("\\u{1F3F4}[\\u{E0061}-\\u{E007A}]{2}[\\u{E0030}-\\u{E0039}\\u{E0061}-\\u{E007A}]{1,3}\\u{E007F}", "gu");
-/** U+FE0E or U+FE0F directly after a character that takes a variation selector (an emoji or a keycap base). */
-const EMOJI_SELECTOR = new RegExp("(\\p{Emoji})[\\uFE0E\\uFE0F]", "gu");
-/** A ZWJ or ZWNJ straight after a visible character: never a run of them, never after a space or at the start. */
-const LONE_JOINER = new RegExp("(?<=[^\\u200C\\u200D\\s])[\\u200C\\u200D]", "gu");
+/** Characters that draw nothing although no category says so (K28 (g)): the Braille blank, the half fill space, the null notehead. */
+const DRAWS_NOTHING = "\\u2800\\u303F\\u{1D159}";
+/** One invisible character: a control, format or default-ignorable code point, or one that draws nothing. */
+const HIDDEN = new RegExp("[\\p{Cc}\\p{Cf}\\p{Default_Ignorable_Code_Point}" + DRAWS_NOTHING + "]", "u");
+/** Every invisible code point in a text, to count them (K28 (d)). */
+const HIDDEN_ALL = new RegExp("[\\p{Cc}\\p{Cf}\\p{Default_Ignorable_Code_Point}" + DRAWS_NOTHING + "]", "gu");
+/** K28 (d): no published name carries more than this many invisible code points in all, a cap on any channel. */
+export const NAME_HIDDEN_MAX = 8;
+/** K28 (c): the only tag sequences a name keeps, the flags of England, Scotland and Wales. */
+const TAG_FLAG = new RegExp("\\u{1F3F4}\\u{E0067}\\u{E0062}(?:\\u{E0065}\\u{E006E}\\u{E0067}|\\u{E0073}\\u{E0063}\\u{E0074}|\\u{E0077}\\u{E006C}\\u{E0073})\\u{E007F}", "gu");
+/** A variation selector after an emoji base, to be judged by K28 (b). */
+const EMOJI_SELECTOR = new RegExp("(\\p{Emoji})([\\uFE0E\\uFE0F])", "gu");
+/** An emoji shown as an emoji by default: FE0E may follow it, FE0F may not (K28 (b)). */
+const EMOJI_DEFAULT = new RegExp("^\\p{Emoji_Presentation}$", "u");
+/** A ZWJ inside an emoji ZWJ sequence: between two pictographs, after an optional skin tone (K28 (a)). */
+const EMOJI_JOINER = new RegExp("(?<=\\p{Extended_Pictographic}[\\u{1F3FB}-\\u{1F3FF}]?)\\u200D(?=\\p{Extended_Pictographic})", "gu");
+/** Viramas: a joiner after one changes how the cluster is drawn (Devanagari to Sinhala, Khmer, Myanmar and more). */
+const VIRAMAS = "\\u094D\\u09CD\\u0A4D\\u0ACD\\u0B4D\\u0BCD\\u0C4D\\u0CCD\\u0D3B\\u0D3C\\u0D4D\\u0DCA\\u0E3A\\u0F84\\u1039\\u103A\\u1714\\u1715\\u1734\\u17D2\\u1A60\\u1B44\\u1BAA\\u1BAB\\u1BF2\\u1BF3\\uA806\\uA82C\\uA8C4\\uA953\\uA9C0\\uAAF6\\uABED";
+/** A ZWJ or ZWNJ straight after a virama (K28 (a)). */
+const VIRAMA_JOINER = new RegExp("(?<=[" + VIRAMAS + "])[\\u200C\\u200D]", "gu");
+/**
+ * A tester per Unicode script, skipping any script the running engine does not know, so an older engine never fails
+ * to load this file over a script it cannot name.
+ */
+function scriptTesters(names: readonly string[]): Array<[string, RegExp]> {
+  const out: Array<[string, RegExp]> = [];
+  for (const name of names) {
+    try {
+      out.push([name, new RegExp("^\\p{Script=" + name + "}$", "u")]);
+    } catch {
+      // An engine older than this script's Unicode version: the script is simply not told apart.
+    }
+  }
+  return out;
+}
+
+/** The joining scripts, whose letters a ZWNJ visibly keeps apart (K28 (a)). */
+const JOINING = scriptTesters(["Arabic", "Syriac", "Nko", "Mandaic", "Adlam", "Hanifi_Rohingya", "Manichaean", "Psalter_Pahlavi", "Sogdian"])
+  .map(([name]) => "\\p{Script=" + name + "}")
+  .join("");
+/** A ZWNJ between two letters of a joining script, the first perhaps with its marks (K28 (a)). */
+const JOINING_ZWNJ = new RegExp("(?<=(?=[" + JOINING + "])\\p{L}\\p{M}*)\\u200C(?=(?=[" + JOINING + "])\\p{L})", "gu");
 
 /**
- * Whether a published name carries an invisible character a viewer cannot see but any program can read (ADV on
- * v1.2.6: an address in tag characters after "Pia One", or a payload in variation selectors). Allowed, as real text
- * needs them: a ZWJ or ZWNJ after a visible character (Persian, Sinhala, Malayalam, emoji sequences), one emoji
- * variation selector, and a subdivision flag's tags. Anything else is refused, never stripped, so the rule stays
- * idempotent.
+ * Whether a published name carries an invisible character that does not change what a reader sees (K28, ADV on
+ * v1.2.6 and v1.2.7: an address in tag characters, phone numbers in joiner bits, selector choices or tag digits).
+ * Kept, as they change the text: a ZWNJ between letters of a joining script or after a virama; a ZWJ after a virama or
+ * inside an emoji ZWJ sequence; FE0F after a text-default emoji and FE0E after an emoji-default one; the flags of
+ * England, Scotland and Wales. Even those are capped at `NAME_HIDDEN_MAX` in all. Refused, never stripped, so the
+ * rule stays idempotent. Traditional Mongolian, which needs its free variation selectors, stays refused (K28).
  */
 function carriesHiddenText(published: string): boolean {
-  const rest = published.replace(TAG_FLAG, "\uD83C\uDFF4").replace(EMOJI_SELECTOR, "$1").replace(LONE_JOINER, "");
+  if ((published.match(HIDDEN_ALL) ?? []).length > NAME_HIDDEN_MAX) return true;
+  const rest = published
+    .replace(TAG_FLAG, "\uD83C\uDFF4")
+    .replace(EMOJI_SELECTOR, (whole: string, base: string, selector: string) => ((selector === "\uFE0E") === EMOJI_DEFAULT.test(base) ? base : whole))
+    .replace(EMOJI_JOINER, "")
+    .replace(VIRAMA_JOINER, "")
+    .replace(JOINING_ZWNJ, "");
   return HIDDEN.test(rest);
 }
+/** The scripts a word is told apart by (K28 (f)); any other script reads as one "Other". */
+const WORD_SCRIPTS = scriptTesters([
+  "Latin", "Greek", "Cyrillic", "Armenian", "Hebrew", "Arabic", "Syriac", "Thaana", "Nko", "Devanagari", "Bengali",
+  "Gurmukhi", "Gujarati", "Oriya", "Tamil", "Telugu", "Kannada", "Malayalam", "Sinhala", "Thai", "Lao", "Tibetan",
+  "Myanmar", "Georgian", "Hangul", "Ethiopic", "Cherokee", "Canadian_Aboriginal", "Ogham", "Runic", "Khmer",
+  "Mongolian", "Hiragana", "Katakana", "Bopomofo", "Han", "Yi", "Coptic", "Tifinagh", "Lisu", "Vai", "Javanese",
+  "Balinese", "Sundanese", "Tagalog", "Old_Italic", "Gothic", "Deseret", "Glagolitic", "Samaritan", "Mandaic", "Cham",
+  "Ol_Chiki", "Meetei_Mayek", "Adlam", "Osage",
+]);
+const COMMON_OR_INHERITED = new RegExp("^[\\p{Script=Common}\\p{Script=Inherited}]$", "u");
+/** UTS #39's highly restrictive sets beyond a single script: Japanese, Chinese with Bopomofo, Korean, each with Latin. */
+const RESTRICTIVE_SETS: ReadonlyArray<readonly string[]> = [
+  ["Han", "Hiragana", "Katakana", "Latin"],
+  ["Han", "Bopomofo", "Latin"],
+  ["Han", "Hangul", "Latin"],
+];
+/** The Letterlike Symbols and Mathematical Alphanumeric blocks: a letter there is a styled look-alike. */
+const STYLED_BLOCK = new RegExp("^[\\u2100-\\u214F\\u{1D400}-\\u{1D7FF}]$", "u");
+/** K28 (h): for (f), a word ends at a space or any dash; a dot joins, so "A.B.C." is one word. */
+const WORD_BREAK = new RegExp("[\\s\\p{Pd}]+", "u");
+/** K28 (h): the scripts of UTS #39's highly restrictive sets count as one script across a name. */
+const CJK = ["Han", "Hiragana", "Katakana", "Bopomofo", "Hangul"];
+/** K28 (h): at most this many words outside a name's most-used script. */
+const OTHER_SCRIPT_WORDS_MAX = 4;
+/** K28 (h): the scripts with Latin look-alikes; where a name pairs two of them, a minority word has at least 3 letters. */
+const LOOK_ALIKE_SCRIPTS = ["Latin", "Cyrillic", "Greek", "Lisu", "Cherokee", "Armenian", "Coptic"];
+const OTHER_SCRIPT_WORD_LETTERS = 3;
+/** K28 (i): the Latin presentation ligatures (ff, fi, fl, ffi, ffl, long s t, st): fonts draw those letters that way anyway. */
+const LATIN_LIGATURE = new RegExp("^[\\uFB00-\\uFB06]$", "u");
+const PLAIN_LETTER = new RegExp("^\\p{L}$", "u");
+const LETTER_OR_MARK_ONLY = new RegExp("^[\\p{L}\\p{M}]+$", "u");
+const LETTERS = new RegExp("\\p{L}", "gu");
+
+/** The script of one character, Common and Inherited as null, any script not told apart as "Other". */
+function scriptOf(ch: string): string | null {
+  if (COMMON_OR_INHERITED.test(ch)) return null;
+  const found = WORD_SCRIPTS.find(([, test]) => test.test(ch));
+  return found ? found[0] : "Other";
+}
+
+/**
+ * K28 (i): a letter NFKC spells as several letters of its own script stands (the Dutch IJ, the Croatian Dz, the
+ * Afrikaans 'n, Armenian and Arabic ligatures such as men-now and the lam-alef). A letter number never does (XII), and
+ * the Latin presentation ligatures U+FB00 to U+FB06 are refused, since fonts draw those letters that way anyway.
+ */
+function sameScriptLigature(ch: string): boolean {
+  if (!PLAIN_LETTER.test(ch) || LATIN_LIGATURE.test(ch)) return false;
+  const spelled = ch.normalize("NFKC");
+  if (!LETTER_OR_MARK_ONLY.test(spelled) || (spelled.match(LETTERS) ?? []).length < 2) return false;
+  const own = scriptOf(ch);
+  return Array.from(spelled).every((c) => {
+    const script = scriptOf(c);
+    return script === null || script === own;
+  });
+}
+
+const LETTER = new RegExp("^[\\p{L}\\p{Nl}]$", "u");
+const MODIFIER_LETTER = new RegExp("^\\p{Lm}$", "u");
+const WIDTH_FORM = new RegExp("^[\\uFF00-\\uFFEF]$", "u");
+
+/**
+ * K28 (f): whether a word mixes scripts, or a letter stands in for another. A word's scripts, Common and Inherited
+ * aside, are one script or one of UTS #39's highly restrictive sets, so a Japanese or Korean name passes. A letter
+ * from the Letterlike Symbols or Mathematical Alphanumeric blocks, or one NFKC maps to another letter (the Roman
+ * numeral l), is refused; full-width and half-width forms and modifier letters (the okina) stand. Look-alikes inside
+ * one script are accepted, and whole words in different scripts stay allowed.
+ */
+function mixesScripts(published: string): boolean {
+  const words: Array<{ group: string; letters: number }> = [];
+  for (const word of published.split(WORD_BREAK)) {
+    const scripts = new Set<string>();
+    for (const ch of Array.from(word)) {
+      if (LETTER.test(ch) && STYLED_BLOCK.test(ch)) return true;
+      if (LETTER.test(ch) && !MODIFIER_LETTER.test(ch) && !WIDTH_FORM.test(ch) && ch.normalize("NFKC") !== ch && !sameScriptLigature(ch)) return true;
+      const script = scriptOf(ch);
+      if (script !== null) scripts.add(script);
+    }
+    const used = Array.from(scripts);
+    if (used.length > 1 && !RESTRICTIVE_SETS.some((set) => used.every((script) => set.indexOf(script) >= 0))) return true;
+    if (used.length === 0) continue;
+    // A restrictive set (Japanese, Chinese with Bopomofo, Korean, each with Latin) counts as one script.
+    const group = used.some((script) => CJK.indexOf(script) >= 0) ? "CJK" : used[0]!;
+    words.push({ group, letters: (word.match(LETTERS) ?? []).length });
+  }
+  // K28 (h): across the name, at most 4 words outside its most-used script, so no alphabet swap carries more than 4
+  // bits. Where the name pairs two scripts with Latin look-alikes, each word outside the most-used one has 3 letters or
+  // more, so spaced initials cannot swap alphabets a bit at a time. On a tie the limits cover every tied script.
+  const count = new Map<string, number>();
+  for (const w of words) count.set(w.group, (count.get(w.group) ?? 0) + 1);
+  if (count.size < 2) return false;
+  const most = Array.from(count.values()).reduce((top, n) => Math.max(top, n), 0);
+  if (words.length - most > OTHER_SCRIPT_WORDS_MAX) return true;
+  const mains = Array.from(count.entries()).filter(([, n]) => n === most).map(([group]) => group);
+  const lookAlikes = Array.from(count.keys()).filter((group) => LOOK_ALIKE_SCRIPTS.indexOf(group) >= 0);
+  if (lookAlikes.length < 2) return false;
+  return words.some((w) => LOOK_ALIKE_SCRIPTS.indexOf(w.group) >= 0 && (mains.length > 1 || w.group !== mains[0]) && w.letters < OTHER_SCRIPT_WORD_LETTERS);
+}
+
 /** Six or more digits in any script with anything but letters between them: a phone, an account or a date (ADV on v1.2.5). */
 const LONG_NUMBER = new RegExp("\\p{Nd}(?:[^\\p{L}\\p{Nd}]*\\p{Nd}){5,}", "u");
 
@@ -349,13 +489,29 @@ function cutAtGrapheme(text: string, max: number): string {
  * see is refused before that (v1.2.7), so no invisible character can split a number or hide an address.
  */
 export function publishableName(raw: string): string | null {
-  const published = cutAtGrapheme(String(raw ?? "").replace(/\s+/g, " ").replace(PUBLISH_STRIP, "").replace(/\s+/g, " ").trim(), NAME_MAX).trim();
-  // Since v1.2.7 no hidden character reaches the checks (a name carrying one is refused first), and the few allowed
-  // invisibles are no letters, so a digit run counts straight across them.
+  const verdict = nameVerdict(raw);
+  return verdict.ok ? verdict.name : null;
+}
+
+/** Why a name is not published (K28), so the page can tell a pasted invisible character from a phone number. */
+export type NameRefusal = "EMPTY" | "HIDDEN_CHARACTER" | "CONTACT_DETAIL" | "MIXED_SCRIPT";
+
+export type NameVerdict = { ok: true; name: string } | { ok: false; reason: NameRefusal };
+
+/** The name rule with its reason: what `publishableName` publishes, or why it publishes nothing. */
+export function nameVerdict(raw: string): NameVerdict {
+  // K28 (e): strip, then NFC, then cut, never NFC before the strip; NFC is idempotent, so the rule stays twice-stable.
+  const published = cutAtGrapheme(String(raw ?? "").replace(/\s+/g, " ").replace(PUBLISH_STRIP, "").replace(/\s+/g, " ").trim().normalize("NFC"), NAME_MAX).trim();
+  if (published === "") return { ok: false, reason: "EMPTY" };
+  // Text a viewer cannot see is refused before the checks, so no invisible character can split a number or hide an
+  // address; the few kept are no letters, so a digit run counts straight across them.
+  if (carriesHiddenText(published)) return { ok: false, reason: "HIDDEN_CHARACTER" };
+  // A name nobody can see is no name (HUB, v1.2.3). Since K28 (g) every character that draws nothing is refused just
+  // above, so a published name always has something visible: the old emptiness check could no longer fail.
   const test = published.normalize("NFKC");
-  // A name nobody can see is no name (HUB, v1.2.3): the reader refuses it, so the builder never publishes it.
-  if (!hasVisibleText(published) || carriesHiddenText(published) || test.includes("@") || LONG_NUMBER.test(test)) return null;
-  return published;
+  if (test.includes("@") || LONG_NUMBER.test(test)) return { ok: false, reason: "CONTACT_DETAIL" };
+  if (mixesScripts(published)) return { ok: false, reason: "MIXED_SCRIPT" };
+  return { ok: true, name: published };
 }
 
 /** A plain https origin with no path, no credentials and the default port, or null. */

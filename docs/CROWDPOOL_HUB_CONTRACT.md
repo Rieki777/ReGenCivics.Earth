@@ -354,15 +354,14 @@ live and exact and show as given: Rye ruled (R45, 2026-12-12) that people guessi
 which offer is fine, so there is no rounding step and no rounding check. As in the village's
 own reader, the currency is required, money that is not a whole, non-negative count is
 refused, a waiting count without a public shortlist is refused, and every named co-founder
-must already be what the village's name rule makes of it. That rule is v1.2.7's (Village OS
-`wt/crowdpool-spec` de033a60), copied byte for byte: it PUBLISHES the person's own text less
-control and bidi characters, cut at 60 units on a grapheme boundary and never re-normalised,
-so running it twice gives the same name; it REFUSES a name carrying hidden text (any control,
-format or default-ignorable character beyond a ZWJ or ZWNJ after a visible character, one
-FE0E or FE0F after an emoji base, and a subdivision flag's tags), so nothing hidden behind a
-visible name reaches the page or an assistant reading it; and it TESTS an NFKC copy for an
-at sign and for six digits of any script with anything but letters between them. A name the
-rule would change is refused.
+must already be what the village's name rule makes of it. That rule is the final one,
+v1.2.9's (Village OS `wt/crowdpool-spec` 3110553f, K28), copied byte for byte with its
+`nameVerdict` reasons: it PUBLISHES the person's own text less control and bidi characters,
+in NFC, cut at 60 units on a grapheme boundary, stable under a second run; it REFUSES hidden
+text, keeping only invisible characters that change what a reader sees, at most 8 in all;
+it TESTS an NFKC copy for an at sign and six digits of any script; and it refuses a word
+that mixes scripts or uses styled look-alike letters, and a name that swaps alphabets word by
+word. A name the rule would change is refused.
 
 **crowdpoolShare**
 
