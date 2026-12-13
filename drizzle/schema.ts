@@ -7069,8 +7069,6 @@ export const villageCampaignLinks = mysqlTable("village_campaign_links", {
   docFetchedAt: timestamp("docFetchedAt"),
   /** proof.signedAt of the newest document accepted; an older one is refused. */
   lastSignedAt: varchar("lastSignedAt", { length: 40 }),
-  /** The public rounding step pinned on first read (K20); a later smaller one is refused. */
-  pinnedStepWhole: int("pinnedStepWhole"),
   refreshSeconds: int("refreshSeconds").default(900).notNull(),
   lastAttemptAt: timestamp("lastAttemptAt"),
   notFoundCount: int("notFoundCount").default(0).notNull(),

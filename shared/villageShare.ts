@@ -26,16 +26,12 @@
  *    whatever floor the document claims: a document that set its floor to 1
  *    would show one person's offer (ADV, K11). A cash-per-place basis below
  *    that floor is refused for the same reason.
- *  - ROUNDED MONEY (v1.2.2, K20). A tally's value and cash must sit on the
- *    document's own step, `publicRoundingWhole` whole units of the campaign's
- *    currency, never under PUBLIC_ROUNDING_MIN_WHOLE (10,000); anything finer
- *    is refused (TOTAL_NOT_ROUNDED), because a finer figure lets a reader
- *    difference two copies into one offer. A document without the field reads
- *    as 10,000. The server pins the step on first read and refuses a later
- *    smaller one (server/lib/village-share.ts). The village rounds down and
- *    refreshes once a day; the hub shows the figures as given and never
- *    compares two copies. WHERE the field sits is SPEC's v1.2.3 to say: until
- *    then the reader takes `tally.publicRoundingWhole`, else a top-level one.
+ *  - LIVE, EXACT FIGURES. Public money figures arrive as the village counts
+ *    them and show as given. Rye ruled (R45, 2026-12-12): "It's truly okay if
+ *    people can guess who did what offers. Not that important to try to
+ *    avoid." So there is no rounding step, no pinned step and no
+ *    TOTAL_NOT_ROUNDED (K11's rounding and K20 (a) to (c) are superseded); the
+ *    floor of 3 above stays.
  *  - VISIBLE TEXT. The disclaimer, the title, the names and every label must
  *    carry visible text once default-ignorable, format and space characters are
  *    stripped; a disclaimer made of zero-width characters is no disclaimer
@@ -95,9 +91,6 @@ export const URL_MAX = 512;
  * set a higher floor, never a lower one here.
  */
 export const HUB_MIN_FLOOR = 3;
-
-/** Public money moves in whole steps of at least this many units of the campaign's currency (v1.2.2, K11). */
-export const PUBLIC_ROUNDING_MIN_WHOLE = 10_000;
 
 /** List caps: far above any real campaign, and well under the 256 KB body cap. */
 export const LIST_MAX = { categories: 100, lots: 1000, needs: 200, named: 1000 } as const;
@@ -189,8 +182,6 @@ export interface ShareDocShared {
   terms: { valuePerSeatMinor: number | null; minCashPerPlaceMinor: number; maxYears: number; roleRequired: true };
   targets: { valueMinor: number; cashMinor: number; places: number };
   tally: ShareTally;
-  /** The public rounding step in whole units of the currency, 10,000 at least (K20). */
-  publicRoundingWhole: number;
   /** `basis` is informative: the tier the village counted against, or null when it does not say. */
   cashPerOpenPlace: { perSeatMinor: number | null; openPlaces: number; basis: TallyTier | null };
   categories: ShareCategory[];
@@ -215,8 +206,8 @@ export interface ShareDocWithdrawn {
 export type ShareDoc = ShareDocShared | ShareDocWithdrawn;
 
 /**
- * Why a document was refused. The first ten are the village reader's own codes
- * (shared/crowdpool/share.ts at v1.2.2); the last two are the hub's. Each has words for the
+ * Why a document was refused. The first nine are the village reader's own codes
+ * (shared/crowdpool/share.ts); the last two are the hub's. Each has words for the
  * admin in SHARE_PROBLEM_WORDS, and a new code fails the compiler until it has
  * them.
  */
@@ -230,7 +221,6 @@ export type ShareProblem =
   | "CASH_NEED_PRESENT"
   | "TOTAL_BELOW_FLOOR"
   | "NO_DISCLAIMER"
-  | "TOTAL_NOT_ROUNDED"
   | "BAD_FIELD"
   | "NOT_THIS_CAMPAIGN";
 
@@ -359,13 +349,10 @@ function tierCounts(o: Record<string, any>): TierCounts {
   return out;
 }
 
-function readTier(raw: unknown, floor: number, step: number, withPlaces: boolean): ShareTier | null {
+function readTier(raw: unknown, floor: number, withPlaces: boolean): ShareTier | null {
   if (raw === undefined || raw === null) return null;
   if (!isObj(raw) || typeof raw.offers !== "number") return refuse("MISSING_FIELD");
   if (raw.offers < floor && (raw.valueMinor != null || raw.cashMinor != null)) refuse("TOTAL_BELOW_FLOOR");
-  for (const money of [raw.valueMinor, raw.cashMinor]) {
-    if (money !== null && !(Number.isSafeInteger(money) && money >= 0 && money % step === 0)) refuse("TOTAL_NOT_ROUNDED");
-  }
   if (!isCount(raw.offers) || !isCountOrNull(raw.valueMinor ?? null) || !isCountOrNull(raw.cashMinor ?? null)) refuse("BAD_FIELD");
   let places: number | null = null;
   if (withPlaces) {
@@ -467,20 +454,15 @@ function read(raw: unknown, expect?: ShareExpect): ShareDoc {
   });
 
   const floor = floorOf(d.tally.floor);
-  // The document's own step (K20), never under 10,000 whole units; absent reads as 10,000.
-  const rawStep = d.tally.publicRoundingWhole ?? d.publicRoundingWhole;
-  const stepWhole = rawStep === undefined || rawStep === null ? PUBLIC_ROUNDING_MIN_WHOLE : rawStep;
-  if (!Number.isSafeInteger(stepWhole) || stepWhole < PUBLIC_ROUNDING_MIN_WHOLE) refuse("TOTAL_NOT_ROUNDED");
-  const step = stepWhole * 10 ** minorDigits(d.campaign.currency);
   // The waiting count travels only with a public shortlist (share-contract 4.3).
   if (d.tally.shortlisted === null && d.tally.waitingOnPerson !== null && d.tally.waitingOnPerson !== undefined) refuse("TOTAL_BELOW_FLOOR");
   // Every key is present in v1.2: null for a tally kept in admin, never absent.
   for (const t of TALLY_TIERS) if (!(t in d.tally)) refuse("MISSING_FIELD");
   const tally: ShareTally = {
-    offered: readTier(d.tally.offered, floor, step, true),
-    shortlisted: readTier(d.tally.shortlisted, floor, step, true),
-    confirmed: readTier(d.tally.confirmed, floor, step, true),
-    delivered: readTier(d.tally.delivered, floor, step, false),
+    offered: readTier(d.tally.offered, floor, true),
+    shortlisted: readTier(d.tally.shortlisted, floor, true),
+    confirmed: readTier(d.tally.confirmed, floor, true),
+    delivered: readTier(d.tally.delivered, floor, false),
     waitingOnPerson: d.tally.waitingOnPerson === undefined || d.tally.waitingOnPerson === null ? null : isCount(d.tally.waitingOnPerson) ? d.tally.waitingOnPerson : refuse("BAD_FIELD"),
     floor,
   };
@@ -534,7 +516,6 @@ function read(raw: unknown, expect?: ShareExpect): ShareDoc {
     terms: { valuePerSeatMinor: t.valuePerSeatMinor, minCashPerPlaceMinor: t.minCashPerPlaceMinor, maxYears: t.maxYears, roleRequired: true },
     targets: { valueMinor: g.valueMinor, cashMinor: g.cashMinor, places: g.places },
     tally,
-    publicRoundingWhole: stepWhole,
     cashPerOpenPlace: { perSeatMinor: cp.perSeatMinor, openPlaces: cp.openPlaces, basis },
     categories,
     lots,

@@ -139,8 +139,6 @@ export interface LinkRow {
   docFetchedAt: Date | null;
   /** proof.signedAt of the newest document accepted, shared or withdrawn. */
   lastSignedAt: string | null;
-  /** The public rounding step pinned on first read (K20), in whole units; null before the first read. */
-  pinnedStepWhole: number | null;
   refreshSeconds: number;
   lastAttemptAt: Date | null;
   notFoundCount: number;
@@ -150,7 +148,7 @@ export interface LinkRow {
 export type LinkUpdate = Partial<Omit<LinkRow, "id" | "origin" | "slug">> & { lastAttemptAt: Date };
 
 /** Why a link is not showing a fresh document, for the admin. */
-export type LinkProblem = ShareProblem | VillageFetchFailure | "BAD_SIGNATURE" | "KEY_CHANGED" | "INSTANCE_CHANGED" | "OLDER_THAN_HELD" | "GONE_FOR_A_DAY" | "STEP_BELOW_PIN" | `HTTP_${number}`;
+export type LinkProblem = ShareProblem | VillageFetchFailure | "BAD_SIGNATURE" | "KEY_CHANGED" | "INSTANCE_CHANGED" | "OLDER_THAN_HELD" | "GONE_FOR_A_DAY" | `HTTP_${number}`;
 
 export type RefreshEvent = "verified" | "withdrawn" | "key-changed" | "refused" | "unreachable" | "not-found" | "hidden-not-found";
 
@@ -212,19 +210,12 @@ export async function decideRefresh(link: LinkRow, now: Date, fetchJson: FetchJs
   const signedAt = signedAtOf(res.body);
   if (!signedAt || (link.lastSignedAt && Date.parse(signedAt) < Date.parse(link.lastSignedAt))) return failed(link, now, "OLDER_THAN_HELD", "refused");
   const reset = { notFoundCount: 0, firstNotFoundAt: null, lastProblem: null, pendingKid: null, pendingPublicKeyB64: null, lastSignedAt: signedAt };
-  // The rounding step never goes down (K20): a document cannot shrink its own
-  // step, say by naming a cheap lot. A raise must be a whole multiple of the
-  // pinned step, as the village's own rule (K20 (b)) requires.
-  const pinned = link.pinnedStepWhole;
-  if (read.doc.shared && pinned !== null && (read.doc.publicRoundingWhole < pinned || read.doc.publicRoundingWhole % pinned !== 0)) {
-    return failed(link, now, "STEP_BELOW_PIN", "refused");
-  }
   if (!read.doc.shared) {
     // Switched off: hide at once and drop every name held for it.
     return { update: { lastAttemptAt: now, state: "withdrawn", doc: null, docFetchedAt: null, ...reset }, event: "withdrawn" };
   }
   return {
-    update: { lastAttemptAt: now, state: "ok", doc: JSON.stringify(read.doc), docFetchedAt: now, refreshSeconds: Math.round(refreshIntervalMs(read.doc.refreshSeconds) / 1000), pinnedStepWhole: read.doc.publicRoundingWhole, ...reset },
+    update: { lastAttemptAt: now, state: "ok", doc: JSON.stringify(read.doc), docFetchedAt: now, refreshSeconds: Math.round(refreshIntervalMs(read.doc.refreshSeconds) / 1000), ...reset },
     event: "verified",
   };
 }
@@ -352,7 +343,6 @@ export async function linkVillageCampaign(address: string, linkedBy: number, dep
       doc: JSON.stringify(doc),
       docFetchedAt: now,
       lastSignedAt: signedAt,
-      pinnedStepWhole: doc.publicRoundingWhole,
       refreshSeconds: Math.round(refreshIntervalMs(doc.refreshSeconds) / 1000),
       lastAttemptAt: now,
       linkedBy,
