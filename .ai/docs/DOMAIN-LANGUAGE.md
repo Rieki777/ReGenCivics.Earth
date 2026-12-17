@@ -265,6 +265,8 @@ Source of truth for any future edit: `shared/capitals.ts`.
 
 **Signal**. A Gaian saying "I want to work on this Upgrade". Table `up_signals`.
 
+**Seat**. One of the five places on a mission card, one per character in `shared/archetypes.ts` (Builder, Architect, Spaceholder, Catalyst, Storyteller). A seat is taken when someone with that character has signalled the Upgrade and is not yet in a team; it shows the element most of them play. "Take a seat" on the site is a Signal. Seats are aggregates (character, element, count), never who, and the five seats are the mix a team aims for: teams still form when a curator says so, 3 to 7 people. Code: `shared/upSeats.ts`. Not a **Role** on a board (ADR-76, where Rye's rule is "say role, never seat"): a UP seat is a place in a team's mix of characters, the word on the mission cards Rye chose on 2026-12-17.
+
 **Upgrade team**. People who signalled the same Upgrade, formed by a curator into a team of 3 to 7 with a first meeting time. United Planet's **Circles** (teams of organisations) open in 2028; an Upgrade team is the 2027 unit.
 
 **Passport**. A Gaian's membership record on the site: League, character, Council role interest, three consent switches (recall, attribution by name, personal agent), availability and Stars. Community membership only, never a legal nationality.

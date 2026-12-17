@@ -954,6 +954,13 @@ const UP_UPGRADES = UP_SAMPLE_UPGRADES.map((u, i) => ({
   signals: [14, 6, 3, 0, 9][i % 5],
   waiting: [2, 6, 3, 0, 1][i % 5],
   teams: [2, 0, 0, 0, 1][i % 5],
+  seats: [
+    [{ key: "building", league: "earth", count: 2 }, { key: "researching", league: "water", count: 1 }, { key: "facilitating", league: "fire", count: 1 }],
+    [{ key: "building", league: "air", count: 1 }, { key: "facilitating", league: "water", count: 3 }, { key: "catalyzing", league: "earth", count: 1 }, { key: "storytelling", league: "fire", count: 1 }],
+    [{ key: "researching", league: "fire", count: 1 }],
+    [],
+    [{ key: "storytelling", league: null, count: 1 }],
+  ][i % 5] as { key: string; league: "water" | "fire" | "air" | "earth" | null; count: number }[],
 }));
 
 function upOverview() {
@@ -2470,6 +2477,11 @@ export const STORIES: Record<string, Story> = {
   "up-home": {
     title: "United Planet: home, signed out",
     setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/"><UpHome /></UpStory>,
+  },
+  "up-home-signed-in": {
+    title: "United Planet: home, signed in with a passport, Stars and a signal",
+    setup: () => { upSignedIn(); upOverview(); },
     render: () => <UpStory path="/"><UpHome /></UpStory>,
   },
   "up-quest": {

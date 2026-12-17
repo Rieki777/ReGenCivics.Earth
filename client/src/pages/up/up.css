@@ -8,6 +8,12 @@
  * Averta is licensed for United Planet's web use and served same-origin from
  * R2 by /api/up/fonts/:file (the repository is public, so the files are not
  * committed). Without R2 the stack falls back to the system sans.
+ *
+ * Orbit (2026-12-17, the design canvas's direction "A" with B's Quest ring):
+ * a deeper night sky with a still star field, big sentence-case headings, and
+ * element glows on cards. The one endless animation is the home page's "you
+ * are here" pulse: transform and opacity on an HTML element, off for reduced
+ * motion.
  */
 
 @font-face {
@@ -36,7 +42,9 @@
    which renders in a portal outside the root. */
 .up-root,
 .up-dialog {
-  --up-ink: #140832;
+  --up-ink: #0b0420;
+  --up-band: #170a3d;
+  --up-card: #120731;
   --up-indigo: #2e1263;
   --up-panel: #21104d;
   --up-panel-2: #2b1763;
@@ -81,9 +89,18 @@
   pointer-events: none;
   background-color: var(--up-ink);
   background-image:
-    radial-gradient(1100px 600px at 8% -8%, rgba(102, 196, 171, 0.22), transparent 60%),
-    radial-gradient(900px 520px at 100% 0%, rgba(0, 153, 219, 0.22), transparent 62%),
-    radial-gradient(900px 700px at 50% 115%, rgba(120, 0, 160, 0.32), transparent 62%);
+    radial-gradient(1.5px 1.5px at 12% 18%, #ffffff 50%, transparent 51%),
+    radial-gradient(1px 1px at 28% 42%, #d7dcff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 71% 14%, #ffffff 50%, transparent 51%),
+    radial-gradient(1px 1px at 86% 36%, #b4e6ff 50%, transparent 51%),
+    radial-gradient(1px 1px at 44% 9%, #ffffff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 93% 8%, #d7ffcd 50%, transparent 51%),
+    radial-gradient(1px 1px at 6% 62%, #ffffff 50%, transparent 51%),
+    radial-gradient(1px 1px at 58% 70%, #ffe6a5 50%, transparent 51%),
+    radial-gradient(1px 1px at 78% 88%, #ffffff 50%, transparent 51%),
+    radial-gradient(1100px 600px at 8% -8%, rgba(102, 196, 171, 0.16), transparent 60%),
+    radial-gradient(900px 520px at 100% 0%, rgba(0, 153, 219, 0.16), transparent 62%),
+    radial-gradient(900px 700px at 50% 115%, rgba(120, 0, 160, 0.26), transparent 62%);
 }
 
 .up-root *,
@@ -148,7 +165,7 @@
 
 .up-wrap {
   width: 100%;
-  max-width: 1120px;
+  max-width: 1240px;
   margin: 0 auto;
   padding: 0 20px;
 }
@@ -164,7 +181,7 @@
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(20, 8, 50, 0.94);
+  background: rgba(11, 4, 32, 0.94);
   border-bottom: 1px solid var(--up-line);
 }
 .up-nav .up-wrap {
@@ -283,23 +300,22 @@
   color: var(--up-teal);
   font-size: 0.8125rem;
   font-weight: 700;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.28em;
   text-transform: uppercase;
 }
 .up-h1 {
-  margin: 0 0 16px;
-  font-size: clamp(2rem, 5vw, 3.25rem);
-  line-height: 1.12;
+  margin: 0 0 18px;
+  font-size: clamp(2.25rem, 5.4vw, 3.75rem);
+  line-height: 1.06;
   font-weight: 700;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.02em;
 }
 .up-h2 {
   margin: 0 0 14px;
-  font-size: clamp(1.25rem, 2.6vw, 1.625rem);
-  line-height: 1.25;
+  font-size: clamp(1.5rem, 3vw, 2.125rem);
+  line-height: 1.15;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: -0.01em;
 }
 .up-h3 {
   margin: 0 0 6px;
@@ -367,10 +383,10 @@
 .up-card-accent {
   border-top: 4px solid var(--up-teal);
 }
-.up-card-water { border-top: 4px solid var(--up-water); }
-.up-card-fire { border-top: 4px solid var(--up-fire); }
-.up-card-air { border-top: 4px solid var(--up-air); }
-.up-card-earth { border-top: 4px solid var(--up-earth); }
+.up-card-water { border-top: 4px solid var(--up-water); background: linear-gradient(180deg, rgba(69, 189, 229, 0.16), rgba(33, 16, 77, 0) 120px), var(--up-panel); }
+.up-card-fire { border-top: 4px solid var(--up-fire); background: linear-gradient(180deg, rgba(255, 170, 0, 0.14), rgba(33, 16, 77, 0) 120px), var(--up-panel); }
+.up-card-air { border-top: 4px solid var(--up-air); background: linear-gradient(180deg, rgba(245, 230, 0, 0.12), rgba(33, 16, 77, 0) 120px), var(--up-panel); }
+.up-card-earth { border-top: 4px solid var(--up-earth); background: linear-gradient(180deg, rgba(20, 225, 120, 0.13), rgba(33, 16, 77, 0) 120px), var(--up-panel); }
 
 .up-callout {
   display: flex;
@@ -915,4 +931,864 @@
   .up-list-link {
     min-height: 44px;
   }
+}
+
+/* ── Orbit home (UpHome.tsx, upOrbit.tsx) ───────────────────────────── */
+
+.up-btn-lg {
+  min-height: 52px;
+  padding: 0 28px;
+  font-size: 1.0625rem;
+}
+
+.up-display {
+  margin: 0 0 16px;
+  font-size: clamp(2.125rem, 4.4vw, 3.5rem);
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.up-display span {
+  display: block;
+  font-weight: 300;
+  color: #b4e6ff;
+}
+
+.up-orbit-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 80px 0 0;
+  text-align: center;
+}
+.up-orbit-hero-text {
+  position: relative;
+  z-index: 1;
+}
+.up-orbit-title,
+.up-display,
+.up-mission-title,
+.up-ticket-place,
+.up-oath-text,
+.up-archive-lead {
+  text-wrap: balance;
+}
+.up-orbit-title {
+  margin: 0 auto;
+  max-width: 1100px;
+  font-size: clamp(2.75rem, 7.6vw, 6.75rem);
+  line-height: 0.98;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.up-orbit-title span {
+  display: block;
+  font-weight: 300;
+  color: #b4e6ff;
+}
+.up-orbit-lead {
+  margin: 28px auto 0;
+  max-width: 620px;
+  color: var(--up-muted);
+  font-size: 1.25rem;
+  line-height: 1.6;
+  font-weight: 300;
+}
+.up-orbit-ctas {
+  justify-content: center;
+  margin-top: 36px;
+}
+
+/* The planet's limb: one big static disc. The band below shares its colour,
+   so the planet runs on into the missions. */
+.up-horizon {
+  position: relative;
+  margin-top: 72px;
+  padding: 110px 20px 48px;
+}
+.up-horizon-planet {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 2600px;
+  height: 2600px;
+  margin-left: -1300px;
+  border-radius: 50%;
+  background: var(--up-band);
+  box-shadow:
+    0 -24px 90px rgba(69, 189, 229, 0.42),
+    0 -4px 30px rgba(102, 196, 171, 0.55),
+    inset 0 3px 0 rgba(175, 255, 255, 0.9),
+    inset 0 40px 80px rgba(0, 153, 219, 0.3);
+}
+.up-timeline {
+  position: relative;
+  list-style: none;
+  margin: 0 auto;
+  padding: 0;
+  max-width: 1040px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 28px;
+}
+.up-timeline::before {
+  content: "";
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 9px;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(214, 208, 242, 0.25), var(--up-teal) 50%, rgba(214, 208, 242, 0.25));
+}
+@media (max-width: 760px) {
+  .up-timeline::before {
+    display: none;
+  }
+}
+.up-timeline li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.up-timeline strong {
+  font-size: 0.875rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.up-timeline li > span:last-child {
+  max-width: 250px;
+  color: var(--up-muted);
+  font-size: 0.9375rem;
+}
+.up-timeline-dot {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #2b1763;
+  border: 2px solid var(--up-muted);
+}
+.up-timeline-now .up-timeline-dot {
+  background: var(--up-teal);
+  border-color: var(--up-teal);
+  box-shadow: 0 0 18px var(--up-teal);
+}
+.up-timeline-now strong {
+  color: var(--up-teal);
+}
+.up-pulse {
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  background: var(--up-teal);
+  animation: up-pulse 2.4s ease-out infinite;
+}
+@keyframes up-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .up-pulse {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* Bands: full-width sections in the planet's colour. */
+.up-band {
+  background: var(--up-band);
+  padding: 72px 0;
+}
+.up-band-deep {
+  background: var(--up-ink);
+}
+#up-missions {
+  padding-top: 24px;
+}
+.up-band-links {
+  margin: 20px 0 0;
+  gap: 4px 28px;
+}
+.up-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 32px;
+  margin-bottom: 28px;
+}
+.up-section-head > div {
+  max-width: 680px;
+}
+.up-section-head .up-p {
+  margin: 0;
+}
+
+/* Missions and their seats. */
+.up-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  color: var(--up-muted);
+  font-size: 0.9375rem;
+}
+.up-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.up-legend svg {
+  width: 20px;
+  height: 20px;
+  color: var(--up-text);
+}
+.up-missions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px;
+}
+.up-mission {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  border-radius: 22px;
+  border: 1px solid var(--up-mission-edge);
+  background: linear-gradient(180deg, var(--up-mission-glow), rgba(18, 7, 49, 0) 44%), var(--up-card);
+}
+.up-mission-water { --up-mission-color: var(--up-water); --up-mission-glow: rgba(69, 189, 229, 0.2); --up-mission-edge: rgba(69, 189, 229, 0.42); }
+.up-mission-fire { --up-mission-color: var(--up-fire); --up-mission-glow: rgba(255, 170, 0, 0.18); --up-mission-edge: rgba(255, 170, 0, 0.42); }
+.up-mission-air { --up-mission-color: var(--up-air); --up-mission-glow: rgba(245, 230, 0, 0.16); --up-mission-edge: rgba(245, 230, 0, 0.4); }
+.up-mission-earth { --up-mission-color: var(--up-earth); --up-mission-glow: rgba(20, 225, 120, 0.16); --up-mission-edge: rgba(20, 225, 120, 0.4); }
+.up-mission-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.up-mission-quest {
+  color: var(--up-mission-color);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.up-mission-left {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(245, 230, 0, 0.14);
+  color: var(--up-air);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.up-mission-title {
+  margin: 0;
+  font-size: 1.4375rem;
+  line-height: 1.22;
+  font-weight: 700;
+}
+.up-mission-title a {
+  color: var(--up-text) !important;
+  text-decoration-color: rgba(255, 255, 255, 0.35);
+}
+.up-mission-title a:hover {
+  text-decoration-color: var(--up-teal);
+}
+@media (pointer: coarse) {
+  .up-mission-title a {
+    display: block;
+    min-height: 44px;
+  }
+}
+.up-mission-story {
+  margin: 0;
+  color: var(--up-muted);
+}
+.up-mission-need {
+  margin: 0;
+  color: var(--up-air);
+  font-size: 0.9375rem;
+}
+.up-mission-foot {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.up-mission-ghost {
+  min-height: 440px;
+  border-radius: 22px;
+  border: 1px dashed var(--up-line);
+  background: rgba(255, 255, 255, 0.03);
+}
+.up-seats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 10px;
+}
+.up-seat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 2px dashed rgba(214, 208, 242, 0.6);
+  color: var(--up-muted);
+}
+.up-seat svg {
+  width: 22px;
+  height: 22px;
+}
+.up-seat-taken {
+  border-style: solid;
+  color: var(--up-ink);
+}
+.up-seat-water { background: var(--up-water); border-color: var(--up-water); box-shadow: 0 0 18px rgba(69, 189, 229, 0.5); }
+.up-seat-fire { background: var(--up-fire); border-color: var(--up-fire); box-shadow: 0 0 18px rgba(255, 170, 0, 0.5); }
+.up-seat-air { background: var(--up-air); border-color: var(--up-air); box-shadow: 0 0 18px rgba(245, 230, 0, 0.45); }
+.up-seat-earth { background: var(--up-earth); border-color: var(--up-earth); box-shadow: 0 0 18px rgba(20, 225, 120, 0.45); }
+.up-seat-none { background: var(--up-teal); border-color: var(--up-teal); }
+
+/* The Quest ring. The SVG is a picture; the sixteen radio buttons laid over
+   it carry the choice, the keyboard and the focus ring. */
+.up-split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 40px 56px;
+}
+.up-split > * {
+  flex: 1 1 440px;
+  min-width: 0;
+}
+.up-quests-orbit {
+  padding: 96px 0;
+}
+.up-ring-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+.up-ring {
+  position: relative;
+  width: 100%;
+  max-width: 600px;
+  aspect-ratio: 1 / 1;
+}
+.up-ring-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.up-ring-seg {
+  cursor: pointer;
+  fill-opacity: 0.72;
+  transition: fill-opacity 0.15s;
+}
+.up-ring-later {
+  fill-opacity: 0.26;
+}
+.up-ring-seg:hover {
+  fill-opacity: 1;
+}
+.up-ring-on {
+  fill-opacity: 1;
+  stroke: #ffffff;
+  stroke-width: 3;
+}
+.up-ring-water { fill: var(--up-water); }
+.up-ring-fire { fill: var(--up-fire); }
+.up-ring-air { fill: var(--up-air); }
+.up-ring-earth { fill: var(--up-earth); }
+.up-ring-centre {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 42%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  pointer-events: none;
+}
+.up-ring-centre svg {
+  width: 40px;
+  height: 40px;
+}
+.up-ring-centre-league {
+  font-size: 0.75rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.up-ring-centre-name {
+  color: var(--up-text);
+  font-size: clamp(1rem, 3.4vw, 1.5625rem);
+  line-height: 1.12;
+}
+.up-ring-picks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.up-ring-pick {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  padding: 0;
+  border: 0 none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.up-ring-pick:hover {
+  border: 2px solid rgba(255, 255, 255, 0.7);
+}
+.up-ring-pick[aria-checked="true"] {
+  border: 3px solid #ffffff;
+}
+/* On a phone the ring's segments are about 22px thick, and a 44px circle
+   crowded its neighbours: the dot inside carries the choice there. */
+@media (max-width: 700px) {
+  .up-ring-pick[aria-checked="true"],
+  .up-ring-pick:hover {
+    border: 0 none;
+  }
+}
+.up-ring-pick-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px var(--up-ink);
+}
+/* A dark ring inside a white one, so focus shows on every element's colour
+   (a yellow ring vanished on the Air segments). */
+.up-root .up-ring-pick:focus-visible {
+  outline: 3px solid var(--up-ink);
+  outline-offset: 0;
+  box-shadow: 0 0 0 7px #ffffff;
+}
+.up-ring-panel {
+  width: 100%;
+  max-width: 600px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: rgba(18, 7, 49, 0.88);
+  border: 1px solid var(--up-line);
+}
+.up-ring-panel-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.up-ring-line {
+  margin: 10px 0 2px;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+}
+.up-ring-steps {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+.up-ring-step {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 2px solid var(--up-field-line);
+  background: transparent;
+  color: var(--up-text);
+  font: inherit;
+  font-size: 1.375rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.up-ring-step:hover {
+  border-color: var(--up-text);
+}
+.up-ring-live { color: var(--up-ink); }
+.up-ring-live-water { background: var(--up-water); }
+.up-ring-live-fire { background: var(--up-fire); }
+.up-ring-live-air { background: var(--up-air); }
+.up-ring-live-earth { background: var(--up-earth); }
+@media (max-width: 520px) {
+  .up-ring-panel {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .up-ring-steps {
+    justify-content: flex-end;
+  }
+}
+
+/* The passport card: a collectible with a rainbow edge. */
+.up-split > .up-passport-card {
+  flex: 0 1 380px;
+}
+.up-passport-card {
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto;
+  padding: 3px;
+  border-radius: 26px;
+  background: conic-gradient(from 210deg, #45bde5, #66c4ab, #14e178, #f5e600, #ffaa00, #ff0064, #7800a0, #45bde5);
+  box-shadow: 0 30px 80px rgba(69, 189, 229, 0.22);
+}
+.up-passport-inner {
+  position: relative;
+  overflow: hidden;
+  min-height: 500px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 26px;
+  border-radius: 23px;
+  background: #1a0b42;
+}
+.up-passport-inner > * {
+  position: relative;
+}
+.up-passport-inner > .up-passport-watermark {
+  position: absolute;
+  right: -40px;
+  top: -30px;
+  width: 200px;
+  height: auto;
+  opacity: 0.08;
+}
+.up-passport-head {
+  margin: 0;
+  color: #b4e6ff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+}
+.up-passport-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 84px;
+}
+.up-passport-mark svg {
+  width: 84px;
+  height: 84px;
+  stroke-width: 1.4px;
+}
+.up-passport-mark.up-passport-empty {
+  border: 2px dashed rgba(214, 208, 242, 0.5);
+  border-radius: 50%;
+  font-size: 2rem;
+  font-weight: 300;
+}
+.up-passport-empty {
+  color: var(--up-muted);
+}
+.up-passport-name {
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-weight: 700;
+}
+.up-passport-league {
+  margin: 0;
+  font-weight: 700;
+}
+.up-passport-char {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.up-passport-char svg {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+.up-passport-char-empty {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px dashed rgba(214, 208, 242, 0.5);
+}
+.up-passport-char-label {
+  margin: 0;
+  color: var(--up-muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.up-passport-char-name {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.up-passport-sky {
+  display: block;
+  width: 100%;
+  height: 90px;
+}
+.up-passport-foot {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--up-muted);
+  font-size: 0.9375rem;
+}
+.up-passport-stars {
+  color: var(--up-air);
+  font-weight: 700;
+}
+.up-steps {
+  list-style: none;
+  margin: 0 0 28px;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  font-size: 1.0625rem;
+}
+.up-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+.up-steps li span {
+  color: var(--up-teal);
+  font-weight: 700;
+}
+
+/* The archive and the live score. */
+.up-archive-lead {
+  margin: 0 0 40px;
+  max-width: 780px;
+  font-size: clamp(1.375rem, 2.4vw, 1.75rem);
+  line-height: 1.35;
+  font-weight: 300;
+}
+.up-archive-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 28px;
+}
+.up-archive-num {
+  margin: 0;
+  font-size: clamp(3rem, 6vw, 4.25rem);
+  line-height: 1;
+  font-weight: 300;
+}
+.up-archive-label {
+  margin: 8px 0 0;
+  color: var(--up-muted);
+}
+.up-live-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 28px;
+  margin: 44px 0 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--up-line);
+  color: var(--up-muted);
+}
+.up-live-score strong {
+  color: var(--up-text);
+  font-size: 1.25rem;
+}
+
+/* The next game, as a boarding pass. */
+.up-ticket {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #f4f1ff;
+  color: #140832;
+}
+.up-ticket-main {
+  flex: 999 1 480px;
+  padding: 36px 40px;
+}
+.up-ticket-kicker {
+  margin: 0;
+  color: #5a3fb0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+}
+.up-ticket-place {
+  margin: 10px 0 8px;
+  color: #140832;
+  font-size: clamp(2rem, 4.4vw, 3.25rem);
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.up-ticket-note {
+  margin: 0 0 24px;
+  max-width: 60ch;
+  color: #3d2c78;
+  font-size: 1.125rem;
+}
+.up-ticket-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 18px;
+  margin: 0;
+}
+.up-ticket-meta dt {
+  color: #5a3fb0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.up-ticket-meta dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.up-ticket-stub {
+  flex: 1 1 240px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 36px 32px;
+  background: #2e1263;
+  color: #ffffff;
+  border-left: 3px dashed rgba(255, 255, 255, 0.5);
+}
+@media (max-width: 760px) {
+  .up-ticket-main {
+    padding: 28px 24px;
+  }
+  .up-ticket-stub {
+    border-left: 0;
+    border-top: 3px dashed rgba(255, 255, 255, 0.5);
+  }
+}
+.up-ticket-days-label {
+  margin: 0;
+  color: #b4e6ff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.up-ticket-days {
+  margin: 0;
+  font-size: 4rem;
+  line-height: 1;
+  font-weight: 300;
+}
+.up-ticket-days-unit {
+  margin: 0;
+  color: var(--up-muted);
+}
+.up-ticket-cta {
+  margin-top: 26px;
+  gap: 8px 20px;
+}
+.up-ticket .up-ticket-link {
+  color: #3d2c78 !important;
+}
+/* The site's yellow focus ring is 1.5:1 on the light ticket: indigo there. */
+.up-root .up-ticket-main :focus-visible {
+  outline-color: #2e1263;
+}
+.up-ticket-mark {
+  width: 56px;
+  height: auto;
+  opacity: 0.9;
+}
+
+/* The Oath, over a faint field of the United Planet mark. */
+.up-oath-block {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: -64px;
+  padding: 104px 0;
+  text-align: center;
+  background: var(--up-card);
+}
+.up-pattern {
+  position: absolute;
+  inset: 0;
+  opacity: 0.06;
+  background-size: 64px;
+  background-repeat: space;
+}
+.up-oath-block .up-wrap {
+  position: relative;
+  max-width: 920px;
+}
+.up-oath-text {
+  margin: 0 auto;
+  font-size: clamp(1.625rem, 3.4vw, 2.625rem);
+  line-height: 1.3;
+  font-weight: 300;
+}
+.up-oath-cta {
+  justify-content: center;
+  margin-top: 36px;
+}
+
+/* The next game's countdown in the nav, on wide screens. */
+.up-nav-chip {
+  display: none;
+}
+@media (min-width: 1100px) {
+  .up-nav-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    margin-left: 8px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(245, 230, 0, 0.45);
+    color: var(--up-air) !important;
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-decoration: none !important;
+    white-space: nowrap;
+  }
+}
+.up-nav-chip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--up-air);
 }

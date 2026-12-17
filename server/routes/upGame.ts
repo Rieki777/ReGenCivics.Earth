@@ -50,6 +50,7 @@ import { ARCHETYPES } from "@shared/archetypes";
 import { cleanUtcHours } from "@shared/upAvailability";
 import { nextOccurrence, pickMeetingHour, planUpgradeTeams } from "../lib/upTeams";
 import { creditStars, starRefKey } from "../lib/upStars";
+import { summariseSeats, type UpSeat } from "@shared/upSeats";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 type SessionUser = { id: number; role?: string | null };
@@ -170,6 +171,8 @@ export type UpUpgradeView = {
   /** Signals not yet in a team. */
   waiting: number;
   teams: number;
+  /** The characters among the waiting signals, with their usual element (shared/upSeats.ts). */
+  seats: UpSeat[];
 };
 
 /** Every Upgrade with its aggregate counts. Counts only, never identities. */
@@ -197,6 +200,20 @@ async function loadUpgrades(db: Db, opts: { includeRetired: boolean }): Promise<
     .where(inArray(upTeams.upgradeId, ids))
     .groupBy(upTeams.upgradeId);
 
+  // Seats: who is waiting, as characters and elements only. Never identities.
+  const seatRows = await db
+    .select({
+      upgradeId: upSignals.upgradeId,
+      archetypeKey: upPassports.archetypeKey,
+      league: upPassports.league,
+      n: sql<number>`count(*)`,
+    })
+    .from(upSignals)
+    .innerJoin(upPassports, eq(upPassports.userId, upSignals.userId))
+    .where(and(inArray(upSignals.upgradeId, ids), isNull(upSignals.teamId)))
+    .groupBy(upSignals.upgradeId, upPassports.archetypeKey, upPassports.league);
+  const seatsBy = summariseSeats(seatRows.map((r) => ({ ...r, n: Number(r.n) })));
+
   const signalsBy = new Map(signalCounts.map((r) => [r.upgradeId, r]));
   const teamsBy = new Map(teamCounts.map((r) => [r.upgradeId, Number(r.total)]));
 
@@ -211,6 +228,7 @@ async function loadUpgrades(db: Db, opts: { includeRetired: boolean }): Promise<
     signals: Number(signalsBy.get(r.id)?.total ?? 0),
     waiting: Number(signalsBy.get(r.id)?.waiting ?? 0),
     teams: teamsBy.get(r.id) ?? 0,
+    seats: seatsBy.get(r.id) ?? [],
   }));
 }
 

@@ -13,6 +13,14 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-17 (United Planet): the Orbit home page, with missions, seats and the Quest ring
+
+- **Why**: Rye's design pass. Six mockups on the design canvas (artifact 223TffaXEgWAKpMAfD5L6g); he chose blend "A · Mission control" with the Quest ring from "B".
+- **Home** (`client/src/pages/up/UpHome.tsx`, pieces in `upOrbit.tsx`): a cinematic hero ("We don't predict the future. We remember it.") over a planet's horizon with a 2027 "you are here" timeline; "Missions forming now", three mission cards with five character seats filled from real signals; the Quest ring, 16 radio buttons over a picture of a planet, arrows and Home/End on the keyboard, a panel naming each Quest's 2027 game; a collectible passport card (the visitor's own when signed in, an empty one otherwise); the archive numbers and the live score; the next game as a boarding pass that counts down and moves on to the next game after Davos; the Oath. The nav shows "Davos in N days" on wide screens.
+- **Seats** (`shared/upSeats.ts`, tested): `upGame.overview` now returns each Upgrade's waiting signals grouped by character and element, counts only. A **Seat** is in `DOMAIN-LANGUAGE.md`.
+- **Across the UP pages**: a deeper sky with a still star field, big sentence-case headings, element glows on League cards.
+- **Proven**: 11 UP stories (one new, signed in) pass `pnpm ui:audit` at both widths; the audit caught the site's yellow focus ring at 1.5:1 on the light ticket, now indigo there. On the scratch database: seats group correctly, teamed signals fill no seat, the ring works by keyboard, and taking a seat signed in lights the seat in the player's element.
+
 ## 2026-12-16 (United Planet): a working v1 of United Planet's game site at up.regencivics.earth and regencivics.earth/up
 
 - **Why**: a gift build for Lucian Tarnowski's United Planet (UP Games), ahead of Future Quests at Davos on 17 January 2027, where nine Gaian Quests launch. Rye's rulings: build it inside regen-civics for now as a module, Stars only, Averta licensed, Amora written in as an Embassy (ADR-81).

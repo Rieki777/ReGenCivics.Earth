@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { upImg, useUpSignIn } from "./upUi";
+import { nextUpGame } from "./upOrbit";
 
 const NAV = [
   { href: "/quests", label: "Quests" },
@@ -17,6 +18,8 @@ export default function UpNav() {
   const signIn = useUpSignIn();
   const isCurrent = (href: string) => location === href || location.startsWith(href + "/");
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const next = nextUpGame();
+  const nextPlace = next?.game.place.split(",")[0];
 
   // Escape closes the phone menu and hands focus back to its button. Found in
   // the live run: the menu stayed open over the page after Escape.
@@ -66,6 +69,12 @@ export default function UpNav() {
             </button>
           )}
         </nav>
+        {next && (
+          <Link href="/games" className="up-nav-chip" aria-label={next.playing ? `Playing now in ${nextPlace}. See the 2027 games.` : `${nextPlace} in ${next.days} ${next.days === 1 ? "day" : "days"}. See the 2027 games.`}>
+            <span className="up-nav-chip-dot" aria-hidden="true" />
+            {next.playing ? `Live in ${nextPlace}` : `${nextPlace} in ${next.days} ${next.days === 1 ? "day" : "days"}`}
+          </Link>
+        )}
         <button
           ref={toggleRef}
           type="button"

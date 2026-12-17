@@ -390,11 +390,14 @@ export function SignalButton({
   title,
   signalled,
   teamed,
+  idleLabel = "I want to work on this",
 }: {
   slug: string;
   title: string;
   signalled: boolean;
   teamed: boolean;
+  /** The words on the button before signalling: the home page's seats say "Take a seat". */
+  idleLabel?: string;
 }) {
   const { isAuthenticated } = useAuth();
   const signIn = useUpSignIn();
@@ -444,7 +447,7 @@ export function SignalButton({
       type="button"
       className="up-btn up-btn-small"
       aria-pressed="false"
-      aria-label={`I want to work on this: ${title}`}
+      aria-label={`${idleLabel}: ${title}`}
       disabled={signal.isPending}
       onClick={() => {
         if (!isAuthenticated) {
@@ -456,7 +459,7 @@ export function SignalButton({
         signal.mutate({ upgradeSlug: slug });
       }}
     >
-      I want to work on this
+      {idleLabel}
     </button>
   );
 }
