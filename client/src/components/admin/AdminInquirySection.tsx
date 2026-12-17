@@ -195,7 +195,8 @@ export function InquirySection({
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#1a472a]/75" />
           <input
             type="text"
-            placeholder={`Search ${config.label.toLowerCase()} by name, email, or message...`}
+            aria-label={`Search ${config.label.toLowerCase()} by name, email or message`}
+            placeholder="Name, email or message"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full min-h-11 pl-9 pr-4 py-2 text-sm border border-[#1a472a]/60 rounded-lg bg-white text-[#1a472a] placeholder:text-[#1a472a]/75 focus:outline-none focus:ring-2 focus:ring-[#7dd87d]/50"

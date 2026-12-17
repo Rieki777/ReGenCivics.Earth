@@ -433,20 +433,27 @@ export function QuestGameIntro({ onEnter }: QuestGameIntroProps) {
             <span className="text-white/60">/{PANELS.length}</span>
           </div>
         </div>
-        <div className="flex justify-center gap-2">
+        {/* Each dot sits in a 24px button, so a mouse has room to hit it (WCAG 2.5.8). */}
+        <div className="flex justify-center">
           {PANELS.map((p) => (
             <button
               key={p.id}
+              type="button"
               onClick={() => setCurrent(p.id)}
               aria-label={`Go to panel ${p.id + 1}`}
-              className={`h-2 rounded-full transition-all duration-300 ${
-                p.id === current
-                  ? "w-6 bg-[color:var(--rgi-accent)]"
-                  : p.id < current
-                  ? "w-2 bg-white/45"
-                  : "w-2 bg-white/20"
-              }`}
-            />
+              className="flex h-6 min-w-6 pointer-coarse:min-h-11 pointer-coarse:min-w-11 items-center justify-center rounded-full px-1"
+            >
+              <span
+                aria-hidden="true"
+                className={`block h-2 rounded-full transition-all duration-300 ${
+                  p.id === current
+                    ? "w-6 bg-[color:var(--rgi-accent)]"
+                    : p.id < current
+                    ? "w-2 bg-white/45"
+                    : "w-2 bg-white/20"
+                }`}
+              />
+            </button>
           ))}
         </div>
       </div>

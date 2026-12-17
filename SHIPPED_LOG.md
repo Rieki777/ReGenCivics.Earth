@@ -13,6 +13,13 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-17 (hub): `pnpm ui:audit` clean again, the 302 older findings cleared
+
+- **Why**: each change only audits the stories it touches, so 302 findings had built up in 28 hub stories. A full run on every story now reports none (108 stories, desktop and phone), and `audit-selftest` still fails on every bad case and no good one.
+- **Most were the harness**: the theme came from the story's name, so admin-only components (harvest, broadcast, analytics, dictation) were measured in the dark theme; stories now carry `theme: "light"`. The harness painted parchment behind every story, so the /ship pages, whose words lean on the body's dark green, measured about 1:1; dark stories now sit on `bg-background`. week4-seats' steps still looked for "seat" labels and could not run.
+- **Real fixes**: the tools library's partner cards, Submit a Tool's URL row, alliance and interop placeholders, the quest intro's carousel dots, analytics (rank numbers, legend, chosen range in bold), the broadcast panel's small buttons, the publication review's targets, /team's season rhythm, the course player's Live/Edited toggle, Week 3's one-line note Save (says why it can't save), chip take-back keeping focus, profile submissions, and the Shipwright's select and Sign in.
+- Open: the self-test has no bad case for the placeholder, typed text or sideways-scroll checks (none on main either).
+
 ## 2026-12-17 (United Planet): the Orbit home page, with missions, seats and the Quest ring
 
 - **First paint from the server (ADR-82)**: a visitor without a session gets the home page's nav and hero as plain HTML, styled by the UP stylesheet in the head, and the app swaps in under it in one frame. On a throttled phone (local, slow 4G, 4x CPU) the largest paint moved from 4.6 to 2.1 seconds with no layout shift, and a filmstrip shows no flash. The hub's green loading placeholder no longer shows on UP pages. A parity test keeps the server's copy and the app's in step.

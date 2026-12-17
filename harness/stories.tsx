@@ -77,6 +77,13 @@ import { UP_SAMPLE_UPGRADES } from "@shared/upGame";
 
 export type Story = {
   title: string;
+  /**
+   * The theme the app shows this in: admin pages are light, every other page
+   * dark (App.tsx ThemeProvider). Without it a story is light only when its
+   * name starts with admin, alliance-admin or alliance-inquiry (main.tsx).
+   * Set it on any story of an admin-only component named otherwise.
+   */
+  theme?: "light" | "dark";
   /** Runs before render. Put mockData writes and localStorage setup here. */
   setup?: () => void;
   render: () => ReactNode;
@@ -250,7 +257,7 @@ function BlockedMicStory() {
         ref={ref}
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        className="mb-2 min-h-[80px] w-full rounded-xl border border-[#1a472a]/25 bg-white p-2 text-sm text-[#1a472a]"
+        className="mb-2 min-h-[80px] w-full rounded-xl border border-[#1a472a]/60 bg-white p-2 text-sm text-[#1a472a]"
       />
       <DictationButton value={value} onChange={setValue} targetRef={ref} />
     </div>
@@ -854,7 +861,7 @@ function ProgressMapStory() {
       <div className="relative w-full aspect-[3/2]">
         <ProgressMapSVG progress={progress} onNodeClick={setOpened} />
       </div>
-      <p data-testid="map-opened" className="px-6 py-3 text-sm text-[#1a472a]">
+      <p data-testid="map-opened" className="px-6 py-3 text-sm text-foreground">
         {opened ? `Opened: ${opened.landmark}, ${opened.label}` : "Tap a landmark, or press Enter on it, to open it."}
       </p>
     </div>
@@ -1032,6 +1039,7 @@ export const STORIES: Record<string, Story> = {
   "audit-selftest": {
     title: "Audit self-test: each check's bad example, beside a good one",
     render: () => (
+      <>
       <div className="space-y-4 bg-white p-6 text-[#1a472a]">
         {/* The site's global focus ring (index.css) covers plain outline-none,
             so the bad examples override it the way a real regression would. */}
@@ -1190,6 +1198,15 @@ export const STORIES: Record<string, Story> = {
         <div className="rounded-xl border border-[#1a472a]" style={{ padding: 0 }}><p>Bad: words on the border</p></div>
         <div className="rounded-xl border border-[#1a472a] p-4"><p>Good: words with room</p></div>
       </div>
+      {/* Words with no fill of their own sit on the page the app paints
+          (main.tsx PAGE): dark green, as the body is in the dark theme. On
+          the harness's old parchment the bad one passed and the good one
+          failed. */}
+      <div className="space-y-2 p-6">
+        <p className="text-[#1a472a]">Bad: dark words that lean on the page</p>
+        <p className="text-foreground">Good: the page's own words</p>
+      </div>
+      </>
     ),
   },
 
@@ -1482,6 +1499,7 @@ export const STORIES: Record<string, Story> = {
 
   "harvest-compose": {
     title: "Harvest Compose idea box with the shared dictation mic",
+    theme: "light",
     render: () => (
       <div className="max-w-3xl">
         <ComposeBox onComposed={() => undefined} />
@@ -1491,6 +1509,7 @@ export const STORIES: Record<string, Story> = {
 
   "email-draft-agent": {
     title: "Write with me chat input with the shared dictation mic",
+    theme: "light",
     render: () => (
       <div className="max-w-xl">
         <EmailDraftAgent
@@ -1507,6 +1526,7 @@ export const STORIES: Record<string, Story> = {
 
   "dictation-blocked-mic": {
     title: "DictationButton when the browser has Blocked the microphone",
+    theme: "light",
     setup: () => {
       class FakeSpeechRecognition {
         continuous = false;
@@ -1548,6 +1568,7 @@ export const STORIES: Record<string, Story> = {
 
   "broadcast-message": {
     title: "Broadcast Message field with the shared dictation mic",
+    theme: "light",
     setup: () => {
       mockData["admin.broadcast.getBufferProfiles"] = [
         { id: "tw", service: "twitter", service_username: "regencivics", formatted_username: "@regencivics" },
@@ -1563,6 +1584,7 @@ export const STORIES: Record<string, Story> = {
 
   "publication-review": {
     title: "Publication review: fact flags, first comment, weekly note",
+    theme: "light",
     setup: () => {
       mockData["harvest.publicationReview"] = REVIEW_FIXTURE;
       mockData["harvest.sendPreview.result"] = {
@@ -1585,6 +1607,7 @@ export const STORIES: Record<string, Story> = {
    */
   "behavior-analytics": {
     title: "Behavior analytics, current 30d shape (zeros + apply funnel)",
+    theme: "light",
     setup: () => {
       mockData["analytics.funnel"] = {
         pageViews: 0,
@@ -1617,6 +1640,7 @@ export const STORIES: Record<string, Story> = {
    */
   "behavior-analytics-rich": {
     title: "Behavior analytics, richer series (page views + CTA + apply)",
+    theme: "light",
     setup: () => {
       mockData["analytics.funnel"] = {
         pageViews: 184,

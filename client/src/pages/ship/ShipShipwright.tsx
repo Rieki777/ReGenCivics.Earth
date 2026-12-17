@@ -45,7 +45,7 @@ export default function ShipShipwright() {
         ) : (
           <div className="max-w-xl rounded-2xl ring-1 ring-black/10 p-6">
             <p className="text-foreground/85 mb-4">Sign in to ask. Your questions stay with your account so you can pick a case back up.</p>
-            <Button asChild className="bg-[#2f5d3a] hover:bg-[#264a2f]">
+            <Button asChild className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]">
               <a href={getLoginUrl("/ship/shipwright")}>Sign in</a>
             </Button>
           </div>

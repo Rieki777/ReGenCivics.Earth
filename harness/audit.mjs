@@ -74,26 +74,29 @@ const BEFORE = {
     await page.waitForTimeout(200);
   },
   // Week 4 (2026-10-21): the add forms and the card's text, reached by tapping.
+  // The board says "role", never "seat" (93dbbc9a), so these steps look for
+  // the role labels; with the seat labels they found nothing and the story
+  // could not run (2026-12-17).
   "week4-seats": async (page) => {
-    await page.getByRole("button", { name: /Add a seat for Vitality/ }).click();
-    const name = page.getByRole("textbox", { name: "Seat name" });
+    await page.getByRole("button", { name: /Add a role for Vitality/ }).click();
+    const name = page.getByRole("textbox", { name: "Role name" });
     await name.fill("Seed saver");
-    // Enter (the phone's Next) moves on and never saves a half-written seat.
+    // Enter (the phone's Next) moves on and never saves a half-written role.
     await name.press("Enter");
     const at = await page.evaluate(() => document.activeElement?.tagName);
-    if (at !== "SELECT") throw new Error(`Enter on Seat name moved focus to ${at}, not the circle select`);
-    if (!(await name.isVisible())) throw new Error("Enter on Seat name closed the form");
+    if (at !== "SELECT") throw new Error(`Enter on Role name moved focus to ${at}, not the circle select`);
+    if (!(await name.isVisible())) throw new Error("Enter on Role name closed the form");
     await page.getByRole("textbox", { name: "What it works toward" }).fill("Seeds for every bed");
     await page.getByRole("button", { name: "Someone on our team holds it" }).click();
-    // A half-written seat survives leaving the stage and coming back (week3/drafts.ts).
+    // A half-written role survives leaving the stage and coming back (week3/drafts.ts).
     await page.locator(".sb-rail-btn").nth(6).click();
     await page.waitForTimeout(200);
     await page.locator(".sb-rail-btn").nth(7).click();
     await page.waitForTimeout(300);
-    const kept = await page.getByRole("textbox", { name: "Seat name" }).inputValue().catch(() => "");
+    const kept = await page.getByRole("textbox", { name: "Role name" }).inputValue().catch(() => "");
     const aim = await page.getByRole("textbox", { name: "What it works toward" }).inputValue().catch(() => "");
-    if (kept !== "Seed saver" || aim !== "Seeds for every bed") throw new Error(`the seat's words were lost on a stage change ("${kept}", "${aim}")`);
-    if ((await page.locator("form.sb-card-form[data-unsaved]").count()) !== 1) throw new Error("the unsaved seat form isn't marked, so the room would move away from it");
+    if (kept !== "Seed saver" || aim !== "Seeds for every bed") throw new Error(`the role's words were lost on a stage change ("${kept}", "${aim}")`);
+    if ((await page.locator("form.sb-card-form[data-unsaved]").count()) !== 1) throw new Error("the unsaved role form isn't marked, so the room would move away from it");
     await page.waitForTimeout(200);
   },
   "week4-quests": async (page) => {
@@ -208,6 +211,23 @@ const BEFORE = {
   },
 };
 
+/**
+ * The app runs public pages with <html class="dark"> and admin light (App.tsx
+ * ThemeProvider); the story says which it is in (Story.theme, read by
+ * main.tsx into data-harness-theme). Miss that taught the class: shared
+ * components carry dark: styles, so stories measured without it passed while
+ * the live page showed grey fields. Miss that taught reading the story: the
+ * theme came from the story's name, so admin-only components in stories not
+ * named admin-* were measured dark and failed on fills the admin never shows
+ * (2026-12-17).
+ */
+async function useStoryTheme(page) {
+  await page.evaluate(() => {
+    const theme = document.querySelector("[data-harness-story]")?.getAttribute("data-harness-theme");
+    document.documentElement.classList.toggle("dark", theme !== "light");
+  });
+}
+
 fs.mkdirSync(SHOTS, { recursive: true });
 const server = await createServer({ configFile: path.join(here, "vite.config.ts"), logLevel: "error" });
 await server.listen();
@@ -223,13 +243,7 @@ for (const story of stories) {
     page.on("pageerror", (e) => errors.push(String(e)));
     await page.goto(`http://localhost:${port}/?story=${story}`, { waitUntil: "networkidle", timeout: LOAD_MS });
     await page.waitForSelector(`[data-harness-story="${story}"]`, { timeout: LOAD_MS, state: "attached" });
-    // The app runs public pages with <html class="dark"> and admin light
-    // (App.tsx ThemeProvider). Miss that taught this: shared components carry
-    // dark: styles, so stories measured without the class passed while the
-    // live page showed grey fields.
-    if (!/^(admin|alliance-admin|alliance-inquiry)/.test(story)) {
-      await page.evaluate(() => document.documentElement.classList.add("dark"));
-    }
+    await useStoryTheme(page);
     await page.waitForTimeout(400);
     if (BEFORE[story]) await BEFORE[story](page);
     await revealAll(page);
@@ -242,7 +256,7 @@ for (const story of stories) {
       failures.push(...(await runFocusReturnChecks(page, ROOT, async () => {
         await page.goto(`http://localhost:${port}/?story=${story}`, { waitUntil: "networkidle", timeout: LOAD_MS });
         await page.waitForSelector(`[data-harness-story="${story}"]`, { timeout: LOAD_MS, state: "attached" });
-        if (!/^(admin|alliance-admin|alliance-inquiry)/.test(story)) await page.evaluate(() => document.documentElement.classList.add("dark"));
+        await useStoryTheme(page);
         await page.waitForTimeout(400);
         if (BEFORE[story]) await BEFORE[story](page);
       })));

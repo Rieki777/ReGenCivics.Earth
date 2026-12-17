@@ -141,7 +141,7 @@ export function WeeklySessionsView({
           <p className="text-white/75 text-sm mt-1">{GUEST_LINE}</p>
           <a
             href={weekHeading(emptyWeek).href}
-            className="mt-2 inline-flex items-center min-h-11 text-[#7dd87d] text-sm font-medium hover:underline"
+            className="mt-2 inline-flex items-center min-h-11 text-[#c9f2c9] text-sm font-medium hover:underline"
           >
             {SUBMISSIONS_COPY.emptyLink.replace("{week}", String(emptyWeek))}
           </a>
@@ -190,7 +190,7 @@ export function WeeklySessionsView({
                     ))}
                     {groupByStage(w.entries).map((g, gi) => (
                       <div key={`${g.stage ?? "none"}-${gi}`}>
-                        <p className="text-[#7dd87d]/90 text-xs font-semibold uppercase tracking-wider mb-1.5">
+                        <p className="text-[#c9f2c9] text-xs font-semibold uppercase tracking-wider mb-1.5">
                           {g.stage ?? NO_STAGE}
                         </p>
                         <ul className="space-y-1.5">
