@@ -56,7 +56,7 @@ function loadEnv(path) {
 loadEnv(ENV_PATH);
 
 const FONTS = ["averta-light.woff2", "averta-regular.woff2", "averta-bold.woff2"];
-const BRAND = ["united-planet-logo.png", "united-planet-logo-reverse.png", "up-icon-color.png", "up-icon-reverse.png", "upgame-wordmark-white.png"];
+const BRAND = ["united-planet-logo.png", "united-planet-logo-reverse.png", "up-icon-color.png", "up-icon-reverse.png", "upgame-wordmark-white.png", "og-united-planet.png"];
 
 const uploads = [
   ...FONTS.map((f) => ({ file: join(DIR, "fonts", f), key: `up/fonts/${f}`, type: "font/woff2" })),

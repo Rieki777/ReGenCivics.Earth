@@ -5,7 +5,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getGoogleLoginUrl } from "@/const";
 import { trpc } from "@/lib/trpc";
@@ -106,6 +105,12 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * email link). The return path always carries /up, because sign-in calls back
  * to regencivics.earth and the server forwards /up paths to the UP host when it
  * knows it (server/_core/upRedirect.ts).
+ *
+ * A native <dialog> opened with showModal(): the browser makes the page behind
+ * it inert, keeps focus inside, and closes it on Escape, without the scroll
+ * lock a portal dialog adds. That lock took the scrollbar away and laid out the
+ * whole page again, so pressing "I want to work on this" took 112ms on a long
+ * League page in the live perf run (budget 100ms, STEERING.md section 13).
  */
 export function UpSignInProvider({ children }: { children: ReactNode }) {
   const [isOpen, setOpen] = useState(false);
@@ -116,12 +121,15 @@ export function UpSignInProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [location] = useLocation();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
   const path = returnPath ?? location;
   const returnTo = `${UP_PATH_BASE}${path === "/" ? "" : path}`;
 
   const value = useMemo<SignInState>(
     () => ({
       open: (why?: string, back?: string) => {
+        openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setReason(why);
         setReturnPath(back);
         setOpen(true);
@@ -129,6 +137,29 @@ export function UpSignInProvider({ children }: { children: ReactNode }) {
     }),
     [],
   );
+
+  useEffect(() => {
+    const d = dialogRef.current;
+    if (!d) return;
+    if (isOpen && !d.open) {
+      try {
+        d.showModal();
+      } catch {
+        d.setAttribute("open", "");
+      }
+    } else if (!isOpen && d.open) {
+      d.close();
+    }
+  }, [isOpen]);
+
+  /** Fired by the browser for Escape, the close button and a click on the backdrop. */
+  const onClose = () => {
+    setOpen(false);
+    setSent(false);
+    setError("");
+    const opener = openerRef.current;
+    if (opener && document.contains(opener)) requestAnimationFrame(() => opener.focus());
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -159,61 +190,67 @@ export function UpSignInProvider({ children }: { children: ReactNode }) {
   return (
     <SignInContext.Provider value={value}>
       {children}
-      <Dialog
-        open={isOpen}
-        onOpenChange={(next) => {
-          setOpen(next);
-          if (!next) {
-            setSent(false);
-            setError("");
-          }
+      <dialog
+        ref={dialogRef}
+        className="up-dialog up-native-dialog"
+        aria-labelledby="up-signin-title"
+        aria-describedby="up-signin-desc"
+        onClose={onClose}
+        onClick={(e) => {
+          // A click on the backdrop lands on the dialog element itself.
+          if (e.target === e.currentTarget) dialogRef.current?.close();
         }}
       >
-        <DialogContent className="up-dialog max-w-[420px]">
-          <DialogTitle className="up-h3">Sign in to United Planet</DialogTitle>
-          <DialogDescription className="up-muted up-small">
-            {reason ?? "Your passport, your Upgrades and your Stars live behind your sign-in."}
-          </DialogDescription>
-          {sent ? (
-            <p className="up-ok" role="status">
-              A sign-in link is on its way to {email.trim()}. It works for 15 minutes.
+        {isOpen && (
+          <div className="up-dialog-body">
+            <h2 id="up-signin-title" className="up-h3" style={{ margin: 0, paddingRight: 40 }}>Sign in to United Planet</h2>
+            <p id="up-signin-desc" className="up-muted up-small" style={{ margin: 0 }}>
+              {reason ?? "Your passport, your Upgrades and your Stars live behind your sign-in."}
             </p>
-          ) : (
-            <div className="up-stack">
-              <a className="up-btn" href={getGoogleLoginUrl(returnTo)}>
-                Continue with Google
-              </a>
-              <form onSubmit={submit} className="up-stack" noValidate>
-                <label className="up-label" htmlFor="up-signin-email">
-                  Or get a sign-in link by email
-                </label>
-                <input
-                  id="up-signin-email"
-                  className="up-input"
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  aria-describedby={error ? "up-signin-error" : undefined}
-                  aria-invalid={error ? true : undefined}
-                  placeholder="you@example.org"
-                />
-                {error && (
-                  <p id="up-signin-error" className="up-error" role="alert">
-                    {error}
-                  </p>
-                )}
-                <button type="submit" className="up-btn up-btn-ghost" disabled={busy}>
-                  {busy ? "Sending" : "Email me a link"}
-                </button>
-              </form>
-              <p className="up-muted up-small">
-                United Planet's site runs on ReGen Civics while it's young, so this is a ReGen Civics sign-in.
+            {sent ? (
+              <p className="up-ok" role="status">
+                A sign-in link is on its way to {email.trim()}. It works for 15 minutes.
               </p>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+            ) : (
+              <div className="up-stack">
+                <a className="up-btn" href={getGoogleLoginUrl(returnTo)}>
+                  Continue with Google
+                </a>
+                <form onSubmit={submit} className="up-stack" noValidate>
+                  <label className="up-label" htmlFor="up-signin-email">
+                    Or get a sign-in link by email
+                  </label>
+                  <input
+                    id="up-signin-email"
+                    className="up-input"
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    aria-describedby={error ? "up-signin-error" : undefined}
+                    aria-invalid={error ? true : undefined}
+                    placeholder="you@example.org"
+                  />
+                  {error && (
+                    <p id="up-signin-error" className="up-error" role="alert">
+                      {error}
+                    </p>
+                  )}
+                  <button type="submit" className="up-btn up-btn-ghost" disabled={busy}>
+                    {busy ? "Sending" : "Email me a link"}
+                  </button>
+                </form>
+                <p className="up-muted up-small" style={{ margin: 0 }}>
+                  United Planet's site runs on ReGen Civics while it's young, so this is a ReGen Civics sign-in.
+                </p>
+              </div>
+            )}
+            <button type="button" className="up-dialog-close" aria-label="Close" onClick={() => dialogRef.current?.close()}>
+              <span aria-hidden="true">✕</span>
+            </button>
+          </div>
+        )}
+      </dialog>
     </SignInContext.Provider>
   );
 }

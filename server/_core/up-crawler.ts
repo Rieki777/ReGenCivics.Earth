@@ -8,6 +8,7 @@
  * Titles come from shared/upMeta.ts, which the app also uses for document.title.
  */
 
+import fs from "fs";
 import { UP_LEAGUES, upQuestsInLeague } from "@shared/upGame";
 import { upPageMeta } from "@shared/upMeta";
 import { escapeHtml } from "./crawler-content";
@@ -31,4 +32,53 @@ export function getUpPageContent(appPath: string): UpPageContent {
     ? `${intro}<p>We don't predict the future. We remember it.</p>${questList()}`
     : intro;
   return { title: meta.title, description: meta.description, bodyHtml };
+}
+
+/** United Planet's share card, in R2 (scripts/upload-up-assets.mjs). */
+export const UP_OG_IMAGE = "https://assets.regencivics.earth/up/brand/og-united-planet.png";
+const UP_OG_ALT = "United Planet: We don't predict the future. We remember it.";
+const UP_SITE = "United Planet · UP.Game";
+const UP_FONTS = ["averta-light.woff2", "averta-regular.woff2", "averta-bold.woff2"];
+
+let upAssetsCache: { dir: string; js: string | null; css: string | null } | null = null;
+
+/** The UP app's built chunk and stylesheet in dist/public/assets, read once. */
+export function findUpAssets(assetsDir: string): { js: string | null; css: string | null } {
+  if (upAssetsCache && upAssetsCache.dir === assetsDir) return upAssetsCache;
+  let js: string | null = null;
+  let css: string | null = null;
+  try {
+    for (const f of fs.readdirSync(assetsDir)) {
+      if (!js && /^UpApp-[\w-]+\.js$/.test(f)) js = f;
+      if (!css && /^UpApp-[\w-]+\.css$/.test(f)) css = f;
+    }
+  } catch {
+    /* no build here: preload nothing */
+  }
+  upAssetsCache = { dir: assetsDir, js, css };
+  return upAssetsCache;
+}
+
+/**
+ * Shape the served shell for a United Planet page (ADR-81):
+ * - preload the UP app's chunk, its stylesheet and Averta, so they download
+ *   beside the hub bundle instead of after it (the live Lighthouse run put
+ *   the mobile LCP at 6 to 7 seconds behind that chain);
+ * - drop the hub's Quicksand preload, which the UP app never uses;
+ * - name United Planet in the share card's site name and image alt text.
+ * Function replacements throughout, as in injectMetaTags.
+ */
+export function applyUpShell(html: string, assetsDir: string): string {
+  const { js, css } = findUpAssets(assetsDir);
+  const links = [
+    js ? `<link rel="modulepreload" crossorigin href="/assets/${js}" />` : "",
+    css ? `<link rel="preload" as="style" href="/assets/${css}" />` : "",
+    ...UP_FONTS.map((f) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/api/up/fonts/${f}" />`),
+  ].filter(Boolean).join("\n    ");
+  return html
+    .replace(/\s*<link rel="preload" as="font" type="font\/woff2" crossorigin href="\/fonts\/quicksand-latin\.woff2" \/>/, () => "")
+    .replace(/(<meta property="og:site_name" content=")[^"]*(")/, (_m, open: string, close: string) => `${open}${escapeHtml(UP_SITE)}${close}`)
+    .replace(/(<meta property="og:image:alt" content=")[^"]*(")/, (_m, open: string, close: string) => `${open}${escapeHtml(UP_OG_ALT)}${close}`)
+    .replace(/(<meta name="twitter:image:alt" content=")[^"]*(")/, (_m, open: string, close: string) => `${open}${escapeHtml(UP_OG_ALT)}${close}`)
+    .replace("</head>", () => `    ${links}\n  </head>`);
 }

@@ -6,6 +6,7 @@
  *   PERF_SESSION=<cookie> node harness/perf-live.mjs --base ... --as admin  (every Admin tab and /admin page)
  *   node harness/perf-live.mjs --base ... --only /community --mobile --cpu 6
  *   node harness/perf-live.mjs --base ... --nav      (time from a link click to the next page's content)
+ *   node harness/perf-live.mjs --base ... --up       (United Planet's app, ADR-81; signed out it writes nothing)
  *
  * Each page loads in Chromium with the CPU slowed (4x by default, about a
  * mid-range phone), settles, and is then measured:
@@ -56,7 +57,27 @@ const SAMPLES = {
   "/community/c/:slug": "/community/c/general",
 };
 
+/** United Planet's app (ADR-81): its own route table, as in harness/audit-live.mjs --up. */
+const UP_SAMPLES = {
+  "/quests/:slug": "/quests/nutritious-food",
+  "/leagues/:league": "/leagues/fire",
+  "/upgrades/:slug": "/upgrades/school-meals-from-nearby-farms",
+  "/invite/:token": "/invite/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "/join/:code": "/join/AAAAAAAAAAAA",
+};
+function upRoutes() {
+  const src = fs.readFileSync(path.join(here, "..", "shared", "upRoutes.ts"), "utf8");
+  const block = (src.match(/export const UP_ROUTE_PATTERNS[^=]*=\s*\[([\s\S]*?)\n\](?: as const)?;/) || [])[1] || "";
+  const all = [...block.matchAll(/"(\/[^"]*)"/g)].map((m) => m[1]);
+  const prefix = new URL(BASE).hostname.startsWith("up.") ? "" : "/up";
+  return all.map((r) => (r.includes(":") ? UP_SAMPLES[r] : r)).filter(Boolean).map((r) => (prefix && r === "/" ? prefix : prefix + r));
+}
+
 function routes() {
+  if (args.up) {
+    const list = upRoutes();
+    return ONLY ? list.filter((r) => ONLY.split(",").some((o) => r.includes(o))) : list;
+  }
   const src = fs.readFileSync(path.join(here, "..", "shared", "appRoutes.ts"), "utf8");
   const block = (src.match(/export const APP_ROUTE_PATTERNS[^=]*=\s*\[([\s\S]*?)\n\](?: as const)?;/) || [])[1] || "";
   const all = [...block.matchAll(/"(\/[^"]*)"/g)].map((m) => m[1]);

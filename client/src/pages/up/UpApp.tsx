@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { Route, Router, Switch, useLocation } from "wouter";
 import "./up.css";
 import UpNav from "./UpNav";
@@ -14,19 +14,23 @@ import { upPageMeta } from "@shared/upMeta";
  * (base "") and under /up on every other host (base "/up"). It has its own nav,
  * footer and look, scoped under .up-root, and shares the hub's sign-in.
  */
-const Home = lazy(() => import("./UpHome"));
-const Quests = lazy(() => import("./UpQuests"));
-const Quest = lazy(() => import("./UpQuest"));
-const League = lazy(() => import("./UpLeague"));
-const Upgrade = lazy(() => import("./UpUpgrade"));
-const Games = lazy(() => import("./UpGames"));
-const HowItWorks = lazy(() => import("./UpHowItWorks"));
-const Embassies = lazy(() => import("./UpEmbassies"));
-const Passport = lazy(() => import("./UpPassport"));
-const Invite = lazy(() => import("./UpInvite"));
-const Join = lazy(() => import("./UpJoin"));
-const Curate = lazy(() => import("./UpCurate"));
-const NotFound = lazy(() => import("./UpNotFound"));
+// Every page ships inside this one chunk. Lazy pages made a third hop (hub
+// bundle, then this chunk, then the page) before anything painted, which put
+// the mobile LCP at 6 to 7 seconds in the live Lighthouse run. The pages are
+// small; the server also preloads this chunk on UP requests (server/_core/up-crawler.ts).
+import Home from "./UpHome";
+import Quests from "./UpQuests";
+import Quest from "./UpQuest";
+import League from "./UpLeague";
+import Upgrade from "./UpUpgrade";
+import Games from "./UpGames";
+import HowItWorks from "./UpHowItWorks";
+import Embassies from "./UpEmbassies";
+import Passport from "./UpPassport";
+import Invite from "./UpInvite";
+import Join from "./UpJoin";
+import Curate from "./UpCurate";
+import NotFound from "./UpNotFound";
 
 
 /** Each page starts at the top (unless a #section was asked for) and names itself in the tab. */

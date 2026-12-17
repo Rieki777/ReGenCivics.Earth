@@ -11,7 +11,7 @@ import { createServer as createViteServer } from "vite";
 import viteConfig from "../../vite.config";
 import { resolveCrawlerContent, escapeHtml, wrapForInjection, type CrawlerContent } from "./crawler-content";
 import { isCoreHost, getCorePageContent } from "./core-crawler";
-import { getUpPageContent } from "./up-crawler";
+import { applyUpShell, getUpPageContent, UP_OG_IMAGE } from "./up-crawler";
 import { matchesUpRoute, upAppPath, isUpHostname } from "@shared/upRoutes";
 import { LEARN_SLUGS } from "@shared/learnContent";
 import { matchesAppRoute } from "@shared/appRoutes";
@@ -484,6 +484,8 @@ export function serveStatic(app: Express) {
 
     // Dynamic OG images for content pages
     let ogImage = meta.image ?? DEFAULT_META.image;
+    // United Planet's pages share United Planet's card (ADR-81).
+    if (upPath !== null) ogImage = UP_OG_IMAGE;
     const forumMatch = reqPath.match(/^\/community\/post\/(\d+)$/);
     if (forumMatch) {
       ogImage = `${BASE_URL}/api/og?type=forum&id=${forumMatch[1]}`;
@@ -546,7 +548,8 @@ export function serveStatic(app: Express) {
 
     // Inject crawler content: JSON-LD into <head>, prose before <div id="root">
     // (same placement as the blog prerender output).
-    const withContent = crawlerContent ? injectCrawlerContent(injected, crawlerContent) : injected;
+    const shaped = upPath !== null ? applyUpShell(injected, path.resolve(distPath, "assets")) : injected;
+    const withContent = crawlerContent ? injectCrawlerContent(shaped, crawlerContent) : shaped;
 
     // Per-request CSP nonce substitution. Same applyNonce helper used
     // by the dedicated /offline.html and / handlers above.

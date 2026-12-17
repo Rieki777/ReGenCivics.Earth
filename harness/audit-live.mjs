@@ -6,6 +6,7 @@
  *   AUDIT_SESSION=<session cookie> node harness/audit-live.mjs --base http://localhost:3202 --as user
  *   AUDIT_SESSION=<admin cookie>   node harness/audit-live.mjs --base http://localhost:3202 --as admin
  *   node harness/audit-live.mjs --base ... --only /tools          (routes containing /tools)
+ *   node harness/audit-live.mjs --base ... --up --as anon         (United Planet's app, ADR-81)
  *
  * Run it against a local server on the scratch database (CLAUDE.md, UI
  * readability gate), never production: signed-in pages need a session, and
@@ -50,7 +51,29 @@ const SAMPLES = {
   "/learn/:slug": "/learn/nine-forms-of-capital",
 };
 
+/**
+ * United Planet's app (ADR-81) has its own route table, shared/upRoutes.ts,
+ * so the hub's list never reached it. --up audits those routes: at the root
+ * of an up.* host, under /up anywhere else. Signed out it writes nothing, so
+ * it is the one mode that may run against the deployed site.
+ */
+const UP_SAMPLES = {
+  "/quests/:slug": "/quests/nutritious-food",
+  "/leagues/:league": "/leagues/fire",
+  "/upgrades/:slug": "/upgrades/school-meals-from-nearby-farms",
+  "/invite/:token": "/invite/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "/join/:code": "/join/AAAAAAAAAAAA",
+};
+function upRoutes() {
+  const src = fs.readFileSync(path.join(here, "..", "shared", "upRoutes.ts"), "utf8");
+  const block = (src.match(/export const UP_ROUTE_PATTERNS[^=]*=\s*\[([\s\S]*?)\n\](?: as const)?;/) || [])[1] || "";
+  const all = [...block.matchAll(/"(\/[^"]*)"/g)].map((m) => m[1]);
+  const prefix = new URL(BASE).hostname.startsWith("up.") ? "" : "/up";
+  return all.map((r) => (r.includes(":") ? UP_SAMPLES[r] : r)).filter(Boolean).map((r) => (prefix && r === "/" ? prefix : prefix + r));
+}
+
 function routes() {
+  if (args.up) return ONLY ? upRoutes().filter((r) => r.includes(ONLY)) : upRoutes();
   const src = fs.readFileSync(path.join(here, "..", "shared", "appRoutes.ts"), "utf8");
   const block = (src.match(/export const APP_ROUTE_PATTERNS[^=]*=\s*\[([\s\S]*?)\n\](?: as const)?;/) || [])[1] || "";
   const all = [...block.matchAll(/"(\/[^"]*)"/g)].map((m) => m[1]);
