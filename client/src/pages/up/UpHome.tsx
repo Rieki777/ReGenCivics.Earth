@@ -143,7 +143,7 @@ export default function UpHome() {
       <section className="up-band up-band-deep" aria-labelledby="up-passport-h">
         <div className="up-wrap up-split">
           <PassportCard
-            name={passport ? firstName : null}
+            name={isAuthenticated ? firstName : null}
             league={passport?.league ?? null}
             archetypeKey={passport?.archetypeKey ?? null}
             stars={me.data?.stars.total ?? 0}

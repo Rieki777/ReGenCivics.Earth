@@ -312,7 +312,7 @@ export function PassportCard({
   stars,
   signals,
 }: {
-  /** First name, or null for the empty card a visitor sees. */
+  /** First name when signed in, or null for the empty card a visitor sees. */
   name: string | null;
   league: UpLeagueKey | null;
   archetypeKey: string | null;

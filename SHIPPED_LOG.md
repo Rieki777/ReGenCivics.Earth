@@ -20,6 +20,7 @@ Add new entries to the top. Format per entry:
 - **Seats** (`shared/upSeats.ts`, tested): `upGame.overview` now returns each Upgrade's waiting signals grouped by character and element, counts only. A **Seat** is in `DOMAIN-LANGUAGE.md`.
 - **Across the UP pages**: a deeper sky with a still star field, big sentence-case headings, element glows on League cards.
 - **Proven**: 11 UP stories (one new, signed in) pass `pnpm ui:audit` at both widths; the audit caught the site's yellow focus ring at 1.5:1 on the light ticket, now indigo there. On the scratch database: seats group correctly, teamed signals fill no seat, the ring works by keyboard, and taking a seat signed in lights the seat in the player's element.
+- **Live on up.regencivics.earth the same day**: readability audit 0 findings on 12 routes; the scripted journey clean at both sizes (29 links); Lighthouse desktop 92, mobile 64, accessibility, best practices and SEO 100, CLS 0, TBT 0. Open: the home page's sign-in click measures 110-150ms at 4x CPU (bar 100ms, still inside the 200ms "good" line). It is the modal dialog's style pass over a page twice the size of a Quest page under the hub's site-wide CSS; skipping off-screen sections and pre-laying out the dialog gained under 10ms. The lever is the site-wide bundle and CSS diet already carried over.
 
 ## 2026-12-16 (United Planet): a working v1 of United Planet's game site at up.regencivics.earth and regencivics.earth/up
 
