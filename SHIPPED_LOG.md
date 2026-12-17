@@ -13,6 +13,15 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-16 (United Planet): a working v1 of United Planet's game site at up.regencivics.earth and regencivics.earth/up
+
+- **Why**: a gift build for Lucian Tarnowski's United Planet (UP Games), ahead of Future Quests at Davos on 17 January 2027, where nine Gaian Quests launch. Rye's rulings: build it inside regen-civics for now as a module, Stars only, Averta licensed, Amora written in as an Embassy (ADR-81).
+- **What people can do**: see the 16 Quests in four elemental Leagues, the 2027 games and the seven moves; make a passport (element, character, Council roles, availability in their own time zone, three consent switches, all off); signal the Upgrades they want to work on; meet their Upgrade team at the hour most of them can make; earn Stars (recognition only, kept in `up_star_ledger`, never ReGen tokens); bring people in with a personal link; download or delete their passport.
+- **Curators** (admins plus `up_curators`) name and curate Upgrades, form teams all at once from a pure planner that mixes characters and elements (`server/lib/upTeams.ts`), and approve every invitation before its link works. No email goes out in v1. 19 sample Upgrades load with `scripts/seed-up-upgrades.ts`, marked "sample".
+- **Plumbing**: host switch like CORE plus the `/up` fallback (`shared/upRoutes.ts`), its own routes, meta and 404s on the server, sign-in that returns to `/up/...` and to `UP_SITE_ORIGIN` once set (`server/_core/upRedirect.ts`), Averta and brand images in R2 under `up/` (the repo is public, so the font files are not committed), migration `0303_up_game.sql` (eight `up_` tables).
+- **Proven**: unit tests for team planning, availability across time zones, the redirect and the routes; nine harness stories plus the open sign-in dialog pass `pnpm ui:audit` at both widths; an end-to-end run on the scratch database (passport, signals, team formation, invitations, the built server's titles and 404s); a security review with no findings.
+- Source: `docs/planning/UNITED_PLANET_GAME_SITE_BRIEF.md`. Carryover: Rye adds `up.regencivics.earth` as a Railway custom domain with a CNAME, then sets `UP_SITE_ORIGIN=https://up.regencivics.earth`; Lucian's answers (real Upgrades, curator logins, the founding Gaians list); Human Design and Pull a Card come with the Village OS "UP Games" module.
+
 ## 2026-11-09 (live pause, farewell): Outbound can write to Season 2 members and the Open Access list
 
 - New Outbound list `live_sessions` ("Season 2 members and the Open Access list"): the people the session reminders reached (approved and active applications plus the Open Access topic), one letter per address, muted topics respected. Each "Stop these emails" link opens email preferences with the person's topic ready to mute. Code: `resolveLiveSessions` in `server/lib/outboundAudience.ts`.

@@ -15,6 +15,7 @@ import { forumRouter, moderationRouter, notificationsRouter, projectJoinRequests
 import { forumFeedRouter } from "./routes/forumFeed";
 import { playerProfilesRouter, playerContributionsRouter, questsRouter, questRouter, siteTourRouter } from "./routes/players";
 import { questCrewsRouter } from "./routes/questCrews";
+import { upGameRouter } from "./routes/upGame";
 import { mapLayersRouter } from "./routes/mapLayers";
 import { needsOffersRouter } from "./routes/needsOffers";
 import { companionMemoryRouter } from "./routes/companionMemory";
@@ -146,6 +147,8 @@ export const appRouter = router({
   quests: questsRouter,
   quest: questRouter,
   questCrews: questCrewsRouter,
+  // United Planet (UP Games) module at up.regencivics.earth (ADR-81).
+  upGame: upGameRouter,
   mapLayers: mapLayersRouter,
   needsOffers: needsOffersRouter,
   companionMemory: companionMemoryRouter,

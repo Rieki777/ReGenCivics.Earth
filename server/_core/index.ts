@@ -64,6 +64,7 @@ import { createServer } from "http";
 import net from "net";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes, CHAT_SYSTEM_PROMPT } from "./oauth";
+import { registerUpFontRoutes } from "../routes/upFonts";
 import { registerYoutubeOAuthRoutes } from "../routes/youtubeOAuth";
 import { streamLLM } from "./llm";
 import { sdk } from "./sdk";
@@ -609,6 +610,8 @@ async function startServer() {
   // OAuth + email auth routes. Channel-owner YouTube connect is a separate
   // callback so player sign-in does not request youtube.force-ssl.
   registerOAuthRoutes(app);
+  // Averta for the United Planet app, streamed from R2 (ADR-81).
+  registerUpFontRoutes(app);
   registerYoutubeOAuthRoutes(app);
 
   // AI chat streaming endpoint

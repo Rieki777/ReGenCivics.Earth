@@ -251,6 +251,34 @@ Source of truth for any future edit: `shared/capitals.ts`.
 
 ---
 
+## United Planet and the UP Games (ADR-81)
+
+**United Planet** (UP). Lucian Tarnowski's planetary community of Gaians, which plays the **UP Game**: a six-day rite of passage where four elemental teams design a thriving civilisation and live inside it, speaking of the future in the past tense. An alliance partner of ReGen Civics. Its game site runs inside this monorepo at `up.regencivics.earth` (also `regencivics.earth/up`), a gift build, with its own `up_` tables (ADR-81).
+
+**Gaian**. A member of United Planet. Founding Gaians are everyone who played one of the first 43 games.
+
+**League**. One of four elements, Water, Fire, Air and Earth, each holding four Quests. A Gaian's League is the element they played.
+
+**UP Quest**. One of the 16 Gaian Quests, United Planet's counterpart to the Sustainable Development Goals (for example Nutritious Food). Distinct from a ReGen quest (a rite a player completes): a UP Quest is a collective mission held in the commons. Data: `UP_QUESTS` in `shared/upGame.ts`.
+
+**Upgrade**. A financeable story of an achieved future, surfaced in a UP Game and credited to the people who said it. One Upgrade can sit in several Quests. Status: sample, proposed, curated or retired. Table `up_upgrades`.
+
+**Signal**. A Gaian saying "I want to work on this Upgrade". Table `up_signals`.
+
+**Upgrade team**. People who signalled the same Upgrade, formed by a curator into a team of 3 to 7 with a first meeting time. United Planet's **Circles** (teams of organisations) open in 2028; an Upgrade team is the 2027 unit.
+
+**Passport**. A Gaian's membership record on the site: League, character, Council role interest, three consent switches (recall, attribution by name, personal agent), availability and Stars. Community membership only, never a legal nationality.
+
+**Stars**. United Planet's currency. In 2027 they recognise contribution only: not transferable, no exchange, no claim, no return. Kept in `up_star_ledger`, never in `user_token_ledger`, and never bridged to Hypha.
+
+**Quest Council**. Twelve people plus Gaia who curate a Quest's Upgrades. Six proposed roles: Convener, Curator, Weaver, Treasurer, Storyteller, Delegate. Until the Councils are seated, **curators** (admins plus `up_curators`) do this on the site.
+
+**Gaia**. United Planet's own AI, trained on the archive of every game. She speaks on every Council and never votes. The site links to her; it does not host her.
+
+**Embassy**. A place that joins United Planet as a member. Amora is written in as one (Rye, 2026-12-16).
+
+---
+
 ## Things we don't say
 
 - "Ecosystem" by itself is too vague. Say "the ReGen Civics network" or "this alliance" or "the cooperative and the Game".

@@ -4,6 +4,7 @@ import { Route, Switch, Redirect, useLocation } from "wouter";
 import { lazy, Suspense, ReactNode, type ComponentType } from "react";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { captureOfferTokenFromLocation } from "./lib/offerStatusToken";
+import { isUpBasePath, isUpHostname, UP_PATH_BASE } from "@shared/upRoutes";
 
 // A private offer status link (/offer#<token>) leaves the address bar before
 // anything else runs: this module evaluates before main.tsx registers
@@ -104,6 +105,20 @@ function isCoreHost() {
 }
 // The whole church app is one lazily-loaded chunk so it never bloats the main bundle.
 const CoreApp = lazyWithRetry(() => import("./pages/core/CoreApp"));
+
+/**
+ * United Planet's game site (ADR-81): the root of any host starting "up.", and
+ * /up on every other host, so regencivics.earth/up works before the up. DNS
+ * record exists and is where sign-in returns. Fixed for the page's lifetime,
+ * like isCoreHost, so App() can branch before any hook runs.
+ */
+function upAppBase(): string | null {
+  if (typeof window === "undefined") return null;
+  if (isUpHostname(window.location.hostname)) return "";
+  if (isUpBasePath(window.location.pathname)) return UP_PATH_BASE;
+  return null;
+}
+const UpApp = lazyWithRetry(() => import("./pages/up/UpApp"));
 // Lazy load pages for better initial load performance
 const Home = lazy(() => import("./pages/Home"));
 const Quest = lazy(() => import("./pages/Quest"));
@@ -301,6 +316,8 @@ function Router() {
     <Switch>
       <Route path={"/"}><EB><Home /></EB></Route>
       <Route path={"/form"}>{() => { window.location.replace('/connect'); return null; }}</Route>
+      {/* United Planet's app mounts at load time (App below). Reaching /up from inside the hub reloads the page so it can. */}
+      <Route path={"/up"}>{() => { window.location.assign("/up"); return null; }}</Route>
       {/* CORE lives on its own subdomain; on the main domain, /church sends users there. */}
       <Route path={"/church"}>{() => { window.location.replace('https://core.regencivics.earth'); return null; }}</Route>
       <Route path={"/quest/:slug"}><EB><Quest /></EB></Route>
@@ -685,8 +702,25 @@ function CoreShell() {
   );
 }
 
+/** United Planet's app, with the same outer shell CORE has. */
+function UpShell({ base }: { base: string }) {
+  return (
+    <ErrorBoundary fallback={<TaoErrorState />}>
+      <TooltipProvider>
+        <Toaster />
+        <Suspense fallback={<div style={{ minHeight: "100vh", background: "#140832" }} aria-hidden="true" />}>
+          <UpApp base={base} />
+        </Suspense>
+      </TooltipProvider>
+    </ErrorBoundary>
+  );
+}
+
 function App() {
-  return isCoreHost() ? <CoreShell /> : <MainApp />;
+  if (isCoreHost()) return <CoreShell />;
+  const upBase = upAppBase();
+  if (upBase !== null) return <UpShell base={upBase} />;
+  return <MainApp />;
 }
 
 export default App;

@@ -11,6 +11,8 @@ import { createServer as createViteServer } from "vite";
 import viteConfig from "../../vite.config";
 import { resolveCrawlerContent, escapeHtml, wrapForInjection, type CrawlerContent } from "./crawler-content";
 import { isCoreHost, getCorePageContent } from "./core-crawler";
+import { getUpPageContent } from "./up-crawler";
+import { matchesUpRoute, upAppPath, isUpHostname } from "@shared/upRoutes";
 import { LEARN_SLUGS } from "@shared/learnContent";
 import { matchesAppRoute } from "@shared/appRoutes";
 
@@ -460,17 +462,25 @@ export function serveStatic(app: Express) {
     // line. Measured on production after it shipped, and invisible in the diff
     // because this code was never touched by the change that caused it.
     const coreRoute = isCoreHost(_req.headers.host) && getCorePageContent(reqPath) !== null;
-    const unknownRoute = !coreRoute && !matchesAppRoute(reqPath);
+    // The United Planet app (ADR-81) answers on up.* hosts and under /up, from
+    // its own route table, so its pages are real routes too.
+    const upPath = upAppPath(_req.headers.host, reqPath);
+    const upRoute = upPath !== null && matchesUpRoute(upPath);
+    const unknownRoute = !coreRoute && !upRoute && !matchesAppRoute(reqPath);
     const isNotFound = unknownRoute || unknownLearnSlug;
 
     // A page that does not exist must not nominate itself as canonical.
     // Unknown Learn slugs point at the hub, which is the real page for that
     // space; anything else points at the site root.
+    // A UP page on the up. host names that host as its canonical.
+    const upHostOrigin = isUpHostname(_req.headers.host)
+      ? `https://${String(_req.headers.host).split(":")[0]!.toLowerCase()}`
+      : null;
     const canonical = unknownLearnSlug
       ? `${BASE_URL}/learn`
       : unknownRoute
-        ? BASE_URL
-        : `${BASE_URL}${reqPath === "/" ? "" : reqPath}`;
+        ? (upHostOrigin ?? BASE_URL)
+        : `${upHostOrigin ?? BASE_URL}${reqPath === "/" ? "" : reqPath}`;
 
     // Dynamic OG images for content pages
     let ogImage = meta.image ?? DEFAULT_META.image;
@@ -503,7 +513,10 @@ export function serveStatic(app: Express) {
     // .earth/` resolved to the same entry by construction. Host is part of the
     // key now, and it has to be checked first or `/` collides immediately.
     const corePage = isCoreHost(_req.headers.host) ? getCorePageContent(reqPath) : null;
-    if (corePage) {
+    const upPage = upPath !== null ? getUpPageContent(upPath) : null;
+    if (upPage) {
+      crawlerContent = { title: upPage.title, description: upPage.description, bodyHtml: wrapForInjection(upPage.bodyHtml) };
+    } else if (corePage) {
       crawlerContent = {
         title: corePage.title,
         description: corePage.description,

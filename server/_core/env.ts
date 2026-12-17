@@ -1,5 +1,18 @@
 import { canonicalPublicBaseUrl } from "../../shared/siteContext";
 
+/** An https origin with no path, or "" when the value is anything else. */
+export function httpsOriginOrEmpty(value: string | undefined): string {
+  if (!value) return "";
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== "https:") return "";
+    if (url.pathname !== "/" || url.search || url.hash || url.username || url.password) return "";
+    return url.origin;
+  } catch {
+    return "";
+  }
+}
+
 // ── Required env var validation ──────────────────────────────────────────────
 // Fail fast at startup with a clear error rather than silently using empty
 // strings that cause cryptic runtime failures mid-request.
@@ -50,6 +63,11 @@ export const ENV = {
   // App URL. OAuth callbacks and email preference links use this.
   // regencivics.com (bare or www) is rewritten to https://regencivics.earth.
   appUrl: canonicalPublicBaseUrl(process.env.APP_URL, "http://localhost:3000"),
+  // United Planet app (ADR-81). When set (https://up.regencivics.earth once its
+  // DNS record exists), sign-in that started in the UP app returns to this
+  // origin. Only an https origin is accepted; anything else leaves it off and
+  // sign-in returns to regencivics.earth/up instead.
+  upSiteOrigin: httpsOriginOrEmpty(process.env.UP_SITE_ORIGIN),
   // AI. OPENROUTER_API_KEY is the PRIMARY LLM path (Anthropic-compatible
   // endpoint, per-task model tiers below); ANTHROPIC_API_KEY is the
   // direct-to-Anthropic fallback when OpenRouter errors or has no key.

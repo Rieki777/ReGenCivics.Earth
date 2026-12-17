@@ -13,6 +13,7 @@ import { nanoid } from "nanoid";
 import { sendEmail } from "./email";
 import { linkPendingMembersByEmail } from "../routes/roleHolders";
 import { normalizeReturnTo } from "@shared/oauthReturnTo";
+import { postLoginRedirect } from "./upRedirect";
 import { checkKeyedLimit } from "../rate-limit";
 
 /**
@@ -465,7 +466,7 @@ export function registerOAuthRoutes(app: Express) {
       clearAllSessionCookies(req, res);
       const cookieOptions = getSessionCookieOptions(req);
       res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
-      res.redirect(302, returnTo ?? "/");
+      res.redirect(302, postLoginRedirect(returnTo, "/"));
     } catch (error) {
       // Log the full error chain so Railway logs surface what Google said.
       // Common cases (see getGoogleTokens jsdoc): stale GOOGLE_CLIENT_SECRET,
@@ -553,7 +554,7 @@ export function registerOAuthRoutes(app: Express) {
       clearAllSessionCookies(req, res);
       const cookieOptions = getSessionCookieOptions(req);
       res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
-      res.redirect(302, returnTo ?? "/");
+      res.redirect(302, postLoginRedirect(returnTo, "/"));
     } catch (error) {
       console.error("[OAuth] Apple callback failed", error);
       res.redirect("/?error=auth_failed");
@@ -757,7 +758,7 @@ export function registerOAuthRoutes(app: Express) {
       // Back to the page the person asked from. Re-checked here as well as at
       // request time, so a row written any other way still cannot send anyone
       // off-site.
-      res.redirect(302, normalizeReturnTo(emailToken.returnTo) ?? "/profile");
+      res.redirect(302, postLoginRedirect(normalizeReturnTo(emailToken.returnTo), "/profile"));
     } catch (error) {
       console.error("[Auth] Email verify failed:", error);
       res.redirect("/?error=auth_failed");

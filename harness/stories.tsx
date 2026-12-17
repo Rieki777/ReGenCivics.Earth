@@ -62,6 +62,18 @@ import LOI from "@/pages/LOI";
 import Fund from "@/pages/Fund";
 import ShipCrew from "@/pages/ship/ShipCrew";
 import ShipShipwright from "@/pages/ship/ShipShipwright";
+import "@/pages/up/up.css";
+import UpHome from "@/pages/up/UpHome";
+import UpQuest from "@/pages/up/UpQuest";
+import UpUpgrade from "@/pages/up/UpUpgrade";
+import UpPassport from "@/pages/up/UpPassport";
+import UpCurate from "@/pages/up/UpCurate";
+import UpHowItWorks from "@/pages/up/UpHowItWorks";
+import UpInvite from "@/pages/up/UpInvite";
+import UpNav from "@/pages/up/UpNav";
+import UpFooter from "@/pages/up/UpFooter";
+import { UpBaseContext, UpSignInProvider, useUpSignIn } from "@/pages/up/upUi";
+import { UP_SAMPLE_UPGRADES } from "@shared/upGame";
 
 export type Story = {
   title: string;
@@ -899,6 +911,109 @@ const PROFILE_SETUP = () => {
   mockData["villageProfile.mine"] = { projects: [{ applicationId: 63, projectName: "Green Gulch Land Trust", status: "approved" }] };
   mockData["villageProfile.get"] = PROFILE_FIXTURE;
 };
+
+/** United Planet app (ADR-81): the real pages inside the real shell, on canned data. */
+function UpStory({ path, children }: { path: string; children: ReactNode }) {
+  const { hook } = memoryLocation({ path, static: true });
+  return (
+    <div className="-m-6">
+      <UpBaseContext.Provider value="">
+        <Router hook={hook}>
+          <UpSignInProvider>
+            <div className="up-root">
+              <UpNav />
+              <main className="up-main">{children}</main>
+              <UpFooter />
+            </div>
+          </UpSignInProvider>
+        </Router>
+      </UpBaseContext.Provider>
+      <Toaster />
+    </div>
+  );
+}
+
+/** Opens the UP sign-in dialog on mount, so the audit measures the portal. */
+function UpOpenSignIn() {
+  const signIn = useUpSignIn();
+  useEffect(() => {
+    signIn.open("Sign in to signal the Upgrades you want to work on.");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
+}
+
+const UP_UPGRADES = UP_SAMPLE_UPGRADES.map((u, i) => ({
+  id: i + 1,
+  slug: u.slug,
+  title: u.title,
+  story: u.story,
+  questSlugs: [...u.questSlugs],
+  status: (i === 0 ? "curated" : i === 1 ? "proposed" : "sample") as "curated" | "proposed" | "sample",
+  sourceNote: u.sourceNote,
+  signals: [14, 6, 3, 0, 9][i % 5],
+  waiting: [2, 6, 3, 0, 1][i % 5],
+  teams: [2, 0, 0, 0, 1][i % 5],
+}));
+
+function upOverview() {
+  mockData["upGame.overview"] = { upgrades: UP_UPGRADES, gaians: 212, teams: 4 };
+}
+
+function upSignedIn(opts: { curator?: boolean } = {}) {
+  mockData["auth.me"] = { id: 7, name: "Ana Ribeiro", email: "ana@example.org", role: opts.curator ? "admin" : "user" };
+  mockData["upGame.me"] = {
+    passport: {
+      league: "water",
+      archetypeKey: "facilitating",
+      councilRoles: ["weaver", "storyteller"],
+      homePlace: "Lisbon, Portugal",
+      gamesPlayed: "Bhutan 2025, Ibiza 2024",
+      consentRecall: true,
+      consentAttribution: false,
+      consentAgent: false,
+      availability: [9, 10, 11, 12, 33, 34, 35, 36, 129, 130, 131, 132],
+      inviteCode: "k3Yd9_aPq2Lm",
+      invitedBy: null,
+      completedAt: "2026-12-10T10:00:00Z",
+    },
+    stars: {
+      total: 13,
+      entries: [
+        { id: 4, amount: 5, label: "Brought someone in", createdAt: "2026-12-14T10:00:00Z" },
+        { id: 3, amount: 2, label: "Joined an Upgrade team", createdAt: "2026-12-13T10:00:00Z" },
+        { id: 2, amount: 1, label: "Signalled an Upgrade", createdAt: "2026-12-12T10:00:00Z" },
+        { id: 1, amount: 3, label: "Made your passport", createdAt: "2026-12-10T10:00:00Z" },
+      ],
+    },
+    signals: [
+      { upgradeId: 1, slug: UP_UPGRADES[0].slug, title: UP_UPGRADES[0].title, note: "A farm in the Alentejo to test on", teamId: 3, createdAt: "2026-12-12T10:00:00Z" },
+      { upgradeId: 5, slug: UP_UPGRADES[4].slug, title: UP_UPGRADES[4].title, note: null, teamId: null, createdAt: "2026-12-11T10:00:00Z" },
+    ],
+    teams: [
+      {
+        id: 3,
+        upgradeSlug: UP_UPGRADES[0].slug,
+        upgradeTitle: UP_UPGRADES[0].title,
+        meetingAt: "2027-01-06T18:00:00Z",
+        meetingLink: "https://meet.jit.si/UPGame-plastic-left-the-food-chain-a1b2c3",
+        members: [
+          { userId: 7, name: "Ana", archetypeKey: "facilitating", league: "water", isYou: true },
+          { userId: 12, name: "Kenji", archetypeKey: "building", league: "earth", isYou: false },
+          { userId: 15, name: "Amara", archetypeKey: "storytelling", league: "fire", isYou: false },
+          { userId: 19, name: "Tashi", archetypeKey: "researching", league: "air", isYou: false },
+        ],
+      },
+    ],
+    invitedCount: 2,
+    isCurator: Boolean(opts.curator),
+  };
+}
+
+function upSignedOut() {
+  mockData["auth.me"] = null;
+  mockData["upGame.me"] = undefined;
+}
 
 export const STORIES: Record<string, Story> = {
   /**
@@ -2351,5 +2466,81 @@ export const STORIES: Record<string, Story> = {
         <ShipShipwright />
       </div>
     ),
+  },
+  "up-home": {
+    title: "United Planet: home, signed out",
+    setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/"><UpHome /></UpStory>,
+  },
+  "up-quest": {
+    title: "United Planet: Nutritious Food Quest, signed in with a team",
+    setup: () => { upSignedIn(); upOverview(); },
+    render: () => <UpStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpStory>,
+  },
+  "up-quest-empty": {
+    title: "United Planet: a Quest with no Upgrades yet",
+    setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/quests/gender-harmony"><UpQuest slug="gender-harmony" /></UpStory>,
+  },
+  "up-upgrade": {
+    title: "United Planet: one Upgrade, signed in and signalled",
+    setup: () => {
+      upSignedIn();
+      upOverview();
+      mockData["upGame.upgrade"] = { upgrade: UP_UPGRADES[4], mine: { note: "Three days a week, and a network of village schools", teamId: null } };
+    },
+    render: () => <UpStory path={`/upgrades/${UP_UPGRADES[4].slug}`}><UpUpgrade slug={UP_UPGRADES[4].slug} /></UpStory>,
+  },
+  "up-passport": {
+    title: "United Planet: passport with a team, Stars and a personal link",
+    setup: () => { upSignedIn(); upOverview(); },
+    render: () => <UpStory path="/passport"><UpPassport /></UpStory>,
+  },
+  "up-passport-signed-out": {
+    title: "United Planet: passport, signed out",
+    setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/passport"><UpPassport /></UpStory>,
+  },
+  "up-how-it-works": {
+    title: "United Planet: how the game works",
+    setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/how-it-works"><UpHowItWorks /></UpStory>,
+  },
+  "up-invite": {
+    title: "United Planet: a personal invitation, signed out",
+    setup: () => {
+      upSignedOut();
+      mockData["upGame.invitation"] = {
+        name: "Tashi Dorji",
+        league: "air",
+        gamesPlayed: "Bhutan 2025",
+        personalNote: "Your words on Air Day in Punakha are in three of our Upgrades. We'd love you in the Societal Thriving Quest.",
+        accepted: false,
+        fromName: "Lucian",
+      };
+    },
+    render: () => <UpStory path="/invite/Zk1pQ8wLr4sT6vY2nB0cXe9h"><UpInvite token="Zk1pQ8wLr4sT6vY2nB0cXe9h" /></UpStory>,
+  },
+  "up-curate": {
+    title: "United Planet: curator tools, Upgrades tab",
+    setup: () => {
+      upSignedIn({ curator: true });
+      upOverview();
+      mockData["upGame.curate.dashboard"] = {
+        isAdmin: true,
+        upgrades: UP_UPGRADES,
+        invitations: [
+          { id: 2, name: "Tashi Dorji", email: "tashi@example.org", league: "air", gamesPlayed: "Bhutan 2025", personalNote: null, status: "draft", token: null, createdByName: "Lucian", approvedByName: null, createdAt: "2026-12-15T10:00:00Z" },
+          { id: 1, name: "Amara Okafor", email: null, league: "fire", gamesPlayed: null, personalNote: null, status: "approved", token: "Qm8rT2vXk9pL4sW1nB7cY0eA", createdByName: "Lucian", approvedByName: "Rye", createdAt: "2026-12-14T10:00:00Z" },
+        ],
+        curators: [{ userId: 9, name: "Lucian Tarnowski", email: "lucian@example.org" }],
+      };
+    },
+    render: () => <UpStory path="/curate"><UpCurate /></UpStory>,
+  },
+  "up-signin-dialog": {
+    title: "United Planet: the sign-in dialog, open (renders in a portal)",
+    setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/"><UpOpenSignIn /><UpHome /></UpStory>,
   },
 };

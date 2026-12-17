@@ -1,0 +1,159 @@
+import { lazy, Suspense, useEffect } from "react";
+import { Route, Router, Switch, useLocation } from "wouter";
+import "./up.css";
+import UpNav from "./UpNav";
+import UpFooter from "./UpFooter";
+import { UpBaseContext, UpSignInProvider, upImg } from "./upUi";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { trpc } from "@/lib/trpc";
+import { UP_INVITE_KEY, UP_JOIN_KEY } from "./upJoinKey";
+import { upPageMeta } from "@shared/upMeta";
+
+/**
+ * The United Planet app (ADR-81). App.tsx mounts this on hosts starting "up."
+ * (base "") and under /up on every other host (base "/up"). It has its own nav,
+ * footer and look, scoped under .up-root, and shares the hub's sign-in.
+ */
+const Home = lazy(() => import("./UpHome"));
+const Quests = lazy(() => import("./UpQuests"));
+const Quest = lazy(() => import("./UpQuest"));
+const League = lazy(() => import("./UpLeague"));
+const Upgrade = lazy(() => import("./UpUpgrade"));
+const Games = lazy(() => import("./UpGames"));
+const HowItWorks = lazy(() => import("./UpHowItWorks"));
+const Embassies = lazy(() => import("./UpEmbassies"));
+const Passport = lazy(() => import("./UpPassport"));
+const Invite = lazy(() => import("./UpInvite"));
+const Join = lazy(() => import("./UpJoin"));
+const Curate = lazy(() => import("./UpCurate"));
+const NotFound = lazy(() => import("./UpNotFound"));
+
+
+/** Each page starts at the top (unless a #section was asked for) and names itself in the tab. */
+function UpPageChange() {
+  const [location] = useLocation();
+  useEffect(() => {
+    if (!window.location.hash) window.scrollTo({ top: 0, behavior: "auto" });
+    document.title = upPageMeta(location).title;
+  }, [location]);
+  return null;
+}
+
+/** The tab says United Planet: its own favicon, theme colour and page background. */
+function useUpIdentity() {
+  useEffect(() => {
+    document.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]').forEach((l) => l.remove());
+    const icon = document.createElement("link");
+    icon.rel = "icon";
+    icon.href = upImg("up-icon-color.png", 96);
+    document.head.appendChild(icon);
+    let theme = document.head.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!theme) {
+      theme = document.createElement("meta");
+      theme.name = "theme-color";
+      document.head.appendChild(theme);
+    }
+    theme.content = "#140832";
+    document.documentElement.style.backgroundColor = "#140832";
+    document.body.style.backgroundColor = "#140832";
+  }, []);
+}
+
+/** Someone who arrived on a personal link gets it recorded once they are signed in. */
+function useRecordJoinCode() {
+  const { isAuthenticated } = useAuth();
+  const utils = trpc.useUtils();
+  const record = trpc.upGame.recordJoinCode.useMutation({
+    onSettled: () => {
+      try {
+        localStorage.removeItem(UP_JOIN_KEY);
+      } catch {
+        /* storage blocked */
+      }
+      utils.upGame.me.invalidate();
+    },
+  });
+  useEffect(() => {
+    if (!isAuthenticated || record.isPending || record.isSuccess) return;
+    let code: string | null = null;
+    try {
+      code = localStorage.getItem(UP_JOIN_KEY);
+    } catch {
+      code = null;
+    }
+    if (code) record.mutate({ code });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated]);
+}
+
+/** An invitation opened before sign-in is accepted once the visitor is signed in. */
+function useAcceptPendingInvitation() {
+  const { isAuthenticated } = useAuth();
+  const utils = trpc.useUtils();
+  const accept = trpc.upGame.acceptInvitation.useMutation({
+    onSettled: () => {
+      try {
+        localStorage.removeItem(UP_INVITE_KEY);
+      } catch {
+        /* storage blocked */
+      }
+      utils.upGame.me.invalidate();
+    },
+  });
+  useEffect(() => {
+    if (!isAuthenticated || accept.isPending || accept.isSuccess) return;
+    let token: string | null = null;
+    try {
+      token = localStorage.getItem(UP_INVITE_KEY);
+    } catch {
+      token = null;
+    }
+    if (token && /^[A-Za-z0-9_-]{16,64}$/.test(token)) accept.mutate({ token });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated]);
+}
+
+function UpRoutes() {
+  useRecordJoinCode();
+  useAcceptPendingInvitation();
+  return (
+    <Switch>
+      <Route path="/"><Home /></Route>
+      <Route path="/quests"><Quests /></Route>
+      <Route path="/quests/:slug">{(p) => <Quest slug={p.slug} />}</Route>
+      <Route path="/leagues/:league">{(p) => <League league={p.league} />}</Route>
+      <Route path="/upgrades/:slug">{(p) => <Upgrade slug={p.slug} />}</Route>
+      <Route path="/games"><Games /></Route>
+      <Route path="/how-it-works"><HowItWorks /></Route>
+      <Route path="/embassies"><Embassies /></Route>
+      <Route path="/passport"><Passport /></Route>
+      <Route path="/invite/:token">{(p) => <Invite token={p.token} />}</Route>
+      <Route path="/join/:code">{(p) => <Join code={p.code} />}</Route>
+      <Route path="/curate"><Curate /></Route>
+      <Route><NotFound /></Route>
+    </Switch>
+  );
+}
+
+export default function UpApp({ base = "" }: { base?: string }) {
+  useUpIdentity();
+  return (
+    <UpBaseContext.Provider value={base}>
+      <Router base={base}>
+        <UpSignInProvider>
+          <div className="up-root">
+            <a href="#up-main" className="up-skip-link">Skip to main content</a>
+            <UpPageChange />
+            <UpNav />
+            <main id="up-main" className="up-main">
+              <Suspense fallback={<div style={{ minHeight: "70vh" }} aria-hidden="true" />}>
+                <UpRoutes />
+              </Suspense>
+            </main>
+            <UpFooter />
+          </div>
+        </UpSignInProvider>
+      </Router>
+    </UpBaseContext.Provider>
+  );
+}
