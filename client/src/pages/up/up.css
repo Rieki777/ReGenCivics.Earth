@@ -1261,6 +1261,7 @@
   margin: 0;
   padding: 0;
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 .up-seat {
@@ -1816,4 +1817,292 @@
   height: 8px;
   border-radius: 50%;
   background: var(--up-air);
+}
+
+/* ── Signed-in home, "C · Your orbit" (UpHomeSignedIn.tsx) ───────────── */
+
+.up-home-wait {
+  min-height: 100vh;
+}
+.up-me-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 56px 0 0;
+}
+.up-me-grid {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 40px 56px;
+}
+.up-me-text {
+  flex: 1 1 480px;
+  min-width: 0;
+}
+.up-me-card {
+  flex: 0 1 380px;
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto;
+}
+@media (min-width: 900px) {
+  .up-me-card {
+    transform: rotate(2deg);
+  }
+}
+.up-me-title {
+  margin: 0;
+  font-size: clamp(2.25rem, 4.6vw, 3.875rem);
+  line-height: 1.04;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.up-me-title span {
+  display: block;
+  font-weight: 300;
+  color: #b4e6ff;
+}
+.up-me-call {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 20px;
+  margin-top: 30px;
+  padding: 20px 22px;
+  border-radius: 20px;
+  background: rgba(102, 196, 171, 0.12);
+  border: 1px solid rgba(102, 196, 171, 0.5);
+}
+.up-me-call-text {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.up-me-call-label {
+  margin: 0;
+  color: var(--up-teal);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.up-me-call-time {
+  margin: 8px 0 0;
+  font-size: 1.375rem;
+  line-height: 1.25;
+  font-weight: 700;
+}
+.up-me-call-who {
+  margin: 4px 0 0;
+  color: var(--up-muted);
+}
+.up-me-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+.up-me-tile {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(214, 208, 242, 0.24);
+}
+.up-root a.up-me-tile-link {
+  color: var(--up-text);
+  text-decoration: none;
+}
+.up-root a.up-me-tile-link:hover {
+  border-color: var(--up-teal);
+}
+.up-me-tile-label {
+  margin: 0;
+  color: var(--up-air);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.up-me-tile-value {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  font-weight: 700;
+}
+.up-me-tile-link .up-me-tile-value {
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.35);
+  text-underline-offset: 4px;
+}
+.up-me-horizon {
+  position: relative;
+  height: 170px;
+  margin-top: 48px;
+}
+.up-me-horizon .up-horizon-planet {
+  top: 60px;
+}
+.up-me-band {
+  padding-top: 8px;
+}
+
+/* A formed team, and the visitor's own seat: a white ring outside the glow. */
+.up-mission-formed {
+  background: var(--up-teal);
+  color: var(--up-ink);
+}
+.up-mission-met {
+  color: #9fe3d0;
+}
+.up-seat-you {
+  box-shadow: 0 0 0 3px var(--up-ink), 0 0 0 6px #ffffff;
+}
+
+/* Missions waiting for the visitor's character. */
+.up-need-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 20px;
+  margin-bottom: 26px;
+}
+.up-need-head > div {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+.up-need-head .up-display {
+  margin-bottom: 6px;
+}
+.up-need-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 2px dashed var(--up-teal);
+  color: var(--up-teal);
+}
+.up-need-mark svg {
+  width: 28px;
+  height: 28px;
+}
+.up-need-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+.up-need {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--up-card);
+  border: 1px solid var(--up-mission-edge);
+}
+.up-root a.up-need-title {
+  color: var(--up-text);
+  font-size: 1.125rem;
+  line-height: 1.3;
+  font-weight: 700;
+  text-decoration-color: rgba(255, 255, 255, 0.35);
+}
+@media (pointer: coarse) {
+  .up-root a.up-need-title {
+    display: block;
+    min-height: 44px;
+  }
+}
+.up-need-dots {
+  display: flex;
+  gap: 6px;
+}
+.up-need-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px dashed rgba(214, 208, 242, 0.6);
+}
+.up-need-dot[class*="up-seat-"] {
+  border-style: solid;
+  box-shadow: none;
+}
+.up-need-dot-yours {
+  border-color: #ffffff;
+  background: rgba(255, 255, 255, 0.18);
+}
+.up-need .up-btn {
+  margin-top: auto;
+}
+
+/* Stars. */
+.up-eyebrow-air {
+  color: var(--up-air);
+}
+.up-stars {
+  align-items: flex-start;
+}
+.up-star-ways {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px 24px;
+  margin: 24px 0 0;
+}
+.up-star-ways > div {
+  display: contents;
+}
+.up-star-ways dt {
+  color: var(--up-muted);
+}
+.up-star-ways dd {
+  margin: 0;
+  color: var(--up-air);
+  font-weight: 700;
+  text-align: right;
+}
+.up-star-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.up-star-log li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid rgba(214, 208, 242, 0.16);
+}
+.up-star-mark {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  fill: var(--up-air);
+}
+.up-star-what {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 700;
+}
+.up-star-when {
+  display: block;
+  color: var(--up-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.up-star-n {
+  color: var(--up-air);
+  font-weight: 700;
 }

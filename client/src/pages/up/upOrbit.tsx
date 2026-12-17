@@ -58,16 +58,20 @@ export function SeatLegend() {
 
 // ── Seats and missions ───────────────────────────────────────────────────
 
-export function SeatRow({ seats }: { seats: readonly UpSeat[] }) {
+/** The five seats. `mine` marks the signed-in person's own character when they sit in it. */
+export function SeatRow({ seats, mine = null }: { seats: readonly UpSeat[]; mine?: string | null }) {
   const byKey = new Map(seats.map((s) => [s.key, s]));
   return (
     <ul className="up-seats" aria-label={`${seats.length} of 5 seats taken`}>
       {UP_SEAT_KEYS.map((key) => {
         const seat = byKey.get(key);
         const name = upSeatName(key);
-        const said = seat ? `${name}, taken${seat.count > 1 ? ` by ${seat.count} people` : ""}` : `${name}, open`;
+        const yours = Boolean(seat) && key === mine;
+        const said = seat
+          ? `${name}, taken${yours ? (seat.count > 1 ? `, by you and ${seat.count - 1} more` : ", by you") : seat.count > 1 ? ` by ${seat.count} people` : ""}`
+          : `${name}, open`;
         return (
-          <li key={key} title={said} className={seat ? `up-seat up-seat-taken up-seat-${seat.league ?? "none"}` : "up-seat"}>
+          <li key={key} title={said} className={seat ? `up-seat up-seat-taken up-seat-${seat.league ?? "none"}${yours ? " up-seat-you" : ""}` : "up-seat"}>
             <CharacterMark archetype={key} />
             <span className="sr-only">{said}</span>
           </li>

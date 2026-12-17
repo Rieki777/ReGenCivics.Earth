@@ -959,7 +959,7 @@ const UP_UPGRADES = UP_SAMPLE_UPGRADES.map((u, i) => ({
     [{ key: "building", league: "air", count: 1 }, { key: "facilitating", league: "water", count: 3 }, { key: "catalyzing", league: "earth", count: 1 }, { key: "storytelling", league: "fire", count: 1 }],
     [{ key: "researching", league: "fire", count: 1 }],
     [],
-    [{ key: "storytelling", league: null, count: 1 }],
+    [{ key: "facilitating", league: "water", count: 1 }, { key: "storytelling", league: null, count: 1 }],
   ][i % 5] as { key: string; league: "water" | "fire" | "air" | "earth" | null; count: number }[],
 }));
 
@@ -2494,6 +2494,22 @@ export const STORIES: Record<string, Story> = {
   "up-home-signed-in": {
     title: "United Planet: home, signed in with a passport, Stars and a signal",
     setup: () => { upSignedIn(); upOverview(); },
+    render: () => <UpStory path="/"><UpHome /></UpStory>,
+  },
+  "up-home-signed-in-new": {
+    title: "United Planet: home, signed in with a new passport, no seats or team yet",
+    setup: () => {
+      upSignedIn();
+      upOverview();
+      const me = mockData["upGame.me"] as { stars: unknown; signals: unknown; teams: unknown; invitedCount: number };
+      mockData["upGame.me"] = {
+        ...me,
+        stars: { total: 3, entries: [{ id: 1, amount: 3, label: "Made your passport", createdAt: "2026-12-17T10:00:00Z" }] },
+        signals: [],
+        teams: [],
+        invitedCount: 0,
+      };
+    },
     render: () => <UpStory path="/"><UpHome /></UpStory>,
   },
   "up-quest": {

@@ -6,16 +6,21 @@ import { upFeaturedMissions } from "@shared/upSeats";
 import { formatDateRange, upImg, useMySignals, useUpSignIn } from "./upUi";
 import { MissionCard, PassportCard, QuestRing, SeatLegend } from "./upOrbit";
 import { UpHomeHero } from "./UpHomeHero";
+import { UpHomeSignedIn } from "./UpHomeSignedIn";
+
+/** Whether the server drew the home page's first paint, which it does only without a session. Read once, before the app removes it. */
+const SERVED_SIGNED_OUT = typeof document !== "undefined" && Boolean(document.getElementById("up-first-paint"));
 
 /**
  * The home page: design direction "A · Mission control" with the Quest ring
- * from "B" (the design canvas of 2026-12-17). The horizon and the archive
- * come first, missions with open seats right after, then the Quests, the
- * passport, the next game and the Oath.
+ * from "B" (the design canvas of 2026-12-17). The horizon comes first,
+ * missions with open seats right after, then the Quests, the passport, the
+ * archive, the next game and the Oath. Someone with a finished passport gets
+ * "C · Your orbit" instead (UpHomeSignedIn), then the Quests and the next game.
  */
 export default function UpHome() {
   const overview = trpc.upGame.overview.useQuery(undefined, { staleTime: 30_000 });
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, loading: authLoading } = useAuth();
   const me = trpc.upGame.me.useQuery(undefined, { enabled: isAuthenticated, staleTime: 30_000 });
   const mySignals = useMySignals();
   const signIn = useUpSignIn();
@@ -42,6 +47,76 @@ export default function UpHome() {
       {passport?.completedAt ? "Open your passport" : "Finish your passport"}
     </Link>
   );
+
+  const ring = (
+    <section className="up-section up-quests-orbit" id="up-quests" aria-labelledby="up-quests-h">
+      <div className="up-wrap up-split">
+        <div>
+          <p className="up-eyebrow">Four elements · sixteen Quests</p>
+          <h2 className="up-display" id="up-quests-h">
+            Sixteen Quests circle one planet. <span>Choose the one that calls you.</span>
+          </h2>
+          <p className="up-lead">
+            Every team that has played an element makes up its League, and each League holds four Quests: missions held in the commons,
+            designed from the achieved future. Pick a Quest on the ring to see where it plays.
+          </p>
+          <Link href="/quests" className="up-btn up-btn-ghost">All 16 Quests</Link>
+        </div>
+        <QuestRing missionCount={missionCount} />
+      </div>
+    </section>
+  );
+  const ticket = next ? (
+    <section className="up-section" aria-labelledby="up-ticket-h">
+      <div className="up-wrap">
+        <div className="up-ticket">
+          <div className="up-ticket-main">
+            <p className="up-ticket-kicker">{next.playing ? "Playing now" : "Boarding"} · {next.game.title}</p>
+            <h2 className="up-ticket-place" id="up-ticket-h">{next.game.place}</h2>
+            <p className="up-ticket-note">{next.game.note ?? nextQuest?.line ?? "The next UP Game."}</p>
+            <dl className="up-ticket-meta">
+              <div><dt>Dates</dt><dd>{formatDateRange(next.game.start, next.game.end)}</dd></div>
+              <div><dt>{isDavos ? "Quests" : "Quest"}</dt><dd>{nextQuest?.name ?? (isDavos ? `${launching} launch here` : "Every Quest")}</dd></div>
+            </dl>
+            <div className="up-row up-ticket-cta">
+              <a className="up-btn" href={isDavos ? UP_LINKS.futureQuests : UP_LINKS.apply}>
+                {isDavos ? "Future Quests on up.game" : "Apply to play"}
+              </a>
+              <Link href="/games" className="up-more-link up-ticket-link">All twelve games in 2027</Link>
+            </div>
+          </div>
+          <div className="up-ticket-stub">
+            {next.playing ? (
+              <p className="up-ticket-days">Live</p>
+            ) : (
+              <div>
+                <p className="up-ticket-days-label">Boards in</p>
+                <p className="up-ticket-days">{next.days}</p>
+                <p className="up-ticket-days-unit">{next.days === 1 ? "day" : "days"}</p>
+              </div>
+            )}
+            <img className="up-ticket-mark" src={upImg("up-icon-reverse.png", 128)} alt="" width={56} height={52} />
+          </div>
+        </div>
+      </div>
+    </section>
+  ) : null;
+
+  // A visitor the server drew a first paint for has no session: show the
+  // public page at once. Anyone else may be signed in: wait for their data
+  // rather than show the public page and swap it.
+  if (!SERVED_SIGNED_OUT && (authLoading || (isAuthenticated && me.isLoading))) {
+    return <div className="up-home-wait" aria-hidden="true" />;
+  }
+  if (isAuthenticated && me.data?.passport?.completedAt) {
+    return (
+      <>
+        <UpHomeSignedIn me={me.data} upgrades={upgrades} firstName={firstName} />
+        {ring}
+        {ticket}
+      </>
+    );
+  }
 
   return (
     <>
@@ -81,22 +156,7 @@ export default function UpHome() {
         </div>
       </section>
 
-      <section className="up-section up-quests-orbit" id="up-quests" aria-labelledby="up-quests-h">
-        <div className="up-wrap up-split">
-          <div>
-            <p className="up-eyebrow">Four elements · sixteen Quests</p>
-            <h2 className="up-display" id="up-quests-h">
-              Sixteen Quests circle one planet. <span>Choose the one that calls you.</span>
-            </h2>
-            <p className="up-lead">
-              Every team that has played an element makes up its League, and each League holds four Quests: missions held in the commons,
-              designed from the achieved future. Pick a Quest on the ring to see where it plays.
-            </p>
-            <Link href="/quests" className="up-btn up-btn-ghost">All 16 Quests</Link>
-          </div>
-          <QuestRing missionCount={missionCount} />
-        </div>
-      </section>
+      {ring}
 
       <section className="up-band up-band-deep" aria-labelledby="up-passport-h">
         <div className="up-wrap up-split">
@@ -146,41 +206,7 @@ export default function UpHome() {
         </div>
       </section>
 
-      {next && (
-        <section className="up-section" aria-labelledby="up-ticket-h">
-          <div className="up-wrap">
-            <div className="up-ticket">
-              <div className="up-ticket-main">
-                <p className="up-ticket-kicker">{next.playing ? "Playing now" : "Boarding"} · {next.game.title}</p>
-                <h2 className="up-ticket-place" id="up-ticket-h">{next.game.place}</h2>
-                <p className="up-ticket-note">{next.game.note ?? nextQuest?.line ?? "The next UP Game."}</p>
-                <dl className="up-ticket-meta">
-                  <div><dt>Dates</dt><dd>{formatDateRange(next.game.start, next.game.end)}</dd></div>
-                  <div><dt>{isDavos ? "Quests" : "Quest"}</dt><dd>{nextQuest?.name ?? (isDavos ? `${launching} launch here` : "Every Quest")}</dd></div>
-                </dl>
-                <div className="up-row up-ticket-cta">
-                  <a className="up-btn" href={isDavos ? UP_LINKS.futureQuests : UP_LINKS.apply}>
-                    {isDavos ? "Future Quests on up.game" : "Apply to play"}
-                  </a>
-                  <Link href="/games" className="up-more-link up-ticket-link">All twelve games in 2027</Link>
-                </div>
-              </div>
-              <div className="up-ticket-stub">
-                {next.playing ? (
-                  <p className="up-ticket-days">Live</p>
-                ) : (
-                  <div>
-                    <p className="up-ticket-days-label">Boards in</p>
-                    <p className="up-ticket-days">{next.days}</p>
-                    <p className="up-ticket-days-unit">{next.days === 1 ? "day" : "days"}</p>
-                  </div>
-                )}
-                <img className="up-ticket-mark" src={upImg("up-icon-reverse.png", 128)} alt="" width={56} height={52} />
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
+      {ticket}
 
       <section className="up-oath-block" aria-labelledby="up-oath-h">
         <div className="up-pattern" aria-hidden="true" style={{ backgroundImage: `url(${upImg("up-icon-reverse.png", 128)})` }} />
