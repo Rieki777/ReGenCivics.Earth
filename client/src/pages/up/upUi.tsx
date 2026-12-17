@@ -2,14 +2,26 @@
  * Shared pieces of the United Planet app (ADR-81): where the app is mounted,
  * brand images, element marks, badges, sign-in and the Upgrade card.
  */
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getGoogleLoginUrl } from "@/const";
 import { trpc } from "@/lib/trpc";
 import { UP_PATH_BASE } from "@shared/upRoutes";
-import { getUpQuest, type UpLeagueKey, type UpUpgradeStatus } from "@shared/upGame";
+import {
+  getUpQuest,
+  type UpLeagueKey,
+  type UpUpgradeStatus,
+} from "@shared/upGame";
 
 /** Where the app is mounted: "" on up.regencivics.earth, "/up" anywhere else. */
 export const UpBaseContext = createContext<string>("");
@@ -20,7 +32,8 @@ export function useUpBase(): string {
 /** A full link to a page of the app, for sharing. */
 export function useUpUrl(): (path: string) => string {
   const base = useUpBase();
-  return (path: string) => `${typeof window === "undefined" ? "" : window.location.origin}${base}${path}`;
+  return (path: string) =>
+    `${typeof window === "undefined" ? "" : window.location.origin}${base}${path}`;
 }
 
 const ASSETS = "https://assets.regencivics.earth/up/brand/";
@@ -31,21 +44,51 @@ export function upImg(file: string, width: number): string {
 }
 
 /** The four elements as their alchemical marks: a plain static SVG each. */
-export function ElementMark({ league, title }: { league: UpLeagueKey; title?: string }) {
+export function ElementMark({
+  league,
+  title,
+}: {
+  league: UpLeagueKey;
+  title?: string;
+}) {
   const up = league === "fire" || league === "air";
   const bar = league === "air" || league === "earth";
   return (
-    <svg viewBox="0 0 24 24" aria-hidden={title ? undefined : true} role={title ? "img" : undefined} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinejoin="round">
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden={title ? undefined : true}
+      role={title ? "img" : undefined}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinejoin="round"
+    >
       {title && <title>{title}</title>}
-      {up ? <path d="M12 3 L21.5 20 H2.5 Z" /> : <path d="M12 21 L21.5 4 H2.5 Z" />}
-      {bar && (up ? <path d="M6.2 13.5 H17.8" /> : <path d="M6.2 10.5 H17.8" />)}
+      {up ? (
+        <path d="M12 3 L21.5 20 H2.5 Z" />
+      ) : (
+        <path d="M12 21 L21.5 4 H2.5 Z" />
+      )}
+      {bar &&
+        (up ? <path d="M6.2 13.5 H17.8" /> : <path d="M6.2 10.5 H17.8" />)}
     </svg>
   );
 }
 
-const LEAGUE_LABEL: Record<UpLeagueKey, string> = { water: "Water", fire: "Fire", air: "Air", earth: "Earth" };
+const LEAGUE_LABEL: Record<UpLeagueKey, string> = {
+  water: "Water",
+  fire: "Fire",
+  air: "Air",
+  earth: "Earth",
+};
 
-export function ElementLabel({ league, children }: { league: UpLeagueKey; children?: ReactNode }) {
+export function ElementLabel({
+  league,
+  children,
+}: {
+  league: UpLeagueKey;
+  children?: ReactNode;
+}) {
   return (
     <span className={`up-element up-element-${league}`}>
       <ElementMark league={league} />
@@ -62,17 +105,35 @@ const STATUS_LABEL: Record<UpUpgradeStatus, string> = {
 };
 
 export function StatusBadge({ status }: { status: UpUpgradeStatus }) {
-  return <span className={`up-badge up-badge-${status}`}>{STATUS_LABEL[status]}</span>;
+  return (
+    <span className={`up-badge up-badge-${status}`}>
+      {STATUS_LABEL[status]}
+    </span>
+  );
 }
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
 
 /** "17 to 23 January 2027", or "29 August to 4 September 2027". */
 export function formatDateRange(start: string, end: string): string {
   const [sy, sm, sd] = start.split("-").map(Number);
   const [ey, em, ed] = end.split("-").map(Number);
   if (sy === ey && sm === em) return `${sd} to ${ed} ${MONTHS[sm - 1]} ${sy}`;
-  if (sy === ey) return `${sd} ${MONTHS[sm - 1]} to ${ed} ${MONTHS[em - 1]} ${sy}`;
+  if (sy === ey)
+    return `${sd} ${MONTHS[sm - 1]} to ${ed} ${MONTHS[em - 1]} ${sy}`;
   return `${sd} ${MONTHS[sm - 1]} ${sy} to ${ed} ${MONTHS[em - 1]} ${ey}`;
 }
 
@@ -111,6 +172,9 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * lock a portal dialog adds. That lock took the scrollbar away and laid out the
  * whole page again, so pressing "I want to work on this" took 112ms on a long
  * League page in the live perf run (budget 100ms, STEERING.md section 13).
+ * The body stays rendered (a closed <dialog> is display:none, so it costs no
+ * layout) and showModal() runs inside the click: a profile of the Quest page
+ * put half the remaining 112ms in mounting the body on open.
  */
 export function UpSignInProvider({ children }: { children: ReactNode }) {
   const [isOpen, setOpen] = useState(false);
@@ -129,13 +193,24 @@ export function UpSignInProvider({ children }: { children: ReactNode }) {
   const value = useMemo<SignInState>(
     () => ({
       open: (why?: string, back?: string) => {
-        openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        openerRef.current =
+          document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
         setReason(why);
         setReturnPath(back);
+        const d = dialogRef.current;
+        if (d && !d.open) {
+          try {
+            d.showModal();
+          } catch {
+            d.setAttribute("open", "");
+          }
+        }
         setOpen(true);
       },
     }),
-    [],
+    []
   );
 
   useEffect(() => {
@@ -158,7 +233,8 @@ export function UpSignInProvider({ children }: { children: ReactNode }) {
     setSent(false);
     setError("");
     const opener = openerRef.current;
-    if (opener && document.contains(opener)) requestAnimationFrame(() => opener.focus());
+    if (opener && document.contains(opener))
+      requestAnimationFrame(() => opener.focus());
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -196,60 +272,80 @@ export function UpSignInProvider({ children }: { children: ReactNode }) {
         aria-labelledby="up-signin-title"
         aria-describedby="up-signin-desc"
         onClose={onClose}
-        onClick={(e) => {
+        onClick={e => {
           // A click on the backdrop lands on the dialog element itself.
           if (e.target === e.currentTarget) dialogRef.current?.close();
         }}
       >
-        {isOpen && (
-          <div className="up-dialog-body">
-            <h2 id="up-signin-title" className="up-h3" style={{ margin: 0, paddingRight: 40 }}>Sign in to United Planet</h2>
-            <p id="up-signin-desc" className="up-muted up-small" style={{ margin: 0 }}>
-              {reason ?? "Your passport, your Upgrades and your Stars live behind your sign-in."}
+        <div className="up-dialog-body">
+          <h2
+            id="up-signin-title"
+            className="up-h3"
+            style={{ margin: 0, paddingRight: 40 }}
+          >
+            Sign in to United Planet
+          </h2>
+          <p
+            id="up-signin-desc"
+            className="up-muted up-small"
+            style={{ margin: 0 }}
+          >
+            {reason ??
+              "Your passport, your Upgrades and your Stars live behind your sign-in."}
+          </p>
+          {sent ? (
+            <p className="up-ok" role="status">
+              A sign-in link is on its way to {email.trim()}. It works for 15
+              minutes.
             </p>
-            {sent ? (
-              <p className="up-ok" role="status">
-                A sign-in link is on its way to {email.trim()}. It works for 15 minutes.
+          ) : (
+            <div className="up-stack">
+              <a className="up-btn" href={getGoogleLoginUrl(returnTo)}>
+                Continue with Google
+              </a>
+              <form onSubmit={submit} className="up-stack" noValidate>
+                <label className="up-label" htmlFor="up-signin-email">
+                  Or get a sign-in link by email
+                </label>
+                <input
+                  id="up-signin-email"
+                  className="up-input"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  aria-describedby={error ? "up-signin-error" : undefined}
+                  aria-invalid={error ? true : undefined}
+                  placeholder="you@example.org"
+                />
+                {error && (
+                  <p id="up-signin-error" className="up-error" role="alert">
+                    {error}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  className="up-btn up-btn-ghost"
+                  disabled={busy}
+                >
+                  {busy ? "Sending" : "Email me a link"}
+                </button>
+              </form>
+              <p className="up-muted up-small" style={{ margin: 0 }}>
+                United Planet's site runs on ReGen Civics while it's young, so
+                this is a ReGen Civics sign-in.
               </p>
-            ) : (
-              <div className="up-stack">
-                <a className="up-btn" href={getGoogleLoginUrl(returnTo)}>
-                  Continue with Google
-                </a>
-                <form onSubmit={submit} className="up-stack" noValidate>
-                  <label className="up-label" htmlFor="up-signin-email">
-                    Or get a sign-in link by email
-                  </label>
-                  <input
-                    id="up-signin-email"
-                    className="up-input"
-                    type="email"
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    aria-describedby={error ? "up-signin-error" : undefined}
-                    aria-invalid={error ? true : undefined}
-                    placeholder="you@example.org"
-                  />
-                  {error && (
-                    <p id="up-signin-error" className="up-error" role="alert">
-                      {error}
-                    </p>
-                  )}
-                  <button type="submit" className="up-btn up-btn-ghost" disabled={busy}>
-                    {busy ? "Sending" : "Email me a link"}
-                  </button>
-                </form>
-                <p className="up-muted up-small" style={{ margin: 0 }}>
-                  United Planet's site runs on ReGen Civics while it's young, so this is a ReGen Civics sign-in.
-                </p>
-              </div>
-            )}
-            <button type="button" className="up-dialog-close" aria-label="Close" onClick={() => dialogRef.current?.close()}>
-              <span aria-hidden="true">✕</span>
-            </button>
-          </div>
-        )}
+            </div>
+          )}
+          <button
+            type="button"
+            className="up-dialog-close"
+            aria-label="Close"
+            onClick={() => dialogRef.current?.close()}
+          >
+            <span aria-hidden="true">✕</span>
+          </button>
+        </div>
       </dialog>
     </SignInContext.Provider>
   );
@@ -258,12 +354,19 @@ export function UpSignInProvider({ children }: { children: ReactNode }) {
 // ── My signals ───────────────────────────────────────────────────────────
 
 /** The signed-in person's signals by Upgrade slug, or an empty map when signed out. */
-export function useMySignals(): { signedIn: boolean; bySlug: Map<string, { teamId: number | null }> } {
+export function useMySignals(): {
+  signedIn: boolean;
+  bySlug: Map<string, { teamId: number | null }>;
+} {
   const { isAuthenticated } = useAuth();
-  const me = trpc.upGame.me.useQuery(undefined, { enabled: isAuthenticated, staleTime: 30_000 });
+  const me = trpc.upGame.me.useQuery(undefined, {
+    enabled: isAuthenticated,
+    staleTime: 30_000,
+  });
   const bySlug = useMemo(() => {
     const map = new Map<string, { teamId: number | null }>();
-    for (const s of me.data?.signals ?? []) map.set(s.slug, { teamId: s.teamId });
+    for (const s of me.data?.signals ?? [])
+      map.set(s.slug, { teamId: s.teamId });
     return map;
   }, [me.data]);
   return { signedIn: isAuthenticated, bySlug };
@@ -282,7 +385,17 @@ export type UpgradeCardData = {
   teams: number;
 };
 
-export function SignalButton({ slug, title, signalled, teamed }: { slug: string; title: string; signalled: boolean; teamed: boolean }) {
+export function SignalButton({
+  slug,
+  title,
+  signalled,
+  teamed,
+}: {
+  slug: string;
+  title: string;
+  signalled: boolean;
+  teamed: boolean;
+}) {
   const { isAuthenticated } = useAuth();
   const signIn = useUpSignIn();
   const utils = trpc.useUtils();
@@ -293,14 +406,16 @@ export function SignalButton({ slug, title, signalled, teamed }: { slug: string;
   };
   const signal = trpc.upGame.signal.useMutation({
     onSuccess: () => {
-      toast.success("Signalled. A curator forms teams from everyone who signals.");
+      toast.success(
+        "Signalled. A curator forms teams from everyone who signals."
+      );
       refresh();
     },
-    onError: (e) => toast.error(e.message),
+    onError: e => toast.error(e.message),
   });
   const unsignal = trpc.upGame.unsignal.useMutation({
     onSuccess: refresh,
-    onError: (e) => toast.error(e.message),
+    onError: e => toast.error(e.message),
   });
 
   if (teamed) {
@@ -333,7 +448,9 @@ export function SignalButton({ slug, title, signalled, teamed }: { slug: string;
       disabled={signal.isPending}
       onClick={() => {
         if (!isAuthenticated) {
-          signIn.open("Sign in to signal the Upgrades you want to work on. It takes a moment.");
+          signIn.open(
+            "Sign in to signal the Upgrades you want to work on. It takes a moment."
+          );
           return;
         }
         signal.mutate({ upgradeSlug: slug });
@@ -344,15 +461,25 @@ export function SignalButton({ slug, title, signalled, teamed }: { slug: string;
   );
 }
 
-export function UpgradeCard({ upgrade, mine }: { upgrade: UpgradeCardData; mine?: { teamId: number | null } }) {
+export function UpgradeCard({
+  upgrade,
+  mine,
+}: {
+  upgrade: UpgradeCardData;
+  mine?: { teamId: number | null };
+}) {
   return (
     <article className="up-card up-upgrade">
       <div className="up-row">
         <StatusBadge status={upgrade.status} />
-        {upgrade.questSlugs.map((slug) => {
+        {upgrade.questSlugs.map(slug => {
           const q = getUpQuest(slug);
           return q ? (
-            <Link key={slug} href={`/quests/${slug}`} className="up-chip up-chip-link">
+            <Link
+              key={slug}
+              href={`/quests/${slug}`}
+              className="up-chip up-chip-link"
+            >
               {q.name}
             </Link>
           ) : null;
@@ -369,28 +496,52 @@ export function UpgradeCard({ upgrade, mine }: { upgrade: UpgradeCardData; mine?
             : upgrade.signals === 1
               ? "1 Gaian wants to work on this"
               : `${upgrade.signals} Gaians want to work on this`}
-          {upgrade.teams > 0 ? `, ${upgrade.teams} ${upgrade.teams === 1 ? "team" : "teams"}` : ""}
+          {upgrade.teams > 0
+            ? `, ${upgrade.teams} ${upgrade.teams === 1 ? "team" : "teams"}`
+            : ""}
         </span>
-        <SignalButton slug={upgrade.slug} title={upgrade.title} signalled={Boolean(mine)} teamed={Boolean(mine?.teamId)} />
+        <SignalButton
+          slug={upgrade.slug}
+          title={upgrade.title}
+          signalled={Boolean(mine)}
+          teamed={Boolean(mine?.teamId)}
+        />
       </div>
     </article>
   );
 }
 
 /** Copy a value with a visible confirmation, for invitation links. */
-export function CopyField({ label, value, id }: { label: string; value: string; id: string }) {
+export function CopyField({
+  label,
+  value,
+  id,
+}: {
+  label: string;
+  value: string;
+  id: string;
+}) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<number | null>(null);
-  useEffect(() => () => {
-    if (timer.current) window.clearTimeout(timer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (timer.current) window.clearTimeout(timer.current);
+    },
+    []
+  );
   return (
     <div className="up-field">
       <label className="up-label" htmlFor={id}>
         {label}
       </label>
       <div className="up-copy">
-        <input id={id} className="up-input" readOnly value={value} onFocus={(e) => e.currentTarget.select()} />
+        <input
+          id={id}
+          className="up-input"
+          readOnly
+          value={value}
+          onFocus={e => e.currentTarget.select()}
+        />
         <button
           type="button"
           className="up-btn up-btn-ghost"
@@ -400,7 +551,9 @@ export function CopyField({ label, value, id }: { label: string; value: string; 
               setCopied(true);
               timer.current = window.setTimeout(() => setCopied(false), 2500);
             } catch {
-              toast.error("Copy didn't work here. Select the link and copy it by hand.");
+              toast.error(
+                "Copy didn't work here. Select the link and copy it by hand."
+              );
             }
           }}
         >
