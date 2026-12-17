@@ -15,6 +15,8 @@ Add new entries to the top. Format per entry:
 
 ## 2026-12-17 (United Planet): the Orbit home page, with missions, seats and the Quest ring
 
+- **First paint from the server (ADR-82)**: a visitor without a session gets the home page's nav and hero as plain HTML, styled by the UP stylesheet in the head, and the app swaps in under it in one frame. On a throttled phone (local, slow 4G, 4x CPU) the largest paint moved from 4.6 to 2.1 seconds with no layout shift, and a filmstrip shows no flash. The hub's green loading placeholder no longer shows on UP pages. A parity test keeps the server's copy and the app's in step.
+
 - **Why**: Rye's design pass. Six mockups on the design canvas (artifact 223TffaXEgWAKpMAfD5L6g); he chose blend "A · Mission control" with the Quest ring from "B".
 - **Home** (`client/src/pages/up/UpHome.tsx`, pieces in `upOrbit.tsx`): a cinematic hero ("We don't predict the future. We remember it.") over a planet's horizon with a 2027 "you are here" timeline; "Missions forming now", three mission cards with five character seats filled from real signals; the Quest ring, 16 radio buttons over a picture of a planet, arrows and Home/End on the keyboard, a panel naming each Quest's 2027 game; a collectible passport card (the visitor's own when signed in, an empty one otherwise); the archive numbers and the live score; the next game as a boarding pass that counts down and moves on to the next game after Davos; the Oath. The nav shows "Davos in N days" on wide screens.
 - **Seats** (`shared/upSeats.ts`, tested): `upGame.overview` now returns each Upgrade's waiting signals grouped by character and element, counts only. A **Seat** is in `DOMAIN-LANGUAGE.md`.

@@ -39,6 +39,8 @@ export const UP_OG_IMAGE = "https://assets.regencivics.earth/up/brand/og-united-
 const UP_OG_ALT = "United Planet: We don't predict the future. We remember it.";
 const UP_SITE = "United Planet · UP.Game";
 const UP_FONTS = ["averta-light.woff2", "averta-regular.woff2", "averta-bold.woff2"];
+/** United Planet's night sky, --up-ink in up.css. */
+export const UP_NIGHT = "#0b0420";
 
 let upAssetsCache: { dir: string; js: string | null; css: string | null } | null = null;
 
@@ -61,26 +63,36 @@ export function findUpAssets(assetsDir: string): { js: string | null; css: strin
 
 /**
  * Shape the served shell for a United Planet page (ADR-81):
- * - preload the UP app's chunk, its stylesheet and Averta, so they download
- *   beside the hub bundle instead of after it (the live Lighthouse run put
- *   the mobile LCP at 6 to 7 seconds behind that chain);
+ * - link the UP stylesheet and preload the UP chunk and Averta, so they
+ *   download beside the hub bundle instead of after it (the live Lighthouse
+ *   run put the mobile LCP at 6 to 7 seconds behind that chain);
+ * - paint the page United Planet's night colour from the first byte, where the
+ *   hub's green loading placeholder and theme colour showed before;
+ * - with `firstPaint` (the home page, signed out), draw the nav and hero as
+ *   plain HTML before #root (server/_core/up-first-paint.ts). Only with a
+ *   built stylesheet: unstyled, it would be worse than the placeholder;
  * - drop the hub's Quicksand preload, which the UP app never uses;
  * - name United Planet in the share card's site name and image alt text.
  * Function replacements throughout, as in injectMetaTags.
  */
-export function applyUpShell(html: string, assetsDir: string): string {
+export function applyUpShell(html: string, assetsDir: string, opts: { firstPaint?: string } = {}): string {
   const { js, css } = findUpAssets(assetsDir);
   const links = [
+    `<style>html,body{background-color:${UP_NIGHT}}</style>`,
+    css ? `<link rel="stylesheet" href="/assets/${css}" />` : "",
     js ? `<link rel="modulepreload" crossorigin href="/assets/${js}" />` : "",
-    css ? `<link rel="preload" as="style" href="/assets/${css}" />` : "",
     ...UP_FONTS.map((f) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/api/up/fonts/${f}" />`),
   ].filter(Boolean).join("\n    ");
+  const firstPaint = css && opts.firstPaint ? opts.firstPaint : "";
+  const placeholder = firstPaint ? "" : `<div style="min-height:100vh;background:${UP_NIGHT}" aria-hidden="true"></div>`;
   return html
     .replace(/\s*<link rel="preload" as="font" type="font\/woff2" crossorigin href="\/fonts\/quicksand-latin\.woff2" \/>/, () => "")
+    .replace(/(<meta name="theme-color" content=")[^"]*(")/, `$1${UP_NIGHT}$2`)
     .replace(/(<meta property="og:site_name" content=")[^"]*(")/, (_m, open: string, close: string) => `${open}${escapeHtml(UP_SITE)}${close}`)
     .replace(/(<meta property="og:image:alt" content=")[^"]*(")/, (_m, open: string, close: string) => `${open}${escapeHtml(UP_OG_ALT)}${close}`)
     .replace(/(<meta name="twitter:image:alt" content=")[^"]*(")/, (_m, open: string, close: string) => `${open}${escapeHtml(UP_OG_ALT)}${close}`)
     // United Planet writes British English; the hub's shell says en_US.
     .replace(/(<meta property="og:locale" content=")[^"]*(")/, "$1en_GB$2")
+    .replace(/<div id="root">[\s\S]*?<div class="loading-placeholder"[^>]*><\/div>\s*<\/div>/, () => `${firstPaint}<div id="root">${placeholder}</div>`)
     .replace("</head>", () => `    ${links}\n  </head>`);
 }

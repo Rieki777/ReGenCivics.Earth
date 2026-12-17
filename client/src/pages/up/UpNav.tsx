@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { upNextGameChip } from "@shared/upGame";
+import { UP_NAV } from "@shared/upRoutes";
 import { upImg, useUpSignIn } from "./upUi";
-import { nextUpGame } from "./upOrbit";
 
-const NAV = [
-  { href: "/quests", label: "Quests" },
-  { href: "/games", label: "Games" },
-  { href: "/how-it-works", label: "How it works" },
-  { href: "/embassies", label: "Embassies" },
-];
+// The server draws a copy of this nav, signed out and closed, as the home
+// page's first paint (server/_core/up-first-paint.ts). Change one, change both:
+// client/src/pages/up/UpHomeHero.test.tsx checks they match.
 
 export default function UpNav() {
   const [open, setOpen] = useState(false);
@@ -18,8 +16,7 @@ export default function UpNav() {
   const signIn = useUpSignIn();
   const isCurrent = (href: string) => location === href || location.startsWith(href + "/");
   const toggleRef = useRef<HTMLButtonElement>(null);
-  const next = nextUpGame();
-  const nextPlace = next?.game.place.split(",")[0];
+  const chip = upNextGameChip();
 
   // Escape closes the phone menu and hands focus back to its button. Found in
   // the live run: the menu stayed open over the page after Escape.
@@ -42,7 +39,7 @@ export default function UpNav() {
           <img src={upImg("upgame-wordmark-white.png", 320)} alt="UP.Game" width={128} height={22} />
         </Link>
         <nav id="up-nav-links" className={`up-nav-links${open ? " up-open" : ""}`} aria-label="United Planet">
-          {NAV.map((item) => (
+          {UP_NAV.map((item) => (
             <Link
               key={item.href}
               href={item.href}
@@ -69,10 +66,10 @@ export default function UpNav() {
             </button>
           )}
         </nav>
-        {next && (
-          <Link href="/games" className="up-nav-chip" aria-label={next.playing ? `Playing now in ${nextPlace}. See the 2027 games.` : `${nextPlace} in ${next.days} ${next.days === 1 ? "day" : "days"}. See the 2027 games.`}>
+        {chip && (
+          <Link href="/games" className="up-nav-chip" aria-label={chip.ariaLabel}>
             <span className="up-nav-chip-dot" aria-hidden="true" />
-            {next.playing ? `Live in ${nextPlace}` : `${nextPlace} in ${next.days} ${next.days === 1 ? "day" : "days"}`}
+            {chip.label}
           </Link>
         )}
         <button

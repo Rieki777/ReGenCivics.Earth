@@ -1,4 +1,4 @@
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef } from "react";
 import { Route, Router, Switch, useLocation } from "wouter";
 import "./up.css";
 import UpNav from "./UpNav";
@@ -36,11 +36,26 @@ import NotFound from "./UpNotFound";
 /** Each page starts at the top (unless a #section was asked for) and names itself in the tab. */
 function UpPageChange() {
   const [location] = useLocation();
+  const first = useRef(true);
   useEffect(() => {
-    if (!window.location.hash) window.scrollTo({ top: 0, behavior: "auto" });
+    // Not on the first render: the page already starts at the top, and someone
+    // may have scrolled the server's first paint before the app arrived.
+    if (!first.current && !window.location.hash) window.scrollTo({ top: 0, behavior: "auto" });
+    first.current = false;
     document.title = upPageMeta(location).title;
   }, [location]);
   return null;
+}
+
+/**
+ * The server draws the home page's nav and hero as plain HTML before #root
+ * (server/_core/up-first-paint.ts). Remove it in the same frame the app first
+ * paints its own copy, so nothing flashes or moves.
+ */
+function useRemoveFirstPaint() {
+  useLayoutEffect(() => {
+    document.getElementById("up-first-paint")?.remove();
+  }, []);
 }
 
 /** The tab says United Planet: its own favicon, theme colour and page background. */
@@ -57,9 +72,9 @@ function useUpIdentity() {
       theme.name = "theme-color";
       document.head.appendChild(theme);
     }
-    theme.content = "#140832";
-    document.documentElement.style.backgroundColor = "#140832";
-    document.body.style.backgroundColor = "#140832";
+    theme.content = "#0b0420";
+    document.documentElement.style.backgroundColor = "#0b0420";
+    document.body.style.backgroundColor = "#0b0420";
   }, []);
 }
 
@@ -141,6 +156,7 @@ function UpRoutes() {
 
 export default function UpApp({ base = "" }: { base?: string }) {
   useUpIdentity();
+  useRemoveFirstPaint();
   return (
     <UpBaseContext.Provider value={base}>
       <Router base={base}>

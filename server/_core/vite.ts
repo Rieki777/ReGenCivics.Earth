@@ -12,7 +12,9 @@ import viteConfig from "../../vite.config";
 import { resolveCrawlerContent, escapeHtml, wrapForInjection, type CrawlerContent } from "./crawler-content";
 import { isCoreHost, getCorePageContent } from "./core-crawler";
 import { applyUpShell, getUpPageContent, UP_OG_IMAGE } from "./up-crawler";
-import { matchesUpRoute, upAppPath, isUpHostname } from "@shared/upRoutes";
+import { upFirstPaintHtml } from "./up-first-paint";
+import { COOKIE_NAME } from "@shared/const";
+import { matchesUpRoute, upAppPath, isUpHostname, UP_PATH_BASE } from "@shared/upRoutes";
 import { LEARN_SLUGS } from "@shared/learnContent";
 import { matchesAppRoute } from "@shared/appRoutes";
 
@@ -548,7 +550,16 @@ export function serveStatic(app: Express) {
 
     // Inject crawler content: JSON-LD into <head>, prose before <div id="root">
     // (same placement as the blog prerender output).
-    const shaped = upPath !== null ? applyUpShell(injected, path.resolve(distPath, "assets")) : injected;
+    // United Planet's home draws its nav and hero as HTML for visitors without
+    // a session (server/_core/up-first-paint.ts); signed-in visitors get a
+    // different home, so a swap would jump.
+    const hasSession = new RegExp(`(?:^|;\\s*)${COOKIE_NAME}=`).test(String(_req.headers.cookie ?? ""));
+    const upFirstPaint = upPath === "/" && !hasSession
+      ? upFirstPaintHtml(isUpHostname(_req.headers.host) ? "" : UP_PATH_BASE)
+      : undefined;
+    const shaped = upPath !== null
+      ? applyUpShell(injected, path.resolve(distPath, "assets"), { firstPaint: upFirstPaint })
+      : injected;
     const withContent = crawlerContent ? injectCrawlerContent(shaped, crawlerContent) : shaped;
 
     // Per-request CSP nonce substitution. Same applyNonce helper used

@@ -941,6 +941,20 @@
   }
 }
 
+/* ── The server's first paint (server/_core/up-first-paint.ts) ────────── */
+
+/* Laid over the top of the page, out of the flow, so #root starts at the top
+   and the app renders in place beneath it. In the flow, #root sat below this
+   block and moved up when the app removed it: a layout shift of 1.0 on a
+   throttled phone (2026-12-17). Removed by UpApp in its first layout effect. */
+#up-first-paint {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+}
+
 /* ── Orbit home (UpHome.tsx, upOrbit.tsx) ───────────────────────────── */
 
 .up-btn-lg {

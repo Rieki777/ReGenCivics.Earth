@@ -16,7 +16,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getGoogleLoginUrl } from "@/const";
 import { trpc } from "@/lib/trpc";
-import { UP_PATH_BASE } from "@shared/upRoutes";
+import { UP_PATH_BASE, upBrandImg } from "@shared/upRoutes";
 import {
   getUpQuest,
   type UpLeagueKey,
@@ -36,12 +36,8 @@ export function useUpUrl(): (path: string) => string {
     `${typeof window === "undefined" ? "" : window.location.origin}${base}${path}`;
 }
 
-const ASSETS = "https://assets.regencivics.earth/up/brand/";
-
-/** A brand image from R2, resized and cached through /api/img. */
-export function upImg(file: string, width: number): string {
-  return `/api/img?url=${encodeURIComponent(ASSETS + file)}&w=${width}`;
-}
+/** A brand image from R2, resized and cached through /api/img (shared with the server's first paint). */
+export const upImg = upBrandImg;
 
 /** The four elements as their alchemical marks: a plain static SVG each. */
 export function ElementMark({

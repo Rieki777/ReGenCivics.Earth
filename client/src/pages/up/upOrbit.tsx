@@ -17,7 +17,6 @@ import {
   UP_QUESTS,
   getUpLeague,
   getUpQuest,
-  type UpGame,
   type UpLeagueKey,
   type UpUpgradeStatus,
 } from "@shared/upGame";
@@ -140,15 +139,6 @@ function segmentPath(i: number, on: boolean): string {
 
 function todayIso(now: Date = new Date()): string {
   return now.toISOString().slice(0, 10);
-}
-
-/** The game still to come, soonest first, with the days until it starts. */
-export function nextUpGame(now: Date = new Date()): { game: UpGame; days: number; playing: boolean } | null {
-  const today = todayIso(now);
-  const game = UP_GAMES_2027.find((g) => g.end >= today);
-  if (!game) return null;
-  const days = Math.max(0, Math.ceil((Date.parse(`${game.start}T00:00:00Z`) - now.getTime()) / 86_400_000));
-  return { game, days, playing: game.start <= today };
 }
 
 /** Start on the Quest whose game comes next, so the ring opens on something live. */

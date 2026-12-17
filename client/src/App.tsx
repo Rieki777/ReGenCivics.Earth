@@ -708,7 +708,7 @@ function UpShell({ base }: { base: string }) {
     <ErrorBoundary fallback={<TaoErrorState />}>
       <TooltipProvider>
         <Toaster />
-        <Suspense fallback={<div style={{ minHeight: "100vh", background: "#140832" }} aria-hidden="true" />}>
+        <Suspense fallback={<div style={{ minHeight: "100vh", background: "#0b0420" }} aria-hidden="true" />}>
           <UpApp base={base} />
         </Suspense>
       </TooltipProvider>

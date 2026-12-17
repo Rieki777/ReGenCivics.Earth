@@ -10,7 +10,13 @@ const SHELL = `<html><head>
     <meta property="og:site_name" content="ReGen Civics Alliance" />
     <meta property="og:locale" content="en_US" />
     <meta name="twitter:image:alt" content="ReGen Civics - A thriving regenerative village community" />
-  </head><body><div id="root"></div></body></html>`;
+    <meta name="theme-color" content="#1a472a" />
+  </head><body>
+    <div id="root">
+      <!-- Loading placeholder for better perceived performance -->
+      <div class="loading-placeholder" aria-label="Loading ReGen Civics..."></div>
+    </div>
+  </body></html>`;
 
 function assetsDir(files: string[]): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "up-assets-"));
@@ -23,7 +29,12 @@ describe("applyUpShell (ADR-81)", () => {
     const dir = assetsDir(["index-abc.js", "UpApp-X1y2.js", "UpApp-Z9.css", "UpCurate-old.js"]);
     const out = applyUpShell(SHELL, dir);
     expect(out).toContain('<link rel="modulepreload" crossorigin href="/assets/UpApp-X1y2.js" />');
-    expect(out).toContain('<link rel="preload" as="style" href="/assets/UpApp-Z9.css" />');
+    expect(out).toContain('<link rel="stylesheet" href="/assets/UpApp-Z9.css" />');
+    expect(out).toContain("<style>html,body{background-color:#0b0420}</style>");
+    expect(out).toContain('<meta name="theme-color" content="#0b0420" />');
+    // The hub's green placeholder gives way to United Planet's night.
+    expect(out).not.toContain("loading-placeholder");
+    expect(out).toContain('<div id="root"><div style="min-height:100vh;background:#0b0420" aria-hidden="true"></div></div>');
     for (const f of ["averta-light", "averta-regular", "averta-bold"]) {
       expect(out).toContain(`href="/api/up/fonts/${f}.woff2"`);
     }
@@ -50,5 +61,17 @@ describe("applyUpShell (ADR-81)", () => {
     expect(UP_OG_IMAGE).toMatch(/^https:\/\/assets\.regencivics\.earth\/up\//);
     expect(getUpPageContent("/quests/nutritious-food").title).toBe("Nutritious Food · United Planet · UP.Game");
     expect(getUpPageContent("/no-such").title).toBe("United Planet · UP.Game");
+  });
+
+  it("draws the first paint before #root only with a built stylesheet", () => {
+    const fp = '<div id="up-first-paint" class="up-root"><h1>We remember it.</h1></div>';
+    const built = applyUpShell(SHELL, assetsDir(["UpApp-A1.js", "UpApp-B2.css"]), { firstPaint: fp });
+    expect(built).toContain(`${fp}<div id="root"></div>`);
+    expect(built.indexOf(fp)).toBeLessThan(built.indexOf('<div id="root">'));
+    expect(built).not.toContain("loading-placeholder");
+    // Unstyled, the first paint would be worse than the placeholder.
+    const unbuilt = applyUpShell(SHELL, assetsDir([]), { firstPaint: fp });
+    expect(unbuilt).not.toContain("up-first-paint");
+    expect(unbuilt).toContain('<div id="root"><div style="min-height:100vh;background:#0b0420" aria-hidden="true"></div></div>');
   });
 });

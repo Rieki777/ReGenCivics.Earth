@@ -146,6 +146,36 @@ export function getUpGame(slug: string | null | undefined): UpGame | undefined {
   return UP_GAMES_2027.find((g) => g.slug === slug);
 }
 
+/**
+ * The game still to come, soonest first, with the whole days until it starts
+ * (UTC dates). Shared so the server's first paint and the app count the same.
+ */
+export function upNextGame(now: Date = new Date()): { game: UpGame; days: number; playing: boolean } | null {
+  const today = now.toISOString().slice(0, 10);
+  const game = UP_GAMES_2027.find((g) => g.end >= today);
+  if (!game) return null;
+  const days = Math.max(0, Math.ceil((Date.parse(`${game.start}T00:00:00Z`) - now.getTime()) / 86_400_000));
+  return { game, days, playing: game.start <= today };
+}
+
+/** The home page's "2027 · You are here" line, which changes with Davos. */
+export function upNowLine(now: Date = new Date()): string {
+  const today = now.toISOString().slice(0, 10);
+  const launching = UP_QUESTS.filter((q) => q.launches2027).length;
+  if (today < "2027-01-17") return `The year of Quests. ${launching} launch at Davos on 17 January.`;
+  if (today <= "2027-01-23") return `The year of Quests. ${launching} are launching at Davos this week.`;
+  return `The year of Quests. ${launching} launched at Davos in January.`;
+}
+
+/** The nav chip's words for the next game: "Davos in 31 days", or "Live in Davos". */
+export function upNextGameChip(now: Date = new Date()): { label: string; ariaLabel: string } | null {
+  const next = upNextGame(now);
+  if (!next) return null;
+  const place = next.game.place.split(",")[0];
+  const when = next.playing ? `Live in ${place}` : `${place} in ${next.days} ${next.days === 1 ? "day" : "days"}`;
+  return { label: when, ariaLabel: next.playing ? `Playing now in ${place}. See the 2027 games.` : `${when}. See the 2027 games.` };
+}
+
 export type UpMoveStatus = "live" | "curators" | "later";
 
 export interface UpMove {

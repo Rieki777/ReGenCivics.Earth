@@ -1,10 +1,11 @@
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { UP_GAIAN_OATH, UP_LINKS, UP_QUESTS, UP_STAR_AWARDS, getUpQuest } from "@shared/upGame";
+import { UP_GAIAN_OATH, UP_LINKS, UP_QUESTS, UP_STAR_AWARDS, getUpQuest, upNextGame } from "@shared/upGame";
 import { upFeaturedMissions } from "@shared/upSeats";
 import { formatDateRange, upImg, useMySignals, useUpSignIn } from "./upUi";
-import { MissionCard, PassportCard, QuestRing, SeatLegend, nextUpGame } from "./upOrbit";
+import { MissionCard, PassportCard, QuestRing, SeatLegend } from "./upOrbit";
+import { UpHomeHero } from "./UpHomeHero";
 
 /**
  * The home page: design direction "A · Mission control" with the Quest ring
@@ -26,14 +27,7 @@ export default function UpHome() {
   const totalSignals = upgrades.reduce((n, u) => n + u.signals, 0);
 
   const now = new Date();
-  const today = now.toISOString().slice(0, 10);
-  const nowLine =
-    today < "2027-01-17"
-      ? `The year of Quests. ${launching} launch at Davos on 17 January.`
-      : today <= "2027-01-23"
-        ? `The year of Quests. ${launching} are launching at Davos this week.`
-        : `The year of Quests. ${launching} launched at Davos in January.`;
-  const next = nextUpGame(now);
+  const next = upNextGame(now);
   const nextQuest = getUpQuest(next?.game.questSlug);
   const isDavos = next?.game.slug === "future-quests-davos";
 
@@ -51,43 +45,7 @@ export default function UpHome() {
 
   return (
     <>
-      <section className="up-orbit-hero" aria-labelledby="up-hero-title">
-        <div className="up-wrap up-orbit-hero-text">
-          <p className="up-eyebrow">United Planet · 2027, the year of Quests</p>
-          <h1 className="up-orbit-title" id="up-hero-title">
-            We don't predict the future. <span>We remember it.</span>
-          </h1>
-          <p className="up-orbit-lead">
-            Choose a mission from the Upgrades surfaced across 43 UP Games, take a seat, and meet the team that remembers it with you.
-          </p>
-          <div className="up-row up-orbit-ctas">
-            <a href="#up-missions" className="up-btn up-btn-lg">Take a seat on a mission</a>
-            <a href="#up-quests" className="up-btn up-btn-ghost up-btn-lg">Enter the 16 Quests</a>
-          </div>
-        </div>
-        <div className="up-horizon">
-          <div className="up-horizon-planet" aria-hidden="true" />
-          <ol className="up-timeline">
-            <li>
-              <span className="up-timeline-dot" aria-hidden="true" />
-              <strong>43 games so far</strong>
-              <span>Played in 28 countries, and every one of them filmed.</span>
-            </li>
-            <li className="up-timeline-now">
-              <span className="up-timeline-dot" aria-hidden="true">
-                <span className="up-pulse" />
-              </span>
-              <strong>2027 · You are here</strong>
-              <span>{nowLine}</span>
-            </li>
-            <li>
-              <span className="up-timeline-dot" aria-hidden="true" />
-              <strong>The achieved future</strong>
-              <span>Where every Gaian speaks from, in the past tense.</span>
-            </li>
-          </ol>
-        </div>
-      </section>
+      <UpHomeHero now={now} />
 
       <section className="up-band" id="up-missions" aria-labelledby="up-missions-h">
         <div className="up-wrap">

@@ -12,6 +12,21 @@
 
 export const UP_PATH_BASE = "/up";
 
+const UP_BRAND_ASSETS = "https://assets.regencivics.earth/up/brand/";
+
+/** A brand image from R2, resized and cached through /api/img. */
+export function upBrandImg(file: string, width: number): string {
+  return `/api/img?url=${encodeURIComponent(UP_BRAND_ASSETS + file)}&w=${width}`;
+}
+
+/** The nav's links, in order. The app's nav and the server's first paint both read this. */
+export const UP_NAV: readonly { href: string; label: string }[] = [
+  { href: "/quests", label: "Quests" },
+  { href: "/games", label: "Games" },
+  { href: "/how-it-works", label: "How it works" },
+  { href: "/embassies", label: "Embassies" },
+];
+
 export const UP_ROUTE_PATTERNS: readonly string[] = [
   "/",
   "/quests",
