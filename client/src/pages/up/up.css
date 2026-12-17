@@ -170,8 +170,13 @@
   padding: 0 20px;
 }
 
+/* At least a screen tall under the 64px nav, so the footer starts below the
+   fold and never jumps when a page's data arrives. Lighthouse found the
+   footer moving on load: layout shift 0.52 on the Upgrade page and 0.11 on
+   the passport on phones (2026-12-17); 0 with this. */
 .up-main {
   flex: 1;
+  min-height: calc(100vh - 64px);
   padding-bottom: 64px;
 }
 
