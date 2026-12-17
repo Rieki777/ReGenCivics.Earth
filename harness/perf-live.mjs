@@ -215,8 +215,12 @@ async function measureRoute(browser, route) {
     await page.waitForTimeout(250);
   }
 
-  // Typing into the first text field.
-  const field = page.locator("main [contenteditable=true], main textarea, main input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=number]):not([type=date]):not([type=submit]):not([type=button])").filter({ visible: true }).first();
+  // Typing into the first text field a person can type into. Read-only and
+  // disabled fields are skipped: on United Planet's Upgrade page the first
+  // field was a read-only share link, where Space is not typed and scrolls the
+  // page instead, so "typing" measured three page scrolls at 160 to 260ms
+  // (2026-12-16; scrollY 829 to 1107 during the run).
+  const field = page.locator("main [contenteditable=true], main textarea:not([readonly]):not([disabled]), main input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=number]):not([type=date]):not([type=submit]):not([type=button]):not([readonly]):not([disabled])").filter({ visible: true }).first();
   row.typing = null;
   if (await field.count()) {
     try {

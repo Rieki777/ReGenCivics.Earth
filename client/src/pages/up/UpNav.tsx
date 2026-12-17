@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { upImg, useUpSignIn } from "./upUi";
@@ -16,6 +16,20 @@ export default function UpNav() {
   const { isAuthenticated } = useAuth();
   const signIn = useUpSignIn();
   const isCurrent = (href: string) => location === href || location.startsWith(href + "/");
+  const toggleRef = useRef<HTMLButtonElement>(null);
+
+  // Escape closes the phone menu and hands focus back to its button. Found in
+  // the live run: the menu stayed open over the page after Escape.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      toggleRef.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
 
   return (
     <header className="up-nav">
@@ -53,6 +67,7 @@ export default function UpNav() {
           )}
         </nav>
         <button
+          ref={toggleRef}
           type="button"
           className="up-nav-toggle"
           aria-expanded={open}

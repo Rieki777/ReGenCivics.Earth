@@ -57,6 +57,8 @@
 }
 
 .up-root {
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -65,11 +67,23 @@
   font-size: 1.0625rem;
   line-height: 1.6;
   background-color: var(--up-ink);
+}
+
+/* The brand's mesh gradients sit on one fixed, screen-sized layer. Drawn as
+   the root's own background they covered the whole page height, so on a 3x
+   phone every newly scrolled strip repainted them: scroll frames of 380 to
+   430ms on the Upgrade page in the live perf run, 0 with this layer. */
+.up-root::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--up-ink);
   background-image:
     radial-gradient(1100px 600px at 8% -8%, rgba(102, 196, 171, 0.22), transparent 60%),
     radial-gradient(900px 520px at 100% 0%, rgba(0, 153, 219, 0.22), transparent 62%),
     radial-gradient(900px 700px at 50% 115%, rgba(120, 0, 160, 0.32), transparent 62%);
-  background-attachment: scroll;
 }
 
 .up-root *,
