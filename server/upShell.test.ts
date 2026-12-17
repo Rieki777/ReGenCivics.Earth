@@ -8,6 +8,7 @@ const SHELL = `<html><head>
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/quicksand-latin.woff2" />
     <meta property="og:image:alt" content="ReGen Civics - A thriving regenerative village community" />
     <meta property="og:site_name" content="ReGen Civics Alliance" />
+    <meta property="og:locale" content="en_US" />
     <meta name="twitter:image:alt" content="ReGen Civics - A thriving regenerative village community" />
   </head><body><div id="root"></div></body></html>`;
 
@@ -28,6 +29,7 @@ describe("applyUpShell (ADR-81)", () => {
     }
     expect(out).not.toContain("quicksand-latin.woff2");
     expect(out).toContain('<meta property="og:site_name" content="United Planet · UP.Game" />');
+    expect(out).toContain('<meta property="og:locale" content="en_GB" />');
     expect(out).not.toContain("ReGen Civics - A thriving");
     expect(out.match(/<\/head>/g)).toHaveLength(1);
   });

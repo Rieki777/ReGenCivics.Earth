@@ -235,7 +235,7 @@ export function QuestRing({ missionCount }: { missionCount: (questSlug: string) 
                 aria-checked={i === sel}
                 tabIndex={i === sel ? 0 : -1}
                 aria-label={`${q.name}, ${getUpLeague(q.league)?.name ?? ""}${q.launches2027 ? ", live in 2027" : ""}`}
-                className="up-ring-pick"
+                className="up-ring-pick no-touch-extend"
                 style={{ left: `${(x / 6).toFixed(3)}%`, top: `${(y / 6).toFixed(3)}%` }}
                 onClick={() => go(i, false)}
               >

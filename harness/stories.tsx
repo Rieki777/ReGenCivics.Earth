@@ -1045,7 +1045,19 @@ export const STORIES: Record<string, Story> = {
           .audit-svg-ring { display: none; }
           .audit-svg-btn:focus-visible { outline: none; box-shadow: none; }
           .audit-svg-btn:focus-visible .audit-svg-ring { display: inline; }
+          .audit-abs-btn { position: absolute; top: 6px; right: 6px; min-height: 44px; padding: 0 14px; border: 2px solid #1a472a; border-radius: 10px; background: #ffffff; color: #1a472a; }
         `}</style>
+        {/* Placement: both buttons are placed by one class. On phones the hub's
+            touch rule makes the bad one position: relative, so it falls into
+            the flow; the good one opts out with .no-touch-extend. */}
+        <div className="flex gap-4">
+          <div style={{ position: "relative", height: 60, width: 220 }} className="rounded border border-[#1a472a]">
+            <button type="button" className="audit-abs-btn">Bad: placed</button>
+          </div>
+          <div style={{ position: "relative", height: 60, width: 220 }} className="rounded border border-[#1a472a]">
+            <button type="button" className="audit-abs-btn no-touch-extend">Good: placed</button>
+          </div>
+        </div>
         {/* SVG buttons: Tab must reach them, and focus must show in what they
             draw, since Safari paints no outline or box-shadow on a shape
             inside an SVG. The second one leaves focus to the site's ring. */}

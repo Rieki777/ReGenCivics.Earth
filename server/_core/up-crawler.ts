@@ -80,5 +80,7 @@ export function applyUpShell(html: string, assetsDir: string): string {
     .replace(/(<meta property="og:site_name" content=")[^"]*(")/, (_m, open: string, close: string) => `${open}${escapeHtml(UP_SITE)}${close}`)
     .replace(/(<meta property="og:image:alt" content=")[^"]*(")/, (_m, open: string, close: string) => `${open}${escapeHtml(UP_OG_ALT)}${close}`)
     .replace(/(<meta name="twitter:image:alt" content=")[^"]*(")/, (_m, open: string, close: string) => `${open}${escapeHtml(UP_OG_ALT)}${close}`)
+    // United Planet writes British English; the hub's shell says en_US.
+    .replace(/(<meta property="og:locale" content=")[^"]*(")/, "$1en_GB$2")
     .replace("</head>", () => `    ${links}\n  </head>`);
 }

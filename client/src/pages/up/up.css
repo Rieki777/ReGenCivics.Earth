@@ -858,6 +858,9 @@
   gap: 14px;
   padding: 26px 22px 22px;
 }
+/* .no-touch-extend on the element: the hub's touch rule (index.css, pointer:
+   coarse) otherwise sets position: relative on every button and dropped this
+   to the dialog's foot on phones (2026-12-17). It is 44px already. */
 .up-dialog-close {
   position: absolute;
   top: 8px;
@@ -1349,6 +1352,9 @@
   inset: 0;
   pointer-events: none;
 }
+/* Each pick carries .no-touch-extend: the hub's touch rule set position:
+   relative on phones and scattered the picks off their segments, so a tap
+   could choose the wrong Quest (2026-12-17). They are 44px already. */
 .up-ring-pick {
   position: absolute;
   display: inline-flex;

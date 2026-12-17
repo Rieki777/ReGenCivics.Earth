@@ -339,7 +339,7 @@ export function UpSignInProvider({ children }: { children: ReactNode }) {
           )}
           <button
             type="button"
-            className="up-dialog-close"
+            className="up-dialog-close no-touch-extend"
             aria-label="Close"
             onClick={() => dialogRef.current?.close()}
           >

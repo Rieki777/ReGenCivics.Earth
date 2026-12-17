@@ -380,10 +380,14 @@ export function QuestGameIntro({ onEnter }: QuestGameIntroProps) {
 
       {/* Skip: bottom left, lifted above the site's bottom nav. Left rather
           than right because the WizardRadialMenu FAB owns the bottom-right
-          corner on phones at z-[60] and would sit on top of it. */}
+          corner on phones at z-[60] and would sit on top of it.
+          .no-touch-extend keeps it absolute on phones: the touch rule in
+          index.css made it position: relative there and dropped it into the
+          overlay's flow (the audit's placement check, 2026-12-17). It then
+          needs its own 44px floor on touch. */}
       <button
         onClick={handleEnter}
-        className="absolute left-4 text-white/70 hover:text-white text-sm transition-colors underline-offset-4 hover:underline z-20"
+        className="no-touch-extend absolute left-4 inline-flex items-center pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-white/70 hover:text-white text-sm transition-colors underline-offset-4 hover:underline z-20"
         style={{ bottom: "calc(var(--rgi-nav-clear) + 0.75rem)" }}
       >
         Skip
