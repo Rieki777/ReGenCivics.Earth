@@ -1054,7 +1054,27 @@ export const STORIES: Record<string, Story> = {
           .audit-svg-btn:focus-visible { outline: none; box-shadow: none; }
           .audit-svg-btn:focus-visible .audit-svg-ring { display: inline; }
           .audit-abs-btn { position: absolute; top: 6px; right: 6px; min-height: 44px; padding: 0 14px; border: 2px solid #1a472a; border-radius: 10px; background: #ffffff; color: #1a472a; }
+          .audit-field { min-height: 44px; width: 260px; padding: 0 12px; border: 2px solid #1a472a; border-radius: 10px; background: #ffffff; color: #1a472a; }
+          .audit-faint-ph::placeholder { color: #c9d6c9; opacity: 1; }
+          .audit-strong-ph::placeholder { color: #4a5d4a; opacity: 1; }
+          .audit-faint-ink { color: #c9d6c9; }
         `}</style>
+        {/* Placeholder and typed text: what a field shows before and after
+            someone types, each against the field's fill. Never had a bad case
+            until 2026-12-17, so neither check had been shown to bite. */}
+        <div className="flex flex-wrap gap-4">
+          <input className="audit-field audit-faint-ph" placeholder="Bad: a faint example" aria-label="Bad placeholder" />
+          <input className="audit-field audit-strong-ph" placeholder="Good: a clear example" aria-label="Good placeholder" />
+          <input className="audit-field audit-faint-ink" defaultValue="Bad: faint typed words" aria-label="Bad typed text" />
+          <input className="audit-field" defaultValue="Good: clear typed words" aria-label="Good typed text" />
+        </div>
+        {/* Sideways scroll: a box wider than the screen moves the whole page
+            sideways (bad); a wide table in its own scrolling box does not
+            (good). */}
+        <div style={{ width: "calc(100vw + 40px)", height: 4, background: "#1a472a" }} aria-hidden="true" />
+        <div style={{ overflowX: "auto" }} className="rounded border border-[#1a472a]">
+          <p style={{ width: "calc(100vw + 200px)", margin: 0, padding: 8 }}>Good: a wide table scrolls inside its own box.</p>
+        </div>
         {/* Placement: both buttons are placed by one class. On phones the hub's
             touch rule makes the bad one position: relative, so it falls into
             the flow; the good one opts out with .no-touch-extend. */}

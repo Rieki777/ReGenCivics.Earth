@@ -20,7 +20,8 @@
  *                 included; links inside a sentence exempt
  *   keyboard      a role=button (link, checkbox...) that Tab can reach
  *                 (WCAG 2.1.1)
- *   overflow      sideways scroll
+ *   overflow      content wider than the screen, measured with the hub's
+ *                 html/body clamp lifted (the clamp hides it, it doesn't fix it)
  *   focus         every control shows a visible change on keyboard focus
  *                 (WCAG 2.4.7), and a ring is not faint (under 3:1); a shape
  *                 inside an SVG shows it in what it draws
@@ -648,9 +649,19 @@ export function installAuditLib() {
       if (!differs) failures.push(`colour only: chosen "${label(on)}" differs from "${label(off)}" by colour alone`);
     }
 
-    // Sideways scroll.
-    const over = document.documentElement.scrollWidth - document.documentElement.clientWidth;
-    if (over > 1) failures.push(`page scrolls sideways by ${over}px`);
+    // Wider than the screen. The hub clamps html and body (index.css:
+    // overflow-x clip, then hidden), so a page can never scroll sideways and
+    // the old scrollWidth test could not fire: content past the right edge
+    // was cut off with no finding. Measure with the clamp lifted for a moment.
+    // Miss that taught this: the self-test's first box 40px wider than the
+    // screen passed, and at 320px United Planet's misplaced ring buttons sat
+    // past the edge while this reported 0px (2026-12-17).
+    const lift = document.createElement("style");
+    lift.textContent = "html, body { overflow-x: visible !important; max-width: none !important; }";
+    document.head.appendChild(lift);
+    const over = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth;
+    lift.remove();
+    if (over > 1) failures.push(`page is ${over}px wider than the screen (it scrolls sideways, or the edge cuts it off)`);
 
     // Words pressed against the inside of their own bordered box: a panel lost
     // its padding. Miss that taught this: Week 4's "Every week's board" card
