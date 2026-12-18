@@ -5,13 +5,18 @@
  * and committing the font files would redistribute them. So the files live in
  * R2 under up/fonts/ (uploaded by scripts/upload-up-assets.mjs) and are served
  * here, same-origin, so the CSP's font-src 'self' covers them and no
- * cross-origin font request is needed. Only the three named files are served.
+ * cross-origin font request is needed. Only the named files are served.
  */
 
 import type { Express, Request, Response } from "express";
 import { storageStream } from "../storage";
+import { UP_FONTS } from "../_core/up-crawler";
 
 export const UP_FONT_FILES: ReadonlySet<string> = new Set([
+  ...UP_FONTS,
+  // The full fonts the site used before the Latin cut (2026-12-17). A page or
+  // stylesheet cached before the switch still asks for them, so they stay
+  // served; nothing current links to them.
   "averta-light.woff2",
   "averta-regular.woff2",
   "averta-bold.woff2",

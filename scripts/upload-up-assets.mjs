@@ -3,15 +3,25 @@
  * upload-up-assets.mjs (ADR-81)
  *
  * Uploads the United Planet app's brand assets to R2:
- *   fonts/averta-{light,regular,bold}.woff2  -> up/fonts/...   (served by /api/up/fonts/:file)
- *   brand/*.png                              -> up/brand/...   (served through /api/img)
+ *   fonts/averta-{light,regular,bold}-latin.woff2  -> up/fonts/...   (served by /api/up/fonts/:file)
+ *   brand/*.png                                    -> up/brand/...   (served through /api/img)
  *
  * The font files are licensed to United Planet for web use and this
  * repository is public, so they are never committed: keep them in a local
  * folder and point --dir at it. Expected layout:
- *   <dir>/fonts/averta-light.woff2, averta-regular.woff2, averta-bold.woff2
+ *   <dir>/fonts/averta-light-latin.woff2, averta-regular-latin.woff2, averta-bold-latin.woff2
  *   <dir>/*.png  (united-planet-logo.png, united-planet-logo-reverse.png,
  *                 up-icon-color.png, up-icon-reverse.png, upgame-wordmark-white.png)
+ * A missing file is skipped, so a folder holding only fonts/ uploads only fonts.
+ *
+ * The fonts are cut to Latin from the .otf files (about 29 KB each, from
+ * 75 KB; the licence allows it, Rye 2026-12-17). The ranges must match the
+ * unicode-range in client/src/pages/up/up.css. With fonttools installed, for
+ * each of light, regular and bold:
+ *   pyftsubset <weight>.otf --flavor=woff2 --layout-features+=tnum,case --name-IDs='*' \
+ *     --output-file=fonts/averta-<weight>-latin.woff2 \
+ *     --unicodes="U+0000-017F,U+0218-021B,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0300-0304,U+0308,U+030A,U+030C,U+0327-0328,U+2000-206F,U+2074,U+20A0-20BF,U+2122,U+2190-2199,U+2212,U+2215,U+2713,U+2715"
+ * A new cut takes a new file name: the files are served immutable for a year.
  *
  * Usage:
  *   node scripts/upload-up-assets.mjs --dir <folder> [--env <path to .env>] [--dry-run]
@@ -55,7 +65,8 @@ function loadEnv(path) {
 }
 loadEnv(ENV_PATH);
 
-const FONTS = ["averta-light.woff2", "averta-regular.woff2", "averta-bold.woff2"];
+// Keep in step with UP_FONTS in server/_core/up-crawler.ts.
+const FONTS = ["averta-light-latin.woff2", "averta-regular-latin.woff2", "averta-bold-latin.woff2"];
 const BRAND = ["united-planet-logo.png", "united-planet-logo-reverse.png", "up-icon-color.png", "up-icon-reverse.png", "upgame-wordmark-white.png", "og-united-planet.png"];
 
 const uploads = [

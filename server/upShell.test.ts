@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { applyUpShell, findUpAssets, getUpPageContent, UP_OG_IMAGE } from "./_core/up-crawler";
+import { applyUpShell, findUpAssets, getUpPageContent, UP_FONTS, UP_OG_IMAGE } from "./_core/up-crawler";
+import { UP_FONT_FILES } from "./routes/upFonts";
 
 const SHELL = `<html><head>
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/quicksand-latin.woff2" />
@@ -35,7 +36,7 @@ describe("applyUpShell (ADR-81)", () => {
     // The hub's green placeholder gives way to United Planet's night.
     expect(out).not.toContain("loading-placeholder");
     expect(out).toContain('<div id="root"><div style="min-height:100vh;background:#0b0420" aria-hidden="true"></div></div>');
-    for (const f of ["averta-light", "averta-regular", "averta-bold"]) {
+    for (const f of ["averta-light-latin", "averta-regular-latin", "averta-bold-latin"]) {
       expect(out).toContain(`href="/api/up/fonts/${f}.woff2"`);
     }
     expect(out).not.toContain("quicksand-latin.woff2");
@@ -48,7 +49,15 @@ describe("applyUpShell (ADR-81)", () => {
   it("preloads only the fonts when there is no build", () => {
     const out = applyUpShell(SHELL, path.join(os.tmpdir(), "no-such-dir-up"));
     expect(out).not.toContain("modulepreload");
-    expect(out).toContain("averta-bold.woff2");
+    expect(out).toContain("averta-bold-latin.woff2");
+  });
+
+  it("preloads exactly the font files up.css asks for, and serves each", () => {
+    // A preload the stylesheet never uses is a second download of a font.
+    const css = fs.readFileSync(path.join(__dirname, "../client/src/pages/up/up.css"), "utf8");
+    const asked = [...css.matchAll(/url\("\/api\/up\/fonts\/([^"]+)"\)/g)].map((m) => m[1]);
+    expect([...asked].sort()).toEqual([...UP_FONTS].sort());
+    for (const f of UP_FONTS) expect(UP_FONT_FILES.has(f)).toBe(true);
   });
 
   it("finds the chunk once per folder", () => {

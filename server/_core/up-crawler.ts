@@ -38,7 +38,14 @@ export function getUpPageContent(appPath: string): UpPageContent {
 export const UP_OG_IMAGE = "https://assets.regencivics.earth/up/brand/og-united-planet.png";
 const UP_OG_ALT = "United Planet: We don't predict the future. We remember it.";
 const UP_SITE = "United Planet · UP.Game";
-const UP_FONTS = ["averta-light.woff2", "averta-regular.woff2", "averta-bold.woff2"];
+/**
+ * The Averta files up.css asks for, preloaded on every UP page. They are cut
+ * to Latin (about 29 KB each, from 75 KB; Rye, 2026-12-17: the licence allows
+ * it), and the cut is in scripts/upload-up-assets.mjs. A preload that names a
+ * file the CSS doesn't is downloaded twice, so server/upShell.test.ts checks
+ * this list against up.css.
+ */
+export const UP_FONTS = ["averta-light-latin.woff2", "averta-regular-latin.woff2", "averta-bold-latin.woff2"];
 /** United Planet's night sky, --up-ink in up.css. */
 export const UP_NIGHT = "#0b0420";
 
