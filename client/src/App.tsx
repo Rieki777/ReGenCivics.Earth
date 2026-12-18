@@ -716,8 +716,24 @@ function CoreShell() {
   );
 }
 
+/**
+ * The server sends the hub's stylesheet to United Planet pages as a print
+ * stylesheet, so it never holds UP's first paint (ADR-84). Switch it on once
+ * the shell has rendered: the error screen below, the update notice and the
+ * translate widget use it, and up.css carries every hub rule that reaches UP,
+ * so nothing on the page moves when it applies.
+ */
+function useUpHubStylesheet() {
+  useEffect(() => {
+    document.querySelectorAll<HTMLLinkElement>("link[data-up-hub-css]").forEach((link) => {
+      link.media = "all";
+    });
+  }, []);
+}
+
 /** United Planet's app, with the same outer shell CORE has. */
 function UpShell({ base }: { base: string }) {
+  useUpHubStylesheet();
   return (
     <ErrorBoundary fallback={<TaoErrorState />}>
       <TooltipProvider>

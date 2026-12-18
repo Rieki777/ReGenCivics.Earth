@@ -33,6 +33,7 @@
     "ui:shots": "node harness/shoot.mjs",
     "ui:audit": "node harness/audit.mjs",
     "ui:audit:live": "node harness/audit-live.mjs",
+    "ui:audit:up-hub-css": "node harness/up-hub-css.mjs",
     "perf:typing": "node harness/typing-bench.mjs",
     "perf:live": "node harness/perf-live.mjs",
     "perf:renders": "node harness/perf-renders.mjs",

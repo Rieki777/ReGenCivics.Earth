@@ -9,6 +9,7 @@
  */
 
 import fs from "fs";
+import path from "path";
 import { UP_LEAGUES, upQuestsInLeague } from "@shared/upGame";
 import { upPageMeta } from "@shared/upMeta";
 import { escapeHtml } from "./crawler-content";
@@ -68,31 +69,68 @@ export function findUpAssets(assetsDir: string): { js: string | null; css: strin
   return upAssetsCache;
 }
 
+let upCssTextCache: { path: string; text: string | null } | null = null;
+
+/**
+ * The UP stylesheet's text, for inlining into the home page (ADR-84), read
+ * once. Null when it can't be inlined safely: missing, or holding a
+ * "</style" that would end the element early.
+ */
+export function readUpCssText(assetsDir: string, css: string): string | null {
+  const file = path.join(assetsDir, css);
+  if (upCssTextCache && upCssTextCache.path === file) return upCssTextCache.text;
+  let text: string | null = null;
+  try {
+    text = fs.readFileSync(file, "utf8");
+    if (/<\/style/i.test(text)) text = null;
+  } catch {
+    text = null;
+  }
+  upCssTextCache = { path: file, text };
+  return text;
+}
+
+/** The hub's own stylesheet in the built shell: index-<hash>.css. */
+const HUB_CSS_LINK = /<link\b(?=[^>]*\brel="stylesheet")(?=[^>]*\bhref="\/assets\/index-[\w-]+\.css")[^>]*?\s*\/?>/;
+
 /**
  * Shape the served shell for a United Planet page (ADR-81):
  * - link the UP stylesheet and preload the UP chunk and Averta, so they
  *   download beside the hub bundle instead of after it (the live Lighthouse
  *   run put the mobile LCP at 6 to 7 seconds behind that chain);
+ * - send the hub's stylesheet as a print stylesheet, so it downloads without
+ *   holding the first paint; UpShell (App.tsx) switches it on once it renders
+ *   (ADR-84). UP needs none of it to look right: up.css carries the hub rules
+ *   that reach UP's elements. On the phone Lighthouse run, the 64 KB file
+ *   held the server-drawn hero until about 0.9 s and every script before it
+ *   was counted against the paint;
  * - paint the page United Planet's night colour from the first byte, where the
  *   hub's green loading placeholder and theme colour showed before;
  * - with `firstPaint` (the home page, signed out), draw the nav and hero as
- *   plain HTML before #root (server/_core/up-first-paint.ts). Only with a
- *   built stylesheet: unstyled, it would be worse than the placeholder;
+ *   plain HTML before #root (server/_core/up-first-paint.ts), with the UP
+ *   stylesheet inline so the hero paints from this one response. A print
+ *   link to the same file stays, because Vite's chunk loader skips a
+ *   stylesheet already linked and would otherwise fetch it before the app
+ *   mounts. Only with a built stylesheet: unstyled, the hero would be worse
+ *   than the placeholder;
  * - drop the hub's Quicksand preload, which the UP app never uses;
  * - name United Planet in the share card's site name and image alt text.
  * Function replacements throughout, as in injectMetaTags.
  */
 export function applyUpShell(html: string, assetsDir: string, opts: { firstPaint?: string } = {}): string {
   const { js, css } = findUpAssets(assetsDir);
+  const firstPaint = css && opts.firstPaint ? opts.firstPaint : "";
+  const inlineCss = firstPaint && css ? readUpCssText(assetsDir, css) : null;
   const links = [
     `<style>html,body{background-color:${UP_NIGHT}}</style>`,
-    css ? `<link rel="stylesheet" href="/assets/${css}" />` : "",
+    css && inlineCss ? `<style data-up-css>${inlineCss}</style>` : "",
+    css ? `<link rel="stylesheet" href="/assets/${css}"${inlineCss ? ' media="print"' : ""} />` : "",
     js ? `<link rel="modulepreload" crossorigin href="/assets/${js}" />` : "",
     ...UP_FONTS.map((f) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/api/up/fonts/${f}" />`),
   ].filter(Boolean).join("\n    ");
-  const firstPaint = css && opts.firstPaint ? opts.firstPaint : "";
   const placeholder = firstPaint ? "" : `<div style="min-height:100vh;background:${UP_NIGHT}" aria-hidden="true"></div>`;
   return html
+    .replace(HUB_CSS_LINK, (link) => (css ? link.replace(/\s*\/?>$/, ` media="print" data-up-hub-css>`) : link))
     .replace(/\s*<link rel="preload" as="font" type="font\/woff2" crossorigin href="\/fonts\/quicksand-latin\.woff2" \/>/, () => "")
     .replace(/(<meta name="theme-color" content=")[^"]*(")/, `$1${UP_NIGHT}$2`)
     .replace(/(<meta property="og:site_name" content=")[^"]*(")/, (_m, open: string, close: string) => `${open}${escapeHtml(UP_SITE)}${close}`)

@@ -5,7 +5,9 @@ import path from "path";
 import { applyUpShell, findUpAssets, getUpPageContent, UP_FONTS, UP_OG_IMAGE } from "./_core/up-crawler";
 import { UP_FONT_FILES } from "./routes/upFonts";
 
+const HUB_CSS = '<link rel="stylesheet" crossorigin href="/assets/index-BX27tYoJ.css">';
 const SHELL = `<html><head>
+    ${HUB_CSS}
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/quicksand-latin.woff2" />
     <meta property="og:image:alt" content="ReGen Civics - A thriving regenerative village community" />
     <meta property="og:site_name" content="ReGen Civics Alliance" />
@@ -19,9 +21,9 @@ const SHELL = `<html><head>
     </div>
   </body></html>`;
 
-function assetsDir(files: string[]): string {
+function assetsDir(files: string[], contents: Record<string, string> = {}): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "up-assets-"));
-  for (const f of files) fs.writeFileSync(path.join(dir, f), "");
+  for (const f of files) fs.writeFileSync(path.join(dir, f), contents[f] ?? "");
   return dir;
 }
 
@@ -31,6 +33,9 @@ describe("applyUpShell (ADR-81)", () => {
     const out = applyUpShell(SHELL, dir);
     expect(out).toContain('<link rel="modulepreload" crossorigin href="/assets/UpApp-X1y2.js" />');
     expect(out).toContain('<link rel="stylesheet" href="/assets/UpApp-Z9.css" />');
+    // The hub's stylesheet downloads without holding the paint (ADR-84).
+    expect(out).toContain('<link rel="stylesheet" crossorigin href="/assets/index-BX27tYoJ.css" media="print" data-up-hub-css>');
+    expect(out).not.toContain("data-up-css");
     expect(out).toContain("<style>html,body{background-color:#0b0420}</style>");
     expect(out).toContain('<meta name="theme-color" content="#0b0420" />');
     // The hub's green placeholder gives way to United Planet's night.
@@ -50,6 +55,28 @@ describe("applyUpShell (ADR-81)", () => {
     const out = applyUpShell(SHELL, path.join(os.tmpdir(), "no-such-dir-up"));
     expect(out).not.toContain("modulepreload");
     expect(out).toContain("averta-bold-latin.woff2");
+    // Without UP's stylesheet the hub's stays in charge of the page.
+    expect(out).toContain(HUB_CSS);
+  });
+
+  it("inlines the UP stylesheet with the first paint, after the hub's, and keeps a print link", () => {
+    const css = ".up-root{color:#fff}";
+    const dir = assetsDir(["UpApp-A1.js", "UpApp-C3.css"], { "UpApp-C3.css": css });
+    const out = applyUpShell(SHELL, dir, { firstPaint: '<div id="up-first-paint" class="up-root"></div>' });
+    expect(out).toContain(`<style data-up-css>${css}</style>`);
+    // Vite's chunk loader skips a stylesheet already linked, so the app mounts
+    // without fetching it again; print keeps the link from holding the paint.
+    expect(out).toContain('<link rel="stylesheet" href="/assets/UpApp-C3.css" media="print" />');
+    expect(out).not.toContain('<link rel="stylesheet" href="/assets/UpApp-C3.css" />');
+    // UP's rules come after the hub's in the cascade, as they did as links.
+    expect(out.indexOf("data-up-hub-css")).toBeLessThan(out.indexOf("data-up-css"));
+  });
+
+  it("links the stylesheet instead when its text could end the style element", () => {
+    const dir = assetsDir(["UpApp-D4.css"], { "UpApp-D4.css": ".a{content:'</style>'}" });
+    const out = applyUpShell(SHELL, dir, { firstPaint: '<div id="up-first-paint" class="up-root"></div>' });
+    expect(out).not.toContain("data-up-css");
+    expect(out).toContain('<link rel="stylesheet" href="/assets/UpApp-D4.css" />');
   });
 
   it("preloads exactly the font files up.css asks for, and serves each", () => {
