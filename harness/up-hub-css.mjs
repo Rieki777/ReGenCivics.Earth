@@ -220,7 +220,11 @@ for (const c of cases) {
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
     const x = a[k];
     const y = b[k];
-    const props = !x || !y ? ["(element)"] : Object.keys(x).filter((p) => x[p] !== y[p]);
+    // A margin shows only through where boxes land, and every box is compared.
+    // Chromium sometimes resolves an auto margin as 0px off-screen while the
+    // box stays put (seen on the live home page, 2026-12-17), so a margin
+    // counts only when its element's box moved too.
+    const props = !x || !y ? ["(element)"] : Object.keys(x).filter((p) => x[p] !== y[p] && !(p.startsWith("margin-") && x.box === y.box));
     const counted = inUp(k) ? props : isFrame(k) ? props.filter((p) => FRAME_PROPS.has(p)) : [];
     outside += props.length - counted.length;
     up += counted.length;
