@@ -72,13 +72,29 @@
         } else if (p === '/bionomics' || p === '/economy' || p === '/local-food-economy') {
           href = '/blog-hero-bridging-worlds.webp';
         }
-        if (href) {
+        function preloadImage(url) {
           var l = document.createElement('link');
           l.rel = 'preload';
           l.as = 'image';
-          l.href = href;
+          l.href = url;
           l.setAttribute('fetchpriority', 'high');
           document.head.appendChild(l);
+        }
+        if (href) preloadImage(href);
+        // A first visit opens on the welcome dialog (RegenIntroGate), whose
+        // photo is the largest thing on screen. Start it beside the scripts
+        // instead of after them. Same conditions as App.tsx: not on the bare
+        // admin and session-board routes, not where skipsIntroGate() says so,
+        // and not on United Planet's /up.
+        var seen = false;
+        try { seen = !!localStorage.getItem('regen-intro-seen'); } catch (e) { seen = false; }
+        var bare = p === '/admin' || p.indexOf('/admin/') === 0 || p === '/admin-create' || p.indexOf('/season2/week/') === 0;
+        var skips = p === '/offer' || p === '/apply' || p.indexOf('/apply/') === 0 || p === '/tools/submit';
+        var up = p === '/up' || p.indexOf('/up/') === 0;
+        if (!seen && !bare && !skips && !up) {
+          preloadImage(window.matchMedia('(max-width: 640px)').matches
+            ? '/images/backgrounds/community-hero-mobile.webp'
+            : '/images/backgrounds/community-hero.webp');
         }
       })();
     </script>

@@ -28,8 +28,10 @@ import { trpc } from "@/lib/trpc";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { HarvestNoteComposer } from "@/components/HarvestNoteComposer";
 
+import { HARVEST_CAPTURE_EVENT } from "@/components/harvestCaptureEvent";
+
 /** The window event the radial menu (and anything else) dispatches to open capture. */
-export const HARVEST_CAPTURE_EVENT = "open-harvest-capture";
+export { HARVEST_CAPTURE_EVENT };
 
 export function HarvestCaptureModal() {
   const { user } = useAuth();

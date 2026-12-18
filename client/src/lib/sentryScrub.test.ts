@@ -51,14 +51,19 @@ describe("the scrub", () => {
   });
 });
 
-describe("the options main.tsx gives Sentry.init", () => {
+describe("the options the app gives Sentry.init", () => {
   afterEach(async () => {
     await Sentry.getClient()?.close();
   });
 
-  it("main.tsx spreads them into Sentry.init", () => {
+  // main.tsx loads sentryInit.ts after the page is up (ADR-83); that module
+  // makes the one init call, and main.tsx makes none of its own.
+  it("sentryInit.ts spreads them into init, and main.tsx goes through it", () => {
+    const setup = readFileSync(resolve(__dirname, "./sentryInit.ts"), "utf8");
+    expect(setup).toMatch(/\binit\(\{[\s\S]*\.\.\.sentryPrivacyOptions\(\)[\s\S]*\}\)/);
     const main = readFileSync(resolve(__dirname, "../main.tsx"), "utf8");
-    expect(main).toMatch(/Sentry\.init\(\{[\s\S]*\.\.\.scrub\.sentryPrivacyOptions\(\)[\s\S]*\}\)/);
+    expect(main).toMatch(/import\("@\/lib\/sentryInit"\)/);
+    expect(main).not.toMatch(/Sentry\.init\(/);
   });
 
   it("a captured error after a same-tab /offer navigation carries no token", async () => {

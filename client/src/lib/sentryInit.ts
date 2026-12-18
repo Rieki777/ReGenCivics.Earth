@@ -1,0 +1,23 @@
+/**
+ * Sentry, set up once the page is up (main.tsx loads this module lazily).
+ *
+ * Named imports, not `import("@sentry/react")` used as a whole: Rollup can
+ * only drop the parts of a package nobody names, and the namespace form kept
+ * Session Replay, Feedback and the rest of the SDK in the chunk, about 157 KB
+ * compressed for the two functions used here (2026-12-17, ADR-83).
+ */
+import { browserTracingIntegration, init } from "@sentry/react";
+import { sentryPrivacyOptions } from "@/lib/sentryScrub";
+
+export function startSentry(dsn: string, environment: string): void {
+  init({
+    dsn,
+    sampleRate: 1.0,
+    tracesSampleRate: 0.1,
+    environment,
+    integrations: [browserTracingIntegration()],
+    // No URL fragment ever reaches Sentry: the offer status link keeps a
+    // private token there (client/src/lib/sentryScrub.ts).
+    ...sentryPrivacyOptions(),
+  });
+}

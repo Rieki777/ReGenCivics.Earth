@@ -747,7 +747,11 @@ export default function PageBackground({
   const [blurLoaded, setBlurLoaded] = useState(false);
   const [bgFailed, setBgFailed] = useState(false);
   const [mobileBgFailed, setMobileBgFailed] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
+  // Read on the first render (not only in an effect), so the image effects
+  // below already know which picture this screen shows.
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== "undefined" && window.innerWidth < 768,
+  );
 
   const effectiveBlendColor = blendColor || overlayColor;
 
@@ -769,23 +773,26 @@ export default function PageBackground({
     }
   }, [blurPlaceholder, mobileBlurPlaceholder, isMobile]);
 
-  // Preload desktop background image
+  // Load only the picture this screen shows. Both always loaded before, so a
+  // phone on the home page fetched the 1.7 MB desktop painting beside its own
+  // 0.7 MB one (Lighthouse, 2026-12-17). Turning a phone to a wide screen
+  // loads the other one then.
+  const wantsMobileImage = isMobile && !!mobileBackgroundImage;
   useEffect(() => {
+    if (wantsMobileImage) return;
     const img = new window.Image();
     img.onload = () => setBgLoaded(true);
     img.onerror = () => setBgFailed(true);
     img.src = backgroundImage;
-  }, [backgroundImage]);
+  }, [backgroundImage, wantsMobileImage]);
 
-  // Preload mobile background image
   useEffect(() => {
-    if (mobileBackgroundImage) {
-      const img = new window.Image();
-      img.onload = () => setMobileBgLoaded(true);
-      img.onerror = () => setMobileBgFailed(true);
-      img.src = mobileBackgroundImage;
-    }
-  }, [mobileBackgroundImage]);
+    if (!wantsMobileImage || !mobileBackgroundImage) return;
+    const img = new window.Image();
+    img.onload = () => setMobileBgLoaded(true);
+    img.onerror = () => setMobileBgFailed(true);
+    img.src = mobileBackgroundImage;
+  }, [mobileBackgroundImage, wantsMobileImage]);
 
   // JS parallax, translates background at parallaxSpeed so it moves slower than content.
   // Only runs on desktop when parallax=true and scrollWithPage=false.

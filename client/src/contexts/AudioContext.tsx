@@ -148,7 +148,11 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     const audio = new Audio()
     audio.volume = persisted?.volume ?? 0.7
     audio.muted = persisted?.muted ?? false
-    audio.preload = 'metadata'
+    // 'none': this provider wraps every hub page, and Chrome answered
+    // 'metadata' by downloading the whole first track (1.4 MB) during page
+    // load, before anyone pressed play. play() fetches it; the saved
+    // position is restored on 'loadedmetadata' below (2026-12-17).
+    audio.preload = 'none'
     audioRef.current = audio
 
     audio.addEventListener('ended', () => {

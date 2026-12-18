@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { mockData } from "./trpc-stub";
 import { PublicationReview, ComposeBox } from "@/components/HarvestCompose";
 import { QuestGameIntro } from "@/components/QuestGameIntro";
+import { RegenIntroGate } from "@/components/RegenIntroGate";
 import { AdminAllianceTab } from "@/components/admin/AdminAllianceTab";
 import { InquirySection } from "@/components/admin/AdminInquirySection";
 import { AdminEventAnalytics } from "@/components/AdminEventAnalytics";
@@ -1505,6 +1506,18 @@ export const STORIES: Record<string, Story> = {
         <BottomNavStandIn />
       </>
     ),
+  },
+
+  /**
+   * The first-visit welcome (RegenIntroGate). Since 2026-12-17 it renders with
+   * the app's first paint (it was a lazy chunk) and shows a 288px emblem.
+   */
+  "welcome-gate": {
+    title: "First-visit welcome dialog over the page",
+    setup: () => {
+      localStorage.removeItem("regen-intro-seen");
+    },
+    render: () => <RegenIntroGate />,
   },
 
   "alliance-inquiry-list": {

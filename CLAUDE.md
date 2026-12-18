@@ -25,6 +25,7 @@ Personal working preferences live in `~/.claude/CLAUDE.md` (global) and the `cus
 | Find a spec, planning doc, audit, or season record | `.ai/docs/PROJECT-INDEX.md` | Annotated map of `docs/planning/`, `docs/` and the root canon. |
 | Deploy, or check a deploy | `docs/DEPLOYMENT.md` | Railway services, CLI scripts, and why every call pins `-s`. |
 | Build or change a screen people see | `harness/stories.tsx` + this file's "UI readability gate" section | Add a story, pass `pnpm ui:audit`. Anything the audit missed goes back into the audit. |
+| Add something every page mounts (`App.tsx`, `Navigation`, the bottom bars) or touch `manualChunks` | `.ai/docs/STEERING.md` section 14 | Lazy and mounted on open or through `AfterPageIdle`; `node scripts/check-first-load-js.mjs` after `pnpm build` stays under budget. |
 | Touch auth, OAuth, the cookie module, or JWT verification | `.ai/docs/security/OWASP-TOP10.md` (A01, A07) + `OPS-PLAYBOOK.md` Procedure 10 | Confirm the posture. Verify the flow in production. |
 | Add a tRPC procedure, webhook, env var, cookie, or LLM feature | `.ai/docs/security/BUILD-PLAYBOOK.md` | Run the matching checklist section before merging. |
 | Send user content to an LLM (chat, forum, video summary, glossary) | `.ai/docs/security/AI-AUTOMATION-RISKS.md` | Read it end to end. Treat user text as untrusted instruction. |

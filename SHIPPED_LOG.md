@@ -13,6 +13,16 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-17 (site-wide): every page paints sooner on phones; first-load JavaScript from 1.7 MB to 0.76 MB
+
+- **Why**: every regencivics.earth page (hub, CORE, United Planet) loaded 1,738 KB of JavaScript (544 KB gzip) before it could paint. Lighthouse on production's phone preset: first paint about 6 seconds, largest paint 14 to 30 seconds on hub pages (ADR-83).
+- **The chunk rule** (`scripts/vendorChunks.ts`, unit-tested): `react-vendor` matched `'/react/'` as a substring, so `@sentry/react`, `@tiptap/react` and `@floating-ui/react-dom` and everything they import joined it: 1,037 KB where React is 217 KB. Plain local builds hid half of it, because Sentry is only bundled when `VITE_SENTRY_DSN` is set, as on Railway. Sentry now loads by named imports (`client/src/lib/sentryInit.ts`), which also drops Session Replay from its chunk.
+- **Chrome that waits**: the phone drawer (`NavDrawer.tsx`), sign-in dialog, notification bell, command panel and customise sheet load on first open; the footer, More menu, radial menu, harvest capture, palette, guide, exit intent and ambient layers mount through `AfterPageIdle`, which replays a tap that comes before they are listening and hides a piece whose chunk fails. The welcome dialog, the LCP element for first visits, now paints with the page, with its photo preloaded and a 63 KB emblem (was 351 KB).
+- **Downloads nobody asked for**: the hymn player fetched its first song (1.4 MB) on every hub page; phones on the home page fetched the 1.7 MB desktop painting beside their own; the service worker started its 754-file precache during the first load. The song waits for play, `PageBackground` loads only the picture the screen shows, and the worker registers after the page is idle.
+- **Measured** with the repo's Lighthouse 13, production build on the scratch database, old and new builds interleaved, two runs each (median). Phone: `/` score 36 to 55, first paint 5.6 to 3.7 s, largest paint 22.3 to 12.7 s; `/tools` 44 to 67, 5.4 to 3.3 s, 7.5 to 5.7 s; `/seasons` 42 to 56, 5.7 to 3.8 s, 9.7 to 6.2 s; `/up` 69 to 81, 4.5 to 3.0 s, 5.3 to 4.2 s; blocking time on hub pages down by more than half. Desktop: `/` 74 to 80, `/tools` 92 to 96, `/seasons` 85 to 94, `/up` 97 to 98, first paint 1.05 to 0.72 s. A production run of the hub (drawer, More menu, sign-in, panel, palette, footer), `/up` and CORE showed no runtime errors, and the chunk graph has no cycles.
+- **Kept**: CI fails if the first load passes 255 KB gzip (`scripts/check-first-load-js.mjs`, now 236 KB). STEERING section 14 holds the rules.
+- Open: the service worker still precaches about 102 MB (ship and role photos, map art, the voice model) on every first visit, a separate change; `home-mobile.webp` (732 KB) is the home page's largest paint on phones.
+
 ## 2026-12-17 (hub): `pnpm ui:audit` clean again, the 302 older findings cleared
 
 - **Why**: each change only audits the stories it touches, so 302 findings had built up in 28 hub stories. A full run on every story now reports none (108 stories, desktop and phone), and `audit-selftest` still fails on every bad case and no good one.

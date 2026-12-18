@@ -95,6 +95,11 @@ jobs:
           DATABASE_URL: mysql://test:test@localhost:3306/test
           VITE_APP_ID: ci-build
 
+      # The JavaScript every page loads before it can paint stays under a
+      # budget (ADR-83): it was 1.7 MB until 2026-12-17 and nothing noticed.
+      - name: First-load JavaScript budget
+        run: node scripts/check-first-load-js.mjs
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
         with:

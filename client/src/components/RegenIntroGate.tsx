@@ -50,7 +50,10 @@ export function RegenIntroGate() {
         <button
           onClick={dismiss}
           aria-label="Close intro"
-          className="absolute top-3 left-3 z-10 w-9 h-9 rounded-full bg-white/10 border border-white/15 text-white/80 hover:text-white hover:bg-white/20 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7dd87d]"
+          // no-touch-extend: the hub's touch rule makes buttons position:
+          // relative on phones, which dropped this one into the flow above
+          // the photo (welcome-gate story, 2026-12-17).
+          className="no-touch-extend absolute top-3 left-3 z-10 w-9 h-9 rounded-full bg-white/10 border border-white/15 text-white/80 hover:text-white hover:bg-white/20 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7dd87d]"
         >
           <X className="w-[18px] h-[18px]" />
         </button>
@@ -85,10 +88,13 @@ export function RegenIntroGate() {
                   media="(max-width: 640px)"
                   srcSet="/images/backgrounds/community-hero-mobile.webp"
                 />
+                {/* The largest thing on a first visit's first screen (Lighthouse's
+                    LCP on most hub pages). index.html preloads it too. */}
                 <img
                   src="/images/backgrounds/community-hero.webp"
                   alt="A sunlit path opening into a living, tree-grown gathering circle"
                   className="absolute inset-0 w-full h-full object-cover"
+                  fetchPriority="high"
                 />
               </picture>
               {/* top scrim so the close button stays legible over bright sky */}
@@ -100,8 +106,11 @@ export function RegenIntroGate() {
             <div className="relative -mt-12 sm:-mt-14 flex justify-center">
               <div className="relative w-24 h-24 sm:w-28 sm:h-28">
                 <div className="absolute inset-0 rounded-full bg-[#1a472a] blur-md opacity-90" />
+                {/* 288px covers the 112px circle on 2.5x screens; the 512px original is 351 KB. */}
                 <img
-                  src="/images/logos/regen-civics-emblem.webp"
+                  src="/images/logos/regen-civics-emblem-288.webp"
+                  width={288}
+                  height={288}
                   alt="ReGen Civics"
                   className="relative w-full h-full object-contain drop-shadow-xl"
                 />
