@@ -48,6 +48,7 @@ Add new entries to the top. Format per entry:
 - **Smaller requests**: avatars asked for the whole original and now ask for 64 to 240 wide. The path cards' second try, the original after an error, works again: the site's broken-image guard had been emptying the picture first.
 - **Found on the way**: every quest card first asked for a picture that never existed, and the "continue your journey" cards showed no picture at all. Both use the art that ships with the site. Photos taken sideways on a phone now show upright.
 - **Checks**: `server/pictures.test.ts` runs both addresses on a real Express server; ten of its tests fail on the old route.
+- Open: when a picture can't be made, the service worker still stores the untouched file for a visit. Its picture rule in `vite.config.ts` has to store only 200 answers; another pull request has that file.
 
 ---
 
