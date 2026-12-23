@@ -506,7 +506,7 @@ export function InteropSheets({ voterKey }: { voterKey: string }) {
             </ul>
           </div>
         ) : (
-          <p className="text-white/50 text-sm mb-6">
+          <p className="text-white/70 text-sm mb-6">
             Nothing yet. Common ground appears once two projects name the same thing.
           </p>
         )}

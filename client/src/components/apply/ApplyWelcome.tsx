@@ -47,7 +47,7 @@ export function ApplyWelcome({
           height={764}
           className="h-full w-full object-cover object-[50%_30%]"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#0d2818]/45 via-[#0d2818]/70 to-[#0d2818]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0d2818]/55 via-[#0d2818]/70 to-[#0d2818]" />
       </div>
 
       <div className="relative mx-auto grid max-w-6xl gap-10 px-5 pb-16 pt-8 md:px-8 md:pt-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-14 lg:pt-20">
@@ -56,9 +56,9 @@ export function ApplyWelcome({
           <h1 className="mt-4 text-3xl font-bold leading-[1.15] text-white sm:text-4xl lg:text-5xl" style={display}>
             {title}
           </h1>
-          <p className="mt-3 max-w-xl text-base leading-relaxed text-white/90 md:mt-5 md:text-lg">{lead}</p>
+          <p className="mt-3 max-w-xl text-base leading-relaxed text-white md:mt-5 md:text-lg">{lead}</p>
           <div className="mt-5 md:mt-8">{action}</div>
-          <div className="mt-3 max-w-xl text-sm leading-relaxed text-white/85">{note}</div>
+          <div className="mt-3 max-w-xl text-sm leading-relaxed text-white/90">{note}</div>
         </header>
 
         <div className="min-w-0">

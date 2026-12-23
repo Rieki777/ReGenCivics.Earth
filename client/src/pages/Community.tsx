@@ -1336,7 +1336,7 @@ export default function Community() {
         {/* Infinite scroll sentinel */}
         <div ref={loadMoreRef} className="mt-4" aria-hidden="true" />
         {isFetchingNextPage && (
-          <div className="flex items-center justify-center py-4 gap-2 text-sm text-[#4a7c59]">
+          <div className="flex items-center justify-center py-4 gap-2 text-sm text-white/80">
             <span className="w-4 h-4 rounded-full border-2 border-[#7dd87d] border-t-transparent animate-spin" />
             Loading more posts...
           </div>

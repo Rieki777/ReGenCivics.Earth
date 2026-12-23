@@ -540,7 +540,8 @@ const JoinPaused = memo(function JoinPaused() {
         <p className="text-[#e3ac4f] text-xs font-semibold tracking-[0.2em] uppercase">On a break</p>
       </div>
       <h2 className="text-2xl md:text-3xl font-bold text-white mb-3">When the Circle comes back</h2>
-      <p className="text-white/80 mb-4">{INTEROP_PAUSED_NOTICE}</p>
+      {/* The notice at the top of the page has the rest. */}
+      <p className="text-white/80 mb-4">Everyone signed up will hear from us first.</p>
     </>
   );
 });
@@ -668,7 +669,7 @@ const ClosingSections = memo(function ClosingSections({
           {seasonTwoPaused ? (
             <Link
               href={LIVE_PAUSE_NOTICE.recordingsHref}
-              className="inline-flex items-center gap-2 text-white/70 hover:text-white text-sm underline underline-offset-4"
+              className="inline-flex min-h-11 items-center gap-2 text-white/70 hover:text-white text-sm underline underline-offset-4"
             >
               <Video className="w-4 h-4" aria-hidden="true" />
               {LIVE_PAUSE_NOTICE.recordingsLabel}
@@ -888,7 +889,7 @@ function InteropSessionsBody() {
                 maxLength={80}
                 onChange={(e) => { setName(e.target.value); writeStored(NAME_STORAGE, e.target.value); }}
                 placeholder="Name or project"
-                className="w-full sm:max-w-sm bg-white/10 border border-white/45 rounded-xl px-4 py-2 text-white placeholder-white/70 focus:outline-none focus:border-[#e3ac4f]"
+                className="min-h-11 w-full sm:max-w-sm bg-white/10 border border-white/45 rounded-xl px-4 py-2 text-white placeholder-white/70 focus:outline-none focus:border-[#e3ac4f]"
               />
             </label>
 

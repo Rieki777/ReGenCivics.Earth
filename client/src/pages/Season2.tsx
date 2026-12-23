@@ -1153,7 +1153,7 @@ export default function Season2() {
 
           <div className="grid md:grid-cols-2 gap-6">
             <div>
-              <div className="mb-3 flex items-center gap-1.5 px-3 py-1.5 bg-[#7dd87d]/20 text-[#7dd87d] rounded-full text-xs font-bold w-fit">
+              <div className="mb-3 flex items-center gap-1.5 px-3 py-1.5 bg-[#7dd87d]/20 text-[#a8e6a8] rounded-full text-xs font-bold w-fit">
                 <Sparkles className="w-3 h-3" />
                 Heal the Watershed
               </div>
@@ -1167,7 +1167,7 @@ export default function Season2() {
             </div>
 
             <div>
-              <div className="mb-3 flex items-center gap-1.5 px-3 py-1.5 bg-[#d4a574]/20 text-[#d4a574] rounded-full text-xs font-bold w-fit">
+              <div className="mb-3 flex items-center gap-1.5 px-3 py-1.5 bg-[#d4a574]/20 text-[#f0d0a8] rounded-full text-xs font-bold w-fit">
                 <Sparkles className="w-3 h-3" />
                 Epic Quest: Cornfield to Hemp to Ecovillage
               </div>
@@ -1659,7 +1659,7 @@ export default function Season2() {
                 className="flex gap-5 items-start py-6 border-b border-[#7dd87d]/12 last:border-b-0"
               >
                 <span
-                  className="text-4xl font-bold text-[#7dd87d]/25 leading-none w-10 text-right shrink-0"
+                  className="text-4xl font-bold text-[#7dd87d]/65 leading-none w-10 text-right shrink-0"
                   style={display}
                 >
                   {i + 1}
