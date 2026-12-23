@@ -42,12 +42,9 @@ export function TokenBox({ tokenKey, label, publicBalance, privateBalance }: Tok
         className="group relative bg-[#f0ebe3] rounded-lg p-4 text-center w-full text-left hover:bg-[#ebe3d7] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7dd87d]"
         aria-label={`${label}: ${formatExactNumber(total)} total. Tap for details.`}
       >
-        {/* Info tooltip anchor sits top-right and does not fire the parent
-            click, so users can read the explanation without opening the
-            dialog. */}
+        {/* The explanation shows on hover. A tap opens the box, which says the
+            same thing, because a tooltip never opens on touch. */}
         <span
-          // touch-ok: not a control: stops a tap on the help icon from opening the token box
-          onClick={(e) => e.stopPropagation()}
           className="absolute top-2 right-2 text-[#1a472a]/80 hover:text-[#1a472a]/80"
         >
           <TooltipProvider delayDuration={150}>

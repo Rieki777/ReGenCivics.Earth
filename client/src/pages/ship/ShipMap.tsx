@@ -20,6 +20,7 @@ import { PageWrapper } from "@/components/PageWrapper";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { usePanel } from "@/hooks/usePanel";
 import { getLoginUrl } from "@/const";
 import { ShipSection, ShipEyebrow, ShipNavRow, useShipFlags } from "./shipShared";
 import {
@@ -669,8 +670,9 @@ function VoyagePanel({ voyage, onRemove, onClear, onClose }: { voyage: VoyagePin
 function FirstMateDrawer({ conciergeAboard, onItinerary, onClose }: {
   conciergeAboard: boolean; onItinerary: (itinerary: Itinerary) => void; onClose: () => void;
 }) {
+  const panelRef = usePanel(true, onClose);
   return (
-    <div className="fixed inset-0 z-[1200]" role="dialog" aria-modal="true" aria-label="Plan your voyage with the First Mate">
+    <div ref={panelRef} className="fixed inset-0 z-[1200]" role="dialog" aria-modal="true" aria-label="Plan your voyage with the First Mate">
       <div
         // touch-ok: the dim backdrop: a tap outside closes; the Close button or Escape does the same for keyboards
         className="absolute inset-0 bg-black/40" onClick={onClose} />
@@ -698,6 +700,7 @@ function FirstMateDrawer({ conciergeAboard, onItinerary, onClose }: {
 // places; accepted offers flow through the source-stamped importer and are
 // credited on the pins.
 function DatasetOfferDialog({ onClose }: { onClose: () => void }) {
+  const panelRef = usePanel(true, onClose);
   const submit = trpc.ship.datasetOffer.submit.useMutation();
   const [f, setF] = useState({ orgName: "", contactName: "", email: "", description: "", approxCount: "", dataUrl: "", license: false });
 
@@ -723,6 +726,7 @@ function DatasetOfferDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <div
+      ref={panelRef}
       // tap-audit-ok: modal layer, mounted only while open; a tap outside the panel closes it
       className="fixed inset-0 z-[1200] flex items-start sm:items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-label="Add your database to the map">
       <div

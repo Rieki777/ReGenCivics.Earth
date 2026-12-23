@@ -1,3 +1,4 @@
+import { usePanel } from "@/hooks/usePanel";
 import { useState, useCallback } from 'react';
 import { ChevronUp, Compass, X } from 'lucide-react';
 import { useThrottledScroll } from '@/hooks/useThrottledScroll';
@@ -28,6 +29,7 @@ interface MobileTableOfContentsProps {
 export function MobileTableOfContents({ sections, fallbackTitle = 'Sections', actions }: MobileTableOfContentsProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [currentSection, setCurrentSection] = useState<string>('');
+  const panelRef = usePanel(isOpen, () => setIsOpen(false));
 
   // Detect current section as user scrolls
   const handleScroll = useCallback(() => {
@@ -102,7 +104,7 @@ export function MobileTableOfContents({ sections, fallbackTitle = 'Sections', ac
 
       {/* Navigation Drawer - Mobile Only */}
       {isOpen && (
-        <div className="fixed inset-0 z-50 md:hidden">
+        <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Jump to section" className="fixed inset-0 z-50 md:hidden">
           {/* Backdrop */}
           <div
             // touch-ok: the dim backdrop: a tap outside closes; the Close button or Escape does the same for keyboards

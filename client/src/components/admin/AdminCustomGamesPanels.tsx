@@ -62,8 +62,8 @@ export function AdminCustomGameWaitlist() {
                 <div>
                   {/* No handler of its own: a press bubbles to the row's onClick. */}
                   <p><button type="button" aria-expanded={expanded === inq.id} className="min-h-6 text-left font-semibold text-[#1a472a] text-sm hover:underline">{inq.fullName}</button></p>
-                  <a href={`mailto:${inq.email}`} className="text-[#1a472a] text-xs underline">{inq.email}</a>
-                  <p className="text-[#1a472a]/80 text-sm mt-0.5">{inq.projectName}{inq.websiteOrSocial && <a href={inq.websiteOrSocial} target="_blank" rel="noopener noreferrer" className="ml-2 text-[#1a472a] underline text-xs">↗ site</a>}</p>
+                  <a href={`mailto:${inq.email}`} onClick={(e) => e.stopPropagation()} className="text-[#1a472a] text-xs underline">{inq.email}</a>
+                  <p className="text-[#1a472a]/80 text-sm mt-0.5">{inq.projectName}{inq.websiteOrSocial && <a href={inq.websiteOrSocial} onClick={(e) => e.stopPropagation()} target="_blank" rel="noopener noreferrer" className="ml-2 text-[#1a472a] underline text-xs">↗ site</a>}</p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className={`text-xs px-2 py-0.5 rounded-full border ${STATUS_COLORS[inq.status] ?? "bg-white/10 text-white/60 border-white/10"}`}>

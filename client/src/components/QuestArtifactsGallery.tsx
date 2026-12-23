@@ -5,6 +5,7 @@
  */
 import { useState, useEffect } from "react";
 import { Users, X, ExternalLink, Leaf } from "lucide-react";
+import { usePanel } from "@/hooks/usePanel";
 import { trpc } from "@/lib/trpc";
 
 function timeAgo(date: Date | string): string {
@@ -28,6 +29,7 @@ function Avatar({ name, url }: { name?: string | null; url?: string | null }) {
 
 export function QuestArtifactsGallery() {
   const [open, setOpen] = useState(false);
+  const panelRef = usePanel(open, () => setOpen(false));
 
   // Allow CommandPanel to open gallery via custom event
   useEffect(() => {
@@ -48,6 +50,7 @@ export function QuestArtifactsGallery() {
       {/* Modal */}
       {open && (
         <div
+          ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="from-the-field"
           // tap-audit-ok: modal layer, mounted only while open; a tap outside the panel closes it
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
           <div
@@ -57,12 +60,12 @@ export function QuestArtifactsGallery() {
             {/* Header */}
             <div className="flex items-center justify-between p-5 border-b border-white/10">
               <div>
-                <h2 className="text-white font-bold text-lg" style={{ fontFamily: "var(--font-display)" }}>
+                <h2 id="from-the-field" className="text-white font-bold text-lg" style={{ fontFamily: "var(--font-display)" }}>
                   From the Field
                 </h2>
                 <p className="text-white/70 text-xs mt-0.5">What players are doing right now</p>
               </div>
-              <button onClick={() => setOpen(false)} aria-label="Close" className="text-white/70 hover:text-white">
+              <button onClick={() => setOpen(false)} aria-label="Close" className="min-h-11 min-w-11 -m-2 inline-flex items-center justify-center text-white/75 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>

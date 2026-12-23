@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { copyToClipboard } from "@/lib/clipboard";
 import { X, Copy, Check, Share2 } from "lucide-react";
+import { usePanel } from "@/hooks/usePanel";
 import {
   XShareButton,
   LinkedinShareButton,
@@ -22,6 +23,7 @@ export function SharePanel({ questTitle, questTagline, forumUrl }: SharePanelPro
   const [flipped, setFlipped] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copiedText, setCopiedText] = useState(false);
+  const panelRef = usePanel(flipped, () => setFlipped(false));
 
   const shareUrl = forumUrl.startsWith("http")
     ? forumUrl
@@ -61,6 +63,7 @@ export function SharePanel({ questTitle, questTagline, forumUrl }: SharePanelPro
           onClick={(e) => { if (e.target === e.currentTarget) setFlipped(false); }}
         >
           <div
+            ref={panelRef} role="dialog" aria-modal="true" aria-label={`Share ${questTitle}`}
             className="relative bg-gradient-to-br from-[#1a472a] to-[#0a2314] border border-[#7dd87d]/25 rounded-2xl shadow-2xl w-full max-w-sm p-5"
             style={{
               animation: "shareFlipIn 0.3s ease forwards",
@@ -68,7 +71,7 @@ export function SharePanel({ questTitle, questTagline, forumUrl }: SharePanelPro
           >
             <button
               onClick={() => setFlipped(false)}
-              className="absolute top-3 right-3 text-white/60 hover:text-white/80 transition-colors"
+              className="no-touch-extend absolute top-1 right-1 w-11 h-11 inline-flex items-center justify-center text-white/75 hover:text-white transition-colors"
               aria-label="Close"
             >
               <X className="w-4 h-4" />
