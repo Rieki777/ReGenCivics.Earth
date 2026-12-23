@@ -1656,7 +1656,12 @@ export const STORIES: Record<string, Story> = {
         <div className="fixed bottom-36 left-2 z-40">
           <a href="#end-covered" className="inline-flex h-11 w-64 items-center justify-center rounded-lg bg-[#1a472a] text-white">Bad: one end covered</a>
         </div>
-        <div className="fixed bottom-36 left-2 z-50 h-11 w-11 rounded-full border border-[#1a472a] bg-white" role="region" aria-label="Pinned square" />
+        <div className="fixed bottom-36 left-2 z-50 h-11 w-11 rounded-full border border-[#1a472a] bg-white" role="region" aria-label="Bad: a pinned square" />
+        {/* A small ring pinned at the right edge, over the words of someone
+            reading down (as the scroll ring was on phones). The back-to-top
+            button in pinned-phone-actions shows only when someone scrolls up,
+            and passes. The square above floats over words too. */}
+        <div role="img" aria-label="Bad: a ring over the words" className="fixed right-3 top-1/3 z-40 h-10 w-10 rounded-full border-4 border-[#7dd87d] bg-[#0d2818]/90" />
         {/* Words on a pinned photo that a pinned bar always lies over: they
             can't be measured anywhere, which is a finding, not a pass. The
             words on photos further up pass under the foot bar as the page

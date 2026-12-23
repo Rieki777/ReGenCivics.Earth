@@ -1,6 +1,15 @@
 /**
  * ScrollToTop - Scrolls to top of page on route change
- * Also provides a floating "back to top" button on long pages
+ * Also provides a floating "back to top" button on long pages, with how far
+ * down the page you are drawn as a ring around it.
+ *
+ * The button shows only once someone has scrolled past 500px and is scrolling
+ * back up, and hides again when they read on, so nothing floats over the
+ * words of someone reading down. It replaces two things that did: the arrow,
+ * shown whenever the page was past 500px, and a separate progress ring at the
+ * right edge (AnimationLayer). On phones the ring covered words at the right
+ * and the arrow covered filters and card text at the left (/ally, /tools,
+ * 2026-12-23).
  */
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -9,7 +18,11 @@ import { useFirstPaint } from "@/lib/firstPaint";
 
 export function ScrollToTop() {
   const [location] = useLocation();
-  const [showButton, setShowButton] = useState(false);
+  // Past 500px (the marker below), and scrolling up rather than reading on.
+  const [beyond, setBeyond] = useState(false);
+  const [goingUp, setGoingUp] = useState(false);
+  const showButton = beyond && goingUp;
+  const ringRef = useRef<HTMLSpanElement>(null);
 
   // A page the server drew (ADR-89) is on screen before the app starts, and
   // someone may be reading further down it by then. The page hasn't changed, so
@@ -71,14 +84,57 @@ export function ScrollToTop() {
     const marker = markerRef.current;
     if (!marker || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(([entry]) => {
-      setShowButton(!entry.isIntersecting);
+      setBeyond(!entry.isIntersecting);
     });
     io.observe(marker);
     return () => io.disconnect();
   }, []);
 
+  // Which way someone is going: read once as a scroll starts (in a frame)
+  // and once when it ends, never per scroll event (STEERING.md section 13).
+  // React renders only when the direction changes. The ring's fill is written
+  // straight to the element when a scroll ends.
+  useEffect(() => {
+    let last = window.scrollY;
+    let moving = false;
+    let timer = 0;
+    const settle = () => {
+      window.clearTimeout(timer);
+      moving = false;
+      const y = window.scrollY;
+      const room = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+      ringRef.current?.style.setProperty("--progress", String(room > 0 ? Math.min(1, Math.max(0, y / room)) : 0));
+      if (y < last - 2) setGoingUp(true);
+      else if (y > last + 2) setGoingUp(false);
+      last = y;
+    };
+    const onScroll = () => {
+      // A fallback for browsers without scrollend, and for a scroll that
+      // never sends one: settle 200ms after the last scroll event.
+      window.clearTimeout(timer);
+      timer = window.setTimeout(settle, 200);
+      if (moving) return;
+      moving = true;
+      requestAnimationFrame(() => {
+        const y = window.scrollY;
+        if (y > last + 2) setGoingUp(false);
+        else if (y < last - 2) setGoingUp(true);
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("scrollend", settle, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scrollend", settle);
+      window.clearTimeout(timer);
+    };
+  }, []);
+  // A new page starts reading down.
+  useEffect(() => setGoingUp(false), [location]);
+
   const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: still ? "instant" : "smooth" });
   };
 
   return (
@@ -87,14 +143,18 @@ export function ScrollToTop() {
     <button
       onClick={scrollToTop}
       style={{ left: "calc(env(safe-area-inset-left, 0px) + 1rem)" }}
-      className={`tap-44 no-touch-extend fixed bottom-[calc(9.5rem+env(safe-area-inset-bottom,0px))] md:bottom-20 left-4 z-40 w-11 h-11 rounded-full bg-[#1a472a]/80 backdrop-blur-sm border border-[#7dd87d]/40 text-[#7dd87d] shadow-lg hover:bg-[#1a472a] hover:border-[#7dd87d]/60 transition-[opacity,translate,background-color,border-color] duration-200 flex items-center justify-center ${
+      className={`tap-44 no-touch-extend fixed bottom-[calc(9.5rem+env(safe-area-inset-bottom,0px))] md:bottom-20 left-4 z-40 w-11 h-11 rounded-full bg-[#1a472a]/90 backdrop-blur-sm text-[#7dd87d] shadow-lg hover:bg-[#1a472a] transition-[opacity,translate,background-color] duration-200 motion-reduce:transition-none flex items-center justify-center ${
         showButton
           ? "opacity-100 translate-y-0"
           : "opacity-0 translate-y-5 pointer-events-none"
       }`}
+      // Hidden, it is out of the Tab order and out of the screen reader's way.
+      tabIndex={showButton ? 0 : -1}
+      aria-hidden={!showButton}
       aria-label="Scroll to top"
       title="Back to top"
     >
+      <span ref={ringRef} aria-hidden="true" className="scroll-top-ring" />
       <ArrowUp className="w-5 h-5" />
     </button>
     </>
