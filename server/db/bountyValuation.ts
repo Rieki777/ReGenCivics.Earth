@@ -220,6 +220,15 @@ export async function getDemandData(circle: string, scopeTier: ScopeTier): Promi
 }
 
 /**
+ * The role a bounty is for, in hand-written SQL that names `roles` "ro" and
+ * the bounties table as given. The two slugs were made with different
+ * collations, and MySQL refuses to compare them unless it is told which to
+ * use, so a plain "=" fails the whole query ("Illegal mix of collations").
+ */
+export const roleOfBounty = (bounty: "bounties" | "b") =>
+  sql.raw(`ro.slug COLLATE utf8mb4_unicode_ci = ${bounty}.roleSlug COLLATE utf8mb4_unicode_ci`);
+
+/**
  * $ReGen already committed to live and paid bounties (optionally scoped to a
  * circle). Feeds the season-budget cap and the mechanics-page "committed vs
  * available" readout. Not season-bounded yet; a season boundary is a follow-up.
@@ -229,7 +238,7 @@ export async function getCommittedEmission(circle?: string): Promise<number> {
   const db = await getDb();
   if (!db) return 0;
   const circleJoin = circle
-    ? sql`JOIN roles ro ON ro.slug = bounties.roleSlug AND ro.circle = ${circle}`
+    ? sql`JOIN roles ro ON ${roleOfBounty("bounties")} AND ro.circle = ${circle}`
     : sql``;
   const rows = await db.execute(sql`
     SELECT COALESCE(SUM(r.amount), 0) AS committed

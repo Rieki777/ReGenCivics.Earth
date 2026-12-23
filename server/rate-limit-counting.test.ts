@@ -32,7 +32,7 @@ const newAccount = () => ++accounts;
 
 function from(address: string, account?: number): TrpcContext {
   return {
-    req: { headers: { "cf-connecting-ip": address }, cookies: {}, socket: { remoteAddress: "10.0.0.1" } },
+    req: { headers: { "x-real-ip": address }, cookies: {}, socket: { remoteAddress: "10.0.0.1" } },
     res: {},
     user: account ? { id: account, role: "user" } : null,
     authMethod: null,

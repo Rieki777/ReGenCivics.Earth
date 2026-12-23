@@ -60,6 +60,11 @@ const ACTION_LIMITS: Record<string, number> = {
   // capped at 5 per offer per 24 hours, counted in the database.
   offer_status_view: 60,
   offer_status_write: 10,
+
+  // A steward adding a campaign's ways to give: up to two for each partner,
+  // usually in one sitting, with a wrong link or two along the way. Seven was
+  // the form number, and ran out half way through.
+  campaign_money_route: 30,
 };
 
 function maxForAction(action: string): number {

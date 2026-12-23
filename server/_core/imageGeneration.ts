@@ -3,7 +3,7 @@
  * Worker: workers/image-gen/src/index.ts
  * Deploy instructions: see workers/image-gen/README (run: npx wrangler deploy from that directory)
  */
-import { TRPCError } from "@trpc/server";
+import { NoPicturesLeftToday } from "../lib/pictureFailure";
 import { ENV } from "./env";
 
 export type ContentType = "forum" | "quest" | "campaign" | "blog" | "video" | "profile" | "default";
@@ -63,15 +63,6 @@ function dailyImages(): number {
 }
 
 const today = { day: "", made: 0, logged: false };
-
-/** The day's pictures are used up. countImage has already logged it, once. */
-class NoPicturesLeftToday extends TRPCError {}
-
-/** For a picture made in the background: logs why it's missing. The day's ceiling adds nothing to its own line. */
-export function logPictureFailure(what: string, error: unknown): void {
-  if (error instanceof NoPicturesLeftToday) return;
-  console.error(`Image gen failed for ${what}:`, error);
-}
 
 /** Counts one picture, or throws when the day's are used up. A try the worker fails counts too: it may have been paid for. */
 function countImage(): void {

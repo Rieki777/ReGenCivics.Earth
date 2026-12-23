@@ -13,7 +13,8 @@ vi.hoisted(() => {
 
 import type { TrpcContext } from "./_core/context";
 import { ENV } from "./_core/env";
-import { generateImage, logPictureFailure } from "./_core/imageGeneration";
+import { generateImage } from "./_core/imageGeneration";
+import { logPictureFailure } from "./lib/pictureFailure";
 import { imageStudioRouter } from "./routes/admin";
 import { imagesRouter } from "./routes/global";
 

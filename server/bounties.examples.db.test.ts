@@ -5,10 +5,10 @@
  * server/bounties.examples.test.ts.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { getDb, getOpenBountiesSnapshot } from "./db";
 import { bounties, bountyRoles, roles } from "../drizzle/schema";
-import { getCommittedEmission } from "./db/bountyValuation";
+import { getCommittedEmission, roleOfBounty } from "./db/bountyValuation";
 import { EXAMPLE_BOUNTY_REPO } from "./lib/exampleBounties";
 import { bountiesRouter } from "./routes/bounties";
 
@@ -71,6 +71,10 @@ describe.skipIf(skipIfNoDb)("example bounties on a real database", () => {
       const claimedExample = await add("An example someone claimed", EXAMPLE_BOUNTY_REPO, "filled");
       await database.update(bounties).set({ roleSlug: circle }).where(inArray(bounties.id, [taken, claimedExample]));
       expect(await getCommittedEmission(circle)).toBe(100);
+      // The nightly demand job joins the same two tables, whose slugs MySQL
+      // won't compare with a plain "=".
+      const [rows] = await database.execute(sql`SELECT ro.circle AS circle FROM bounties b LEFT JOIN roles ro ON ${roleOfBounty("b")} WHERE b.id = ${taken}`);
+      expect(rows).toEqual([{ circle }]);
     } finally {
       await database.delete(roles).where(eq(roles.slug, circle));
     }

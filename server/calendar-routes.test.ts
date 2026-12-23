@@ -8,14 +8,18 @@
  * what stopped schedule changes reaching subscribers for months while the feed
  * body itself was perfectly correct.
  *
- * No DATABASE_URL in the test env, so loadFeedRows takes its catalog fallback,
- * which is also the path a production database outage would take.
+ * No database, so loadFeedRows takes its catalog fallback, which is also the
+ * path a production database outage would take. Said out loud here, because the
+ * run against a real MySQL sets DATABASE_URL, and these feeds then showed
+ * whichever sessions another test had just put there.
  */
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import express from "express";
 import type { Server } from "node:http";
 import { RIVERSIDE_ROOM_URL } from "@shared/sessionLinks";
 import { registerCalendarFeedRoutes } from "./routes/calendarFeed";
+
+vi.mock("./db", async (original) => ({ ...(await original<typeof import("./db")>()), getDb: async () => null }));
 
 let server: Server;
 let base: string;

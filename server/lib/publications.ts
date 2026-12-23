@@ -24,7 +24,8 @@ import {
 import { draftChannel, upsertDraft, HARVEST_CHANNELS, type HarvestChannel } from "./harvest";
 import { gradeVoice } from "./voice-grader";
 import { invokeLLM } from "../_core/llm";
-import { generateImage, buildImagePrompt, logPictureFailure } from "../_core/imageGeneration";
+import { generateImage, buildImagePrompt } from "../_core/imageGeneration";
+import { logPictureFailure } from "./pictureFailure";
 import { getSiteSetting } from "../db";
 import { ENV } from "../_core/env";
 import { logger } from "../_core/logger";
