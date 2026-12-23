@@ -17,6 +17,7 @@ vi.mock('@/lib/trpc', () => ({
         useQuery: () => ({ data: { season2: live.season2, open_access: live.season2 }, isLoading: false }),
       },
     },
+    seasonSchedule: { state: { useQuery: () => ({ data: undefined, isLoading: false }) } },
     applications: {
       myApplications: {
         useQuery: () => ({ data: myApps.data, isSuccess: true, isError: false }),

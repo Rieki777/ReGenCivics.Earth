@@ -57,6 +57,24 @@ async function askForLink(page, label, email) {
 
 /** Story-specific steps before measuring (e.g. try to send so the errors show). */
 const BEFORE = {
+  // Bringing Season 2 back (ADR-97): a time the admin sets, on an evening that
+  // clashes with another call, with the second date skipped.
+  "admin-sessions-back-by-hand": async (page) => {
+    await page.getByLabel("Weekly time").selectOption("hand");
+    await page.getByLabel("First date").fill("2027-01-06");
+    await page.getByLabel("Pacific hour").selectOption("12");
+    await page.getByRole("button", { name: /^Skip Wed, Jan 13/ }).click();
+    await page.getByText("Same time as ReGen Civics Open Access Session").waitFor();
+  },
+  "admin-sessions-back-no-date": async (page) => {
+    await page.getByLabel("First date").fill("");
+    await page.getByText("Pick the first date.").waitFor();
+  },
+  "admin-return-letter-asking": async (page) => {
+    await page.getByRole("button", { name: "See who gets it" }).click();
+    await page.getByRole("button", { name: "Send to 5 people" }).click();
+    await page.getByRole("button", { name: "Yes, send it" }).waitFor();
+  },
   // /bounties: the proposal sent blank, so its messages show, and a filter
   // nothing matches.
   "bounties-propose": async (page) => {

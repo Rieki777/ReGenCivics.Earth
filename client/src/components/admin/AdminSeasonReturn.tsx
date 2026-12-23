@@ -152,7 +152,7 @@ export function AdminSeasonReturn({ onBack }: { onBack: () => void }) {
                   </p>
                   <p className="tabular-nums text-white/75">
                     {pacific(d.start)}
-                    {!viewerIsPacific() && ` · for you ${formatLocalDateShort(d.start)}, ${formatLocalTime(d.start)}`}
+                    {!viewerIsPacific(d.start) && ` · for you ${formatLocalDateShort(d.start)}, ${formatLocalTime(d.start)}`}
                   </p>
                   {other && <p className="text-amber-300">Same time as {other.title}</p>}
                 </div>

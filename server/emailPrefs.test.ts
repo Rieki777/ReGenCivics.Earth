@@ -134,6 +134,61 @@ describe.skipIf(skipIfNoDb)("audienceForTopic + unsub-all (DB)", () => {
     await db.delete(newsletterSubscribers).where(eq(newsletterSubscribers.email, TEST_EMAIL));
   }, 60_000);
 
+  // Anyone can type an accepted project's address into the newsletter form.
+  it("a sign-up nobody confirmed stops no letters; unsubscribing does", async () => {
+    const email = `pending-${TEST_EMAIL}`;
+    const { createNewsletterSubscriber, datesSignupAudience, emailsBlockingTopic, rememberDatesSignup } = await import("./db/newsletter");
+    const { unsubscribeAllCommunity } = await import("./lib/emailPrefs");
+    const { getDb } = await import("./db");
+    const { newsletterSubscribers, sessionDatesSignups } = await import("../drizzle/schema");
+    const db = (await getDb())!;
+    const clean = async () => {
+      await db.delete(newsletterSubscribers).where(eq(newsletterSubscribers.email, email));
+      await db.delete(sessionDatesSignups).where(eq(sessionDatesSignups.email, email));
+    };
+    await clean();
+    try {
+      await createNewsletterSubscriber({ email, source: "other", isActive: 0 });
+      await rememberDatesSignup(` ${email.toUpperCase()} `, "quiet_schedule");
+      await rememberDatesSignup(email, "quiet_schedule");
+      expect((await emailsBlockingTopic("season2")).has(email)).toBe(false);
+      const asked = await datesSignupAudience();
+      expect(asked.people.map((p) => p.email)).not.toContain(email);
+      expect(asked.unconfirmed).toBeGreaterThan(0);
+
+      const { activateNewsletterSubscriber } = await import("./db/newsletter");
+      await new Promise((r) => setTimeout(r, 1100)); // MySQL keeps these times to the second
+      await activateNewsletterSubscriber(email);
+      expect((await datesSignupAudience()).people.map((p) => p.email)).toContain(email);
+      await unsubscribeAllCommunity(email);
+      expect((await emailsBlockingTopic("season2")).has(email)).toBe(true);
+      expect((await datesSignupAudience()).people.map((p) => p.email)).not.toContain(email);
+    } finally {
+      await clean();
+    }
+  });
+
+  it("someone with no newsletter row can stop Season letters from the link in one, and joins nothing by it", async () => {
+    const email = `no-row-${TEST_EMAIL}`;
+    const { audienceForTopic, buildPrefsToken, emailsBlockingTopic, loadPrefsForToken, muteTopic } = await import("./lib/emailPrefs");
+    const { getDb } = await import("./db");
+    const { newsletterSubscribers } = await import("../drizzle/schema");
+    const db = (await getDb())!;
+    const clean = () => db.delete(newsletterSubscribers).where(eq(newsletterSubscribers.email, email));
+    await clean();
+    try {
+      const prefs = await loadPrefsForToken(await buildPrefsToken(email));
+      expect(prefs).toMatchObject({ email, isActive: true, topics: { season2: true, seasonal: false, events: false } });
+      expect(await muteTopic(email, "season2")).toMatchObject({ topics: { season2: false, seasonal: false, open_access: false, events: false, recordings: false } });
+      expect((await emailsBlockingTopic("season2")).has(email)).toBe(true);
+      for (const topic of ["seasonal", "open_access", "events", "recordings"] as const) {
+        expect((await audienceForTopic(topic)).map((r) => r.email)).not.toContain(email);
+      }
+    } finally {
+      await clean();
+    }
+  });
+
   it("filters by topic, preserves notifyRecordings off, and unsub-all drops every topic", async () => {
     const { audienceForTopic, unsubscribeAllCommunity, muteTopic, pauseCommunityMail } = await import("./lib/emailPrefs");
     const { getNewsletterSubscriberByEmail } = await import("./db/newsletter");

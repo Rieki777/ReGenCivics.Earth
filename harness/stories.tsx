@@ -22,7 +22,11 @@ import { DictationButton } from "@/components/admin/dictation";
 import Seasons from "@/pages/Seasons";
 import Schedule from "@/pages/Schedule";
 import SeasonSchedule from "@/pages/SeasonSchedule";
-import { PAUSED_EVENTS, PAUSED_SEASON_STATE, RUNNING_EVENTS, RUNNING_NOW, RUNNING_SEASON_STATE, SEASON2_LIBRARY, weekEvent } from "./seasonFixtures";
+import {
+  BACK_EVENTS, BACK_NOW, BACK_SEASON_STATE, LETTER_SESSIONS, PAUSED_EVENTS, PAUSED_SEASON_STATE, RETURN_STATE, RUNNING_EVENTS, RUNNING_NOW, RUNNING_SEASON_STATE,
+  SEASON2_LIBRARY, weekEvent,
+} from "./seasonFixtures";
+import { circleReturnLetter, seasonReturnLetter, type ReturnLetterPerson } from "@shared/returnLetter";
 import MyApplications from "@/pages/MyApplications";
 import ProjectComparison from "@/pages/ProjectComparison";
 import Blog from "@/pages/Blog";
@@ -60,6 +64,7 @@ import ToolSubmit from "@/pages/ToolSubmit";
 import InteropSessions from "@/pages/InteropSessions";
 import { AdminInteropCircle } from "@/components/admin/AdminInteropCircle";
 import { AdminLivePause } from "@/components/admin/AdminLivePause";
+import { AdminSeasonSchedule } from "@/components/admin/AdminSeasonSchedule";
 import { AdminOutboundWrite } from "@/components/admin/AdminOutboundWrite";
 import { Season2Calendar } from "@/components/Season2Calendar";
 import { LivePauseNotice } from "@/components/LivePauseNotice";
@@ -409,9 +414,67 @@ function setSeasonWaiting() {
   setLivePause(false);
 }
 
+/** Back after the pause: weeks 7 to 13 on new dates in 2027. */
+function setSeasonBack() {
+  setClock(BACK_NOW);
+  setLivePause(false);
+  mockData["events.list"] = BACK_EVENTS;
+  mockData["recordings.library"] = SEASON2_LIBRARY;
+  mockData["seasonSchedule.state"] = BACK_SEASON_STATE;
+}
+
+/** The admin's side of it: the pause on, every old date gone, seven weeks to place. */
+function setSeasonToBringBack() {
+  setClock("2026-12-23T18:00:00.000Z");
+  mockData["events.adminLivePause"] = { paused: true, sessions: [] };
+  mockData["liveReturn.adminState"] = RETURN_STATE;
+  mockData["liveReturn.adminLetter"] = { ready: false, why: "paused" };
+}
+
+const SEASON_LETTER = seasonReturnLetter({ seasonName: "Season Two", slotLabel: "Wednesdays at 10am Pacific", sessions: LETTER_SESSIONS, voteOpen: true });
+const SEASON_READER: ReturnLetterPerson = {
+  name: "Maya",
+  footer: { reason: "Your project is in the Season.", linkLabel: "Stop these emails", url: "https://regencivics.earth/email-preferences" },
+};
+const CIRCLE_LETTER = circleReturnLetter({
+  slotLabel: "Wednesdays, 4:00pm PT",
+  sessions: ["2027-01-28T00:00:00.000Z", "2027-02-04T00:00:00.000Z", "2027-02-11T00:00:00.000Z", "2027-02-18T00:00:00.000Z"]
+    .map((start) => ({ week: null, title: "Interoperability Circle", start: new Date(start) })),
+});
+const CIRCLE_READER: ReturnLetterPerson = {
+  name: "Bo",
+  footer: { reason: "You are signed up for the Interoperability Circle.", linkLabel: "Leave the Circle", url: "https://regencivics.earth/interop-sessions" },
+};
+
+/** Season 2 back, with its letter as far as the story says. */
+function setReturnLetter(over: Record<string, unknown> = {}) {
+  setClock(BACK_NOW);
+  mockData["events.adminLivePause"] = { paused: false, sessions: LETTER_SESSIONS.map((s) => ({ id: s.week, title: s.title, startTime: s.start, status: "upcoming" })) };
+  mockData["liveReturn.adminState"] = { ...RETURN_STATE, canReturn: false, paused: false, weeks: [] };
+  mockData["liveReturn.adminLetter"] = {
+    ready: true, returnId: 1, subject: SEASON_LETTER.subject, html: SEASON_LETTER.html({ ...SEASON_READER, name: "(their name)" }),
+    people: [
+      { email: "maya@example.org", name: "Maya", reason: "project", fate: null }, { email: "kai@example.org", name: "Kai", reason: "project", fate: null },
+      { email: "friend@example.org", name: "Friend of the farm", reason: "reminder", fate: null },
+      { email: "a-rather-long-address-for-a-small-phone@a-land-project-somewhere.example.org", name: null, reason: "asked", fate: null },
+      { email: "every-session@example.org", name: "Fran", reason: "always", fate: null },
+    ],
+    unconfirmed: 2, sent: 0, left: 5, stuck: [], failed: [], pressedAt: null, sending: false, ...over,
+  };
+}
+
+const AdminPanel = ({ children }: { children: ReactNode }) => <div className="bg-[#f0ebe3] p-4">{children}</div>;
+
+/** A finished letter's own styles and body, inside the harness, so the audit reads its words too. */
+function Letter({ html }: { html: string }) {
+  const css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
+  const body = html.match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1] ?? "";
+  return <div className="-m-6 bg-[#f5f5f5]"><style>{css}</style><div dangerouslySetInnerHTML={{ __html: body }} /></div>;
+}
+
 /** The server's own /join page (server/lib/joinRedirect.ts): its styles and its main, inside the harness. */
 function JoinPage({ pause }: { pause: Parameters<typeof joinLandingHtml>[0] }) {
-  const html = joinLandingHtml(pause);
+  const html = joinLandingHtml(pause, { callTimeVote: !pause });
   const css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
   const body = html.match(/<body>([\s\S]*?)<\/body>/)?.[1] ?? "";
   return <div className="-m-6"><style>{css}</style><div dangerouslySetInnerHTML={{ __html: body }} /></div>;
@@ -2091,8 +2154,9 @@ export const STORIES: Record<string, Story> = {
   },
 
   "admin-live-pause": {
-    title: "Admin > Events: Season 2 and Open Access pause cards, paused",
+    title: "Admin > Events: Season 2 and Open Access pause cards, paused with the old dates still ahead",
     setup: () => {
+      setClock("2026-11-10T18:00:00.000Z");
       mockData["events.adminLivePause"] = {
         paused: true,
         sessions: [
@@ -2100,12 +2164,101 @@ export const STORIES: Record<string, Story> = {
           { id: 302, title: "Week 9: Shared books", startTime: "2026-11-21T19:00:00Z", status: "cancelled" },
         ],
       };
+      mockData["liveReturn.adminState"] = RETURN_STATE;
+      mockData["liveReturn.adminLetter"] = { ready: false, why: "paused" };
     },
     render: () => (
       <div className="bg-[#f0ebe3] p-4">
         <AdminLivePause />
       </div>
     ),
+  },
+
+  // Bringing the sessions back (ADR-97), in the order an admin meets it.
+  "admin-sessions-back": {
+    title: "Admin > Events: bring the sessions back, at the vote's time",
+    setup: setSeasonToBringBack,
+    render: () => <AdminPanel><AdminLivePause /></AdminPanel>,
+  },
+  "admin-sessions-back-by-hand": {
+    title: "Admin > Events: a time the admin sets, one date skipped, one that clashes",
+    setup: setSeasonToBringBack,
+    render: () => <AdminPanel><AdminLivePause /></AdminPanel>,
+  },
+  "admin-sessions-back-no-date": {
+    title: "Admin > Events: bring the sessions back, with the first date missing",
+    setup: setSeasonToBringBack,
+    render: () => <AdminPanel><AdminLivePause /></AdminPanel>,
+  },
+  "admin-return-letter": {
+    title: "Admin > Events: the sessions are back and nobody has been told",
+    setup: () => setReturnLetter(),
+    render: () => <AdminPanel><AdminLivePause /></AdminPanel>,
+  },
+  "admin-return-letter-asking": {
+    title: "Admin > Events: who gets the letter, and the last question before it goes",
+    setup: () => setReturnLetter(),
+    render: () => <AdminPanel><AdminLivePause /></AdminPanel>,
+  },
+  "admin-return-letter-sending": {
+    title: "Admin > Events: the letter on its way",
+    setup: () => setReturnLetter({ pressedAt: "2027-01-20T17:58:00.000Z", sending: true, sent: 2, left: 3 }),
+    render: () => <AdminPanel><AdminLivePause /></AdminPanel>,
+  },
+  "admin-return-letter-sent": {
+    title: "Admin > Events: the letter sent, with one lost on the way, one refused and one person new",
+    setup: () => setReturnLetter({ pressedAt: "2027-01-20T17:00:00.000Z", sent: 2, left: 1, stuck: ["kai@example.org"], failed: ["old-address@example.org"], unconfirmed: 0 }),
+    render: () => <AdminPanel><AdminLivePause /></AdminPanel>,
+  },
+  "admin-circle-return-letter": {
+    title: "Admin > Events: the Circle is back, and its members have not been told",
+    setup: () => {
+      setClock(BACK_NOW);
+      mockData["interopSessions.adminState"] = {
+        slot: "wed", pinned: null, leader: "wed", leaderSince: null, applied: "wed",
+        counts: { mon: 0, tue: 1, wed: 3, thu: 1, fri: 0, sat: 0, sun: 0 },
+        paused: false,
+        offered: [
+          { key: "tue", weekday: 2, hourPT: 10, label: "Tuesdays, 10:00am PT", zones: "" },
+          { key: "wed", weekday: 3, hourPT: 16, label: "Wednesdays, 4:00pm PT", zones: "" },
+        ],
+        sessions: [{ id: 160, startTime: "2027-01-28T00:00:00Z", status: "upcoming", manualOverride: false, signups: 2 }],
+      };
+      mockData["liveReturn.adminLetter"] = {
+        ready: true, returnId: 1, subject: CIRCLE_LETTER.subject, html: CIRCLE_LETTER.html(CIRCLE_READER), unconfirmed: 0, sent: 0, left: 2,
+        people: [{ email: "bo@example.org", name: "Bo", reason: "circle", fate: null }, { email: "sam@example.org", name: null, reason: "circle", fate: null }],
+        stuck: [], failed: [], pressedAt: null, sending: false,
+      };
+    },
+    render: () => <AdminPanel><AdminInteropCircle /></AdminPanel>,
+  },
+  "admin-season-schedule-by-hand": {
+    title: "Admin > Events: Season Schedule, with a time set by hand and a note from the break",
+    setup: () => {
+      setClock(BACK_NOW);
+      const { tally, sessions, ...state } = BACK_SEASON_STATE;
+      mockData["seasonSchedule.adminState"] = {
+        ...state, setByHand: true, held: { key: "sun", hourPT: 9 }, pinned: null, voted: state.scheduled, leaderSince: null,
+        scheduled: { key: "sun", hourPT: 9, weekday: 0, day: "Sunday", days: "Sundays", hour: "9am", label: "Sundays at 9am Pacific", weekend: true },
+        applied: { key: "sun", hourPT: 9 }, decidedAt: "2026-10-02T00:00:00.000Z", opening: { key: "sat", hourPT: 11 }, defaultFollowsFrom: "2026-10-02T00:00:00.000Z",
+        tally: { slots: tally.map((t) => ({ ...t, hands: 3, projects: 2 })), counts: {}, voters: 4, projects: 4 },
+        sessions: sessions.map((s, i) => ({ ...s, id: s.week, staysPut: i === 8 })),
+      };
+      mockData["seasonSchedule.adminFeedback"] = [
+        { id: 1, week: null, displayName: "Jo", projectName: "Cedar Spiral", topic: "How do we keep going meanwhile?", facilitation: null, isPublic: true, createdAt: "2026-11-20T18:00:00.000Z" },
+      ];
+    },
+    render: () => <AdminPanel><AdminSeasonSchedule /></AdminPanel>,
+  },
+  "letter-season-back": {
+    title: "The letter: Season Two is back",
+    theme: "light",
+    render: () => <Letter html={SEASON_LETTER.html(SEASON_READER)} />,
+  },
+  "letter-circle-back": {
+    title: "The letter: the Interoperability Circle is back",
+    theme: "light",
+    render: () => <Letter html={CIRCLE_LETTER.html(CIRCLE_READER)} />,
   },
 
   "admin-outbound-live-sessions": {
@@ -2622,6 +2775,26 @@ export const STORIES: Record<string, Story> = {
     title: "/season-schedule while the Season runs",
     setup: setSeasonRunning,
     render: () => <div className="-m-6"><SeasonSchedule /></div>,
+  },
+  "season-schedule-back": {
+    title: "/season-schedule back after the pause: new dates, and the vote counts from them",
+    setup: setSeasonBack,
+    render: () => <div className="-m-6"><SeasonSchedule /></div>,
+  },
+  "season-schedule-by-hand": {
+    title: "/season-schedule with a time the organizers set: no vote",
+    setup: () => { setSeasonBack(); mockData["seasonSchedule.state"] = { ...BACK_SEASON_STATE, setByHand: true }; },
+    render: () => <div className="-m-6"><SeasonSchedule /></div>,
+  },
+  "seasons-back": {
+    title: "/seasons back after the pause, with the dates across two years",
+    setup: setSeasonBack,
+    render: () => <div className="-m-6"><Seasons /></div>,
+  },
+  "season2-back": {
+    title: "/season2 back after the pause, with the dates across two years",
+    setup: setSeasonBack,
+    render: () => <div className="-m-6"><Season2 /></div>,
   },
   "seasons-no-dates": {
     title: "/seasons after the pause lifts, before new dates are set",

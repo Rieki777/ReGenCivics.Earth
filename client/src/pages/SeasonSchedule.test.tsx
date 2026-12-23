@@ -20,7 +20,7 @@ vi.mock("@/components/SEO", async (orig) => ({
 }));
 
 import { mockData, mutationLog } from "../../../harness/trpc-stub";
-import { PAUSED_EVENTS, PAUSED_SEASON_STATE, RUNNING_EVENTS, RUNNING_NOW, RUNNING_SEASON_STATE, SEASON2_LIBRARY } from "../../../harness/seasonFixtures";
+import { BACK_EVENTS, BACK_NOW, BACK_SEASON_STATE, PAUSED_EVENTS, PAUSED_SEASON_STATE, RUNNING_EVENTS, RUNNING_NOW, RUNNING_SEASON_STATE, SEASON2_LIBRARY } from "../../../harness/seasonFixtures";
 import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
 import { DATES_BY_EMAIL } from "@shared/seasonProgress";
 import SeasonSchedule from "./SeasonSchedule";
@@ -171,6 +171,37 @@ describe("/season-schedule", () => {
     // The six weeks that ran are a fact. That the others have no dates is not one yet.
     expect(body()).toMatch(/Six of the 13 weeks ran/);
     expect(body()).not.toMatch(/no dates? yet/);
+  });
+
+  describe("back after a pause, on new dates", () => {
+    beforeEach(() => {
+      vi.setSystemTime(new Date(BACK_NOW));
+      setPause(false);
+      mockData["seasonSchedule.state"] = BACK_SEASON_STATE;
+      mockData["events.list"] = BACK_EVENTS;
+    });
+
+    it("the vote is open, and says when each time would meet counted from them", () => {
+      render(<SeasonSchedule />);
+      expect(h1()).toHaveTextContent("Season Two meets Wednesdays at 10am Pacific");
+      expect(screen.getAllByRole("button", { name: "I can make this" })).toHaveLength(3);
+      // From the 2026 dates there was no week left to name, though a move was promised.
+      expect(body()).toContain("Week 7 would meet Saturday, January 30.");
+      expect(body()).toContain("Week 7 would meet Tuesday, February 2.");
+      expect(body()).not.toMatch(/Holidays:/);
+    });
+
+    it("with a time the organizers set: the time and the dates, no vote and no promise of a move", () => {
+      mockData["seasonSchedule.state"] = { ...BACK_SEASON_STATE, setByHand: true };
+      render(<SeasonSchedule />);
+      expect(h1()).toHaveTextContent("Season Two meets Wednesdays at 10am Pacific");
+      expect(body()).toContain("The organizers set this time, so there is no vote on it right now.");
+      expect(screen.queryByRole("button", { name: "I can make this" })).toBeNull();
+      expect(body()).not.toMatch(/\bvote (moves|on the weekly)|following|follows|everyone gets an email|Change your picks/i);
+      expect(seo.description).not.toMatch(/vote/i);
+      expect(screen.getByRole("link", { name: /Add the season to your calendar/ })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Every session still to come" })).toBeInTheDocument();
+    });
   });
 
   it("running: the time, the vote, the weeks ahead and the notes are back", () => {

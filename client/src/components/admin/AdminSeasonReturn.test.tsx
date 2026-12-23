@@ -1,0 +1,178 @@
+/**
+ * Season 2's card on Admin > Events, from a pause to the letter that ends it.
+ * What the server does with each press: server/live-return.test.ts.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+
+vi.mock("@/lib/trpc", async () => ({ trpc: (await import("../../../../harness/trpc-stub")).trpc }));
+
+import { mockData, mutationLog } from "../../../../harness/trpc-stub";
+import { RETURN_STATE } from "../../../../harness/seasonFixtures";
+import { AdminLivePause } from "./AdminLivePause";
+import { AdminSeasonSchedule } from "./AdminSeasonSchedule";
+
+const PAUSED = { paused: true, sessions: [] as unknown[] };
+const text = () => document.body.textContent ?? "";
+const sent = (path: string) => mutationLog.filter((m) => m.path === path).map((m) => m.input);
+const LETTER = {
+  ready: true, returnId: 77, subject: "Season Two is back: Wednesdays at 10am Pacific", html: "<p>The letter</p>",
+  people: [
+    { email: "maya@example.org", name: "Maya", reason: "project", fate: null },
+    { email: "kai@example.org", name: null, reason: "project", fate: null },
+    { email: "asked@example.org", name: null, reason: "asked", fate: null },
+  ],
+  unconfirmed: 1, sent: 0, left: 3, stuck: [], failed: [], pressedAt: null, sending: false,
+};
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-23T18:00:00Z") });
+  mutationLog.length = 0;
+  mockData["events.adminLivePause"] = ({ series }: { series: string }) => (series === "season2" ? PAUSED : { paused: true, sessions: [] });
+  mockData["liveReturn.adminState"] = RETURN_STATE;
+  mockData["liveReturn.adminLetter"] = { ready: false, why: "paused" };
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  for (const k of Object.keys(mockData)) delete mockData[k];
+});
+
+describe("bringing the sessions back", () => {
+  const back = () => within(screen.getByRole("region", { name: "Bring the sessions back" }));
+  const save = () => back().getByRole("button", { name: "Save the dates and end the pause" });
+
+  it("lists seven weeks at the vote's time, and one press sends exactly what it lists", () => {
+    render(<AdminLivePause />);
+    expect(back().getByRole("combobox", { name: "Weekly time" })).toHaveDisplayValue("Wednesdays at 10am Pacific, the vote's time");
+    // Eight days on, on the vote's weekday: every reminder can still go out.
+    expect(back().getByLabelText("First date")).toHaveValue("2027-01-06");
+    expect(back().getAllByRole("listitem")).toHaveLength(7);
+    expect(back().getAllByRole("listitem")[0]).toHaveTextContent(/Week 7: .*Wed, Jan 6, 2027, 10:00 AM PST/);
+    expect(text()).toContain("Weeks 7 to 13: January 6 through February 17, 2027.");
+    fireEvent.click(save());
+    expect(sent("liveReturn.adminBringBack")).toEqual([{
+      slot: { key: "wed", hourPT: 10 }, byHand: false,
+      weeks: ["2027-01-06", "2027-01-13", "2027-01-20", "2027-01-27", "2027-02-03", "2027-02-10", "2027-02-17"].map((day, i) => ({ week: 7 + i, day })),
+    }]);
+  });
+
+  it("skipping a date moves the weeks after it along, and it can be taken back", () => {
+    render(<AdminLivePause />);
+    fireEvent.click(back().getByRole("button", { name: /^Skip Wed, Jan 13/ }));
+    expect(back().getAllByRole("listitem")).toHaveLength(8);
+    expect(back().getAllByRole("listitem")[1]).toHaveTextContent(/^Skipped/);
+    expect(back().getAllByRole("listitem")[2]).toHaveTextContent(/Week 8: .*Jan 20/);
+    fireEvent.click(back().getByRole("button", { name: /^Use Wed, Jan 13/ }));
+    expect(back().getAllByRole("listitem")).toHaveLength(7);
+  });
+
+  it("a time the admin sets takes its weekday from the first date, and says the vote stops", () => {
+    render(<AdminLivePause />);
+    fireEvent.change(back().getByRole("combobox", { name: "Weekly time" }), { target: { value: "hand" } });
+    fireEvent.change(back().getByLabelText("First date"), { target: { value: "2027-01-31" } });
+    fireEvent.change(back().getByRole("combobox", { name: "Pacific hour" }), { target: { value: "9" } });
+    expect(text()).toContain("Sundays at 9am Pacific");
+    expect(text()).toContain("While you set the time, the pages ask for no votes.");
+    fireEvent.click(save());
+    expect(sent("liveReturn.adminBringBack")[0]).toMatchObject({ slot: { key: "sun", hourPT: 9 }, byHand: true, weeks: expect.arrayContaining([{ week: 7, day: "2027-01-31" }]) });
+  });
+
+  it("says when another live call is on at the same time", () => {
+    render(<AdminLivePause />);
+    expect(back().getAllByRole("listitem")[0]).toHaveTextContent("Same time as ReGen Civics Open Access Session");
+    expect(back().getAllByRole("listitem")[1]).not.toHaveTextContent("Same time as");
+  });
+
+  it("with no first date it says what is missing and sends nothing", () => {
+    render(<AdminLivePause />);
+    fireEvent.change(back().getByLabelText("First date"), { target: { value: "" } });
+    expect(save()).toHaveAccessibleDescription("Pick the first date.");
+    fireEvent.click(save());
+    expect(sent("liveReturn.adminBringBack")).toEqual([]);
+  });
+
+  it("offers Resume only while the old dates are still ahead, and new dates either way", () => {
+    render(<AdminLivePause />);
+    const season = () => screen.getByText("Season 2").closest('[class*="bg-[#0a1f14]"]') as HTMLElement;
+    expect(within(season()).queryByRole("button", { name: /Resume/ })).toBeNull();
+    cleanup();
+    mockData["events.adminLivePause"] = { paused: true, sessions: [{ id: 1, title: "Week 8", startTime: "2026-12-30T18:00:00Z", status: "cancelled" }] };
+    render(<AdminLivePause />);
+    expect(within(season()).getByRole("button", { name: "Resume with the old dates" })).toBeInTheDocument();
+    expect(back().getByLabelText("First date")).toBeInTheDocument();
+  });
+
+  it("is gone once sessions are ahead", () => {
+    mockData["liveReturn.adminState"] = { ...RETURN_STATE, canReturn: false };
+    render(<AdminLivePause />);
+    expect(screen.queryByRole("region", { name: "Bring the sessions back" })).toBeNull();
+  });
+});
+
+describe("the letter", () => {
+  const letter = () => within(screen.getByRole("region", { name: "Tell people the dates are set" }));
+  const show = (over: Record<string, unknown> = {}) => {
+    mockData["events.adminLivePause"] = { paused: false, sessions: [{ id: 1, title: "Week 7", startTime: "2027-01-06T18:00:00Z", status: "upcoming" }] };
+    mockData["liveReturn.adminState"] = { ...RETURN_STATE, canReturn: false };
+    mockData["liveReturn.adminLetter"] = { ...LETTER, ...over };
+    render(<AdminLivePause />);
+  };
+
+  it("is not there before the sessions are back", () => {
+    render(<AdminLivePause />);
+    expect(screen.queryByRole("region", { name: "Tell people the dates are set" })).toBeNull();
+  });
+
+  it("shows itself, how many get it and why, and sends nothing until it is asked twice", () => {
+    show();
+    expect(text()).toContain("Nobody has been told yet. This letter goes to 3 people, once each, when you send it.");
+    expect(letter().getByTitle("The letter as people will read it")).toHaveAttribute("srcdoc", "<p>The letter</p>");
+    expect(letter().getByText("Accepted projects in the Season").closest("li")).toHaveTextContent(/^2/);
+    expect(letter().getByText("Asked for the dates on the schedule page").closest("li")).toHaveTextContent(/^1/);
+    expect(text()).toContain("One more person asked on the schedule page and never pressed the link that confirms their address");
+    fireEvent.click(letter().getByRole("button", { name: "See who gets it" }));
+    expect(letter().getByText(/Maya, maya@example.org/)).toBeVisible();
+
+    fireEvent.click(letter().getByRole("button", { name: "Send to 3 people" }));
+    expect(sent("liveReturn.adminSendLetter")).toEqual([]);
+    fireEvent.click(letter().getByRole("button", { name: "Yes, send it" }));
+    expect(sent("liveReturn.adminSendLetter")).toEqual([{ series: "season2", returnId: 77 }]);
+  });
+
+  it("Not yet takes the question back, and the keyboard is not lost", () => {
+    show();
+    fireEvent.click(letter().getByRole("button", { name: "Send to 3 people" }));
+    fireEvent.click(letter().getByRole("button", { name: "Not yet" }));
+    expect(letter().getByRole("button", { name: "Send to 3 people" })).toBeInTheDocument();
+    expect(document.activeElement).toHaveTextContent("Tell people the dates are set");
+  });
+
+  it("while it goes out it counts, and cannot be sent again", () => {
+    show({ pressedAt: "2026-12-23T17:59:00Z", sending: true, sent: 1, left: 2 });
+    expect(text()).toContain("Sending. 1 of 3 people has it. The site carries on if you leave this page.");
+    expect(letter().queryByRole("button", { name: /Send to|Yes, send it/ })).toBeNull();
+  });
+
+  it("afterwards it says who has it, who may not, and offers the ones who are new", () => {
+    show({ pressedAt: "2026-12-23T17:00:00Z", sent: 1, left: 1, stuck: ["kai@example.org"], failed: ["old@example.org"] });
+    expect(text()).toContain("Sent to 1 person. One person on the list has not had it yet.");
+    expect(text()).toContain("this may not have arrived: kai@example.org.");
+    expect(text()).toContain("The mail service would not deliver to old@example.org.");
+    expect(letter().getByRole("button", { name: "Send to 1 person" })).toBeInTheDocument();
+  });
+});
+
+it("notes filed while no session was ahead are not called after the Season", () => {
+  mockData["seasonSchedule.adminFeedback"] = [{ id: 1, week: null, displayName: "Jo", projectName: null, topic: "How do we keep going?", facilitation: null, isPublic: false, createdAt: "2026-11-20T18:00:00Z" }];
+  mockData["seasonSchedule.adminState"] = {
+    name: "Season Two", offered: [RETURN_STATE.voted], tally: { slots: [], counts: {}, voters: 0, projects: 0 }, leader: null, leaderSince: null, pinned: null,
+    held: { key: "sun", hourPT: 9 }, setByHand: true, scheduled: { ...RETURN_STATE.voted, key: "sun", label: "Sundays at 9am Pacific" }, applied: null,
+    followsFrom: "2026-10-02T00:00:00Z", defaultFollowsFrom: "2026-10-02T00:00:00Z", following: true, decidedAt: "2026-10-02T00:00:00Z", selectionVideos: false,
+    revealNamesAt: 7, opening: { key: "sat", hourPT: 11 }, sessions: [],
+  };
+  render(<AdminSeasonSchedule />);
+  expect(text()).toContain("While no session was ahead");
+  expect(text()).not.toContain("After the Season");
+  expect(text()).toContain("Sundays at 9am Pacific (set by hand)");
+});

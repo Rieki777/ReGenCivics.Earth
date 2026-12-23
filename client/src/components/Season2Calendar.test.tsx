@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import { Season2Calendar } from "./Season2Calendar";
 import {
   openAccessGoogleUrl,
@@ -50,11 +50,40 @@ vi.mock("@/components/LivePauseNotice", () => ({
 }));
 
 /** Where Season Two's sessions stand while the pause is off. */
-const season = vi.hoisted(() => ({ phase: "running" }));
-vi.mock("@/components/CallTimeVoteNudge", () => ({ useSeasonCalls: () => (pauseState.season2 ? "paused" : season.phase) }));
+const season = vi.hoisted(() => ({ phase: "running", setByHand: false, span: null as string | null }));
+vi.mock("@/components/CallTimeVoteNudge", () => {
+  const phase = () => (pauseState.season2 ? "paused" : season.phase);
+  return {
+    useSeasonCalls: phase,
+    useSeasonStanding: () => ({ phase: phase(), voteOpen: !season.setByHand && ["before", "running", "between"].includes(phase()), setByHand: season.setByHand, span: season.span }),
+  };
+});
 
 const WEEK_1 = episodeTitle(SEASON2_CURRICULUM[0]!);
 const WEEK_13 = episodeTitle(SEASON2_CURRICULUM[12]!);
+
+describe("the line about the thirteen weeks", () => {
+  const line = () => screen.getByText(/Thirteen weekly sessions/).textContent;
+  afterEach(() => { season.span = null; season.setByHand = false; });
+
+  it("gives the live dates, each with its own year, and none before they load", () => {
+    render(<Season2Calendar />);
+    expect(line()).toMatch(/^Thirteen weekly sessions\. Selection Day/);
+    season.span = "September 26, 2026 through March 17, 2027";
+    render(<Season2Calendar />);
+    expect(screen.getAllByText(/Thirteen weekly sessions/)[1]).toHaveTextContent("Thirteen weekly sessions, September 26, 2026 through March 17, 2027. Selection Day");
+  });
+
+  it("credits the vote only while the vote decides", () => {
+    render(<Season2Calendar />);
+    expect(line()).toMatch(/The land projects pick the weekly time on the Season Schedule, and every date here follows it\./);
+    cleanup();
+    season.setByHand = true;
+    render(<Season2Calendar />);
+    expect(line()).toMatch(/Every week is on the Season Schedule\.$/);
+    expect(line()).not.toMatch(/pick the weekly time/);
+  });
+});
 
 describe("Season2Calendar", () => {
   beforeEach(() => {
@@ -66,6 +95,8 @@ describe("Season2Calendar", () => {
     pauseState.season2 = false;
     pauseState.open_access = false;
     season.phase = "running";
+    season.setByHand = false;
+    season.span = null;
   });
 
   it("shows only the pause notice, with no calendar links, when both series are paused", () => {

@@ -13,6 +13,18 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-23 (hub): Season 2's sessions can come back, and the letter the pause promised exists
+
+- **Why**: every page and letter says "We will email you when the next dates are set". Nothing sent that, and lifting the pause would have left the weeks without reminders and the vote moving nothing. ADR-97.
+- **Bring the sessions back** (Admin > Events, Season 2's card): first date, weekly time (the vote's, or one the admin sets), skip what doesn't work, one press. All seven weeks get dates and reminders and the pause ends, or nothing changes. No email.
+- **The vote** moves those weeks as it moved the first ones, counted from their new dates. With a time set by hand, or a pin, no page or letter asks for a vote or promises a move.
+- **The letter** (same card, a second press): preview, how many people and why, once each, even with two servers or a deploy half way. Accepted projects, people signed up for one of these sessions, people who asked on the quiet schedule page, and the Circle's members when the Circle returns. Dates in Pacific time, a calendar to subscribe to, and a stop link.
+- **Found on the way**: a week's old "in 7 days" record would have kept its new reminder from going. A page load could have cancelled the sessions while they were being saved. An unconfirmed newsletter sign-up stopped an accepted project's reminders. The stop link said "invalid" to anyone not on the newsletter. The Circle's member list read empty after a long break.
+- **Pages from the live rows**: `/season2` and its calendar, `/seasons`, `/schedule`, `/join`, the Gardener's briefing between dates, the admin's notes label.
+- Open: `drizzle/0313_session_dates_signups.sql` is to be applied after the deploy (safe either way; it also picks up who asked before it). The public Google Calendar does not get the new dates by itself: only the subscription feeds do. With the database down, the Season's feed still answers with the 2026 dates (`server/lib/calendarFeed.ts`).
+
+---
+
 ## 2026-12-23 (hub): answers arrive at once, wherever the visitor is
 
 - **Why**: the schedule's list took 5.0 to 5.3 seconds on the live site, every time, and everything asked with it waited too, so /schedule and /season-schedule showed empty boxes. The database is in Amsterdam, and for everyone served from California one question to it takes about 150 ms. The list asked about 30, one after another, before it read a single session.
