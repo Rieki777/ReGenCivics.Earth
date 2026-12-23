@@ -148,7 +148,7 @@ export const APPLY_ANYTIME_LINE =
  * 2026-10-01).
  */
 export const ACCEPTANCE_LINE =
-  "Being accepted means your project meets the minimum criteria to take part in crowdpooling. From there it's up to each village and project to follow along, join the sessions, watch any you missed, and do the parts your project needs to join the crowdpooling round.";
+  "Being accepted means your project meets the minimum criteria to take part in crowdpooling. From there it's up to each village and project to follow along, watch the sessions, and do the parts your project needs to join the crowdpooling round.";
 
 /** Every line the site shows about applying, for a given status. */
 export function applicationCopy(s: IntakeStatus) {
