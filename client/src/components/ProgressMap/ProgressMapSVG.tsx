@@ -84,6 +84,7 @@ function Landmark({
   onKeyFocus?: (on: boolean) => void;
 }) {
   const half = LANDMARK_SIZE / 2;
+  const src = getLandmarkSrc(node.id);
   const x = node.x - half;
   const y = node.y - half;
   const open = state !== "locked";
@@ -136,17 +137,22 @@ function Landmark({
         <circle cx={node.x} cy={node.y} r={half + 4} fill="none" stroke={color} strokeWidth={1.5} opacity={0.55} />
       )}
 
-      {/* Landmark illustration */}
-      <image
-        href={getLandmarkSrc(node.id)}
-        x={x}
-        y={y}
-        width={LANDMARK_SIZE}
-        height={LANDMARK_SIZE}
-        preserveAspectRatio="xMidYMid meet"
-        opacity={state === "locked" ? 0.45 : 1}
-        filter={filterId}
-      />
+      {/* Landmark illustration, or a plain disc in the path's colour for a
+          landmark whose picture isn't made yet. */}
+      {src ? (
+        <image
+          href={src}
+          x={x}
+          y={y}
+          width={LANDMARK_SIZE}
+          height={LANDMARK_SIZE}
+          preserveAspectRatio="xMidYMid meet"
+          opacity={state === "locked" ? 0.45 : 1}
+          filter={filterId}
+        />
+      ) : (
+        <circle cx={node.x} cy={node.y} r={half - 10} fill={color} opacity={state === "locked" ? 0.45 : 0.9} filter={filterId} />
+      )}
 
       {/* Locked dashed ring */}
       {state === "locked" && (

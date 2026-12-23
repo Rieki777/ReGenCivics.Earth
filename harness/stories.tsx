@@ -86,6 +86,7 @@ import { Button } from "@/components/ui/button";
 import { CommandPalette } from "@/components/CommandPalette";
 import { CalculatorWeightsSheet } from "@/components/CalculatorWeightsSheet";
 import CommunityPost from "@/pages/CommunityPost";
+import { LanguageProvider } from "@/contexts/LanguageContext";
 import FormCompanion from "@/components/companion/FormCompanion";
 import { SharePanel } from "@/components/SharePanel";
 import { Card } from "@/components/ui/card";
@@ -205,9 +206,11 @@ const OWN_THREAD = {
 function ThreadPage() {
   const { hook } = memoryLocation({ path: "/community/post/7", static: true });
   return (
-    <Router hook={hook}>
-      <Route path="/community/post/:id"><CommunityPost /></Route>
-    </Router>
+    <LanguageProvider>
+      <Router hook={hook}>
+        <Route path="/community/post/:id"><CommunityPost /></Route>
+      </Router>
+    </LanguageProvider>
   );
 }
 
@@ -1002,8 +1005,10 @@ const SEEDS_CLAIM_ROW = {
   originalUsdTotal: 1240.5, spentUsdAmount: 0, claimedUsdAmount: 2750.5, regenAmount: 27505, creditedRegen: 12405,
   baseWalletAddress: "0x1111111111111111111111111111111111111111", isDispute: true,
   disputeReason: SEEDS_DRAFT.disputeExplanation,
+  // A picture that exists: uploads/a.png never did, so the admin's thumbnail
+  // came back as an error and the new picture-missing check said so.
   evidenceUrls: JSON.stringify([
-    "https://assets.regencivics.earth/uploads/a.png",
+    "https://assets.regencivics.earth/core/core-crest-128.webp",
     "https://assets.regencivics.earth/uploads/b.pdf",
     "https://explorer.telos.net/transaction/77be0c12d9a83f5577be0c12d9a83f5577be0c12d9a83f55",
   ]),
