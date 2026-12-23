@@ -3,7 +3,7 @@
  * Writes to Railway MySQL via trpc.generalInquiries.submit and trpc.newsletter.subscribe
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { DataProtectionBadge } from "@/components/DataProtectionBadge";
 import { SEO, pageSEO } from "@/components/SEO";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ import { PageWrapper } from "@/components/PageWrapper";
 import { FormCompanion } from "@/components/companion";
 import { markNewsletterSubscribed } from "@/utils/newsletter";
 import { cdnImg } from "@/lib/utils";
+import { waitOr } from "@/lib/requestErrors";
 import { COOP } from "@shared/fund";
 
 // Path types matching the database enum
@@ -291,8 +292,11 @@ export default function Connect() {
   
   const newsletterMutation = trpc.newsletter.subscribe.useMutation({
     onSuccess: () => markNewsletterSubscribed(),
-    onError: (error) => console.error("Newsletter subscription failed:", error.message),
+    onError: () => {}, // said on the thank-you screen, so main.tsx shows no toast as well
   });
+  const newsletterNote = useRef<HTMLDivElement>(null);
+  const subscribeToNewsletter = () =>
+    newsletterMutation.mutate({ email, name: fullName || undefined, source: "connect_form" });
   
   const joinRequestMutation = trpc.projectJoinRequests.create.useMutation();
 
@@ -328,6 +332,8 @@ export default function Connect() {
           }
         });
       }
+      // The message goes first, so one that has to be sent again signs up once.
+      if (newsletterOptIn) subscribeToNewsletter();
       setStep("success");
       setIsSubmitting(false);
     },
@@ -335,7 +341,6 @@ export default function Connect() {
       console.error("Submission error:", error);
       setIsSubmitting(false);
       setSubmitError(error?.message || "Submission failed. Please try again.");
-      window.scrollTo({ top: 0, behavior: "smooth" });
     },
   });
   
@@ -401,15 +406,6 @@ export default function Connect() {
       whyIdealFit: whyIdealFit || undefined,
       organizationalCapital: organizationalCapital.length > 0 ? JSON.stringify(organizationalCapital) : undefined,
     });
-    
-    // Auto-subscribe to newsletter if opted in
-    if (newsletterOptIn && email) {
-      newsletterMutation.mutate({
-        email,
-        name: fullName || undefined,
-        source: "connect_form" as const,
-      });
-    }
   };
   
   const toggleArrayItem = (array: string[], setArray: (arr: string[]) => void, item: string) => {
@@ -1234,6 +1230,28 @@ export default function Connect() {
                 based on your interests.
               </p>
               
+              {/* What came of the newsletter tick. It stays in place while it
+                  is tried again, so the keyboard's place stays with it. */}
+              {newsletterOptIn && (
+                <div ref={newsletterNote} role="status" tabIndex={-1} className="mb-6 text-sm text-white/90">
+                  {newsletterMutation.isPending && <p>Signing you up for the newsletter.</p>}
+                  {newsletterMutation.isSuccess && <p>Check your email for a link to confirm the newsletter.</p>}
+                  {newsletterMutation.isError && (
+                    <>
+                      <p>The newsletter signup did not go through. {waitOr(newsletterMutation.error, "Please try again.")}</p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="mt-3 min-h-11 border-2 border-[#7dd87d] text-[#7dd87d] hover:bg-[#7dd87d]/10"
+                        onClick={() => { newsletterNote.current?.focus(); subscribeToNewsletter(); }}
+                      >
+                        Try the newsletter again
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
+              
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Link href="/">
                   <Button variant="outline" className="border-2 border-[#7dd87d] text-[#7dd87d] hover:bg-[#7dd87d]/10">
@@ -1354,7 +1372,7 @@ export default function Connect() {
               
               {/* Submit error summary */}
               {submitError && (
-                <div className="bg-red-900/30 border border-red-500/40 rounded-lg p-3 text-sm text-red-400">
+                <div role="alert" className="bg-red-900/30 border border-red-500/40 rounded-lg p-3 text-sm text-red-400">
                   {submitError}
                 </div>
               )}

@@ -330,12 +330,120 @@ export function pickOpenRouterModel(task: LLMTask): string {
   }
 }
 
+// ── Retired models ───────────────────────────────────────────────────────────
+// A tier variable set on the server can go on naming a model after its maker
+// switches it off, and changing a default in env.ts does nothing for a variable
+// that is already set. So the switch happens here, by date, and nobody has to
+// edit a variable that morning.
+//
+// `replacements` is in order of preference, and ADR-45 decides who may be used:
+// only a model with a `passedHarness` date ever receives a request.
+//   - From `retiresOn` (midnight UTC) on, the first one that has passed is used.
+//   - Before that date the named model keeps working, unless the FIRST choice
+//     has passed. Then the move happens straight away, with time to spare.
+//   - If none has passed by the date, the tier goes to the Anthropic failover.
+//
+// To move to the first choice: run
+//   npx tsx scripts/eval-llm-candidates.ts --model openai/gpt-6-luna --tier all
+// and, when every prompt passes, put that day's date in `passedHarness`.
+
+export type RetiredModel = {
+  /** First day the model may not answer, YYYY-MM-DD, read as midnight UTC. */
+  retiresOn: string;
+  replacements: Array<{
+    model: string;
+    /** Day it passed every golden prompt (`--tier all`), or null if it has not. */
+    passedHarness: string | null;
+  }>;
+};
+
+// OpenAI and OpenRouter both name gpt-6-luna for all four (notices of October
+// 2026). It costs less than gpt-4o-mini ($0.10/$0.50 per M against $0.15/$0.60)
+// and it is a reasoning model, so it gets the call shapes above. It has not been
+// through the harness yet. gemini-2.5-flash-lite has (5/5, ADR-45), it already
+// carries the light tier, and Google lists no end date for it. Its pass is older
+// than the harness's photo prompt, so run it once more when a key is at hand.
+const GPT_4_SUCCESSORS: RetiredModel["replacements"] = [
+  { model: "openai/gpt-6-luna", passedHarness: null },
+  { model: "google/gemini-2.5-flash-lite", passedHarness: "2026-07-17" },
+];
+
+/** Keyed by the plain slug; dated and `:variant` forms are matched to it. */
+export const RETIRED_MODELS: Record<string, RetiredModel> = {
+  "openai/gpt-4o": { retiresOn: "2027-01-14", replacements: GPT_4_SUCCESSORS },
+  "openai/gpt-4o-mini": { retiresOn: "2027-01-14", replacements: GPT_4_SUCCESSORS },
+  "openai/gpt-4.1": { retiresOn: "2027-01-14", replacements: GPT_4_SUCCESSORS },
+  "openai/gpt-4.1-mini": { retiresOn: "2027-01-14", replacements: GPT_4_SUCCESSORS },
+};
+
+/** "openai/gpt-4o-mini-2024-07-18:floor" and "openai/gpt-4o-mini" are one model. */
+function retirementOf(model: string): RetiredModel | undefined {
+  const slug = model.trim().toLowerCase().replace(/:.*$/, "").replace(/-\d{4}-\d{2}-\d{2}$/, "");
+  return Object.hasOwn(RETIRED_MODELS, slug) ? RETIRED_MODELS[slug] : undefined;
+}
+
+function hasRetired(entry: RetiredModel | undefined, now: Date): boolean {
+  return entry !== undefined && now.getTime() >= Date.parse(entry.retiresOn);
+}
+
+/**
+ * The model to ask for when a tier names `model`: the same one, its tested
+ * replacement, or null when it is gone and nothing tested can take over.
+ */
+export function resolveRetiredModel(model: string, now: Date = new Date()): string | null {
+  const entry = retirementOf(model);
+  if (!entry) return model;
+  const usable = entry.replacements.filter((r) => r.passedHarness && !hasRetired(retirementOf(r.model), now));
+  if (hasRetired(entry, now)) return usable[0]?.model ?? null;
+  return usable[0] && usable[0] === entry.replacements[0] ? usable[0].model : model;
+}
+
+// One line per situation per server start. These run on every AI call.
+const modelNotices = new Set<string>();
+function noticeOnce(line: string): void {
+  if (modelNotices.has(line)) return;
+  modelNotices.add(line);
+  console.warn(line);
+}
+
+/** Test-only reset. */
+export function _resetModelNoticesForTests(): void {
+  modelNotices.clear();
+}
+
+/**
+ * The tier's OpenRouter model after retirements. Null means its model is gone
+ * and nothing tested replaces it, so the chain skips a call that would fail and
+ * starts at Anthropic. With no Anthropic key there is nowhere else to go, and
+ * the retired name is still worth asking for.
+ */
+function openRouterModelFor(task: LLMTask): string | null {
+  const named = pickOpenRouterModel(task);
+  const entry = retirementOf(named);
+  if (!entry) return named;
+  const now = new Date();
+  const model = resolveRetiredModel(named, now);
+  const gone = hasRetired(entry, now);
+  const what = `[llm] ${task} tier names ${named}, which ${gone ? "retired" : "retires"} on ${entry.retiresOn}`;
+  if (model === named) {
+    const next = resolveRetiredModel(named, new Date(entry.retiresOn));
+    noticeOnce(`${what}. From that day it uses ${next ?? "the Anthropic failover"}.`);
+  } else if (model) {
+    noticeOnce(`${what}. Using ${model} instead.`);
+  } else {
+    const instead = ENV.anthropicApiKey ? "Using the Anthropic failover" : "No failover key is set, so still asking for it";
+    noticeOnce(`${what}, and no replacement has passed the eval harness. ${instead}.`);
+    return ENV.anthropicApiKey ? null : named;
+  }
+  return model;
+}
+
 /**
  * The ordered provider chain (ADR-43). OpenRouter runs FIRST when its key is
- * set, with the per-task cheapest model; first-party Anthropic is the
- * automatic fallback when OpenRouter errors on credit/quota/rate limits or
- * model routing (see isFailoverError). If only one key is present, the chain
- * has a single entry.
+ * set, with the per-task cheapest model, or its tested replacement once that
+ * model has retired; first-party Anthropic is the automatic fallback when
+ * OpenRouter errors on credit/quota/rate limits or model routing (see
+ * isFailoverError). If only one key is present, the chain has a single entry.
  */
 function providerChain(task: LLMTask): ProviderEntry[] {
   const chain: ProviderEntry[] = [];
@@ -344,10 +452,13 @@ function providerChain(task: LLMTask): ProviderEntry[] {
     // through to the paid light model when the free endpoint rate-limits (429)
     // or has no allowed provider under the account's data policy. Off unless
     // LLM_MODEL_LIGHT_FREE is set (see env.ts privacy gate).
-    if (task === "light" && ENV.llmModelLightFree) {
-      chain.push({ provider: "openrouter", client: openrouterClient(), model: ENV.llmModelLightFree });
+    // A retired free model is dropped: the paid tier below already covers it.
+    const free = task === "light" ? ENV.llmModelLightFree : "";
+    if (free && resolveRetiredModel(free) === free) {
+      chain.push({ provider: "openrouter", client: openrouterClient(), model: free });
     }
-    chain.push({ provider: "openrouter", client: openrouterClient(), model: pickOpenRouterModel(task) });
+    const model = openRouterModelFor(task);
+    if (model) chain.push({ provider: "openrouter", client: openrouterClient(), model });
   }
   if (ENV.anthropicApiKey) {
     chain.push({ provider: "anthropic", client: anthropicClient(), model: anthropicModel() });
@@ -372,15 +483,21 @@ export function _providerChainForTests(task: LLMTask): Array<{ provider: string;
  * model-routing failures (a deprecated slug 404, or OpenRouter's "No allowed
  * providers are available for the selected model") also fail over: they took
  * every AI feature down at once on 2026-07-14, and the direct Anthropic path
- * still works when they happen. Other ordinary errors (bad request, 401) do
+ * still works when they happen. A retired model arrives as "No endpoints found
+ * for openai/gpt-4o-mini", which says neither "model" nor "provider", so that
+ * wording is matched by name. Other ordinary errors (bad request, 401) do
  * NOT fail over, so real bugs still surface. Exported for testing.
  */
 export function isFailoverError(err: any): boolean {
   const status = err?.status ?? err?.statusCode;
-  if (status === 402 || status === 429 || status === 529) return true;
+  if (status === 402 || status === 410 || status === 429 || status === 529) return true;
   const msg = String(err?.error?.message ?? err?.message ?? "").toLowerCase();
-  if (status === 404) return /model|provider/.test(msg);
-  if (/no allowed providers|not a valid model/.test(msg)) return true;
+  if (status === 404) return /model|provider|no endpoints/.test(msg);
+  if (/no allowed providers|no endpoints found|no available model provider|not a valid model/.test(msg)) return true;
+  // "The model X has been retired", in whichever word the maker chose. "model"
+  // has to come first, so "`temperature` is deprecated for this model" stays an
+  // ordinary bad request.
+  if (/\bmodel\b.*\b(deprecated|retired|decommissioned|discontinued|no longer (available|supported))\b/.test(msg)) return true;
   return /credit|billing|quota|insufficient|balance|payment required|rate limit|over.?loaded/.test(msg);
 }
 

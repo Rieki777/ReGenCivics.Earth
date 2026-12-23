@@ -4,6 +4,7 @@
  */
 
 import crypto from 'node:crypto';
+import { TOO_MANY_REQUESTS } from '@shared/const';
 import sanitizeHtml from 'sanitize-html';
 import { Request, Response, NextFunction } from 'express';
 import { cacheGet, cacheSet, cacheDel, isCacheAvailable } from '../cache';
@@ -172,14 +173,39 @@ export function rateLimitRouteKey(req: Pick<Request, 'baseUrl' | 'path'>): strin
 }
 
 /**
+ * True when a browser is opening an address as a page, false for a script or a
+ * page's own fetch. Browsers say which in Sec-Fetch-Mode; one too old to send
+ * it still asks for text/html.
+ */
+export function isPageLoad(req: { headers: Request['headers'] }): boolean {
+  const mode = req.headers['sec-fetch-mode'];
+  if (typeof mode === 'string') return mode === 'navigate';
+  return String(req.headers.accept ?? '').includes('text/html');
+}
+
+/**
  * Rate Limiting Middleware
  * Prevents abuse of public endpoints. Each mounted route counts on its own
  * (rateLimitRouteKey), per IP.
+ *
+ * Over the limit the answer is 429, JSON, and Retry-After. A route people reach
+ * by following a link passes onPageLoad, which answers a page load with a page
+ * they can read instead ("Continue with Google" used to end on raw JSON).
  */
 export function rateLimitMiddleware(
   windowMs: number = 15 * 60 * 1000,
-  maxRequests: number = 100
+  maxRequests: number = 100,
+  onPageLoad?: (req: Request, res: Response) => void
 ) {
+  const refuse = (req: Request, res: Response, resetTime: number) => {
+    if (onPageLoad && isPageLoad(req)) {
+      onPageLoad(req, res);
+      return;
+    }
+    res.setHeader('Retry-After', String(Math.max(1, Math.ceil((resetTime - Date.now()) / 1000))));
+    res.status(429).json({ error: TOO_MANY_REQUESTS });
+  };
+
   return async (req: Request, res: Response, next: NextFunction) => {
     const ip = clientIp(req);
     const routeKey = rateLimitRouteKey(req);
@@ -192,7 +218,7 @@ export function rateLimitMiddleware(
         const current = await cacheGet<{ count: number; resetTime: number }>(key);
         if (current && now < current.resetTime) {
           if (current.count >= maxRequests) {
-            res.status(429).json({ error: 'Too many requests, please try again later' });
+            refuse(req, res, current.resetTime);
             return;
           }
           await cacheSet(key, { count: current.count + 1, resetTime: current.resetTime }, windowSec);
@@ -209,7 +235,7 @@ export function rateLimitMiddleware(
     const record = rateLimitFallback.get(key);
     if (record && now < record.resetTime) {
       if (record.count >= maxRequests) {
-        res.status(429).json({ error: 'Too many requests, please try again later' });
+        refuse(req, res, record.resetTime);
         return;
       }
       record.count++;

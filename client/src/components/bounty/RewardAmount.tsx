@@ -83,7 +83,7 @@ export function RewardAmount({ amount, tokenType, breakdown, tone = "dark", size
           <button
             type="button"
             aria-label={`How the ${label} reward was calculated`}
-            className={`inline-flex items-center justify-center ${infoColor} transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7dd87d]/50 rounded-full`}
+            className={`inline-flex size-6 pointer-coarse:size-11 items-center justify-center ${infoColor} transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7dd87d]/50 rounded-full`}
             onClick={(e) => e.stopPropagation()}
           >
             <Info className="w-3.5 h-3.5" />

@@ -10,6 +10,7 @@ import { getDb, setSiteSetting } from "./db";
 import { events, eventSignups, eventAutoReminders, interopTimeVotes, siteSettings } from "../drizzle/schema";
 import {
   addCircleSignups,
+  circleRosterIds,
   ensureVotesTable,
   leaveCircle,
   reopenCancelledWeeks,
@@ -201,5 +202,28 @@ describe.skipIf(skipIfNoDb)("Interoperability Circle sync", () => {
     expect(back.map((x) => x.id)).toEqual(expect.arrayContaining(live.map((x) => x.id)));
     const weeks = new Set(back.map((x) => x.startTime.toISOString().slice(0, 10)));
     expect(weeks.size).toBe(back.length);
+  });
+
+  it("on a break so long that no week is left ahead, a new partner's place is kept and leaving still works", async () => {
+    const db = (await getDb())!;
+    const held = "interop-circle-held@example.com";
+    const now = new Date("2030-06-05T12:00:00Z");
+    await setSiteSetting(INTEROP_PAUSED_SETTING, "1");
+    await syncInteropCircle({ force: true, now });
+    expect(await upcomingCircleRows(db, now)).toHaveLength(0);
+
+    const roster = await circleRosterIds(db, now);
+    expect(roster).toHaveLength(1);
+    await addCircleSignups(db, roster, [{ email: held, name: "Held" }, { email: EMAIL, name: "Tester" }]);
+    await leaveCircle(db, EMAIL, now);
+
+    await setSiteSetting(INTEROP_PAUSED_SETTING, "");
+    await syncInteropCircle({ force: true, now });
+    const [first] = await upcomingCircleRows(db, now);
+    const onIt = await db
+      .select({ email: eventSignups.email })
+      .from(eventSignups)
+      .where(and(eq(eventSignups.eventId, first.id), isNull(eventSignups.cancelledAt)));
+    expect(onIt.map((s) => s.email)).toEqual([held]);
   });
 });

@@ -66,7 +66,7 @@ export function LandProjectVoteField({
         onBlur={onBlur}
         placeholder="Project name"
         aria-label="Your land project"
-        className="min-h-11 w-full rounded-xl border border-white/45 bg-white/10 px-4 py-2 text-base text-white placeholder-white/40 focus:border-[#e3ac4f] focus:outline focus:outline-[3px] focus:outline-offset-2 focus:outline-white md:text-sm"
+        className="min-h-11 w-full rounded-xl border border-white/45 bg-white/10 px-4 py-2 text-base text-white placeholder-white/65 focus:border-[#e3ac4f] focus:outline focus:outline-[3px] focus:outline-offset-2 focus:outline-white md:text-sm"
       />
       <ApplyLink />
     </div>

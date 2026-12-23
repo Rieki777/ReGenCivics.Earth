@@ -4,10 +4,17 @@
  * Stores preference in localStorage. Shows on first visit only.
  * Supports "Manage Cookies" re-trigger via custom event.
  * Styled to match the enchanted forest theme.
+ *
+ * It waits its turn: while any dialog is open, and on /sign-in until the person
+ * leaves that page (unless they open it there with "Manage Cookies"). Waiting
+ * is no answer. Only the two buttons and Escape store one, and AnalyticsLoader
+ * loads nothing until "accepted" is stored.
  */
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useSyncExternalStore } from "react";
+import { useRoute } from "wouter";
 import { Cookie, Shield } from "lucide-react";
+import { isModalOpen } from "@/hooks/useModalOpen";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 
@@ -52,13 +59,53 @@ export function resetCookieConsent() {
   window.dispatchEvent(new CustomEvent(MANAGE_COOKIES_EVENT));
 }
 
+/**
+ * True while any dialog is open.
+ *
+ * For Radix dialogs isModalOpen reads the lock they put on the page:
+ * data-scroll-locked on <body>, there from opening until the last of the
+ * closing animation. It is the surest sign because it stands for the thing that
+ * matters here. A locked page takes no presses outside the dialog, so this box
+ * can be seen and not answered. The dialog's own data-state turns "closed"
+ * while it is still fading out.
+ *
+ * The site's hand-built windows (the More menu, the welcome, "before you go")
+ * don't set that lock. They say aria-modal="true", and are in the page only
+ * while they are open; a new one has to do the same to be seen here. This box
+ * is neither, so it never counts itself.
+ */
+export function isAnyDialogOpen(): boolean {
+  return isModalOpen() || document.querySelector('[aria-modal="true"]') !== null;
+}
+
+/**
+ * Calls back when a dialog may have opened or closed. The whole page is
+ * watched, because the hand-built windows mount wherever their button is, so
+ * this runs only while the box has something to ask.
+ */
+function watchDialogs(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ["data-scroll-locked", "data-state"],
+  });
+  return () => observer.disconnect();
+}
+const watchNothing = () => () => {};
+
 export default function CookieConsent() {
+  // `visible` says there is something to ask, `showing` that now is the time.
   const [visible, setVisible] = useState(false);
   const [animating, setAnimating] = useState(false);
+  const [openedByHand, setOpenedByHand] = useState(false);
+  const [onSignIn] = useRoute("/sign-in");
+  const dialogOpen = useSyncExternalStore(visible ? watchDialogs : watchNothing, isAnyDialogOpen);
+  const showing = visible && !dialogOpen && (!onSignIn || openedByHand);
 
   const showBanner = useCallback(() => {
     setVisible(true);
-    requestAnimationFrame(() => setAnimating(true));
   }, []);
 
   useEffect(() => {
@@ -73,20 +120,43 @@ export default function CookieConsent() {
 
   // Listen for "Manage Cookies" event
   useEffect(() => {
-    const handleManageCookies = () => showBanner();
+    const handleManageCookies = () => {
+      setOpenedByHand(true);
+      showBanner();
+    };
     window.addEventListener(MANAGE_COOKIES_EVENT, handleManageCookies);
     return () => window.removeEventListener(MANAGE_COOKIES_EVENT, handleManageCookies);
   }, [showBanner]);
 
-  // ESC key dismisses the banner (accepts essential only)
+  // Opened by hand counts for the page it was opened on.
+  useEffect(() => setOpenedByHand(false), [onSignIn]);
+
+  // Each time it comes up it slides in, a frame after it mounts. Someone who
+  // answered in another tab while it waited here isn't asked again.
   useEffect(() => {
-    if (!visible) return;
+    if (!showing) return;
+    if (getStoredConsent() !== null) {
+      setVisible(false);
+      return;
+    }
+    const frame = requestAnimationFrame(() => setAnimating(true));
+    return () => {
+      cancelAnimationFrame(frame);
+      setAnimating(false);
+    };
+  }, [showing]);
+
+  // ESC key dismisses the banner (accepts essential only). It listens from the
+  // frame it slides in, so the Escape that closes a dialog answers nothing here.
+  useEffect(() => {
+    if (!showing || !animating) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleDecline();
+      // A key held down since the dialog closed keeps repeating.
+      if (e.key === 'Escape' && !e.repeat) handleDecline();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [visible]);
+  }, [showing, animating]);
 
   const handleAccept = () => {
     storeConsent("accepted");
@@ -103,10 +173,13 @@ export default function CookieConsent() {
 
   const dismiss = () => {
     setAnimating(false);
-    setTimeout(() => setVisible(false), 300);
+    setTimeout(() => {
+      setVisible(false);
+      setOpenedByHand(false);
+    }, 300);
   };
 
-  if (!visible) return null;
+  if (!showing) return null;
 
   return (
     <div

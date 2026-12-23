@@ -38,12 +38,12 @@ import { isNewsletterSubscribed } from "@/utils/newsletter";
 import { BannerDisplay } from "@/components/BannerDisplay";
 import { PageTransition, ScrollRevealMotion } from "@/components/PageTransition";
 import { CommunityFeedTabs } from "@/components/CommunityFeedTabs";
-import { CommunityPulse, freshestThread } from "@/components/CommunityPulse";
+import { COMMUNITY_SIGN_IN_HREF, useLatestThreads } from "@/components/LatestThreads";
+import { CommunityPulse } from "@/components/CommunityPulse";
 import { LandscapeSVG } from "@/components/backgrounds/LandscapeSVG";
 import { ReadableScrim } from "@/components/ReadableScrim";
 import { VineDivider } from "@/components/dividers/VineDivider";
 import { Pullquote } from "@/components/Pullquote";
-import { ForYouLabel } from "@/components/ForYouLabel";
 import { LIGHT_CARD_FIELD } from "@/lib/fieldStyles";
 import { decodeEntities } from "@/utils/sanitize";
 import { DebouncedSearchInput, type DebouncedSearchHandle } from "@/components/DebouncedSearchInput";
@@ -67,21 +67,6 @@ const iconMap: Record<string, React.ReactNode> = {
   Leaf: <Leaf className="w-5 h-5" />,
   Sparkles: <Sparkles className="w-5 h-5" />,
 };
-
-function timeAgo(date: Date | string): string {
-  const now = new Date();
-  const d = new Date(date);
-  const seconds = Math.floor((now.getTime() - d.getTime()) / 1000);
-  if (seconds < 60) return 'just now';
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
-  const months = Math.floor(days / 30);
-  return `${months}mo ago`;
-}
 
 // Static card images for land projects - augmented at runtime with DB data
 const STATIC_PROJECT_META: Record<string, { image: string; location?: string }> = {
@@ -204,7 +189,7 @@ const CommunitySearch = memo(function CommunitySearch({ query, onQueryChange }: 
 });
 
 export default function Community() {
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, loading: authLoading } = useAuth();
   const [, navigate] = useLocation();
   // The search text once typing pauses (the search box keeps the live text).
   const [searchQuery, setSearchQuery] = useState("");
@@ -216,7 +201,6 @@ export default function Community() {
     try { return sessionStorage.getItem("community_active_section") || null; } catch { return null; }
   });
   const sectionPanelRef = useRef<HTMLDivElement>(null);
-  const loadMoreRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     try {
@@ -235,10 +219,12 @@ export default function Community() {
     }
   };
 
-  // Repeat visitors land at the section-picker grid instead of the intro
-  // up top. First visit sets the flag and keeps the full scroll position;
-  // subsequent visits scroll to #community-section-picker once mounted.
+  // People who have been here before skip the intro: a signed-out visitor lands
+  // at the latest threads, a member at the section picker. The first visit sets
+  // the flag and stays at the top. Once per visit, when it's known who is here.
+  const landed = useRef(false);
   useEffect(() => {
+    if (authLoading || landed.current) return;
     const KEY = "regen_community_visited";
     let flagged = false;
     try { flagged = localStorage.getItem(KEY) === "1"; } catch { /* storage blocked */ }
@@ -246,15 +232,18 @@ export default function Community() {
       // Re-assert the scroll a few times while async content (hero image,
       // thread counts, live-activity strip) loads and shifts the layout.
       // A single 200ms smooth scroll fired too early and got stranded near
-      // the top, so we jump to the picker repeatedly until layout settles.
-      const scrollToPicker = () => {
-        document.getElementById("community-section-picker")?.scrollIntoView({ behavior: "auto", block: "start" });
+      // the top, so we jump there repeatedly until layout settles.
+      const land = () => {
+        landed.current = true;
+        (document.getElementById("community-latest") ?? document.getElementById("community-section-picker"))
+          ?.scrollIntoView({ behavior: "auto", block: "start" });
       };
-      const timers = [120, 400, 800, 1300].map((d) => window.setTimeout(scrollToPicker, d));
+      const timers = [120, 400, 800, 1300].map((d) => window.setTimeout(land, d));
       return () => timers.forEach(clearTimeout);
     }
+    landed.current = true;
     try { localStorage.setItem(KEY, "1"); } catch { /* storage blocked */ }
-  }, []);
+  }, [authLoading]);
 
   const isAdmin = user?.role === 'admin' || user?.role === 'superadmin';
 
@@ -297,50 +286,9 @@ export default function Community() {
   const { data: pulseData, isLoading: pulseLoading } = trpc.forum.communityPulse.useQuery(undefined, { staleTime: FIVE_MIN });
   const { data: activeLandProjectsData } = trpc.community.activeLandProjects.useQuery(undefined, { staleTime: 10 * 60 * 1000 });
 
-  // Infinite scroll for forum posts
-  const {
-    data: postsData,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-  } = trpc.forum.posts.useInfiniteQuery(
-    { limit: 20 },
-    {
-      getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-      staleTime: FIVE_MIN,
-    }
-  );
-
-  // IntersectionObserver for auto-loading next page
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && hasNextPage && !isFetchingNextPage) {
-          fetchNextPage();
-        }
-      },
-      { threshold: 0.1 }
-    );
-    if (loadMoreRef.current) observer.observe(loadMoreRef.current);
-    return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-
-  // First page only, so scrolling for more never swaps the invitation.
-  const threadToJoin = useMemo(() => freshestThread(postsData?.pages[0]?.posts ?? []), [postsData]);
-  const activeThisWeek = !!pulseData && (pulseData.posts7d > 0 || pulseData.replies7d > 0);
-
-  // Flatten all pages of posts for use in trending
-  const allPosts = useMemo(
-    () => postsData?.pages.flatMap((page) => page.posts) ?? [],
-    [postsData]
-  );
-
-  const trendingPosts = useMemo(
-    () => allPosts.length > 0
-      ? [...allPosts].sort((a, b) => (b.replyCount ?? 0) - (a.replyCount ?? 0)).slice(0, 3)
-      : undefined,
-    [allPosts]
-  );
+  const latest = useLatestThreads();
+  const { data: popular } = trpc.forum.posts.useQuery({ limit: 3, order: "popular" }, { staleTime: FIVE_MIN });
+  const popularThreads = popular?.posts.filter((post) => (post.replyCount ?? 0) > 0) ?? [];
 
   // Slugs shown in dedicated section panels - exclude from General list
   const SECTION_SLUGS = new Set([
@@ -414,7 +362,8 @@ export default function Community() {
         </div>
 
         <div className="container relative z-10 px-4 max-w-4xl mx-auto text-center">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 mb-4 rounded-full bg-[#7dd87d]/20 border border-[#7dd87d]/30">
+          {/* Dark, so the green words read over the photo's bright sky (2.9:1 on a green tint). */}
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 mb-4 rounded-full bg-[#0d2818]/70 border border-[#7dd87d]/30">
             <SeedOfLifeIcon className="w-4 h-4 text-[#7dd87d]" />
             <span className="text-[#7dd87d] text-sm font-medium" style={{ fontFamily: 'var(--font-accent)' }}>
               Community Forum
@@ -423,11 +372,10 @@ export default function Community() {
 
           <ReadableScrim block className="max-w-2xl mx-auto mb-6">
             <h1
-              className="text-3xl md:text-5xl font-bold text-white mb-3 flex items-center justify-center gap-3"
+              className="text-3xl md:text-5xl font-bold text-white mb-3"
               style={{ fontFamily: 'var(--font-display)' }}
             >
               Gathering Grove
-              <ForYouLabel label="Your Community" />
             </h1>
             <p className="text-white/90 text-base md:text-lg max-w-2xl mx-auto" style={{ fontFamily: 'var(--font-body)' }}>
               Where regenerators connect, share wisdom, and grow together.
@@ -460,12 +408,15 @@ export default function Community() {
               </Button>
             ) : (
               <Button
-                onClick={() => window.location.href = getLoginUrl()}
+                asChild
                 className="breathing-cta bg-gradient-to-r from-[#7dd87d] to-[#9de89d] text-[#1a472a] font-bold px-6 py-2.5 rounded-full"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
-                <UserPlus className="w-4 h-4 mr-2" />
-                Sign In to Join
+                {/* Every way to sign in; the button used to go straight to Google. */}
+                <Link href={COMMUNITY_SIGN_IN_HREF}>
+                  <UserPlus className="w-4 h-4 mr-2" aria-hidden="true" />
+                  Sign In to Join
+                </Link>
               </Button>
             )}
           </div>
@@ -482,60 +433,53 @@ export default function Community() {
         posts={pulseData?.posts7d ?? 0}
         replies={pulseData?.replies7d ?? 0}
         loading={pulseLoading}
-        thread={threadToJoin}
+        thread={latest.threads[0] ?? null}
       />
 
       <VineDivider className="my-8" />
 
       {/* Welcome Card */}
-      <div className="mx-4 mt-4 p-4 rounded-xl bg-[#f0f7f0] border border-[#7dd87d]/30">
-        <h2 className="text-[#1a472a] font-semibold text-base mb-1">Welcome to the Community Space</h2>
-        <p className="text-[#1a472a] text-sm">
-          This is where land projects and regenerative orgs host their forum spaces. Join a conversation,
-          share a quest completion, or ask a question in the quest threads.
-        </p>
+      <div className="container px-4 max-w-4xl mx-auto mb-8">
+        <div className="p-4 sm:px-5 rounded-2xl bg-[#f0f7f0] border border-[#7dd87d]/30">
+          <h2 className="text-[#1a472a] font-semibold text-base mb-1">Welcome to the Community Space</h2>
+          <p className="text-[#1a472a] text-sm">
+            This is where land projects and regenerative orgs host their forum spaces. Join a conversation,
+            share a quest completion, or ask a question in the quest threads.
+          </p>
+        </div>
       </div>
-
-      <Pullquote>Every conversation plants a seed for the future. This is where we govern together.</Pullquote>
 
       {/* 5-Section Cards + Expandable Panels */}
       <section className="container px-4 max-w-4xl mx-auto pb-16">
 
-        {/* The most replied threads. "Trending This Week" only in a week with activity. */}
-        {isLoading ? (
-          <div className="mb-8 mt-6">
-            <div className="h-6 w-40 bg-gray-200 rounded animate-pulse mb-3" />
-            <div className="grid gap-2">
-              {[1, 2, 3, 4, 5].map(i => (
-                <div key={i} className="flex items-center justify-between p-3 bg-white/60 rounded-xl border border-[#1a472a]/10 animate-pulse">
-                  <div className="h-4 bg-gray-200 rounded w-2/3" />
-                  <div className="h-3 bg-gray-100 rounded w-12 ml-2" />
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : trendingPosts && trendingPosts.length > 0 ? (
-          <div className="mb-8 mt-6">
-            <h2 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
-              <TrendingUp className="w-5 h-5 text-[#7dd87d]" aria-hidden="true" />
-              {activeThisWeek ? "Trending This Week" : "Most replied threads"}
-            </h2>
-            <div className="grid gap-2">
-              {trendingPosts.map(post => (
-                <Link key={post.id} href={`/community/post/${post.id}`} className="flex items-center justify-between p-3 bg-[#f8f5f0] rounded-xl border border-[#1a472a]/10 hover:border-[#7dd87d]/40 hover:bg-[#f0f7f0] transition-all group">
-                  <span className="text-sm font-medium text-[#1a472a] truncate group-hover:text-[#4a7c59]">{post.title}</span>
-                  <span className="text-xs text-[#1a472a]/80 ml-2 shrink-0">{post.replyCount ?? 0} {post.replyCount === 1 ? "reply" : "replies"}</span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        ) : null}
-
-        {/* Personalized feed tabs (signed-in only; Phase 2) */}
+        {/* What's new in the forum, or a member's own feed */}
         <CommunityFeedTabs />
 
+        {/* The most replied threads of all time, so never "trending" */}
+        {popularThreads.length > 0 && (
+          <section aria-labelledby="community-popular-title" className="mb-10">
+            <h2 id="community-popular-title" className="mb-3 text-xl font-bold text-white">Popular threads</h2>
+            <ul className="divide-y divide-[#1a472a]/15 overflow-hidden rounded-2xl bg-[#f8f5f0] text-[#1a472a]">
+              {popularThreads.map((post) => (
+                <li key={post.id}>
+                  <Link
+                    href={`/community/post/${post.id}`}
+                    className="group flex min-h-12 items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-[#e6f0e6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1a472a] sm:px-5"
+                  >
+                    <span className="text-sm font-semibold leading-snug group-hover:underline group-hover:underline-offset-4">{decodeEntities(post.title)}</span>
+                    <span className="shrink-0 text-xs text-[#1a472a]/80">{post.replyCount} {post.replyCount === 1 ? "reply" : "replies"}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <Pullquote>Every conversation plants a seed for the future. This is where we govern together.</Pullquote>
+
         {/* ── Section Cards ───────────────────────────────────────────── */}
-        <div id="community-section-picker" className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6 mt-6 overflow-x-hidden">
+        <h2 id="community-section-picker" className="mb-3 scroll-mt-24 text-xl font-bold text-white">Browse by topic</h2>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6 overflow-x-hidden">
 
           {/* General */}
           <button
@@ -1332,15 +1276,6 @@ export default function Community() {
             </span>
           </Link>
         </div>
-
-        {/* Infinite scroll sentinel */}
-        <div ref={loadMoreRef} className="mt-4" aria-hidden="true" />
-        {isFetchingNextPage && (
-          <div className="flex items-center justify-center py-4 gap-2 text-sm text-white/80">
-            <span className="w-4 h-4 rounded-full border-2 border-[#7dd87d] border-t-transparent animate-spin" />
-            Loading more posts...
-          </div>
-        )}
 
         {/* Community Guidelines */}
         <div className="mt-6 bg-[#f0f7f0] rounded-xl p-5 border border-[#7dd87d]/20">

@@ -1362,13 +1362,19 @@ export function installAuditLib() {
    * What the measuring found: each line that missed the bar, and each that
    * could not be measured because it is never whole on the screen or always
    * under a pinned bar. Lines nobody can see here (a closed panel, a slide
-   * off the side) are left out.
+   * off the side) are left out, and so are lines behind an open dialog, on
+   * purpose: nobody reads them until it closes (United Planet's oath, under
+   * its sign-in dialog, 2026-12-23).
    */
+  const behindDialog = (el, l) => {
+    const layer = pinnedBy(document.elementFromPoint(l.left + l.width / 2, l.top + l.height / 2) ?? el);
+    return !!layer && !layer.contains(el) && onPurpose(layer);
+  };
   const pictureFindings = () => overPictures.flatMap((it) => {
     const out = [];
     if (it.worst < it.need) out.push(`${it.kind} ${it.worst.toFixed(2)} < ${it.need}: ${it.who} (${it.detail}, over a picture)`);
     const left = it.rects().filter((l, j) => !it.measured.has(j) && seenAt(l));
-    if (left.length) {
+    if (left.length && !left.every((l) => behindDialog(it.el, l))) {
       const why = left.some((l) => underBar(it.el, l)) ? "always under a pinned bar" : "never whole on the screen";
       const all = it.rects().length;
       const part = all > 1 ? `${left.length} of ${all} lines of ${it.who}` : it.who;
@@ -1393,7 +1399,9 @@ export function installAuditLib() {
 export async function revealAll(page) {
   await page.evaluate(async () => {
     const drawn = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    for (let y = 0; y <= Math.min(document.documentElement.scrollHeight, 40_000); y += 300) {
+    // Far enough for the longest page: /season2 on a phone passed 40,000 px, the
+    // old limit, and its last section read as one that never fades in.
+    for (let y = 0; y <= Math.min(document.documentElement.scrollHeight, 100_000); y += 300) {
       window.scrollTo({ top: y, behavior: "instant" });
       await drawn();
       await new Promise((r) => setTimeout(r, 50));

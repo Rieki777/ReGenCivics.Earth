@@ -24,6 +24,7 @@ import { designCompanionTurn } from "../lib/crowdpool-coach";
 import { getGameVariable, recordCrowdpoolScoreOnce, logActivityEvent } from "../game";
 import { notifyIfEnabled } from "../notify-with-prefs";
 import { generateImage } from "../_core/imageGeneration";
+import { logPictureFailure } from "../lib/pictureFailure";
 import { nanoid } from "nanoid";
 import { storagePut } from "../storage";
 import { cacheGet, cacheSet, cacheDel } from "../cache";
@@ -1445,7 +1446,7 @@ export const campaignsRouter = router({
         getDb().then(d => d?.update(campaignsTable)
           .set({ generatedImageUrl: url, updatedAt: sql`${campaignsTable.updatedAt}` })
           .where(eq(campaignsTable.id, campaignId)))
-      ).catch(err => console.error(`Image gen failed for campaign ${campaignId}:`, err));
+      ).catch(err => logPictureFailure(`campaign ${campaignId}`, err));
       const created = await db.getCampaignById(campaignId);
       if (moneyRoutes.length > 0) {
         await tellOwnerRouteToCheck({ title: created?.title ?? input.title, projectName: created?.projectName ?? input.projectName });
@@ -1684,9 +1685,10 @@ export const campaignsRouter = router({
 
       // Insert only while the campaign is still live: a cancel that commits
       // after the status check above must not leave a new pending row it
-      // never closed.
+      // never closed. Two people offering at once can deadlock in the database,
+      // which undoes one of the two offers, so that one runs again.
       const database = await requireDb();
-      const contributionId = await database.transaction(async (tx) => {
+      const contributionId = await withDeadlockRetry('campaigns.submitContribution', () => database.transaction(async (tx) => {
         await assertCampaignOpen(tx, input.campaignId, 'Campaign is not accepting contributions');
         return db.createContribution({
         campaignId: input.campaignId,
@@ -1728,7 +1730,7 @@ export const campaignsRouter = router({
         lendUntil: giveOrLend.lendUntil,
         lendTerms: giveOrLend.lendTerms,
       }, tx);
-      });
+      }));
 
       // Every project steward hears about the offer on the notification
       // spine (bell, push, email by their prefs). Never throws.

@@ -67,6 +67,7 @@ export function AdminCallTaskBoard() {
 
   const rows = (board.data?.rows ?? []) as BoardRow[];
   const counts = board.data?.counts ?? emptyCallTaskBoardCounts();
+  const examples = board.data?.examples ?? [];
 
   const stuckCount = useMemo(
     () => rows.filter((r) => r.stuck).length,
@@ -111,7 +112,7 @@ export function AdminCallTaskBoard() {
               }`}
             >
               {FILTER_LABELS[f]}
-              <span className="ml-1 opacity-70">({counts[f]})</span>
+              <span className="ml-1">({counts[f]})</span>
             </button>
           ))}
           <span className="ml-auto text-xs text-[#1a472a]/70 inline-flex items-center gap-1">
@@ -130,7 +131,7 @@ export function AdminCallTaskBoard() {
             <Loader2 className="w-4 h-4 animate-spin" /> loading board
           </div>
         ) : rows.length === 0 ? (
-          <p className="text-sm text-[#1a472a]/70 py-6 text-center">
+          <p className="text-sm text-[#1a472a]/85 py-6 text-center">
             No call tasks in this filter.
           </p>
         ) : (
@@ -222,6 +223,24 @@ export function AdminCallTaskBoard() {
               </p>
             )}
           </div>
+        )}
+
+        {/* The rows made to fill the board on 2 July (server/lib/exampleBounties.ts) */}
+        {examples.length > 0 && (
+          <section aria-labelledby="call-task-examples" className="rounded-xl border border-[#1a472a]/15 bg-[#1a472a]/5 p-4">
+            <h3 id="call-task-examples" className="text-sm font-semibold text-[#1a472a]">Examples ({examples.length})</h3>
+            <p className="mt-1 text-sm text-[#1a472a]/85">
+              Made up to show how the board works. They are not shown on /bounties, nobody can claim them, and the counts above leave them out.
+            </p>
+            <ul className="mt-3 space-y-1.5 text-sm text-[#1a472a]">
+              {examples.map((example) => (
+                <li key={example.id} className="flex flex-wrap items-baseline justify-between gap-x-4">
+                  <span>{example.title}</span>
+                  <span className="text-xs text-[#1a472a]/80">Added {formatDue(example.createdAt)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
       </CardContent>
     </Card>

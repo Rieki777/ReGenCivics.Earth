@@ -17,7 +17,8 @@
  *
  * Security posture (BUILD-PLAYBOOK: a new public procedure):
  *  - submitInterest is public, CSRF-protected like every publicProcedure, and
- *    rate limited per IP (coop_interest in server/rate-limit.ts).
+ *    rate limited: per account, or per connection when signed out
+ *    (coop_interest in server/rate-limit.ts).
  *  - Every field is length-bounded and validated server-side; capitalForms is
  *    an allowlist of CAPITAL_TYPES; consent must be literally true.
  *  - The confirmation email escapes the submitted name before it reaches HTML.

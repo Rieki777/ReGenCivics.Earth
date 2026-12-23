@@ -26,7 +26,7 @@ import { BulkActionBar } from "./BulkActionBar";
 import { ApplicationTimeline } from "./ApplicationTimeline";
 import { ImpactDataPanel } from "./ImpactDataPanel";
 import { ADMIN_SEASON_CHIP, adminStatusChipClass } from "@/lib/adminContrast";
-import { VoteInviteBacklogBar, VoteInvitePanel } from "./VoteInvitePanel";
+import { APPROVAL_LETTER_NOTE, VoteInviteBacklogBar, VoteInvitePanel } from "./VoteInvitePanel";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -41,7 +41,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 
 type StatusChange = Awaited<ReturnType<ReturnType<typeof trpc.applications.updateStatus.useMutation>["mutateAsync"]>>;
 
-/** One line on what approval did: how many vote invites went out, and any that did not. */
+/** One line on what approval did: how many approval letters went out, and any that did not. */
 export function approvalSummary(results: StatusChange[]): string | null {
   const handoffs = results.map((r) => r.handoff).filter((h): h is NonNullable<typeof h> => h != null);
   if (handoffs.length === 0) return null;
@@ -49,9 +49,9 @@ export function approvalSummary(results: StatusChange[]): string | null {
   const quiet = handoffs.filter((h) => h.invite === "not_requested").length;
   const notSent = handoffs.length - sent - quiet - handoffs.filter((h) => h.invite === "already_sent").length;
   const parts: string[] = [];
-  if (sent) parts.push(`${sent} vote invite${sent === 1 ? "" : "s"} sent`);
+  if (sent) parts.push(`${sent} approval letter${sent === 1 ? "" : "s"} sent`);
   if (quiet) parts.push(`${quiet} approved without email`);
-  if (notSent) parts.push(`${notSent} invite${notSent === 1 ? "" : "s"} not sent, see each application's panel`);
+  if (notSent) parts.push(`${notSent} letter${notSent === 1 ? "" : "s"} not sent, see each application's panel`);
   return parts.length ? parts.join(", ") : null;
 }
 
@@ -164,7 +164,7 @@ export function AdminApplicationsTab({
   const utils = trpc.useUtils();
   const updateStatus = trpc.applications.updateStatus.useMutation();
   const [bulkPending, setBulkPending] = useState(false);
-  // Bulk approve asks first, with the vote invite email on by default.
+  // Bulk approve asks first, with the approval letter on by default.
   const [approveIds, setApproveIds] = useState<number[] | null>(null);
   const [emailOnApprove, setEmailOnApprove] = useState(true);
 
@@ -202,7 +202,7 @@ export function AdminApplicationsTab({
     const ids = Array.from(selectedIds);
     if (!status || ids.length === 0) { setSelectedIds(new Set()); return; }
 
-    // Approve opens its own dialog, which asks about the vote invite email.
+    // Approve opens its own dialog, which asks about the approval letter.
     if (action === 'approve') {
       setEmailOnApprove(true);
       setApproveIds(ids);
@@ -244,12 +244,12 @@ export function AdminApplicationsTab({
           </AlertDialogTitle>
           <AlertDialogDescription>
             Each project gets its Land Projects forum thread. With the email on, each applicant also gets the
-            call time vote invite: a link to vote on the Season Schedule and how to join the calls.
+            approval letter. {APPROVAL_LETTER_NOTE}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <label className="flex items-center gap-3 text-sm text-[#1a472a] min-h-11">
           <Checkbox checked={emailOnApprove} onCheckedChange={(v) => setEmailOnApprove(v === true)} />
-          Email each applicant the call time vote invite
+          Email each applicant the approval letter
         </label>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>

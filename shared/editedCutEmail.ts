@@ -67,6 +67,7 @@ function shell(opts: {
   digest?: string;
   postalAddress?: string;
   origin?: string;
+  voteOpen?: boolean;
 }): string {
   const origin = opts.origin ?? SITE_ORIGIN;
   const chapters = chaptersEmailSection(opts.chapters, opts.videoId);
@@ -81,7 +82,7 @@ function shell(opts: {
         ${opts.digest ?? ""}
         ${opener}
         ${chapters}
-        ${voteLink(origin)}
+        ${opts.voteOpen ? voteLink(origin) : ""}
       </div>
       <div class="rc-card" style="background-color:${EMAIL_SUMMARY_BG};padding:20px 24px;text-align:center;border-radius:0 0 8px 8px;border:1px solid #e0e0e0;border-top:none;">
         ${newsletterLegalFooterHtml(opts.prefsUrl, opts.postalAddress ?? NEWSLETTER_POSTAL_ADDRESS)}
@@ -114,6 +115,8 @@ export function buildEditedRecordingEmailHtml(opts: {
   steps?: RecapItem[];
   postalAddress?: string;
   origin?: string;
+  /** Whether the Season is taking votes on the weekly time (takesTimeVotes). Left out, the letter offers no vote. */
+  voteOpen?: boolean;
 }): string {
   return shell({
     eyebrow: "Edited recording",
@@ -125,6 +128,7 @@ export function buildEditedRecordingEmailHtml(opts: {
     digest: digestHtml(opts),
     postalAddress: opts.postalAddress,
     origin: opts.origin,
+    voteOpen: opts.voteOpen,
   });
 }
 
@@ -140,6 +144,8 @@ export function buildSessionNotesEmailHtml(opts: {
   steps?: RecapItem[];
   postalAddress?: string;
   origin?: string;
+  /** Whether the Season is taking votes on the weekly time (takesTimeVotes). Left out, the letter offers no vote. */
+  voteOpen?: boolean;
 }): string {
   return shell({
     eyebrow: "Session notes",
@@ -151,5 +157,6 @@ export function buildSessionNotesEmailHtml(opts: {
     digest: digestHtml(opts),
     postalAddress: opts.postalAddress,
     origin: opts.origin,
+    voteOpen: opts.voteOpen,
   });
 }

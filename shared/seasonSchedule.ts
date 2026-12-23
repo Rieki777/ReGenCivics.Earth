@@ -642,12 +642,6 @@ export function seasonSessionStart(config: SeasonScheduleConfig, week: number, s
   return wallTimeInZoneToUtc(day, clampHour(slot.hourPT), 0, SESSION_TIME_ZONE);
 }
 
-/** The last moment a Season's final week could hold its session: a week after its date. */
-export function seasonEnds(config: SeasonScheduleConfig): Date | null {
-  const last = config.weeks[config.weeks.length - 1];
-  return last ? wallTimeInZoneToUtc(addDaysYmd(last, 7), 0, 0, SESSION_TIME_ZONE) : null;
-}
-
 export interface SeasonSessionTime {
   week: number;
   start: Date;

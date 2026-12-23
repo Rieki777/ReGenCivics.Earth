@@ -45,6 +45,7 @@ vi.mock("./game", async (orig) => {
 import { notifyOwner } from "./_core/notification";
 import { loadVerifiedPartnerLinks } from "./routes/batchJobs";
 import { countMoneyRoutesToCheck } from "./routes/admin";
+import { __resetKeyedLimitsForTests } from "./rate-limit";
 
 const skipIfNoDb = !process.env.DATABASE_URL;
 const STEWARD = 986931;
@@ -56,6 +57,8 @@ const MA_EARTH = "https://maearth.com/projects/test-money-routes";
 const STEWARD_URL = "https://gosteward.com/projects/test-money-routes";
 
 beforeEach(() => {
+  // One steward adds every route in this file, far more than one sitting.
+  __resetKeyedLimitsForTests();
   rails.clear();
   rails.set("crowdpool.rails.loan_routes", 0);
   vi.mocked(notifyOwner).mockClear();

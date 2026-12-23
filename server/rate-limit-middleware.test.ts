@@ -16,7 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import express from "express";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
-import { rateLimitMiddleware, rateLimitRouteKey } from "./_core/security";
+import { isPageLoad, rateLimitMiddleware, rateLimitRouteKey } from "./_core/security";
 
 let server: Server;
 let base = "";
@@ -30,11 +30,13 @@ beforeAll(async () => {
   app.set("trust proxy", true);
   app.use("/api/first", rateLimitMiddleware(60 * 1000, 2));
   app.use("/api/second", rateLimitMiddleware(60 * 1000, 2));
+  app.use("/api/paged", rateLimitMiddleware(60 * 1000, 2, (_req, res) => { res.redirect("/a-page"); }));
   app.use("/api/auth/email/request", rateLimitMiddleware(60 * 1000, 5));
   app.use("/api/oauth", rateLimitMiddleware(60 * 1000, 10));
   const ok = (_req: express.Request, res: express.Response) => { res.json({ ok: true }); };
   app.all("/api/first", ok);
   app.all("/api/second", ok);
+  app.all("/api/paged", ok);
   app.post("/api/auth/email/request", ok);
   app.get("/api/oauth/google", ok);
   app.get("/api/oauth/google/callback", ok);
@@ -92,6 +94,27 @@ describe("mounted limiters", () => {
     const ip = nextIp();
     for (let i = 0; i < 5; i++) expect(await hit("/api/auth/email/request", ip, "POST")).toBe(200);
     expect(await hit("/API/Auth/Email/Request", ip, "POST")).toBe(429);
+  });
+
+  it("says how long to wait, and gives a page to a page load only where a route has one", async () => {
+    const ip = nextIp();
+    const load = (path: string, headers: Record<string, string>) =>
+      fetch(`${base}${path}`, { headers: { "X-Forwarded-For": ip, ...headers } });
+    // Node's fetch marks itself "cors", as a page's own fetch does.
+    for (const path of ["/api/first", "/api/paged"]) for (let i = 0; i < 2; i++) expect((await load(path, {})).status).toBe(200);
+    for (const path of ["/api/first", "/api/paged"]) {
+      const script = await load(path, { Accept: "text/html" });
+      expect(script.status).toBe(429);
+      expect(await script.json()).toEqual({ error: "Too many requests, please try again later" });
+      const wait = Number(script.headers.get("retry-after"));
+      expect(wait).toBeGreaterThan(0);
+      expect(wait).toBeLessThanOrEqual(60);
+    }
+    expect(isPageLoad({ headers: { "sec-fetch-mode": "navigate" } })).toBe(true);
+    expect(isPageLoad({ headers: { "sec-fetch-mode": "cors", accept: "text/html" } })).toBe(false);
+    expect(isPageLoad({ headers: { accept: "text/html,*/*;q=0.8" } })).toBe(true);
+    expect(isPageLoad({ headers: { accept: "*/*" } })).toBe(false);
+    expect(isPageLoad({ headers: {} })).toBe(false);
   });
 
   it("the sign-in path's count does not use up another route's", async () => {

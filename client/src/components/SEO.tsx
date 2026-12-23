@@ -163,7 +163,7 @@ export const pageSEO = {
   },
   schedule: {
     title: 'Schedule: Community Sessions & Events',
-    description: 'Join ReGen Civics community sessions, open calls, and events. Connect with fellow regenerators, learn about our governance model, and participate in the Infinite Game.',
+    description: 'ReGen Civics community sessions: the dates of any ahead, and recordings of past ones, free to watch.',
     keywords: 'regenerative community, online events, community sessions, open calls, ecovillage network',
     image: '/og/schedule.jpg',
     url: '/schedule'

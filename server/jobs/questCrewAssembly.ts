@@ -13,6 +13,9 @@
  *     a completion post. Token credits stay on the existing quest completion
  *     path; this job never touches balances.
  *
+ * One server at a time (server/lib/jobLock.ts): two runs reading the same open
+ * signups would each form a crew from them, with its own thread and emails.
+ *
  * Spec: CLAUDE_CODE_PROMPT_2026-07-16_MULTIPLAYER_COORDINATION.md, Phase A.
  */
 
@@ -38,6 +41,7 @@ import {
   planCrewAssembly,
 } from "../lib/questCrews";
 import { sendEmail, toAbsoluteUrl } from "../_core/email";
+import { withJobLock, type JobLock, type JobNotRun } from "../lib/jobLock";
 
 const CREW_CHAT_CATEGORY = {
   slug: "crew-chats",
@@ -62,6 +66,7 @@ export type QuestCrewAssemblyReport = {
   emailsSent: number;
   crewsCompleted: number;
   errors: string[];
+  notRun?: JobNotRun;
 };
 
 export async function runQuestCrewAssemblyJob(): Promise<QuestCrewAssemblyReport> {
@@ -74,7 +79,18 @@ export async function runQuestCrewAssemblyJob(): Promise<QuestCrewAssemblyReport
     crewsCompleted: 0,
     errors: [],
   };
+  const run = await withJobLock("quest-crew-assembly", (lock) => assembleCrews(report, lock));
+  if (run.ran) return run.value;
+  if (run.reason === "busy") return { ...report, notRun: "busy" };
+  return { ...report, ok: false, errors: ["database unavailable"], notRun: "unavailable" };
+}
 
+/** Throws once the lock is gone, so each step below records it and does no more. */
+async function mustHold(lock: JobLock): Promise<void> {
+  if (!(await lock.stillHeld())) throw new Error("another server may have this job now");
+}
+
+async function assembleCrews(report: QuestCrewAssemblyReport, lock: JobLock): Promise<QuestCrewAssemblyReport> {
   const database = await getDb();
   if (!database) {
     return { ...report, ok: false, errors: ["database unavailable"] };
@@ -100,6 +116,7 @@ export async function runQuestCrewAssemblyJob(): Promise<QuestCrewAssemblyReport
       }
 
       for (const [bioregionId, group] of byBioregion) {
+        await mustHold(lock);
         const openCrewRows = await database
           .select()
           .from(questCrews)
@@ -179,6 +196,7 @@ export async function runQuestCrewAssemblyJob(): Promise<QuestCrewAssemblyReport
           const memberNames = await crewMemberNames(database, crew.id);
           const bioregionName = await bioregionNameById(database, crew.bioregionId);
           const post = crewWelcomePost({ quest, bioregionName, memberNames });
+          await mustHold(lock);
           const threadId = await db.createForumPost({
             categoryId,
             authorId: systemUserId,
@@ -203,14 +221,14 @@ export async function runQuestCrewAssemblyJob(): Promise<QuestCrewAssemblyReport
 
   // ── 3. Formation emails (idempotent per member per crew) ──────────────────
   try {
-    report.emailsSent = await sendFormationEmails(database, report.errors);
+    report.emailsSent = await sendFormationEmails(database, report.errors, lock);
   } catch (err: any) {
     report.errors.push(`email pass: ${err?.message ?? err}`);
   }
 
   // ── 4. Completion sweep ────────────────────────────────────────────────────
   try {
-    report.crewsCompleted = await sweepCompletions(database, report.errors);
+    report.crewsCompleted = await sweepCompletions(database, report.errors, lock);
   } catch (err: any) {
     report.errors.push(`completion sweep: ${err?.message ?? err}`);
   }
@@ -249,6 +267,7 @@ async function addMemberFromSignup(
 async function sendFormationEmails(
   database: NonNullable<Awaited<ReturnType<typeof getDb>>>,
   errors: string[],
+  lock: JobLock,
 ): Promise<number> {
   // Only crews with a thread: the email's one ask is "go meet your crew".
   const crews = await database
@@ -299,6 +318,7 @@ async function sendFormationEmails(
           threadUrl,
           questUrl,
         });
+        await mustHold(lock);
         const result = await sendEmail({ to: user.email, subject: mail.subject, html: mail.html });
         // Stamp only on a real send. EMAIL_HOLD and limiter blocks return a
         // null id, and those members stay due for the next run.
@@ -321,6 +341,7 @@ async function sendFormationEmails(
 async function sweepCompletions(
   database: NonNullable<Awaited<ReturnType<typeof getDb>>>,
   errors: string[],
+  lock: JobLock,
 ): Promise<number> {
   const crews = await database
     .select()
@@ -367,6 +388,7 @@ async function sweepCompletions(
       }
 
       if (isCrewComplete(staying.map((m) => ({ userId: m.userId, status: m.status })))) {
+        await mustHold(lock);
         await database.update(questCrews).set({ status: "complete" }).where(eq(questCrews.id, crew.id));
         completed += 1;
         if (crew.forumThreadId) {

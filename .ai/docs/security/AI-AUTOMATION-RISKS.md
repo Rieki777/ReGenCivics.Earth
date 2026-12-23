@@ -65,10 +65,12 @@ Each one has its own risk shape. Below covers the cross-cutting risks.
   - Guide proactive posts: 5/week (governance variable, configurable).
   - Image gen on forum posts: rate-limited per user via existing forum mutation rate limit (5/min).
 - Anthropic API quota at the account level (max input + output tokens per call set in `invokeLLM`).
-- No background cron currently triggers LLM calls. If we add one, it MUST have a cost cap.
+- A site-wide daily ceiling on every LLM call, 4,000 calls and about 8,000,000 estimated tokens (`server/_core/llm.ts`, `LLM_DAILY_CALL_BUDGET` and `LLM_DAILY_TOKEN_BUDGET`). Past either one, calls are refused until midnight UTC. The counts live in memory, so a restart starts them again.
+- A daily ceiling on pictures, 1,000 (`server/_core/imageGeneration.ts`).
+- Background jobs that call an LLM have a cap of their own (the coordination pipeline: 40 calls a day). A new one MUST have one too.
 
 **Open / monitored**:
-- We don't have a global "cost circuit-breaker" that pauses all LLM calls if daily spend exceeds $X. Track in CHECKLIST.
+- The ceilings count calls and estimated tokens, not dollars, so a price rise at the provider goes unnoticed here.
 - Whisper is not yet integrated. When it is, per-call audio length cap + per-day total cap are required.
 
 ---

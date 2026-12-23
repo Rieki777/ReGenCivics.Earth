@@ -428,7 +428,8 @@ export const playerProfilesRouter = router({
   // Get my GitHub link status
   getMyGithub: protectedProcedure.query(async ({ ctx }) => {
     const db2 = await getDb();
-    if (!db2) return { linked: false };
+    // An error, so the page never tells someone who is linked that they aren't.
+    if (!db2) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database unavailable" });
     const [profile] = await db2
       .select({
         githubHandle: playerProfiles.githubHandle,

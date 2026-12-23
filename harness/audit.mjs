@@ -48,8 +48,26 @@ const stories = keys
   .filter((k) => (wanted.length ? wanted.includes(k) : k !== "audit-selftest"))
   .filter((_, i) => i % parts === part - 1);
 
+/** Type an address into a sign-in dialog and send it. */
+async function askForLink(page, label, email) {
+  const field = page.getByRole("textbox", { name: label });
+  await field.fill(email);
+  await field.press("Enter");
+}
+
 /** Story-specific steps before measuring (e.g. try to send so the errors show). */
 const BEFORE = {
+  // /bounties: the proposal sent blank, so its messages show, and a filter
+  // nothing matches.
+  "bounties-propose": async (page) => {
+    await page.getByRole("button", { name: "Propose a bounty" }).click();
+    await page.getByRole("button", { name: "Send for review" }).click();
+    await page.waitForTimeout(200);
+  },
+  "bounties-open-member": async (page) => {
+    await page.getByRole("combobox", { name: "Size" }).selectOption("large");
+    await page.waitForTimeout(200);
+  },
   // The SEEDS claim page (ADR-86): what people see after pressing the button.
   "claim-seeds-start": async (page) => {
     await page.getByRole("textbox", { name: "SEEDS Account Name" }).fill("anaribeiro12");
@@ -302,6 +320,17 @@ const BEFORE = {
     await search.press("ArrowDown");
     await page.waitForTimeout(200);
   },
+  // /schedule's "Hear when dates return", sent: the form gives way to a line.
+  "schedule-paused-sent": async (page) => {
+    await page.getByRole("textbox", { name: "Your email" }).fill("ana@example.org");
+    await page.getByRole("button", { name: "Email me" }).click();
+    await page.getByText("Check your email for a link to confirm.").waitFor({ timeout: 5_000 });
+  },
+  // The 13 weeks opened, with the dates of those that ran.
+  "seasons-page": async (page) => {
+    await page.getByRole("button", { name: /The 13 weeks of the Design Season/ }).click();
+    await page.waitForTimeout(400);
+  },
   "bioregion-multi-picker": async (page) => {
     await page.getByRole("button", { name: /Add a bioregion/ }).click();
     await page.getByRole("combobox", { name: "Search bioregions" }).waitFor({ timeout: 5_000 });
@@ -328,6 +357,32 @@ const BEFORE = {
     await page.keyboard.press("Enter");
     await page.getByRole("dialog", { name: /Delete Thread\?/ }).waitFor({ timeout: 5_000 });
     await page.waitForTimeout(400);
+  },
+  // Sign-in (2026-12-23): what follows "Send login link", in the dialog and on
+  // the page behind it.
+  "sign-in-sent": async (page) => {
+    await askForLink(page, "Email address", "ana@example.org");
+    await page.getByText("Check your email!").waitFor({ timeout: 5_000 });
+  },
+  "sign-in-on-its-way": async (page) => {
+    await askForLink(page, "Email address", "ana.luisa.de-la-fuente-y-montenegro@regenerative-farmers-cooperative.example.org");
+    await page.getByText("Check your email!").waitFor({ timeout: 5_000 });
+    await page.getByRole("button", { name: "Close" }).click();
+    await page.getByRole("dialog").waitFor({ state: "detached", timeout: 5_000 });
+    const at = await page.evaluate(() => document.activeElement?.textContent);
+    if (at !== "Use another email") throw new Error(`closing the dialog left focus on ${at}, not the way on`);
+  },
+  "sign-in-email-wait": async (page) => {
+    await askForLink(page, "Email address", "ana@example.org");
+    await page.getByRole("alert").waitFor({ timeout: 5_000 });
+  },
+  // The dialog has to be there to be measured.
+  "up-signin-dialog": async (page) => {
+    await page.getByRole("dialog", { name: "Sign in to United Planet" }).waitFor({ timeout: 5_000 });
+  },
+  "up-signin-wait": async (page) => {
+    await askForLink(page, "Or get a sign-in link by email", "ana@example.org");
+    await page.getByRole("alert").waitFor({ timeout: 5_000 });
   },
   "bioregion-multi-empty": async (page) => {
     await page.getByRole("button", { name: /Add a bioregion/ }).click();

@@ -152,6 +152,41 @@ describe('Campaign Contribution System', () => {
       expect(contribution.success).toBe(true);
     });
     
+    // Two people offering at the same instant can deadlock in the database,
+    // which undoes one of the two offers and says to start it again.
+    it.skipIf(skipIfNoDb)('an offer the database undid to end a deadlock is made again, once', async () => {
+      const caller = appRouter.createCaller(createAuthContext());
+      const campaign = await caller.campaigns.create({
+        applicationId: await createApprovedApplication(999999),
+        title: 'Test Campaign for Two Offers at Once',
+        description: 'A test campaign to test contributions',
+        projectName: 'Test Project',
+        currency: 'USD',
+        financialTarget: 10000,
+        items: [{ category: 'resource', resourceName: 'Seed', resourceDescription: 'For the first planting', estimatedValue: 10000 }],
+      });
+      await adminCaller().campaigns.updateStatus({ id: campaign.id, status: 'active' });
+
+      const database = (await dbHelpers.getDb())!;
+      const deadlock = Object.assign(new Error('Failed query'), { cause: Object.assign(new Error('Deadlock found'), { code: 'ER_LOCK_DEADLOCK' }) });
+      const transactions = vi.spyOn(database, 'transaction').mockRejectedValueOnce(deadlock);
+      try {
+        const offer = await realOffer(caller.campaigns.submitContribution({
+          campaignId: campaign.id,
+          contributionType: 'resource',
+          title: 'Seed for the first planting',
+          estimatedValue: 1000,
+          contributorName: 'John Doe',
+          contributorEmail: 'john@example.com',
+          resourceName: 'Seed',
+        }));
+        expect(offer.success).toBe(true);
+      } finally {
+        transactions.mockRestore();
+      }
+      expect(await dbHelpers.getContributionsByCampaign(campaign.id)).toHaveLength(1);
+    });
+
     it.skipIf(skipIfNoDb)('should require valid email for contribution', async () => {
       const ctx = createAuthContext();
       const caller = appRouter.createCaller(ctx);
