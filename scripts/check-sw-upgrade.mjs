@@ -160,17 +160,32 @@ function watch(page, name) {
   return w;
 }
 
+/**
+ * Asks the page `fn` every half second until it answers truthy, and returns
+ * the answer. page.waitForFunction would not do: it doesn't wait for an
+ * async function's promise, which is truthy, so it returns at once.
+ */
+async function poll(page, fn, ms, what) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const got = await page.evaluate(fn).catch(() => null);
+    if (got) return got;
+    if (Date.now() > end) throw new Error(`waited ${ms / 1000} s for ${what}`);
+    await sleep(500);
+  }
+}
+
 /** Waits until the page's registration has an active worker, its install (and precache) done. */
-async function workerReady(page, ms) {
-  await page.waitForFunction(
+const workerReady = (page, ms) =>
+  poll(
+    page,
     async () => {
       const reg = await navigator.serviceWorker.getRegistration();
       return !!reg?.active && reg.active.state === "activated" && !reg.installing && !reg.waiting;
     },
-    null,
-    { timeout: ms, polling: 500 },
+    ms,
+    "the worker to install",
   );
-}
 
 /** Waits until the proxy has seen no request for `quietMs`, at most `maxMs`. */
 async function networkQuiet(quietMs = 3000, maxMs = 40_000) {
@@ -367,14 +382,17 @@ try {
       registrationId: reg.registrationId,
       data: JSON.stringify({ title: "Upgrade check", body: "Push still works", tag: "sw-upgrade-check", url: "/notifications" }),
     });
-    const titles = await home
-      .waitForFunction(async () => {
+    const titles = await poll(
+      home,
+      async () => {
         const r = await navigator.serviceWorker.ready;
         const n = await r.getNotifications({ tag: "sw-upgrade-check" });
-        return n.length ? n.map((x) => x.title) : false;
-      }, null, { timeout: 15_000, polling: 500 })
-      .then((h) => h.jsonValue(), () => null);
-    if (titles?.includes("Upgrade check")) pass("a push message shows a notification through the new worker");
+        return n.length ? n.map((x) => x.title) : null;
+      },
+      15_000,
+      "the notification",
+    ).catch(() => null);
+    if (Array.isArray(titles) && titles.includes("Upgrade check")) pass("a push message shows a notification through the new worker");
     else fail("a push message showed no notification after the upgrade");
   }
 
