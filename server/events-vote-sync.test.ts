@@ -14,6 +14,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({ sendEmail: vi.fn() }));
 vi.mock("mysql2/promise", async () => ({ default: (await import("./test-stand-in-db")).standInMysql }));
 vi.mock("./_core/email", async (original) => ({ ...(await original<object>()), sendEmail: h.sendEmail }));
+// Every letter carries a signed link, and real signing runs beside the event
+// loop: on a busy machine it ends after untilQuiet() has stopped waiting.
+vi.mock("./lib/emailLinkSecret", async (original) => ({ ...(await original<object>()), signEmailLink: async () => "signed" }));
 vi.mock("./_core/googlecal", () => ({ removeSeriesFromGoogleCalendar: async () => undefined, pushEventToGoogleCalendar: async () => undefined }));
 
 import { eq } from "drizzle-orm";
