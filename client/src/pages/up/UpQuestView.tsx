@@ -133,8 +133,8 @@ export function UpQuestView({
                   room and speaks for the living planet. She never votes: people decide.
                 </p>
                 <p className="up-p">
-                  Taking part is open to everyone with a passport: signal an Upgrade and you can be placed in its team, without the Council's
-                  approval. The Council approves roles, such as its own seats.
+                  Taking part is open to everyone with a passport: signal an Upgrade and you're a Mission Player who can be placed in its team,
+                  without the Council's approval. The Council approves roles, such as its own members.
                 </p>
                 <ul className="up-list">
                   {UP_COUNCIL_ROLES.map((r) => (
@@ -144,8 +144,9 @@ export function UpQuestView({
                   ))}
                 </ul>
                 <p className="up-small up-muted" style={{ marginTop: 12 }}>
-                  Want a seat? Say which roles call you on <Link href="/passport">your passport</Link>.
+                  Say which roles call you on <Link href="/passport">your passport</Link>.
                 </p>
+                <Link href={`/quests/${quest.slug}/council`} className="up-btn up-btn-ghost">Meet this Council</Link>
               </div>
               <div className="up-card">
                 <h2 className="up-h2">Steward and Partner</h2>

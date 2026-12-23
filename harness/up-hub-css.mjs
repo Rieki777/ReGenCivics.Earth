@@ -50,6 +50,7 @@ const AS = args.as || (SESSION ? "user" : "anon");
 // The same route list and samples as audit-live.mjs --up.
 const UP_SAMPLES = {
   "/quests/:slug": "/quests/nutritious-food",
+  "/quests/:slug/council": "/quests/nutritious-food/council",
   "/leagues/:league": "/leagues/fire",
   "/upgrades/:slug": "/upgrades/school-meals-from-nearby-farms",
   "/invite/:token": "/invite/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",

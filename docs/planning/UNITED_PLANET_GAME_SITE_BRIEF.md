@@ -6,7 +6,7 @@
 
 ## Decisions (Rye, 2026-12-16)
 
-1. **A gift.** This first build is a gift to United Planet. Lucian pays hosting and AI costs once it runs for him. Until then v1 makes no paid AI calls (the dormant-until-key pattern from Amora's Maia guide).
+1. **A gift.** This first build is a gift to United Planet. Lucian pays hosting and AI costs once it runs for him. Until then v1 makes no paid AI calls (the dormant-until-key pattern from Amora's Maia guide). One exception since 2026-12-22, at Rye's request: the archive reader. It makes a paid call for each part of a transcript, only when a curator presses Read, and `/curate` says so.
 2. **A prototype first:** a working v1 to show Lucian.
 3. **Under regen civics.** v1 lives in this codebase at `up.regencivics.earth` (way A below), with ReGen Civics accounts.
 4. **Stars only.** No $ReGen or RGVoice on the UP site. Stars are recognition only in 2027: no transfer, no claim, no Hypha.
@@ -25,7 +25,7 @@ His answers to the questions from the December call. Most come from United Plane
 | Names | A **Quest Steward** is a person. A **Quest Partner** is an organisation. "Quest Host" and "patron" go | Done, with a test that keeps them out |
 | Circles | A team or a team of teams, up to a city or a nation, working on Upgrades in one or more Quests. Planned for 2028 | Done. Upgrade teams keep their name |
 | Stars and tokens | The next build has Stars and no tokens. Record every contribution (who, what, when) from day one. Stars may be given for past work | Partly: `up_star_ledger` records who, what and when for five acts (passport, signal, team, invitation, a named Upgrade). Other work has nowhere to go yet |
-| Council seats | Open at the start: a founding Council of up to twelve, invited by the Steward or Lucian, or recommended by Gaians. Gaia is the thirteenth: she speaks and never votes | The words are done. Real seats are not built |
+| Council seats | Open at the start: a founding Council of up to twelve, invited by the Steward or Lucian, or recommended by Gaians. Gaia is the thirteenth: she speaks and never votes | Done (ADR-88): invitations by private link, people standing and being recommended, and Councils for a bioregion. Lucian or a curator invites the first Stewards at `/curate` |
 | Joining a Quest | Open to anyone with a passport. Councils approve roles and never membership | The words are done. There is no "Join" yet, only signals |
 | Where Quest spaces live | One home on unitedplan.et, with one passport, one sign-in and one Stars total. Underneath, each Quest space can run on Village OS as a fork or a module, if identity, Stars and consent are shared | Not built |
 | Lucian's editing account | All UP copy: pages, Quest and League descriptions, Upgrade text, calls to action. Never other people's content, nor the settings for roles, Councils and Stars. A change history with undo, and one or two more editors later | Not built. Curators can edit Upgrades at `/curate` |
@@ -39,8 +39,20 @@ His answers to the questions from the December call. Most come from United Plane
 Live by 15 January, before the deploy pause for Davos week (17 to 23 January):
 
 1. **Join a Quest, and a record of contributions.** A Join button on every Quest, open to anyone with a passport. One table for work that isn't a Star event: who did it, what it was, when, for which Quest or Upgrade, and who confirmed it. It holds no amounts of money and promises nothing.
-2. **The founding Council on each launching Quest's page.** The Steward, up to twelve seats, and Gaia. The Steward or Lucian invites, and Gaians can recommend someone. A name shows only after that person says yes.
+2. **The founding Council on each launching Quest's page.** Built 2026-12-22, see below.
 3. **Lucian's editing account.** Copy only, with every version kept and an undo.
+
+### Built 2026-12-22 (ADR-88)
+
+- **Founding Councils** at `/quests/<quest>/council`: up to twelve people around Gaia, private invitations, standing, standing behind one person per Quest, recommendations, and a Steward's own tools on the same page.
+- **Bioregional Councils**, and the bioregions where a Quest's Mission Players live, each named once three of them live there.
+- **From twelve people to a planet**, on How it works: 12, 144, 1,728 and 20,736 people, each level adding representation.
+- **Partner pages** by private link, with a letter of intent that commits nobody. Amounts are typed into the curator tools and never into this repository.
+- **Archive to Upgrades** at `/curate`: a transcript, a reader that proposes Upgrades with the exact words and moment, and a curator who approves each one and decides what shows.
+- **Past games** to tick on the passport. Four of the 43 have a title, a place and dates we could confirm; curators add the rest.
+- **Words:** Council Members and Mission Players. Nobody takes a seat.
+
+For United Planet to settle: whether "money buys no voice" matches the charter; the make-up of a Council (the tools show a draft: a wisdom keeper, someone under 30 and a frontline practitioner); the dates and places of the other 39 games; who may see an Upgrade's speaker and words.
 
 After Davos: Quest spaces on Village OS with one shared passport; "your moments" and video uploads; then Circles in 2028. Treasuries, tokens and part-token pay wait for legal answers.
 

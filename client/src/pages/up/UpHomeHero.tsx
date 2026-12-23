@@ -16,10 +16,10 @@ export function UpHomeHero({ now = new Date() }: { now?: Date }) {
           We don't predict the future. <span>We remember it.</span>
         </h1>
         <p className="up-orbit-lead">
-          Choose a mission from the Upgrades surfaced across 43 UP Games, take a seat, and meet the team that remembers it with you.
+          Choose a mission from the future you want to live in, join its players, and meet the team that remembers it with you.
         </p>
         <div className="up-row up-orbit-ctas">
-          <a href="#up-missions" className="up-btn up-btn-lg">Take a seat on a mission</a>
+          <a href="#up-missions" className="up-btn up-btn-lg">Join a mission</a>
           <a href="#up-quests" className="up-btn up-btn-ghost up-btn-lg">Enter the 16 Quests</a>
         </div>
       </div>

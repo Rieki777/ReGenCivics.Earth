@@ -17,6 +17,7 @@ Last reviewed: 2026-09-02.
 | ReGen Guide chat (passport / ask a question) | User chat input | User message + system prompt | Streaming response, no storage |
 | Admin email writing partner (`email.draftWithAgent`) | Admin compose dialog | Status label + recipient count + current draft and layout (PII stripped) | Conversational reply + optional markdown subject/body + optional layout (`plain` / `announcement` / `one_pager`). Never sends. Never returns HTML or PDF. |
 | Harvest Broadcast draft (`harvest.draftBroadcast`) | Admin Broadcast "Draft with Harvest" | Owner intent (optional) + selected channels, wrapped as DATA; ripe `harvest_ideas` + `source_index`; Worldview Pack + learned voice_rules via `draftChannel` | Per-channel social copy. Never posts. Owner-gated. Rate-limited. |
+| United Planet archive reader (`upArchive.readNext`) | A curator presses "Read the next part" | One part of a game transcript, wrapped as DATA; speakers as "Voice 1", contact-like lines and passages the curator named left out | Proposals (title, story, Quests, quote) that wait for a curator. The quote must be found in the transcript, or the proposal is dropped: words, speaker and timecode are copied from the transcript, never from the model. Never publishes. Curator-gated. |
 
 Each one has its own risk shape. Below covers the cross-cutting risks.
 

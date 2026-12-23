@@ -21,7 +21,7 @@ import {
   type UpLeagueKey,
   type UpUpgradeStatus,
 } from "@shared/upGame";
-import { UP_SEAT_KEYS, upOpenSeats, upSeatName, upSeatNeedLine, type UpSeat } from "@shared/upSeats";
+import { UP_SEAT_KEYS, upSeatCountLabel, upSeatName, upSeatNeedLine, type UpSeat } from "@shared/upSeats";
 import { ElementMark, SignalButton, formatDateRange, upImg } from "./upUi";
 
 // ── Characters ───────────────────────────────────────────────────────────
@@ -43,10 +43,10 @@ export function CharacterMark({ archetype }: { archetype: string }) {
   );
 }
 
-/** The five characters with their marks, as a key for the seats. */
+/** The five characters with their marks, as a key for the mission cards. */
 export function SeatLegend() {
   return (
-    <ul className="up-legend" aria-label="The five seats">
+    <ul className="up-legend" aria-label="The five characters">
       {UP_SEAT_KEYS.map((key) => (
         <li key={key}>
           <CharacterMark archetype={key} />
@@ -63,14 +63,14 @@ export function SeatLegend() {
 export function SeatRow({ seats, mine = null }: { seats: readonly UpSeat[]; mine?: string | null }) {
   const byKey = new Map(seats.map((s) => [s.key, s]));
   return (
-    <ul className="up-seats" aria-label={`${seats.length} of 5 seats taken`}>
+    <ul className="up-seats" aria-label={`${seats.length} of 5 characters here`}>
       {UP_SEAT_KEYS.map((key) => {
         const seat = byKey.get(key);
         const name = upSeatName(key);
         const yours = Boolean(seat) && key === mine;
         const said = seat
-          ? `${name}, taken${yours ? (seat.count > 1 ? `, by you and ${seat.count - 1} more` : ", by you") : seat.count > 1 ? ` by ${seat.count} people` : ""}`
-          : `${name}, open`;
+          ? `${name}: ${yours ? (seat.count > 1 ? `you and ${seat.count - 1} more` : "you") : seat.count > 1 ? `${seat.count} people` : "here"}`
+          : `${name}: needed`;
         return (
           <li key={key} title={said} className={seat ? `up-seat up-seat-taken up-seat-${seat.league ?? "none"}${yours ? " up-seat-you" : ""}` : "up-seat"}>
             <CharacterMark archetype={key} />
@@ -95,12 +95,11 @@ export type MissionData = {
 export function MissionCard({ mission, mine }: { mission: MissionData; mine?: { teamId: number | null } }) {
   const quest = getUpQuest(mission.questSlugs[0]);
   const league: UpLeagueKey = quest?.league ?? "water";
-  const open = upOpenSeats(mission.seats).length;
   return (
     <article className={`up-mission up-mission-${league}`}>
       <div className="up-mission-top">
         <span className="up-mission-quest">{quest?.name ?? "A Quest"}</span>
-        <span className="up-mission-left">{open === 0 ? "Every seat filled" : open === 1 ? "1 seat open" : `${open} seats open`}</span>
+        <span className="up-mission-left">{upSeatCountLabel(mission.seats)}</span>
       </div>
       <h3 className="up-mission-title">
         <Link href={`/upgrades/${mission.slug}`}>{mission.title}</Link>
@@ -112,7 +111,7 @@ export function MissionCard({ mission, mine }: { mission: MissionData; mine?: { 
         {mission.teams > 0 ? ` ${mission.teams} ${mission.teams === 1 ? "team has" : "teams have"} formed here already.` : ""}
       </p>
       <div className="up-mission-foot">
-        <SignalButton slug={mission.slug} title={mission.title} signalled={Boolean(mine)} teamed={Boolean(mine?.teamId)} idleLabel="Take a seat" />
+        <SignalButton slug={mission.slug} title={mission.title} signalled={Boolean(mine)} teamed={Boolean(mine?.teamId)} idleLabel="Join this mission" onLabel="Joined" />
         {mission.status === "sample" && <span className="up-badge up-badge-sample">Sample</span>}
       </div>
     </article>

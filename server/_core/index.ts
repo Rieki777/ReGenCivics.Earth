@@ -19,6 +19,7 @@ function parseCookieHeader(str: string): Record<string, string> {
   return result;
 }
 import * as Sentry from "@sentry/node";
+import { scrubServerEvent } from "../lib/sentryServerScrub";
 import { digestFollowUpDelayMs, runDigestJob } from "../jobs/digestJob";
 import { runNotificationDigestJob } from "../jobs/notificationDigestJob";
 import { runForumAffinityJob } from "../jobs/forumAffinityJob";
@@ -35,22 +36,9 @@ if (process.env.SENTRY_DSN) {
     sampleRate: 1.0,
     tracesSampleRate: 0.1,
     environment: process.env.NODE_ENV || "production",
-    // A session board's guest key is a bearer credential and rides in tRPC
-    // request bodies (claimGuest, answer, checkIn, whoami, ...). Never let a
-    // captured request body carry one to Sentry.
-    beforeSend(event) {
-      const data = event.request?.data;
-      if (data != null && event.request) {
-        let text = "";
-        try {
-          text = typeof data === "string" ? data : JSON.stringify(data);
-        } catch {
-          text = "voterKey"; // can't read it, so don't send it
-        }
-        if (/voterKey/i.test(text)) event.request.data = "[removed: holds a board key]";
-      }
-      return event;
-    },
+    // Request bodies and failed queries can hold private links' tokens, board
+    // keys and people's private words: none of them leave the server.
+    beforeSend: (event) => scrubServerEvent(event),
   });
 }
 import { fileURLToPath } from "url";

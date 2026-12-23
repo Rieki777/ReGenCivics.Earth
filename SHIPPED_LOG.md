@@ -13,6 +13,19 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-22 (United Planet): founding Councils, Partner pages, and Upgrades from the archive
+
+- **Why**: Rye asked for all the ways to push the site further, after the December call with Lucian. ADR-88 has the decisions.
+- **Founding Councils**: `/quests/<quest>/council` for every Quest. Up to twelve Council Members around Gaia, invited by private link, with a name showing only after a yes. Gaians can stand, stand behind one person per Quest, and recommend someone. Stewards run their own Quest's Council from the same page.
+- **Bioregions**: one on the passport, where a Quest's Mission Players live, and Councils for one bioregion.
+- **Partner pages**: a private page per organisation with a letter of intent. Amounts live only in the database.
+- **Archive to Upgrades**: curators add a transcript, the reader proposes Upgrades with the exact words and moment, and an approved Upgrade says where it was first heard.
+- **Words**: Council Members and Mission Players across the site, and a test that keeps "seat" out.
+- **Data**: migrations 0309 and 0310. The passport can now hold past games and a bioregion.
+- Open: the archive reader has not read a real transcript yet; 39 past games still need dates; "money buys no voice" and a Council's make-up wait for the charter.
+
+---
+
 ## 2026-12-23 (United Planet): sign-in remembers your mission, and speaks in United Planet's name
 
 - **Why**: the coordinator's review of the live site. Each point was measured before it was changed.

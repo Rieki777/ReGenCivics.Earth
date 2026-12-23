@@ -882,6 +882,14 @@
 .up-upgrade-title a {
   color: var(--up-text) !important;
 }
+/* A short title is one line, 26px tall: too small to tap (live audit, 2026-12-22). */
+@media (pointer: coarse) {
+  .up-upgrade-title a,
+  .up-h3 > a:not(.up-heading-link) {
+    display: block;
+    min-height: 44px;
+  }
+}
 .up-upgrade-story {
   margin: 0;
   color: var(--up-muted);
@@ -899,8 +907,11 @@
   background: transparent;
   color: var(--up-text) !important;
 }
+/* The empty text after the slash keeps the mark out of the control's name:
+   aria-pressed already says it is on. The plain line is for older browsers. */
 .up-signal-on::before {
   content: "✓";
+  content: "✓" / "";
   font-weight: 700;
 }
 
@@ -968,14 +979,17 @@
   border-color: var(--up-teal);
 }
 .up-choice[aria-pressed="true"],
+.up-choice[aria-checked="true"],
 .up-choice[aria-selected="true"] {
   border-color: var(--up-teal);
   background: rgba(102, 196, 171, 0.16);
   font-weight: 700;
 }
 .up-choice[aria-pressed="true"]::before,
+.up-choice[aria-checked="true"]::before,
 .up-choice[aria-selected="true"]::before {
   content: "✓";
+  content: "✓" / "";
   font-weight: 700;
   color: var(--up-teal);
 }
@@ -2415,4 +2429,278 @@
 .up-star-n {
   color: var(--up-air);
   font-weight: 700;
+}
+
+/* ── Quest Councils, Partner pages and the curator desk (2026-12-22) ─── */
+
+.up-narrow {
+  max-width: 860px;
+}
+.up-pre {
+  white-space: pre-line;
+}
+.up-plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.up-fieldset {
+  min-width: 0;
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
+}
+.up-row-between {
+  justify-content: space-between;
+}
+.up-council-form,
+.up-invite-stack {
+  max-width: 760px;
+}
+.up-invite-stack {
+  gap: 18px;
+}
+.up-council-form .up-list {
+  margin-bottom: 14px;
+}
+.up-council-acts {
+  margin: 20px 0;
+}
+.up-council-open {
+  margin-top: 20px;
+}
+.up-council-count {
+  margin: 0;
+  color: var(--up-air);
+  font-weight: 700;
+}
+
+/* Twelve places around Gaia. A picture: the list below it says the same. */
+.up-circle {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  margin: 0 auto;
+}
+.up-circle-line {
+  fill: none;
+  stroke: rgba(214, 208, 242, 0.3);
+  stroke-width: 1.5;
+}
+.up-circle-gaia,
+.up-circle-name {
+  fill: #ffffff;
+  font-family: var(--up-font);
+  font-weight: 700;
+  text-anchor: middle;
+}
+.up-circle-gaia {
+  font-size: 20px;
+}
+.up-circle-here {
+  fill: var(--up-teal);
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+.up-circle-name {
+  fill: var(--up-ink);
+  font-size: 17px;
+}
+.up-circle-open {
+  fill: var(--up-ink);
+  stroke: rgba(214, 208, 242, 0.6);
+  stroke-width: 2;
+  stroke-dasharray: 5 5;
+}
+
+.up-member-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+.up-member {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.up-member-lead {
+  border-color: var(--up-teal);
+}
+.up-member-what {
+  margin: 0 0 6px;
+  color: var(--up-teal);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.up-member-org {
+  margin: 0 0 8px;
+}
+.up-member-line {
+  margin: 0;
+}
+.up-standing {
+  display: flex;
+  flex-direction: column;
+}
+.up-standing-mine {
+  margin-top: 16px;
+  justify-content: space-between;
+}
+.up-standing-mine .up-p {
+  margin: 0;
+}
+.up-places {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.up-places strong {
+  color: var(--up-text);
+}
+
+/* Councils nesting in twelves: one round-capped path, however many people. */
+.up-nest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 28px 48px;
+}
+.up-nest-art {
+  flex: 1 1 300px;
+  display: block;
+  width: 100%;
+  max-width: 440px;
+  height: auto;
+  margin: 0 auto;
+}
+.up-nest-text {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.up-nest-sky {
+  fill: var(--up-card);
+  stroke: var(--up-line);
+}
+.up-nest-dots {
+  fill: none;
+  stroke: var(--up-teal);
+  stroke-linecap: round;
+}
+.up-nest-dots-0 { stroke-width: 34; }
+.up-nest-dots-1 { stroke-width: 9; }
+.up-nest-dots-2 { stroke-width: 2.4; }
+.up-nest-dots-3 { stroke-width: 0.7; }
+.up-nest-gaia {
+  fill: var(--up-air);
+}
+.up-nest-count {
+  margin: 20px 0 6px;
+  color: var(--up-air);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.up-invite-note {
+  margin: 0;
+  white-space: pre-line;
+}
+
+/* What a Partner's year goes into. */
+.up-budget {
+  width: 100%;
+  border-collapse: collapse;
+}
+.up-budget th,
+.up-budget td {
+  padding: 14px 0;
+  border-top: 1px solid var(--up-line);
+  text-align: left;
+  vertical-align: top;
+  font-weight: 700;
+}
+.up-budget td {
+  padding-left: 20px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.up-budget tfoot th,
+.up-budget tfoot td {
+  border-top: 2px solid var(--up-teal);
+  font-size: 1.25rem;
+}
+.up-budget-note {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+}
+.up-budget-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr);
+  gap: 0 12px;
+}
+.up-budget-sum strong {
+  font-size: 1.125rem;
+}
+.up-currency {
+  max-width: 160px;
+}
+@media (max-width: 720px) {
+  .up-budget-edit {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--up-line);
+    margin-bottom: 14px;
+  }
+}
+
+/* The curator desk. */
+.up-tools {
+  gap: 20px;
+}
+.up-link-once {
+  border: 2px solid var(--up-air);
+}
+.up-pack-acts {
+  margin-top: 10px;
+}
+.up-letter {
+  display: block;
+  margin-top: 12px;
+}
+.up-letter .up-p {
+  margin: 0 0 6px;
+}
+.up-review {
+  margin-top: 16px;
+  gap: 16px;
+}
+.up-said {
+  margin: 0 0 16px;
+  padding: 2px 0 2px 16px;
+  border-left: 4px solid var(--up-teal);
+}
+.up-said .up-p {
+  margin: 0 0 6px;
+}
+.up-where-said {
+  margin: 8px 0 20px;
+}
+.up-where-said .up-said {
+  margin: 0;
+}
+.up-transcript {
+  min-height: 160px;
+}
+.up-games-other {
+  margin-top: 14px;
 }

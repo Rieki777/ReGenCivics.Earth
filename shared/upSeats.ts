@@ -1,4 +1,7 @@
 /**
+ * On the site these are characters and Mission Players, never "seats" (Rye,
+ * 2026-12-22). The code keeps the older name.
+ *
  * Mission seats (ADR-81, the Orbit home page). An Upgrade shows five seats,
  * one per character in shared/archetypes.ts. A seat is taken when at least one
  * person with that character has signalled the Upgrade and is not yet in a
@@ -85,13 +88,19 @@ export function upOpenSeats(seats: readonly UpSeat[]): string[] {
   return UP_SEAT_KEYS.filter((k) => !taken.has(k));
 }
 
-/** One line saying which seats are still open. */
+/** One line saying which characters a mission still needs. */
 export function upSeatNeedLine(seats: readonly UpSeat[]): string {
   const open = upOpenSeats(seats);
-  if (open.length === UP_SEAT_KEYS.length) return "All five seats are open.";
-  if (open.length === 0) return "Every seat has someone. A curator forms the team next.";
-  if (open.length === 1) return `One ${upSeatName(open[0])} and every seat is filled.`;
-  return `Open: ${open.map(upSeatName).join(", ")}.`;
+  if (open.length === UP_SEAT_KEYS.length) return "All five characters are still needed.";
+  if (open.length === 0) return "All five characters are here. A curator forms the team next.";
+  if (open.length === 1) return `One ${upSeatName(open[0])} completes the mix.`;
+  return `Still needed: ${open.map(upSeatName).join(", ")}.`;
+}
+
+/** The short count on a mission card. */
+export function upSeatCountLabel(seats: readonly UpSeat[]): string {
+  const open = upOpenSeats(seats).length;
+  return open === 0 ? "All five characters here" : open === 1 ? "1 character needed" : `${open} characters needed`;
 }
 
 /**

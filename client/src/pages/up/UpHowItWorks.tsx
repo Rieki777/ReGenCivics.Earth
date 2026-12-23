@@ -1,4 +1,5 @@
 import { Link } from "wouter";
+import { CouncilNest } from "./UpCouncilArt";
 import { UP_COUNCIL_ROLES, UP_GAIAN_OATH, UP_LINKS, UP_MOVES, UP_STAR_AWARDS, UP_TEAM_SIZE, UP_TEN_WAYS } from "@shared/upGame";
 
 const STATUS_TEXT = { live: "On this site now", curators: "Curators, until the Councils sit", later: "Later" } as const;
@@ -41,7 +42,7 @@ export default function UpHowItWorks() {
                 teams of {UP_TEAM_SIZE.min} to {UP_TEAM_SIZE.max}, all at once, so everyone meets their team on the same day.
               </p>
               <p className="up-p">
-                Teams mix characters (builders, architects, spaceholders, catalysts, storytellers) and elements, the way a good quest party does.
+                Everyone who signals an Upgrade is one of its Mission Players. Teams mix characters (builders, architects, spaceholders, catalysts, storytellers) and elements, the way a good quest party does.
                 The first meeting falls at the hour most of the team said they can make, and every member sees it in their own time zone.
               </p>
               <p className="up-p" style={{ margin: 0 }}>
@@ -65,8 +66,8 @@ export default function UpHowItWorks() {
               <h2 className="up-h2">Councils, twelve plus Gaia</h2>
               <p className="up-p">
                 Each Quest opens with a founding Council of up to twelve people, invited by its Steward or by United Planet, with Gaia as the
-                thirteenth member. Councils nest in twelves, all the way to a planetary council. Gaia brings a briefing to every session and can
-                lodge a concern the Council must answer. She never votes.
+                thirteenth member. The people on it are Council Members. Gaia brings a briefing to every session and can lodge a concern the
+                Council must answer. She never votes.
               </p>
               <p className="up-p">
                 You don't need a Council's approval to take part. Anyone with a passport can signal a Quest's Upgrades and be placed in a team.
@@ -89,6 +90,16 @@ export default function UpHowItWorks() {
               </p>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section className="up-section" aria-labelledby="up-hiw-nest">
+        <div className="up-wrap">
+          <h2 className="up-h2" id="up-hiw-nest">From twelve people to a planet</h2>
+          <p className="up-p up-muted">
+            Twelve Councils each send one person to the next. Three steps up, 20,736 people are represented by twelve.
+          </p>
+          <CouncilNest />
         </div>
       </section>
 

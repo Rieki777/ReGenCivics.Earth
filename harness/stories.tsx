@@ -87,6 +87,12 @@ import UpQuests from "@/pages/up/UpQuests";
 import UpUpgrade from "@/pages/up/UpUpgrade";
 import UpPassport from "@/pages/up/UpPassport";
 import UpCurate from "@/pages/up/UpCurate";
+import UpCouncil from "@/pages/up/UpCouncil";
+import UpCouncilTools from "@/pages/up/UpCouncilTools";
+import UpCouncilInvitation from "@/pages/up/UpCouncilInvitation";
+import UpPartner from "@/pages/up/UpPartner";
+import { CouncilsPanel, GamesPanel, PartnersPanel } from "@/pages/up/UpCurateMore";
+import UpCurateArchive from "@/pages/up/UpCurateArchive";
 import UpHowItWorks from "@/pages/up/UpHowItWorks";
 import UpInvite from "@/pages/up/UpInvite";
 import UpNav from "@/pages/up/UpNav";
@@ -1019,7 +1025,9 @@ function UpOpenSignIn() {
 const UP_UPGRADES = UP_SAMPLE_UPGRADES.map((u, i) => ({
   id: i + 1,
   slug: u.slug,
-  title: u.title,
+  // One title fits on one line even on a phone: its link was 26px tall there,
+  // and only the live run saw it, because every sample title wraps (2026-12-22).
+  title: i === 0 ? "Local school meals" : u.title,
   story: u.story,
   questSlugs: [...u.questSlugs],
   status: (i === 0 ? "curated" : i === 1 ? "proposed" : "sample") as "curated" | "proposed" | "sample",
@@ -1056,7 +1064,11 @@ function upSignedIn(opts: { curator?: boolean } = {}) {
       inviteCode: "k3Yd9_aPq2Lm",
       invitedBy: null,
       completedAt: "2026-12-10T10:00:00Z",
+      bioregionId: 42,
+      pastGameIds: [3],
+      playedEveryGame: false,
     },
+    councils: [{ memberId: 3, questSlug: "nutritious-food", bioregionName: null, kind: "member", councilRole: "treasurer", isFounding: true }],
     stars: {
       total: 13,
       entries: [
@@ -1088,6 +1100,70 @@ function upSignedIn(opts: { curator?: boolean } = {}) {
     invitedCount: 2,
     isCurator: Boolean(opts.curator),
   };
+}
+
+const UP_PAST_GAMES = [
+  { id: 4, title: "Gaian Nation", place: "Costa Rica", startsOn: "2026-12-13" },
+  { id: 3, title: "Mindful Happiness", place: "Bhutan", startsOn: "2026-10-18" },
+  { id: 2, title: "Planetary Eclipse", place: "Ibiza, Spain", startsOn: "2026-08-09" },
+];
+const UP_BIOREGIONS = [
+  { id: 41, name: "Isthmian-Atlantic Moist Forests", realm: "Central America" },
+  { id: 42, name: "Azores Temperate Mixed Forests", realm: "Western Eurasia" },
+  { id: 43, name: "Honshu Evergreen Forests", realm: "Eastern Eurasia" },
+];
+const upMember = (id: number, name: string, kind: "member" | "steward" | "partner", more: Record<string, unknown> = {}) => ({
+  id, name, kind, councilRole: null, line: null, organisation: null, isFounding: true, ...more,
+});
+
+/** A Quest's Council part way through being gathered. */
+function upCouncil(viewer: Record<string, unknown> | null) {
+  mockData["bioregions.list"] = UP_BIOREGIONS;
+  mockData["upCouncil.games.list"] = UP_PAST_GAMES;
+  mockData["upCouncil.council"] = {
+    members: [
+      upMember(1, "Kenji Sato", "steward", { line: "Twenty years turning school kitchens and nearby farms into one system." }),
+      upMember(2, "Lena Vogel", "partner", { organisation: "The Living Soil Foundation" }),
+      upMember(3, "Amara Okafor", "member", { councilRole: "treasurer", organisation: "Lagos Food Commons", line: "Runs the market that pays growers first." }),
+      upMember(4, "Tashi Dorji", "member", { councilRole: "storyteller" }),
+    ],
+    bioregional: [{ id: 9, name: "Azores Temperate Mixed Forests", members: [upMember(8, "Ines Medeiros", "member", { line: "Keeps the island's seed library." })] }],
+    standing: [
+      { id: 21, name: "Rosa Quispe", line: "I look after forty native potatoes with six families above Pisac, and I'd bring the growers' side of every decision.", behind: 7 },
+      { id: 22, name: "Jonas Lind", line: "A cook who took one hospital's food from frozen to local in two years.", behind: 0 },
+    ],
+    places: [{ id: 42, name: "Azores Temperate Mixed Forests" }, { id: 41, name: "Isthmian-Atlantic Moist Forests" }],
+    viewer,
+  };
+}
+
+function upCouncilManage(access: "curator" | "steward") {
+  mockData["upCouncil.manage.summary"] = { waiting: { "nutritious-food": 3 } };
+  mockData["upCouncil.manage.overview"] = {
+    access,
+    councils: [
+      {
+        id: 1, bioregionId: null, bioregionName: null, places: { taken: 2, held: 1, open: 9 }, missing: ["wisdom_keeper", "under_30"],
+        members: [upMember(1, "Kenji Sato", "steward"), upMember(3, "Amara Okafor", "member")],
+        invitations: [
+          { id: 5, name: "Mira Nair", kind: "member", declined: false, ended: false },
+          { id: 6, name: "Paulo Reis", kind: "partner", declined: false, ended: true },
+          { id: 7, name: "Sol Vega", kind: "member", declined: true, ended: false },
+        ],
+      },
+      { id: 9, bioregionId: 42, bioregionName: "Azores Temperate Mixed Forests", places: { taken: 0, held: 0, open: 12 }, missing: [], members: [], invitations: [] },
+    ],
+    standing: [
+      { id: 21, name: "Rosa Quispe", line: "I look after forty native potatoes with six families above Pisac.", status: "listed", behind: 7 },
+      { id: 23, name: "Dev Anand", line: "I'd bring what we learned feeding a city through a flood.", status: "waiting", behind: 0 },
+    ],
+    recommendations: [{ id: 31, name: "Dr Elif Kaya", why: "She rebuilt the wheat landraces of her region and trains the millers who use them.", contact: "I can introduce you", status: "new", byName: "Ana", createdAt: "2026-12-20T10:00:00Z" }],
+  };
+}
+
+/** Put a private link's token where App.tsx would have. */
+function upPrivateLink(page: "council" | "partner") {
+  sessionStorage.setItem(`up-${page}-link`, "x".repeat(43));
 }
 
 function upSignedOut() {
@@ -1159,6 +1235,8 @@ export const STORIES: Record<string, Story> = {
           .audit-faint-ph::placeholder { color: #c9d6c9; opacity: 1; }
           .audit-strong-ph::placeholder { color: #4a5d4a; opacity: 1; }
           .audit-faint-ink { color: #c9d6c9; }
+          .audit-mark::before { content: "✓"; margin-right: 6px; }
+          .audit-mark-quiet::before { content: "✓"; content: "✓" / ""; margin-right: 6px; }
         `}</style>
         {/* Placeholder and typed text: what a field shows before and after
             someone types, each against the field's fill. Never had a bad case
@@ -1263,6 +1341,12 @@ export const STORIES: Record<string, Story> = {
         <div className="flex gap-2">
           <button type="button" aria-pressed="true" className="min-h-11 rounded border-2 border-[#1a472a] px-3 font-semibold focus-visible:ring-2 focus-visible:ring-[#1a472a]">✓ Good on</button>
           <button type="button" aria-pressed="false" className="min-h-11 rounded border border-[#1a472a] px-3 focus-visible:ring-2 focus-visible:ring-[#1a472a]">Good off</button>
+        </div>
+        {/* A tick drawn by CSS joins the button's name (bad) unless its alt text
+            is empty (good). */}
+        <div className="flex gap-2">
+          <button type="button" className="audit-mark min-h-11 rounded border border-[#1a472a] px-3 focus-visible:ring-2 focus-visible:ring-[#1a472a]">Bad: a tick read aloud</button>
+          <button type="button" className="audit-mark-quiet min-h-11 rounded border border-[#1a472a] px-3 focus-visible:ring-2 focus-visible:ring-[#1a472a]">Good: a quiet tick</button>
         </div>
         {/* A search box drawn by its row: the row's line is its edge. */}
         <div className="flex items-center gap-2 border-b border-[#e8e4de] px-2">
@@ -2953,13 +3037,13 @@ export const STORIES: Record<string, Story> = {
     setup: () => {
       upSignedIn();
       upOverview();
-      mockData["upGame.upgrade"] = { upgrade: UP_UPGRADES[4], mine: { note: "Three days a week, and a network of village schools", teamId: null } };
+      mockData["upGame.upgrade"] = { upgrade: UP_UPGRADES[4], mine: { note: "Three days a week, and a network of village schools", teamId: null }, sources: [{ id: 1, game: { title: "Mindful Happiness", place: "Bhutan" }, speaker: "Amara Okafor", quote: "Every school in the valley bought its food from farms a day's drive away.", startSec: 3734, clipUrl: "https://share.descript.com/view/example" }] };
     },
     render: () => <UpStory path={`/upgrades/${UP_UPGRADES[4].slug}`}><UpUpgrade slug={UP_UPGRADES[4].slug} /></UpStory>,
   },
   "up-passport": {
     title: "United Planet: passport with a team, Stars and a personal link",
-    setup: () => { upSignedIn(); upOverview(); },
+    setup: () => { upSignedIn(); upOverview(); mockData["bioregions.list"] = UP_BIOREGIONS; mockData["upCouncil.games.list"] = UP_PAST_GAMES; },
     render: () => <UpStory path="/passport"><UpPassport /></UpStory>,
   },
   "up-passport-signed-out": {
@@ -3003,6 +3087,116 @@ export const STORIES: Record<string, Story> = {
       };
     },
     render: () => <UpStory path="/curate"><UpCurate /></UpStory>,
+  },
+  "up-council": {
+    title: "United Planet: a Quest's Council, signed out",
+    setup: () => { upSignedOut(); upCouncil(null); },
+    render: () => <UpStory path="/quests/nutritious-food/council"><UpCouncil slug="nutritious-food" /></UpStory>,
+  },
+  "up-council-empty": {
+    title: "United Planet: a Quest's Council before anyone has said yes",
+    setup: () => {
+      upSignedOut();
+      mockData["upCouncil.council"] = { members: [], bioregional: [], standing: [], places: [], viewer: null };
+    },
+    render: () => <UpStory path="/quests/gender-harmony/council"><UpCouncil slug="gender-harmony" /></UpStory>,
+  },
+  "up-council-standing": {
+    title: "United Planet: a Quest's Council, signed in, putting yourself forward",
+    setup: () => { upSignedIn(); upCouncil({ access: null, standing: { name: "Ana Ribeiro", line: "Three days a week, and a network of village schools", status: "waiting" }, backingId: 21, memberId: null }); },
+    render: () => <UpStory path="/quests/nutritious-food/council"><UpCouncil slug="nutritious-food" /></UpStory>,
+  },
+  "up-council-recommend": {
+    title: "United Planet: a Quest's Council, signed in, recommending someone",
+    setup: () => { upSignedIn(); upCouncil({ access: null, standing: null, backingId: null, memberId: 3 }); },
+    render: () => <UpStory path="/quests/nutritious-food/council"><UpCouncil slug="nutritious-food" /></UpStory>,
+  },
+  "up-council-tools": {
+    title: "United Planet: gathering a Council, as its Steward",
+    setup: () => {
+      upSignedIn();
+      upCouncil({ access: "steward", standing: null, backingId: null, memberId: 1 });
+      upCouncilManage("steward");
+      mockData["upCouncil.manage.renewInvitation.result"] = { path: `/council-invitation#${"x".repeat(43)}` };
+    },
+    render: () => <UpStory path="/quests/nutritious-food/council"><section className="up-hero"><div className="up-wrap"><UpCouncilTools questSlug="nutritious-food" /></div></section></UpStory>,
+  },
+  "up-council-invitation": {
+    title: "United Planet: a Council invitation, signed in",
+    setup: () => {
+      upSignedIn();
+      upPrivateLink("council");
+      mockData["upCouncil.viewInvitation.result"] = {
+        questSlug: "nutritious-food", bioregionName: null, name: "Tashi Dorji", kind: "member", councilRole: "storyteller", line: "Tells the story of food in the high valleys", organisation: null,
+        personalNote: "You asked the question in Bhutan that nobody has stopped answering.\nWe'd love you in this circle.", fromName: "Kenji",
+      };
+    },
+    render: () => <UpStory path="/council-invitation"><UpCouncilInvitation /></UpStory>,
+  },
+  "up-council-invitation-closed": {
+    title: "United Planet: a Council invitation that isn't open",
+    setup: () => { upSignedOut(); sessionStorage.removeItem("up-council-link"); },
+    render: () => <UpStory path="/council-invitation"><UpCouncilInvitation /></UpStory>,
+  },
+  "up-partner": {
+    title: "United Planet: a Quest Partner's private page and letter",
+    setup: () => {
+      upSignedOut();
+      upPrivateLink("partner");
+      mockData["upCouncil.partners.view.result"] = {
+        questSlug: "regenerative-living", organisation: "Example Homes", currency: "EUR",
+        intro: "You build where people already belong. This Quest is looking for a partner who does.",
+        lines: [{ label: "An example line", amount: 1200, note: "What it would cover, in a few words" }, { label: "Another example", amount: 34500, note: null }],
+        version: "example",
+      };
+    },
+    render: () => <UpStory path="/partner"><UpPartner /></UpStory>,
+  },
+  "up-curate-councils": {
+    title: "United Planet: curator tools, Councils tab",
+    setup: () => { upSignedIn({ curator: true }); upCouncil(null); upCouncilManage("curator"); },
+    render: () => <UpStory path="/curate"><section className="up-hero"><div className="up-wrap"><CouncilsPanel /></div></section></UpStory>,
+  },
+  "up-curate-partners": {
+    title: "United Planet: curator tools, Partners tab",
+    setup: () => {
+      upSignedIn({ curator: true });
+      mockData["upCouncil.partners.list"] = [
+        {
+          id: 2, questSlug: "regenerative-living", organisation: "Example Homes", intro: null, currency: "EUR", status: "open", linkEndsAt: "2027-02-20T10:00:00Z",
+          lines: [{ label: "An example line", amount: 1200, note: null }],
+          letters: [{ id: 1, signerName: "Lena Vogel", signerRole: "Director", signerEmail: "lena@example.org", interests: ["council", "game"], message: "We'd like to talk in January.", createdAt: "2026-12-21T10:00:00Z" }],
+        },
+        { id: 1, questSlug: "nutritious-food", organisation: "Example Foods", intro: null, currency: "USD", status: "draft", linkEndsAt: null, lines: [], letters: [] },
+      ];
+    },
+    render: () => <UpStory path="/curate"><section className="up-hero"><div className="up-wrap"><PartnersPanel /></div></section></UpStory>,
+  },
+  "up-curate-games": {
+    title: "United Planet: curator tools, Past games tab",
+    setup: () => { upSignedIn({ curator: true }); mockData["upCouncil.games.list"] = UP_PAST_GAMES; },
+    render: () => <UpStory path="/curate"><section className="up-hero"><div className="up-wrap"><GamesPanel /></div></section></UpStory>,
+  },
+  "up-curate-archive": {
+    title: "United Planet: curator tools, Archive tab, with proposals to look at",
+    setup: () => {
+      upSignedIn({ curator: true });
+      mockData["upCouncil.games.list"] = UP_PAST_GAMES;
+      mockData["upArchive.transcripts"] = {
+        canRead: true,
+        transcripts: [
+          { id: 7, title: "Earth Day, afternoon", gameTitle: "Mindful Happiness", partCount: 6, partsLeft: 2, waiting: 1, approved: 1, createdAt: "2026-12-21T10:00:00Z" },
+          { id: 6, title: "Water Day, morning", gameTitle: null, partCount: 3, partsLeft: 3, waiting: 0, approved: 0, createdAt: "2026-12-20T10:00:00Z" },
+        ],
+        credits: [{ id: 2, slug: UP_UPGRADES[0].slug, title: UP_UPGRADES[0].title, quote: "Nobody had to ask twice for clean water.", speaker: "Tashi Dorji", startSec: 61, clipUrl: null, showSpeaker: true, showQuote: true }],
+      };
+      mockData["upArchive.review"] = {
+        recordingUrl: "https://share.descript.com/view/example",
+        waiting: [{ id: 11, title: "School meals came from nearby farms", story: "Schools bought from farms within a day's drive, and children ate food grown nearby.", questSlugs: ["nutritious-food"], quote: "Every school in the valley bought its food from farms a day's drive away.", speaker: "Amara Okafor", startSec: 3734 }],
+        approved: [{ id: 3, slug: UP_UPGRADES[1].slug, title: UP_UPGRADES[1].title, quote: "And the farmers knew every child by name.", speaker: "Kenji Sato", startSec: 134, clipUrl: null, showSpeaker: false, showQuote: true }],
+      };
+    },
+    render: () => <UpStory path="/curate"><section className="up-hero"><div className="up-wrap"><UpCurateArchive /></div></section></UpStory>,
   },
   "up-signin-dialog": {
     title: "United Planet: the sign-in dialog, open (renders in a portal)",

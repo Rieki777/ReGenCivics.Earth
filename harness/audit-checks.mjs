@@ -758,6 +758,19 @@ export function installAuditLib() {
       if (!differs) failures.push(`colour only: chosen "${label(on)}" differs from "${label(off)}" by colour alone`);
     }
 
+    // A mark drawn by CSS (a tick, a plus, an arrow) joins the control's name,
+    // so a screen reader says "check mark 12, selected". The state already says
+    // it: give the mark empty alt text, content: "✓" / "". Miss that taught
+    // this: United Planet's chosen chips passed every check, and only a browser
+    // run looking for the radio called "12" found it named "✓ 12" (2026-12-22).
+    for (const el of root.querySelectorAll("button, summary, a[href], [role=button], [role=radio], [role=tab], [role=checkbox], [role=switch], [role=option]")) {
+      if (!visible(el)) continue;
+      const mark = [el, ...el.querySelectorAll("*")].flatMap((n) =>
+        n.closest("[aria-hidden=true]") ? [] : ["::before", "::after"].map((p) => getComputedStyle(n, p).content)
+      ).find((c) => /^"/.test(c) && !/" \/ "/.test(c) && /[\p{So}\p{Sm}]/u.test(c));
+      if (mark) failures.push(`drawn mark read aloud: ${mark} joins the name of "${label(el)}" (use content: ${mark} / "")`);
+    }
+
     // Wider than the screen. The hub clamps html and body (index.css:
     // overflow-x clip, then hidden), so a page can never scroll sideways and
     // the old scrollWidth test could not fire: content past the right edge

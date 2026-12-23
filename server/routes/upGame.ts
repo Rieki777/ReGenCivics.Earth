@@ -16,15 +16,19 @@
  * - No money moves here, and nothing binding is decided here.
  */
 
-import { randomBytes } from "crypto";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { router, publicProcedure, protectedProcedure, rateLimited } from "../_core/trpc";
 import { getDb } from "../db";
-import { sanitizeInput } from "../_core/security";
 import { isAdminRole } from "@shared/adminRole";
 import {
+  bioregions,
+  upCouncilBacking,
+  upCouncilMembers,
+  upCouncilRecommendations,
+  upCouncils,
+  upCouncilStanding,
   upCurators,
   upInvitations,
   upPassports,
@@ -50,101 +54,28 @@ import { ARCHETYPES } from "@shared/archetypes";
 import { cleanUtcHours } from "@shared/upAvailability";
 import { nextOccurrence, pickMeetingHour, planUpgradeTeams } from "../lib/upTeams";
 import { creditStars, starRefKey } from "../lib/upStars";
+import { uniqueUpgradeSlug } from "../lib/upSlug";
+import { loadUpgradeSources } from "../lib/upUpgradeSources";
 import { summariseSeats, type UpSeat } from "@shared/upSeats";
-
-type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
-type SessionUser = { id: number; role?: string | null };
+import {
+  asJsonArray,
+  asStringArray,
+  assertCurator,
+  cleanText,
+  clearStanding,
+  ensurePassport,
+  firstName,
+  isCurator,
+  newCode,
+  requireDb,
+  type UpDb as Db,
+  type UpSessionUser as SessionUser,
+} from "../lib/upAccess";
 
 const ARCHETYPE_KEYS = ARCHETYPES.map((a) => a.key) as [string, ...string[]];
 const leagueSchema = z.enum(UP_LEAGUE_KEYS as unknown as [UpLeagueKey, ...UpLeagueKey[]]);
 const upgradeStatusSchema = z.enum(UP_UPGRADE_STATUSES as unknown as ["sample", "proposed", "curated", "retired"]);
 const questSlugSchema = z.string().refine((s) => UP_QUEST_SLUGS.includes(s), "Unknown Quest");
-
-async function requireDb(): Promise<Db> {
-  const db = await getDb();
-  if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database unavailable" });
-  return db;
-}
-
-/** Plain text, trimmed, sanitised, capped. Empty becomes null. */
-function cleanText(value: string | null | undefined, max: number): string | null {
-  if (value == null) return null;
-  const out = sanitizeInput(value).trim().slice(0, max);
-  return out.length > 0 ? out : null;
-}
-
-/** A display name for a team-mate or an inviter. First name only, never an email. */
-function firstName(name: string | null | undefined): string {
-  const first = (name ?? "").trim().split(/\s+/)[0];
-  return first && !first.includes("@") ? first.slice(0, 40) : "A Gaian";
-}
-
-async function isCurator(db: Db, user: SessionUser): Promise<boolean> {
-  if (isAdminRole(user.role ?? null)) return true;
-  const rows = await db.select({ userId: upCurators.userId }).from(upCurators).where(eq(upCurators.userId, user.id)).limit(1);
-  return rows.length > 0;
-}
-
-async function assertCurator(db: Db, user: SessionUser): Promise<void> {
-  if (!(await isCurator(db, user))) {
-    throw new TRPCError({ code: "FORBIDDEN", message: "Only United Planet curators can do this." });
-  }
-}
-
-function newCode(bytes: number): string {
-  return randomBytes(bytes).toString("base64url");
-}
-
-/** Make sure the user has a passport row. Returns it. */
-async function ensurePassport(db: Db, userId: number) {
-  const existing = await db.select().from(upPassports).where(eq(upPassports.userId, userId)).limit(1);
-  if (existing[0]) return existing[0];
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      await db.insert(upPassports).values({ userId, inviteCode: newCode(9) });
-      break;
-    } catch (err: any) {
-      // Another request made it first, or (vanishingly rarely) the code collided.
-      const again = await db.select().from(upPassports).where(eq(upPassports.userId, userId)).limit(1);
-      if (again[0]) return again[0];
-      if (attempt === 2) throw err;
-    }
-  }
-  const rows = await db.select().from(upPassports).where(eq(upPassports.userId, userId)).limit(1);
-  return rows[0];
-}
-
-function slugify(title: string): string {
-  return title
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 100) || "upgrade";
-}
-
-async function uniqueSlug(db: Db, title: string): Promise<string> {
-  const base = slugify(title);
-  for (let n = 1; n < 50; n++) {
-    const candidate = n === 1 ? base : `${base}-${n}`;
-    const taken = await db.select({ id: upUpgrades.id }).from(upUpgrades).where(eq(upUpgrades.slug, candidate)).limit(1);
-    if (taken.length === 0) return candidate;
-  }
-  return `${base}-${newCode(4).toLowerCase()}`;
-}
-
-function asStringArray(value: unknown): string[] {
-  if (Array.isArray(value)) return value.filter((v): v is string => typeof v === "string");
-  if (typeof value === "string") {
-    try {
-      return asStringArray(JSON.parse(value));
-    } catch {
-      return [];
-    }
-  }
-  return [];
-}
 
 function asNumberArray(value: unknown): number[] {
   if (Array.isArray(value)) return cleanUtcHours(value);
@@ -242,6 +173,10 @@ const passportInput = z.object({
   consentAttribution: z.boolean(),
   consentAgent: z.boolean(),
   availability: z.array(z.number().int().min(0).max(167)).max(168),
+  // Newer fields are optional, so a tab opened before a deploy still saves.
+  bioregionId: z.number().int().positive().nullable().optional(),
+  pastGameIds: z.array(z.number().int().positive()).max(200).optional(),
+  playedEveryGame: z.boolean().optional(),
 });
 
 const upgradeInput = z.object({
@@ -341,7 +276,7 @@ const curateRouter = router({
         return { id: input.id };
       }
 
-      const slug = await uniqueSlug(db, title);
+      const slug = await uniqueUpgradeSlug(db, title);
       const result: any = await db.insert(upUpgrades).values({ ...values, slug, createdBy: ctx.user.id });
       const id = Number((Array.isArray(result) ? result[0] : result)?.insertId);
       if (id && input.status !== "sample") {
@@ -550,7 +485,7 @@ export const upGameRouter = router({
         .limit(1);
       mine = rows[0] ?? null;
     }
-    return { upgrade, mine };
+    return { upgrade, mine, sources: await loadUpgradeSources(db, upgrade.id) };
   }),
 
   /** An approved invitation, for its landing page. Anything else reads as not found. */
@@ -652,6 +587,21 @@ export const upGameRouter = router({
       }));
     }
 
+    const councils = await db
+      .select({
+        memberId: upCouncilMembers.id,
+        questSlug: upCouncils.questSlug,
+        bioregionName: bioregions.name,
+        kind: upCouncilMembers.kind,
+        councilRole: upCouncilMembers.councilRole,
+        isFounding: upCouncilMembers.isFounding,
+      })
+      .from(upCouncilMembers)
+      .innerJoin(upCouncils, eq(upCouncils.id, upCouncilMembers.councilId))
+      .leftJoin(bioregions, eq(bioregions.id, upCouncils.bioregionId))
+      .where(and(eq(upCouncilMembers.userId, ctx.user.id), eq(upCouncilMembers.status, "accepted")))
+      .orderBy(upCouncilMembers.respondedAt);
+
     const [invited] = await db
       .select({ n: sql<number>`count(*)` })
       .from(upPassports)
@@ -672,6 +622,9 @@ export const upGameRouter = router({
             inviteCode: passport.inviteCode,
             invitedBy: passport.invitedBy,
             completedAt: passport.completedAt,
+            bioregionId: passport.bioregionId ?? null,
+            pastGameIds: asJsonArray(passport.pastGameIds).filter((n): n is number => typeof n === "number"),
+            playedEveryGame: Boolean(passport.playedEveryGame),
           }
         : null,
       stars: {
@@ -685,6 +638,7 @@ export const upGameRouter = router({
       },
       signals,
       teams,
+      councils,
       invitedCount: Number(invited?.n ?? 0),
       isCurator: await isCurator(db, ctx.user),
     };
@@ -698,6 +652,14 @@ export const upGameRouter = router({
       const db = await requireDb();
       const passport = await ensurePassport(db, ctx.user.id);
       const completesNow = !passport.completedAt && input.league !== null && input.archetypeKey !== null;
+      if (input.bioregionId) {
+        const known = await db
+          .select({ id: bioregions.id })
+          .from(bioregions)
+          .where(and(eq(bioregions.id, input.bioregionId), eq(bioregions.approved, 1)))
+          .limit(1);
+        if (!known[0]) throw new TRPCError({ code: "BAD_REQUEST", message: "That bioregion isn't on the list." });
+      }
       await db
         .update(upPassports)
         .set({
@@ -710,6 +672,9 @@ export const upGameRouter = router({
           consentAttribution: input.consentAttribution,
           consentAgent: input.consentAgent,
           availability: cleanUtcHours(input.availability),
+          ...(input.bioregionId !== undefined ? { bioregionId: input.bioregionId } : {}),
+          ...(input.pastGameIds !== undefined ? { pastGameIds: [...new Set(input.pastGameIds)] } : {}),
+          ...(input.playedEveryGame !== undefined ? { playedEveryGame: input.playedEveryGame } : {}),
           ...(completesNow ? { completedAt: new Date() } : {}),
         })
         .where(eq(upPassports.userId, ctx.user.id));
@@ -798,7 +763,9 @@ export const upGameRouter = router({
 
   /**
    * Delete the passport and everything in it: signals not yet in a team,
-   * team places (marked left, so the team keeps its history), and Stars.
+   * team places (marked left, so the team keeps its history), Stars, and
+   * everything they put to a Council. A Council place they held is emptied of
+   * their name and words, and stays only as a count of who has served.
    * The ReGen Civics account itself stays; that is the hub's to delete.
    */
   deletePassport: protectedProcedure
@@ -809,6 +776,14 @@ export const upGameRouter = router({
         await tx.delete(upSignals).where(and(eq(upSignals.userId, ctx.user.id), isNull(upSignals.teamId)));
         await tx.update(upTeamMembers).set({ status: "left" }).where(eq(upTeamMembers.userId, ctx.user.id));
         await tx.delete(upStarLedger).where(eq(upStarLedger.userId, ctx.user.id));
+        const standing = await tx.select({ id: upCouncilStanding.id }).from(upCouncilStanding).where(eq(upCouncilStanding.userId, ctx.user.id));
+        await clearStanding(tx, standing.map((s) => s.id));
+        await tx.delete(upCouncilBacking).where(eq(upCouncilBacking.userId, ctx.user.id));
+        await tx.delete(upCouncilRecommendations).where(eq(upCouncilRecommendations.recommendedBy, ctx.user.id));
+        await tx
+          .update(upCouncilMembers)
+          .set({ userId: null, name: "", line: null, organisation: null, personalNote: null, perspectives: null, status: "stepped_down" })
+          .where(eq(upCouncilMembers.userId, ctx.user.id));
         await tx.update(upPassports).set({ invitedBy: null }).where(eq(upPassports.invitedBy, ctx.user.id));
         await tx.delete(upPassports).where(eq(upPassports.userId, ctx.user.id));
       });

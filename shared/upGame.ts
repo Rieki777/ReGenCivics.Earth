@@ -218,7 +218,7 @@ export interface UpMove {
 export const UP_MOVES: readonly UpMove[] = [
   { key: "imagine", name: "Imagine", line: "Play an UP Game or join a Quest.", status: "live", here: "Make your passport and choose the Upgrades you want to work on." },
   { key: "name", name: "Name", line: "An Upgrade is recognised from what was said, and credited to its sources.", status: "curators", here: "Curators add Upgrades and credit who said them." },
-  { key: "curate", name: "Curate", line: "The Quest's Council validates it, splits it or rescopes it.", status: "curators", here: "Until the Councils are seated, curators mark Upgrades as curated." },
+  { key: "curate", name: "Curate", line: "The Quest's Council validates it, splits it or rescopes it.", status: "curators", here: "Until the Councils gather, curators mark Upgrades as curated." },
   { key: "adopt", name: "Adopt", line: "One or more Circles take it on.", status: "live", here: "People who signal the same Upgrade form an Upgrade team. Circles are planned for 2028." },
   { key: "back", name: "Back", line: "Stars go into its treasury as a Star Bond.", status: "later", here: "Opens after legal advice. No money moves on this site." },
   { key: "deliver", name: "Deliver", line: "Circles do the work, milestone by milestone.", status: "later", here: "Opens with the Circles, planned for 2028." },

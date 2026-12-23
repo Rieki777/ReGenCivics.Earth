@@ -267,7 +267,9 @@ Source of truth for any future edit: `shared/capitals.ts`.
 
 **Signal**. A Gaian saying "I want to work on this Upgrade". Table `up_signals`.
 
-**Seat**. One of the five places on a mission card, one per character in `shared/archetypes.ts` (Builder, Architect, Spaceholder, Catalyst, Storyteller). A seat is taken when someone with that character has signalled the Upgrade and is not yet in a team; it shows the element most of them play. "Take a seat" on the site is a Signal. Seats are aggregates (character, element, count), never who, and the five seats are the mix a team aims for: teams still form when a curator says so, 3 to 7 people. Code: `shared/upSeats.ts`. Not a **Role** on a board (ADR-76, where Rye's rule is "say role, never seat"): a UP seat is a place in a team's mix of characters, the word on the mission cards Rye chose on 2026-12-17.
+**Mission Player** (Rye, 2026-12-22). Anyone who has joined a mission, that is, signalled its Upgrade, whether or not a team has formed yet. The word for people on a mission, everywhere on the site. Someone on a Council is a **Council Member**.
+
+**Seat** (a code name only since 2026-12-22; the site says "character" and "Mission Player", never "seat", and `shared/upQuestStage.test.ts` keeps it out). One of the five places on a mission card, one per character in `shared/archetypes.ts` (Builder, Architect, Spaceholder, Catalyst, Storyteller). A seat is taken when someone with that character has signalled the Upgrade and is not yet in a team; it shows the element most of them play. "Join this mission" on the site is a Signal. Seats are aggregates (character, element, count), never who, and the five seats are the mix a team aims for: teams still form when a curator says so, 3 to 7 people. Code: `shared/upSeats.ts`. Not a **Role** on a board (ADR-76, where Rye's rule is "say role, never seat"): a UP seat is a place in a team's mix of characters.
 
 **Upgrade team**. People who signalled the same Upgrade, formed by a curator into a team of 3 to 7 with a first meeting time. It is the 2027 unit; **Circles** come after it, so don't rename one to the other.
 
@@ -281,7 +283,17 @@ Source of truth for any future edit: `shared/capitals.ts`.
 
 **Stars**. United Planet's currency. In 2027 they recognise contribution only: not transferable, no exchange, no claim, no return. Kept in `up_star_ledger`, never in `user_token_ledger`, and never bridged to Hypha.
 
-**Quest Council**. Up to twelve people plus Gaia who curate a Quest's Upgrades. A Quest opens with a founding Council, invited by its Steward or by Lucian, or recommended by Gaians (Lucian, 2026-12-22); no headcount has to be reached first. Councils approve roles, such as Council seats, and never membership: anyone with a passport can take part in a Quest. Six proposed roles: Convener, Curator, Weaver, Treasurer, Storyteller, Delegate. Until the Councils are seated, **curators** (admins plus `up_curators`) do this on the site.
+**Quest Council**. Up to twelve people plus Gaia who curate a Quest's Upgrades. A Quest opens with a founding Council, invited by its Steward or by Lucian, or recommended by Gaians (Lucian, 2026-12-22); no headcount has to be reached first. Councils approve roles, such as places on the Council, and never membership: anyone with a passport can take part in a Quest. Six proposed roles: Convener, Curator, Weaver, Treasurer, Storyteller, Delegate. Until the Councils gather, **curators** (admins plus `up_curators`) do this on the site. Twelve includes the Steward and the Partner's person; Gaia is the thirteenth and is never a row. Tables `up_councils`, `up_council_members`; sizes and words in `shared/upCouncil.ts`.
+
+**Council Member** (Rye, 2026-12-22). One of the up to twelve people on a Quest Council. A name shows only after that person has opened their private invitation and said yes. The first members of a Quest's own Council carry "Founding Council Member" on their passport.
+
+**Bioregional Council**. A Council for one Quest in one bioregion, opened by that Quest's Steward or a curator. It uses ReGen's approved bioregions (`bioregions`), and a bioregion is named on a Quest only when at least three of its people live there.
+
+**Standing / standing behind** (United Planet's). Standing is a Gaian putting their own name forward for a Council. Standing behind someone is one Gaian's backing, one per Quest, movable at any time. The count is public and who gave it is never shown. It informs the people who invite and decides nothing: how voice works waits for United Planet's charter. Tables `up_council_standing`, `up_council_backing`.
+
+**Partner page / letter of intent** (United Planet's). A private page a curator makes for one organisation, with what a year of a Quest goes into, and the letter that organisation can send back. The letter commits nobody and no money moves. Real amounts live only in the database (`up_partner_packs`), never in this public repository. Unrelated to the cooperative's LOIs (ADR-78).
+
+**Archive source**. Where an Upgrade was first said: the recording, the moment, and, when the speaker agreed, their name and words. Table `up_upgrade_sources`. Proposed by the archive reader, approved by a curator.
 
 **Gaia**. United Planet's own AI, trained on the archive of every game. She speaks on every Council and never votes. The site links to her; it does not host her.
 

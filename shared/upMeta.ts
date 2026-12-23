@@ -17,6 +17,8 @@ const PAGES: Record<string, [string, string]> = {
   "/embassies": ["Planetary Embassies", "Places of transformation that join United Planet as members and host its games."],
   "/passport": ["Your passport", "Your United Planet passport: your League, your character, your Upgrades and your Stars."],
   "/curate": ["Curate", "Curators look after United Planet's Upgrades and invitations."],
+  "/council-invitation": ["Your Council invitation", "A private invitation to a Quest Council."],
+  "/partner": ["For a Quest Partner", "A private page for an organisation that may partner a Quest."],
 };
 
 export type UpMeta = { heading: string; title: string; description: string };
@@ -41,6 +43,17 @@ export function upPageMeta(appPath: string, upgrade?: { title: string; story: st
     if (q) {
       const league = getUpLeague(q.league);
       return { heading: q.name, title: `${q.name} · ${UP_SITE_NAME}`, description: `${q.name}, a Gaian Quest in the ${league?.name ?? "United Planet"}. ${q.line}` };
+    }
+  }
+  const council = appPath.match(/^\/quests\/([a-z0-9-]+)\/council$/);
+  if (council) {
+    const q = getUpQuest(council[1]);
+    if (q) {
+      return {
+        heading: `The ${q.name} Council`,
+        title: `The ${q.name} Council · ${UP_SITE_NAME}`,
+        description: `Up to twelve people look after the ${q.name} Quest, with Gaia as the thirteenth member. See who they are, recommend someone, or put yourself forward.`,
+      };
     }
   }
   const leagueMatch = appPath.match(/^\/leagues\/([a-z]+)$/);
