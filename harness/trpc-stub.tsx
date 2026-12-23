@@ -42,6 +42,17 @@ function makeProxy(path: string[]): any {
           refetch: () => Promise.resolve(),
         });
       }
+      if (prop === "useInfiniteQuery") {
+        // One page, and no more after it: stub the page itself, `{ posts: [...] }`.
+        return () => ({
+          data: mockData[key] === undefined ? undefined : { pages: [mockData[key]], pageParams: [undefined] },
+          isLoading: false,
+          isError: false,
+          hasNextPage: false,
+          isFetchingNextPage: false,
+          fetchNextPage: () => Promise.resolve(),
+        });
+      }
       if (prop === "useMutation") {
         // onSuccess can sit on the hook or on the call; fire both, like tRPC.
         return (hookOpts?: { onSuccess?: (d: unknown) => void }) => ({

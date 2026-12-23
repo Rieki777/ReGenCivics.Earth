@@ -38,11 +38,13 @@ import { isNewsletterSubscribed } from "@/utils/newsletter";
 import { BannerDisplay } from "@/components/BannerDisplay";
 import { PageTransition, ScrollRevealMotion } from "@/components/PageTransition";
 import { CommunityFeedTabs } from "@/components/CommunityFeedTabs";
+import { CommunityPulse, freshestThread } from "@/components/CommunityPulse";
 import { LandscapeSVG } from "@/components/backgrounds/LandscapeSVG";
 import { ReadableScrim } from "@/components/ReadableScrim";
 import { VineDivider } from "@/components/dividers/VineDivider";
 import { Pullquote } from "@/components/Pullquote";
 import { ForYouLabel } from "@/components/ForYouLabel";
+import { LIGHT_CARD_FIELD } from "@/lib/fieldStyles";
 import { decodeEntities } from "@/utils/sanitize";
 import { DebouncedSearchInput, type DebouncedSearchHandle } from "@/components/DebouncedSearchInput";
 
@@ -137,7 +139,7 @@ const CommunitySearch = memo(function CommunitySearch({ query, onQueryChange }: 
   return (
     <section className="container px-4 max-w-4xl mx-auto mt-4 mb-6 relative z-20">
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#4a7c59]/50" />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#1a472a]/75" aria-hidden="true" />
         <DebouncedSearchInput
           as={Input}
           handle={searchBox}
@@ -147,7 +149,7 @@ const CommunitySearch = memo(function CommunitySearch({ query, onQueryChange }: 
           onChange={onQueryChange}
           delay={300}
           onInput={(e) => setHasText(e.currentTarget.value !== "")}
-          className="pl-10 bg-white border-[#4a7c59]/20 rounded-xl focus:border-[#7dd87d] focus:ring-[#7dd87d]/20 text-[#1a472a]"
+          className={`pl-10 rounded-xl ${LIGHT_CARD_FIELD}`}
           style={{ fontFamily: 'var(--font-body)' }}
         />
         {hasText && (
@@ -292,7 +294,7 @@ export default function Community() {
   const { data: airThreads, isLoading: airLoading } = trpc.forum.activeAirThreads.useQuery(undefined, { staleTime: FIVE_MIN });
   const { data: questThreads } = trpc.forum.activeQuestThreads.useQuery(undefined, { staleTime: FIVE_MIN });
   const { data: alliancePartnerThreads } = trpc.forum.activeAlliancePartnerThreads.useQuery(undefined, { staleTime: FIVE_MIN });
-  const { data: pulseData } = trpc.forum.communityPulse.useQuery(undefined, { staleTime: FIVE_MIN });
+  const { data: pulseData, isLoading: pulseLoading } = trpc.forum.communityPulse.useQuery(undefined, { staleTime: FIVE_MIN });
   const { data: activeLandProjectsData } = trpc.community.activeLandProjects.useQuery(undefined, { staleTime: 10 * 60 * 1000 });
 
   // Infinite scroll for forum posts
@@ -322,6 +324,10 @@ export default function Community() {
     if (loadMoreRef.current) observer.observe(loadMoreRef.current);
     return () => observer.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  // First page only, so scrolling for more never swaps the invitation.
+  const threadToJoin = useMemo(() => freshestThread(postsData?.pages[0]?.posts ?? []), [postsData]);
+  const activeThisWeek = !!pulseData && (pulseData.posts7d > 0 || pulseData.replies7d > 0);
 
   // Flatten all pages of posts for use in trending
   const allPosts = useMemo(
@@ -472,14 +478,12 @@ export default function Community() {
       {/* Community Pulse Strip. White text used because the bg-[#7dd87d]/25
           tint over the dark gradient renders as mid-green, so dark green
           text fell to 1.21:1 contrast (P7 in CONTRAST_AUDIT_2026-05-29). */}
-      <div className="flex items-center gap-6 px-4 py-2 bg-[#7dd87d]/25 border-y border-[#7dd87d]/30 text-sm text-white">
-        <span className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-[#7dd87d] animate-pulse" />
-          {pulseData?.posts7d ?? 0} posts this week
-        </span>
-        <span>{pulseData?.replies7d ?? 0} replies</span>
-        <span className="ml-auto text-xs text-[#7dd87d]">Live community activity</span>
-      </div>
+      <CommunityPulse
+        posts={pulseData?.posts7d ?? 0}
+        replies={pulseData?.replies7d ?? 0}
+        loading={pulseLoading}
+        thread={threadToJoin}
+      />
 
       <VineDivider className="my-8" />
 
@@ -497,7 +501,7 @@ export default function Community() {
       {/* 5-Section Cards + Expandable Panels */}
       <section className="container px-4 max-w-4xl mx-auto pb-16">
 
-        {/* Trending This Week */}
+        {/* The most replied threads. "Trending This Week" only in a week with activity. */}
         {isLoading ? (
           <div className="mb-8 mt-6">
             <div className="h-6 w-40 bg-gray-200 rounded animate-pulse mb-3" />
@@ -512,15 +516,15 @@ export default function Community() {
           </div>
         ) : trendingPosts && trendingPosts.length > 0 ? (
           <div className="mb-8 mt-6">
-            <h2 className="text-lg font-bold text-[#1a472a] mb-3 flex items-center gap-2">
-              <TrendingUp className="w-5 h-5 text-[#7dd87d]" />
-              Trending This Week
+            <h2 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
+              <TrendingUp className="w-5 h-5 text-[#7dd87d]" aria-hidden="true" />
+              {activeThisWeek ? "Trending This Week" : "Most replied threads"}
             </h2>
             <div className="grid gap-2">
               {trendingPosts.map(post => (
-                <Link key={post.id} href={`/community/post/${post.id}`} className="flex items-center justify-between p-3 bg-white/60 rounded-xl border border-[#1a472a]/10 hover:border-[#7dd87d]/40 hover:bg-[#f0f7f0] transition-all group">
+                <Link key={post.id} href={`/community/post/${post.id}`} className="flex items-center justify-between p-3 bg-[#f8f5f0] rounded-xl border border-[#1a472a]/10 hover:border-[#7dd87d]/40 hover:bg-[#f0f7f0] transition-all group">
                   <span className="text-sm font-medium text-[#1a472a] truncate group-hover:text-[#4a7c59]">{post.title}</span>
-                  <span className="text-xs text-[#1a472a]/80 ml-2 shrink-0">{post.replyCount ?? 0} replies</span>
+                  <span className="text-xs text-[#1a472a]/80 ml-2 shrink-0">{post.replyCount ?? 0} {post.replyCount === 1 ? "reply" : "replies"}</span>
                 </Link>
               ))}
             </div>
@@ -1298,31 +1302,31 @@ export default function Community() {
         {/* Tag filter and chain shortcuts */}
         <div className="mt-6 flex flex-wrap gap-2 overflow-x-auto">
           <Link href="/community/lessons">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f0ebe3] border border-[#d97706]/20 text-[#92400e] text-sm font-medium hover:border-[#d97706]/50 transition-colors cursor-pointer">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 pointer-coarse:min-h-11 rounded-full bg-[#f0ebe3] border border-[#d97706]/20 text-[#92400e] text-sm font-medium hover:border-[#d97706]/50 transition-colors cursor-pointer">
               <BookOpen className="w-3.5 h-3.5" />
               #lesson
             </span>
           </Link>
           <Link href="/community/seeking-support">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f0f7f0] border border-[#4a7c59]/20 text-[#1a472a] text-sm font-medium hover:border-[#4a7c59]/50 transition-colors cursor-pointer">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 pointer-coarse:min-h-11 rounded-full bg-[#f0f7f0] border border-[#4a7c59]/20 text-[#1a472a] text-sm font-medium hover:border-[#4a7c59]/50 transition-colors cursor-pointer">
               <Heart className="w-3.5 h-3.5" />
               #seeking-support
             </span>
           </Link>
           <Link href="/community/offering-support">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f0f7f0] border border-[#16a34a]/20 text-[#1a472a] text-sm font-medium hover:border-[#16a34a]/50 transition-colors cursor-pointer">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 pointer-coarse:min-h-11 rounded-full bg-[#f0f7f0] border border-[#16a34a]/20 text-[#1a472a] text-sm font-medium hover:border-[#16a34a]/50 transition-colors cursor-pointer">
               <Users className="w-3.5 h-3.5" />
               #offering-support
             </span>
           </Link>
           <Link href="/community/chains">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#ede9fe] border border-[#7c3aed]/20 text-[#5b21b6] text-sm font-medium hover:border-[#7c3aed]/50 transition-colors cursor-pointer">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 pointer-coarse:min-h-11 rounded-full bg-[#ede9fe] border border-[#7c3aed]/20 text-[#5b21b6] text-sm font-medium hover:border-[#7c3aed]/50 transition-colors cursor-pointer">
               <TrendingUp className="w-3.5 h-3.5" />
               Thread Chains
             </span>
           </Link>
           <Link href="/community/seeking-team">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f3e8ff] border border-[#a855f7]/20 text-[#7e22ce] text-sm font-medium hover:border-[#a855f7]/50 transition-colors cursor-pointer">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 pointer-coarse:min-h-11 rounded-full bg-[#f3e8ff] border border-[#a855f7]/20 text-[#7e22ce] text-sm font-medium hover:border-[#a855f7]/50 transition-colors cursor-pointer">
               <Users className="w-3.5 h-3.5" />
               Seeking Team
             </span>
@@ -1332,7 +1336,7 @@ export default function Community() {
         {/* Infinite scroll sentinel */}
         <div ref={loadMoreRef} className="mt-4" aria-hidden="true" />
         {isFetchingNextPage && (
-          <div className="flex items-center justify-center py-4 gap-2 text-sm text-[#4a7c59]">
+          <div className="flex items-center justify-center py-4 gap-2 text-sm text-white/80">
             <span className="w-4 h-4 rounded-full border-2 border-[#7dd87d] border-t-transparent animate-spin" />
             Loading more posts...
           </div>

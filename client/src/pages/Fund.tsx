@@ -54,7 +54,6 @@ import TakePartJourney from "@/components/InvestorJourney";
 import { RelatedContent, relatedContentMap } from "@/components/RelatedContent";
 import { PageWrapper } from "@/components/PageWrapper";
 import { cdnImg } from "@/lib/utils";
-import { StickyThumbCta } from "@/components/StickyThumbCta";
 
 const COOP_SECTIONS: TocSection[] = [
   { id: "coop-principles", title: "Design principles" },
@@ -458,13 +457,6 @@ export default function Fund() {
 
       {/* Related Content */}
       <RelatedContent pages={relatedContentMap.fund.pages} blog={relatedContentMap.fund.blog} />
-      <StickyThumbCta
-        href="/loi"
-        label="Sign a letter of intent"
-        where="fund_sticky_cta"
-        page="/fund"
-        tone="amber"
-      />
     </PageBackground>
     </PageWrapper>
     </HeroPageLoader>

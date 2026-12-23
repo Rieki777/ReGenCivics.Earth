@@ -218,8 +218,8 @@ export function isPausedValue(v: string | null | undefined): boolean {
 
 /** What the page says while the Circle is paused. */
 export const INTEROP_PAUSED_NOTICE =
-  "The Circle is taking a break. We will pick these calls up again in a few weeks, once we have the " +
-  "capacity to hold them well, and everyone signed up will hear from us first.";
+  "The Circle is taking a break. We will pick these calls up again once we have the capacity to hold " +
+  "them well, and everyone signed up will hear from us first.";
 
 /**
  * The leading slot from per-slot hand counts. Ties go to the earlier slot in

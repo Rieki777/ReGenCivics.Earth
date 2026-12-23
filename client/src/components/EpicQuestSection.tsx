@@ -180,7 +180,10 @@ export function EpicQuestSection() {
     typeof (auth as { user?: { id?: number | string } }).user?.id === "number"
       ? ((auth as { user?: { id?: number } }).user!.id as number)
       : null;
+  // Only for someone signed in: a refused read here sends the visitor off
+  // /quest to Google's sign-in (main.tsx redirects on "Please login").
   const profileQuery = trpc.playerProfiles.me.useQuery(undefined, {
+    enabled: Boolean((auth as { user?: unknown }).user),
     staleTime: 60_000,
     retry: false,
   });

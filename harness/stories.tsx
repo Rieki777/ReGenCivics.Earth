@@ -3,6 +3,7 @@
  * component from client/src. Add a story whenever you touch a screen that is
  * awkward to reach in the running app.
  */
+import AnimatedSection from "@/components/AnimatedSection";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { mockData } from "./trpc-stub";
@@ -29,6 +30,9 @@ import { SeasonalRhythmSection } from "@/components/SeasonalRhythmSection";
 import { CrowdpoolReadiness } from "@/components/CrowdpoolReadiness";
 import SessionBoard from "@/pages/SessionBoard";
 import AllianceApply from "@/pages/AllianceApply";
+import Apply from "@/pages/Apply";
+import Season2 from "@/pages/Season2";
+import Community from "@/pages/Community";
 import AllianceApplyStatus from "@/pages/AllianceApplyStatus";
 import { AdminAllianceApplications } from "@/components/admin/AdminAllianceApplications";
 import { AdminToolQueue } from "@/components/admin/AdminToolQueue";
@@ -1032,6 +1036,41 @@ function upSignedOut() {
   mockData["upGame.me"] = undefined;
 }
 
+/** The Circle on a break, as interopSessions.* returns it. */
+function setInteropData() {
+  mockData["interopSessions.tally"] = {
+    slots: [
+      { slot: "tue", count: 1, names: [], members: [] },
+      { slot: "wed", count: 3, names: [], members: [] },
+      { slot: "thu", count: 1, names: [], members: [] },
+    ],
+    total: 5,
+    offered: [
+      { key: "tue", weekday: 2, hourPT: 10, label: "Tuesdays, 10:00am PT", zones: "10:00am PT · 1:00pm ET" },
+      { key: "wed", weekday: 3, hourPT: 16, label: "Wednesdays, 4:00pm PT", zones: "4:00pm PT · 7:00pm ET" },
+      { key: "thu", weekday: 4, hourPT: 18, label: "Thursdays, 6:00pm PT", zones: "6:00pm PT · 9:00pm ET" },
+    ],
+  };
+  mockData["interopSessions.schedule"] = { slot: "wed", pinned: false, paused: true, sessions: [], members: 1 };
+  mockData["interopSessions.directory"] = { entries: [], total: 0 };
+}
+
+/** The forum as /community reads it: a few topics, and threads weeks old, pinned first. */
+function setCommunityData() {
+  mockData["forum.categories"] = [
+    { id: 1, slug: "general", name: "General", description: "Open conversation", icon: "MessageCircle", postCount: 12 },
+    { id: 2, slug: "land-projects", name: "Land Projects", description: "Each project's own space", icon: "Trees", postCount: 34 },
+  ];
+  mockData["forum.posts"] = {
+    posts: [
+      { id: 618, title: "Quest 11: Coordination Patterns, How We Organize", replyCount: 2, isPinned: true, createdAt: "2026-03-28T00:53:05Z", lastReplyAt: "2026-10-08T05:47:00Z" },
+      { id: 699, title: "Living University Network", replyCount: 1, isPinned: true, createdAt: "2026-10-13T13:16:33Z", lastReplyAt: "2026-10-13T13:40:38Z" },
+      { id: 617, title: "Quest 10: Communication Patterns, How We Relate", replyCount: 3, isPinned: true, createdAt: "2026-03-28T00:53:04Z", lastReplyAt: "2026-10-08T05:46:55Z" },
+    ],
+    nextCursor: null,
+  };
+}
+
 export const STORIES: Record<string, Story> = {
   /**
    * Meant to fail: one deliberately broken example per check, beside a good
@@ -1069,6 +1108,7 @@ export const STORIES: Record<string, Story> = {
           <input className="audit-field audit-faint-ph" placeholder="Bad: a faint example" aria-label="Bad placeholder" />
           <input className="audit-field audit-strong-ph" placeholder="Good: a clear example" aria-label="Good placeholder" />
           <input className="audit-field audit-faint-ink" defaultValue="Bad: faint typed words" aria-label="Bad typed text" />
+          <input className="audit-field audit-faint-ink" aria-label="Bad: an empty box that will type faint words" />
           <input className="audit-field" defaultValue="Good: clear typed words" aria-label="Good typed text" />
         </div>
         {/* Sideways scroll: a box wider than the screen moves the whole page
@@ -1220,6 +1260,24 @@ export const STORIES: Record<string, Story> = {
         {/* A bordered box: the bad one lost its padding, so its words sit on the border. */}
         <div className="rounded-xl border border-[#1a472a]" style={{ padding: 0 }}><p>Bad: words on the border</p></div>
         <div className="rounded-xl border border-[#1a472a] p-4"><p>Good: words with room</p></div>
+        {/* A bar pinned to the foot of the screen, over one pinned button (bad)
+            and under another (good), the way the bottom nav sat over the
+            sticky main button on phones. The wrapper is what's pinned, as there. */}
+        <div className="fixed bottom-3 left-2 z-40">
+          <a href="#covered" className="inline-flex h-11 items-center rounded-lg bg-[#1a472a] px-4 text-white">Bad: behind the bar</a>
+        </div>
+        <div className="fixed bottom-20 left-2 z-40">
+          <a href="#clear" className="inline-flex h-11 items-center rounded-lg bg-[#1a472a] px-4 text-white">Good: above the bar</a>
+        </div>
+        <div className="fixed bottom-0 left-0 z-50 h-16 w-56 border-t border-[#1a472a] bg-white" role="region" aria-label="Pinned bar" />
+        {/* Sections that fade in on scroll, more than a screen down: their
+            words are only measured if the audit really scrolls to them. */}
+        <div className="h-screen" aria-hidden="true" />
+        <AnimatedSection>
+          <p className="text-[#c9d6c9]">Bad: faint words in a section that fades in on scroll</p>
+          <p>Good: clear words in it</p>
+        </AnimatedSection>
+        <div style={{ opacity: 0 }}><p>Bad: words that never fade in</p></div>
       </div>
       {/* Words with no fill of their own sit on the page the app paints
           (main.tsx PAGE): dark green, as the body is in the dark theme. On
@@ -1300,26 +1358,54 @@ export const STORIES: Record<string, Story> = {
     },
   },
 
+  "apply-signed-out": {
+    title: "/apply before signing in: Season 2 rolling, live sessions paused",
+    setup: () => {
+      mockData["events.livePause"] = { season2: true, open_access: true };
+      mockData["companion.flags"] = { companion: true };
+    },
+    render: () => <div className="-m-6"><Apply /></div>,
+  },
+
+  "alliance-apply-signed-out": {
+    title: "/apply/alliance before signing in, with the Circle on a break",
+    theme: "dark",
+    setup: () => {
+      mockData["interopSessions.schedule"] = { slot: "wed", pinned: false, paused: true, sessions: [], members: 0 };
+    },
+    render: () => <div className="-m-6"><AllianceApply /></div>,
+  },
+
+  "season2-paused": {
+    title: "/season2 with the live sessions paused",
+    setup: () => {
+      mockData["events.livePause"] = { season2: true, open_access: true };
+    },
+    render: () => <div className="-m-6"><Season2 /></div>,
+  },
+
+  "community-page-quiet": {
+    title: "/community in a week with no posts and no replies",
+    setup: () => {
+      setCommunityData();
+      mockData["forum.communityPulse"] = { posts7d: 0, replies7d: 0, activeMembers: 0 };
+    },
+    render: () => <div className="-m-6"><Community /></div>,
+  },
+
   "interop-paused": {
     title: "Interoperability Circle page while the Circle is on a break",
-    setup: () => {
-      mockData["interopSessions.tally"] = {
-        slots: [
-          { slot: "tue", count: 1, names: [], members: [] },
-          { slot: "wed", count: 3, names: [], members: [] },
-          { slot: "thu", count: 1, names: [], members: [] },
-        ],
-        total: 5,
-        offered: [
-          { key: "tue", weekday: 2, hourPT: 10, label: "Tuesdays, 10:00am PT", zones: "10:00am PT · 1:00pm ET" },
-          { key: "wed", weekday: 3, hourPT: 16, label: "Wednesdays, 4:00pm PT", zones: "4:00pm PT · 7:00pm ET" },
-          { key: "thu", weekday: 4, hourPT: 18, label: "Thursdays, 6:00pm PT", zones: "6:00pm PT · 9:00pm ET" },
-        ],
-      };
-      mockData["interopSessions.schedule"] = { slot: "wed", pinned: false, paused: true, sessions: [], members: 1 };
-      mockData["interopSessions.directory"] = { entries: [], total: 0 };
-    },
+    setup: () => setInteropData(),
     render: () => <InteropSessions />,
+  },
+
+  "interop-season2-paused": {
+    title: "/interop-sessions with Season 2 paused and the Circle on a break",
+    setup: () => {
+      setInteropData();
+      mockData["events.livePause"] = { season2: true, open_access: true };
+    },
+    render: () => <div className="-m-6"><InteropSessions /></div>,
   },
 
   "admin-interop-paused": {
