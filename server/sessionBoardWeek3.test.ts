@@ -48,7 +48,7 @@ function makeCtx(user: TrpcContext["user"] | null, ip = "127.0.0.1"): TrpcContex
       headers: {
         origin: "https://regencivics.earth",
         host: "regencivics.earth",
-        "cf-connecting-ip": ip,
+        "x-real-ip": ip,
       },
       cookies: {},
       socket: { remoteAddress: ip },

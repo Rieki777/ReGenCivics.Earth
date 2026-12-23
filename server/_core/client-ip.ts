@@ -1,30 +1,62 @@
 /**
  * The visitor's address, for rate limits and failure blockers.
  *
- * Production runs Cloudflare in front of Railway. Under `trust proxy` 1
- * (server/_core/index.ts) Express resolves req.ip to the last
- * X-Forwarded-For entry, and on regencivics.earth that entry is one of a few
- * shared proxy addresses: measured 2026-09-28, a request from 179.64.117.159
- * logged as 84.17.44.226, and so did every other caller. Keying a limit or a
- * failure blocker on req.ip there puts every visitor on one counter, so one
- * person's failed attempts can lock everyone out.
+ * Every request reaches this server through Railway's proxy, and some come
+ * through Cloudflare before that. Under `trust proxy` 1 Express resolves
+ * req.ip to the last X-Forwarded-For entry, which is one of a few Railway
+ * machines shared by every caller. Keying a limit or a failure blocker on it
+ * puts everybody on one counter, so one person's failed attempts can lock
+ * everyone out.
  *
- * Cloudflare sets CF-Connecting-IP to the address that connected to it and
- * replaces any value a client sends, so on a request that came through
- * Cloudflare it is the visitor. Off Cloudflare (local dev, tests, a direct
- * hit on the Railway domain) the header is absent and req.ip is used.
+ * Railway writes X-Real-IP itself on every request and replaces whatever the
+ * caller sent. Measured on 2026-12-23 with /api/address-check, through
+ * Cloudflare and straight to Railway, it was the visitor every time. It is the
+ * only address header read here: the others can hold a caller's own words.
+ * Railway's docs name the header and don't promise the rest, so measure again
+ * after changing anything in front of the site:
  *
- * Open: a request sent straight to the Railway domain can carry its own
- * CF-Connecting-IP. Locking the origin to Cloudflare closes that (OWASP A05).
+ *   node scripts/check-visitor-address.mjs
+ *
+ * An IPv6 visitor is counted by network (the first four groups, a /64). One
+ * home or phone holds a whole network and moves between its addresses, so a
+ * single address says little about who is calling.
+ *
+ * With no X-Real-IP (local dev, tests) req.ip is used.
  */
 import { isIP } from "node:net";
 import type { Request } from "express";
 
 type IpSource = Pick<Request, "headers" | "ip"> & { socket?: { remoteAddress?: string } };
 
+/** An IPv4 address as it is, an IPv6 one as its /64, or null for anything else. */
+function countable(value: string | undefined): string | null {
+  const ip = value?.trim().replace(/%.*$/, "");
+  if (!ip) return null;
+  const family = isIP(ip);
+  if (family === 4) return ip;
+  if (family !== 6) return null;
+
+  // The URL parser gives one spelling: lowercase, no leading zeros, and the
+  // longest run of zeros as "::".
+  const [head, tail] = new URL(`http://[${ip}]`).hostname.slice(1, -1).split("::");
+  const front = head ? head.split(":") : [];
+  const back = tail ? tail.split(":") : [];
+  const groups = tail === undefined ? front : [...front, ...Array(8 - front.length - back.length).fill("0"), ...back];
+
+  // ::ffff:203.0.113.5 is an IPv4 visitor.
+  if (groups.slice(0, 5).every((g) => g === "0") && groups[5] === "ffff") {
+    const [high, low] = [parseInt(groups[6], 16), parseInt(groups[7], 16)];
+    return `${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`;
+  }
+  return `${groups.slice(0, 4).join(":")}::/64`;
+}
+
 export function clientIp(req: IpSource): string {
-  const raw = req.headers?.["cf-connecting-ip"];
-  const value = (Array.isArray(raw) ? raw[0] : raw)?.trim();
-  if (value && isIP(value)) return value;
-  return req.ip || req.socket?.remoteAddress || "unknown";
+  const reported = req.headers?.["x-real-ip"];
+  return (
+    countable(Array.isArray(reported) ? undefined : reported) ??
+    countable(req.ip) ??
+    countable(req.socket?.remoteAddress) ??
+    "unknown"
+  );
 }

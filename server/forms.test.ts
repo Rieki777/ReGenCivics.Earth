@@ -246,7 +246,7 @@ describe("General Inquiry Procedures (Catch-All Form)", () => {
 
   it.skipIf(skipIfNoDb)("stores the fields the form sent, and still notifies", async () => {
     const ctx = await createMockContext();
-    (ctx.req as { headers: Record<string, string> }).headers = { "cf-connecting-ip": "198.51.100.44" };
+    (ctx.req as { headers: Record<string, string> }).headers = { "x-real-ip": "198.51.100.44" };
     const caller = appRouter.createCaller(ctx);
     const before = vi.mocked(notifyOwner).mock.calls.length;
     const result = await caller.generalInquiries.submit({

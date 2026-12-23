@@ -7,6 +7,7 @@
  */
 import { z } from "zod";
 import { publicProcedure, rateLimited, router } from "../_core/trpc";
+import { clientIp } from "../_core/client-ip";
 import { isLLMConfigured } from "../_core/llm";
 import { askVideoTutor, getTranscriptSegments } from "../lib/video-tutor";
 
@@ -30,7 +31,7 @@ export const videoTutorRouter = router({
       })
     )
     .mutation(async ({ ctx, input }) => {
-      const bucket = ctx.user?.id ? `u:${ctx.user.id}` : `ip:${ctx.req?.ip ?? "unknown"}`;
+      const bucket = ctx.user?.id ? `u:${ctx.user.id}` : `ip:${ctx.req ? clientIp(ctx.req) : "unknown"}`;
       return askVideoTutor({
         videoId: input.videoId,
         currentTimeSec: input.currentTimeSec,
