@@ -150,7 +150,7 @@ describe("the letter", () => {
 
   it("while it goes out it counts, and cannot be sent again", () => {
     show({ pressedAt: "2026-12-23T17:59:00Z", sending: true, sent: 1, left: 2 });
-    expect(text()).toContain("Sending. 1 of 3 people has it. The site carries on if you leave this page.");
+    expect(text()).toContain("Sending. 1 of 3 people has it. The site carries on if you leave this page. Pausing the sessions stops it.");
     expect(letter().queryByRole("button", { name: /Send to|Yes, send it/ })).toBeNull();
   });
 

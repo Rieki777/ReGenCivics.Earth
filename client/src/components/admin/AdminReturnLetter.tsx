@@ -70,7 +70,7 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
         {data.sending ? (
           <p className="flex items-center gap-2">
             <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#7dd87d]" aria-hidden="true" />
-            Sending. {data.sent} of {people(data.people.length)} {data.sent === 1 ? "has" : "have"} it. The site carries on if you leave this page.
+            Sending. {data.sent} of {people(data.people.length)} {data.sent === 1 ? "has" : "have"} it. The site carries on if you leave this page. Pausing the sessions stops it.
           </p>
         ) : pressed ? (
           <p className="flex items-start gap-2">

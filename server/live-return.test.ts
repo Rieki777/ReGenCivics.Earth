@@ -401,6 +401,18 @@ describe("the letter", () => {
     expect(h.sendEmail).not.toHaveBeenCalled();
   });
 
+  it("stops before the next letter when an admin pauses the sessions again", async () => {
+    await bringBack();
+    const real = h.sendEmail.getMockImplementation()!;
+    h.sendEmail.mockImplementation(async (m) => {
+      if (letters().length === 2) await set(LIVE_PAUSE_SETTING.season2, JSON.stringify({ pausedAt: new Date(now).toISOString(), cancelledIds: [] }));
+      return real(m);
+    });
+    await pressAndSend();
+    await letItSend(finishReturnLetters());
+    expect(letters()).toHaveLength(2);
+  });
+
   it("the next return has a letter of its own", async () => {
     await bringBack();
     await pressAndSend();

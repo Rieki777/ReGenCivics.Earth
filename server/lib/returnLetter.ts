@@ -15,6 +15,8 @@
  *   - A letter logged as queued by a run that died may have gone out. That
  *     person is not written to again, and the card names them.
  *
+ * Pausing the sessions again stops it before the next letter.
+ *
  * It runs under the lock that moves the sessions, so no vote changes a date
  * between two letters of one run.
  */
@@ -35,7 +37,6 @@ import {
   parseOfferedSlots,
 } from "@shared/interopCircle";
 import type { ListFooter } from "@shared/letterHtml";
-import { liveSeriesOf } from "@shared/livePause";
 import {
   RETURN_REASONS,
   RETURN_SERIES,
@@ -48,7 +49,7 @@ import {
 import { parseReturnLetterState, parseSeasonReturn, type ReturnLetterState } from "@shared/seasonReturn";
 import { ACTIVE_SEASON, SEASON_SCHEDULES, seasonSettingKey } from "@shared/seasonSchedule";
 import { managePreferencesUrl } from "./emailPrefs";
-import { circleMembers, resolveCircleState, unsubscribeLink, upcomingCircleRows } from "./interopCircle";
+import { circleMembers, isCirclePaused, resolveCircleState, unsubscribeLink, upcomingCircleRows } from "./interopCircle";
 import { withJobLock } from "./jobLock";
 import { isSeriesPaused } from "./livePause";
 import { sendPacedEmails } from "./pacedEmail";
@@ -73,9 +74,14 @@ type Loaded =
   | { ready: false; why: NoLetter }
   | { ready: true; returnId: number; letter: ReturnLetter; people: Person[]; unconfirmed: number };
 
-const SERIES: Record<ReturnSeries, { lock: string; stateKey: string; load: (database: Db, now: Date) => Promise<Loaded> }> = {
-  season2: { lock: "season-schedules", stateKey: seasonSettingKey(ACTIVE_SEASON, "return_letter"), load: loadSeason },
-  interop_circle: { lock: "interop-circle", stateKey: INTEROP_RETURN_LETTER_SETTING, load: loadCircle },
+const SERIES: Record<ReturnSeries, {
+  lock: string;
+  stateKey: string;
+  paused: () => Promise<boolean>;
+  load: (database: Db, now: Date) => Promise<Loaded>;
+}> = {
+  season2: { lock: "season-schedules", stateKey: seasonSettingKey(ACTIVE_SEASON, "return_letter"), paused: () => isSeriesPaused("season2"), load: loadSeason },
+  interop_circle: { lock: "interop-circle", stateKey: INTEROP_RETURN_LETTER_SETTING, paused: isCirclePaused, load: loadCircle },
 };
 
 /** One entry per address; whoever comes first gives the reason. */
@@ -94,11 +100,10 @@ function oncePerPerson(people: Person[]): Person[] {
 
 async function loadSeason(database: Db, now: Date): Promise<Loaded> {
   const published = SEASON_SCHEDULES[ACTIVE_SEASON];
-  const series = liveSeriesOf({ season: published.season, type: "episode" });
   const [state, rows, paused] = await Promise.all([
     resolveSeasonState(database, published, now),
     seasonEpisodeRows(database, published.season),
-    series ? isSeriesPaused(series) : false,
+    isSeriesPaused("season2"),
   ]);
   if (paused) return { ready: false, why: "paused" };
   if (!state.back) return { ready: false, why: "not_back" };
@@ -268,7 +273,7 @@ export type LetterRun = { sent: number; left: number } | { notRun: string };
 
 /** Write to everyone who has not had the letter, if an admin has sent it off and it is not finished. */
 export async function runReturnLetter(series: ReturnSeries, opts: { delayMs?: number } = {}): Promise<LetterRun> {
-  const { lock: name, stateKey, load } = SERIES[series];
+  const { lock: name, stateKey, paused, load } = SERIES[series];
   // The sync that shares this lock is done in seconds, unless it is writing to everyone itself.
   const run = await withJobLock(name, async (lock): Promise<LetterRun> => {
     const database = await getDb();
@@ -297,7 +302,7 @@ export async function runReturnLetter(series: ReturnSeries, opts: { delayMs?: nu
       maxAttempts: 2,
       delayMs: opts.delayMs,
       sendOne: async (email) => {
-        if (!(await lock.stillHeld())) return { id: null, status: "held" };
+        if (!(await lock.stillHeld()) || (await paused())) return { id: null, status: "held" };
         const person = byEmail.get(email)!;
         return sendEmail({
           to: email,
