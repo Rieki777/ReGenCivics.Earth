@@ -17,6 +17,7 @@ import { TreeOfLifeIcon } from "@/components/icons/TreeOfLifeIcon";
 import { SOCIAL_LINKS } from "@/components/SocialLinks";
 import { cdnImg } from "@/lib/utils";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { useGiveFocusBack } from "@/hooks/useGiveFocusBack";
 
 export type NavDrawerProps = {
   open: boolean;
@@ -43,6 +44,7 @@ export default function NavDrawer({
   const [mobileSeasonsOpen, setMobileSeasonsOpen] = useState(false);
   const [mobileSocialsOpen, setMobileSocialsOpen] = useState(false);
   const { user, isAuthenticated, loading, logout } = useAuth();
+  const focus = useGiveFocusBack();
   // Same query and options as Navigation, so this reads its cached answer.
   const { data: userProfile } = trpc.userProfiles.getMe.useQuery(undefined, {
     enabled: !!user && isAuthenticated,
@@ -65,6 +67,14 @@ export default function NavDrawer({
           className="fixed inset-y-0 right-0 z-[70] w-[min(85vw,320px)] bg-[#0d2818] border-l border-[#7dd87d]/20 flex flex-col overflow-x-hidden overflow-y-hidden lg:hidden focus:outline-none"
           style={{ touchAction: "pan-y", overscrollBehavior: "contain" }}
           aria-label="Mobile navigation"
+          aria-modal="true"
+          // vaul leaves focus on the hamburger, outside the menu, so Tab went on
+          // through the page behind it.
+          onOpenAutoFocus={(e) => {
+            focus.remember();
+            (e.target as HTMLElement).querySelector("button")?.focus({ preventScroll: true });
+          }}
+          onCloseAutoFocus={focus.giveBack}
         >
           {/* Drawer header */}
           <div className="flex items-center justify-between px-4 py-4 border-b border-[#7dd87d]/20 bg-[#1a472a]">
