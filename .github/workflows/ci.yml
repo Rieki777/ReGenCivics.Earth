@@ -10,7 +10,7 @@ jobs:
   ci:
     name: Typecheck · Test · Build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v7
@@ -99,7 +99,14 @@ jobs:
       # from the app now (ADR-89), and an import Node can't load, a stylesheet
       # say, stops it before it answers anything. The tests above run the
       # source, so only this would see it. No database: pages don't need one.
-      - name: The built server starts
+      #
+      # Then a real browser opens the first view, reads, taps and tabs while the
+      # app is held back, and checks that nobody loses their place or their tap
+      # as it takes over.
+      - name: Install a browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: The built server starts, and the app takes over its first view
         run: |
           node dist/index.js > server.log 2>&1 &
           for _ in $(seq 1 30); do curl -sf -o home.html http://localhost:3999/ && break; sleep 1; done
@@ -108,6 +115,7 @@ jobs:
             tail -40 server.log
             exit 1
           fi
+          node scripts/check-first-view.mjs http://localhost:3999 || { tail -20 server.log; exit 1; }
         env:
           PORT: 3999
           NODE_ENV: production
