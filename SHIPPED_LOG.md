@@ -13,11 +13,21 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-23 (United Planet): sign-in remembers your mission, and speaks in United Planet's name
+
+- **Why**: the coordinator's review of the live site. Each point was measured before it was changed.
+- **The mission survives sign-in**: pressing a mission's button while signed out forgot which mission it was. The Upgrade's slug now waits in the browser (`upPending.ts`) from the moment someone goes to sign in, for an hour at most, and is signalled once they're in.
+- **Invitations, on a shared device**: an invitation someone began to accept waited in the browser with no end, so the next person to sign in there accepted it as theirs and used it up. Invitations and missions now wait under one rule: kept only when someone really goes to sign in, for an hour, and tied by a random ticket to that one sign-in, wherever the next one starts. Invitations left by the older code are cleared and never accepted. The token still never travels in the sign-in link or through Google. Sign-in returns to that Upgrade's page, so a link opened on another device still lands on the right mission, with nothing signalled until they press it.
+- **The email**: a link asked for on United Planet now arrives as "Your United Planet sign-in link" and says ReGen Civics hosts the site (`server/lib/signInEmail.ts`). Everywhere else the email is unchanged.
+- **Shared Upgrade links** preview with the Upgrade's own title and story (`server/lib/upUpgradeShare.ts`). They all said "Upgrade" before.
+- **A loss found on the way**: signalling an Upgrade again wiped the note you had left on it. It stays now, unless you clear it yourself.
+- **Checks**: 24 steps through the real sign-in on a local server with the scratch database; unit and database tests, and the shared-device ones fail on the code they replace; three security review passes; readability audit clean on the four screens involved.
+
 ## 2026-12-22 (United Planet): Lucian's answers, on the site
 
 - **Why**: Lucian answered the questions from the December call. The site promised nine Quests at Davos; three are backed to launch in 2027.
 - **The launch list**: each Quest has a stage in `shared/upGame.ts` (launching, next, later), and `upQuestStage()` is the one place the words come from: badges, the Quest ring, the home page's 2027 line and the server-drawn pages. Launching: Nutritious Food, Regenerative Living, Community Abundance. Any Upgrade can be signalled; Gender Harmony has none yet.
-- **Quest pages lead with their purpose**: every page opened on "This Quest's score" and five zeros. It now opens on the purpose, the stage and a button to its Upgrades. The score shows once a count is above zero, after the Upgrades; until then an invitation to the first team stands there.
+- **Quest pages lead with their purpose**: every page opened on "This Quest's score" and five zeros. It now opens on the purpose, the stage and a button to its Upgrades. The score shows once a count is above zero, after the Upgrades.
 - **Names**: "Quest Host" is now **Quest Partner** (an organisation), beside the **Quest Steward** (a person). A test keeps the old words out.
 - **Councils and Circles**: a Quest opens with a founding Council of up to twelve, taking part needs no approval, and Circles (a team, or a team of teams up to a city or nation) are planned for 2028. The "seated by April 2027" promise is gone.
 - **Recorded**: decisions, open questions and a proposed next build in `docs/planning/UNITED_PLANET_GAME_SITE_BRIEF.md`; four terms in `DOMAIN-LANGUAGE.md`.

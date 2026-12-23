@@ -26,8 +26,8 @@ function questList(): string {
 }
 
 /** Meta and prose for a UP app path (relative to the UP root). */
-export function getUpPageContent(appPath: string): UpPageContent {
-  const meta = upPageMeta(appPath);
+export function getUpPageContent(appPath: string, upgrade?: { title: string; story: string } | null): UpPageContent {
+  const meta = upPageMeta(appPath, upgrade);
   const intro = `<h1>${escapeHtml(meta.heading)}</h1><p>${escapeHtml(meta.description)}</p>`;
   const bodyHtml = appPath === "/" || appPath === "/quests"
     ? `${intro}<p>We don't predict the future. We remember it.</p>${questList()}`

@@ -12,6 +12,7 @@ import viteConfig from "../../vite.config";
 import { resolveCrawlerContent, escapeHtml, wrapForInjection, type CrawlerContent } from "./crawler-content";
 import { isCoreHost, getCorePageContent } from "./core-crawler";
 import { applyUpShell, getUpPageContent, UP_OG_IMAGE } from "./up-crawler";
+import { upUpgradeShare } from "../lib/upUpgradeShare";
 import { upFirstPaintHtml } from "./up-first-paint";
 import { COOKIE_NAME } from "@shared/const";
 import { matchesUpRoute, upAppPath, isUpHostname, UP_PATH_BASE } from "@shared/upRoutes";
@@ -517,7 +518,7 @@ export function serveStatic(app: Express) {
     // .earth/` resolved to the same entry by construction. Host is part of the
     // key now, and it has to be checked first or `/` collides immediately.
     const corePage = isCoreHost(_req.headers.host) ? getCorePageContent(reqPath) : null;
-    const upPage = upPath !== null ? getUpPageContent(upPath) : null;
+    const upPage = upPath !== null ? getUpPageContent(upPath, await upUpgradeShare(upPath)) : null;
     if (upPage) {
       crawlerContent = { title: upPage.title, description: upPage.description, bodyHtml: wrapForInjection(upPage.bodyHtml) };
     } else if (corePage) {
