@@ -40,6 +40,7 @@ import {
   seasonFeedbackCount,
   seasonFeedbackRows,
   seasonPublicNotes,
+  seasonStanding,
   setSeasonNotePublic,
   syncSeason,
   syncSeasonSchedules,
@@ -53,6 +54,9 @@ import { cleanDisplayName } from "./interopSessions";
  * voterKeys in a loop slow.
  */
 const VOTE_LIMIT = { windowMs: 60_000, max: 20 };
+
+/** How long opening the page waits for the sync that carries the vote into the session times (as in events.ts). */
+const VOTE_SYNC_WAIT_MS = 2_000;
 
 /** Notes are written, not tapped: a handful a minute is plenty for a real person. */
 const NOTE_LIMIT = { windowMs: 60_000, max: 5 };
@@ -84,8 +88,11 @@ export const seasonScheduleRouter = router({
       const config = configFor(input?.season);
       const db = await database();
       // Throttled to one run a minute, so the close applies on the next page
-      // view even between reminder sweeps.
-      await syncSeasonSchedules();
+      // view even between reminder sweeps. The page stops waiting after two
+      // seconds: a run that moves a session goes on to write to the whole Season.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const longEnough = new Promise<void>((resolve) => { timer = setTimeout(resolve, VOTE_SYNC_WAIT_MS); });
+      await Promise.race([syncSeasonSchedules(), longEnough]).finally(() => clearTimeout(timer));
       const now = new Date();
       const state = await resolveSeasonState(db, config, now, cleanDisplayName);
       const rows = await seasonEpisodeRows(db, config.season);
@@ -120,7 +127,6 @@ export const seasonScheduleRouter = router({
         followsFrom: state.followsFrom,
         following: state.following,
         decided: state.decidedAt != null,
-        running: state.running,
         scheduled: state.scheduled,
         // The projects in the room: names, projects and links people chose to
         // share. The links are cleaned again on the way out, so a row written
@@ -192,9 +198,17 @@ export const seasonScheduleRouter = router({
       // list withdraws the hands but keeps the row, because the same row holds
       // the project and link on the register; the tally ignores it.
       const state = await resolveSeasonState(db, config, now);
-      // Voting never closes while the Season runs (ADR-65); after its last
-      // session there is nothing left for a hand to move.
-      if (!state.running) {
+      // Voting never closes while weeks are still to come (ADR-65): between
+      // dates it picks the time the next ones will use. During a pause, and
+      // once every week has run, there is no time to pick.
+      const { phase } = await seasonStanding(db, config, now);
+      if (phase === "paused") {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: `${config.name} is on pause, so there is no call time to vote on right now. The picks you saved before are kept.`,
+        });
+      }
+      if (phase === "finished") {
         throw new TRPCError({ code: "BAD_REQUEST", message: `${config.name} has finished.` });
       }
       const offered = new Set(state.offered.map((o) => o.key));

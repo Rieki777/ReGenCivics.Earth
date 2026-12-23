@@ -1,16 +1,17 @@
 // server/routes/forum.ts
-import { protectedProcedure, publicProcedure, adminProcedure, rateLimited, router } from "../_core/trpc";
+import { protectedProcedure, publicProcedure, adminProcedure, router } from "../_core/trpc";
 import { z } from "zod";
 import * as db from "../db";
 import { getDb } from "../db";
 import { TRPCError } from "@trpc/server";
-import { eq, sql, count, and, desc } from "drizzle-orm";
+import { eq, sql, count, and, desc, getTableColumns } from "drizzle-orm";
 import { forumPosts, forumReplies, forumCategories, postReactions, bioregions, ForumCategory, forumPerspectives, notifications, forumSubscriptions, forumUserMutes } from "../../drizzle/schema";
 import { sanitizeInput } from "../_core/security";
 import { getGameVariableOr, citizenshipTierRank } from "../game";
 import { assertSafeExternalUrl } from "../_core/ssrf";
 import { cacheGet, cacheSet, cacheDel } from "../cache";
 import { generateImage } from "../_core/imageGeneration";
+import { logPictureFailure } from "../lib/pictureFailure";
 import ogs from "open-graph-scraper";
 import { maybePostVideoSummary } from "../lib/videoSummary";
 import { pingIndexNow } from "../lib/indexnow";
@@ -153,16 +154,26 @@ export const forumRouter = router({
   posts: publicProcedure
     .input(z.object({
       categoryId: z.number().optional(),
-      cursor: z.number().optional(), // last post ID seen (for cursor pagination)
+      // Where the last page ended: the last post's id, or for "latest" the
+      // string it handed out ("<activity in seconds>:<id>").
+      cursor: z.union([z.number(), z.string().regex(/^\d{1,12}:\d{1,12}$/)]).optional(),
       limit: z.number().min(1).max(100).default(20),
+      /**
+       * "board": a topic's own order, pinned threads first.
+       * "latest": newest activity first, pinned or not. What /community shows
+       * visitors. Paging the whole forum in board order repeats pinned threads
+       * and never reaches the unpinned ones above the first page's last id.
+       * "popular": most replies first, one page only.
+       */
+      order: z.enum(["board", "latest", "popular"]).default("board"),
     }))
     .query(async ({ input }) => {
-      const { categoryId, cursor, limit } = input;
+      const { categoryId, cursor, limit, order } = input;
       const db2 = await getDb();
       if (!db2) return { posts: [], nextCursor: null };
 
-      // Fetch one extra to determine if there's a next page
-      const fetchLimit = limit + 1;
+      // A thread nobody has answered is as fresh as the day it was started.
+      const activity = sql<number>`UNIX_TIMESTAMP(COALESCE(${forumPosts.lastReplyAt}, ${forumPosts.createdAt}))`;
 
       // A board sorts by latest activity (default) or by an explicit numerical
       // position (quest number order). Look up the category's mode when one is
@@ -171,43 +182,33 @@ export const forumRouter = router({
       const activityOrder = sql`${forumPosts.isPinned} DESC, ${forumPosts.lastReplyAt} DESC, ${forumPosts.createdAt} DESC`;
       const numericalOrder = sql`${forumPosts.isPinned} DESC, ${forumPosts.sortOrder} ASC, ${forumPosts.createdAt} ASC`;
       let orderClause = activityOrder;
-      if (categoryId !== undefined) {
+      if (order === "latest") orderClause = sql`${activity} DESC, ${forumPosts.id} DESC`;
+      else if (order === "popular") orderClause = sql`${forumPosts.replyCount} DESC, ${activity} DESC, ${forumPosts.id} DESC`;
+      else if (categoryId !== undefined) {
         const [cat] = await db2.select({ sortMode: forumCategories.sortMode })
           .from(forumCategories).where(eq(forumCategories.id, categoryId)).limit(1);
         if (cat?.sortMode === "numerical") orderClause = numericalOrder;
       }
 
-      const visible = eq(forumPosts.isHidden, false);
-      let rows: (typeof forumPosts.$inferSelect)[];
-      if (categoryId !== undefined) {
-        if (cursor !== undefined) {
-          rows = await db2.select().from(forumPosts)
-            .where(and(eq(forumPosts.categoryId, categoryId), sql`${forumPosts.id} < ${cursor}`, visible))
-            .orderBy(orderClause)
-            .limit(fetchLimit);
-        } else {
-          rows = await db2.select().from(forumPosts)
-            .where(and(eq(forumPosts.categoryId, categoryId), visible))
-            .orderBy(orderClause)
-            .limit(fetchLimit);
-        }
-      } else {
-        if (cursor !== undefined) {
-          rows = await db2.select().from(forumPosts)
-            .where(and(sql`${forumPosts.id} < ${cursor}`, visible))
-            .orderBy(orderClause)
-            .limit(fetchLimit);
-        } else {
-          rows = await db2.select().from(forumPosts)
-            .where(visible)
-            .orderBy(orderClause)
-            .limit(fetchLimit);
-        }
+      const conditions = [eq(forumPosts.isHidden, false)];
+      if (categoryId !== undefined) conditions.push(eq(forumPosts.categoryId, categoryId));
+      if (typeof cursor === "number") conditions.push(sql`${forumPosts.id} < ${cursor}`);
+      else if (cursor !== undefined) {
+        const [seconds, id] = cursor.split(":").map(Number);
+        conditions.push(sql`(${activity} < ${seconds} OR (${activity} = ${seconds} AND ${forumPosts.id} < ${id}))`);
       }
 
-      const hasMore = rows.length > limit;
-      const posts = hasMore ? rows.slice(0, limit) : rows;
-      const nextCursor = hasMore ? posts[posts.length - 1].id : null;
+      // Fetch one extra to determine if there's a next page
+      const rows = await db2.select({ ...getTableColumns(forumPosts), activity }).from(forumPosts)
+        .where(and(...conditions))
+        .orderBy(orderClause)
+        .limit(limit + 1);
+
+      const posts = rows.slice(0, limit).map(({ activity: _activity, ...post }) => post);
+      const last = rows[limit - 1];
+      const nextCursor = rows.length <= limit || !last || order === "popular" ? null
+        : order === "latest" ? `${Number(last.activity)}:${last.id}`
+        : last.id;
 
       // Pre-fetch bioregions for name lookup
       const allBioregions = await db2.select().from(bioregions);
@@ -522,7 +523,6 @@ export const forumRouter = router({
 
   // Create a new post (auth required)
   createPost: protectedProcedure
-    .use(rateLimited({ windowMs: 60_000, max: 5 }))
     .input(z.object({
       categoryId: z.number(),
       title: z.string().min(3).max(300),
@@ -581,7 +581,7 @@ export const forumRouter = router({
         contextText: `${input.title}. ${input.content.slice(0, 150)}`,
       }).then(({ url }) =>
         getDb().then(d => d?.update(forumPosts).set({ generatedImageUrl: url }).where(eq(forumPosts.id, postId)))
-      ).catch(err => console.error(`Image gen failed for forum post ${postId}:`, err));
+      ).catch(err => logPictureFailure(`forum post ${postId}`, err));
 
       // Fire-and-forget link preview fetch for the first URL in the post content
       const urlMatch = input.content.match(/https?:\/\/[^\s<>"')\]]+/);
@@ -617,7 +617,6 @@ export const forumRouter = router({
 
   // Create a reply (auth required)
   createReply: protectedProcedure
-    .use(rateLimited({ windowMs: 60_000, max: 10 }))
     .input(z.object({
       postId: z.number(),
       content: z.string().min(1).max(5000),
@@ -652,7 +651,6 @@ export const forumRouter = router({
 
   // Toggle like on post or reply (auth required)
   toggleLike: protectedProcedure
-    .use(rateLimited({ windowMs: 60_000, max: 30 }))
     .input(z.object({
       postId: z.number().optional(),
       replyId: z.number().optional(),
@@ -699,7 +697,6 @@ export const forumRouter = router({
 
   // Delete a post (author or admin)
   deletePost: protectedProcedure
-    .use(rateLimited({ windowMs: 60_000, max: 5 }))
     .input(z.object({ id: z.number() }))
     .mutation(async ({ ctx, input }) => {
       const post = await db.getForumPost(input.id, { includeHidden: true });
@@ -714,7 +711,6 @@ export const forumRouter = router({
 
   // Delete a reply (author, admin, or moderator)
   deleteReply: protectedProcedure
-    .use(rateLimited({ windowMs: 60_000, max: 10 }))
     .input(z.object({ id: z.number() }))
     .mutation(async ({ ctx, input }) => {
       const reply = await db.getForumReply(input.id);

@@ -39,6 +39,7 @@ vi.mock("@/components/SEO", () => ({ SEO: () => null }));
 vi.mock("@/components/LivePauseNotice", () => ({
   useLivePause: () => ({ season2: false, open_access: false, any: false, loading: false }),
 }));
+vi.mock("@/components/CallTimeVoteNudge", () => ({ useSeasonCalls: () => "running" }));
 vi.mock("@/components/Season2Calendar", () => ({ Season2Calendar: () => null }));
 
 vi.mock("wouter", () => ({

@@ -1,9 +1,13 @@
 /**
  * DataProtectionBadge - Trust badge shown near form submit buttons
  * Communicates data handling practices to increase form completion rates
+ *
+ * Its words are white, for the dark pages. On a light card pass a text colour
+ * in className: /apply showed it white on white until 2026-12-23.
  */
 import { Shield, Lock } from "lucide-react";
 import { Link } from "wouter";
+import { cn } from "@/lib/utils";
 
 interface DataProtectionBadgeProps {
   className?: string;
@@ -13,10 +17,10 @@ interface DataProtectionBadgeProps {
 export function DataProtectionBadge({ className = "", compact = false }: DataProtectionBadgeProps) {
   if (compact) {
     return (
-      <div className={`flex items-center gap-1.5 text-white/60 text-[10px] ${className}`}>
-        <Lock className="w-3 h-3" />
+      <div className={cn("flex items-center gap-1.5 text-white/60 text-xs", className)}>
+        <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
         <span>Encrypted and secure.{" "}
-          <Link href="/privacy-policy" className="underline hover:text-white/60">
+          <Link href="/privacy-policy" className="underline hover:no-underline">
             Privacy Policy
           </Link>
         </span>

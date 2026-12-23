@@ -220,42 +220,6 @@ export const cacheTTL = {
 };
 
 /**
- * Redis sliding-window rate limit check.
- * Uses a sorted set per key, members are timestamps, scores are timestamps.
- * Returns { allowed, count, resetAt } so callers can craft useful error messages.
- * Falls back gracefully (allows) when Redis is unavailable.
- */
-export async function redisRateLimit(
-  key: string,
-  maxRequests: number,
-  windowMs: number
-): Promise<{ allowed: boolean; count: number; resetAt: number }> {
-  const now = Date.now();
-  const windowStart = now - windowMs;
-  const resetAt = now + windowMs;
-
-  if (!redisClient || !isConnected) {
-    return { allowed: true, count: 0, resetAt };
-  }
-
-  try {
-    const multi = redisClient.multi();
-    multi.zRemRangeByScore(key, 0, windowStart);                  // drop expired timestamps
-    multi.zAdd(key, { score: now, value: uniqueMember(now) });    // record current request
-    multi.zCard(key);                                              // count active requests
-    multi.expire(key, Math.ceil(windowMs / 1000) + 1);            // auto-expire key
-
-    const results = await multi.exec();
-    const count = ((results?.[2] as unknown) as number) ?? 0;
-
-    return { allowed: count <= maxRequests, count, resetAt };
-  } catch {
-    // Redis error, fail open so rate limit never breaks the app
-    return { allowed: true, count: 0, resetAt };
-  }
-}
-
-/**
  * A sorted-set member no other request shares. A bare timestamp let two
  * requests in the same millisecond collapse into one entry, so the second
  * went uncounted.
@@ -281,20 +245,16 @@ export interface KeyedLimitRedis {
 }
 
 /**
- * A sliding-window limit that counts only the requests it lets through
- * (server/rate-limit.ts checkKeyedLimit, for the sign-in link per email).
+ * A sliding-window limit that counts only the requests it lets through. The
+ * limits on procedures and on sign-in links reach Redis through here, by way
+ * of checkKeyedLimit (server/rate-limit.ts).
  *
- * redisRateLimit records every request before it counts, refused ones
- * included. That suits a per-IP limit, where only the caller's own network
- * pays. On a key someone else can ask for (an email address), it let a
- * stranger send one request every few minutes and keep the address over the
- * limit forever: each refusal pushed the window forward again, so the owner
- * never got a new link (security review 2026-09-28).
- *
- * Here a refused request is removed again straight after it is counted, so
- * it never extends the window. resetAt is when the oldest counted request
- * leaves the window, which is when one more would pass. Fails open on a
- * Redis error, like redisRateLimit.
+ * Each request goes into a sorted set scored by its time, and is counted, in
+ * one MULTI, so requests that arrive together each see their own place. One
+ * that is over the limit is taken straight back out: it never extends the
+ * window, whether the key is a person who tries again or an email address
+ * someone else asked for (security review 2026-09-28). resetAt is when the
+ * oldest counted request leaves the window, which is when one more would pass.
  */
 export async function redisKeyedLimit(
   key: string,

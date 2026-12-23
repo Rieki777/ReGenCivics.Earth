@@ -8,7 +8,8 @@
  * call time vote invite (ADR-71); other decisions still reach only the site
  * owner (section 15, question 11), so nothing here promises those by email.
  * Until the founder has voted for the Season's call time, the card says so
- * (ADR-72). The draft, rejected and changes-requested lines keep their words
+ * (ADR-72); while the calls are paused it says that instead, with the
+ * recordings. The draft, rejected and changes-requested lines keep their words
  * (section 13).
  */
 import type { ReactNode } from "react";
@@ -23,7 +24,7 @@ import { defaultCrowdpoolOpening } from "@shared/crowdpoolCalendar";
 import { formatCloseDate } from "@shared/campaignProgress";
 import { projectPathForApplication } from "@shared/projectKey";
 import { HOSTING_SEASON, isAcceptedForHosting, VILLAGE_OS_OFFER, VILLAGE_OS_PATH } from "@shared/villageOsOffer";
-import { SeasonVoteNudge } from "@/components/CallTimeVoteNudge";
+import { SeasonVoteNudge, useSeasonCalls } from "@/components/CallTimeVoteNudge";
 import { ProjectToolsPicker } from "@/components/ProjectToolsPicker";
 import { CHECKIN_APPLICATION_STATUSES } from "@shared/sessionBoard";
 
@@ -103,13 +104,16 @@ function statusMessage(app: StatusApplication): ReactNode {
 
 /** An accepted founder's next steps, on the status card. */
 function CreatorPath({ app, now }: { app: StatusApplication & { id: number }; now?: Date }) {
+  const calls = useSeasonCalls();
   const opening = defaultCrowdpoolOpening(now ?? new Date());
   const hosted = isAcceptedForHosting({ status: app.status, season: app.season ?? null });
   return (
     <div className="mt-4 pt-4 border-t border-white/10">
       <SeasonVoteNudge />
       <ul className="flex flex-wrap gap-x-5 gap-y-1">
-        <li><Link href="/season-schedule" className={statusLink}>{CREATOR_PATH.sessions} &rarr;</Link></li>
+        {(calls === "running" || calls === "before") && (
+          <li><Link href="/season-schedule" className={statusLink}>{CREATOR_PATH.sessions} &rarr;</Link></li>
+        )}
         <li><Link href={READINESS_HREF} className={statusLink}>{CREATOR_PATH.ready} &rarr;</Link></li>
         <li><Link href={projectPathForApplication(app.id, app.projectName)} className={statusLink}>{CREATOR_PATH.projectPage} &rarr;</Link></li>
         <li><Link href={`/create-campaign?application=${app.id}`} className={statusLink}>{CREATOR_PATH.start} &rarr;</Link></li>
@@ -207,7 +211,7 @@ export default function ApplyStatus({ now }: { now?: Date } = {}) {
                       aria-current={isCurrent ? "step" : undefined}
                     >
                       <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${isComplete ? 'bg-[#7dd87d] text-[#1a472a]' : isCurrent ? 'bg-[#1a472a] text-white ring-4 ring-[#7dd87d]/30' : 'bg-[#1a472a]/10 text-[#1a472a]/75'}`}>
-                        {isComplete ? <CheckCircle2 className="w-5 h-5" /> : isCurrent ? <Clock className="w-4 h-4" /> : <span className="text-xs font-bold">{i + 1}</span>}
+                        {isComplete || (isCurrent && ACCEPTED_STATUSES.includes(step.key)) ? <CheckCircle2 className="w-5 h-5" /> : isCurrent ? <Clock className="w-4 h-4" /> : <span className="text-xs font-bold">{i + 1}</span>}
                       </div>
                       <div className="flex-1">
                         <p className={`font-semibold text-sm ${isCurrent ? 'text-[#1a472a]' : isPending ? 'text-[#1a472a]/75' : 'text-[#1a472a]/75'}`}>{step.label}</p>

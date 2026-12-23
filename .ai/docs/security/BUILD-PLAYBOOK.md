@@ -13,7 +13,11 @@ For every new procedure:
 - [ ] Is it `publicProcedure`, `protectedProcedure`, or `adminProcedure`? Decision is explicit, not defaulted.
 - [ ] Inputs validated by Zod with concrete bounds (`.max(N)`, `.min(N)`, `.regex(...)`). No `z.any()` unless deeply justified.
 - [ ] User identifier comes from `ctx.user.id`, never from input.
-- [ ] If a mutation, does it need a per-procedure rate limit? `rateLimited({ windowMs, max })` from `server/_core/trpc.ts` is the path.
+- [ ] If a mutation, does it need a rate limit? Add a line for it to `PROCEDURE_LIMITS` in `server/_core/procedure-limits.ts`; every procedure kind checks that table. Pick a number the quickest real person on the page stays under. A call counts for the account when someone is signed in and for the connection when they are not, so for a form people send signed out, picture a hall or a school on one Wi-Fi.
+- [ ] One number per procedure. A procedure that calls `checkRateLimit(ctx, <action>)` or carries `rateLimited({ windowMs, max })` already counts its callers: leave it out of the table, or its callers get two waits. Counting is the same everywhere: per account, or per connection when signed out, and a refused call does not count.
+- [ ] The page shows the refusal. When the error's code is `TOO_MANY_REQUESTS`, show its message, which says how long to wait (`waitOr` in `client/src/lib/requestErrors.ts`).
+- [ ] Renaming or removing a procedure takes its line in that table with it. `server/procedure-limits-names.test.ts` checks.
+- [ ] A new procedure kind is built from `baseProcedure` in `server/_core/trpc.ts`, so the table and the CSRF check come with it.
 - [ ] If it touches tokens, does it use `db.creditPrivateTokens` (writes) and `playerProfiles.getMyTokens` (reads)? Never write public balances.
 - [ ] If it touches another user's resource, does it verify ownership / admin status?
 
@@ -21,7 +25,7 @@ For every new procedure:
 
 `campaigns.joinWaitlist`, `campaigns.subscribeByEmail` and `campaigns.unsubscribeEmailFollow` take input from anyone, signed in or not. The pattern every public list procedure follows:
 
-- [ ] `checkRateLimit(ctx, <action>)` per IP before any database work (`campaign_follow_email` for sign-ups, `campaign_list_unsubscribe` for the stop link).
+- [ ] `checkRateLimit(ctx, <action>)` before any database work, per account or per connection when signed out (`campaign_follow_email` for sign-ups, `campaign_list_unsubscribe` for the stop link).
 - [ ] No enumeration: the answer is the same `{ ok: true }` whether the email was already on the list, the token matched a row, or the token matched nothing. A duplicate sign-up is a silent upsert on a unique key.
 - [ ] The server decides anything that scopes the row (the waitlist's `seasonNumber` comes from `regenSeasonSpan()` on the server, never from the client).
 - [ ] Tokens are `nanoid(32)`, validated as exactly 32 characters, and never logged, echoed, or put in an error message. A token only ever removes rows; it never reads one back to the caller.
@@ -49,7 +53,7 @@ Someone who offers without an account gets a private link to that one offer: its
 - [ ] **Never where servers log.** The token rides in the URL fragment (`/offer#<token>`), which browsers never send to a server, a proxy or a Referer. The app moves it out of the address bar at module load, before Sentry or analytics can record the URL, and again on `hashchange` (a second link in the same tab reloads nothing), and keeps it in memory and `sessionStorage` only. Links to it from the app are plain anchors (a fresh page load), never a router push that history instrumentation would record. Sentry still saw a same-tab fragment change before the page could clear it, so `Sentry.init` drops every URL fragment from breadcrumbs, request URLs and transaction names (`sentryPrivacyOptions` in `client/src/lib/sentryScrub.ts`, 2026-09-28). A new error or analytics tool gets the same scrub before it ships.
 - [ ] **POST only.** Every procedure that takes the token is a mutation, so it travels in a request body, never a query string.
 - [ ] **No oracle.** A wrong shape, an unknown token and an expired one all answer the same NOT_FOUND with the same words. The format check happens inside the lookup, not in Zod, so a malformed token does not get a different error.
-- [ ] **Rate limited per IP before any database work**: 60 reads and 10 writes per 15 minutes (`offer_status_view`, `offer_status_write` in `server/rate-limit.ts`), keyed on `req.ip` as Express reads it under `trust proxy` (`getClientIp`). Never key on the first `X-Forwarded-For` entry: the client writes it, and until 2026-09-28 rotating it gave a fresh counter per request. A note to the stewards is also capped at 5 per offer per rolling 24 hours, counted under a row lock so two at once cannot both slip under.
+- [ ] **Rate limited before any database work**, per account or per connection when signed out: 60 reads and 10 writes per 15 minutes (`offer_status_view`, `offer_status_write` in `server/rate-limit.ts`). The connection's address comes from `getClientIp`, the one helper every limit uses. A note to the stewards is also capped at 5 per offer per rolling 24 hours, counted under a row lock so two at once cannot both slip under.
 - [ ] **Least data out.** The view is an explicit object with a pinned key set (`OFFER_STATUS_VIEW_KEYS`): no email, name, phone or account id. The arrival note joins it only while the offer stands.
 - [ ] **Read-only once there is a better credential.** When the offer is linked to an account, withdraw and reply answer FORBIDDEN and the page points to sign-in.
 - [ ] **Public input stays text.** Notes go through `sanitizeInput`, are cut to the column after sanitizing (`sanitizeCapped`), reach the stewards through the notification spine, and are shown decoded once as plain text.

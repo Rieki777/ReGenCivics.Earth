@@ -435,6 +435,10 @@ function LiveVariablesDashboard() {
                             <p className="text-[10px] text-white/65 font-mono truncate mt-0.5">
                               {v.key}
                             </p>
+                            {/* The invite rates are seeded, and no server code reads one. */}
+                            {/referral/.test(v.key) && (
+                              <p className="text-xs text-white/75 mt-0.5">Not in use today. No invite earns this.</p>
+                            )}
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
                             {!isEditing && (
@@ -1758,10 +1762,10 @@ export default function GameMechanics() {
                 {
                   title: "Co-Creator",
                   emoji: "🌱",
-                  description: "Earned through quests, invitations, and consistent participation. Your contributions start earning a share of the Harvest.",
+                  description: "Earned through contribution, gratitude, and consistent participation. Your contributions start earning a share of the Harvest.",
+                  // What the nightly check compares (server/lib/citizenship.ts).
                   requirements: [
-                    "Complete onboarding quests",
-                    "Invite at least 1 person",
+                    `Gratitude sent to ${varNum(vars, "citizenship.co_creator.min_gratitude_sent", 5)}+ different people`,
                     `Active for ${tiers?.coCreator.minSeasons ?? 2}+ season${(tiers?.coCreator.minSeasons ?? 2) === 1 ? "" : "s"}`,
                     `Reputation above ${tiers?.coCreator.minPercentile ?? 15}th percentile`,
                   ],
@@ -2352,27 +2356,9 @@ export default function GameMechanics() {
                     />
                   </CardContent>
                 </Card>
-
-                {/* Sub-section 4: Network */}
-                <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-white text-base flex items-center gap-2">
-                      <Network className="w-4 h-4 text-[#7dd87d]" />
-                      Network
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <GratVarRow
-                      label="Mycelium threads"
-                      value="referrals"
-                      detail="Lines connecting your tree to the trees you invited"
-                      help="Each successful referral draws a faint thread between your tree and the referred player's tree on the community map."
-                    />
-                  </CardContent>
-                </Card>
               </div>
 
-              {/* Sub-section 5: Tunable Variables */}
+              {/* Sub-section 4: Tunable Variables */}
               <div className="max-w-2xl mx-auto mt-8">
                 <MiniSectionSimulator
                   sectionTitle="Living Tree"

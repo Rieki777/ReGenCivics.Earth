@@ -12,6 +12,7 @@ import { emailGrantsAdmin, isAdminRole, shouldWriteAdminOnUpsert } from "@shared
 import { asMutationResult } from "./db/_shared";
 import { sanitizeInput } from "./_core/security";
 import { assertNeedRules, needInsertValues, type NeedInput } from "./lib/need-rules";
+import { isRealBounty } from "./lib/exampleBounties";
 import { projectRefFor } from "@shared/projectKey";
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -4365,14 +4366,21 @@ export async function getUpcomingEventsSnapshot(limit = 12) {
 // Read-only fetch for the crawler content injector: the open bounties a
 // non-executing agent can see. Paired with getUpcomingEventsSnapshot; both
 // exist because /bounties and /schedule were empty shells to every AI crawler
-// until 2026-09-28. Open work only, newest first.
+// until 2026-09-28. Newest first, and only what someone can claim: the board's
+// own two statuses (a maintainer's yes makes a bounty "accepted"), a role still
+// unfilled, and no examples.
 export async function getOpenBountiesSnapshot(limit = 15) {
   const db = await getDb();
   if (!db) return [];
+  const { bounties, bountyRoles } = schemaTables;
   return db
     .select()
-    .from(schemaTables.bounties)
-    .where(eq(schemaTables.bounties.workStatus, "open"))
-    .orderBy(desc(schemaTables.bounties.createdAt))
+    .from(bounties)
+    .where(and(
+      inArray(bounties.workStatus, ["open", "accepted"]),
+      isRealBounty(),
+      inArray(bounties.id, db.select({ id: bountyRoles.bountyId }).from(bountyRoles).where(eq(bountyRoles.payStatus, "unfilled"))),
+    ))
+    .orderBy(desc(bounties.createdAt))
     .limit(limit);
 }

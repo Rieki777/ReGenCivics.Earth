@@ -18,7 +18,7 @@ Format: each item has a status (`ok` / `open` / `n/a`) and a date of last check.
 - [x] OAuth state validation rejects `error=auth_failed` paths to prevent loop. (2026-04-25: ok per commit `cf1fb25`)
 - [x] OAuth `state` signed against login CSRF. (2026-06-30: DONE — `state` is now HMAC-SHA256 signed with `JWT_SECRET` carrying a nonce + issued-at, verified constant-time with a 15-min TTL on every Google/Apple/GitHub callback. `oauth.ts:signState/verifyState`. Follow-up: browser-bound nonce cookie (blocked on Apple cross-site `form_post` + Safari SameSite=none).)
 - [x] `auth.me` is publicProcedure (intentional). `auth.logout` is publicProcedure (allows recovery). (2026-04-25: ok)
-- [x] Magic-link rate limit: 3 links per email per 15 minutes, keyed by a SHA-256 of the address, 429 with Retry-After, on top of 5 a minute per IP. (2026-09-27: DONE, `server/auth.email-limit.test.ts`. See OWASP-TOP10 A07, which also records the per-IP limiter key fix.)
+- [x] Magic-link rate limit: 3 links per email per 15 minutes, keyed by a SHA-256 of the address, 429 with Retry-After, on top of 100 in ten minutes per IP (5 a minute until 2026-12-23: a room on one Wi-Fi is one IP). (2026-09-27: DONE, `server/auth.email-limit.test.ts`. See OWASP-TOP10 A07, which also records the per-IP limiter key fix.)
 - [ ] Session revocation: only via cookie expiry today. No global "log out everywhere" flow. (2026-04-25: open, not blocking)
 - [x] Redis-backed CSRF token store + webhook-failure rate-limit buckets. (2026-07-01: DONE — confirmed live, `/health` shows `cache:connected`. Required both the missing `initCacheOnStartup()` wiring and a Redis container redeploy on Railway. See OWASP-TOP10 A07.)
 
@@ -81,7 +81,7 @@ Format: each item has a status (`ok` / `open` / `n/a`) and a date of last check.
 - [x] No PII in logs (verified by repo grep for console.log + email/token patterns). (2026-04-25: ok)
 - [ ] Structured server-side logging (JSON, log levels). (2026-04-25: open)
 - [ ] Anomaly alerts (login failures, rate limit trips, webhook failures). (2026-04-25: open)
-- [ ] Cost circuit-breaker for LLM calls if daily spend exceeds threshold. (2026-04-25: open)
+- [x] Cost circuit-breaker for LLM calls: daily ceilings on calls, estimated tokens and pictures. (2026-12-23: ok, `server/_core/llm.ts`, `server/_core/imageGeneration.ts`)
 
 ## SSRF + outbound HTTP
 

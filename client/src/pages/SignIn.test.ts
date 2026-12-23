@@ -30,7 +30,12 @@ describe("signInDestination", () => {
     expect(signInDestination("?returnTo=" + encodeURIComponent("javascript:alert(1)"))).toBe("/profile");
   });
 
-  it("never loops back to /sign-in", () => {
-    expect(signInDestination("?returnTo=" + encodeURIComponent("/sign-in?returnTo=/x"))).toBe("/profile");
+  it("never loops back to /sign-in, however it is written, and keeps the page under it", () => {
+    for (const page of ["/sign-in", "/Sign-In", "/SIGN-IN/"]) {
+      expect(signInDestination("?returnTo=" + encodeURIComponent(page))).toBe("/profile");
+      expect(signInDestination("?returnTo=" + encodeURIComponent(`${page}?returnTo=/project/hill-farm`))).toBe("/project/hill-farm");
+    }
+    // A page that only starts the same way is a real page.
+    expect(signInDestination("?returnTo=" + encodeURIComponent("/sign-in-help"))).toBe("/sign-in-help");
   });
 });

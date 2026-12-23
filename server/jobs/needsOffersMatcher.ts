@@ -7,7 +7,9 @@
  * send twice), emails both parties a clearly-automated introduction naming
  * each other's contact, and flips both rows open → matched only when both
  * sides were accepted. A later run retries the missing side. Rows stamped
- * before the side ids existed are left alone.
+ * before the side ids existed are left alone. One server at a time runs this
+ * (server/lib/jobLock.ts): the ledger covers a new pair, and nothing else would
+ * stop two runs from both retrying the same missing side.
  *
  * Suppression, in order: parties with no reachable email never match; players
  * with emailDigestFrequency = "never" or a ban never match; a per-party daily
@@ -23,6 +25,7 @@ import { bioregions, needsOffersMatches, playerOffers, projectNeeds, users } fro
 import { normalizeTags, planMatches, introEmail, sharedTags, type MatchableRow } from "../lib/needsOffers";
 import { sendEmail, toAbsoluteUrl } from "../_core/email";
 import { providerAccepted } from "../lib/emailAttempt";
+import { withJobLock, type JobLock, type JobNotRun } from "../lib/jobLock";
 
 const MAX_INTROS_PER_RUN = 20;
 const EMAIL_SPACING_MS = 150;
@@ -66,6 +69,7 @@ export type NeedsOffersMatcherReport = {
   matchesPlanned: number;
   introsSent: number;
   errors: string[];
+  notRun?: JobNotRun;
 };
 
 type LoadedRow = MatchableRow & {
@@ -84,6 +88,13 @@ export async function runNeedsOffersMatcherJob(): Promise<NeedsOffersMatcherRepo
     introsSent: 0,
     errors: [],
   };
+  const run = await withJobLock("needs-offers-matcher", (lock) => matchAndIntroduce(report, lock));
+  if (run.ran) return run.value;
+  if (run.reason === "busy") return { ...report, notRun: "busy" };
+  return { ...report, ok: false, errors: ["database unavailable"], notRun: "unavailable" };
+}
+
+async function matchAndIntroduce(report: NeedsOffersMatcherReport, lock: JobLock): Promise<NeedsOffersMatcherReport> {
   const db = await getDb();
   if (!db) return { ...report, ok: false, errors: ["database unavailable"] };
 
@@ -122,6 +133,7 @@ export async function runNeedsOffersMatcherJob(): Promise<NeedsOffersMatcherRepo
     const boardUrl = toAbsoluteUrl("/board", { campaign: "needs_offers_intro" });
 
     for (const match of planned) {
+      if (!(await lock.stillHeld())) break;
       const need = needs.find((n) => n.id === match.needId)!;
       const offer = offers.find((o) => o.id === match.offerId)!;
       try {
@@ -193,7 +205,7 @@ export async function runNeedsOffersMatcherJob(): Promise<NeedsOffersMatcherRepo
     }
 
     try {
-      await retryOneSidedPairs(db, needs, offers, bioregionNames, boardUrl, report);
+      await retryOneSidedPairs(db, needs, offers, bioregionNames, boardUrl, report, lock);
     } catch (err: any) {
       const message = err?.message ?? String(err);
       // The side columns arrive in 0286. Until that file is applied, skip the
@@ -235,6 +247,7 @@ async function retryOneSidedPairs(
   bioregionNames: Map<number, string>,
   boardUrl: string,
   report: NeedsOffersMatcherReport,
+  lock: JobLock,
 ): Promise<void> {
   const rows = await db
     .select({
@@ -294,6 +307,7 @@ async function retryOneSidedPairs(
       otherName: toOfferSide ? need.partyName : offer.partyName,
       otherEmail: toOfferSide ? need.partyEmail : offer.partyEmail,
     });
+    if (!(await lock.stillHeld())) break;
     const sent = await sendEmail({
       to: toOfferSide ? offer.partyEmail : need.partyEmail,
       subject: letter.subject,

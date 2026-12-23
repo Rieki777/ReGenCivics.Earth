@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { HOLOS_REGEN_CIVICS_URL, HYLO_SEEDS_URL } from "@shared/communityLinks";
 import { RIVERSIDE_ROOM_URL, SITE_ORIGIN } from "@shared/sessionLinks";
+import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
+import { INTEROP_CIRCLE_SEASON, INTEROP_CIRCLE_TITLE, INTEROP_PAUSED_NOTICE } from "@shared/interopCircle";
+import { OPEN_ACCESS_TITLE } from "@shared/sessionClock";
 import {
   hostIsOldStudio,
   joinLandingHtml,
+  joinPauseFor,
   parseJoinEventId,
   resolveJoinRedirectTarget,
   safeExternalHttpUrl,
@@ -116,5 +120,63 @@ describe("joinLandingHtml", () => {
     expect(html).toContain("Watch on YouTube");
     expect(html).toContain("/schedule");
     expect(html.indexOf('class="join-call"')).toBeLessThan(html.indexOf(HOLOS_REGEN_CIVICS_URL));
+  });
+});
+
+const RUNNING = { season2: false, open_access: false, circle: false };
+const ALL_PAUSED = { season2: true, open_access: true, circle: true };
+const WEEK_8 = { season: "Season 2", type: "episode", title: "Week 8: Tokenomics Part 1" };
+const OPEN_CALL = { season: "Open", type: "open", title: OPEN_ACCESS_TITLE };
+const CIRCLE_WEEK = { season: INTEROP_CIRCLE_SEASON, type: "special", title: INTEROP_CIRCLE_TITLE };
+const ONE_OFF = { season: null, type: "special", title: "Land steward Q&A" };
+
+describe("joinPauseFor", () => {
+  it("answers plain /join with the pause only when every series is paused", () => {
+    expect(joinPauseFor(null, ALL_PAUSED)).toBe("live");
+    expect(joinPauseFor(null, RUNNING)).toBeNull();
+    for (const back of ["season2", "open_access", "circle"] as const) {
+      expect(joinPauseFor(null, { ...ALL_PAUSED, [back]: false }), back).toBeNull();
+    }
+  });
+
+  it("answers a session's own link by that session's series", () => {
+    expect(joinPauseFor(WEEK_8, { ...RUNNING, season2: true })).toBe("live");
+    expect(joinPauseFor(WEEK_8, { ...ALL_PAUSED, season2: false })).toBeNull();
+    expect(joinPauseFor(OPEN_CALL, { ...RUNNING, open_access: true })).toBe("live");
+    expect(joinPauseFor(CIRCLE_WEEK, { ...RUNNING, circle: true })).toBe("circle");
+    expect(joinPauseFor(CIRCLE_WEEK, { ...ALL_PAUSED, circle: false })).toBeNull();
+  });
+
+  it("never blocks a one-off call that belongs to no paused series", () => {
+    expect(joinPauseFor(ONE_OFF, ALL_PAUSED)).toBeNull();
+  });
+});
+
+describe("joinLandingHtml while the calls are paused", () => {
+  it("offers the recordings in place of the studio and the time vote", () => {
+    const html = joinLandingHtml("live");
+    expect(html).toContain(`<h1>${LIVE_PAUSE_NOTICE.heading}</h1>`);
+    expect(html).toContain(`<title>${LIVE_PAUSE_NOTICE.heading}</title>`);
+    expect(html).toContain(LIVE_PAUSE_NOTICE.body);
+    expect(html).toContain(`<a class="join-call" href="${SITE_ORIGIN}/recordings">${LIVE_PAUSE_NOTICE.recordingsLabel}</a>`);
+    expect(html).not.toContain(RIVERSIDE_ROOM_URL);
+    expect(html).not.toMatch(/Join the call|Vote on call times/);
+    // The places the community still meets stay.
+    expect(html).toContain(HOLOS_REGEN_CIVICS_URL);
+    expect(html).toContain(HYLO_SEEDS_URL);
+  });
+
+  it("says the Circle is on a break on a Circle link, and points to the Circle page", () => {
+    const html = joinLandingHtml("circle");
+    expect(html).toContain(`<h1>${INTEROP_CIRCLE_TITLE}</h1>`);
+    expect(html).toContain(INTEROP_PAUSED_NOTICE);
+    expect(html).toContain(`<a class="join-call" href="${SITE_ORIGIN}/interop-sessions">`);
+    expect(html).not.toContain(RIVERSIDE_ROOM_URL);
+  });
+
+  it("uses no em dash in any state", () => {
+    for (const pause of [null, "live", "circle"] as const) {
+      expect(joinLandingHtml(pause)).not.toContain(String.fromCharCode(0x2014));
+    }
   });
 });

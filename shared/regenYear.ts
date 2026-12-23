@@ -143,7 +143,7 @@ export const REGEN_SEASONS: Record<RegenSeasonKey, RegenSeason> = {
     pattern: "Spring",
     headline: "We spring to life.",
     summary:
-      "The designs are done, so we get each crowdpool ready. Each project lines up the hands, roles, tools, materials, and money it needs to come alive. We talk with funders, welcome people into roles, and receive the energy and resources that flow in. The shared launch is the March equinox.",
+      "We get each crowdpool ready. Each project lines up the hands, roles, tools, materials, and money it needs to come alive. We talk with funders, welcome people into roles, and receive the energy and resources that flow in. The shared launch is the March equinox.",
     happens: [
       "Projects prepare their crowdpools for the shared launch at the March equinox",
       "People claim roles, lend tools, and pledge time and materials",

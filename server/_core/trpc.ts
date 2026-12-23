@@ -4,8 +4,9 @@ import superjson from "superjson";
 import type { TrpcContext } from "./context";
 import { validateCSRFToken } from "./security";
 import { ENV } from "./env";
-import { isCacheAvailable, redisRateLimit } from "../cache";
+import { checkKeyedLimit, waitMessage } from "../rate-limit";
 import { clientIp } from "./client-ip";
+import { countNamedCall } from "./procedure-limits";
 import { getBountyPermission } from "../db/bounties";
 import { isAdminRole } from "@shared/adminRole";
 
@@ -16,6 +17,17 @@ const t = initTRPC.context<TrpcContext>().create({
 export const router = t.router;
 
 /**
+ * The limits on named procedures, from the table in ./procedure-limits.ts.
+ * First in every procedure kind below, so it runs before the CSRF check, the
+ * sign-in check and any lookup. tRPC runs it once per call, with the
+ * procedure's own name in `path`.
+ */
+const namedLimit = t.middleware(async ({ ctx, path, next }) => {
+  await countNamedCall(path, ctx);
+  return next();
+});
+
+/**
  * Per-procedure rate limit middleware. Buckets by (procedure path, userId|ip).
  *
  * Per-procedure: tRPC's `t.middleware` runs once per procedure invocation,
@@ -23,21 +35,19 @@ export const router = t.router;
  * client batching `forum.createPost,forum.createPost,...` into one HTTP
  * request triggers this middleware once per repeat, not once per request.
  *
- * Atomic via Redis sorted-set: `redisRateLimit` uses ZADD/ZCARD inside a
- * MULTI so concurrent batch entries cannot race the count read/write. The
- * earlier get-then-set implementation was racey under batched fire (two
- * concurrent calls both read count=0, both wrote count=1, bypass).
+ * Counting is `checkKeyedLimit` (server/rate-limit.ts), the same as for the
+ * table: Redis holds the counts when it is connected, this process when it is
+ * not. A refused call does not count, so trying again never makes the wait
+ * longer. The refusal is the table's own sentence, with the wait in it.
  *
- * In-memory fallback (no Redis) uses a per-key counter on the single
- * Node thread; the if/then/else block runs atomically per event-loop tick
- * since there's no true preemption in JS. Good enough for development.
+ * A procedure with a line in ./procedure-limits.ts needs none of this: the
+ * table is the one place for its number.
  *
  * Example:
  *   submit: protectedProcedure
  *     .use(rateLimited({ windowMs: 60_000, max: 5 }))
  *     .mutation(...)
  */
-const rateLimitFallback = new Map<string, { count: number; resetTime: number }>();
 export function rateLimited(opts: { windowMs: number; max: number }) {
   return t.middleware(async ({ ctx, path, next }) => {
     const userId = ctx.user?.id;
@@ -49,26 +59,9 @@ export function rateLimited(opts: { windowMs: number; max: number }) {
     const bucket = userId ? `u:${userId}` : `ip:${ctx.req ? clientIp(ctx.req) : 'unknown'}`;
     const key = `trpc-rl:${path}:${bucket}`;
 
-    const reject = () => {
-      throw new TRPCError({
-        code: 'TOO_MANY_REQUESTS',
-        message: 'Too many requests, please slow down.',
-      });
-    };
-
-    if (isCacheAvailable()) {
-      const { allowed } = await redisRateLimit(key, opts.max, opts.windowMs);
-      if (!allowed) reject();
-      return next();
-    }
-
-    const now = Date.now();
-    const record = rateLimitFallback.get(key);
-    if (record && now < record.resetTime) {
-      if (record.count >= opts.max) reject();
-      record.count++;
-    } else {
-      rateLimitFallback.set(key, { count: 1, resetTime: now + opts.windowMs });
+    const { allowed, retryAfterMs } = await checkKeyedLimit(key, opts.max, opts.windowMs);
+    if (!allowed) {
+      throw new TRPCError({ code: 'TOO_MANY_REQUESTS', message: waitMessage(Boolean(userId), retryAfterMs) });
     }
     return next();
   });
@@ -81,9 +74,10 @@ export function rateLimited(opts: { windowMs: number; max: number }) {
  */
 const csrfProtection = t.middleware(async ({ ctx, next, type }) => {
   if (type === "mutation") {
-    const req = ctx.req;
-    const csrfHeader = req.headers["x-csrf-token"] as string | undefined;
-    const sessionId = req.cookies?.["session_id"] as string | undefined;
+    // No request at all when server code calls a procedure through createCaller.
+    const req = ctx.req as TrpcContext["req"] | undefined;
+    const csrfHeader = req?.headers["x-csrf-token"] as string | undefined;
+    const sessionId = req?.cookies?.["session_id"] as string | undefined;
 
     // Only enforce CSRF when a session cookie is present.
     // Without a session cookie there is no credential to hijack, so no CSRF risk.
@@ -100,7 +94,10 @@ const csrfProtection = t.middleware(async ({ ctx, next, type }) => {
   return next();
 });
 
-export const publicProcedure = t.procedure.use(csrfProtection);
+/** What every procedure kind starts with. Build a new kind from this, never from t.procedure. */
+const baseProcedure = t.procedure.use(namedLimit).use(csrfProtection);
+
+export const publicProcedure = baseProcedure;
 
 const requireUser = t.middleware(async opts => {
   const { ctx, next } = opts;
@@ -119,9 +116,9 @@ const requireUser = t.middleware(async opts => {
 
 // Chain CSRF protection into all authenticated procedures so mutations on
 // protected/admin/superadmin endpoints are also validated.
-export const protectedProcedure = t.procedure.use(csrfProtection).use(requireUser);
+export const protectedProcedure = baseProcedure.use(requireUser);
 
-export const adminProcedure = t.procedure.use(csrfProtection).use(
+export const adminProcedure = baseProcedure.use(
   t.middleware(async opts => {
     const { ctx, next } = opts;
 
@@ -138,7 +135,7 @@ export const adminProcedure = t.procedure.use(csrfProtection).use(
   }),
 );
 
-export const superadminProcedure = t.procedure.use(csrfProtection).use(
+export const superadminProcedure = baseProcedure.use(
   t.middleware(async opts => {
     const { ctx, next } = opts;
 
@@ -161,7 +158,7 @@ export const superadminProcedure = t.procedure.use(csrfProtection).use(
  * private data. Compares ctx.user.id to ENV.ownerUserId and fails closed
  * when OWNER_USER_ID is unset, so a missing env var can never widen access.
  */
-export const ownerProcedure = t.procedure.use(csrfProtection).use(requireUser).use(
+export const ownerProcedure = baseProcedure.use(requireUser).use(
   t.middleware(async opts => {
     const { ctx, next } = opts;
     if (!ENV.ownerUserId || ctx.user!.id !== ENV.ownerUserId) {
@@ -175,7 +172,7 @@ export const ownerProcedure = t.procedure.use(csrfProtection).use(requireUser).u
  * Maintainer procedure: requires canAccept in bounty_permissions.
  * Any signed-in user empowered by the owner to accept/decline proposals.
  */
-export const maintainerProcedure = t.procedure.use(csrfProtection).use(requireUser).use(
+export const maintainerProcedure = baseProcedure.use(requireUser).use(
   t.middleware(async opts => {
     const { ctx, next } = opts;
     const perm = await getBountyPermission(ctx.user!.id);
@@ -190,7 +187,7 @@ export const maintainerProcedure = t.procedure.use(csrfProtection).use(requireUs
  * Reverser procedure: requires canReverse in bounty_permissions.
  * Used for reversing payouts during the settlement hold window.
  */
-export const reverserProcedure = t.procedure.use(csrfProtection).use(requireUser).use(
+export const reverserProcedure = baseProcedure.use(requireUser).use(
   t.middleware(async opts => {
     const { ctx, next } = opts;
     const perm = await getBountyPermission(ctx.user!.id);

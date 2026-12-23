@@ -15,16 +15,17 @@ const RUNNING: LivePauseStatus = { season2: false, open_access: false };
 
 /**
  * `loading` is true until the first answer. A control that would jump the page
- * when it leaves (the vote button in the /season2 hero) waits for it.
+ * when it leaves (the vote button in the /season2 hero) waits for it. `known`
+ * stays false if the request fails, for a page that would promise a call.
  */
-export function useLivePause(): LivePauseStatus & { any: boolean; loading: boolean } {
+export function useLivePause(): LivePauseStatus & { any: boolean; loading: boolean; known: boolean } {
   // Its own request (main.tsx splitLink): batched, it waited on events.list.
   const q = trpc.events.livePause.useQuery(undefined, {
     staleTime: 5 * 60_000,
     trpc: { context: { skipBatch: true } },
   });
   const s = q.data ?? RUNNING;
-  return { ...s, any: s.season2 || s.open_access, loading: q.isLoading };
+  return { ...s, any: s.season2 || s.open_access, loading: q.isLoading, known: q.data !== undefined };
 }
 
 export function LivePauseNotice({ className = "" }: { className?: string }) {

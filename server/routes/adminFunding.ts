@@ -16,7 +16,7 @@
  * Security posture (BUILD-PLAYBOOK: new procedures + a new LLM feature):
  *  - Every procedure is adminProcedure, so CSRF protection and the admin role
  *    check both apply. Nothing here is reachable by a normal user.
- *  - generateApplication is rate-limited per IP at 10 per 15 minutes
+ *  - generateApplication is rate-limited per account at 10 per 15 minutes
  *    (funding_generate in server/rate-limit.ts). Each run is one complex-tier
  *    LLM call, so the cap bounds both spend and accidental loops. The global
  *    daily circuit-breaker in _core/llm.ts sits underneath it, and invokeLLM

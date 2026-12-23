@@ -37,6 +37,14 @@ vi.mock("../emailTracking", () => ({
   emailsAcceptedSince: (...args: unknown[]) => emailsAcceptedSince(...args),
 }));
 
+// Two servers sharing the lock are digestJob.overlap.test.ts's business.
+vi.mock("../lib/jobLock", () => ({
+  withJobLock: async (_job: string, work: (lock: { stillHeld: () => Promise<boolean> }) => Promise<unknown>) => ({
+    ran: true,
+    value: await work({ stillHeld: async () => true }),
+  }),
+}));
+
 vi.mock("./stewardDigestJob", () => ({
   sendStewardWeeklyDigest: vi.fn(),
 }));

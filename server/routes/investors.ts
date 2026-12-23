@@ -467,7 +467,8 @@ export const loiRouter = router({
    * form it for them. No money moves and nothing here is binding.
    *
    * Security posture (BUILD-PLAYBOOK: a public procedure):
-   *  - CSRF-protected like every publicProcedure, rate limited per IP.
+   *  - CSRF-protected like every publicProcedure, rate limited per account,
+   *    or per connection when signed out.
    *  - Every field is bounded server-side; enums come from shared/loiFields.ts;
    *    capitalForms is an allowlist of CAPITAL_TYPES; consent must be true.
    *  - The confirmation email escapes the submitted name.

@@ -9,6 +9,13 @@ The standard deploy flow (test, migrations, ship gate, commit and push, verify, 
 - **Trigger:** pushing to `main` on GitHub. Railway watches the branch and builds with `railway.toml`: nixpacks builder, `pnpm run build`, start command `node dist/index.js`.
 - **Before pushing:** run `/ship` (`docs/GOLDEN_RULE.md`). Deploys do not run migrations, so apply any new `drizzle/NNNN_*.sql` with the migration runner first (`CLAUDE.md`, Database migrations).
 
+## When not to deploy
+
+Every deploy reloads the pages people have open, within about ten minutes, on every address this service answers (the hub, United Planet and the governance pages).
+
+- **During a live session.** The dates are `SEASON2_EPISODE_DATES` in `shared/sessionClock.ts`.
+- **Davos week, 17 to 23 January 2027.** Nine United Planet Quests launch there (ADR-81). Have everything they need live by 15 January. In that week deploy only to fix something that is broken for people right now.
+
 ## CLI
 
 The Railway CLI is installed and logged in. The deploy, logs and up scripts pin `-s "ReGenCivics.Earth"`, so they always report the production site:

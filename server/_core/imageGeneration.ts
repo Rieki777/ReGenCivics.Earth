@@ -3,6 +3,7 @@
  * Worker: workers/image-gen/src/index.ts
  * Deploy instructions: see workers/image-gen/README (run: npx wrangler deploy from that directory)
  */
+import { NoPicturesLeftToday } from "../lib/pictureFailure";
 import { ENV } from "./env";
 
 export type ContentType = "forum" | "quest" | "campaign" | "blog" | "video" | "profile" | "default";
@@ -42,6 +43,50 @@ export function buildImagePrompt(
   return `${prefix} ${context}, ${BASE_THEME}`;
 }
 
+// ── The day's ceiling ────────────────────────────────────────────────────────
+// How many pictures the site makes in a day, across every generateImage call:
+// each new forum post and campaign, the Generate button in the picture picker,
+// the admin studio and the owner's publications. ./llm.ts has the same kind of
+// ceiling for text. The count lives in this process and starts again at
+// midnight UTC, or when the server restarts.
+//
+// A thousand is nearly twice a very large day: a hall of 120 people who each
+// write a post and use the picker's three tries (480), plus twenty rounds of
+// four in the studio (80).
+const DEFAULT_DAILY_IMAGES = 1000;
+const HOUR_MS = 60 * 60_000;
+
+/** IMAGE_GEN_DAILY_BUDGET when it is a whole number (0 means no ceiling), otherwise the default. */
+function dailyImages(): number {
+  const set = process.env.IMAGE_GEN_DAILY_BUDGET ?? "";
+  return /^\d+$/.test(set) ? Number(set) : DEFAULT_DAILY_IMAGES;
+}
+
+const today = { day: "", made: 0, logged: false };
+
+/** Counts one picture, or throws when the day's are used up. A try the worker fails counts too: it may have been paid for. */
+function countImage(): void {
+  const now = new Date();
+  const day = now.toISOString().slice(0, 10);
+  if (today.day !== day) Object.assign(today, { day, made: 0, logged: false });
+
+  const max = dailyImages();
+  if (max > 0 && today.made >= max) {
+    if (!today.logged) {
+      today.logged = true;
+      console.error(`[image-gen] The day's ${max} pictures are used up. More at midnight UTC. IMAGE_GEN_DAILY_BUDGET sets the number.`);
+    }
+    const left = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now.getTime();
+    const minutes = Math.ceil(left / 60_000);
+    const wait = left > HOUR_MS ? `${Math.ceil(left / HOUR_MS)} hours` : `${minutes} minute${minutes === 1 ? "" : "s"}`;
+    throw new NoPicturesLeftToday({
+      code: "SERVICE_UNAVAILABLE",
+      message: `The site has made as many pictures as it can for today. Please try again in about ${wait}.`,
+    });
+  }
+  today.made += 1;
+}
+
 export async function generateImage(options: GenerateImageOptions): Promise<GenerateImageResponse> {
   const rawUrl = ENV.imageGenWorkerUrl;
   const secret = ENV.imageGenSecret;
@@ -49,6 +94,8 @@ export async function generateImage(options: GenerateImageOptions): Promise<Gene
   if (!rawUrl || !secret) {
     throw new Error("Image generation not configured: set IMAGE_GEN_WORKER_URL (full URL with https://) and IMAGE_GEN_SECRET env vars");
   }
+
+  countImage();
 
   // Guard against missing protocol (env var set without https://)
   const workerUrl = rawUrl.startsWith("http") ? rawUrl : `https://${rawUrl}`;

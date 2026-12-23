@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildEditedRecordingEmailHtml, editedRecordingSubject } from "./editedCutEmail";
+import { buildEditedRecordingEmailHtml, buildSessionNotesEmailHtml, editedRecordingSubject } from "./editedCutEmail";
 import { parseDescriptionChapters } from "./youtubeChapters";
 
 const DESCRIPTION = `
@@ -12,7 +12,7 @@ Chapters
 `;
 
 describe("edited recording email", () => {
-  it("uses the week subject, the watch link, the board, the vote page, and chapter timestamps", () => {
+  it("uses the week subject, the watch link, the board, and chapter timestamps", () => {
     const chapters = parseDescriptionChapters(DESCRIPTION);
     const html = buildEditedRecordingEmailHtml({
       week: 2,
@@ -30,9 +30,32 @@ describe("edited recording email", () => {
     expect(html).toContain("64:00");
     expect(html).toContain("Community tools, project profiles, and getting involved");
     expect(html).toContain("https://regencivics.earth/season2/week/2");
-    expect(html).toContain("https://regencivics.earth/season-schedule");
-    expect(html).toContain("Vote on call times");
     expect(html).toContain("Manage email preferences");
     expect(html).not.toContain("—");
+  });
+});
+
+describe("the vote on call times", () => {
+  const letter = {
+    week: 2,
+    title: "Incubator Overview",
+    videoId: "JS8YoJE1PUI",
+    chapters: [],
+    summary: "How the incubator works.",
+    prefsUrl: "https://regencivics.earth/email-preferences?token=abc",
+  };
+
+  it.each([
+    ["the edited recording", buildEditedRecordingEmailHtml],
+    ["the session notes", buildSessionNotesEmailHtml],
+  ])("is in %s while votes are taken, and only then", (_letter, build) => {
+    const open = build({ ...letter, voteOpen: true });
+    expect(open).toContain('href="https://regencivics.earth/season-schedule"');
+    expect(open).toContain("Vote on call times");
+    for (const html of [build({ ...letter, voteOpen: false }), build(letter)]) {
+      expect(html).not.toContain("season-schedule");
+      expect(html).not.toMatch(/vote/i);
+      expect(html).toContain("Open the Week 2 board");
+    }
   });
 });

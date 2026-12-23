@@ -77,7 +77,6 @@ const KNOWN: string[] = [
   "pages/PlayerProfile.tsx rssFeed.checkPrompt",
   "pages/PlayerProfile.tsx rssFeed.list",
   "pages/PlayerProfile.tsx savedContributions.list",
-  "pages/PlayerProfile.tsx sharing.myStats",
   "pages/PlayerProfile.tsx userBioregions.list",
   "pages/core/Reconciliation.tsx churchRoles.getMyChurchRoles",
   "pages/up/UpPassport.tsx upGame.me",

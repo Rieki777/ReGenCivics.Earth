@@ -27,12 +27,15 @@ import { jsonLdAuthor, landProjectTeamAttribution, TEAM_USER_NAME } from "../lib
 import { COOP, COOP_LINEAGE_HEADING } from "../../shared/fund";
 import { NEEDS_SECTION, SITE_TAGLINE } from "../../shared/siteCopy";
 import { CROWDPOOLING_WORDING } from "../lib/content-canon";
+import { HOW_A_BOUNTY_STARTS, QUESTS_MEANWHILE, WHAT_A_BOUNTY_IS } from "../../shared/bountyCopy";
 import { HOW_IT_WORKS, START_DOOR } from "../../shared/crowdpoolCopy";
 import { CROWDPOOL_READINESS, READINESS_INTRO, READINESS_TITLE } from "../../shared/crowdpoolReadiness";
 import { REGEN_SEASONS, REGEN_SEASON_ORDER, SEASON_ONE } from "../../shared/regenYear";
 import { ACCEPTANCE_LINE, APPLICATIONS, APPLICATIONS_HEADLINE, APPLICATIONS_STATUS } from "../../shared/applicationWindow";
 import { SEASON2_CURRICULUM } from "../../shared/season2Curriculum";
 import { getNetworkFeed } from "../lib/network-feed";
+import { livePauseStatus } from "../lib/livePause";
+import { LIVE_PAUSE_NOTICE, liveSeriesOf } from "../../shared/livePause";
 import { serverCurrencyFormatter } from "../lib/currency-format";
 import { decodeBasicEntities } from "../../shared/htmlText";
 import { progressLines } from "../../shared/campaignProgress";
@@ -1133,7 +1136,9 @@ export async function getNetworkPageContent(): Promise<CrawlerContent | null> {
 //
 // Built from the events table rather than hand-written, because a hand-written
 // date is wrong the week after it is written, and a stale date sends a
-// stranger to a call that already happened. Future events only.
+// stranger to a call that already happened. Future events only. How often the
+// calls run is said only of calls that are dated, and a pause is said as the
+// site says it (shared/livePause.ts).
 const SCHEDULE_CACHE_TTL_MS = 10 * 60 * 1000;
 let scheduleCache: { at: number; value: CrawlerContent | null } | null = null;
 
@@ -1150,7 +1155,13 @@ export async function getScheduleContent(): Promise<CrawlerContent | null> {
 
   let value: CrawlerContent | null = null;
   try {
-    const rows = await db.getUpcomingEventsSnapshot(12);
+    const pause = await livePauseStatus().catch(() => null);
+    // A paused series' sessions are off the calendar. One added since the last
+    // sweep may not be yet, and the schedule page leaves it out too.
+    const rows = (await db.getUpcomingEventsSnapshot(12)).filter((e) => {
+      const series = liveSeriesOf(e);
+      return !(series && pause?.[series]);
+    });
     const url = `${SITE}/schedule`;
 
     const dated = rows.map((e) => {
@@ -1191,17 +1202,36 @@ export async function getScheduleContent(): Promise<CrawlerContent | null> {
       .join("\n");
 
     const next = dated[0];
+    const recordings = `<a href="${SITE}${LIVE_PAUSE_NOTICE.recordingsHref}">Recordings of past sessions</a> are free to watch.`;
+    const paused =
+      pause?.season2 && pause.open_access
+        ? `${LIVE_PAUSE_NOTICE.heading}. ${LIVE_PAUSE_NOTICE.body} <a href="${SITE}${LIVE_PAUSE_NOTICE.recordingsHref}">${LIVE_PAUSE_NOTICE.recordingsLabel}</a>.`
+        : pause?.season2
+          ? `Season Two is on pause. ${recordings}`
+          : pause?.open_access
+            ? `The Open Access Sessions are on pause. ${recordings}`
+            : "";
+    const rhythm = [
+      rows.some((e) => liveSeriesOf(e) === "open_access") && "Open Access Sessions run monthly",
+      rows.some((e) => liveSeriesOf(e) === "season2") && "Season Two episodes run weekly through the incubator cohort",
+    ].filter(Boolean).join(", and ");
     const lead = next
-      ? `The next session is ${escapeHtml(next.e.title)} on ${escapeHtml(next.readable)} at ${escapeHtml(next.time)} UTC.`
-      : `No sessions are currently scheduled. New dates are posted here and in the newsletter.`;
+      ? `<p>The next session is ${escapeHtml(next.e.title)} on ${escapeHtml(next.readable)} at ${escapeHtml(next.time)} UTC. Sessions are open calls anyone can join${rhythm ? `: ${rhythm}` : ""}. Attending one is the lowest-commitment way to meet the people involved, and nothing is asked of you beforehand.</p>`
+      : paused
+        ? ""
+        : `<p>No sessions are currently scheduled. ${recordings}</p>`;
+    const closing = next
+      ? `If none of these work, <a href="${SITE}/newsletter">the newsletter</a> carries the next dates, and <a href="${SITE}/community">the forum</a> is open to read without an account.`
+      : `<a href="${SITE}/community">The forum</a> is open to read without an account.`;
 
     const inner = `
       <article>
-        <h1>Upcoming ReGen Civics sessions</h1>
-        <p>${lead} Sessions are open calls anyone can join: Open Access Sessions run monthly, and Season Two episodes run weekly through the incubator cohort. Attending one is the lowest-commitment way to meet the people involved, and nothing is asked of you beforehand.</p>
+        <h1>${next ? "Upcoming ReGen Civics sessions" : "ReGen Civics sessions"}</h1>
+        ${lead}
+        ${paused ? `<p>${paused}</p>` : ""}
         <h2>The schedule</h2>
         ${items || "<p>Nothing scheduled right now.</p>"}
-        <p>If none of these work, <a href="${SITE}/newsletter">the newsletter</a> carries the next dates, and <a href="${SITE}/community">the forum</a> is open to read without an account.</p>
+        <p>${closing}</p>
       </article>
     `;
 
@@ -1235,7 +1265,8 @@ export async function getScheduleContent(): Promise<CrawlerContent | null> {
       })),
     };
 
-    value = { title: "Upcoming sessions", bodyHtml: wrapForInjection(inner), jsonld };
+    // With nothing ahead the page keeps its own title (server/_core/vite.ts).
+    value = { ...(next ? { title: "Upcoming sessions" } : {}), bodyHtml: wrapForInjection(inner), jsonld };
   } catch {
     value = null;
   }
@@ -1365,16 +1396,22 @@ export async function getBountiesListContent(): Promise<CrawlerContent | null> {
       })
       .join("\n");
 
+    const count = `${rows.length} ${rows.length === 1 ? "bounty is" : "bounties are"} open for claiming.`;
     const lead = rows.length
-      ? `${rows.length} ${rows.length === 1 ? "bounty is" : "bounties are"} open for claiming.`
-      : `No bounties are open right now. New ones are posted as the work appears.`;
+      ? `${count} The board can be read without an account and a bounty can be claimed from anywhere, so this is one way to contribute without relocating.`
+      : `No bounties are open right now. ${escapeHtml(QUESTS_MEANWHILE)} <a href="${SITE}/quest">See the quests</a>.`;
+    const steps = HOW_A_BOUNTY_STARTS
+      .map((step) => `<li>${escapeHtml(step.title)}. ${escapeHtml(step.body)}</li>`)
+      .join("\n");
 
     const inner = `
       <article>
-        <h1>Open bounties: paid work in the Infinite Game</h1>
-        <p>${lead} A bounty is a named piece of work the community needs, with a token reward attached. Bounties can be browsed without an account, and most can be done remotely, so this is one of the ways to contribute without relocating.</p>
+        <h1>Bounties in the Infinite Game</h1>
+        <p>${escapeHtml(WHAT_A_BOUNTY_IS)} ${lead}</p>
         ${sections || ""}
-        <p>How valuation works is published at <a href="${SITE}/game-mechanics">game mechanics</a>. Other ways in that need no relocation: <a href="${SITE}/play">the player paths</a> and <a href="${SITE}/quest">the quest board</a>.</p>
+        <h2>How a bounty starts</h2>
+        <ol>${steps}</ol>
+        <p>How rewards are worked out: <a href="${SITE}/game-mechanics">game mechanics</a>. Other ways in that need no relocation: <a href="${SITE}/play">the player paths</a> and <a href="${SITE}/quest">the quest board</a>.</p>
       </article>
     `;
 
@@ -1389,7 +1426,8 @@ export async function getBountiesListContent(): Promise<CrawlerContent | null> {
       })),
     );
 
-    return { title: "Open bounties", bodyHtml: wrapForInjection(inner), jsonld };
+    // No title here: /bounties has its own in ROUTE_META (server/_core/vite.ts).
+    return { bodyHtml: wrapForInjection(inner), jsonld };
   });
 }
 

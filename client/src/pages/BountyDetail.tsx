@@ -6,7 +6,6 @@
  * shared link previews well.
  */
 import { useParams, Link } from "wouter";
-import { getLoginUrl } from "@/const";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { toast } from "sonner";
@@ -17,7 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { TaoSpinner } from "@/components/TaoSpinner";
 import { RewardAmount } from "@/components/bounty/RewardAmount";
-import { TIER_EFFORT, provenanceLink } from "@/components/bounty/types";
+import { RoleBadge } from "@/components/bounty/RoleBadge";
+import { TIER_EFFORT, claimSignInHref, provenanceLink } from "@/components/bounty/types";
 
 interface Overview {
   purpose?: string;
@@ -32,7 +32,7 @@ export default function BountyDetail() {
   const id = parseInt(params.id ?? "", 10);
   const { isAuthenticated } = useAuth();
   const utils = trpc.useUtils();
-  const { data: bounty, isLoading } = trpc.bounties.get.useQuery({ bountyId: id }, { enabled: Number.isFinite(id) });
+  const { data: bounty, isLoading, isError, refetch } = trpc.bounties.get.useQuery({ bountyId: id }, { enabled: Number.isFinite(id) });
 
   const claim = trpc.bounties.claimRole.useMutation({
     onSuccess: () => { toast.success("Claimed. Find it under your Profile, Tasks."); utils.bounties.get.invalidate({ bountyId: id }); },
@@ -45,9 +45,23 @@ export default function BountyDetail() {
   if (!bounty) {
     return (
       <div className="min-h-screen bg-[#0d2818] grid place-items-center text-center px-4">
-        <div>
-          <p className="text-white/70 text-lg mb-3">This bounty could not be found.</p>
-          <Link href="/bounties" className="text-[#7dd87d] hover:underline">Back to the board</Link>
+        {isError ? null : <SEO title="Bounty not found: ReGen Civics" description="This bounty isn't on the board." url={`/bounties/${params.id ?? ""}`} noIndex />}
+        <div className="max-w-md">
+          <h1 className="text-2xl font-bold text-white" style={{ fontFamily: "var(--font-display)" }}>
+            {isError ? "This bounty didn't load" : "This bounty isn't on the board"}
+          </h1>
+          <p className="mt-2 text-white/85">
+            {isError ? "Check your connection, then try again." : "It may have been taken down, or the link may be mistyped."}
+          </p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            {isError ? <Button type="button" onClick={() => refetch()} className="bg-[#7dd87d] text-[#1a472a] hover:bg-[#9de89d]">Try again</Button> : null}
+            <Link
+              href="/bounties"
+              className={`inline-flex min-h-11 items-center justify-center rounded-full px-6 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${isError ? "text-white underline underline-offset-4" : "bg-[#7dd87d] text-[#1a472a] hover:bg-[#9de89d]"}`}
+            >
+              See the bounties
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -57,8 +71,9 @@ export default function BountyDetail() {
   const overview: Overview | null = b.sociocraticOverview ?? null;
   const amount = b.valuationBreakdown?.amount ?? b.roles?.find((r: any) => r.role === "doer")?.amount ?? 0;
   const openRoles = (b.roles ?? []).filter((r: any) => r.payStatus === "unfilled");
+  // "accepted" is a maintainer's yes, which to a reader is an open bounty or a claimed one.
+  const status = openRoles.length > 0 ? "Open" : ["open", "accepted"].includes(b.workStatus) ? "Claimed" : String(b.workStatus ?? "").replace(/_/g, " ");
   const provenance = provenanceLink(b.recordingVideoId ?? null, b.evidenceTs ?? null);
-  const circleColor = b.roleColor ?? "#7dd87d";
   const summary = overview?.purpose || b.body || "";
 
   return (
@@ -74,13 +89,9 @@ export default function BountyDetail() {
       <div className="max-w-3xl mx-auto px-4 pt-24 pb-24">
         {/* Header */}
         <div className="flex flex-wrap items-center gap-2 mb-3">
-          {b.roleName ? (
-            <Badge className="border text-xs" style={{ backgroundColor: `${circleColor}22`, color: circleColor, borderColor: `${circleColor}55` }}>
-              {b.roleName}{b.roleCircle ? ` · ${b.roleCircle}` : ""}
-            </Badge>
-          ) : null}
-          {b.tier ? <Badge className="bg-white/8 text-white/60 border-white/15 text-xs capitalize">{TIER_EFFORT[b.tier] ?? b.tier}</Badge> : null}
-          <Badge className="bg-white/8 text-white/60 border-white/15 text-xs capitalize">{b.workStatus}</Badge>
+          <RoleBadge name={b.roleName} circle={b.roleCircle} color={b.roleColor} />
+          {b.tier ? <Badge className="bg-white/8 text-white/80 border-white/15 text-xs">{TIER_EFFORT[b.tier] ?? b.tier}</Badge> : null}
+          <Badge className="bg-white/8 text-white/80 border-white/15 text-xs capitalize">{status}</Badge>
         </div>
         <h1 className="text-2xl md:text-4xl font-bold text-white mb-3" style={{ fontFamily: "var(--font-display)" }}>{b.title}</h1>
         <div className="mb-6"><RewardAmount amount={amount} tokenType={b.tokenType} breakdown={b.valuationBreakdown} size="lg" /></div>
@@ -95,7 +106,7 @@ export default function BountyDetail() {
               <p className="mt-2 text-xs text-white/60">
                 From:{" "}
                 {provenance ? (
-                  <a href={provenance} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[#7dd87d]/90 hover:underline">
+                  <a href={provenance} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 items-center gap-1 text-[#7dd87d] hover:underline pointer-coarse:min-h-11">
                     {b.recordingTitle} <ExternalLink className="w-3 h-3" />
                   </a>
                 ) : b.recordingTitle}
@@ -137,7 +148,7 @@ export default function BountyDetail() {
                     Claim {role.role}
                   </Button>
                 ) : (
-                  <a key={role.id} href={getLoginUrl()} className="text-[#7dd87d] hover:underline text-sm">Sign in to claim</a>
+                  <Link key={role.id} href={claimSignInHref(id)} className="inline-flex min-h-11 items-center rounded-full bg-[#7dd87d] px-5 text-sm font-semibold text-[#1a472a] hover:bg-[#9de89d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">Sign in to claim</Link>
                 )
               ))}
             </div>
@@ -154,7 +165,7 @@ export default function BountyDetail() {
               <li key={i} className="flex items-start gap-2"><CheckCircle2 className="w-4 h-4 text-[#7dd87d] shrink-0 mt-0.5" /> {step}</li>
             ))}
           </ol>
-          <Link href="/profile?tab=tasks" className="mt-4 inline-flex items-center gap-1 text-[#7dd87d] hover:underline text-sm">
+          <Link href="/profile?tab=tasks" className="mt-4 inline-flex min-h-6 items-center gap-1 text-[#7dd87d] hover:underline text-sm pointer-coarse:min-h-11">
             Track your work in Profile, Tasks <ArrowRight className="w-4 h-4" />
           </Link>
         </div>

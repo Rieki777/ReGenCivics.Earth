@@ -13,6 +13,7 @@ import {
 } from "../../shared/recapDigest";
 import { logger } from "../_core/logger";
 import { getDb } from "../db";
+import { isRealBounty } from "./exampleBounties";
 
 const log = logger("recap-email");
 
@@ -84,6 +85,7 @@ export async function loadRecapDigest(input: {
         eq(bounties.recordingId, input.recordingId),
         eq(bounties.sourceType, "call_task"),
         inArray(bounties.workStatus, [...OPEN_TASK]),
+        isRealBounty(),
       ));
 
     return {
