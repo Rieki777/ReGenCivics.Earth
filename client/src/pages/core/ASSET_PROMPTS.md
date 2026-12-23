@@ -56,7 +56,7 @@ All six: Composition square 1:1 | Resolution 2K | Output widths 800, 480 | Aspec
 
 ### 4. Feeding those in need
 - File: `program-meal`
-- Alt: "Hands sharing bowls of food across a long outdoor table."
+- Alt: "Neighbors sharing bowls of food across a long outdoor table."
 - Prompt (preamble + this):
 > Square 1:1 composition. Many hands passing bowls of colorful, abundant food across a long wooden table outdoors under fruit trees heavy with citrus and grapes, dappled golden light. Songbirds in the branches above, a vine of grapes trailing along the table's edge, bees drifting past. Generosity in motion, food moving from hand to hand.
 
