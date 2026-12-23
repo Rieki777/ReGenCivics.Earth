@@ -42,9 +42,16 @@ describe("isFailoverError", () => {
   it("does NOT fail over on ordinary errors (surfaces the real bug)", () => {
     expect(isFailoverError({ status: 400, error: { message: "messages: at least one message is required" } })).toBe(false);
     expect(isFailoverError({ status: 404, message: "route not found" })).toBe(false);
-    expect(isFailoverError({ status: 401, message: "invalid api key" })).toBe(false);
     expect(isFailoverError(new Error("could not parse JSON"))).toBe(false);
     expect(isFailoverError(undefined)).toBe(false);
+  });
+});
+
+describe("a refused key", () => {
+  // Until 2026-12-23 a 401 stopped here, and every AI answer stopped with it.
+  // server/llm-refused-key.test.ts has the whole of it.
+  it("fails over", () => {
+    expect(isFailoverError({ status: 401, message: "invalid api key" })).toBe(true);
   });
 });
 

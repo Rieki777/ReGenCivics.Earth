@@ -12,6 +12,7 @@ import { useReGenGuide } from "@/contexts/ReGenGuideContext";
 import { DesignYourGuide } from "@/components/DesignYourGuide";
 import { guidePortraitUrl, guideArchetype } from "@shared/guide";
 import { useSpeech, useSilentPreference, useVoicePreference } from "@/components/companion/useVoice";
+import { GUIDE_SAYS, GuideError, readGuideAnswer } from "@/lib/guideAnswer";
 
 const PATH_WELCOMES: Record<string, string> = {
   investor: "Welcome back! I'm your personal ReGen Guide, here to walk you through the cooperative treasury we're forming, the seasonal accelerator, or your next step. What's on your mind?",
@@ -91,57 +92,25 @@ export default function ReGenGuide() {
           signal: controller.signal,
         });
 
-        if (!response.body) throw new Error("No response body");
-
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = "";
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split("\n");
-          buffer = lines.pop() ?? "";
-
-          for (const line of lines) {
-            if (!line.startsWith("data: ")) continue;
-            const data = line.slice(6);
-            if (data === "[DONE]") break;
-
-            try {
-              const parsed = JSON.parse(data) as { content?: string; error?: string };
-              if (parsed.content) {
-                spoken += parsed.content;
-                setMessages((prev) => {
-                  const updated = [...prev];
-                  const last = updated[updated.length - 1];
-                  if (last?.role === "assistant") {
-                    updated[updated.length - 1] = {
-                      ...last,
-                      content: last.content + parsed.content,
-                    };
-                  }
-                  return updated;
-                });
-              }
-            } catch {
-              // ignore malformed JSON lines
+        await readGuideAnswer(response, (text) => {
+          spoken += text;
+          setMessages((prev) => {
+            const updated = [...prev];
+            const last = updated[updated.length - 1];
+            if (last?.role === "assistant") {
+              updated[updated.length - 1] = { ...last, content: last.content + text };
             }
-          }
-        }
+            return updated;
+          });
+        });
       } catch (err: unknown) {
         if (err instanceof Error && err.name === "AbortError") return;
+        const none = err instanceof GuideError && err.kind === "busy" ? GUIDE_SAYS.busy : GUIDE_SAYS.failed;
         setMessages((prev) => {
           const updated = [...prev];
           const last = updated[updated.length - 1];
-          if (last?.role === "assistant" && last.content === "") {
-            updated[updated.length - 1] = {
-              ...last,
-              content:
-                "Sorry, I ran into a hiccup. Please try again in a moment. Visit /schedule to book a live session with the team.",
-            };
+          if (last?.role === "assistant") {
+            updated[updated.length - 1] = { ...last, content: last.content ? last.content + GUIDE_SAYS.stopped : none };
           }
           return updated;
         });

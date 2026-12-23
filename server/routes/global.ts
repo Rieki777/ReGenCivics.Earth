@@ -291,17 +291,19 @@ export function registerImageOptimization(app: Express) {
       }
 
       const accept = req.headers.accept || '';
-      const supportsAvif = accept.includes('image/avif');
-      const supportsWebp = accept.includes('image/webp');
-      const fmt = supportsAvif ? 'avif' : supportsWebp ? 'webp' : 'orig';
+      // WebP for every browser that takes it, and all that take AVIF do. AVIF
+      // came out a third smaller, but one picture took production 30 seconds to
+      // make against one second, with the visitor waiting: /fund never finished
+      // loading on a phone after a release (2026-12-23).
+      const supportsWebp = /image\/(webp|avif)/.test(accept);
+      const fmt = supportsWebp ? 'webp' : 'orig';
       const cacheKey = `${url}-${width ?? ''}-${height ?? ''}-${quality}-${fmt}`;
 
       // Check LRU cache first
       const cached = imageCache.get(cacheKey);
       if (cached) {
         let ct: string;
-        if (fmt === 'avif') ct = 'image/avif';
-        else if (fmt === 'webp') ct = 'image/webp';
+        if (fmt === 'webp') ct = 'image/webp';
         else ct = cached[0] === 0x89 ? 'image/png' : 'image/jpeg';
         res.set({
           'Content-Type': ct,
@@ -319,11 +321,8 @@ export function registerImageOptimization(app: Express) {
 
       const pipeline = sharp(buffer).resize(width, height, { fit: 'cover', withoutEnlargement: true });
 
-      if (supportsAvif) {
-        optimized = await pipeline.avif({ quality: Math.min(quality, 60), effort: 4 }).toBuffer();
-        contentType = 'image/avif';
-      } else if (supportsWebp) {
-        optimized = await pipeline.webp({ quality }).toBuffer();
+      if (supportsWebp) {
+        optimized = await pipeline.webp({ quality: Math.min(quality, 78) }).toBuffer();
         contentType = 'image/webp';
       } else if (hasAlpha) {
         optimized = await pipeline.png({ quality: Math.min(quality, 100), compressionLevel: 8 }).toBuffer();

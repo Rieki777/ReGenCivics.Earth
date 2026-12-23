@@ -13,15 +13,12 @@ Add new entries to the top. Format per entry:
 
 ---
 
-## 2026-12-23 (United Planet): a Quest's page opens on its achieved future, and a failed load says so
+## 2026-12-23 (hub): the AI answers again when one provider turns our key away
 
-- **Why**: every Quest's page opened on a scoreboard that read 0 five times, so the first thing a visitor saw was that nobody was here. The way in came after it.
-- **The new order**: the Quest's name and purpose, an achieved future told in the past tense, one button to its missions, then its game, its Council and the way in for a Partner. A count shows only above zero. The Quest's place on the ring stands beside the words on wide screens.
-- **The sixteen openings are drafts**, woven only from the sample Upgrades already on the site (`shared/upQuestFuture.ts`), and each is labelled as an example (Rye, 2026-12-23: "Yes, as examples"). A test holds them to the samples' own words. `UP_SHOW_DRAFT_TELLINGS` turns them all off. United Planet's own words replace them.
-- **Phones**: the button is on an iPhone's first screen on all sixteen Quests. Nothing a reader can see moves as the missions and the Council load.
-- **A failed load**: five live pages, and the new Council page, read a request that failed as "there is nothing here", or waited for ever. They say it didn't load and offer to try again (`UpDidNotLoad.tsx`).
-- **Join links** wait in the browser for an hour at most, and are read once. They had no end, so someone signing in later on a shared device was credited to them.
-- Open: Lucian's own words for the openings, most needed on Gender Harmony, Wealthy Commons and Water Security.
+- **Why**: the first AI provider refused the site's key for hours. Every AI answer failed: the guide on every page, the tutors, translations and drafts. The code asks the second provider when the first is out of credit or overloaded, and stopped at a refused key. The guide showed an empty bubble, and nobody was told.
+- **Now**: a refused key moves on to the next provider (`isRefusedKey` in `server/_core/llm.ts`), and the provider that refused goes last for ten minutes, so nobody waits for the same refusal twice. The owner gets one letter a day until the key works (`server/lib/aiKeyAlert.ts`).
+- **Words**: the guide says it can't answer, or that it was asked too much at once, or that it broke off, with a way to write to us (`client/src/lib/guideAnswer.ts`). A provider's own error stays in the log.
+- **Removed**: the old site tour and its address. Its page went in March.
 
 ---
 
@@ -46,6 +43,18 @@ Add new entries to the top. Format per entry:
 - **After a review, before release**: the app no longer moves someone who is reading when it takes over; early taps on every button are kept, and end with the page; keyboard focus stays on the same link; the painting, its veil and its stars don't change; one drawing a minute serves everyone; the server's bundle leaves the app's lazy pages out. `scripts/check-first-view.mjs` goes through it in a real browser on every build.
 - **With it**: hand-made panels open over everything else (`PanelLayer`); a page's heading no longer waits for the decoration to load; "Delete Thread?" on a phone doesn't put Delete where Cancel was; the side sheet and four light windows can be closed again; the UI audit measures words over pictures and can run on GitHub (`git push origin HEAD:audit/<name>`).
 - **Left for later**: the service worker's 100 MB precache, in its own pull request.
+
+---
+
+## 2026-12-23 (United Planet): a Quest's page opens on its achieved future, and a failed load says so
+
+- **Why**: every Quest's page opened on a scoreboard that read 0 five times, so the first thing a visitor saw was that nobody was here. The way in came after it.
+- **The new order**: the Quest's name and purpose, an achieved future told in the past tense, one button to its missions, then its game, its Council and the way in for a Partner. A count shows only above zero. The Quest's place on the ring stands beside the words on wide screens.
+- **The sixteen openings are drafts**, woven only from the sample Upgrades already on the site (`shared/upQuestFuture.ts`), and each is labelled as an example (Rye, 2026-12-23: "Yes, as examples"). A test holds them to the samples' own words. `UP_SHOW_DRAFT_TELLINGS` turns them all off. United Planet's own words replace them.
+- **Phones**: the button is on an iPhone's first screen on all sixteen Quests. Nothing a reader can see moves as the missions and the Council load.
+- **A failed load**: five live pages, and the new Council page, read a request that failed as "there is nothing here", or waited for ever. They say it didn't load and offer to try again (`UpDidNotLoad.tsx`).
+- **Join links** wait in the browser for an hour at most, and are read once. They had no end, so someone signing in later on a shared device was credited to them.
+- Open: Lucian's own words for the openings, most needed on Gender Harmony, Wealthy Commons and Water Security.
 
 ---
 

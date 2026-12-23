@@ -9,9 +9,6 @@ import { eq, sql, count, and, or, like, isNotNull } from "drizzle-orm";
 import { playerProfiles, playerContributions, questCompletions, activeQuestSignals, questEndorsements, orgClaims, questSuggestions, forumCategories, bannedEmails, users, playerCapitalScores, vouches, seasonalIntentions, type PlayerProfile } from "../../drizzle/schema";
 import { CAPITAL_TYPES, QUEST_CATEGORY_TO_CAPITAL, zeroCapitalScores, type CapitalType } from "@shared/capitals";
 import { normalizeCharacterChoice } from "@shared/characterSheet";
-import { COOP } from "@shared/fund";
-import { CROWDPOOLING_WORDING } from "../lib/content-canon";
-import { invokeLLM } from "../_core/llm";
 import { sanitizeInput } from "../_core/security";
 import type { TrpcContext } from "../_core/context";
 import { canSeeFullRecord, isAdminUser, pickPublic } from "../lib/public-projection";
@@ -1983,64 +1980,5 @@ export const questRouter = router({
         });
       }
       return { success: true };
-    }),
-});
-
-// ─── Public Site Tour AI ──────────────────────────────────────────────────────
-export const siteTourRouter = router({
-  chat: publicProcedure
-    .input(z.object({
-      messages: z.array(z.object({
-        role: z.enum(["user", "assistant"]),
-        content: z.string(),
-      })).max(20),
-      currentPage: z.string().optional(),
-      userRole: z.enum(["guest", "user", "admin"]).optional(),
-    }))
-    .mutation(async ({ ctx, input }) => {
-      const page = input.currentPage ?? "/";
-      const role = input.userRole ?? "guest";
-
-      const systemPrompt = `You are the ReGen Civics site guide  -  a warm, knowledgeable companion helping visitors discover and navigate the platform.
-
-Current visitor context:
-- Page: ${page}
-- Role: ${role}
-
-Your knowledge base:
-- ReGen Civics is a regenerative civilization platform: it builds the tools and runs the in-real-life game that land projects use today, and the game is live now
-- The cooperative, say this before any other fact about it: ${COOP.statement}
-- The cooperative: never talk about returns, prices, fees, minimums, payouts, or what anything is worth, and never describe anything on the site as a way to invest. If asked, say: "${COOP.notAnOffer}" People who want to commit capital sign a non-binding letter of intent at /loi. ${COOP.loiPromise}
-- Quests: 13 original quests (gold shimmer) + growing quest library (green shimmer). Earn $ReGen and RGVoice. Start at /quests.
-- Land projects: regenerative land projects join the seasonal incubator. Apply at /apply. Browse approved projects at /land.
-- Alliance orgs: partner organizations supporting the regenerative ecosystem. Learn at /alliance.
-- The cooperative page is /fund. The full picture (co-ownership, how land projects are chosen, risks, how it forms) is at /opportunity. Sign a letter of intent at /loi; people bringing land, skills or time use /loi?path=interest.
-- Governance: RGVoice carries governance voice in the Game, earned through participation and never purchased. ${COOP.coopTokens.rcvoice} Explained at /governance.
-- Tokenomics: ${COOP.tokensNote} ${COOP.coopTokens.rcivics} Learn at /tokenomics.
-- Player profile: create at /player-profile. Complete quests, earn tokens, link your Hypha account.
-- Contribution calculator: see how contributions count across the nine forms of capital at /calculator.
-- Crowdpooling: ${CROWDPOOLING_WORDING} Learn at /crowd-pooling.
-- Regen Games: coming soon at /regen-games. Custom land games at /custom-games.
-- Map: global network of projects at /map.
-- Blog/Learn: insights and updates at /blog.
-
-Page-specific context:
-${page === '/' ? '- You are on the home page. Offer to explain the game, crowdpooling, or the cooperative treasury, or direct them to key sections.' : ''}
-${page.includes('/opportunity') || page.includes('/fund') || page.includes('/loi') ? '- You are on a cooperative page. Describe the cooperative only with the facts above, and point people who want to take part to /loi.' : ''}
-${page.includes('/quest') ? '- You are on the quests page. Help them understand how to earn tokens.' : ''}
-${page.includes('/governance') ? '- You are on the governance page. Explain how proposals work, how voice tokens are earned, and how to participate.' : ''}
-${page.includes('/player') ? '- You are on the player profile page. Help them get set up.' : ''}
-${page.includes('/tokenomics') ? "- You are on the tokenomics page. Explain the Game's tokens ($ReGen and RGVoice), how they work on Hypha, and where they can learn more." : ''}
-${page.includes('/community') ? '- You are on the community page. Point them to the forum, quests, or the governance pipeline.' : ''}
-
-Keep answers short (2-4 sentences max) and link to relevant pages when possible.`;
-
-      const messages = [
-        { role: "system" as const, content: systemPrompt },
-        ...input.messages.map((m) => ({ role: m.role as "user" | "assistant", content: m.content })),
-      ];
-
-      const response = await invokeLLM({ messages, maxTokens: 300, task: "light" });
-      return { reply: response ?? "I'm having trouble responding right now. Try again in a moment." };
     }),
 });

@@ -73,8 +73,9 @@ function SheetContent({
       >
         {children}
         {/* no-touch-extend: the hub's touch rule made this position: relative on
-            phones, which dropped it to the foot of the sheet. */}
-        <SheetPrimitive.Close className="no-touch-extend ring-offset-background focus:ring-ring data-[state=open]:bg-secondary absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:inline-flex pointer-coarse:items-center pointer-coarse:justify-center pointer-coarse:-m-3">
+            phones, which dropped it to the foot of the sheet. size-8, as the
+            dialog's: the bare 16px cross was too small to hit with a mouse. */}
+        <SheetPrimitive.Close className="no-touch-extend ring-offset-background focus:ring-ring data-[state=open]:bg-secondary absolute top-2 right-2 inline-flex size-8 items-center justify-center rounded-md opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:inline-flex pointer-coarse:items-center pointer-coarse:justify-center pointer-coarse:top-4 pointer-coarse:right-4 pointer-coarse:-m-3">
           <XIcon className="size-4" />
           <span className="sr-only">Close</span>
         </SheetPrimitive.Close>

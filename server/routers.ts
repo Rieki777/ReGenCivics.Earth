@@ -13,7 +13,7 @@ import { newsletterRouter, videoSuggestionsRouter, emailRouter } from "./routes/
 import { campaignsRouter, crowdPoolingProjectsRouter, crowdPoolingProposalsRouter, savedContributionsRouter } from "./routes/campaigns";
 import { forumRouter, moderationRouter, notificationsRouter, projectJoinRequestsRouter } from "./routes/forum";
 import { forumFeedRouter } from "./routes/forumFeed";
-import { playerProfilesRouter, playerContributionsRouter, questsRouter, questRouter, siteTourRouter } from "./routes/players";
+import { playerProfilesRouter, playerContributionsRouter, questsRouter, questRouter } from "./routes/players";
 import { questCrewsRouter } from "./routes/questCrews";
 import { upGameRouter } from "./routes/upGame";
 import { upCouncilRouter } from "./routes/upCouncil";
@@ -156,7 +156,6 @@ export const appRouter = router({
   mapLayers: mapLayersRouter,
   needsOffers: needsOffersRouter,
   companionMemory: companionMemoryRouter,
-  siteTour: siteTourRouter,
 
   // Admin
   admin: adminRouter,

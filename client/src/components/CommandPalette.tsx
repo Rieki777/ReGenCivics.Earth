@@ -154,22 +154,23 @@ export function CommandPalette() {
         onClick={(e) => e.stopPropagation()}
       >
         <Command label="Search pages" className="[&_[cmdk-group-heading]]:text-[#7dd87d]/75 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-widest [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2">
-          {/* Search input */}
-          <div className="flex items-center gap-3 px-4 py-3 border-b border-[#7dd87d]/20">
+          {/* Search input. The row's line is the field's edge, so it is
+              strong enough to see (3:1); the field is 44px tall on phones. */}
+          <div className="flex items-center gap-3 px-4 py-3 border-b border-[#7dd87d]/50">
             <Search className="w-4 h-4 text-[#7dd87d]/80 shrink-0" />
             <Command.Input
               placeholder="Search pages, blog, forum..."
               autoFocus
               value={query}
               onValueChange={setQuery}
-              className="flex-1 bg-transparent text-white placeholder-white/70 text-sm outline-none"
+              className="flex-1 bg-transparent text-white placeholder-white/70 text-sm outline-none pointer-coarse:min-h-11"
             />
             <button
               onClick={() => setOpen(false)}
               // The list around it opens the highlighted result on Enter.
               onKeyDown={(e) => { if (e.key === "Enter") e.stopPropagation(); }}
               aria-label="Close search"
-              className="-my-1 -mr-2 inline-flex h-8 w-8 items-center justify-center text-white/70 hover:text-white transition-colors"
+              className="-my-1 -mr-2 inline-flex h-8 w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11 items-center justify-center text-white/70 hover:text-white transition-colors"
             >
               <X className="w-4 h-4" />
             </button>

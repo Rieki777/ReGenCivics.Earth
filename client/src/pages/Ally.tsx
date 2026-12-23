@@ -43,6 +43,7 @@ import { SEO } from "@/components/SEO";
 import { RelatedContent, relatedContentMap } from "@/components/RelatedContent";
 import { cdnImg } from "@/lib/utils";
 import { COOP } from "@shared/fund";
+import { WordShade } from "@/components/WordShade";
 
 function CollapsibleSection({
   title,
@@ -142,6 +143,19 @@ const allianceCategories = [
   },
 ];
 
+/**
+ * The shade behind words that sit straight on the painting, in the page's
+ * blend colour (PageBackground blendColor). Without it the headings and their
+ * lines measured 1.45 to 3.3:1 on the painting's bright mist (UI audit,
+ * 2026-12-23). A little stronger than /fund's: this painting is brighter.
+ */
+const SHADE_RGB = "15, 40, 45";
+const SHADE_ALPHA = 0.75;
+// The words sit in a 56rem column, and the shade fades out past 56rem, so it
+// reaches out to the screen's edges: inside the column its sides showed as
+// two straight lines on a computer.
+const SHADE_PLACE = "inset-x-[calc(50%-50vw)] -inset-y-20";
+
 export default function Ally() {
   const heroImages = [cdnImg("https://assets.regencivics.earth/eXNPGpLcSCSGimHX.webp", 1920), cdnImg("https://assets.regencivics.earth/koFosXIQDWqRuiaq.webp", 900)];
   const [openHowToJoin, setOpenHowToJoin] = useState<Record<number, boolean>>({});
@@ -176,7 +190,8 @@ export default function Ally() {
 
       {/* Hero */}
       <section className="min-h-[70vh] flex flex-col items-center justify-center px-4 py-16 md:py-24">
-        <div className="max-w-4xl mx-auto text-center">
+        <div className="relative isolate max-w-4xl mx-auto text-center">
+          <WordShade rgb={SHADE_RGB} alpha={SHADE_ALPHA} className={SHADE_PLACE} />
 
           <AnimatedSection animation="fade-in">
             <div
@@ -200,7 +215,7 @@ export default function Ally() {
 
           <AnimatedSection animation="slide-up" delay={400}>
             <p
-              className="text-lg md:text-xl lg:text-2xl text-white/80 mb-8 leading-relaxed max-w-3xl mx-auto text-shadow-subtle safe-prose"
+              className="text-lg md:text-xl lg:text-2xl text-white/90 mb-8 leading-relaxed max-w-3xl mx-auto text-shadow-subtle safe-prose"
               style={{ fontFamily: "var(--font-body)" }}
             >
               Your organization already does important work. Join a growing alliance weaving a
@@ -240,20 +255,23 @@ export default function Ally() {
       {/* Why Join the Alliance */}
       <section className="py-12 md:py-20 px-4">
         <div className="max-w-4xl mx-auto">
-          <AnimatedSection animation="slide-up">
-            <h2
-              className="text-3xl md:text-5xl font-bold text-white mb-3 text-center text-shadow-strong"
-              style={{ fontFamily: "var(--font-display)" }}
-            >
-              Why Join the <span className="text-cyan-400">Alliance</span>
-            </h2>
-            <p
-              className="text-white/60 text-center mb-8 max-w-xl mx-auto text-lg text-shadow-subtle"
-              style={{ fontFamily: "var(--font-body)" }}
-            >
-              Each org brings something the others can't. Pooled, that becomes real capacity for land projects.
-            </p>
-          </AnimatedSection>
+          <div className="relative isolate">
+            <WordShade rgb={SHADE_RGB} alpha={SHADE_ALPHA} className={SHADE_PLACE} />
+            <AnimatedSection animation="slide-up">
+              <h2
+                className="text-3xl md:text-5xl font-bold text-white mb-3 text-center text-shadow-strong"
+                style={{ fontFamily: "var(--font-display)" }}
+              >
+                Why Join the <span className="text-cyan-400">Alliance</span>
+              </h2>
+              <p
+                className="text-white/90 text-center mb-8 max-w-xl mx-auto text-lg text-shadow-subtle"
+                style={{ fontFamily: "var(--font-body)" }}
+              >
+                Each org brings something the others can't. Pooled, that becomes real capacity for land projects.
+              </p>
+            </AnimatedSection>
+          </div>
 
           <div className="space-y-3">
             <AnimatedSection animation="slide-up" delay={100}>
@@ -314,20 +332,23 @@ export default function Ally() {
       {/* Alliance Categories - Collapsible */}
       <section className="py-12 md:py-20 px-4">
         <div className="max-w-4xl mx-auto">
-          <AnimatedSection animation="slide-up">
-            <h2
-              className="text-3xl md:text-5xl font-bold text-white mb-3 text-center text-shadow-strong"
-              style={{ fontFamily: "var(--font-display)" }}
-            >
-              Who We Are <span className="text-cyan-400">Looking For</span>
-            </h2>
-            <p
-              className="text-white/60 text-center mb-8 max-w-xl mx-auto text-lg text-shadow-subtle"
-              style={{ fontFamily: "var(--font-body)" }}
-            >
-              Organizations across every domain needed to support regenerative land projects.
-            </p>
-          </AnimatedSection>
+          <div className="relative isolate">
+            <WordShade rgb={SHADE_RGB} alpha={SHADE_ALPHA} className={SHADE_PLACE} />
+            <AnimatedSection animation="slide-up">
+              <h2
+                className="text-3xl md:text-5xl font-bold text-white mb-3 text-center text-shadow-strong"
+                style={{ fontFamily: "var(--font-display)" }}
+              >
+                Who We Are <span className="text-cyan-400">Looking For</span>
+              </h2>
+              <p
+                className="text-white/90 text-center mb-8 max-w-xl mx-auto text-lg text-shadow-subtle"
+                style={{ fontFamily: "var(--font-body)" }}
+              >
+                Organizations across every domain needed to support regenerative land projects.
+              </p>
+            </AnimatedSection>
+          </div>
 
           <AnimatedSection animation="slide-up" delay={100}>
             <CollapsibleSection title="Explore Alliance Categories" icon={Users} defaultOpen={false}>
@@ -355,14 +376,17 @@ export default function Ally() {
       {/* How to Join */}
       <section className="py-12 md:py-20 px-4">
         <div className="max-w-4xl mx-auto">
-          <AnimatedSection animation="slide-up">
-            <h2
-              className="text-3xl md:text-5xl font-bold text-white mb-8 text-center text-shadow-strong"
-              style={{ fontFamily: "var(--font-display)" }}
-            >
-              How to <span className="text-cyan-400">Join</span>
-            </h2>
-          </AnimatedSection>
+          <div className="relative isolate">
+            <WordShade rgb={SHADE_RGB} alpha={SHADE_ALPHA} className={SHADE_PLACE} />
+            <AnimatedSection animation="slide-up">
+              <h2
+                className="text-3xl md:text-5xl font-bold text-white mb-8 text-center text-shadow-strong"
+                style={{ fontFamily: "var(--font-display)" }}
+              >
+                How to <span className="text-cyan-400">Join</span>
+              </h2>
+            </AnimatedSection>
+          </div>
 
           <div className="space-y-4">
             {[
