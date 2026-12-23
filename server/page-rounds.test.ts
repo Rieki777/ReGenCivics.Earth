@@ -17,7 +17,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 // The servers run on UTC, and one answer reads a stored time as local.
-vi.hoisted(() => { process.env.TZ = "UTC"; });
+vi.hoisted(() => { vi.stubEnv("TZ", "UTC"); });
 vi.mock("mysql2/promise", async () => ({ default: (await import("./test-stand-in-db")).standInMysql }));
 
 import { countRounds, resetStandIn, setStandInVariable, standInDb, untilQuiet } from "./test-stand-in-db";
