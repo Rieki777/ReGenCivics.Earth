@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
+import { GITHUB_LINK_PARAM, GITHUB_LINKING_WORKS, readGithubLink } from "@shared/githubLink";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RewardAmount } from "@/components/bounty/RewardAmount";
@@ -235,31 +236,18 @@ export function ProfileCallTasksTab() {
 
   const gh = githubQuery.data;
 
-  // Surface the result of the GitHub OAuth link round-trip (the callback
-  // redirects here with ?github=linked or ?error=github_*), then clean the URL.
+  // Back from linking GitHub: say how it went (shared/githubLink.ts), then take
+  // it out of the address so a reload doesn't say it again.
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const linked = params.get("github");
-    const error = params.get("error");
-    if (!linked && !error) return;
-    if (linked === "linked") {
-      toast.success("GitHub linked.");
+    const answer = readGithubLink(window.location.search);
+    if (!answer) return;
+    if (answer.mood === "linked") {
+      toast.success(answer.text);
       githubQuery.refetch();
-    } else if (error) {
-      const reason = params.get("reason");
-      const messages: Record<string, string> = {
-        github_not_configured: "GitHub linking isn't set up yet. Check back soon.",
-        github_bad_state: "That GitHub link expired. Please try again.",
-        github_auth_required: "Please sign in, then link GitHub again.",
-        github_already_linked: "That GitHub account is already linked to another profile.",
-        github_no_code: "GitHub linking was cancelled.",
-        github_failed: `GitHub linking failed${reason ? `: ${reason}` : ". Please try again."}`,
-      };
-      if (error.startsWith("github")) toast.error(messages[error] ?? "GitHub linking failed. Please try again.");
-    }
-    // Strip the params so a refresh doesn't re-toast.
+    } else if (answer.mood === "stopped") toast.info(answer.text);
+    else toast.error(answer.text);
     const url = new URL(window.location.href);
-    ["github", "error", "reason"].forEach((k) => url.searchParams.delete(k));
+    [GITHUB_LINK_PARAM, "error", "reason"].forEach((k) => url.searchParams.delete(k));
     url.searchParams.set("tab", "tasks");
     window.history.replaceState({}, "", url.toString());
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -273,6 +261,8 @@ export function ProfileCallTasksTab() {
           <p className="text-white/60 text-xs inline-flex items-center gap-1.5">
             <Loader2 className="w-3 h-3 animate-spin" /> loading
           </p>
+        ) : githubQuery.isError ? (
+          <p className="text-sm text-white/70">We couldn't check your GitHub just now. Reload the page to try again.</p>
         ) : gh?.linked ? (
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <p className="text-sm text-white">
@@ -290,6 +280,10 @@ export function ProfileCallTasksTab() {
               Unlink
             </Button>
           </div>
+        ) : !GITHUB_LINKING_WORKS ? (
+          <p className="text-sm text-white/70">
+            Linking GitHub isn't working yet. Until it is, rewards for merged code can't reach you on their own.
+          </p>
         ) : (
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <p className="text-sm text-white/70">

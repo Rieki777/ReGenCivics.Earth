@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { Calendar, PenLine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { mockData } from "./trpc-stub";
+import { joinLandingHtml } from "../server/lib/joinRedirect";
 import { PublicationReview, ComposeBox } from "@/components/HarvestCompose";
 import { QuestGameIntro } from "@/components/QuestGameIntro";
 import { RegenIntroGate } from "@/components/RegenIntroGate";
@@ -19,6 +20,9 @@ import { AdminBroadcastPanel } from "@/components/AdminBroadcastPanel";
 import { EmailDraftAgent } from "@/components/admin/EmailDraftAgent";
 import { DictationButton } from "@/components/admin/dictation";
 import Seasons from "@/pages/Seasons";
+import Schedule from "@/pages/Schedule";
+import SeasonSchedule from "@/pages/SeasonSchedule";
+import { PAUSED_EVENTS, PAUSED_SEASON_STATE, RUNNING_EVENTS, RUNNING_NOW, RUNNING_SEASON_STATE, SEASON2_LIBRARY, weekEvent } from "./seasonFixtures";
 import MyApplications from "@/pages/MyApplications";
 import ProjectComparison from "@/pages/ProjectComparison";
 import Blog from "@/pages/Blog";
@@ -38,8 +42,14 @@ import SessionBoard from "@/pages/SessionBoard";
 import AllianceApply from "@/pages/AllianceApply";
 import Apply from "@/pages/Apply";
 import Season2 from "@/pages/Season2";
+import SignIn from "@/pages/SignIn";
+import { CommunityFeedTabs } from "@/components/CommunityFeedTabs";
+import { AdminCallTaskBoard } from "@/components/admin/AdminCallTaskBoard";
+import Bounties from "@/pages/Bounties";
+import BountyDetail from "@/pages/BountyDetail";
 import Community from "@/pages/Community";
 import AllianceApplyStatus from "@/pages/AllianceApplyStatus";
+import ApplySuccess from "@/pages/ApplySuccess";
 import { AdminAllianceApplications } from "@/components/admin/AdminAllianceApplications";
 import { AdminToolQueue } from "@/components/admin/AdminToolQueue";
 import ToolDetail from "@/pages/ToolDetail";
@@ -57,6 +67,7 @@ import { memoryLocation } from "wouter/memory-location";
 import { defaultBoardState } from "@shared/sessionBoard";
 import { EXPORT_COPY, weekHeading } from "@shared/boardEntries";
 import { needsSummary, projectCardLines, projectView } from "@shared/humanNeeds";
+import { InviteCard } from "@/components/profile/InviteCard";
 import { SessionSubmissions } from "@/components/profile/SessionSubmissions";
 import { SessionBoardExport } from "@/components/admin/SessionBoardExport";
 import { Toaster } from "@/components/ui/sonner";
@@ -107,6 +118,7 @@ import UpNav from "@/pages/up/UpNav";
 import UpFooter from "@/pages/up/UpFooter";
 import { UpBaseContext, UpSignInProvider, useUpSignIn } from "@/pages/up/upUi";
 import { getUpQuest, UP_SAMPLE_UPGRADES } from "@shared/upGame";
+import { TOO_MANY_REQUESTS } from "@shared/const";
 
 export type Story = {
   title: string;
@@ -325,6 +337,62 @@ const ALLIANCE_APP = {
 };
 
 const SIGNED_IN = { id: 1, name: "Ana Ribeiro", email: "ana@seedcommons.org", role: "user" };
+
+/** The pause switches on Admin > Events, as the site reads them. */
+const setLivePause = (paused: boolean) => { mockData["events.livePause"] = { season2: paused, open_access: paused }; };
+const setCirclePause = (paused: boolean) => {
+  mockData["interopSessions.schedule"] = { slot: "wed", pinned: false, paused, sessions: [], members: 1 };
+};
+
+/**
+ * Runs the page's clock from another day, so a state that has passed can still
+ * be looked at. Every story is its own page load, so nothing needs putting back.
+ */
+function setClock(iso: string) {
+  const Real = Date;
+  const shift = Real.parse(iso) - Real.now();
+  class Shifted extends Real {
+    constructor(...args: any[]) {
+      // @ts-expect-error Date's overloads, passed through as they came.
+      super(...(args.length ? args : [Real.now() + shift]));
+    }
+    static now() { return Real.now() + shift; }
+  }
+  globalThis.Date = Shifted as unknown as DateConstructor;
+}
+
+/** Season 2 on 23 December 2026: six weeks ran, then the pause. As production served it. */
+function setSeasonPaused() {
+  setClock("2026-12-23T18:00:00.000Z");
+  setLivePause(true);
+  mockData["events.list"] = PAUSED_EVENTS;
+  mockData["recordings.library"] = SEASON2_LIBRARY;
+  mockData["seasonSchedule.state"] = PAUSED_SEASON_STATE;
+}
+
+/** The same Season on 2 November, two days before Week 6. */
+function setSeasonRunning() {
+  setClock(RUNNING_NOW);
+  setLivePause(false);
+  mockData["events.list"] = RUNNING_EVENTS;
+  mockData["recordings.library"] = SEASON2_LIBRARY;
+  mockData["seasonSchedule.state"] = RUNNING_SEASON_STATE;
+}
+
+/** The pause lifted, and no new dates set: after the last planned week has gone by. */
+function setSeasonWaiting() {
+  setSeasonPaused();
+  setClock("2027-01-05T18:00:00.000Z");
+  setLivePause(false);
+}
+
+/** The server's own /join page (server/lib/joinRedirect.ts): its styles and its main, inside the harness. */
+function JoinPage({ pause }: { pause: Parameters<typeof joinLandingHtml>[0] }) {
+  const html = joinLandingHtml(pause);
+  const css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
+  const body = html.match(/<body>([\s\S]*?)<\/body>/)?.[1] ?? "";
+  return <div className="-m-6"><style>{css}</style><div dangerouslySetInnerHTML={{ __html: body }} /></div>;
+}
 
 /** Two tools an applicant brings: one fine, one still missing its sentence (ADR-73). */
 const DRAFT_TOOLS = JSON.stringify([
@@ -1020,14 +1088,49 @@ function UpStory({ path, children }: { path: string; children: ReactNode }) {
   );
 }
 
-/** Opens the UP sign-in dialog on mount, so the audit measures the portal. */
+/**
+ * Opens the UP sign-in dialog just after mount, as a press would. Opened in the
+ * mount itself, the provider's first effect shut it again, so until 2026-12-23
+ * this story passed with no dialog on the screen.
+ */
 function UpOpenSignIn() {
   const signIn = useUpSignIn();
   useEffect(() => {
-    signIn.open("Sign in to signal the Upgrades you want to work on.");
+    const t = setTimeout(() => signIn.open("Sign in to signal the Upgrades you want to work on."), 100);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return null;
+}
+
+/** Arrive at /sign-in the way the server sends people back (shared/signInProblem.ts). */
+const signInAt = (query: Record<string, string>) => () => {
+  mockData["auth.me"] = null;
+  const url = new URL(window.location.href);
+  for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
+  window.history.replaceState(null, "", url);
+};
+const SIGN_IN_PLACE = "/project/hill-farm?campaign=3#needs";
+/** What the server answers when a story asks for an emailed link: sent, or too many from one connection. */
+const emailLinkAnswers = (answer: "sent" | "busy") => {
+  const real = window.fetch;
+  window.fetch = (input, init) =>
+    String(input) !== "/api/auth/email/request"
+      ? real(input, init)
+      : Promise.resolve(
+          answer === "sent"
+            ? new Response('{"success":true}', { status: 200 })
+            : new Response(JSON.stringify({ error: TOO_MANY_REQUESTS }), { status: 429, headers: { "Retry-After": "34" } }),
+        );
+};
+
+/** Closes the dialog as soon as it opens, to measure the page underneath. */
+function CloseDialogOnce({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    const t = setTimeout(() => document.querySelector<HTMLElement>("[data-slot=dialog-close]")?.click(), 100);
+    return () => clearTimeout(t);
+  }, []);
+  return <>{children}</>;
 }
 
 const UP_UPGRADES = UP_SAMPLE_UPGRADES.map((u, i) => ({
@@ -1202,19 +1305,70 @@ function setInteropData() {
   mockData["interopSessions.directory"] = { entries: [], total: 0 };
 }
 
-/** The forum as /community reads it: a few topics, and threads weeks old, pinned first. */
+/** The forum as /community reads it: a few topics, and threads weeks old, latest or most replied first. */
 function setCommunityData() {
   mockData["forum.categories"] = [
-    { id: 1, slug: "general", name: "General", description: "Open conversation", icon: "MessageCircle", postCount: 12 },
-    { id: 2, slug: "land-projects", name: "Land Projects", description: "Each project's own space", icon: "Trees", postCount: 34 },
+    { id: 1, slug: "general", name: "General Discussion", description: "Open conversation", icon: "MessageCircle", postCount: 7 },
+    { id: 2, slug: "land-projects", name: "Land Projects", description: "Each project's own space", icon: "Trees", postCount: 10 },
+    { id: 13, slug: "rites-of-passage", name: "Rites of Passage", description: "The quests, in order", icon: "Sparkles", postCount: 15 },
+    { id: 24, slug: "session-recordings", name: "Session Recordings", description: "Every live session", icon: "BookOpen", postCount: 8 },
+    { id: 31, slug: "all-other-quests", name: "All the Other Quests", description: "What people made", icon: "Leaf", postCount: 9 },
   ];
-  mockData["forum.posts"] = {
-    posts: [
-      { id: 618, title: "Quest 11: Coordination Patterns, How We Organize", replyCount: 2, isPinned: true, createdAt: "2026-03-28T00:53:05Z", lastReplyAt: "2026-10-08T05:47:00Z" },
-      { id: 699, title: "Living University Network", replyCount: 1, isPinned: true, createdAt: "2026-10-13T13:16:33Z", lastReplyAt: "2026-10-13T13:40:38Z" },
-      { id: 617, title: "Quest 10: Communication Patterns, How We Relate", replyCount: 3, isPinned: true, createdAt: "2026-03-28T00:53:04Z", lastReplyAt: "2026-10-08T05:46:55Z" },
-    ],
+  const threads = [
+    { id: 688, categoryId: 24, title: "Playing our infinite game: claiming quests and contributions", authorName: "ReGen Civics Core", replyCount: 1, createdAt: "2026-10-08T15:34:00Z", lastReplyAt: "2026-10-21T01:06:39Z",
+      content: "Recording from Saturday, March 22, 2025 (33 min).\n\n**[Watch the recording on YouTube](https://www.youtube.com/)**\n\n## What we covered\n\nHow to claim your share of the emerging economy by completing quests or contributing your time, and what happens after you do." },
+    { id: 700, categoryId: 2, title: "Hill Farm", authorName: "ReGen Civics Team", replyCount: 2, createdAt: "2026-10-15T20:00:00Z", lastReplyAt: "2026-10-15T21:34:28Z",
+      content: "## Welcome to Hill Farm's space in the Gathering Grove\n\nYou're the steward here." },
+    { id: 684, categoryId: 31, title: "Study natural hygiene: key learnings", authorName: "Ana Ribeiro", replyCount: 0, createdAt: "2026-10-12T15:34:00Z", lastReplyAt: null,
+      content: "I spent the past weeks reading into the natural hygiene tradition. The core claim is simple: health is produced by conditions. Clean water, whole food, rest, movement and good company do most of the work, and the body does the rest." },
+    { id: 683, categoryId: 31, title: "My financial system map and the regenerative shift I am making this year, one account at a time", authorName: "Ana Ribeiro", replyCount: 1, createdAt: "2026-10-08T09:35:00Z", lastReplyAt: "2026-10-10T09:35:00Z",
+      content: "**Where my money lives today:**\n\n- A checking account at a big bank\n- A retirement fund I never look at\n\nHere is what I am moving first, and why the credit union came out ahead." },
+    { id: 675, categoryId: 24, title: "54", authorName: "ReGen Civics Core", replyCount: 1, createdAt: "2026-10-08T15:30:00Z", lastReplyAt: "2026-10-08T23:33:16Z",
+      content: "Recording from Monday, July 17, 2023.\n\nThis session focused on resourcing regenerative realities." },
+    { id: 618, categoryId: 13, title: "Quest 11: Coordination Patterns, How We Organize", authorName: "ReGen Civics Team", replyCount: 2, createdAt: "2026-03-28T00:53:05Z", lastReplyAt: "2026-10-08T05:47:00Z",
+      content: "Quest 11 is about understanding how we coordinate as groups. Exploring governance, decision-making, and collective action." },
+    { id: 617, categoryId: 13, title: "Quest 10: Communication Patterns, How We Relate", authorName: "ReGen Civics Team", replyCount: 3, createdAt: "2026-03-28T00:53:04Z", lastReplyAt: "2026-10-08T05:46:55Z",
+      content: "Quest 10 is about exploring and improving our patterns of communication. Learning to listen deeply and speak authentically." },
+    { id: 602, categoryId: 1, title: "Say hello", authorName: "Tomás Vidal", replyCount: 0, createdAt: "2025-12-02T18:00:00Z", lastReplyAt: null,
+      content: "https://example.org/hello" },
+  ];
+  mockData["forum.posts"] = (input: { order?: string }) => ({
+    posts: input.order === "popular" ? [...threads].sort((a, b) => b.replyCount - a.replyCount).slice(0, 3) : threads,
     nextCursor: null,
+  });
+  mockData["forum.posts.hasNextPage"] = true;
+}
+
+/** The feed alone, on the page's own dark green and width. */
+const communityFeed = () => (
+  <div className="-m-6 min-h-screen bg-gradient-to-b from-[#0a1f12] via-[#0d2818] to-[#122e1c] px-4 py-6">
+    <div className="mx-auto max-w-4xl"><CommunityFeedTabs /></div>
+  </div>
+);
+
+/** Two bounties someone can claim and one already claimed; the first carries the circle colour that failed as text. */
+function setBountyData() {
+  const bounty = (id: number, title: string, more: object) => ({
+    id, sourceType: "call_task", title, tokenType: "regen", tier: "small", workStatus: "accepted", evidenceQuote: null, evidenceTs: null,
+    body: "The guide new land projects read first, in Spanish, checked by someone who farms in it.",
+    roleSlug: "incubator-guide", roleName: "Incubator Guide", roleCircle: "Projects Circle", roleColor: "#4a7c59",
+    recordingTitle: null, recordingVideoId: null, createdAt: new Date(Date.now() - 3 * 86_400_000).toISOString(), expiresAt: null,
+    valuationBreakdown: { amount: 250, scopeTier: "small", base: 250 },
+    openRoles: [{ id: id * 10, role: "doer", amount: 250, payStatus: "unfilled" }], ...more,
+  });
+  const rows = [
+    bounty(41, "Translate the welcome guide into Spanish", {
+      evidenceQuote: "Half the people who write to us read Spanish first, and the guide stops them on page one.", recordingTitle: "Interoperability Circle, October 7", recordingVideoId: "example", evidenceTs: 90,
+    }),
+    bounty(42, "Draw the water map for Hill Farm, from the spring to the lower pond, with every tank and valve on it", {
+      tier: "medium", roleName: "Bioregional Weaver", roleCircle: "Land Circle", roleColor: "#d97706", expiresAt: new Date(Date.now() + 5 * 86_400_000).toISOString(), valuationBreakdown: { amount: 1125 },
+    }),
+    bounty(43, "Caption the September sessions", { openRoles: [], roleName: null, tier: "trivial" }),
+  ];
+  mockData["bounties.listBoard"] = rows;
+  mockData["bounties.get"] = {
+    ...rows[0], roles: rows[0].openRoles,
+    sociocraticOverview: { purpose: "People who read Spanish first can start on their own.", steps: ["Translate the guide", "Ask a grower to read it", "Send the text"], definitionOfDone: "The Spanish guide is on the site." },
   };
 }
 
@@ -1641,6 +1795,7 @@ export const STORIES: Record<string, Story> = {
         ],
       }];
       mockData["interopSessions.linkMyVote.result"] = { voted: true };
+      setCirclePause(false);
     },
     render: () => <AllianceApplyStatus />,
   },
@@ -1703,6 +1858,11 @@ export const STORIES: Record<string, Story> = {
     },
     render: () => <div className="-m-6"><Season2 /></div>,
   },
+  "season2-no-dates": {
+    title: "/season2 after the pause lifts, before new dates are set",
+    setup: setSeasonWaiting,
+    render: () => <div className="-m-6"><Season2 /></div>,
+  },
 
   "community-page-quiet": {
     title: "/community in a week with no posts and no replies",
@@ -1711,6 +1871,103 @@ export const STORIES: Record<string, Story> = {
       mockData["forum.communityPulse"] = { posts7d: 0, replies7d: 0, activeMembers: 0 };
     },
     render: () => <div className="-m-6"><Community /></div>,
+  },
+
+  "community-latest-error": {
+    title: "/community signed out, when the latest threads didn't load",
+    setup: () => { setCommunityData(); mockData["forum.posts.error"] = true; },
+    render: communityFeed,
+  },
+
+  "community-latest-more-failed": {
+    title: "/community signed out, when the next page of threads didn't load",
+    setup: () => { setCommunityData(); mockData["forum.posts.errorMore"] = true; },
+    render: communityFeed,
+  },
+
+  "community-feed-member": {
+    title: "/community signed in: the personal feed with its Latest tab",
+    setup: () => {
+      setCommunityData();
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["forumFeed.feed"] = {
+        posts: [
+          { id: 684, title: "Study natural hygiene: key learnings", authorName: "Ana Ribeiro", categoryName: "All the Other Quests", bioregionName: "Cascadia", replyCount: 0, whyNeverRead: 1, whySameBioregion: 1 },
+          { id: 683, title: "My financial system map and the regenerative shift I am making this year, one account at a time", authorName: "Ana Ribeiro", categoryName: "All the Other Quests", replyCount: 4, unreadReplies: 2, whyNewReplies: 1 },
+          { id: 618, title: "Quest 11: Coordination Patterns, How We Organize", authorName: "ReGen Civics Team", categoryName: "Rites of Passage", replyCount: 2 },
+        ],
+        nextCursor: "x",
+      };
+      mockData["forumFeed.feed.hasNextPage"] = true;
+    },
+    render: communityFeed,
+  },
+
+  "community-feed-member-error": {
+    title: "/community signed in, when the personal feed didn't load",
+    setup: () => { mockData["auth.me"] = SIGNED_IN; mockData["forumFeed.feed.error"] = true; },
+    render: communityFeed,
+  },
+
+  "bounties-empty": {
+    title: "/bounties signed out, with nothing open",
+    setup: () => { mockData["bounties.listBoard"] = []; },
+    render: () => <div className="-m-6"><Bounties /></div>,
+  },
+
+  "bounties-propose": {
+    title: "/bounties signed in with nothing open; the audit opens the proposal and sends it blank",
+    setup: () => { mockData["auth.me"] = SIGNED_IN; mockData["bounties.listBoard"] = []; },
+    render: () => <div className="-m-6"><Bounties /></div>,
+  },
+
+  "bounties-open": {
+    title: "/bounties signed out, with two open and one claimed",
+    setup: setBountyData,
+    render: () => <div className="-m-6"><Bounties /></div>,
+  },
+
+  "bounties-open-member": {
+    title: "/bounties signed in, working on one; the audit picks a size nothing matches",
+    setup: () => {
+      setBountyData();
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["bounties.listMine"] = [{ payStatus: "filled" }];
+      mockData["bounties.myRoles"] = ["incubator-guide"];
+    },
+    render: () => <div className="-m-6"><Bounties /></div>,
+  },
+
+  "bounties-error": {
+    title: "/bounties when the board didn't load",
+    setup: () => { mockData["bounties.listBoard.error"] = true; },
+    render: () => <div className="-m-6"><Bounties /></div>,
+  },
+
+  "bounty-detail": {
+    title: "/bounties/:id signed out",
+    setup: setBountyData,
+    render: () => <div className="-m-6"><BountyDetail /></div>,
+  },
+
+  "bounty-missing": {
+    title: "/bounties/:id for a bounty that isn't on the board",
+    setup: () => { mockData["bounties.get"] = null; },
+    render: () => <div className="-m-6"><BountyDetail /></div>,
+  },
+
+  "admin-call-tasks-examples": {
+    title: "Admin > Call Tasks: only the examples are left",
+    setup: () => {
+      mockData["bounties.adminCallTaskBoard"] = {
+        rows: [], counts: { needs_people: 0, open: 0, overdue: 0, unassigned: 0, done: 0, stuck: 0 },
+        examples: [
+          { id: 7, title: "An invented bounty with a title long enough to wrap onto a second line on a phone", createdAt: "2026-07-02T17:59:12Z" },
+          { id: 3, title: "Another invented bounty", createdAt: "2026-07-02T17:59:12Z" },
+        ],
+      };
+    },
+    render: () => <AdminCallTaskBoard />,
   },
 
   "interop-paused": {
@@ -1854,6 +2111,7 @@ export const STORIES: Record<string, Story> = {
       ];
       mockData["tools.projectTools"] = [2, 3];
       mockData["seasonSchedule.linkMyVote.result"] = { voted: false };
+      setSeasonRunning();
     },
     render: () => <ApplyStatus />,
   },
@@ -1870,8 +2128,101 @@ export const STORIES: Record<string, Story> = {
       mockData["auth.me"] = SIGNED_IN;
       mockData["allianceApplications.mine"] = [{ ...ALLIANCE_APP, status: "approved" }];
       mockData["interopSessions.linkMyVote.result"] = { voted: false };
+      setCirclePause(false);
     },
     render: () => <AllianceApplyStatus />,
+  },
+
+  "alliance-status-paused": {
+    title: "Alliance Partner status: approved while the Circle is on a break",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["allianceApplications.mine"] = [{ ...ALLIANCE_APP, status: "approved" }];
+      mockData["interopSessions.linkMyVote.result"] = { voted: false };
+      setCirclePause(true);
+    },
+    render: () => <div className="-m-6"><AllianceApplyStatus /></div>,
+  },
+
+  "alliance-status-unknown": {
+    title: "Alliance Partner status: approved, before the site knows whether the Circle is running",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["allianceApplications.mine"] = [{ ...ALLIANCE_APP, status: "approved" }];
+    },
+    render: () => <div className="-m-6"><AllianceApplyStatus /></div>,
+  },
+
+  "apply-status-paused": {
+    title: "Land project status: accepted while the calls are paused",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["applications.myApplications"] = [{ id: 3, projectName: "Hill Farm", status: "approved", location: "Vermont", season: 2, submittedAt: "2026-12-20" }];
+      mockData["tools.options"] = [];
+      mockData["tools.projectTools"] = [];
+      mockData["seasonSchedule.linkMyVote.result"] = { voted: false };
+      setLivePause(true);
+    },
+    render: () => <div className="-m-6"><ApplyStatus /></div>,
+  },
+
+  "apply-status-no-dates": {
+    title: "Land project status: accepted after the pause lifts, before new dates are set",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["applications.myApplications"] = [{ id: 3, projectName: "Hill Farm", status: "approved", location: "Vermont", season: 2, submittedAt: "2026-12-20" }];
+      mockData["tools.options"] = [];
+      mockData["tools.projectTools"] = [];
+      mockData["seasonSchedule.linkMyVote.result"] = { voted: false };
+      setSeasonWaiting();
+    },
+    render: () => <div className="-m-6"><ApplyStatus /></div>,
+  },
+
+  "apply-success": {
+    title: "/apply/success while the calls run",
+    setup: setSeasonRunning,
+    render: () => <div className="-m-6"><ApplySuccess /></div>,
+  },
+
+  "apply-success-no-dates": {
+    title: "/apply/success after the pause lifts, before new dates are set",
+    setup: setSeasonWaiting,
+    render: () => <div className="-m-6"><ApplySuccess /></div>,
+  },
+
+  "apply-success-paused": {
+    title: "/apply/success while the calls are paused",
+    setup: () => setLivePause(true),
+    render: () => <div className="-m-6"><ApplySuccess /></div>,
+  },
+
+  "apply-signed-in": {
+    title: "/apply signed in: the heading follows the window (Season 2 rolling)",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["companion.flags"] = { companion: false };
+      setLivePause(true);
+    },
+    render: () => <div className="-m-6"><Apply /></div>,
+  },
+
+  "join-live": {
+    title: "/join while the calls run (server page)",
+    theme: "light",
+    render: () => <JoinPage pause={null} />,
+  },
+
+  "join-paused": {
+    title: "/join while every series is paused (server page)",
+    theme: "light",
+    render: () => <JoinPage pause="live" />,
+  },
+
+  "join-circle-paused": {
+    title: "/join from a Circle invite while the Circle is on a break (server page)",
+    theme: "light",
+    render: () => <JoinPage pause="circle" />,
   },
 
   "alliance-status-changes": {
@@ -2113,9 +2464,101 @@ export const STORIES: Record<string, Story> = {
    * at 390 and 1280, that every corner tab clears the ring, and that the
    * panel, particles and village painting all follow the chosen season.
    */
-  "seasons-page": {
-    title: "/seasons: the ReGen Civics Year",
+  // /schedule, /season-schedule and /seasons in each state the Season can be in
+  // (shared/seasonProgress.ts), 2026-12-23.
+  "schedule-paused": {
+    title: "/schedule while the live sessions are paused",
+    setup: setSeasonPaused,
+    render: () => <div className="-m-6"><Schedule /></div>,
+  },
+  "schedule-paused-sent": {
+    title: "/schedule paused, after asking to hear when dates return",
+    setup: setSeasonPaused,
+    render: () => <div className="-m-6"><Schedule /></div>,
+  },
+  "schedule-season-paused": {
+    title: "/schedule signed in, Season Two paused, Open Access calls and a gathering ahead",
     setup: () => {
+      setSeasonPaused();
+      mockData["events.livePause"] = { season2: true, open_access: false };
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["events.myTokenBalance"] = { balance: 12, entries: [{}, {}, {}] };
+      mockData["events.list"] = [
+        ...PAUSED_EVENTS,
+        weekEvent(1, "2027-01-10T18:00:00.000Z", "upcoming", { id: 300, title: "Midwinter gathering", type: "special", season: null, episodeNumber: null }),
+      ];
+    },
+    render: () => <div className="-m-6"><Schedule /></div>,
+  },
+  "schedule-recordings-failed": {
+    title: "/schedule paused, with the sessions not loading",
+    setup: () => { setSeasonPaused(); delete mockData["events.list"]; },
+    render: () => <div className="-m-6"><Schedule /></div>,
+  },
+  "schedule-loading": {
+    title: "/schedule before it knows anything",
+    setup: () => {
+      setClock("2026-12-23T18:00:00.000Z");
+      mockData["events.livePause.loading"] = true;
+      mockData["events.list.loading"] = true;
+    },
+    render: () => <div className="-m-6"><Schedule /></div>,
+  },
+  "schedule-unknown": {
+    title: "/schedule when neither the pause nor the sessions load",
+    setup: () => setClock("2026-12-23T18:00:00.000Z"),
+    render: () => <div className="-m-6"><Schedule /></div>,
+  },
+  "schedule-no-dates": {
+    title: "/schedule after the pause lifts, before new dates are set",
+    setup: () => { setSeasonPaused(); setLivePause(false); },
+    render: () => <div className="-m-6"><Schedule /></div>,
+  },
+  "schedule-running": {
+    title: "/schedule while the Season runs",
+    setup: setSeasonRunning,
+    render: () => <div className="-m-6"><Schedule /></div>,
+  },
+  "season-schedule-paused": {
+    title: "/season-schedule while Season Two is paused",
+    setup: setSeasonPaused,
+    render: () => <div className="-m-6"><SeasonSchedule /></div>,
+  },
+  "season-schedule-no-dates": {
+    title: "/season-schedule after the pause lifts, before new dates are set: the vote is open",
+    setup: setSeasonWaiting,
+    render: () => <div className="-m-6"><SeasonSchedule /></div>,
+  },
+  "season-schedule-unknown": {
+    title: "/season-schedule when nothing loads",
+    setup: () => setClock("2026-12-23T18:00:00.000Z"),
+    render: () => <div className="-m-6"><SeasonSchedule /></div>,
+  },
+  "season-schedule-running": {
+    title: "/season-schedule while the Season runs",
+    setup: setSeasonRunning,
+    render: () => <div className="-m-6"><SeasonSchedule /></div>,
+  },
+  "seasons-no-dates": {
+    title: "/seasons after the pause lifts, before new dates are set",
+    setup: setSeasonWaiting,
+    render: () => <div className="-m-6"><Seasons /></div>,
+  },
+  "seasons-running": {
+    title: "/seasons in the Design Season, with the sessions running",
+    setup: setSeasonRunning,
+    render: () => <div className="-m-6"><Seasons /></div>,
+  },
+  "seasons-unknown": {
+    title: "/seasons when the schedule and the pause do not load",
+    setup: () => setClock("2026-12-23T18:00:00.000Z"),
+    render: () => <div className="-m-6"><Seasons /></div>,
+  },
+
+  "seasons-page": {
+    title: "/seasons: the ReGen Civics Year, in the Resource Season with the live sessions paused",
+    setup: () => {
+      setSeasonPaused();
       // The roles table as /team reads it, after the 2026-09-24 season moves.
       mockData["roles.list"] = [
         { title: "Season Facilitator", kind: "game", seasons: ["winter", "spring", "summer", "fall"] },
@@ -2765,6 +3208,25 @@ export const STORIES: Record<string, Story> = {
     ),
   },
 
+  "profile-invite-card": {
+    title: "Profile > Contributions: your invite link and what came of it",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["sharing.myStats"] = { available: true, joined: 3, visits: 27, shares: 8 };
+    },
+    render: () => <ProfileGround><InviteCard /></ProfileGround>,
+  },
+
+  /** What members see until migration 0308 is applied. */
+  "profile-invite-card-no-numbers": {
+    title: "Profile > Contributions: your invite link, numbers not available",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["sharing.myStats"] = { available: false, joined: 0, visits: 0, shares: 0 };
+    },
+    render: () => <ProfileGround><InviteCard /></ProfileGround>,
+  },
+
   /** Admin > Events: the export panel after "See each week's summary", every disclosure open. Light theme. */
   "admin-session-export": {
     title: "Admin > Events: Weekly session answers, each week's summary",
@@ -3187,8 +3649,8 @@ export const STORIES: Record<string, Story> = {
     title: "United Planet: a Quest whose missions and Council didn't load",
     setup: () => {
       upSignedOut();
-      mockData["upGame.overview.failed"] = true;
-      mockData["upCouncil.council.failed"] = true;
+      mockData["upGame.overview.error"] = true;
+      mockData["upCouncil.council.error"] = true;
     },
     render: () => <UpStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpStory>,
   },
@@ -3273,7 +3735,7 @@ export const STORIES: Record<string, Story> = {
   },
   "up-council-failed": {
     title: "United Planet: a Quest's Council that didn't load",
-    setup: () => { upSignedOut(); mockData["upCouncil.council.failed"] = true; },
+    setup: () => { upSignedOut(); mockData["upCouncil.council.error"] = true; },
     render: () => <UpStory path="/quests/nutritious-food/council"><UpCouncil slug="nutritious-food" /></UpStory>,
   },
   "up-council-standing": {
@@ -3376,6 +3838,64 @@ export const STORIES: Record<string, Story> = {
   "up-signin-dialog": {
     title: "United Planet: the sign-in dialog, open (renders in a portal)",
     setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/"><UpOpenSignIn /><UpHome /></UpStory>,
+  },
+
+  /** /sign-in after a sign-in that didn't finish: one story per sentence. */
+  "sign-in-expired": {
+    title: "/sign-in: the sign-in ran out of time",
+    setup: signInAt({ problem: "expired", returnTo: SIGN_IN_PLACE }),
+    render: () => <SignIn />,
+  },
+  "sign-in-link": {
+    title: "/sign-in: an email link that no longer opens, with no place to keep",
+    setup: signInAt({ problem: "link" }),
+    render: () => <SignIn />,
+  },
+  "sign-in-busy": {
+    title: "/sign-in: too many tries at once",
+    setup: signInAt({ problem: "busy", returnTo: SIGN_IN_PLACE }),
+    render: () => <SignIn />,
+  },
+  "sign-in-trouble": {
+    title: "/sign-in: trouble on our side, and any code the page doesn't know",
+    setup: signInAt({ problem: "not-a-code", returnTo: SIGN_IN_PLACE }),
+    render: () => <SignIn />,
+  },
+  "sign-in-cancelled": {
+    title: "/sign-in: they pressed Cancel, so the choices again",
+    setup: signInAt({ problem: "cancelled", returnTo: SIGN_IN_PLACE }),
+    render: () => <SignIn />,
+  },
+  "sign-in-up": {
+    title: "/sign-in: a sign-in that began on United Planet",
+    setup: signInAt({ problem: "expired", returnTo: "/up/passport?for=0123456789abcdef01234567" }),
+    render: () => <SignIn />,
+  },
+  "sign-in-closed": {
+    title: "/sign-in: the words stay on the page when the dialog is closed",
+    setup: signInAt({ problem: "busy", returnTo: SIGN_IN_PLACE }),
+    render: () => <CloseDialogOnce><SignIn /></CloseDialogOnce>,
+  },
+  // The next four are finished by a step in audit.mjs: an email typed and sent.
+  "sign-in-sent": {
+    title: "/sign-in: a new link is on its way, the dialog still open",
+    setup: () => { signInAt({ problem: "link", returnTo: SIGN_IN_PLACE })(); emailLinkAnswers("sent"); },
+    render: () => <SignIn />,
+  },
+  "sign-in-on-its-way": {
+    title: "/sign-in: a new link is on its way, the dialog closed, a long address",
+    setup: () => { signInAt({ problem: "link", returnTo: SIGN_IN_PLACE })(); emailLinkAnswers("sent"); },
+    render: () => <SignIn />,
+  },
+  "sign-in-email-wait": {
+    title: "/sign-in: a lot of links asked for from one connection, so how long to wait",
+    setup: () => { signInAt({ returnTo: SIGN_IN_PLACE })(); emailLinkAnswers("busy"); },
+    render: () => <SignIn />,
+  },
+  "up-signin-wait": {
+    title: "United Planet: the same wait, in its own sign-in dialog",
+    setup: () => { upSignedOut(); upOverview(); emailLinkAnswers("busy"); },
     render: () => <UpStory path="/"><UpOpenSignIn /><UpHome /></UpStory>,
   },
 };

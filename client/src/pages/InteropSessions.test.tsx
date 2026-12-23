@@ -88,4 +88,42 @@ describe("/interop-sessions", () => {
     expect(body()).toMatch(/Just want it on your calendar/);
     expect(screen.getByText("New, weekly")).toBeInTheDocument();
   });
+
+  /** jsdom measures nothing, so a control's height on a touch screen is read from the classes that set it. */
+  const tooSmallToTap = () =>
+    Array.from(document.querySelectorAll("a, button"))
+      .filter((el) => {
+        const classes = el.className.split(/\s+/);
+        const floor = ["min-h-11", "min-h-[44px]", "pointer-coarse:min-h-11"].some((c) => classes.includes(c));
+        // A minimum height does nothing on inline text.
+        return !floor || !["flex", "inline-flex"].some((c) => classes.includes(c));
+      })
+      .map((el) => el.textContent);
+
+  it.each([
+    ["on pause, signed out", true, false],
+    ["on pause, signed in", true, true],
+    ["running, signed out", false, false],
+  ])("%s: every link and button is 44px on a touch screen", (_label, paused, signedIn) => {
+    // It measured 36, 38, 38 and 20 on a phone during the pause.
+    setCircle(paused);
+    mockData["events.livePause"] = { season2: paused, open_access: paused };
+    mockData["interopSessions.directory"] = { entries: [{ name: "Ana", repoUrl: "https://github.com/seed/tool", agent: null }], total: 1 };
+    if (signedIn) mockData["auth.me"] = { id: 7, name: "Ana", role: "user" };
+    localStorage.setItem("interop-my-vote", "wed");
+    render(<InteropSessions />);
+    expect(screen.getByRole("link", { name: /seed\/tool/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "You are in" })).toBeInTheDocument();
+    expect(signedIn ? screen.getByRole("link", { name: "Your profile" }) : screen.getByRole("button", { name: "Create your profile" })).toBeInTheDocument();
+    expect(tooSmallToTap()).toEqual([]);
+  });
+
+  it("has no small print too faint to read", () => {
+    mockData["interopSessions.directory"] = { entries: [{ name: "Ana", repoUrl: null, agent: null }], total: 9 };
+    localStorage.setItem("interop-my-vote", "wed");
+    render(<InteropSessions />);
+    for (const words of [/An email is all reminders need/, /Public, and it is the list/, /Showing the 1 most recently updated of 9/]) {
+      expect(screen.getByText(words)).toHaveClass("text-white/70");
+    }
+  });
 });

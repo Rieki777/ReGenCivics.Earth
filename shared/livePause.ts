@@ -81,6 +81,10 @@ export const LIVE_PAUSE_NOTICE = {
   heading: "Live sessions are on pause",
   body:
     "Thank you to everyone who came to Season 2 and the Open Access calls. We learned a ton. Rye is recording how-to videos for each part of what we built, and they will arrive by email so you can keep building your economies together.",
+  /** For someone waiting on the calls: a project just approved, or one that has just applied. */
+  whenBack: "We will email you when the next dates are set.",
+  /** The same promise to someone still waiting on our decision. */
+  ifAccepted: "If your project is accepted, we will email you when the next dates are set.",
   recordingsLabel: "Watch the Season 2 recordings",
   recordingsHref: "/recordings",
 } as const;

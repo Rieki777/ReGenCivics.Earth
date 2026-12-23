@@ -1216,6 +1216,10 @@ export function installAuditLib() {
     const { el, label: name } = overPictures[i];
     const shown = linesNow(el).filter((l) => l.bottom > 0 && l.top < innerHeight && l.right > 0 && l.left < innerWidth);
     if (!shown.length) return null;
+    // Behind an open dialog, on purpose: nobody reads them until it closes.
+    // (United Planet's oath, under its sign-in dialog, 2026-12-23.)
+    const over = shown.map((l) => pinnedBy(document.elementFromPoint(l.left + l.width / 2, l.top + l.height / 2) ?? el));
+    if (over.every((layer) => layer && !layer.contains(el) && onPurpose(layer))) return null;
     return `not measured: "${name}" is over a picture and ${shown.some((l) => underBar(el, l)) ? "always under a pinned bar" : "never whole on the screen"}, so its contrast is unknown`;
   };
 
@@ -1235,7 +1239,9 @@ export function installAuditLib() {
 export async function revealAll(page) {
   await page.evaluate(async () => {
     const drawn = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    for (let y = 0; y <= Math.min(document.documentElement.scrollHeight, 40_000); y += 300) {
+    // Far enough for the longest page: /season2 on a phone passed 40,000 px, the
+    // old limit, and its last section read as one that never fades in.
+    for (let y = 0; y <= Math.min(document.documentElement.scrollHeight, 100_000); y += 300) {
       window.scrollTo({ top: y, behavior: "instant" });
       await drawn();
       await new Promise((r) => setTimeout(r, 50));

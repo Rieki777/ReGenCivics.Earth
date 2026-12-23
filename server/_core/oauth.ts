@@ -5,6 +5,8 @@ import { APPLICATIONS_STATUS } from "@shared/applicationWindow";
 import { SEASON_ONE } from "@shared/regenYear";
 import type { Express, Request, Response } from "express";
 import crypto from "node:crypto";
+import { eq } from "drizzle-orm";
+import { emailTokens } from "../../drizzle/schema";
 import * as db from "../db";
 import { getSessionCookieOptions, clearAllSessionCookies } from "./cookies";
 import { sdk } from "./sdk";
@@ -13,8 +15,12 @@ import { nanoid } from "nanoid";
 import { sendEmail } from "./email";
 import { linkPendingMembersByEmail } from "../routes/roleHolders";
 import { normalizeReturnTo } from "@shared/oauthReturnTo";
+import { githubLinkPath } from "@shared/githubLink";
+import { SIGN_IN_LASTS_MINUTES, placeAfterSignIn, signInProblemPath, type SignInProblemCode } from "@shared/signInProblem";
+import { isUpHostname } from "@shared/upRoutes";
 import { signInEmail } from "../lib/signInEmail";
 import { postLoginRedirect } from "./upRedirect";
+import { isPageLoad } from "./security";
 import { checkKeyedLimit } from "../rate-limit";
 
 /**
@@ -178,7 +184,7 @@ function getQueryParam(req: Request, key: string): string | undefined {
 // (iPhone Safari drops it — see cookies.ts). So HMAC-signed state is the
 // correct step here; a cookie-bound nonce for the Google-only GET flow is a
 // possible future hardening.
-const STATE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const STATE_TTL_MS = SIGN_IN_LASTS_MINUTES * 60 * 1000;
 
 function b64url(buf: Buffer): string {
   return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -216,27 +222,124 @@ function signState(returnTo: string | null): string {
  * STATE_TTL_MS. returnTo is re-run through normalizeReturnTo so a forged
  * or off-site path still can't slip through. Any failure returns
  * `{ ok: false }`, which callers treat as a login-CSRF / expired-flow error.
+ *
+ * A state we signed that is only too old comes back `ok: false, expired: true`
+ * with its returnTo, so the person can start again without losing their place.
+ * It signs nobody in. Without our signature there is never a returnTo.
  */
-function verifyState(state: string | undefined | null): { ok: boolean; returnTo: string | null } {
-  if (!state || typeof state !== "string") return { ok: false, returnTo: null };
+function verifyState(state: string | undefined | null): { ok: boolean; expired: boolean; returnTo: string | null } {
+  const refused = { ok: false, expired: false, returnTo: null };
+  if (!state || typeof state !== "string") return refused;
   const dot = state.lastIndexOf(".");
-  if (dot <= 0) return { ok: false, returnTo: null };
+  if (dot <= 0) return refused;
   const payload = state.slice(0, dot);
   const sig = state.slice(dot + 1);
   const expected = b64url(crypto.createHmac("sha256", ENV.cookieSecret).update(payload).digest());
   const sigBuf = Buffer.from(sig);
   const expBuf = Buffer.from(expected);
   if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
-    return { ok: false, returnTo: null };
+    return refused;
   }
   try {
     const data = JSON.parse(b64urlDecode(payload).toString("utf8")) as { r?: string; t?: number };
-    if (typeof data.t !== "number" || Date.now() - data.t > STATE_TTL_MS) {
-      return { ok: false, returnTo: null };
-    }
-    return { ok: true, returnTo: normalizeReturnTo(data.r ?? null) };
+    if (typeof data.t !== "number") return refused;
+    const expired = Date.now() - data.t > STATE_TTL_MS;
+    return { ok: !expired, expired, returnTo: normalizeReturnTo(data.r ?? null) };
   } catch {
-    return { ok: false, returnTo: null };
+    return refused;
+  }
+}
+
+// ─── When a sign-in doesn't finish ───────────────────────────────────────────
+
+/**
+ * Send the person to /sign-in, which says what happened in plain words, shows
+ * the ways in again and keeps the place they were going (shared/signInProblem.ts
+ * has the words). Only the code and a checked same-site path go in the address.
+ *
+ * /sign-in is a page of the hub. The United Planet and CORE addresses run their
+ * own apps and have no such page, so from there it needs the hub's address: the
+ * one from the environment, never one from the request.
+ */
+function backToSignIn(req: Request, res: Response, problem: SignInProblemCode, returnTo: string | null) {
+  const elsewhere = isUpHostname(req.hostname) || /^core\./i.test(req.hostname ?? "");
+  res.setHeader("Cache-Control", "no-store");
+  // Apple posts its answer. 303 makes the browser follow with a GET.
+  res.redirect(req.method === "GET" ? 302 : 303, (elsewhere ? ENV.appUrl : "") + signInProblemPath(problem, returnTo));
+}
+
+/**
+ * Where someone lands once they're in: the page they were going to. A sign-in
+ * that began on /sign-in with nowhere to go opens their profile.
+ */
+function landing(returnTo: string | null, fallback: "/" | "/profile"): string {
+  const place = placeAfterSignIn(returnTo);
+  return postLoginRedirect(place, returnTo && !place ? "/profile" : fallback);
+}
+
+/**
+ * Google or Apple sent the person back without signing them in, because they
+ * pressed Cancel or for a reason of its own. Returns false when there is an
+ * answer to work with. A callback opened with nothing in it is a page for a
+ * person and 400 for a script.
+ */
+function providerSentBack(
+  req: Request,
+  res: Response,
+  provider: "Google" | "Apple",
+  answer: { error?: unknown; missing: string | null; returnTo: string | null },
+): boolean {
+  if (!answer.error && !answer.missing) return false;
+  if (!answer.error && !isPageLoad(req)) {
+    res.status(400).json({ error: `Missing ${answer.missing}` });
+    return true;
+  }
+  // Google's word for Cancel, then Apple's.
+  const cancelled = answer.error === "access_denied" || answer.error === "user_cancelled_authorize";
+  if (!cancelled) {
+    const said = String(answer.error ?? `no ${answer.missing}`).replace(/[^\w .-]/g, "").slice(0, 60);
+    console.warn(`[OAuth] ${provider} sent someone back without signing them in: ${said}`);
+  }
+  backToSignIn(req, res, cancelled ? "cancelled" : "trouble", answer.returnTo);
+  return true;
+}
+
+/**
+ * Where /api/oauth sends a page load that arrives over the limit
+ * (server/_core/index.ts). Setting off, the place is in the address; on the way
+ * back from Google it is in the state, and counts only with our signature on it.
+ *
+ * Apple posts its state in a form, and forms are read after this point, so a
+ * return from Apple comes to /sign-in without its place. The sign-in dialogs
+ * don't offer Apple today.
+ */
+export function signInBusyPage(req: Request, res: Response) {
+  // Linking GitHub isn't a sign-in: it starts from the profile and ends there.
+  if (req.path.toLowerCase().startsWith("/github/")) {
+    res.redirect(githubLinkPath("busy"));
+    return;
+  }
+  const comingBack = /\/callback\/?$/i.test(req.path);
+  const returnTo = comingBack
+    ? verifyState(getQueryParam(req, "state")).returnTo
+    : normalizeReturnTo(getQueryParam(req, "returnTo"));
+  backToSignIn(req, res, "busy", returnTo);
+}
+
+/**
+ * Where a spent email link was heading. The row outlives the link by a day
+ * (createEmailToken), so someone whose link ran out can still get there. A link
+ * that a newer one replaced is gone, and gives null.
+ */
+async function spentLinkPlace(token: string): Promise<string | null> {
+  try {
+    const database = await db.getDb();
+    if (!database) return null;
+    const rows = await database.select({ returnTo: emailTokens.returnTo }).from(emailTokens).where(eq(emailTokens.token, token)).limit(1);
+    return normalizeReturnTo(rows[0]?.returnTo);
+  } catch (error) {
+    console.error("[Auth] could not read where a spent link was heading:", error);
+    return null;
   }
 }
 
@@ -422,18 +525,15 @@ export function registerOAuthRoutes(app: Express) {
 
   // ── Google: Callback ────────────────────────────────────────────────────────
   app.get("/api/oauth/google/callback", async (req: Request, res: Response) => {
-    const code = getQueryParam(req, "code");
-    const rawState = getQueryParam(req, "state");
-    if (!code) {
-      res.status(400).json({ error: "Missing code" });
-      return;
-    }
+    const code = getQueryParam(req, "code") ?? "";
+    const { ok: stateOk, expired, returnTo } = verifyState(getQueryParam(req, "state"));
+    const error = getQueryParam(req, "error");
+    if (providerSentBack(req, res, "Google", { error, missing: code ? null : "code", returnTo })) return;
     // Reject forged/expired state before doing any token work: this is the
     // login-CSRF guard. A valid state proves we minted it within STATE_TTL_MS.
-    const { ok: stateOk, returnTo } = verifyState(rawState);
     if (!stateOk) {
       console.warn("[OAuth] Google callback rejected: invalid/expired state");
-      res.redirect("/?error=auth_failed&reason=bad_state");
+      backToSignIn(req, res, expired ? "expired" : "trouble", returnTo);
       return;
     }
 
@@ -467,24 +567,15 @@ export function registerOAuthRoutes(app: Express) {
       clearAllSessionCookies(req, res);
       const cookieOptions = getSessionCookieOptions(req);
       res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
-      res.redirect(302, postLoginRedirect(returnTo, "/"));
+      res.redirect(302, landing(returnTo, "/"));
     } catch (error) {
       // Log the full error chain so Railway logs surface what Google said.
       // Common cases (see getGoogleTokens jsdoc): stale GOOGLE_CLIENT_SECRET,
       // redirect_uri mismatch, code already used.
       const message = error instanceof Error ? error.message : String(error);
       console.error("[OAuth] Google callback failed:", message);
-      // Pass a coarse reason hint to the client so we can show something
-      // more useful than a generic error. Client UI doesn't render this
-      // today; the URL param is for grep + future UX work.
-      const reason = /token exchange failed: status=401/i.test(message)
-        ? "google_401"
-        : /token exchange failed: status=400/i.test(message)
-        ? "google_400"
-        : /timeout/i.test(message)
-        ? "timeout"
-        : "callback_error";
-      res.redirect(`/?error=auth_failed&reason=${reason}`);
+      // The cause stays in the log. The person gets a sentence they can use.
+      backToSignIn(req, res, "trouble", returnTo);
     }
   });
 
@@ -508,16 +599,12 @@ export function registerOAuthRoutes(app: Express) {
     const idToken = req.body?.id_token;
     const userJson = req.body?.user; // only sent on first login
     const rawState = typeof req.body?.state === "string" ? req.body.state : undefined;
-
-    if (!idToken) {
-      res.status(400).json({ error: "Missing id_token" });
-      return;
-    }
+    const { ok: stateOk, expired, returnTo } = verifyState(rawState);
+    if (providerSentBack(req, res, "Apple", { error: req.body?.error, missing: idToken ? null : "id_token", returnTo })) return;
     // Login-CSRF guard: reject forged/expired state before verifying the token.
-    const { ok: stateOk, returnTo } = verifyState(rawState);
     if (!stateOk) {
       console.warn("[OAuth] Apple callback rejected: invalid/expired state");
-      res.redirect("/?error=auth_failed&reason=bad_state");
+      backToSignIn(req, res, expired ? "expired" : "trouble", returnTo);
       return;
     }
 
@@ -555,10 +642,10 @@ export function registerOAuthRoutes(app: Express) {
       clearAllSessionCookies(req, res);
       const cookieOptions = getSessionCookieOptions(req);
       res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
-      res.redirect(302, postLoginRedirect(returnTo, "/"));
+      res.redirect(302, landing(returnTo, "/"));
     } catch (error) {
       console.error("[OAuth] Apple callback failed", error);
-      res.redirect("/?error=auth_failed");
+      backToSignIn(req, res, "trouble", returnTo);
     }
   });
 
@@ -572,7 +659,7 @@ export function registerOAuthRoutes(app: Express) {
     if (!ENV.githubClientId) {
       // Redirect back to the profile with an error rather than dumping raw JSON,
       // so the player lands where they started with a clear message.
-      res.redirect("/profile?tab=tasks&error=github_not_configured");
+      res.redirect(githubLinkPath("not_configured"));
       return;
     }
     const params = new URLSearchParams({
@@ -590,19 +677,19 @@ export function registerOAuthRoutes(app: Express) {
   app.get("/api/oauth/github/callback", async (req: Request, res: Response) => {
     const code = getQueryParam(req, "code");
     if (!code) {
-      res.redirect("/profile?tab=tasks&error=github_no_code");
+      res.redirect(githubLinkPath("no_code"));
       return;
     }
     // Reject forged/expired state before doing any token work.
     const { ok: stateOk } = verifyState(getQueryParam(req, "state"));
     if (!stateOk) {
-      res.redirect("/profile?tab=tasks&error=github_bad_state");
+      res.redirect(githubLinkPath("bad_state"));
       return;
     }
     // Require an existing session — this endpoint only links, not logs in
     const sessionCookie = req.cookies?.[COOKIE_NAME];
     if (!sessionCookie) {
-      res.redirect("/profile?tab=tasks&error=github_auth_required");
+      res.redirect(githubLinkPath("auth_required"));
       return;
     }
     try {
@@ -612,7 +699,7 @@ export function registerOAuthRoutes(app: Express) {
       // Resolve the current logged-in user from the session cookie
       const session = await sdk.verifySession(sessionCookie);
       if (!session?.openId) {
-        res.redirect("/profile?tab=tasks&error=github_auth_required");
+        res.redirect(githubLinkPath("auth_required"));
         return;
       }
       const linked = await db.linkGithubToProfile(session.openId, {
@@ -621,15 +708,14 @@ export function registerOAuthRoutes(app: Express) {
         githubLinkedAt: new Date(),
       });
       if (!linked) {
-        res.redirect("/profile?tab=tasks&error=github_already_linked");
+        res.redirect(githubLinkPath("already_linked"));
         return;
       }
-      res.redirect("/profile?tab=tasks&github=linked");
+      res.redirect(githubLinkPath("linked"));
     } catch (err) {
+      // The cause stays in the log. The person gets a sentence they can use.
       console.error("[OAuth] GitHub callback failed:", err);
-      // Surface the underlying reason to the player so a failure is diagnosable.
-      const reason = err instanceof Error ? err.message.slice(0, 120) : "unknown";
-      res.redirect(`/profile?tab=tasks&error=github_failed&reason=${encodeURIComponent(reason)}`);
+      res.redirect(githubLinkPath("failed"));
     }
   });
 
@@ -670,7 +756,7 @@ export function registerOAuthRoutes(app: Express) {
 
     try {
       const token = nanoid(32);
-      const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+      const expiresAt = new Date(Date.now() + SIGN_IN_LASTS_MINUTES * 60 * 1000);
 
       // Where the link should open after sign-in. Kept server-side next to the
       // token so the emailed URL carries nothing a person could hand-edit. Only
@@ -707,16 +793,21 @@ export function registerOAuthRoutes(app: Express) {
   app.get("/api/auth/email/verify", async (req: Request, res: Response) => {
     const token = getQueryParam(req, "token");
     if (!token) {
-      res.redirect("/?error=invalid_token");
+      // A mail app can cut a long link short.
+      backToSignIn(req, res, "link", null);
       return;
     }
 
+    let returnTo: string | null = null;
     try {
       const emailToken = await db.findAndConsumeEmailToken(token);
       if (!emailToken) {
-        res.redirect("/?error=expired_token");
+        backToSignIn(req, res, "link", await spentLinkPlace(token));
         return;
       }
+      // Re-checked here as well as at request time, so a row written any other
+      // way still cannot send anyone off-site.
+      returnTo = normalizeReturnTo(emailToken.returnTo);
 
       const openId = `email:${emailToken.email}`;
 
@@ -749,13 +840,11 @@ export function registerOAuthRoutes(app: Express) {
       clearAllSessionCookies(req, res);
       const cookieOptions = getSessionCookieOptions(req);
       res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
-      // Back to the page the person asked from. Re-checked here as well as at
-      // request time, so a row written any other way still cannot send anyone
-      // off-site.
-      res.redirect(302, postLoginRedirect(normalizeReturnTo(emailToken.returnTo), "/profile"));
+      // Back to the page the person asked from.
+      res.redirect(302, landing(returnTo, "/profile"));
     } catch (error) {
       console.error("[Auth] Email verify failed:", error);
-      res.redirect("/?error=auth_failed");
+      backToSignIn(req, res, "trouble", returnTo);
     }
   });
 }

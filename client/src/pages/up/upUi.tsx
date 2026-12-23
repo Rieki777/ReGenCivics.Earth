@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getGoogleLoginUrl } from "@/const";
 import { trpc } from "@/lib/trpc";
+import { emailLinkRefusal } from "@shared/signInProblem";
 import { UP_PATH_BASE, upBrandImg } from "@shared/upRoutes";
 import { getUpQuest, type UpUpgradeStatus } from "@shared/upGame";
 import { newTicket, rememberPending, UP_TICKET_PARAM, type UpPending } from "./upPending";
@@ -181,7 +182,15 @@ export function UpSignInProvider({ children }: { children: ReactNode }) {
         setSent(true);
       } else {
         const data = await res.json().catch(() => ({}));
-        setError(data.error || "That didn't send. Try again in a moment.");
+        const said = emailLinkRefusal(
+          {
+            status: res.status,
+            retryAfter: res.headers.get("Retry-After"),
+            error: data.error,
+          },
+          true
+        );
+        setError(said ?? "That didn't send. Try again in a moment.");
       }
     } catch {
       setError("No connection. Try again in a moment.");

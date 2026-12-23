@@ -5,11 +5,19 @@
  * to the account (linkMyVote), which is how a vote cast as a guest comes to
  * carry the voter's badge. The vote pages keep their key in localStorage under
  * the names below; they are read here, never written.
+ *
+ * While the calls are paused (Admin > Events) there is no call time to vote
+ * on: the Season's nudge says so in its place, and the Circle's stays away.
+ * Between dates the Season's vote is open, for the time the next ones will use.
  */
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
-import { CheckCircle2, Vote } from "lucide-react";
+import { CheckCircle2, PauseCircle, Vote } from "lucide-react";
+import { useLivePause } from "@/components/LivePauseNotice";
+import { useSeasonSchedule } from "@/hooks/useSeasonSchedule";
+import { LIVE_PAUSE_NOTICE, liveSeriesOf } from "@shared/livePause";
+import { DATES_NOT_SET, seasonProgress, takesTimeVotes, type SeasonPhase } from "@shared/seasonProgress";
 import { ACTIVE_SEASON } from "@shared/seasonSchedule";
 import { MEMBER_BADGE_LABEL, type MemberBadge } from "@shared/memberBadges";
 
@@ -47,8 +55,32 @@ function Nudge({ voted, href, label, votedLine }: { voted: boolean | null; href:
   );
 }
 
-/** For accepted land projects: the Season Schedule vote. */
+const ACTIVE_SERIES = liveSeriesOf({ season: ACTIVE_SEASON, type: "episode" });
+
+/** Where the active Season's calls stand. Unknown until the site has answered. */
+export function useSeasonCalls(): SeasonPhase {
+  const { config, data, sessions } = useSeasonSchedule();
+  const pause = useLivePause();
+  return seasonProgress({
+    // The opening dates the hook shows until the rows load are not an answer.
+    rows: data?.sessions?.length ? sessions : null,
+    paused: pause.known ? ACTIVE_SERIES != null && pause[ACTIVE_SERIES] : null,
+    now: new Date(),
+    total: config.weeks.length,
+  }).phase;
+}
+
+/** Whether the Circle's calls are running. Unknown until the site has answered. */
+export type CallsState = "unknown" | "running" | "paused";
+
+export function useCircleCalls(enabled = true): CallsState {
+  const paused = trpc.interopSessions.schedule.useQuery(undefined, { enabled }).data?.paused;
+  return paused === undefined ? "unknown" : paused ? "paused" : "running";
+}
+
+/** For accepted land projects: the Season Schedule vote, or the pause while there is none. */
 export function SeasonVoteNudge() {
+  const calls = useSeasonCalls();
   const [voted, setVoted] = useState<boolean | null>(null);
   const link = trpc.seasonSchedule.linkMyVote.useMutation({
     onSuccess: (r) => setVoted(r.voted),
@@ -58,10 +90,29 @@ export function SeasonVoteNudge() {
     link.mutate({ season: ACTIVE_SEASON, voterKey: storedKey(SEASON_VOTER_KEY_STORAGE) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return <Nudge voted={voted} href="/season-schedule" label="Vote for your Season's call time" votedLine="You have voted for your Season's call time. Change your picks any week." />;
+  if (calls === "paused") {
+    return (
+      <div className="mb-3 rounded-lg bg-white/10 p-3">
+        <p className="flex items-center gap-2 text-sm font-semibold text-white">
+          <PauseCircle className="h-4 w-4 shrink-0 text-[#e3ac4f]" aria-hidden="true" /> {LIVE_PAUSE_NOTICE.heading}
+        </p>
+        <p className="mt-1 text-sm text-white/90">{LIVE_PAUSE_NOTICE.whenBack}</p>
+        <Link href={LIVE_PAUSE_NOTICE.recordingsHref} className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-white underline decoration-[#7dd87d] decoration-2 underline-offset-4 hover:decoration-white">
+          {LIVE_PAUSE_NOTICE.recordingsLabel} &rarr;
+        </Link>
+      </div>
+    );
+  }
+  if (!takesTimeVotes(calls)) return null;
+  return (
+    <>
+      {calls === "between" && <p className="mb-3 text-sm text-white/90">{DATES_NOT_SET}</p>}
+      <Nudge voted={voted} href="/season-schedule" label="Vote for your Season's call time" votedLine="You have voted for your Season's call time. Change your picks any week." />
+    </>
+  );
 }
 
-/** For Alliance Partners: the Interoperability Circle vote. */
+/** For Alliance Partners: the Interoperability Circle vote. Show it only while the Circle runs (useCircleCalls). */
 export function CircleVoteNudge() {
   const [voted, setVoted] = useState<boolean | null>(null);
   const link = trpc.interopSessions.linkMyVote.useMutation({

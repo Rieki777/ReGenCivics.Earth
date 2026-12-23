@@ -42,5 +42,7 @@ describe("ApplicantStatusEmailDialog", () => {
     );
     expect(screen.queryByText("Open in email composer")).toBeNull();
     expect(screen.getByRole("button", { name: /Send to 1/ })).toBeDefined();
+    // An approval sends the vote only while the calls run (approvalLetter.test.tsx).
+    expect(screen.getByText(/^Approving a project emails it the approval letter\./)).toBeDefined();
   });
 });

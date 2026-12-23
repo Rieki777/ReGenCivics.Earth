@@ -36,6 +36,7 @@ import {
   OUTBOUND_WRITE_SURFACE_BLOCK,
 } from "../lib/adminAIPrompt";
 import { loadAdminVoiceContextBlock } from "../lib/adminVoiceContext";
+import { isRealBounty } from "../lib/exampleBounties";
 
 /**
  * computeEcosystemSnapshot: a single read-only aggregate of the ecosystem's
@@ -226,7 +227,7 @@ export async function computeOperatorPulse(nowMs: number = Date.now()): Promise<
         roleSlug: bounties.roleSlug,
       })
       .from(bounties)
-      .where(eq(bounties.sourceType, "call_task")),
+      .where(and(eq(bounties.sourceType, "call_task"), isRealBounty())),
   ]);
 
   const investors = await db.getAllInvestorInquiries();
@@ -894,8 +895,12 @@ export const imageStudioRouter = router({
           temp: true,
         })
       );
-      const results = await Promise.all(jobs);
-      return { variations: results.map(r => r.url), keys: results.map(r => r.key) };
+      // Some can fail, or the day's pictures can run out halfway. Show the ones that were made.
+      const results = await Promise.allSettled(jobs);
+      const made = results.flatMap(r => (r.status === "fulfilled" ? [r.value] : []));
+      const failed = results.find(r => r.status === "rejected");
+      if (made.length === 0 && failed) throw failed.reason;
+      return { variations: made.map(r => r.url), keys: made.map(r => r.key) };
     }),
 
   applyVariation: adminProcedure

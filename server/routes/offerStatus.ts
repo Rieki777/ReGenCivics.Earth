@@ -6,11 +6,11 @@
  * accepted or declined email.
  *
  * All three are public MUTATIONS, so the token travels in a POST body and
- * never in a query string or an access log. Each is rate limited per IP
- * before any database work (offer_status_view 60, offer_status_write 10, per
- * 15 minutes). A wrong, unknown or expired token answers the same NOT_FOUND,
- * with the same words, so a guess learns nothing. The token is never logged
- * or echoed back.
+ * never in a query string or an access log. Each is rate limited before any
+ * database work, per account or per connection when signed out
+ * (offer_status_view 60, offer_status_write 10, per 15 minutes). A wrong,
+ * unknown or expired token answers the same NOT_FOUND, with the same words,
+ * so a guess learns nothing. The token is never logged or echoed back.
  *
  * Once an offer is linked to an account (userId set), the link is read-only:
  * the account holder withdraws from Your contributions instead.

@@ -218,13 +218,13 @@ const IntroSections = memo(function IntroSections({
           <div className="flex flex-wrap gap-3">
             <a
               href={seasonTwoOpen ? '/season2' : '/schedule'}
-              className="inline-flex items-center gap-2 bg-[#7dd87d] hover:bg-[#9de89d] text-[#1a472a] px-4 py-2 rounded-xl font-semibold transition-colors text-sm"
+              className="inline-flex items-center gap-2 pointer-coarse:min-h-11 bg-[#7dd87d] hover:bg-[#9de89d] text-[#1a472a] px-4 py-2 rounded-xl font-semibold transition-colors text-sm"
             >
               {seasonTwoOpen ? 'Season Two, and how it works' : 'Every session, past and upcoming'}
             </a>
             <a
               href={seasonTwoOpen ? '/schedule' : '/season2'}
-              className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/20"
+              className="inline-flex items-center gap-2 pointer-coarse:min-h-11 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/20"
             >
               <Calendar className="w-4 h-4" />
               {seasonTwoOpen ? 'Add all sessions to your calendar' : 'Season Two, and how it works'}
@@ -232,7 +232,7 @@ const IntroSections = memo(function IntroSections({
             {!seasonTwoOpen && (
               <a
                 href="/season-schedule"
-                className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/20"
+                className="inline-flex items-center gap-2 pointer-coarse:min-h-11 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/20"
               >
                 <Clock className="w-4 h-4" />
                 Season Two's weekly time
@@ -347,7 +347,7 @@ const SlotList = memo(function SlotList({
                 onClick={() => onToggle(slot.key)}
                 disabled={disabled}
                 aria-pressed={isMine}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl font-semibold text-sm transition-colors disabled:opacity-60 ${
+                className={`inline-flex items-center gap-2 pointer-coarse:min-h-11 px-4 py-2 rounded-xl font-semibold text-sm transition-colors disabled:opacity-60 ${
                   isMine
                     ? 'bg-[#7dd87d] text-[#1a472a]'
                     : 'bg-white/10 hover:bg-white/20 text-white border border-white/20'
@@ -511,7 +511,7 @@ const DirectorySection = memo(function DirectorySection({ directory }: { directo
                   href={entry.repoUrl}
                   target="_blank"
                   rel="noopener noreferrer nofollow"
-                  className="inline-flex items-center gap-1 text-[#7dd87d] hover:text-[#9de89d] text-sm underline underline-offset-2"
+                  className="inline-flex items-center gap-1 pointer-coarse:min-h-11 text-[#7dd87d] hover:text-[#9de89d] text-sm underline underline-offset-2"
                 >
                   {repoLabel(entry.repoUrl)}
                   <ExternalLink className="w-3 h-3" />
@@ -522,7 +522,7 @@ const DirectorySection = memo(function DirectorySection({ directory }: { directo
           ))}
         </ul>
         {(directory.total ?? 0) > directory.entries.length && (
-          <p className="text-white/40 text-xs mt-4">
+          <p className="text-white/70 text-xs mt-4">
             Showing the {directory.entries.length} most recently updated of {directory.total}.
           </p>
         )}
@@ -609,7 +609,7 @@ const JoinFooter = memo(function JoinFooter({
         {isAuthenticated ? (
           <a
             href="/profile"
-            className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/20"
+            className="inline-flex items-center gap-2 pointer-coarse:min-h-11 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/20"
           >
             <UserRound className="w-4 h-4" />
             Your profile
@@ -618,7 +618,7 @@ const JoinFooter = memo(function JoinFooter({
           <button
             type="button"
             onClick={onCreateProfile}
-            className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/20"
+            className="inline-flex items-center gap-2 pointer-coarse:min-h-11 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/20"
           >
             <UserRound className="w-4 h-4" />
             Create your profile
@@ -679,7 +679,7 @@ const ClosingSections = memo(function ClosingSections({
               href="https://www.youtube.com/@SEEDSRegenerativeEconomies"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 text-white/70 hover:text-white text-sm"
+              className="inline-flex items-center gap-2 pointer-coarse:min-h-11 text-white/70 hover:text-white text-sm"
             >
               <ExternalLink className="w-4 h-4" />
               Follow the season live on YouTube
@@ -961,7 +961,7 @@ function InteropSessionsBody() {
                   {setTool.isError && (
                     <p className="text-red-300 text-sm mt-2">{setTool.error.message}</p>
                   )}
-                  <p className="text-white/40 text-xs mt-3">
+                  <p className="text-white/70 text-xs mt-3">
                     Public, and it is the list the first session starts from. No email needed for this.
                   </p>
                 </div>
@@ -1042,7 +1042,7 @@ function InteropSessionsBody() {
             {join.isError && (
               <p className="text-red-300 text-sm mb-4">{join.error.message || 'That did not go through. Try again in a minute.'}</p>
             )}
-            {!paused && <p className="text-white/40 text-xs mb-5">
+            {!paused && <p className="text-white/70 text-xs mb-5">
               An email is all reminders need. Your name comes from the field above. Every email has a link to leave.
               The repo and agent build the register of what the movement is running, so the first session can start
               from a real list instead of a blank screen. Leave them empty if you would rather not say.

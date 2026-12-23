@@ -2,95 +2,25 @@
  * The per-email sign-in limit with Redis connected (security review
  * 2026-09-28, the lockout finding).
  *
- * checkKeyedLimit counts sign-in links per inbox, 3 per 15 minutes. The
- * Redis path used redisRateLimit, which records every request before it
- * counts, refused ones included. Anyone can ask for someone else's address,
- * so one request every 4 minutes kept that address over the limit forever:
- * each refusal pushed the window forward, no new link was ever issued, and
- * the owner's own attempts all got "try again in 15 minutes".
- *
- * redisKeyedLimit (server/cache.ts) takes a refused request back out, so it
- * never extends the window. This runs it against a small in-memory stand-in
- * for the sorted-set commands it uses, on a simulated clock. No Redis, no
- * database.
+ * checkKeyedLimit counts sign-in links per inbox, 3 per 15 minutes, and
+ * anyone can ask for a link to someone else's address. redisKeyedLimit
+ * (server/cache.ts) takes a refused request back out, so it never extends the
+ * window and the owner still gets a link. This runs it against a small
+ * in-memory stand-in for the sorted-set commands it uses, on a simulated
+ * clock. No Redis, no database. The limits on procedures count through it too:
+ * server/rate-limit-counting.test.ts.
  */
 import { describe, expect, it } from "vitest";
-import { redisKeyedLimit, type KeyedLimitMulti, type KeyedLimitRedis } from "./cache";
+import { redisKeyedLimit, type KeyedLimitRedis } from "./cache";
+import { redisInMemory } from "./test-redis";
 
 const MIN = 60_000;
 const WINDOW = 15 * MIN;
 const MAX = 3;
 
-/** ZADD / ZREMRANGEBYSCORE / ZCARD / ZRANGE WITHSCORES / ZREM / EXPIRE over a Map, MULTI run in order. */
-function fakeRedis() {
-  const sets = new Map<string, Array<{ score: number; value: string }>>();
-  const setOf = (key: string) => {
-    let s = sets.get(key);
-    if (!s) {
-      s = [];
-      sets.set(key, s);
-    }
-    return s;
-  };
-  const client: KeyedLimitRedis = {
-    multi() {
-      const ops: Array<() => unknown> = [];
-      const m: KeyedLimitMulti = {
-        zRemRangeByScore(key, min, max) {
-          ops.push(() => {
-            const s = setOf(key);
-            const keep = s.filter((e) => e.score < min || e.score > max);
-            const removed = s.length - keep.length;
-            sets.set(key, keep);
-            return removed;
-          });
-          return m;
-        },
-        zAdd(key, member) {
-          ops.push(() => {
-            const s = setOf(key);
-            const existing = s.find((e) => e.value === member.value);
-            if (existing) {
-              existing.score = member.score;
-              return 0;
-            }
-            s.push({ ...member });
-            s.sort((a, b) => a.score - b.score);
-            return 1;
-          });
-          return m;
-        },
-        zCard(key) {
-          ops.push(() => setOf(key).length);
-          return m;
-        },
-        zRangeWithScores(key, start, stop) {
-          ops.push(() => setOf(key).slice(start, stop + 1).map((e) => ({ ...e })));
-          return m;
-        },
-        expire() {
-          ops.push(() => 1);
-          return m;
-        },
-        async exec() {
-          return ops.map((op) => op());
-        },
-      };
-      return m;
-    },
-    async zRem(key, member) {
-      const s = setOf(key);
-      const keep = s.filter((e) => e.value !== member);
-      sets.set(key, keep);
-      return s.length - keep.length;
-    },
-  };
-  return { client, size: (key: string) => setOf(key).length };
-}
-
 describe("redisKeyedLimit", () => {
   it("never counts a refused request, so asking over and over can't keep an address locked", async () => {
-    const { client, size } = fakeRedis();
+    const { client, size } = redisInMemory();
     const key = "authmail:victim";
     const t0 = Date.parse("2026-09-28T10:00:00Z");
     const ask = (at: number) => redisKeyedLimit(key, MAX, WINDOW, client, at);
@@ -111,7 +41,7 @@ describe("redisKeyedLimit", () => {
   });
 
   it("under the review's attack schedule, new links keep being issued and the owner gets through", async () => {
-    const { client } = fakeRedis();
+    const { client } = redisInMemory();
     const key = "authmail:victim2";
     const t0 = Date.parse("2026-09-28T10:00:00Z");
     const issued: number[] = [];
@@ -140,7 +70,7 @@ describe("redisKeyedLimit", () => {
   });
 
   it("counts two requests in the same millisecond as two", async () => {
-    const { client, size } = fakeRedis();
+    const { client, size } = redisInMemory();
     const at = Date.parse("2026-09-28T10:00:00Z");
     await Promise.all([1, 2, 3].map(() => redisKeyedLimit("authmail:same-ms", MAX, WINDOW, client, at)));
     expect(size("authmail:same-ms")).toBe(3);

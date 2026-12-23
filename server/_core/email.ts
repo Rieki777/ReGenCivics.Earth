@@ -265,7 +265,7 @@ export function wrapLinksWithTracking(html: string, emailLogId?: number): string
 //     and count against their own rolling hour instead (default 200 recipients,
 //     AUTH_EMAIL_RATE_LIMIT_PER_HOUR). Anything that fans out (campaign
 //     notices, digests, Outbound) can then never lock people out of signing
-//     in. The request route has its own per-IP limit (5 a minute).
+//     in. The request route has its own per-IP limit (100 in ten minutes).
 //
 // These are in-memory and reset on restart. They supplement EMAIL_HOLD, not replace it.
 // ─────────────────────────────────────────────────────────────────────────────

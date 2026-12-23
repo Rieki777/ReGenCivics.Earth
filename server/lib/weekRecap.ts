@@ -2,13 +2,14 @@
  * Read the recap for one week board. Select only. A failed read returns
  * an empty recap so the board still opens.
  */
-import { eq, inArray, like, or } from "drizzle-orm";
+import { and, eq, inArray, like, or } from "drizzle-orm";
 import { episodeByWeek } from "@shared/season2Curriculum";
 import { assembleWeekRecap, type WeekRecap, type WeekRecapRecording } from "@shared/weekRecap";
 import { bounties, callInsights, events, recordings } from "../../drizzle/schema";
 import { APP_BASE_URL } from "../_core/email";
 import { logger } from "../_core/logger";
 import { getDb } from "../db";
+import { isRealBounty } from "./exampleBounties";
 
 const log = logger("week-recap");
 
@@ -83,7 +84,7 @@ export async function loadWeekRecap(week: number, origin = APP_BASE_URL): Promis
         workStatus: bounties.workStatus,
       })
       .from(bounties)
-      .where(inArray(bounties.recordingId, ids));
+      .where(and(inArray(bounties.recordingId, ids), isRealBounty()));
     const openTask = new Set<string>(OPEN_TASK);
     for (const row of taskRows) {
       if (row.recordingId == null || !openTask.has(row.workStatus)) continue;

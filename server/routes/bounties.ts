@@ -42,6 +42,7 @@ import { payRole, reverseRole, getTierAmounts, meetsLargeTierFloor, getBountyPer
 import { computeBountyAmount, getCommittedEmission, type ImpactLevel, type ValuationBreakdown } from "../db/bountyValuation";
 import { getGameVariable } from "../game";
 import { sanitizeInput } from "../_core/security";
+import { isExampleBounty, isRealBounty } from "../lib/exampleBounties";
 
 type DbInstance = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
@@ -264,16 +265,16 @@ export const bountiesRouter = router({
       }
       const filters = [
         or(eq(bounties.workStatus, "open"), eq(bounties.workStatus, "accepted")),
+        isRealBounty(),
         input.sourceType ? eq(bounties.sourceType, input.sourceType) : undefined,
         input.tier ? eq(bounties.tier, input.tier) : undefined,
         input.roleSlug ? eq(bounties.roleSlug, input.roleSlug) : undefined,
         circleSlugs ? inArray(bounties.roleSlug, circleSlugs) : undefined,
       ].filter(Boolean) as ReturnType<typeof eq>[];
-      const where = filters.length === 1 ? filters[0] : and(...filters);
       const rows = await db
         .select()
         .from(bounties)
-        .where(where)
+        .where(and(...filters))
         .orderBy(desc(bounties.createdAt))
         .limit(input.limit);
       if (!rows.length) return [];
@@ -340,10 +341,13 @@ export const bountiesRouter = router({
         throw new TRPCError({ code: "CONFLICT", message: "Role is already claimed" });
       }
       const [bounty] = await db
-        .select({ workStatus: bounties.workStatus })
+        .select({ workStatus: bounties.workStatus, githubRepo: bounties.githubRepo })
         .from(bounties)
         .where(eq(bounties.id, role.bountyId))
         .limit(1);
+      if (bounty && isExampleBounty(bounty)) {
+        throw new TRPCError({ code: "CONFLICT", message: "This bounty was an example, so it can't be claimed." });
+      }
       if (!bounty || (bounty.workStatus !== "open" && bounty.workStatus !== "accepted")) {
         throw new TRPCError({ code: "CONFLICT", message: "Bounty is not open for claiming" });
       }
@@ -660,17 +664,22 @@ export const bountiesRouter = router({
         emptyCallTaskBoardCounts,
         isCallTaskStuck,
       } = await import("../../shared/callTaskBoard");
-      if (!db) return { rows: [], counts: emptyCallTaskBoardCounts() };
+      if (!db) return { rows: [], examples: [], counts: emptyCallTaskBoardCounts() };
 
-      const rows = await db
+      const allRows = await db
         .select()
         .from(bounties)
         .where(eq(bounties.sourceType, "call_task"))
         .orderBy(desc(bounties.updatedAt))
         .limit(Math.min(input.limit * 3, 300));
+      // Examples are listed apart and never counted: nobody has to find people for them.
+      const examples = allRows
+        .filter(isExampleBounty)
+        .map((b) => ({ id: b.id, title: b.title, createdAt: b.createdAt }));
+      const rows = allRows.filter((b) => !isExampleBounty(b));
 
       if (!rows.length) {
-        return { rows: [], counts: emptyCallTaskBoardCounts() };
+        return { rows: [], examples, counts: emptyCallTaskBoardCounts() };
       }
 
       const ids = rows.map((b) => b.id);
@@ -778,7 +787,7 @@ export const bountiesRouter = router({
         .slice(0, input.limit)
         .map(({ _like, ...rest }) => rest);
 
-      return { rows: filtered, counts };
+      return { rows: filtered, examples, counts };
     }),
 
   // ── Maintainer: attach unmatched merge to a role ──────────────────────────
@@ -949,7 +958,7 @@ export const bountiesRouter = router({
       const db = await getDb();
       if (!db) return null;
       const [bounty] = await db.select().from(bounties).where(eq(bounties.id, input.bountyId)).limit(1);
-      if (!bounty) return null;
+      if (!bounty || isExampleBounty(bounty)) return null;
       const roles = await db.select().from(bountyRoles).where(eq(bountyRoles.bountyId, input.bountyId));
       const artifacts = await db.select().from(bountyArtifacts)
         .where(eq(bountyArtifacts.bountyId, input.bountyId)).orderBy(desc(bountyArtifacts.createdAt));
@@ -986,7 +995,11 @@ export const bountiesRouter = router({
       const paidRoles = await db
         .select()
         .from(bountyRoles)
-        .where(and(inArray(bountyRoles.role, ["doer", "shipper"]), eq(bountyRoles.payStatus, "paid")))
+        .where(and(
+          inArray(bountyRoles.role, ["doer", "shipper"]),
+          eq(bountyRoles.payStatus, "paid"),
+          inArray(bountyRoles.bountyId, db.select({ id: bounties.id }).from(bounties).where(isRealBounty())),
+        ))
         .orderBy(desc(bountyRoles.paidAt))
         .limit(input.limit);
       if (!paidRoles.length) return [];

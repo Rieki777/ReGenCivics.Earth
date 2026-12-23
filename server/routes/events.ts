@@ -124,6 +124,9 @@ const SEED_EVENTS = [
   }),
 ];
 
+/** How long an event list waits for the syncs that carry a vote into the session times. */
+const VOTE_SYNC_WAIT_MS = 2_000;
+
 // ─────────────────────────────────────────────────────────────
 // Helper: ensure events are seeded from the hardcoded list
 // ─────────────────────────────────────────────────────────────
@@ -136,11 +139,16 @@ async function ensureEventsSeed() {
       await database.insert(events).values(SEED_EVENTS as any);
     }
     await syncCatalogEvents();
-    // Weekly Interoperability Circle rows, from the live time vote. Throttled
-    // to one run a minute, so this costs nothing on most list calls.
-    await syncInteropCircle();
-    // Season episode times, from each Season's vote (ADR-64). Same throttle.
-    await syncSeasonSchedules();
+    // Weekly Interoperability Circle rows and Season episode times, from their
+    // live votes (ADR-64). Each runs at most once a minute, so this costs
+    // nothing on most list calls. The list waits for the runs it starts, so the
+    // first page load after a vote moves a session shows the new time. It stops
+    // waiting after two seconds, because a run that moves a session goes on to
+    // write to everyone signed up for it.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const longEnough = new Promise<void>((resolve) => { timer = setTimeout(resolve, VOTE_SYNC_WAIT_MS); });
+    await Promise.race([Promise.all([syncInteropCircle(), syncSeasonSchedules()]), longEnough])
+      .finally(() => clearTimeout(timer));
   } catch {
     // Non-fatal, seed runs once, fails silently if table not ready yet
   }

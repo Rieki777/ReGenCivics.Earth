@@ -2,6 +2,8 @@
  * /apply/alliance/status: where an Alliance Partner application stands, and
  * the next steps once it is approved (ADR-72): vote for the Interoperability
  * Circle's weekly call time, subscribe to its calendar, and come to the calls.
+ * While the Circle is on a break (Admin > Events) the page says that, and
+ * offers the recordings in place of the vote and the calendar.
  */
 import type { ReactNode } from "react";
 import { Link } from "wouter";
@@ -10,7 +12,9 @@ import { trpc } from "@/lib/trpc";
 import { SEO } from "@/components/SEO";
 import { CheckCircle2, Circle, Clock } from "lucide-react";
 import { ALLIANCE_APPLY_PATH, ALLIANCE_STATUS_PATH } from "@shared/allianceApplication";
-import { CircleVoteNudge } from "@/components/CallTimeVoteNudge";
+import { INTEROP_PAUSED_NOTICE } from "@shared/interopCircle";
+import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
+import { CircleVoteNudge, useCircleCalls, type CallsState } from "@/components/CallTimeVoteNudge";
 
 export const ALLIANCE_STATUS_SIGN_IN_HREF = `/sign-in?returnTo=${encodeURIComponent(ALLIANCE_STATUS_PATH)}`;
 
@@ -39,14 +43,26 @@ export function alliancePosition(status: string): { done: number; current: strin
 
 const link = "inline-flex items-center min-h-11 text-sm text-[#7dd87d] hover:text-white underline-offset-4 hover:underline transition-colors";
 
-function message(status: string, org: string): ReactNode {
+/**
+ * What an approved partner reads. Until the site knows whether the Circle is
+ * running, it claims neither. It never says they are signed up: this page
+ * cannot see that, and the approval letter says it when it is so.
+ */
+function approvedMessage(org: string, circle: CallsState): string {
+  const partner = `${org} is an Alliance Partner.`;
+  if (circle === "paused") return `${partner} Alliance Partners meet in the Interoperability Circle. ${INTEROP_PAUSED_NOTICE}`;
+  if (circle === "running") return `${partner} Alliance Partners meet in the Interoperability Circle, which picks its weekly time together.`;
+  return partner;
+}
+
+function message(status: string, org: string, circle: CallsState): ReactNode {
   switch (status) {
     case "draft": return "Your application is saved as a draft. Finish it and send it when you are ready.";
     case "submitted": return "The review team reads applications as they come in. You can still change anything in it.";
     case "under_review": return "The team is reading your application and may write to you with questions.";
     case "changes_requested": return "The review team asked for a few changes. Their note is below.";
     case "approved":
-    case "active": return `${org} is an Alliance Partner. You are signed up for every Interoperability Circle week, and the Circle picks its weekly time together.`;
+    case "active": return approvedMessage(org, circle);
     case "inactive": return `${org}'s partnership is paused. Write to us from the Connect page to pick it up again.`;
     case "rejected": return "Thank you for applying. The partnership isn't the right fit right now. You are welcome to update your application and send it again.";
     default: return "Your application is being processed.";
@@ -56,6 +72,9 @@ function message(status: string, org: string): ReactNode {
 export default function AllianceApplyStatus() {
   const { user, loading } = useAuth();
   const mine = trpc.allianceApplications.mine.useQuery(undefined, { enabled: !!user });
+  const app = mine.data?.[0];
+  const approved = app && (app.status === "approved" || app.status === "active");
+  const circle = useCircleCalls(!!approved);
 
   if (loading || (user && mine.isLoading)) {
     return <div className="min-h-screen flex items-center justify-center bg-[#f0ebe3]"><div className="animate-spin w-8 h-8 border-4 border-[#7dd87d] border-t-transparent rounded-full" /></div>;
@@ -75,8 +94,6 @@ export default function AllianceApplyStatus() {
     );
   }
 
-  const app = mine.data?.[0];
-  const approved = app && (app.status === "approved" || app.status === "active");
   const editable = app && !["approved", "active", "inactive"].includes(app.status);
 
   return (
@@ -148,7 +165,7 @@ export default function AllianceApplyStatus() {
                   return (
                     <li key={step.key} className="flex items-start gap-4" aria-current={current ? "step" : undefined} data-step-state={complete ? "complete" : current ? "current" : "pending"}>
                       <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${complete ? "bg-[#7dd87d] text-[#1a472a]" : current ? "bg-[#1a472a] text-white ring-4 ring-[#7dd87d]/30" : "bg-[#1a472a]/10 text-[#1a472a]/75"}`}>
-                        {complete ? <CheckCircle2 className="w-5 h-5" /> : current ? <Clock className="w-4 h-4" /> : <span className="text-xs font-bold">{i + 1}</span>}
+                        {complete || (current && step.key === "approved") ? <CheckCircle2 className="w-5 h-5" /> : current ? <Clock className="w-4 h-4" /> : <span className="text-xs font-bold">{i + 1}</span>}
                       </div>
                       <div>
                         <p className="font-semibold text-sm text-[#1a472a]">{step.label}</p>
@@ -162,16 +179,21 @@ export default function AllianceApplyStatus() {
 
             <div className="bg-[#1a472a] text-white rounded-2xl p-6">
               <p className="text-[#7dd87d] text-xs font-semibold uppercase tracking-widest mb-2">Current status</p>
-              <p className="text-white/90">{message(app.status, app.organizationName || "Your organization")}</p>
+              <p className="text-white/90">{message(app.status, app.organizationName || "Your organization", circle)}</p>
               {app.reviewNote && (app.status === "changes_requested" || app.status === "rejected") && (
                 <p className="mt-3 whitespace-pre-wrap rounded-lg bg-white/10 p-3 text-sm text-white/90">{app.reviewNote}</p>
               )}
               {approved ? (
                 <div className="mt-4 pt-4 border-t border-white/10">
-                  <CircleVoteNudge />
+                  {circle === "running" && <CircleVoteNudge />}
                   <ul className="flex flex-wrap gap-x-5 gap-y-1">
-                    <li><Link href="/interop-sessions" className={link}>The Circle page and time vote &rarr;</Link></li>
-                    <li><a href="/calendar/interop-circle.ics" className={link}>Subscribe to the Circle calendar &rarr;</a></li>
+                    {circle === "paused" && (
+                      <li><Link href={LIVE_PAUSE_NOTICE.recordingsHref} className={link}>{LIVE_PAUSE_NOTICE.recordingsLabel} &rarr;</Link></li>
+                    )}
+                    <li><Link href="/interop-sessions" className={link}>{circle === "running" ? "The Circle page and time vote" : "The Circle page"} &rarr;</Link></li>
+                    {circle === "running" && (
+                      <li><a href="/calendar/interop-circle.ics" className={link}>Subscribe to the Circle calendar &rarr;</a></li>
+                    )}
                     <li><Link href="/interop-sessions#directory" className={link}>Meet the other partners' tools &rarr;</Link></li>
                   </ul>
                 </div>
