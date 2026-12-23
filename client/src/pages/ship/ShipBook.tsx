@@ -438,7 +438,7 @@ export default function ShipBook() {
               <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-[#3ddc84]/40 bg-[#3ddc84]/[0.06] px-3 py-2 text-sm">
                 <span className="font-semibold">{bookLength === 1 ? "One week" : bookLength === 4 ? "A month (4 weeks)" : `${bookLength} weeks`}:</span>
                 {filterPct > 0 ? (
-                  <span className="font-semibold text-[#2f5d3a] dark:text-[#7dd87d]">{filterPct}% off, stacked on the 50% first year</span>
+                  <span className="font-semibold text-[#2f5d3a] dark:text-[#7dd87d]">{filterPct}% off, plus 50% off through early April 2027</span>
                 ) : (
                   <span className="text-muted-foreground">base rate, 50% off through early April 2027</span>
                 )}

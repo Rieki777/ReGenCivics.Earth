@@ -92,13 +92,17 @@ export function computeVoyagePrice(nights: number, multiplier = 1): VoyagePrice 
   const m = multiplier > 0 ? multiplier : 1;
   const rentalTotal = Math.round(TRIAL_RENTAL_NIGHTLY_USD * nights * m);
   const offeringTotal = Math.round(TRIAL_OFFERING_NIGHTLY_USD * nights * m);
+  const total = rentalTotal + offeringTotal;
   return {
     nights,
     multiplier: m,
-    anchorTotal: Math.round(ANCHOR_NIGHTLY_USD * nights * m),
+    // Her full rate, crossed out beside a discount. The multiplier moves the ask
+    // and never this: multiplied, year two showed "$33,600, 57% off" for a month
+    // whose real full price is $16,800. It never sits below the ask.
+    anchorTotal: Math.max(ANCHOR_NIGHTLY_USD * nights, total),
     rentalTotal,
     offeringTotal,
-    total: rentalTotal + offeringTotal,
+    total,
   };
 }
 

@@ -1718,12 +1718,15 @@ export default function Quest() {
  * (Phase 2 router). When the user is signed out or has no paths declared yet,
  * still shows the four portal silhouettes so newcomers can see the journey.
  */
-function PathProgressionSection() {
+export function PathProgressionSection() {
   // Path filter state lives in the URL hash (#path=investor) so other
   // sections of /quest can subscribe via useActivePathHash without
   // prop-drilling. Phase 3.2 spec.
   const [activePath, setActivePath] = useActivePathHash();
+  const { isAuthenticated } = useAuth();
+  // Signed-in only: a "Please login" answer sends the whole page to sign-in (main.tsx).
   const myPaths = trpc.playerPaths.getMyPaths.useQuery(undefined, {
+    enabled: isAuthenticated,
     staleTime: 60_000,
     retry: false,
   });
