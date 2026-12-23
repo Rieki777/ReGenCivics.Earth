@@ -10,7 +10,8 @@ name: Contrast Audit
 # fails when this PR adds failures on routes that both reports crawled.
 # A newly added route (for example /admin) is reported and does not
 # fail the job on first appearance. Do not bump a number to hide a
-# regression.
+# regression. A page that did not load has no count: on this branch that
+# fails the job, on main it leaves the page out of the comparison.
 
 on:
   pull_request:
@@ -98,56 +99,9 @@ jobs:
             const fs = require('fs');
             const pr = JSON.parse(fs.readFileSync('audits/contrast-report-pr.json', 'utf8'));
             const main = JSON.parse(fs.readFileSync('audits/contrast-report-main.json', 'utf8'));
-            const count = (report, route) => {
-              const items = report.findings[route];
-              return Array.isArray(items) ? items.length : 0;
-            };
-            const mainRoutes = new Set(main.routes || []);
-            const shared = (pr.routes || []).filter((r) => mainRoutes.has(r));
-            const newRoutes = (pr.routes || []).filter((r) => !mainRoutes.has(r));
-            let sharedPr = 0;
-            let sharedMain = 0;
-            for (const route of shared) {
-              sharedPr += count(pr, route);
-              sharedMain += count(main, route);
-            }
-            const delta = sharedPr - sharedMain;
-            const lines = [];
-            lines.push('## Contrast Audit');
-            lines.push('');
-            lines.push(`PR: **${pr.totalFailures}** failures across ${pr.routes.length} routes.`);
-            lines.push(`Main: **${main.totalFailures}** failures across ${main.routes.length} routes.`);
-            lines.push(`Shared routes: PR **${sharedPr}** / main **${sharedMain}**.`);
-            lines.push('');
-            if (delta > 0) {
-              lines.push(`This PR introduces **${delta}** new contrast failures on routes both reports crawled.`);
-            } else if (delta < 0) {
-              lines.push(`This PR resolves **${-delta}** contrast failures on shared routes.`);
-            } else {
-              lines.push(`No change in failures on shared routes.`);
-            }
-            if (newRoutes.length) {
-              const newFails = newRoutes.reduce((sum, route) => sum + count(pr, route), 0);
-              lines.push('');
-              lines.push(`New routes (reported, not in the fail gate): ${newRoutes.join(', ')} (${newFails} findings).`);
-            }
-            lines.push('');
-            lines.push('Per-route delta:');
-            lines.push('');
-            lines.push('| Route | Main | PR | Δ |');
-            lines.push('|---|---|---|---|');
-            for (const route of pr.routes) {
-              const m = mainRoutes.has(route) ? count(main, route) : 'n/a';
-              const p = count(pr, route);
-              const d = typeof m === 'number' ? p - m : 'new';
-              const dStr = d === 0 ? '0' : (typeof d === 'number' && d > 0 ? `+${d}` : String(d));
-              lines.push(`| ${route} | ${m} | ${p} | ${dStr} |`);
-            }
-            lines.push('');
-            lines.push('See `audits/contrast-report-pr.json` artifact for full per-element details.');
-            lines.push('');
-            lines.push('_Job fails when this PR adds contrast failures on routes that both reports crawled._');
-            const body = lines.join('\n');
+            // The rules, and their tests, are in scripts/contrast-compare.mjs.
+            const { compareReports } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/contrast-compare.mjs`);
+            const { body, problems } = compareReports(pr, main);
             core.info(body);
             if (context.issue && context.issue.number) {
               try {
@@ -158,12 +112,10 @@ jobs:
                   body,
                 });
               } catch (err) {
-                core.warning(`Could not comment on the PR (${err.message}). Shared-route contrast delta is still ${delta}.`);
+                core.warning(`Could not comment on the PR (${err.message}).`);
               }
             }
-            if (delta > 0) {
-              core.setFailed(`This PR introduces ${delta} new contrast failures on shared routes versus main.`);
-            }
+            if (problems.length) core.setFailed(problems.join(' '));
 
       - name: Upload reports as artifact
         uses: actions/upload-artifact@v7
