@@ -159,7 +159,7 @@ function placeOf(source: Source): string {
 }
 
 /** Stored for one person only (telegram-brain.ts, quick-notes.ts, worldview.ts). Never a picture on a page. */
-function isPrivate(key: string): boolean {
+export function isPrivate(key: string): boolean {
   const bare = key.replace(/^regen-civics-assets\//, "");
   const worldview = `${ENV.worldviewR2KeyPrefix.replace(/\/+$/, "")}/`;
   return ["harvest/shots/", "harvest/voice/", worldview].some((p) => bare.startsWith(p));

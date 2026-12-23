@@ -352,6 +352,8 @@ async function startServer() {
       if (!rawKey) {
         return res.status(400).send("Missing object key");
       }
+      const { isPrivate } = await import("../lib/pictures.js");
+      if (isPrivate(rawKey)) return res.status(404).send("Not found");
       // Try raw key first, then with bucket prefix (legacy images)
       const keysToTry = [rawKey];
       if (!rawKey.startsWith('regen-civics-assets/')) {
@@ -367,6 +369,10 @@ async function startServer() {
       if (!stream) throw Object.assign(new Error('Not found'), { name: 'NoSuchKey' });
       const { body, contentType, contentLength } = stream;
       res.setHeader("Content-Type", contentType);
+      // Shown as the file it is, never run: a page or a drawing somebody
+      // uploaded can't act as a page of this site.
+      res.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox");
+      res.setHeader("X-Content-Type-Options", "nosniff");
       if (contentLength) res.setHeader("Content-Length", contentLength);
       // Cache for 1 day at edge + browser, revalidate after
       res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=86400, stale-while-revalidate=3600");

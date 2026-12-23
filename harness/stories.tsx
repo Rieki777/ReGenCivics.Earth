@@ -1697,11 +1697,12 @@ export const STORIES: Record<string, Story> = {
           </button>
         </div>
         {/* A picture of ours that never arrives (the harness answers a
-            missing file with a page, status 200), beside one that comes
-            through /api/img from the live site. */}
+            missing file with a page, status 200), beside two that come from
+            the live site, at the new address and the old one. */}
         <div className="flex gap-3">
           <img src="/images/audit-selftest-missing.webp" alt="Bad: a picture that never arrives" className="h-11 w-11" />
           <img src="/api/img?url=https%3A%2F%2Fassets.regencivics.earth%2Fcore%2Fcore-crest-128.webp&w=128" alt="Good: a picture through the image proxy" className="h-11 w-11" />
+          <img src="/img/128/core/core-crest-128.webp" alt="Good: a picture at its own address" className="h-11 w-11" />
         </div>
         {/* A pressable card with a button inside. The bad card takes Enter and
             Space from it; the good one only acts on keys aimed at itself. */}

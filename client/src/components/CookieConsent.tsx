@@ -17,26 +17,9 @@ import { Cookie, Shield } from "lucide-react";
 import { isModalOpen } from "@/hooks/useModalOpen";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
+import { COOKIE_CHOICE_KEY as CONSENT_KEY, readCookieChoice, type CookieChoice } from "@/lib/cookieChoice";
 
-const CONSENT_KEY = "rc_cookie_consent";
-const CONSENT_EXPIRY_MS = 365 * 24 * 60 * 60 * 1000; // 1 year
 const MANAGE_COOKIES_EVENT = "regen-manage-cookies";
-
-type ConsentStatus = "accepted" | "declined" | null;
-
-function getStoredConsent(): ConsentStatus {
-  try {
-    const val = localStorage.getItem(CONSENT_KEY);
-    if (!val) return null;
-    const ts = parseInt(val.split(":")[0], 10);
-    const status = val.split(":")[1] as "accepted" | "declined";
-    if (!ts || !status) return null;
-    if (Date.now() - ts > CONSENT_EXPIRY_MS) return null; // re-prompt after 1 year
-    return status;
-  } catch {
-    return null;
-  }
-}
 
 function storeConsent(status: "accepted" | "declined") {
   try {
@@ -112,7 +95,7 @@ export default function CookieConsent() {
 
   useEffect(() => {
     // Check if user has already made a choice
-    const consent = getStoredConsent();
+    const consent = readCookieChoice();
     if (consent === null) {
       // Small delay so it doesn't flash on page load
       const timer = setTimeout(showBanner, 1500);
@@ -137,7 +120,7 @@ export default function CookieConsent() {
   // answered in another tab while it waited here isn't asked again.
   useEffect(() => {
     if (!showing) return;
-    if (getStoredConsent() !== null) {
+    if (readCookieChoice() !== null) {
       setVisible(false);
       return;
     }
@@ -249,13 +232,13 @@ export default function CookieConsent() {
  * Use this to conditionally load analytics scripts.
  */
 export function useCookieConsent() {
-  const [consent, setConsent] = useState<ConsentStatus>(() => getStoredConsent());
+  const [consent, setConsent] = useState<CookieChoice>(() => readCookieChoice());
 
   useEffect(() => {
     // Listen for storage changes (same tab via custom dispatch, other tabs via native)
     const handleStorage = (e: StorageEvent) => {
       if (e.key === CONSENT_KEY || e.key === null) {
-        setConsent(getStoredConsent());
+        setConsent(readCookieChoice());
       }
     };
     window.addEventListener("storage", handleStorage);
