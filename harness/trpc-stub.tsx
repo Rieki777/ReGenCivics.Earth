@@ -53,7 +53,11 @@ function makeProxy(path: string[]): any {
             isFetching: false,
             isError: failed,
             error: failed ? new Error("The harness was told to fail this one.") : null,
-            refetch: () => Promise.resolve(),
+            // `mockData["events.list.onRefetch"] = () => ...` hears that it was asked again.
+            refetch: () => {
+              (mockData[`${key}.onRefetch`] as (() => void) | undefined)?.();
+              return Promise.resolve();
+            },
           };
         };
       }
