@@ -13,6 +13,18 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-23 (hub): pictures arrive at once
+
+- **Why**: every picture was resized while the visitor waited, as AVIF where the browser takes it. One painting took 30 seconds on production, each release started from nothing, and Cloudflare kept none of it. `/fund` didn't finish loading on a phone within 45 seconds after a release. ADR-95.
+- **A new address**: `/img/<width>/<key>.webp`, always WebP, at one of fourteen widths. It ends like a picture, so Cloudflare keeps it. `/api/img` still answers for letters, saved pages and other sites, through the same engine, and never makes AVIF.
+- **The engine** (`server/lib/pictures.ts`): memory before storage, one encode per picture however many people ask, two at a time. When it can't make a picture the visitor gets the untouched file. A missing picture is a 404, where `/img/...` would have been the app's page.
+- **Numbers**: the `/fund` painting is 1,133 KB as WebP and 961 KB as AVIF, made in 2.0 s against 32 s on the same machine. The four paintings for computers are 1.1 to 1.7 MB, the four for phones 625 to 941 KB. Crops look the same side by side, and `/fund`'s pre-cut tops still land on the same pixels.
+- **Smaller requests**: avatars asked for the whole original and now ask for 64 to 240 wide. The path cards' second try, the original after an error, works again: the site's broken-image guard had been emptying the picture first.
+- **Found on the way**: every quest card first asked for a picture that never existed, and the "continue your journey" cards showed no picture at all. Both use the art that ships with the site. Photos taken sideways on a phone now show upright.
+- **Checks**: `server/pictures.test.ts` runs both addresses on a real Express server; ten of its tests fail on the old route.
+
+---
+
 ## 2026-12-23 (hub): the home and cooperative pages show before the app loads
 
 - **Why**: on a first visit a phone showed nothing on `/` or `/fund` until all of the app's JavaScript had loaded and run, about 6 seconds on a slow phone. ADR-89.

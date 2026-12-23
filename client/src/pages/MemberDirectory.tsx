@@ -58,7 +58,7 @@ function MemberCard({ member }: MemberCardProps) {
       <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
         {member.avatarUrl ? (
           <img
-            src={resolveAssetUrl(member.avatarUrl)}
+            src={resolveAssetUrl(member.avatarUrl, 128)}
             alt={member.displayName ?? "Member"}
             loading="lazy"
             decoding="async"

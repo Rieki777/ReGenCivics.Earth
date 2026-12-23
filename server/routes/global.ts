@@ -10,14 +10,13 @@ import { checkRateLimit } from "../rate-limit";
 import { publicCampaignSql } from "../lib/project-steward";
 import { ENV } from "../_core/env";
 import { nanoid } from "nanoid";
-import { storagePut, storageStream, storageStreamRange } from "../storage";
+import { storagePut, storageStreamRange } from "../storage";
 import { CHAT_SYSTEM_PROMPT } from "../_core/oauth";
 import { invokeLLM } from "../_core/llm";
 import { getGuideWorldviewPreamble } from "../lib/worldview";
 import { generateImage, buildImagePrompt, type ContentType } from "../_core/imageGeneration";
 import type { Express } from "express";
-import sharp from "sharp";
-import { ALLOWED_IMG_HOSTS, checkAllowlistedHost } from "../_core/ssrf";
+import { registerPictures } from "../lib/pictures";
 
 export const globalSearchRouter = router({
   query: publicProcedure
@@ -155,18 +154,6 @@ export const chatRouter = router({
 });
 
 // ─── Image optimization route ────────────────────────────────────────────────
-import { LRUCache } from 'lru-cache';
-
-const imageCache = new LRUCache<string, Buffer>({
-  max: 200,
-  maxSize: 200_000_000, // 200MB
-  sizeCalculation: (value) => value.length,
-  ttl: 1000 * 60 * 60 * 24, // 24 hours
-});
-
-// Allowlist now lives in server/_core/ssrf.ts (ALLOWED_IMG_HOSTS) so it's
-// shared with any future proxy that needs the same gate.
-
 export function registerImageOptimization(app: Express) {
   // Same-origin, range-capable proxy for the ship treasure-map basemap. The
   // 2GB PMTiles archive lives in R2 at ship/basemap.pmtiles; R2's custom domain
@@ -192,162 +179,6 @@ export function registerImageOptimization(app: Express) {
     }
   });
 
-  app.get('/api/img', async (req, res) => {
-    try {
-      const { url, w, h, q } = req.query as Record<string, string>;
-      if (!url || typeof url !== 'string') {
-        return res.status(400).json({ error: 'url required' });
-      }
-
-      const parsedUrl = checkAllowlistedHost(url, ALLOWED_IMG_HOSTS);
-      if (!parsedUrl) {
-        return res.status(400).json({ error: 'url is not on the allowlist' });
-      }
-
-      const width = w ? Math.min(parseInt(w, 10), 2048) : undefined;
-      const height = h ? Math.min(parseInt(h, 10), 2048) : undefined;
-      const quality = q ? Math.min(parseInt(q, 10), 100) : 80;
-
-      // Fetch the image: use R2 S3 client directly for assets.regencivics.earth
-      // (the custom domain is broken), fall back to regular fetch for others.
-      let buffer!: Buffer;
-      if (parsedUrl.hostname === 'assets.regencivics.earth') {
-        const rawKey = parsedUrl.pathname.replace(/^\/+/, '');
-        // Try the raw key first (for new uploads at root), then with bucket prefix
-        // (legacy images stored under regen-civics-assets/ directory)
-        const keysToTry = [rawKey];
-        if (!rawKey.startsWith('regen-civics-assets/')) {
-          keysToTry.push(`regen-civics-assets/${rawKey}`);
-        }
-        let found = false;
-        for (const objectKey of keysToTry) {
-          try {
-            const { body } = await storageStream(objectKey);
-            const chunks: Buffer[] = [];
-            for await (const chunk of body) {
-              chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-            }
-            buffer = Buffer.concat(chunks);
-            found = true;
-            break;
-          } catch (r2err: any) {
-            // Try next key
-            continue;
-          }
-        }
-        if (!found) {
-          console.error('[img] R2 not found in any prefix:', rawKey);
-          return res.status(404).json({ error: 'not found in storage' });
-        }
-      } else {
-        // Allowlisted upstream (e.g. regencivics.earth). Disable redirect-
-        // following so an open-redirect on the upstream can't be used to
-        // pivot the proxy onto an arbitrary host. 8s timeout caps the
-        // worst-case response.
-        const ac = new AbortController();
-        const timer = setTimeout(() => ac.abort(), 8_000);
-        let upstream: Response;
-        try {
-          upstream = await fetch(url, { redirect: 'manual', signal: ac.signal });
-        } finally {
-          clearTimeout(timer);
-        }
-        if (!upstream.ok) {
-          return res.redirect(302, url);
-        }
-        buffer = Buffer.from(await upstream.arrayBuffer());
-      }
-
-      // ── Fast path for pre-optimized CORE assets ──────────────────────────
-      // CORE illustrations are uploaded to R2 as .webp AND .avif at every
-      // registered width (scripts/process-core-assets.ts), so re-encoding them
-      // here is redundant. Worse: when a CORE page loads it fires ~6-10 <img>
-      // requests at once, all sending `Accept: image/avif,...`, so each takes
-      // the sharp AVIF branch below. Those encodes saturate the CPU and the
-      // requests hang long enough that the browser gives up and CoreImage
-      // falls back to nothing. So for these, stream the pre-made file straight
-      // from R2 with no sharp re-encode: the browser gets AVIF when it accepts
-      // it, WebP otherwise, in milliseconds.
-      if (
-        parsedUrl.hostname === 'assets.regencivics.earth' &&
-        /^\/?core\/[^/]+\.webp$/i.test(parsedUrl.pathname)
-      ) {
-        // Serve the pre-made WebP straight from R2 (already fetched above), and
-        // deliberately NOT the .avif sibling. The pre-made AVIFs fail to decode
-        // in WebKit/Safari: the top rows drop out and the transparent gap reveals
-        // the blurred LQIP underneath, so every CORE illustration rendered with a
-        // dark band across its top on iPhone. WebP is universally supported and
-        // renders these cleanly on every engine; server-side "is this WebKit"
-        // sniffing is too unreliable (iOS Chrome, in-app browsers, desktop Safari
-        // all differ) to keep AVIF for only the browsers that can decode it, and
-        // the payload delta on these few immutable, year-cached illustrations is
-        // negligible next to correctness on iOS.
-        res.set({
-          'Content-Type': 'image/webp',
-          'Cache-Control': 'public, max-age=31536000, immutable',
-          'Vary': 'Accept',
-        });
-        return res.send(buffer);
-      }
-
-      const accept = req.headers.accept || '';
-      const supportsAvif = accept.includes('image/avif');
-      const supportsWebp = accept.includes('image/webp');
-      const fmt = supportsAvif ? 'avif' : supportsWebp ? 'webp' : 'orig';
-      const cacheKey = `${url}-${width ?? ''}-${height ?? ''}-${quality}-${fmt}`;
-
-      // Check LRU cache first
-      const cached = imageCache.get(cacheKey);
-      if (cached) {
-        let ct: string;
-        if (fmt === 'avif') ct = 'image/avif';
-        else if (fmt === 'webp') ct = 'image/webp';
-        else ct = cached[0] === 0x89 ? 'image/png' : 'image/jpeg';
-        res.set({
-          'Content-Type': ct,
-          'Cache-Control': 'public, max-age=31536000, immutable',
-          'Vary': 'Accept',
-        });
-        return res.send(cached);
-      }
-
-      const metadata = await sharp(buffer).metadata();
-      const hasAlpha = metadata.hasAlpha ?? false;
-
-      let optimized: Buffer;
-      let contentType: string;
-
-      const pipeline = sharp(buffer).resize(width, height, { fit: 'cover', withoutEnlargement: true });
-
-      if (supportsAvif) {
-        optimized = await pipeline.avif({ quality: Math.min(quality, 60), effort: 4 }).toBuffer();
-        contentType = 'image/avif';
-      } else if (supportsWebp) {
-        optimized = await pipeline.webp({ quality }).toBuffer();
-        contentType = 'image/webp';
-      } else if (hasAlpha) {
-        optimized = await pipeline.png({ quality: Math.min(quality, 100), compressionLevel: 8 }).toBuffer();
-        contentType = 'image/png';
-      } else {
-        optimized = await pipeline.jpeg({ quality, mozjpeg: true }).toBuffer();
-        contentType = 'image/jpeg';
-      }
-
-      // Store in LRU cache
-      imageCache.set(cacheKey, optimized);
-
-      res.set({
-        'Content-Type': contentType,
-        'Cache-Control': 'public, max-age=31536000, immutable',
-        'Vary': 'Accept',
-      });
-      res.send(optimized);
-    } catch (err) {
-      console.error('[img] optimization error:', err);
-      // Fall back to the original image rather than crashing the page
-      const fallbackUrl = req.query.url as string;
-      if (fallbackUrl) return res.redirect(302, fallbackUrl);
-      res.status(500).json({ error: 'processing failed' });
-    }
-  });
+  // /img/<width>/<key> and the older /api/img (ADR-95).
+  registerPictures(app);
 }

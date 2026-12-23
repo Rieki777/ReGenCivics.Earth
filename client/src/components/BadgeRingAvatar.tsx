@@ -112,7 +112,7 @@ export function BadgeRingAvatar({ avatarUrl, displayName, badges, size = 40, cla
 
   const avatar = avatarUrl ? (
     <img
-      src={resolveAssetUrl(avatarUrl)}
+      src={resolveAssetUrl(avatarUrl, size * 2)}
       alt={displayName ?? "Player"}
       width={size}
       height={size}
