@@ -8,8 +8,10 @@
  * turns into a nag. Deterministic-first: the availability is a plain enumeration,
  * no LLM. lastNotifiedAt keeps a later run quiet, and is written only once the
  * mail provider has taken the letter: sendEmail reports a refusal, it does not
- * throw. One server at a time does the work, because the stamp follows the
- * send. Bounded by MAX_PER_RUN.
+ * throw. An address the provider will never take waits the fortnight too, so
+ * it is not tried every day. One server at a time does the work, because the
+ * stamp follows the send. At most MAX_PER_RUN letters are tried in a run,
+ * whether or not they go.
  */
 import { getDb } from "../db";
 import { and, eq, isNotNull, isNull, or, lt, inArray } from "drizzle-orm";
@@ -88,14 +90,16 @@ async function notifyCrewList(lock: JobLock): Promise<{ notified: number; scanne
   const fmt = (ymd: string) => { const dt = new Date(`${ymd}T00:00:00Z`); return `${WD[dt.getUTCDay()]} ${MO[dt.getUTCMonth()]} ${dt.getUTCDate()}`; };
 
   let notified = 0;
+  let tried = 0;
   for (const s of due) {
-    if (notified >= MAX_PER_RUN) break;
+    if (tried >= MAX_PER_RUN) break;
     const interests = (Array.isArray(s.interests) ? (s.interests as Interest[]) : ["any_week"]) as Interest[];
     const matches = matchingWeeks(weeks, interests.length ? interests : ["any_week"], today);
     if (matches.length === 0) continue;
     const list = matches.slice(0, 3).map((w) => `Board ${fmt(w.startDate)} in ${w.bioregion}`).join("; ");
     const unsubUrl = `${ENV.appUrl}/ship/crew-list/unsubscribe?token=${encodeURIComponent(s.unsubscribeToken)}`;
     if (!(await lock.stillHeld())) break;
+    tried++;
     try {
       const result = await sendEmail({
         to: s.email,
@@ -104,9 +108,10 @@ async function notifyCrewList(lock: JobLock): Promise<{ notified: number; scanne
       });
       // A hold or the hourly limit stops everyone, so the rest wait for tomorrow's run.
       if (result.status === "held" || result.status === "rate_limited") break;
-      if (providerAccepted(result)) {
+      const accepted = providerAccepted(result);
+      if (accepted) notified++;
+      if (accepted || result.addressRefused) {
         await d.update(shipCrewListSignups).set({ lastNotifiedAt: new Date() }).where(eq(shipCrewListSignups.id, s.id));
-        notified++;
       }
       await new Promise((r) => setTimeout(r, 150)); // gentle on the mail provider
     } catch {
