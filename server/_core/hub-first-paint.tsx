@@ -23,7 +23,9 @@
  * (data-fp-tap) is remembered, and the component that owns it honours the tap
  * as it mounts (tappedEarly and earlyTaps in client/src/lib/firstPaint.ts).
  * A button added to these pages needs its own data-fp-tap, or an early tap on
- * it does nothing.
+ * it does nothing. And a link followed before the app starts takes ?ref, ?src
+ * and ?ctx along: only the app writes down who invited someone, and it hasn't
+ * run yet.
  *
  * Anything rendered here must load and render without a browser.
  * server/hubFirstPaint.test.tsx renders both pages in Node to hold that.
@@ -76,7 +78,10 @@ try{ls=window.localStorage}catch(e){}
 try{if(!ls||!ls.getItem("regen-intro-seen"))d.setAttribute("data-fp-intro","")}catch(e){d.setAttribute("data-fp-intro","")}
 try{if(parseInt(ls.getItem("regen_civics_visit_count")||"0",10)>=1&&ls.getItem("regen_civics_onboarding_dismissed")!=="true")d.setAttribute("data-fp-return","")}catch(e){}
 document.addEventListener("click",function(e){
-var t=e.target&&e.target.closest&&e.target.closest("#${HUB_FIRST_PAINT_ID} [data-fp-tap]");
+var on=e.target&&e.target.closest?e.target:null;if(!on)return;
+var l=on.closest("#${HUB_FIRST_PAINT_ID} a[href^='/']");
+if(l&&location.search)try{var from=new URLSearchParams(location.search),to=new URL(l.href);["ref","src","ctx"].forEach(function(k){if(from.get(k)&&!to.searchParams.has(k))to.searchParams.set(k,from.get(k))});l.href=to.href}catch(x){}
+var t=on.closest("#${HUB_FIRST_PAINT_ID} [data-fp-tap]");
 if(!t)return;
 var n=t.getAttribute("data-fp-tap");
 if(n==="intro-close"){try{ls.setItem("regen-intro-seen","true")}catch(x){}d.removeAttribute("data-fp-intro");return}

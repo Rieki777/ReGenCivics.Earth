@@ -139,6 +139,22 @@ describe("the script at the head of a drawn page", () => {
     expect(appScripts()).toBe(1);
   });
 
+  it("lets an invited person follow a link early without losing who invited them", () => {
+    window.history.replaceState({}, "", "/?ref=ana&src=profile&x=1");
+    document.body.innerHTML = `<div id="hub-first-paint"><a href="/connect">Participate</a><a href="/play?src=nav#top">Play</a><a href="https://example.org/">Out</a></div>`;
+    run();
+    const links = [...document.querySelectorAll("a")];
+    for (const a of links) {
+      a.addEventListener("click", (e) => e.preventDefault());
+      a.click();
+    }
+    expect(links.map((a) => a.href.replace(window.location.origin, ""))).toEqual([
+      "/connect?ref=ana&src=profile",
+      "/play?src=nav&ref=ana#top",
+      "https://example.org/",
+    ]);
+  });
+
   it("keeps each tapped button once, the last one last, and dims it", () => {
     document.body.innerHTML = `<div id="hub-first-paint"><button data-fp-tap="more:land">More</button><button data-fp-tap="more:fund">More</button></div>`;
     run();
