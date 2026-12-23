@@ -1239,6 +1239,14 @@ export const STORIES: Record<string, Story> = {
           <input id="audit-save-good" className="min-h-11 w-full rounded border border-[#1a472a] px-3" defaultValue="Seed saver" />
           <button type="submit" aria-disabled="true" className="min-h-11 rounded border border-[#1a472a] px-4 focus-visible:ring-2 focus-visible:ring-[#1a472a]">Good: Save, says why</button>
         </form>
+        {/* A read-only form (a board closed to writing) shows saved words with
+            every field and its Save disabled: nothing can be typed, so there
+            is nothing for Save to explain. */}
+        <form onSubmit={(e) => e.preventDefault()}>
+          <label htmlFor="audit-save-readonly">Good: a saved note on a closed board</label>
+          <input id="audit-save-readonly" disabled className="min-h-11 w-full rounded border border-[#1a472a] px-3 text-[#1a472a]" defaultValue="Seed saver" />
+          <button type="submit" disabled className="min-h-11 rounded border border-[#1a472a] px-4">Save</button>
+        </form>
         <SelfTestGoesAway />
         {/* Rows in a list are tap targets like any button. */}
         <div role="listbox" aria-label="Rows">
@@ -1278,6 +1286,29 @@ export const STORIES: Record<string, Story> = {
           <p>Good: clear words in it</p>
         </AnimatedSection>
         <div style={{ opacity: 0 }}><p>Bad: words that never fade in</p></div>
+        {/* Reading order on a phone: the reversed box shows its second line
+            first, while a screen reader reads the first line first. */}
+        <div className="flex flex-col-reverse gap-1">
+          <p>Bad: read first, shown second</p>
+          <p>Bad: shown first, read second</p>
+        </div>
+        {/* Two controls swapped: Tab reaches the left one second. */}
+        <div className="flex flex-row-reverse justify-end gap-2">
+          <button type="button" className="min-h-11 rounded border border-[#1a472a] px-3">Bad: Tab 1st</button>
+          <button type="button" className="min-h-11 rounded border border-[#1a472a] px-3">Bad: Tab 2nd</button>
+        </div>
+        <div className="flex flex-col gap-1">
+          <p>Good: read first, shown first</p>
+          <p>Good: read second, shown second</p>
+        </div>
+        {/* A stat tile shows its number above its label; a screen reader reads
+            "Seeds planted, 7", which is the right way round. */}
+        <dl>
+          <div className="flex flex-col-reverse">
+            <dt>Good: seeds planted</dt>
+            <dd className="text-2xl font-bold">7</dd>
+          </div>
+        </dl>
       </div>
       {/* Words with no fill of their own sit on the page the app paints
           (main.tsx PAGE): dark green, as the body is in the dark theme. On

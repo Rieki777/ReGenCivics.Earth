@@ -35,6 +35,9 @@
  *                 pinned element on top of its middle, so a tap never lands
  *   not shown     words in a section that never faded in, so nothing above
  *                 measured them
+ *   reading order on a narrow screen, CSS (order, a reversed direction, grid
+ *                 placement) never shows a later item before an earlier one
+ *                 (WCAG 1.3.2, 2.4.3)
  */
 
 /** Installs window.__audit in the page: colour maths and the page-side checks. */
@@ -613,6 +616,53 @@ export function installAuditLib() {
       failures.push(`not shown: "${label(el)}" never faded in, so nothing in it was measured`);
     }
 
+    // Reading order on a narrow screen (WCAG 1.3.2, 2.4.3). Screen readers
+    // and Tab follow the page's order; a sighted reader on a phone follows
+    // the stack. A flex or grid box whose CSS (order, a reversed direction,
+    // grid placement) shows a later item above or before an earlier one makes
+    // the two disagree where it matters: two items that both hold a control
+    // (Tab jumps back up the screen) or both hold sentences (prose read out of
+    // order). A stat tile that shows its number above its label, or a toolbar
+    // that moves a clock, reorders nothing anyone reads as a sequence, and
+    // the first version of this check flagged 110 of those (2026-12-22).
+    // Narrow screens only, where everything stacks into one reading line.
+    // Added 2026-12-22, the check CLAUDE.md listed as "not yet covered".
+    if (innerWidth < 768) {
+      const FOCUS = "a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])";
+      const PROSE = "p, h1, h2, h3, h4, h5, h6, li, blockquote, dd, figcaption";
+      const words = (n) => (n.innerText ?? n.textContent ?? "").trim();
+      const kinds = (el) => {
+        if (el.closest("[aria-hidden='true']")) return { control: false, prose: false };
+        const control = el.matches(FOCUS) || !!el.querySelector(FOCUS);
+        const prose = [el, ...el.querySelectorAll(PROSE)].some((n) => n.matches(PROSE) && words(n).length >= 20);
+        return { control, prose };
+      };
+      const shownBefore = (b, a) =>
+        b.bottom <= a.top + 2 ||
+        (Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5 * Math.min(a.height, b.height) && b.right <= a.left + 2);
+      const name = (el) => (el.getAttribute("aria-label") || words(el) || el.tagName).replace(/\s+/g, " ").slice(0, 40);
+      for (const box of root.querySelectorAll("*")) {
+        const cs = getComputedStyle(box);
+        if (!/flex|grid/.test(cs.display) || !visible(box) || opacityOf(box) < 0.05) continue;
+        const items = [...box.children]
+          .filter((c) => {
+            const st = getComputedStyle(c);
+            return st.position !== "absolute" && st.position !== "fixed" && st.display !== "contents" && visible(c);
+          })
+          .map((el) => ({ el, ...kinds(el) }))
+          .filter((it) => it.control || it.prose);
+        for (let i = 1; i < items.length; i++) {
+          const [a, b] = [items[i - 1], items[i]];
+          const control = a.control && b.control;
+          if (!control && !(a.prose && b.prose)) continue;
+          if (!shownBefore(b.el.getBoundingClientRect(), a.el.getBoundingClientRect())) continue;
+          const why = cs.flexDirection.includes("reverse") ? cs.flexDirection : "CSS order or grid placement";
+          failures.push(`reading order: "${name(b.el)}" shows before "${name(a.el)}" on a narrow screen, but ${control ? "Tab reaches it" : "a screen reader reads it"} after (${why})`);
+          break;
+        }
+      }
+    }
+
     // Colour only (WCAG 1.4.1), part 1: a link inside a sentence needs a cue
     // besides colour (underline, weight or a bottom border).
     for (const el of root.querySelectorAll("a[href]")) {
@@ -730,7 +780,11 @@ export function installAuditLib() {
     for (const form of root.querySelectorAll("form")) {
       const save = form.querySelector("button[type=submit][disabled], button:not([type])[disabled]");
       if (!save || !visible(save) || form.getAttribute("aria-busy") === "true") continue;
-      const typed = [...form.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]), textarea")].some((f) => f.value.trim());
+      // Only fields someone can type in count. A form whose every field is
+      // disabled is read-only (Week 3's note on a board closed to writing):
+      // it shows saved words, and there is nothing for Save to explain.
+      const typed = [...form.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]), textarea")]
+        .some((f) => !f.disabled && !f.readOnly && f.value.trim());
       if (typed) failures.push(`silent save: "${label(save)}" is disabled while the form holds words; use aria-disabled and say what's missing`);
     }
 
