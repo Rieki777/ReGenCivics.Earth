@@ -56,6 +56,15 @@ For United Planet to settle: whether "money buys no voice" matches the charter; 
 
 After Davos: Quest spaces on Village OS with one shared passport; "your moments" and video uploads; then Circles in 2028. Treasuries, tokens and part-token pay wait for legal answers.
 
+### Building now: an editing account for Lucian (ADR-93)
+
+Rye's go, 2026-12-23. An editor changes the site's words and nothing else, every version is kept, and a change shows without a deploy, Davos week included.
+
+- **Part one**: the sixteen opening paragraphs first, then the Quests', Leagues' and Upgrades' own descriptions, on the Words tab in `/curate`.
+- **Part two**, once Join a Quest is live: the wording of every page, and editing on the page itself.
+- Words that promise a return wait for an admin.
+- Lucian has to sign in once before an admin can add them as an editor.
+
 ## Sources
 
 | Source | Where | Read |

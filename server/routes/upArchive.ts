@@ -28,6 +28,7 @@ import { asJsonArray, asStringArray, assertCurator, cleanText, requireDb } from 
 import { proposeUpgrades } from "../lib/upArchiveReader";
 import { creditStars, starRefKey } from "../lib/upStars";
 import { uniqueUpgradeSlug } from "../lib/upSlug";
+import { refuseUnfit } from "../lib/upWords";
 
 const log = logger("up-archive");
 
@@ -306,6 +307,7 @@ export const upArchiveRouter = router({
       const title = cleanText(input.title, 200);
       const story = cleanText(input.story, 2000);
       if (!title || !story) throw new TRPCError({ code: "BAD_REQUEST", message: "An Upgrade needs a title and a story." });
+      refuseUnfit(ctx.user, `${title}. ${story}`);
       const clipUrl = clipLink(input.clipUrl);
       const made = await db.transaction(async (tx) => {
         const [candidate] = await tx.select().from(upUpgradeCandidates).where(eq(upUpgradeCandidates.id, input.candidateId)).limit(1).for("update");

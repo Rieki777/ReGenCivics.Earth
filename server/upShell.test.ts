@@ -119,7 +119,31 @@ describe("applyUpShell (ADR-81)", () => {
       expect([file, /^import\s+"/m.test(src)]).toEqual([file, false]);
     };
     ["UpHomeHero.tsx", "UpQuestsView.tsx", "UpQuestView.tsx"].forEach(visit);
-    expect([...seen].sort()).toEqual(["UpHomeHero.tsx", "UpQuestView.tsx", "UpQuestsView.tsx", "upMarks.tsx", "upRing.tsx"]);
+    expect([...seen].sort()).toEqual(["UpHomeHero.tsx", "UpQuestView.tsx", "UpQuestsView.tsx", "UpWords.tsx", "upMarks.tsx", "upRing.tsx"]);
+  });
+
+  it("carries the edited words as data, and none when the server hasn't read them yet", () => {
+    const dir = path.join(os.tmpdir(), "no-such-dir-up");
+    const words = { "quest.nutritious-food.line": "Ends early? </script><script>alert(1)</script></head>" };
+    const out = applyUpShell(SHELL, dir, { words });
+    // After the drawing, which never waits for it, and before the app's root.
+    const drawn = applyUpShell(SHELL, assetsDir(["UpApp-F1.js", "UpApp-F2.css"], { "UpApp-F2.css": ".up-root{}" }), { words, firstPaint: '<div id="up-first-paint"></div>' });
+    expect(drawn).toMatch(/<div id="up-first-paint"><\/div><script type="application\/json" id="up-words">.*<\/script><div id="root">/);
+    const tag = out.match(/<script type="application\/json" id="up-words">([\s\S]*?)<\/script>/);
+    expect(JSON.parse(tag![1])).toEqual(words);
+    expect(out).not.toContain("<script>alert(1)");
+    expect(out.match(/<\/head>/g)).toHaveLength(SHELL.match(/<\/head>/g)!.length);
+    // An empty set says nothing was edited. No tag says ask.
+    expect(applyUpShell(SHELL, dir, { words: {} })).toContain('id="up-words">{}<');
+    expect(applyUpShell(SHELL, dir, { words: null })).not.toContain("up-words");
+  });
+
+  it("describes a Quest and a League in an editor's words, for previews and readers without JavaScript", () => {
+    const words = { "quest.nutritious-food.line": "Food & soil, <one> life.", "league.air.leads": "When Air leads, we breathe." };
+    expect(getUpPageContent("/quests/nutritious-food", null, words).description).toContain("Food & soil, <one> life.");
+    expect(getUpPageContent("/quests", null, words).bodyHtml).toContain("Food &amp; soil, &lt;one&gt; life.");
+    expect(getUpPageContent("/leagues/air", null, words).description).toContain("When Air leads, we breathe.");
+    expect(getUpPageContent("/leagues/fire", null, words).description).toContain("When Fire leads, transformation accelerates.");
   });
 
   it("takes every word about the hub out of the real page's head", () => {

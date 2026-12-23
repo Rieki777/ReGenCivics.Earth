@@ -14,6 +14,7 @@ import { resolveCrawlerContent, escapeHtml, wrapForInjection, type CrawlerConten
 import { isCoreHost, getCorePageContent } from "./core-crawler";
 import { applyUpShell, getUpPageContent, UP_OG_IMAGE } from "./up-crawler";
 import { upUpgradeShare } from "../lib/upUpgradeShare";
+import { startUpWords, upWordsForPage } from "../lib/upWords";
 import { upFirstPaintHtml } from "./up-first-paint";
 import { hubFirstPaintHeadScript, hubFirstPaintHtml, startAppAfterFirstPaint } from "./hub-first-paint";
 import { COOKIE_NAME } from "@shared/const";
@@ -195,6 +196,8 @@ export function serveStatic(app: Express) {
       `Could not find the build directory: ${distPath}, make sure to build the client first`
     );
   }
+
+  startUpWords();
 
   // Per-request nonce substitution helper. Replaces every `{{NONCE}}`
   // placeholder AND adds `nonce="..."` to every external <script src>
@@ -546,7 +549,9 @@ export function serveStatic(app: Express) {
     // .earth/` resolved to the same entry by construction. Host is part of the
     // key now, and it has to be checked first or `/` collides immediately.
     const corePage = isCoreHost(_req.headers.host) ? getCorePageContent(reqPath) : null;
-    const upPage = upPath !== null ? getUpPageContent(upPath, upUpgrade === "missing" ? null : upUpgrade) : null;
+    // One read, so the prose, the first paint and the app all show the same words.
+    const upWords = upPath !== null ? await upWordsForPage() : null;
+    const upPage = upPath !== null ? getUpPageContent(upPath, upUpgrade === "missing" ? null : upUpgrade, upWords ?? undefined) : null;
     if (upPage) {
       crawlerContent = {
         title: upPage.title,
@@ -589,7 +594,7 @@ export function serveStatic(app: Express) {
     // differs, and a swap would jump, so theirs is not drawn.
     const hasSession = new RegExp(`(?:^|;\\s*)${COOKIE_NAME}=`).test(String(_req.headers.cookie ?? ""));
     const upFirstPaint = upPath !== null
-      ? upFirstPaintHtml(isUpHostname(_req.headers.host) ? "" : UP_PATH_BASE, upPath, { signedIn: hasSession })
+      ? upFirstPaintHtml(isUpHostname(_req.headers.host) ? "" : UP_PATH_BASE, upPath, { signedIn: hasSession, words: upWords ?? undefined })
       : undefined;
     // The hub's home and cooperative pages get the same, for visitors without
     // a session (ADR-89, server/_core/hub-first-paint.tsx). Not on CORE's
@@ -600,6 +605,7 @@ export function serveStatic(app: Express) {
     const shaped = upPath !== null
       ? applyUpShell(injected, path.resolve(distPath, "assets"), {
           firstPaint: upFirstPaint,
+          words: upWords,
           listed: !isNotFound && !upPageIsPersonal(upPath),
         })
       : hubFirstPaint

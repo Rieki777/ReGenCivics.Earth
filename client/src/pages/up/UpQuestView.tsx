@@ -1,9 +1,11 @@
 import { Fragment, type ReactNode } from "react";
 import { Link } from "wouter";
 import { getUpGame, getUpLeague, upQuestStage, type UpQuest } from "@shared/upGame";
-import { upQuestIsTold, upQuestTelling } from "@shared/upQuestFuture";
+import { upQuestIsTold } from "@shared/upQuestFuture";
+import { questInWords, questOpening } from "@shared/upWords";
 import { ElementLabel } from "./upMarks";
 import { QuestRingStill } from "./upRing";
+import { useUpWords } from "./UpWords";
 import type { MissionData } from "./upOrbit";
 
 /**
@@ -36,7 +38,8 @@ export function UpQuestView({
 }) {
   const league = getUpLeague(quest.league)!;
   const told = upQuestIsTold(quest.slug);
-  const telling = upQuestTelling(quest.slug);
+  const words = useUpWords();
+  const opening = questOpening(quest.slug, words);
   const stage = upQuestStage(quest);
   const named = (upgrades ?? []).filter((u) => u.status === "proposed" || u.status === "curated").length;
   const curated = (upgrades ?? []).filter((u) => u.status === "curated").length;
@@ -73,14 +76,14 @@ export function UpQuestView({
               </Link>
             </p>
             <h1 className="up-h1">{quest.name}</h1>
-            <p className="up-quest-line">{quest.line}</p>
-            {telling && (
+            <p className="up-quest-line">{questInWords(quest, words).line}</p>
+            {opening && (
               <>
-                <p className="up-small up-quest-label">An example of its achieved future</p>
-                <p className="up-lead up-quest-telling">{telling}</p>
+                {opening.draft && <p className="up-small up-quest-label">An example of its achieved future</p>}
+                <p className="up-lead up-quest-telling">{opening.telling}</p>
               </>
             )}
-            {!told && (
+            {!told && !opening && (
               <p className="up-lead up-quest-telling">
                 Nobody has told this future yet. Its first stories arrive with the Quest's launch, and one of them could be yours.
               </p>

@@ -1,15 +1,19 @@
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { getUpLeague, upQuestsInLeague } from "@shared/upGame";
+import { leagueInWords, questInWords } from "@shared/upWords";
 import { ElementLabel, UpgradeCard, useMySignals } from "./upUi";
 import { DidNotLoad, didNotLoad } from "./UpDidNotLoad";
+import { useUpWords } from "./UpWords";
 import UpNotFound from "./UpNotFound";
 
 export default function UpLeague({ league: key }: { league: string }) {
-  const league = getUpLeague(key);
+  const words = useUpWords();
+  const known = getUpLeague(key);
   const overview = trpc.upGame.overview.useQuery(undefined, { staleTime: 30_000 });
   const mine = useMySignals();
-  if (!league) return <UpNotFound />;
+  if (!known) return <UpNotFound />;
+  const league = leagueInWords(known, words);
   const quests = upQuestsInLeague(league.key);
   const slugs = new Set(quests.map((q) => q.slug));
   const upgrades = overview.data?.upgrades.filter((u) => u.questSlugs.some((s) => slugs.has(s)));
@@ -25,7 +29,7 @@ export default function UpLeague({ league: key }: { league: string }) {
             {quests.map((q) => (
               <div key={q.slug} className={`up-card up-card-${league.key}`}>
                 <h2 className="up-h3"><Link href={`/quests/${q.slug}`} className="up-heading-link">{q.name}</Link></h2>
-                <p className="up-muted up-small" style={{ margin: 0 }}>{q.line}</p>
+                <p className="up-muted up-small" style={{ margin: 0 }}>{questInWords(q, words).line}</p>
               </div>
             ))}
           </div>

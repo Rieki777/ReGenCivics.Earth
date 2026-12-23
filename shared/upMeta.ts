@@ -6,6 +6,7 @@
 
 import { getUpLeague, getUpQuest } from "./upGame";
 import { matchesUpRoute } from "./upRoutes";
+import { leagueInWords, NO_UP_WORDS, questInWords, type UpWords } from "./upWords";
 
 export const UP_SITE_NAME = "United Planet · UP.Game";
 export const UP_SITE_DESCRIPTION =
@@ -56,15 +57,15 @@ function previewLine(story: string): string {
 /**
  * Meta for a path inside the UP app. Unknown paths get the site's own. An
  * Upgrade's words live in the database, so whoever has them passes them in
- * (server/lib/upUpgradeShare.ts).
+ * (server/lib/upUpgradeShare.ts), and likewise the words an editor changed.
  */
-export function upPageMeta(appPath: string, upgrade?: { title: string; story: string } | null): UpMeta {
+export function upPageMeta(appPath: string, upgrade?: { title: string; story: string } | null, words: UpWords = NO_UP_WORDS): UpMeta {
   const quest = appPath.match(/^\/quests\/([a-z0-9-]+)$/);
   if (quest) {
     const q = getUpQuest(quest[1]);
     if (q) {
       const league = getUpLeague(q.league);
-      return { heading: q.name, title: `${q.name} · ${UP_SITE_NAME}`, description: `${q.name}, a Gaian Quest in the ${league?.name ?? "United Planet"}. ${q.line}` };
+      return { heading: q.name, title: `${q.name} · ${UP_SITE_NAME}`, description: `${q.name}, a Gaian Quest in the ${league?.name ?? "United Planet"}. ${questInWords(q, words).line}` };
     }
   }
   const council = appPath.match(/^\/quests\/([a-z0-9-]+)\/council$/);
@@ -80,7 +81,8 @@ export function upPageMeta(appPath: string, upgrade?: { title: string; story: st
   }
   const leagueMatch = appPath.match(/^\/leagues\/([a-z]+)$/);
   if (leagueMatch) {
-    const l = getUpLeague(leagueMatch[1]);
+    const known = getUpLeague(leagueMatch[1]);
+    const l = known && leagueInWords(known, words);
     if (l) return { heading: l.name, title: `${l.name} · ${UP_SITE_NAME}`, description: `${l.name}: ${l.holds}. ${l.leads}` };
   }
   if (appPath.startsWith("/upgrades/")) {

@@ -56,6 +56,8 @@ import { nextOccurrence, pickMeetingHour, planUpgradeTeams } from "../lib/upTeam
 import { creditStars, starRefKey } from "../lib/upStars";
 import { uniqueUpgradeSlug } from "../lib/upSlug";
 import { loadUpgradeSources } from "../lib/upUpgradeSources";
+import { canEditWords, recordUpgradeWords, refuseUnfit } from "../lib/upWords";
+import { withDeadlockRetry } from "../lib/deadlock-retry";
 import { summariseSeats, type UpSeat } from "@shared/upSeats";
 import {
   asJsonArray,
@@ -189,6 +191,8 @@ const upgradeInput = z.object({
   questSlugs: z.array(questSlugSchema).min(1).max(4),
   status: upgradeStatusSchema,
   sourceNote: z.string().max(500).nullable(),
+  /** The words the form opened with, so an editor's newer ones are never written over unseen. */
+  was: z.object({ title: z.string().max(200), story: z.string().max(2000) }).optional(),
 });
 
 const invitationInput = z.object({
@@ -273,12 +277,39 @@ const curateRouter = router({
       };
 
       if (input.id) {
-        const existing = await db.select({ id: upUpgrades.id }).from(upUpgrades).where(eq(upUpgrades.id, input.id)).limit(1);
-        if (!existing[0]) throw new TRPCError({ code: "NOT_FOUND", message: "That Upgrade does not exist." });
-        await db.update(upUpgrades).set(values).where(eq(upUpgrades.id, input.id));
-        return { id: input.id };
+        const id = input.id;
+        await withDeadlockRetry(`up upgrade ${id}`, () =>
+          db.transaction(async (tx) => {
+            const [row] = await tx
+              .select({ title: upUpgrades.title, story: upUpgrades.story, sourceNote: upUpgrades.sourceNote })
+              .from(upUpgrades)
+              .where(eq(upUpgrades.id, id))
+              .limit(1)
+              .for("update");
+            if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "That Upgrade does not exist." });
+            // The note is public too: it says who told it, and where.
+            if (values.sourceNote && values.sourceNote !== row.sourceNote) refuseUnfit(ctx.user, values.sourceNote);
+            const words = { title, story };
+            for (const part of ["title", "story"] as const) {
+              if (input.was && input.was[part] !== row[part]) {
+                // Someone changed these words while this form was open. Left alone
+                // here, theirs stay; changed here too, this curator has to choose.
+                if (input[part] !== input.was[part].trim()) {
+                  throw new TRPCError({ code: "CONFLICT", message: `Someone else changed this Upgrade's ${part} while you had it open. Copy your words, open it again, and save them if they should replace theirs.` });
+                }
+                words[part] = row[part];
+              }
+              // Words an admin has let through may stay while a curator changes the rest.
+              if (words[part] !== row[part]) refuseUnfit(ctx.user, words[part]);
+              await recordUpgradeWords(tx, { id, part, before: row[part], after: words[part], by: ctx.user.id });
+            }
+            await tx.update(upUpgrades).set({ ...values, ...words }).where(eq(upUpgrades.id, id));
+          }),
+        );
+        return { id };
       }
 
+      refuseUnfit(ctx.user, `${title}. ${story} ${values.sourceNote ?? ""}`);
       const slug = await uniqueUpgradeSlug(db, title);
       const result: any = await db.insert(upUpgrades).values({ ...values, slug, createdBy: ctx.user.id });
       const id = Number((Array.isArray(result) ? result[0] : result)?.insertId);
@@ -612,6 +643,7 @@ export const upGameRouter = router({
       .from(upPassports)
       .where(eq(upPassports.invitedBy, ctx.user.id));
 
+    const [curates, editsWords] = await Promise.all([isCurator(db, ctx.user), canEditWords(db, ctx.user)]);
     return {
       passport: passport
         ? {
@@ -645,7 +677,8 @@ export const upGameRouter = router({
       teams,
       councils,
       invitedCount: Number(invited?.n ?? 0),
-      isCurator: await isCurator(db, ctx.user),
+      isCurator: curates,
+      canEditWords: editsWords,
     };
   }),
 

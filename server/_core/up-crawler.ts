@@ -14,22 +14,23 @@ import { getUpLeague, UP_EMBASSIES, UP_GAMES_2027, UP_LEAGUES, upQuestsInLeague,
 import { UP_SITE_DESCRIPTION, UP_SITE_NAME, upPageMeta } from "@shared/upMeta";
 import { UP_ORIGIN, upBrandImg } from "@shared/upRoutes";
 import { formatDateRange } from "../../client/src/pages/up/upMarks";
+import { leagueInWords, NO_UP_WORDS, questInWords, UP_WORDS_TAG, type UpWords } from "@shared/upWords";
 import { escapeHtml } from "./crawler-content";
 
 export type UpPageContent = { title: string; description: string; bodyHtml: string; jsonld?: object };
 
-function questsOf(league: UpLeagueKey): string {
-  const items = upQuestsInLeague(league).map((q) => `<li>${escapeHtml(q.name)}: ${escapeHtml(q.line)}</li>`);
+function questsOf(league: UpLeagueKey, words: UpWords): string {
+  const items = upQuestsInLeague(league).map((q) => questInWords(q, words)).map((q) => `<li>${escapeHtml(q.name)}: ${escapeHtml(q.line)}</li>`);
   return `<ul>${items.join("")}</ul>`;
 }
 
-function questList(): string {
-  return UP_LEAGUES.map((l) => `<h2>${escapeHtml(l.name)}</h2><p>${escapeHtml(l.holds)}.</p>${questsOf(l.key)}`).join("");
+function questList(words: UpWords): string {
+  return UP_LEAGUES.map((l) => leagueInWords(l, words)).map((l) => `<h2>${escapeHtml(l.name)}</h2><p>${escapeHtml(l.holds)}.</p>${questsOf(l.key, words)}`).join("");
 }
 
 /** The words a page needs its data for, from the same shared lists the page reads. */
-function pageList(appPath: string): string {
-  if (appPath === "/" || appPath === "/quests") return `<p>We don't predict the future. We remember it.</p>${questList()}`;
+function pageList(appPath: string, words: UpWords): string {
+  if (appPath === "/" || appPath === "/quests") return `<p>We don't predict the future. We remember it.</p>${questList(words)}`;
   if (appPath === "/games") {
     const games = UP_GAMES_2027.map((g) =>
       `<li>${escapeHtml(g.title)}: ${escapeHtml(g.place)}, ${escapeHtml(formatDateRange(g.start, g.end))}.${g.note ? ` ${escapeHtml(g.note)}` : ""}</li>`);
@@ -40,7 +41,7 @@ function pageList(appPath: string): string {
     return `<ul>${places.join("")}</ul>`;
   }
   const league = getUpLeague(appPath.match(/^\/leagues\/([^/]+)$/)?.[1]);
-  return league ? questsOf(league.key) : "";
+  return league ? questsOf(league.key, words) : "";
 }
 
 /** Who this site is, on the home page: search engines read a site's name from there. */
@@ -53,14 +54,14 @@ const UP_WEBSITE = {
   inLanguage: "en-GB",
 };
 
-/** Meta and prose for a UP app path (relative to the UP root). */
-export function getUpPageContent(appPath: string, upgrade?: { title: string; story: string } | null): UpPageContent {
-  const meta = upPageMeta(appPath, upgrade);
+/** Meta and prose for a UP app path (relative to the UP root), in the words an editor changed where there are any. */
+export function getUpPageContent(appPath: string, upgrade?: { title: string; story: string } | null, words: UpWords = NO_UP_WORDS): UpPageContent {
+  const meta = upPageMeta(appPath, upgrade, words);
   const intro = `<h1>${escapeHtml(meta.heading)}</h1><p>${escapeHtml(meta.description)}</p>`;
   return {
     title: meta.title,
     description: meta.description,
-    bodyHtml: intro + pageList(appPath),
+    bodyHtml: intro + pageList(appPath, words),
     ...(appPath === "/" ? { jsonld: UP_WEBSITE } : {}),
   };
 }
@@ -78,6 +79,16 @@ const UP_OG_ALT = "United Planet: We don't predict the future. We remember it.";
 export const UP_FONTS = ["averta-light-latin.woff2", "averta-regular-latin.woff2", "averta-bold-latin.woff2"];
 /** United Planet's night sky, --up-ink in up.css. */
 export const UP_NIGHT = "#0b0420";
+
+/**
+ * The edited words inside the page, for the app to start from, so it draws the
+ * same ones this page was drawn with (client/src/pages/up/UpWordsFromPage.tsx).
+ * Data, not a script: nothing runs it. "<" is escaped so no words can end the
+ * element early.
+ */
+export function upWordsTag(words: UpWords): string {
+  return `<script type="application/json" id="${UP_WORDS_TAG}">${JSON.stringify(words).replace(/</g, "\\u003c")}</script>`;
+}
 
 let upAssetsCache: { dir: string; js: string | null; css: string | null } | null = null;
 
@@ -167,6 +178,9 @@ const HUB_CSS_LINK = /<link\b(?=[^>]*\brel="stylesheet")(?=[^>]*\bhref="\/assets
  *   stylesheet already linked and would otherwise fetch it before the app
  *   mounts. Only with a built stylesheet: unstyled, the page would be worse
  *   than the placeholder;
+ * - carry the edited words, so the app shows the ones drawn here: after the
+ *   drawing, which never waits for them, and before #root. Without `words` the
+ *   page has none, and the app asks for them itself;
  * - drop the hub's Quicksand preload, which the UP app never uses;
  * - name United Planet in the share card's site name and image alt text;
  * - take out what the hub's head says about the hub (HUB_ONLY), and put United
@@ -175,7 +189,7 @@ const HUB_CSS_LINK = /<link\b(?=[^>]*\brel="stylesheet")(?=[^>]*\bhref="\/assets
  *   search engines to leave it out.
  * Function replacements throughout, as in injectMetaTags.
  */
-export function applyUpShell(html: string, assetsDir: string, opts: { firstPaint?: string; listed?: boolean } = {}): string {
+export function applyUpShell(html: string, assetsDir: string, opts: { firstPaint?: string; listed?: boolean; words?: UpWords | null } = {}): string {
   const { js, css } = findUpAssets(assetsDir);
   const firstPaint = css && opts.firstPaint ? opts.firstPaint : "";
   const inlineCss = firstPaint && css ? readUpCssText(assetsDir, css) : null;
@@ -198,6 +212,6 @@ export function applyUpShell(html: string, assetsDir: string, opts: { firstPaint
     .replace(/(<meta name="twitter:image:alt" content=")[^"]*(")/, (_m, open: string, close: string) => `${open}${escapeHtml(UP_OG_ALT)}${close}`)
     // United Planet writes British English; the hub's shell says en_US.
     .replace(/(<meta property="og:locale" content=")[^"]*(")/, "$1en_GB$2")
-    .replace(/<div id="root">[\s\S]*?<div class="loading-placeholder"[^>]*><\/div>\s*<\/div>/, () => `${firstPaint}<div id="root">${placeholder}</div>`)
+    .replace(/<div id="root">[\s\S]*?<div class="loading-placeholder"[^>]*><\/div>\s*<\/div>/, () => `${firstPaint}${opts.words ? upWordsTag(opts.words) : ""}<div id="root">${placeholder}</div>`)
     .replace("</head>", () => `    ${links}\n  </head>`);
 }

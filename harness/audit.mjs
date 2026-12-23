@@ -155,6 +155,45 @@ const BEFORE = {
     await page.getByRole("button", { name: "Add a line" }).click();
     await page.waitForTimeout(200);
   },
+  // An editor's words: a save someone else got to first, a piece that is too
+  // long, and the versions of a third.
+  "up-words": async (page) => {
+    await page.getByRole("button", { name: "Earlier versions of Nutritious Food: Its opening paragraph" }).click();
+    await page.getByRole("button", { name: "Change Ocean Stewardship: Its opening paragraph" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByText("Nila changed these words while you were writing.", { exact: false }).waitFor();
+    await page.getByRole("button", { name: "Write Gender Harmony: Its opening paragraph" }).click();
+    await page.getByRole("textbox", { name: "Gender Harmony: Its opening paragraph" }).fill("We found our balance together. ".repeat(12));
+    await page.getByRole("button", { name: "Save", exact: true }).first().click();
+    await page.getByText("too long for the page.", { exact: false }).waitFor();
+  },
+  "up-words-leagues": async (page) => {
+    await page.getByRole("button", { name: "Leagues", exact: true }).click();
+    await page.getByRole("searchbox", { name: "Find words" }).fill("air");
+    await page.waitForTimeout(200);
+  },
+  "up-words-money": async (page) => {
+    await page.getByRole("button", { name: "Change Community Abundance: Its opening paragraph" }).click();
+    // Over 240 characters too, so the note about small phones shows.
+    await page.getByRole("textbox", { name: "Community Abundance: Its opening paragraph" }).fill(`Partners shared the expected returns. ${"Every neighbourhood kept a commons. ".repeat(6)}`);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByText("Rye checks sentences like this first.", { exact: false }).waitFor();
+  },
+  "up-words-versions": async (page) => {
+    await page.getByRole("searchbox", { name: "Find words" }).fill("nutritious");
+    await page.getByRole("button", { name: "Earlier versions of Nutritious Food: Its opening paragraph" }).click();
+    await page.getByRole("button", { name: /^Erase the version/ }).first().click();
+    await page.getByRole("button", { name: /^Erase for good/ }).waitFor();
+  },
+  "up-words-retired": async (page) => {
+    await page.getByRole("button", { name: "Upgrades", exact: true }).click();
+    await page.getByRole("button", { name: /^Earlier versions of .*: Its title$/ }).first().click();
+    await page.getByText("Its words now").waitFor();
+  },
+  "up-words-latest": async (page) => {
+    await page.getByRole("button", { name: "Latest changes" }).click();
+    await page.waitForTimeout(200);
+  },
   "up-curate-archive": async (page) => {
     await page.getByRole("button", { name: "Look at Earth Day, afternoon" }).click();
     await page.getByRole("button", { name: "Add the transcript" }).click();
@@ -436,6 +475,8 @@ for (const story of stories) {
     // Then the controls that take themselves away, each on a fresh copy of the story.
     if (vp.name === "desktop") {
       failures.push(...(await runFocusReturnChecks(page, ROOT, async () => {
+        // A form that keeps unsaved words through a reload would come back open (2026-12-23).
+        await page.evaluate(() => sessionStorage.clear());
         await page.goto(`http://localhost:${port}/?story=${story}`, { waitUntil: "networkidle", timeout: LOAD_MS });
         await page.waitForSelector(`[data-harness-story="${story}"]`, { timeout: LOAD_MS, state: "attached" });
         await useStoryTheme(page);
