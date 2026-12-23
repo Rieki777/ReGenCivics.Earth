@@ -3713,6 +3713,16 @@ export const STORIES: Record<string, Story> = {
     title: "/calculator: the weights sheet, open",
     render: () => <div className="p-6"><CalculatorWeightsSheet /></div>,
   },
+  /** The same thread with nothing open: its actions, replies and words, measured with no dialog over them. */
+  "community-thread": {
+    title: "/community/post/7: a thread of Ana's, with two replies",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["forum.postById"] = OWN_THREAD;
+      mockData["forum.replies"] = THREAD_REPLIES;
+    },
+    render: () => <div className="-m-6"><ThreadPage /></div>,
+  },
   "community-delete-thread": {
     title: "/community/post/7: Delete Thread?, open",
     setup: () => {
