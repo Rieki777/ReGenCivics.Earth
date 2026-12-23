@@ -167,4 +167,15 @@ describe("the first screen stays uncovered (HUB-4)", () => {
     const banner = readFileSync("client/src/components/CookieConsent.tsx", "utf8");
     expect(banner).toMatch(/holdsFirstScreen\(location\)[\s\S]{0,600}addEventListener\("scroll"/);
   });
+
+  it("index.html never preloads the welcome's photo on a page that keeps its first screen", () => {
+    // index.html carries its own copy of skipsIntroGate, run before the app loads. Run that line as written.
+    const html = readFileSync("client/index.html", "utf8");
+    const line = /var skips = ([^\n;]+);/.exec(html);
+    expect(line, "client/index.html no longer has its `var skips = ...;` line").not.toBeNull();
+    const skips = new Function("p", `return ${line![1]};`) as (p: string) => boolean;
+    for (const p of ["/campaigns/village/7", "/campaigns/village/7/", "/campaigns", "/campaigns/village", "/project/x", "/offer", "/"]) {
+      expect(skips(p) || p === "/offer", p).toBe(holdsFirstScreen(p) || p === "/offer");
+    }
+  });
 });

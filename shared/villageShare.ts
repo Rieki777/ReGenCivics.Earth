@@ -294,7 +294,10 @@ const CURRENCY_RE = /^[A-Z]{3}$/;
  * The village's name rule, copied byte for byte from Village OS
  * shared/crowdpool/share.ts at contract v1.2.9 (wt/crowdpool-spec 3110553f),
  * the final rule (K28 (a) to (i)), from PUBLISH_STRIP to the end of
- * nameVerdict, unchanged. Copy it again when the village changes it; never edit it here.
+ * nameVerdict, unchanged. Checked again on 2026-12-22 against village-os main
+ * (35df3ae5, contract v1.2.14): the rule is the same there, with its helpers
+ * moved to shared/crowdpool/plainText.ts, and the two agree on 20,081 names.
+ * Copy it again when the village changes it; never edit it here.
  */
 /**
  * What a published name never carries: control characters and bidi controls (ADV on v1.2.3 to v1.2.5). Joiners

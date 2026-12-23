@@ -363,6 +363,12 @@ it TESTS an NFKC copy for an at sign and six digits of any script; and it refuse
 that mixes scripts or uses styled look-alike letters, and a name that swaps alphabets word by
 word. A name the rule would change is refused.
 
+**Checked against what shipped (2026-12-22).** Village OS main (`35df3ae5`, contract v1.2.14;
+Village OS 1.6.0) builds the same share document as the hub's fixtures, byte for byte, and
+its name rule is v1.2.9's, with the helpers moved to `shared/crowdpool/plainText.ts`. A TEST
+campaign (K46) is never shared: the village answers its slug as withdrawn if it was ever
+shared, else 404, and the hub hides the campaign on either, so the hub needs nothing for it.
+
 **crowdpoolShare**
 
 | Version | Meaning | Since |
