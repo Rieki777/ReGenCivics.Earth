@@ -19,7 +19,9 @@
  *
  * An IPv6 visitor is counted by network (the first four groups, a /64). One
  * home or phone holds a whole network and moves between its addresses, so a
- * single address says little about who is calling.
+ * single address says little about who is calling. A conference room, a school
+ * or a privacy relay shares one network too, as they share one IPv4 address, so
+ * a limit counted here has to leave room for a crowd.
  *
  * With no X-Real-IP (local dev, tests) req.ip is used.
  */

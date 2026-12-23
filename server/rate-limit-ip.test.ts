@@ -10,6 +10,9 @@
  * works out under `trust proxy` 1 (server/_core/index.ts), the same as
  * rateLimitMiddleware.
  *
+ * Production answers with X-Real-IP first (client-ip.test.ts); req.ip is what
+ * these tests exercise, the fallback when that header is missing.
+ *
  * A real Express app, so req.ip comes from the real proxy handling. No
  * Redis (the in-memory path), no database.
  */
