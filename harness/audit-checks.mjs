@@ -535,7 +535,9 @@ export function installAuditLib() {
     // off check passes, and the page is no wider, so overflow passes too: the
     // SEEDS claim's "Send my claim for review" ran over both sides of its
     // button on a phone, and only the screenshot showed it (2026-12-22). A
-    // badge hung on a corner is placed absolutely and is left alone.
+    // badge hung on a corner is placed absolutely and is left alone. Words a box
+    // inside the button already cuts with an ellipsis don't spill: Outbound's
+    // Audience picker was reported for a list name it shortens (2026-12-23).
     for (const el of root.querySelectorAll("button, a[href], summary, [role=button], [role=tab]")) {
       if (!visible(el) || opacityOf(el) < 0.05) continue;
       const cs = getComputedStyle(el);
@@ -548,14 +550,20 @@ export function installAuditLib() {
       for (let node = words.nextNode(); node; node = words.nextNode()) {
         if (!node.textContent.trim() || !visible(node.parentElement)) continue;
         let hung = false;
+        let [from, to] = [-Infinity, Infinity];
         for (let up = node.parentElement; up && up !== el; up = up.parentElement) {
-          if (/absolute|fixed/.test(getComputedStyle(up).position)) hung = true;
+          const ucs = getComputedStyle(up);
+          if (/absolute|fixed/.test(ucs.position)) hung = true;
+          if (ucs.overflowX !== "visible") {
+            const b = up.getBoundingClientRect();
+            [from, to] = [Math.max(from, b.left), Math.min(to, b.right)];
+          }
         }
         if (hung) continue;
         const range = document.createRange();
         range.selectNodeContents(node);
         for (const r of range.getClientRects()) {
-          if (r.width > 1) over = Math.max(over, box.left - r.left, r.right - box.right);
+          if (r.width > 1) over = Math.max(over, box.left - Math.max(r.left, from), Math.min(r.right, to) - box.right);
         }
       }
       if (over > 1) failures.push(`words spill ${Math.round(over)}px out of their button: "${label(el)}"`);
