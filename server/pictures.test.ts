@@ -191,14 +191,14 @@ describe("/api/img, the old address", () => {
       expect(res.headers.get("cache-control")).toBe("no-store");
     }
     const real = globalThis.fetch;
-    const site = vi.fn(async () => new Response(null, { status: 302, headers: { location: "http://127.0.0.1/secret" } }));
+    const site = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null, { status: 302, headers: { location: "http://127.0.0.1/secret" } }));
     vi.stubGlobal("fetch", (input: string, init?: RequestInit) =>
-      String(input).startsWith("https://regencivics.earth/") ? site(...([input, init] as [])) : real(input, init),
+      String(input).startsWith("https://regencivics.earth/") ? site(input, init) : real(input, init),
     );
     try {
       const res = await get(base, old("https://regencivics.earth/go"));
       expect(site).toHaveBeenCalledTimes(1);
-      expect((site.mock.calls[0] as unknown[])[1]).toMatchObject({ redirect: "manual" });
+      expect(site.mock.calls[0]?.[1]).toMatchObject({ redirect: "manual" });
       expect(res.status).toBe(302);
       expect(res.headers.get("location")).toBe("https://regencivics.earth/go");
     } finally {
