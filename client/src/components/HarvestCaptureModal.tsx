@@ -63,7 +63,7 @@ export function HarvestCaptureModal() {
       <SheetContent
         side="top"
         data-testid="harvest-capture-sheet"
-        className="rounded-b-2xl border-[#4a7c59]/30 bg-white p-0 gap-0 max-h-[92vh] overflow-y-auto"
+        className="rounded-b-2xl border-[#4a7c59]/30 bg-white text-[#1a472a] p-0 gap-0 max-h-[92vh] overflow-y-auto"
         // Clear the status bar / notch so the header is not tucked under it.
         style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
       >
