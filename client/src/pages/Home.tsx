@@ -7,8 +7,10 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
-import { useState, useEffect, useMemo } from "react";
-import { HeroPageLoader } from "@/components/HeroPageLoader";
+import { useState, useEffect, useLayoutEffect } from "react";
+import { HomeFrame, HomeWelcome } from "./homeFirstView";
+import { removeHubFirstPaint, takeFirstPaintTap } from "@/lib/firstPaint";
+import { afterPageIdle } from "@/lib/pageIdle";
 import {
   ArrowRight,
   Sprout,
@@ -32,7 +34,6 @@ import {
 } from "lucide-react";
 import { COOP } from "@shared/fund";
 import { LOCAL_NEEDS, NEEDS_SECTION, SITE_TAGLINE, type LocalNeed } from "@shared/siteCopy";
-import PageBackground from "@/components/PageBackground";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { AnimatedSection } from "@/components/AnimatedSection";
 import { HeroTypewriter, segmentsFromLine } from "@/components/HeroTypewriter";
@@ -40,19 +41,14 @@ import { SeedOfLifeIcon } from "@/components/SeedOfLifeIcon";
 import NewsletterSignup from "@/components/NewsletterSignup";
 import { SocialLinks } from "@/components/SocialLinks";
 
-import { SEO, pageSEO } from "@/components/SEO";
-import { JsonLD, schemas } from "@/components/JsonLD";
 import { PathCardImage } from "@/components/PathCardImage";
-import "@/components/PathCardImage.css";
 import AutoplayVideo from "@/components/AutoplayVideo";
 import VideoPreviewCard from "@/components/VideoPreviewCard";
 import HowItWorks from "@/components/HowItWorks";
-import { ProgressiveOnboarding, useIsReturnVisitor } from "@/components/ProgressiveOnboarding";
+import { useIsReturnVisitor } from "@/components/ProgressiveOnboarding";
 import { BannerDisplay } from "@/components/BannerDisplay";
-import { ImagePreloader } from "@/components/ImagePreloader";
 import { trpc } from "@/lib/trpc";
 import { analytics } from "@/lib/analytics";
-import { PageWrapper } from "@/components/PageWrapper";
 import { LiveActivityFeed } from "@/components/LiveActivityFeed";
 import { cdnImg } from "@/lib/utils";
 import { AmbientParticles } from "@/components/AmbientParticles";
@@ -218,74 +214,50 @@ export default function Home() {
   // visitor pattern from ProgressiveOnboarding.
   const [expandedPathCard, setExpandedPathCard] = useState<string | null>(null);
   const isReturnVisitor = useIsReturnVisitor();
-  const [showFullPage, setShowFullPage] = useState(false);
+  // "View Full Landing Page" tapped on the server's copy before the app loaded.
+  const [showFullPage, setShowFullPage] = useState(() => takeFirstPaintTap("full-page") !== null);
+
+  // The server drew this page before the app loaded (ADR-86); this frame
+  // paints the same thing, so take its copy away now, before the paint.
+  useLayoutEffect(() => {
+    removeHubFirstPaint();
+  }, []);
 
   const { data: userProfile } = trpc.userProfiles.getMe.useQuery(undefined, {
     enabled: !!user,
     staleTime: 300_000,
   });
 
-  // Fix 109 Step 7: idle-preload most likely next routes after home page settles
+  // Fix 109 Step 7: preload the most likely next routes once the page is up.
+  // Not on a slow or data-saving connection: the Quest page alone is about
+  // 80 KB compressed, and on a phone it took the link from the painting and
+  // the card images the visitor is looking at (ADR-86).
   useEffect(() => {
-    const preload = () => {
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (conn?.saveData || (conn?.effectiveType && conn.effectiveType !== "4g")) return;
+    let alive = true;
+    afterPageIdle().then(() => {
+      if (!alive) return;
       import('./Quest');
       import('./Community');
       import('./Play');
+    });
+    return () => {
+      alive = false;
     };
-    if (typeof window.requestIdleCallback === 'function') {
-      window.requestIdleCallback(preload, { timeout: 3000 });
-    } else {
-      setTimeout(preload, 2000);
-    }
   }, []);
   const userCardId = userProfile?.path ? PATH_TO_CARD_ID[userProfile.path] : null;
   
-  const bgImage = "/images/backgrounds/home-desktop.webp?v=14";
-  const mobileBgImage = "/images/backgrounds/home-mobile.webp?v=14";
-  const heroImages = useMemo(() => [bgImage, mobileBgImage], [bgImage, mobileBgImage]);
 
   return (
-    <HeroPageLoader images={heroImages} dataLoading={loading}>
-    <PageWrapper>
-    <PageBackground
-      backgroundImage={bgImage}
-      mobileBackgroundImage={mobileBgImage}
-      blurPlaceholder="/images/backgrounds/home-desktop.webp?v=14"
-      mobileBlurPlaceholder="/images/backgrounds/home-mobile.webp?v=14"
-      overlayOpacity={0}
-      theme="cosmos-forest"
-      blendColor="18, 45, 28"
-      scrollWithPage={true}
-      backgroundFit="tile-vertical"
-      glassOverlay={0.22}
-      sectionOverlays={[
-        { id: "hero", opacity: 0 },
-        { id: "four-paths", opacity: 0 },
-        { id: "scarcity", opacity: 0 },
-        { id: "who-are-you", opacity: 0 },
-        { id: "fund-game", opacity: 0 },
-        { id: "newsletter", opacity: 0 },
-      ]}
-    >
-      <SEO {...pageSEO.home} breadcrumbs={[{ name: "Home", url: "/" }]} />
-      {/* Brand entity structured data for search (Organization + WebSite). */}
-      <JsonLD data={schemas.organization()} />
-      <JsonLD data={schemas.website()} />
-
-      {/* Editable Banner */}
-      <BannerDisplay bannerKey="main-banner" />
-      
+    <HomeFrame loading={loading}>
       {/* Progressive Onboarding: 4-paths card selector. Shows to every
           logged-out visitor (so first-time + returning both see the same
           card-driven entry point) and to returning logged-in visitors who
           haven't dismissed the onboarding. The full landing page is one
           tap away via "View Full Landing Page" inside ProgressiveOnboarding. */}
       {(isReturnVisitor || !user) && !showFullPage ? (
-        <ImagePreloader>
-          <div className="relative">
-            <ProgressiveOnboarding onShowFullPage={() => setShowFullPage(true)} />
-          </div>
-        </ImagePreloader>
+        <HomeWelcome onShowFullPage={() => setShowFullPage(true)} />
       ) : (
       <div className="relative">
         {/* Fund Launch Announcement Banner */}
@@ -1036,8 +1008,6 @@ export default function Home() {
 
       </div>
       )}
-    </PageBackground>
-    </PageWrapper>
-    </HeroPageLoader>
+    </HomeFrame>
   );
 }

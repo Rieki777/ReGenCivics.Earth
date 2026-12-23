@@ -10,6 +10,7 @@
  */
 import { useState, useEffect, useCallback, ReactNode } from "react";
 import { TaoSpinner } from "./TaoSpinner";
+import { useFirstPaint } from "@/lib/firstPaint";
 
 const QUOTE_SEEN_KEY = "hero-quote-seen";
 
@@ -31,7 +32,10 @@ function markQuoteSeen() {
 
 export function HeroPageLoader(props: HeroPageLoaderProps) {
   // Read once per mount: a page that started with the quote keeps it until it reveals.
-  const [skipQuote] = useState(quoteSeenThisVisit);
+  // A page the server drew (ADR-86) is already showing its words, so the
+  // quote would cover them; it greets the next hero page instead.
+  const firstPaint = useFirstPaint();
+  const [skipQuote] = useState(() => firstPaint || quoteSeenThisVisit());
   if (skipQuote) return <>{props.children}</>;
   return <HeroQuoteLoader {...props} />;
 }

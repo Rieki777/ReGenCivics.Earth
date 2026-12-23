@@ -67,6 +67,10 @@ import { getLoginUrl } from "./const";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { GoogleTranslateProvider } from "@/components/GoogleTranslate";
 import "./index.css";
+// The home page's path cards. With the site's stylesheet, not Home's chunk:
+// the server draws those cards before the app loads (ADR-86), and only the
+// main stylesheet is there by then. About 2.4 KB compressed.
+import "@/components/PathCardImage.css";
 import { getCsrfToken } from "@/hooks/useCsrfToken";
 
 

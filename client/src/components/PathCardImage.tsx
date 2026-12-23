@@ -9,6 +9,7 @@
  */
 import { useState, useCallback, useMemo } from "react";
 import { cdnImg } from "@/lib/utils";
+import { useServerFirstPaint } from "@/lib/firstPaint";
 
 type CardType = "fund" | "land" | "ally" | "play";
 
@@ -40,6 +41,7 @@ function buildSrcSet(proxyUrl: string, widths: number[], quality = 75): string {
 }
 
 export function PathCardImage({ cardId, image, activatedImage, title, accentColor, forceActivated = false }: PathCardImageProps) {
+  const serverDraw = useServerFirstPaint();
   const [tapped, setTapped] = useState(false);
   const [imgError, setImgError] = useState(false);
   const [activatedError, setActivatedError] = useState(false);
@@ -95,7 +97,9 @@ export function PathCardImage({ cardId, image, activatedImage, title, accentColo
         height="237"
         loading="eager"
         decoding="async"
-        fetchPriority="high"
+        // In the server's first paint (ADR-86) the fonts and the painting go
+        // first; these follow. The app's own render keeps them high.
+        fetchPriority={serverDraw ? "low" : "high"}
         draggable={false}
         onError={handleImgError}
       />

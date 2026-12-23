@@ -15,6 +15,7 @@ import { Link, useLocation } from "wouter";
 import { ChevronDown, Menu, Users, Calendar, Layers, BookOpen, Calculator, UsersRound, User, LogIn, LogOut, Settings, Sparkles, Globe, Coins, Sprout, Handshake, Heart, MessageCircle, Search, Lightbulb, Wrench, TrendingUp, SlidersHorizontal, Vote, Video } from "lucide-react";
 import { afterPageIdle } from "@/lib/pageIdle";
 import { QuietBoundary } from "@/components/AfterPageIdle";
+import { takeFirstPaintTap } from "@/lib/firstPaint";
 
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
@@ -76,14 +77,22 @@ function BellSlot() {
   return <span aria-hidden="true" className="inline-block w-[38px] h-[38px]" />;
 }
 
-export default function Navigation() {
+/**
+ * `firstPaint`: the server's copy of the header (ADR-86,
+ * server/_core/hub-first-paint.tsx). It leaves out the bottom bars: the phone
+ * tab bar renders through a portal, which a server cannot, and both are fixed
+ * to the screen's foot, so they arrive with the app without moving anything.
+ */
+export default function Navigation({ firstPaint = false }: { firstPaint?: boolean } = {}) {
   const [location] = useLocation();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // The menu tapped on the server's copy before the app loaded opens now.
+  const [menuTapped] = useState(() => takeFirstPaintTap("menu") !== null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(menuTapped);
   // The drawer mounts the first time someone opens it. vaul adds a scroll
   // listener per mounted drawer that reads window.scrollY, which made the
   // browser finish its layout work inside every scroll event, on every page,
   // for a menu most visits never open (STEERING.md section 13).
-  const [drawerMounted, setDrawerMounted] = useState(false);
+  const [drawerMounted, setDrawerMounted] = useState(menuTapped);
   const { user, isAuthenticated, loading, logout } = useAuth();
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   // Mounted on first open and kept, so closing still animates.
@@ -93,6 +102,12 @@ export default function Navigation() {
     setAuthDialogMounted(true);
     setAuthDialogOpen(true);
   };
+
+  // Search tapped on the server's copy: the palette replays the event once it
+  // mounts (AfterPageIdle in App.tsx).
+  useEffect(() => {
+    if (takeFirstPaintTap("search")) window.dispatchEvent(new CustomEvent("open-command-palette"));
+  }, []);
 
   useEffect(() => {
     afterPageIdle().then(() => {
@@ -718,6 +733,7 @@ export default function Navigation() {
             onClick={() => {
               window.dispatchEvent(new CustomEvent("open-command-palette"));
             }}
+            data-fp-tap="search"
             className="shrink-0 p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors"
             aria-label="Search (Ctrl+K)"
           >
@@ -757,6 +773,7 @@ export default function Navigation() {
           <button
             className="lg:hidden shrink-0 text-white p-2 min-h-[44px] min-w-[44px] flex items-center justify-center"
             onClick={() => { setDrawerMounted(true); setMobileMenuOpen(true); }}
+            data-fp-tap="menu"
             aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-nav-drawer"
@@ -797,11 +814,13 @@ export default function Navigation() {
     </header>
 
       {/* Mobile bottom nav: 5-slot tab bar (Home, Quests, Community, Profile, More) */}
-      <MobileTabBar />
+      {!firstPaint && <MobileTabBar />}
       {/* Desktop keeps the legacy adaptive bottom nav with music + tool panel */}
-      <div className="hidden md:block">
-        <SmartBottomNav />
-      </div>
+      {!firstPaint && (
+        <div className="hidden md:block">
+          <SmartBottomNav />
+        </div>
+      )}
     </>
   );
 }

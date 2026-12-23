@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useFirstPaint } from "@/lib/firstPaint";
 
 type AnimationType = 'fade-in' | 'slide-up' | 'slide-left' | 'slide-right' | 'scale-in' | 'blur-in';
 
@@ -35,7 +36,11 @@ export function AnimatedSection({
   staggerChildren = false,
   staggerDelay = 100,
 }: AnimatedSectionProps) {
-  const skipAnim = useReducedMotion();
+  // A page the server drew (ADR-86) is already on screen: fading it in again
+  // would flash it out and back when the app takes over.
+  const firstPaint = useFirstPaint();
+  const [drawnByServer] = useState(firstPaint);
+  const skipAnim = useReducedMotion() || drawnByServer;
   const ref = useRef<HTMLDivElement>(null);
   // A ref, not state: the reveal writes REVEALED_STYLE onto the element, so a
   // section scrolling into view re-renders nothing. Render reads the ref only

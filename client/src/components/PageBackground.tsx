@@ -9,6 +9,7 @@
  */
 
 import { useEffect, useRef, useState, useMemo } from "react";
+import { useFirstPaint, useServerFirstPaint } from "@/lib/firstPaint";
 
 const particleScale = typeof window !== "undefined" && window.innerWidth < 768 ? 1 / 3 : 1;
 
@@ -51,6 +52,16 @@ interface PageBackgroundProps {
   blurPlaceholder?: string;
   /** Mobile low-res blur placeholder */
   mobileBlurPlaceholder?: string;
+  /**
+   * The top of the full picture, cut from it at the same width, for a tall
+   * painting that would otherwise show nothing until all of it arrived
+   * (home-mobile.webp is 768 x 11,549 and 747 KB; its top is 92 KB). It
+   * sits under the full picture at the same scale, so when the full one
+   * lands on top nothing visibly changes. Only for "tile-vertical" and
+   * "contain-width", which scale by width.
+   */
+  topImage?: string;
+  mobileTopImage?: string;
   /** Vertical background position offset to hide creases (e.g., "-20%") */
   backgroundPositionY?: string;
   /** When true, background scrolls WITH page content instead of being viewport-fixed.
@@ -583,6 +594,11 @@ function ThemedLoadingShimmer({ theme, overlayColor }: { theme: PageTheme; overl
   );
 }
 
+/** A URL safe inside url("...") in a <style> element. */
+function cssUrl(url: string): string {
+  return url.replace(/["\\<>]/g, encodeURIComponent);
+}
+
 // ─── Main Component ──────────────────────────────────────────────────────
 
 // ─── Per-Section Overlay with Gradient Transitions ─────────────────────
@@ -739,11 +755,17 @@ export default function PageBackground({
   scrollWithPage = false,
   backgroundFit = "cover",
   glassOverlay,
+  topImage,
+  mobileTopImage,
 }: PageBackgroundProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const bgRef = useRef<HTMLDivElement>(null);
-  const [bgLoaded, setBgLoaded] = useState(false);
-  const [mobileBgLoaded, setMobileBgLoaded] = useState(false);
+  // A page the server drew (ADR-86) shows its picture from the first frame,
+  // as the drawn copy does: no shimmer and no fade, or the swap would flash.
+  const firstPaint = useFirstPaint();
+  const serverDraw = useServerFirstPaint();
+  const [bgLoaded, setBgLoaded] = useState(firstPaint);
+  const [mobileBgLoaded, setMobileBgLoaded] = useState(firstPaint);
   const [blurLoaded, setBlurLoaded] = useState(false);
   const [bgFailed, setBgFailed] = useState(false);
   const [mobileBgFailed, setMobileBgFailed] = useState(false);
@@ -763,15 +785,18 @@ export default function PageBackground({
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
-  // Preload blur placeholder first (tiny, loads fast)
+  // Preload blur placeholder first (tiny, loads fast). A page the server drew
+  // already shows the full picture, so it needs no placeholder.
+  const [skipPlaceholder] = useState(firstPaint);
   useEffect(() => {
+    if (skipPlaceholder) return;
     const placeholderUrl = isMobile && mobileBlurPlaceholder ? mobileBlurPlaceholder : blurPlaceholder;
     if (placeholderUrl) {
       const img = new window.Image();
       img.onload = () => setBlurLoaded(true);
       img.src = placeholderUrl;
     }
-  }, [blurPlaceholder, mobileBlurPlaceholder, isMobile]);
+  }, [blurPlaceholder, mobileBlurPlaceholder, isMobile, skipPlaceholder]);
 
   // Load only the picture this screen shows. Both always loaded before, so a
   // phone on the home page fetched the 1.7 MB desktop painting beside its own
@@ -824,6 +849,7 @@ export default function PageBackground({
   const isFailed = isMobile && mobileBackgroundImage ? mobileBgFailed : bgFailed;
   const activeImage = isMobile && mobileBackgroundImage ? mobileBackgroundImage : backgroundImage;
   const activePlaceholder = isMobile && mobileBlurPlaceholder ? mobileBlurPlaceholder : blurPlaceholder;
+  const activeTop = isMobile && mobileTopImage ? mobileTopImage : topImage;
 
   return (
     <div
@@ -862,15 +888,48 @@ export default function PageBackground({
       {/* Full-res background image layer */}
       {/* scrollWithPage=true: image scrolls 1:1 with content */}
       {/* scrollWithPage=false + parallax=true (default): JS translateY creates smooth depth parallax */}
+      {/* The server cannot see the screen, so its copy picks the picture
+          with a media query (the same 768px line as isMobile). */}
+      {serverDraw && (
+        <style
+          // Raw text: escaped, the "&" in an /api/img address breaks the url().
+          dangerouslySetInnerHTML={{
+            __html: `.pb-fp-bg{background-image:url("${cssUrl(backgroundImage)}")}${
+              mobileBackgroundImage
+                ? `@media (max-width:767px){.pb-fp-bg{background-image:url("${cssUrl(mobileBackgroundImage)}")}}`
+                : ""
+            }${topImage ? `.pb-fp-top{background-image:url("${cssUrl(topImage)}")}` : ""}${
+              mobileTopImage
+                ? `@media (max-width:767px){.pb-fp-top{background-image:url("${cssUrl(mobileTopImage)}")}}`
+                : ""
+            }`,
+          }}
+        />
+      )}
+      {activeTop && backgroundFit !== "cover" && (
+        <div
+          aria-hidden="true"
+          // tap-audit-ok: decorative background layer behind all content (z-2)
+          className={`absolute z-[2] pointer-events-none${serverDraw ? " pb-fp-top" : ""}`}
+          style={{
+            inset: "0",
+            backgroundImage: serverDraw ? undefined : `url(${activeTop})`,
+            backgroundSize: "100% auto",
+            backgroundPosition: "center top",
+            backgroundRepeat: "no-repeat",
+            backgroundAttachment: "scroll",
+          }}
+        />
+      )}
       <div
         ref={bgRef}
         // tap-audit-ok: decorative background layer behind all content (z-2)
         className={`absolute z-[2] transition-opacity duration-1000 ${
           isLoaded ? "opacity-100" : "opacity-0"
-        }`}
+        }${serverDraw ? " pb-fp-bg" : ""}`}
         style={{
           inset: "0",
-          backgroundImage: `url(${activeImage})`,
+          backgroundImage: serverDraw ? undefined : `url(${activeImage})`,
           backgroundSize:
             backgroundFit === "tile-vertical" || backgroundFit === "contain-width"
               ? "100% auto"

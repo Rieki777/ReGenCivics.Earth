@@ -10,13 +10,20 @@
  * slow image never holds them back for long (2026-12-17).
  */
 import { useEffect, useState } from "react";
+import { firstPaintGone } from "@/lib/firstPaint";
 
 const LATEST_MS = 6000;
 let ready: Promise<void> | null = null;
 
 export function afterPageIdle(): Promise<void> {
   if (ready) return ready;
-  ready = new Promise<void>((resolve) => {
+  // Also after the server's first paint (ADR-86) has handed over to the page.
+  ready = Promise.all([idleOrTap(), firstPaintGone()]).then(() => undefined);
+  return ready;
+}
+
+function idleOrTap(): Promise<void> {
+  return new Promise<void>((resolve) => {
     if (typeof window === "undefined") {
       resolve();
       return;
@@ -49,7 +56,6 @@ export function afterPageIdle(): Promise<void> {
       cleanups.push(() => window.removeEventListener(type, finish, { capture: true }));
     }
   });
-  return ready;
 }
 
 /** False until afterPageIdle() resolves, then true for good. */

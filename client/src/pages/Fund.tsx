@@ -23,6 +23,8 @@
  */
 
 import { Link } from "wouter";
+import { useLayoutEffect, useState } from "react";
+import { removeHubFirstPaint, useFirstPaint } from "@/lib/firstPaint";
 import { Button } from "@/components/ui/button";
 import {
   ArrowRight,
@@ -144,6 +146,14 @@ const SECONDARY_CTA_CLASS =
   "border-2 border-amber-400/70 bg-transparent text-amber-300 hover:bg-amber-400/10 hover:text-amber-200 font-bold px-8 py-4 text-lg w-full sm:w-auto h-auto min-h-[48px]";
 
 export default function Fund() {
+  // The server drew this page before the app loaded (ADR-86): its heading is
+  // already inked in, and this frame paints the same page, so the server's
+  // copy goes now, before the paint.
+  const firstPaint = useFirstPaint();
+  const [inked] = useState(firstPaint);
+  useLayoutEffect(() => {
+    removeHubFirstPaint();
+  }, []);
   const heroImages = [
     cdnImg("https://assets.regencivics.earth/OfqiIKxSsWfMhFwN.webp", 1920),
     cdnImg("https://assets.regencivics.earth/AxJkbpktjcGvTnJs.webp", 900),
@@ -223,7 +233,7 @@ export default function Fund() {
               {COOP.name}
             </p>
             <h1
-              className="ink-reveal text-4xl md:text-6xl lg:text-7xl font-bold mb-6 text-white leading-tight text-shadow-strong"
+              className={`ink-reveal${inked ? " ink-reveal-on" : ""} text-4xl md:text-6xl lg:text-7xl font-bold mb-6 text-white leading-tight text-shadow-strong`}
               style={HEADING_STYLE}
             >
               {COOP.tagline}
