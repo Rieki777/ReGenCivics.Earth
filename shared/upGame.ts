@@ -174,6 +174,11 @@ export function getUpGame(slug: string | null | undefined): UpGame | undefined {
   return UP_GAMES_2027.find((g) => g.slug === slug);
 }
 
+/** Whole days from today to a date (UTC), and 0 once it has come. */
+export function upDaysUntil(isoDate: string, now: Date = new Date()): number {
+  return Math.max(0, Math.ceil((Date.parse(`${isoDate}T00:00:00Z`) - now.getTime()) / 86_400_000));
+}
+
 /**
  * The game still to come, soonest first, with the whole days until it starts
  * (UTC dates). Shared so the server's first paint and the app count the same.
@@ -182,8 +187,7 @@ export function upNextGame(now: Date = new Date()): { game: UpGame; days: number
   const today = now.toISOString().slice(0, 10);
   const game = UP_GAMES_2027.find((g) => g.end >= today);
   if (!game) return null;
-  const days = Math.max(0, Math.ceil((Date.parse(`${game.start}T00:00:00Z`) - now.getTime()) / 86_400_000));
-  return { game, days, playing: game.start <= today };
+  return { game, days: upDaysUntil(game.start, now), playing: game.start <= today };
 }
 
 /** The home page's "2027 · You are here" line, which changes with Davos. */

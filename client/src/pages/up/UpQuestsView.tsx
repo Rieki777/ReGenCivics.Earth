@@ -2,9 +2,13 @@ import { Link } from "wouter";
 import { UP_LEAGUES, upQuestsInLeague, upQuestStage } from "@shared/upGame";
 import { ElementLabel } from "./upMarks";
 
-/** While the count is on its way the line keeps its height and says so, rather than claiming 0. */
-function countLine(n: number | null): string {
+/** What is known of a Quest's count: null while it is on its way, "unknown" when it didn't load. */
+type UpgradeCount = number | null | "unknown";
+
+/** Without a count the line keeps its height and says something true, rather than claiming 0. */
+function countLine(n: UpgradeCount): string {
   if (n === null) return "Counting its Upgrades";
+  if (n === "unknown") return "Open it to see its Upgrades";
   return n === 1 ? "1 Upgrade so far" : `${n} Upgrades so far`;
 }
 
@@ -15,14 +19,14 @@ function countLine(n: number | null): string {
  * browser: no tRPC, no auth, no upUi. `upgradeCount` gives null until the
  * Upgrades have loaded, which is all the server ever draws.
  */
-export function UpQuestsView({ upgradeCount }: { upgradeCount: (questSlug: string) => number | null }) {
+export function UpQuestsView({ upgradeCount }: { upgradeCount: (questSlug: string) => UpgradeCount }) {
   return (
     <section className="up-hero">
       <div className="up-wrap">
         <p className="up-eyebrow">The 16 Gaian Quests</p>
         <h1 className="up-h1">Collective missions, held in the commons</h1>
         <p className="up-lead">
-          No organisation owns a Quest. Each one gathers everything 43 UP Games imagined about it, and opens once it has the support it needs.
+          No organisation owns a Quest. Each one gathers what Gaians tell of its future in UP Games, and opens once it has the support it needs.
           Choose one to see its Upgrades and signal the ones you want to work on.
         </p>
         <div className="up-stack" style={{ gap: 28 }}>

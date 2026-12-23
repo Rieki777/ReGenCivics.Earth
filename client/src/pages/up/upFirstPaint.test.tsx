@@ -3,10 +3,12 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
 import { getUpQuest, UP_QUEST_SLUGS } from "@shared/upGame";
+import { upQuestIsTold, upQuestTelling } from "@shared/upQuestFuture";
 import { upFirstPaintHtml, upNavHtml } from "../../../../server/_core/up-first-paint";
 import { UpHomeHero } from "./UpHomeHero";
 import UpNav from "./UpNav";
 import UpQuest from "./UpQuest";
+import { UpQuestRest, type QuestPerson } from "./UpQuestRest";
 import { UpQuestView } from "./UpQuestView";
 import UpQuests from "./UpQuests";
 
@@ -15,7 +17,7 @@ vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => ({ isAuthenticated: fal
 // The pages as the app first renders them: the Upgrades still on their way.
 vi.mock("@/lib/trpc", () => {
   const loading = { useQuery: () => ({ data: undefined, isLoading: true }) };
-  return { trpc: { upGame: { overview: loading, me: loading } } };
+  return { trpc: { upGame: { overview: loading, me: loading }, upCouncil: { council: loading } } };
 });
 
 /**
@@ -115,10 +117,45 @@ describe("the server's first paint matches the app (ADR-82, ADR-85)", () => {
     expect(page()).not.toContain("These are examples");
   });
 
-  it("draws nothing below the Upgrades until they have loaded, so nothing there moves", () => {
+  it("draws nothing below the missions until they have loaded, so nothing there moves", () => {
     const quest = getUpQuest("nutritious-food")!;
-    expect(drawnMain("", "/quests/nutritious-food")).not.toContain("The Quest Council");
-    expect(mounted("", "/quests/nutritious-food", <UpQuestView quest={quest} upgrades={[]} />)).toContain("The Quest Council");
+    const page = (upgrades: Parameters<typeof UpQuestView>[0]["upgrades"]) =>
+      mounted("", "/quests/nutritious-food", <UpQuestView quest={quest} upgrades={upgrades}><p>The rest of the page</p></UpQuestView>);
+    expect(page(null)).not.toContain("The rest of the page");
+    expect(page([])).toContain("The rest of the page");
+  });
+
+  it("opens every Quest on its future, and says so when nobody has told it", () => {
+    for (const slug of UP_QUEST_SLUGS) {
+      const telling = upQuestTelling(slug);
+      const page = canon(drawnMain("", `/quests/${slug}`)).join(" ");
+      if (telling) expect(page).toContain(telling);
+      expect(page.includes("Nobody has told this future yet.")).toBe(!upQuestIsTold(slug));
+      // Its missions are offered whether or not the telling shows, from the first paint on.
+      expect(page.includes("Join one of its missions")).toBe(upQuestIsTold(slug));
+      expect(page.includes("still to come")).toBe(!upQuestIsTold(slug));
+      // A made-up future says it is an example before anyone reads it as news.
+      const label = page.indexOf("An example of its achieved future");
+      if (telling) expect(label).toBeLessThan(page.indexOf(telling));
+      expect(label > 0).toBe(Boolean(telling));
+    }
+  });
+
+  it("claims nothing about the Council until it has loaded, and holds the page under it", () => {
+    const quest = getUpQuest("nutritious-food")!;
+    const page = (people: QuestPerson[] | null) => mounted("", "/quests/nutritious-food", <UpQuestRest quest={quest} people={people} now={now} />);
+    const waiting = page(null);
+    expect(waiting).toContain("Opening the Council.");
+    expect(waiting).toContain("up-circle");
+    expect(waiting).not.toContain("being gathered");
+    // The button and the section under it wait too: the names go above them.
+    expect(waiting).not.toContain("Meet this Council");
+    expect(waiting).not.toContain("up-q-partner");
+    const empty = page([]);
+    expect(empty).toContain("The founding Council is being gathered.");
+    expect(empty).not.toContain("up-quest-people");
+    expect(empty).toContain("up-q-partner");
+    expect(page([{ id: 1, name: "Ana Ribeiro", kind: "member", councilRole: null, organisation: null }])).toContain("Ana Ribeiro");
   });
 
   it("draws nothing for a page it doesn't know, or for a signed-in visitor's home", () => {

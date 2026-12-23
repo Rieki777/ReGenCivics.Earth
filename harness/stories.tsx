@@ -1272,6 +1272,10 @@ function upCouncil(viewer: Record<string, unknown> | null) {
   };
 }
 
+function upNoCouncil() {
+  mockData["upCouncil.council"] = { members: [], bioregional: [], standing: [], places: [], viewer: null };
+}
+
 function upCouncilManage(access: "curator" | "steward") {
   mockData["upCouncil.manage.summary"] = { waiting: { "nutritious-food": 3 } };
   mockData["upCouncil.manage.overview"] = {
@@ -3722,13 +3726,13 @@ export const STORIES: Record<string, Story> = {
     render: () => <UpStory path="/"><UpHome /></UpStory>,
   },
   "up-quest": {
-    title: "United Planet: Nutritious Food Quest, signed in with a team",
-    setup: () => { upSignedIn(); upOverview(); },
+    title: "United Planet: Nutritious Food Quest, signed in, with a team and its first Council Members",
+    setup: () => { upSignedIn(); upOverview(); upCouncil(null); },
     render: () => <UpStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpStory>,
   },
   "up-quest-empty": {
-    title: "United Planet: a Quest with no Upgrades yet",
-    setup: () => { upSignedOut(); upOverview(); },
+    title: "United Planet: a Quest with no Upgrades and nobody on its Council yet",
+    setup: () => { upSignedOut(); upOverview(); upNoCouncil(); },
     render: () => <UpStory path="/quests/gender-harmony"><UpQuest slug="gender-harmony" /></UpStory>,
   },
   "up-quest-first": {
@@ -3736,7 +3740,17 @@ export const STORIES: Record<string, Story> = {
     setup: () => {
       upSignedOut();
       upOverview();
-      mockData["upGame.overview"] = { upgrades: UP_UPGRADES.map((u) => ({ ...u, status: "sample", teams: 0 })), gaians: 2, teams: 0 };
+      mockData["upGame.overview"] = { upgrades: UP_UPGRADES.map((u) => ({ ...u, status: "sample", teams: 0, signals: 0, waiting: 0, seats: [] })), gaians: 2, teams: 0 };
+      upNoCouncil();
+    },
+    render: () => <UpStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpStory>,
+  },
+  "up-quest-failed": {
+    title: "United Planet: a Quest whose missions and Council didn't load",
+    setup: () => {
+      upSignedOut();
+      mockData["upGame.overview.error"] = true;
+      mockData["upCouncil.council.error"] = true;
     },
     render: () => <UpStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpStory>,
   },
@@ -3815,9 +3829,14 @@ export const STORIES: Record<string, Story> = {
     title: "United Planet: a Quest's Council before anyone has said yes",
     setup: () => {
       upSignedOut();
-      mockData["upCouncil.council"] = { members: [], bioregional: [], standing: [], places: [], viewer: null };
+      upNoCouncil();
     },
     render: () => <UpStory path="/quests/gender-harmony/council"><UpCouncil slug="gender-harmony" /></UpStory>,
+  },
+  "up-council-failed": {
+    title: "United Planet: a Quest's Council that didn't load",
+    setup: () => { upSignedOut(); mockData["upCouncil.council.error"] = true; },
+    render: () => <UpStory path="/quests/nutritious-food/council"><UpCouncil slug="nutritious-food" /></UpStory>,
   },
   "up-council-standing": {
     title: "United Planet: a Quest's Council, signed in, putting yourself forward",
