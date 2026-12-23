@@ -29,6 +29,8 @@
 import { and, asc, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { events, eventSignups, eventAutoReminders, interopTimeVotes } from "../../drizzle/schema";
 import { getDb, getSiteSetting, setSiteSetting } from "../db";
+import { getSiteSettings } from "./siteSettings";
+import { isMissingSchema } from "./schemaTolerance";
 import { sendEmail, APP_BASE_URL } from "../_core/email";
 import { withJobLock } from "./jobLock";
 import { buildPrefsToken } from "./emailPrefs";
@@ -100,9 +102,15 @@ export function ensureVotesTable(database: NonNullable<Awaited<ReturnType<typeof
 /** Hand counts per slot, from the vote table. */
 export async function circleVoteCounts(database: Db): Promise<Record<InteropSlotKey, number>> {
   const counts = { tue: 0, wed: 0, thu: 0 } as Record<InteropSlotKey, number>;
-  await ensureVotesTable(database);
+  const read = async () => database.select({ slot: interopTimeVotes.slot }).from(interopTimeVotes).limit(5000);
   try {
-    const rows = await database.select({ slot: interopTimeVotes.slot }).from(interopTimeVotes).limit(5000);
+    // The table is made only when it turns out to be missing, so a page that
+    // finds it there asks one question.
+    const rows = await read().catch(async (err: unknown) => {
+      if (!isMissingSchema(err)) throw err;
+      await ensureVotesTable(database);
+      return read();
+    });
     for (const r of rows) for (const s of parseSlots(r.slot)) counts[s] += 1;
   } catch (err) {
     console.error("[interopCircle] vote read failed:", err);
@@ -117,23 +125,25 @@ export type CircleState = {
   leaderSince: number | null;
   applied: InteropSlotKey | null;
   counts: Record<InteropSlotKey, number>;
+  /** An admin has the Circle on a break: nothing moves, and no week is on. */
+  paused: boolean;
 };
 
-async function readSlotSetting(key: string): Promise<InteropSlotKey | null> {
-  const v = await getSiteSetting(key);
-  return isInteropSlotKey(v) ? v : null;
-}
+const slotOrNull = (v: string | null | undefined): InteropSlotKey | null => (isInteropSlotKey(v) ? v : null);
 
 /** Read the vote and settings, record a new leader, and say which slot applies now. */
 export async function resolveCircleState(database: Db, now: Date): Promise<CircleState> {
-  const counts = await circleVoteCounts(database);
+  const [counts, settings] = await Promise.all([
+    circleVoteCounts(database),
+    getSiteSettings([INTEROP_PIN_SETTING, INTEROP_APPLIED_SETTING, INTEROP_LEADER_SETTING, INTEROP_PAUSED_SETTING]),
+  ]);
   const leader = leadingSlot(counts);
-  const pinned = await readSlotSetting(INTEROP_PIN_SETTING);
-  const applied = await readSlotSetting(INTEROP_APPLIED_SETTING);
+  const pinned = slotOrNull(settings.get(INTEROP_PIN_SETTING));
+  const applied = slotOrNull(settings.get(INTEROP_APPLIED_SETTING));
 
   let leaderSince: number | null = null;
   try {
-    const raw = JSON.parse((await getSiteSetting(INTEROP_LEADER_SETTING)) ?? "null");
+    const raw = JSON.parse(settings.get(INTEROP_LEADER_SETTING) ?? "null");
     if (raw && raw.slot === leader && typeof raw.since === "number") leaderSince = raw.since;
   } catch {
     // Unreadable record: treat the lead as starting now.
@@ -144,7 +154,7 @@ export async function resolveCircleState(database: Db, now: Date): Promise<Circl
   }
 
   const slot = resolveCircleSlot({ pinned, leader, leaderSince, applied, nowMs: now.getTime() });
-  return { slot, pinned, leader, leaderSince, applied, counts };
+  return { slot, pinned, leader, leaderSince, applied, counts, paused: isPausedValue(settings.get(INTEROP_PAUSED_SETTING)) };
 }
 
 export function circleWhen(start: Date): string {
@@ -285,23 +295,31 @@ export type CircleSyncResult = {
 };
 
 let running: Promise<CircleSyncResult | null> | null = null;
+let queued: Promise<CircleSyncResult | null> | null = null;
 let lastRunMs = 0;
 const MIN_INTERVAL_MS = 60_000;
 
 /**
- * Run the sync. Callers on hot paths (events.list, the vote) pass nothing and
- * get at most one run a minute per process; admin actions pass force.
+ * Run the sync. Page loads (events.list, the Circle page) pass nothing and get
+ * at most one run a minute per process, which they start and don't wait for.
+ * Admin actions, the reminder timer and a vote that moves the time pass force.
  *
  * One server at a time: a moved session emails everyone signed up, and two
  * servers reading the old time would both write. A forced run waits its turn
- * and then reads the new state. A page load waits for nobody else's run: with
- * one going here, or on another server, it gets null and reads the rows as they
- * are.
+ * and then reads the new state: one already going may have read the votes
+ * before the change that asked for this one. A page load waits for nobody
+ * else's run: with one going here, or on another server, it gets null and reads
+ * the rows as they are.
  */
 export function syncInteropCircle(opts: { force?: boolean; now?: Date } = {}): Promise<CircleSyncResult | null> {
   const now = opts.now ?? new Date();
   if (!opts.force && (running || now.getTime() - lastRunMs < MIN_INTERVAL_MS)) return Promise.resolve(null);
-  if (running) return running;
+  if (running) {
+    return (queued ??= running.then(() => {
+      queued = null;
+      return syncInteropCircle(opts);
+    }));
+  }
   lastRunMs = now.getTime();
   running = withJobLock("interop-circle", () => runSync(now), { waitSeconds: opts.force ? 10 : 0 })
     .then((run) => (run.ran ? run.value : null))
@@ -353,7 +371,7 @@ async function runSync(now: Date): Promise<CircleSyncResult | null> {
 
   if (await isCirclePaused()) {
     const cancelled = await cancelUpcoming(database, now);
-    const applied = await readSlotSetting(INTEROP_APPLIED_SETTING);
+    const applied = slotOrNull(await getSiteSetting(INTEROP_APPLIED_SETTING));
     return { slot: applied ?? INTEROP_SLOT_KEYS[0], inserted: 0, moved: 0, notified: 0, deduplicated: 0, paused: true, cancelled };
   }
 
