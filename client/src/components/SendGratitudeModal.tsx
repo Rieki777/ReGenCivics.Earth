@@ -28,6 +28,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
+import { resolveAssetUrl } from "@/lib/utils";
 
 const MIN_QUERY = 2;
 const MAX_QUERY = 40;
@@ -229,7 +230,7 @@ export function SendGratitudeModal({ open, onOpenChange }: Props) {
                         >
                           <Avatar className="w-8 h-8">
                             {r.avatarUrl ? (
-                              <AvatarImage src={r.avatarUrl} alt="" />
+                              <AvatarImage src={resolveAssetUrl(r.avatarUrl, 128)} alt="" />
                             ) : null}
                             <AvatarFallback className="bg-[#1a472a] text-[#7dd87d] text-xs">
                               {initials}
@@ -257,7 +258,7 @@ export function SendGratitudeModal({ open, onOpenChange }: Props) {
           <div className="space-y-3">
             <div className="flex items-center gap-3 rounded-lg border border-[#7dd87d]/30 bg-[#7dd87d]/5 px-3 py-2">
               <Avatar className="w-9 h-9">
-                {recipient.avatarUrl ? <AvatarImage src={recipient.avatarUrl} alt="" /> : null}
+                {recipient.avatarUrl ? <AvatarImage src={resolveAssetUrl(recipient.avatarUrl, 128)} alt="" /> : null}
                 <AvatarFallback className="bg-[#1a472a] text-[#7dd87d] text-xs">
                   {(recipient.displayName || recipient.name || recipient.handle || "??")
                     .trim()

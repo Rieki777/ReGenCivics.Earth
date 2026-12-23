@@ -14,6 +14,7 @@ import { useEffect } from "react";
 import { Link } from "wouter";
 import { X, ExternalLink, MessageCircle, User as UserIcon } from "lucide-react";
 import { ShareButton } from "@/components/ShareButton";
+import { resolveAssetUrl } from "@/lib/utils";
 
 interface StoryEntry {
   id?: string | number;
@@ -144,7 +145,7 @@ export function QuestStoryDetailModal({ story, onClose }: QuestStoryDetailModalP
           <div className="flex items-start gap-3">
             {story.avatarUrl ? (
               <img
-                src={story.avatarUrl}
+                src={resolveAssetUrl(story.avatarUrl, 128)}
                 alt=""
                 width={48}
                 height={48}

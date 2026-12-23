@@ -22,6 +22,7 @@ import { trpc } from "@/lib/trpc";
 import { SendGratitudeModal } from "@/components/SendGratitudeModal";
 import { moonPhaseName } from "@shared/lunar";
 import { copyToClipboard } from "@/lib/clipboard";
+import { resolveAssetUrl } from "@/lib/utils";
 import { Link } from "wouter";
 
 /* ─── Small pieces ──────────────────────────────────────────────────── */
@@ -216,7 +217,7 @@ function NoteCard({ entry, direction, highlighted, index }: {
       <div className="flex items-center gap-2.5 mb-2">
         <div className="w-9 h-9 rounded-full flex-shrink-0 flex items-center justify-center text-white text-sm font-bold ring-2 ring-[#7dd87d]/40 overflow-hidden" style={{ background: "#4a7c59", fontFamily: "var(--font-display)" }}>
           {entry.otherAvatarUrl ? (
-            <img src={entry.otherAvatarUrl} alt="" className="w-full h-full object-cover" loading="lazy" />
+            <img src={resolveAssetUrl(entry.otherAvatarUrl, 128)} alt="" className="w-full h-full object-cover" loading="lazy" />
           ) : initials(entry)}
         </div>
         <div className="min-w-0">
