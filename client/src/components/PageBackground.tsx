@@ -242,7 +242,9 @@ function OceanParticles() {
             top: 0,
             width: `${p.width}px`,
             height: "40%",
-            background: `linear-gradient(to bottom, rgba(200, 230, 255, ${p.opacity}) 0%, transparent 100%)`,
+            // Brightest at the top and in the middle, gone at every edge. A plain
+            // top-to-bottom fade left two straight sides down the whole painting.
+            background: `radial-gradient(ellipse 50% 100% at 50% 0%, rgba(200, 230, 255, ${p.opacity}) 0%, transparent 100%)`,
             transform: `rotate(${p.lean}deg)`,
             animationDelay: `${p.delay}s`,
             animationDuration: `${p.duration}s`,
