@@ -32,7 +32,7 @@ Add new entries to the top. Format per entry:
 - **Who owns a claim**: `seeds_claims.userId` (migration 0304). Nobody else can replace the wallet or amount on it.
 - **Proven** on the scratch database: `server/seeds-claims.test.ts` (in `test:integration`), and a browser run on desktop and phone from the plain claim through a 6 MB screenshot, approval, denial, release, sign-in halfway and a second round of proof.
 - **The audit learned** to catch a button's words running past its own sides, and stopped calling a strong focus ring faint on a field the page focuses itself.
-- Open: the page used to say claims closed on September 22, 2026. That date had passed and nothing enforced it, so it is gone from the page; whether claims close, and when, is Rye's call.
+- **Claims are open until December 31, 2028** (Rye, 2026-12-23). The page used to say September 22, 2026, and nothing enforced it. The date lives in `shared/seedsClaims.ts`; the page, the article and the server read it, and new claims stop once that day has ended everywhere. A claim we sent back for more proof can still be answered after that.
 
 ## 2026-12-22 (United Planet): Lucian's answers, on the site
 

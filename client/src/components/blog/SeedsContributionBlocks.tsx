@@ -18,6 +18,7 @@ import {
   AlertTriangle,
   ArrowRight,
 } from 'lucide-react';
+import { seedsClaimsWindowText } from '@shared/seedsClaims';
 
 // The nine capitals of shared/capitals.ts, in the order this post reads them.
 // Health is ours, added to the standard eight; see /learn/nine-forms-of-capital.
@@ -85,9 +86,10 @@ export function ClaimSeedsCTA() {
         claim it here. It takes a few minutes. If your total is different from what we have on
         record, you can enter your own and show us proof.
       </p>
+      <p className="mx-auto mt-3 max-w-xl font-medium text-white">{seedsClaimsWindowText()}</p>
       <a
         href="/claim-seeds"
-        className="mt-6 inline-flex items-center gap-2 rounded-xl bg-amber-500 px-8 py-4 text-lg font-bold text-white shadow-[0_0_24px_rgba(245,158,11,0.4)] transition-all hover:bg-amber-600 hover:shadow-[0_0_36px_rgba(245,158,11,0.6)]"
+        className="mt-6 inline-flex items-center gap-2 rounded-xl bg-amber-500 px-8 py-4 text-lg font-bold text-[#1a1a0a] shadow-[0_0_24px_rgba(245,158,11,0.4)] transition-all hover:bg-amber-600 hover:shadow-[0_0_36px_rgba(245,158,11,0.6)]"
       >
         Price your purchase and claim
         <ArrowRight className="h-5 w-5" />

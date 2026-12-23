@@ -1,8 +1,28 @@
 /**
  * What the SEEDS claim page, the claims router and the admin review tab have to
- * agree on: how much evidence a claim can carry, what counts as a link, and
- * where a SEEDS account can be looked up on Telos.
+ * agree on: how long claims are open, how much evidence a claim can carry, what
+ * counts as a link, and where a SEEDS account can be looked up on Telos.
  */
+
+/**
+ * The last day to send a claim (Rye, 2026-12-23). scripts/prerender-blog.mjs
+ * can't import TypeScript and holds its own copy; seedsClaims.test.ts keeps the
+ * two the same.
+ */
+export const SEEDS_CLAIMS_LAST_DAY = "December 31, 2028";
+/** When that day has ended everywhere on Earth. */
+export const SEEDS_CLAIMS_CLOSE_AT = new Date("2029-01-01T12:00:00Z");
+
+export function seedsClaimsClosed(now: Date = new Date()): boolean {
+  return now.getTime() >= SEEDS_CLAIMS_CLOSE_AT.getTime();
+}
+
+/** The sentence the claim page and the article show about it. */
+export function seedsClaimsWindowText(now: Date = new Date()): string {
+  return seedsClaimsClosed(now)
+    ? `Claims closed on ${SEEDS_CLAIMS_LAST_DAY}.`
+    : `Claims are open until ${SEEDS_CLAIMS_LAST_DAY}.`;
+}
 
 export const SEEDS_EVIDENCE_MAX_FILES = 6;
 export const SEEDS_EVIDENCE_MAX_FILE_MB = 10;

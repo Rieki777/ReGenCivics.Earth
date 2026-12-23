@@ -7,6 +7,8 @@
  * nobody else can replace the wallet or the amount on it.
  */
 
+import { SEEDS_CLAIMS_LAST_DAY, seedsClaimsClosed } from "@shared/seedsClaims";
+
 export type ClaimStatus = "pending" | "approved" | "denied" | "flagged";
 
 export type ExistingClaim = {
@@ -36,10 +38,25 @@ export function isReleased(claim: Pick<ExistingClaim, "status" | "userId" | "ema
   return claim.status === "denied" && claim.userId == null && claim.email.trim() === "";
 }
 
-export function claimAccess(existing: ExistingClaim | null, viewer: ClaimViewer): ClaimAccess {
+export function claimAccess(
+  existing: ExistingClaim | null,
+  viewer: ClaimViewer,
+  now: Date = new Date(),
+): ClaimAccess {
+  const denied = existing?.status === "denied" && !isReleased(existing);
+  // After the last day only an open question of ours can still be answered: a
+  // claim we sent back for more proof takes that proof.
+  if (!denied && existing?.status !== "flagged" && seedsClaimsClosed(now)) {
+    return {
+      ok: false,
+      reason: "closed",
+      message: `SEEDS claims closed on ${SEEDS_CLAIMS_LAST_DAY}. If you have a question about yours, write to us from the Connect page.`,
+    };
+  }
+
   if (!existing || isReleased(existing)) return { ok: true };
 
-  if (existing.status === "denied") {
+  if (denied) {
     return {
       ok: false,
       reason: "closed",

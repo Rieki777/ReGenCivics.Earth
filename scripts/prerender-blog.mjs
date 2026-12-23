@@ -155,7 +155,7 @@ function renderInline(s) {
 // literal "[MARKER]" text. Keep these in sync with SPECIAL_MARKERS.
 const SPECIAL_MARKER_MARKDOWN = {
   "[CLAIM_SEEDS_BUTTON]":
-    "**[Claim your $ReGen for the SEEDS you bought](/claim-seeds).** If you purchased SEEDS and want to simply claim your $ReGen, price your purchase and claim it here. If your total is different from what we have on record, you can enter your own and show us proof.",
+    "**[Claim your $ReGen for the SEEDS you bought](/claim-seeds).** If you purchased SEEDS and want to simply claim your $ReGen, price your purchase and claim it here. If your total is different from what we have on record, you can enter your own and show us proof. Claims are open until December 31, 2028.",
   "[NINE_FORMS_OF_CAPITAL]": [
     "**Social capital:** relationships, networks, trust you built",
     "**Material capital:** tools, equipment, land improvements, physical infrastructure",

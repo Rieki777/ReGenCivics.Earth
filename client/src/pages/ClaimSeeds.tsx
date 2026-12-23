@@ -51,7 +51,7 @@ import {
   type SeedsClaimField,
   type SeedsClaimFormData,
 } from "@/lib/seedsClaimsUi";
-import { SEEDS_ACCOUNT_PATTERN, extractEvidenceLinks, telosAccountUrl } from "@shared/seedsClaims";
+import { SEEDS_ACCOUNT_PATTERN, extractEvidenceLinks, seedsClaimsWindowText, telosAccountUrl } from "@shared/seedsClaims";
 
 const LS_KEY = "seeds-claim-draft";
 const STEPS = ["Account", "Review", "Wallet", "Confirm"];
@@ -401,6 +401,7 @@ export default function ClaimSeeds() {
                   Enter your SEEDS account name to see what we have on record. If your own
                   total is different, you can enter it on the next step and show us proof.
                 </CardDescription>
+                <p className="text-sm font-medium text-foreground">{seedsClaimsWindowText()}</p>
               </CardHeader>
               <CardContent>
                 <form

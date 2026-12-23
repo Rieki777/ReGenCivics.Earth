@@ -65,6 +65,7 @@ import { buildProfile, type ProfileSources } from "@shared/projectProfile";
 import { toVillageFile } from "@shared/villageFile";
 import { cardText } from "@shared/boardCards";
 import ClaimSeeds from "@/pages/ClaimSeeds";
+import { ClaimSeedsCTA, FraudWarningCallout } from "@/components/blog/SeedsContributionBlocks";
 import { AdminSeedsClaimsTab } from "@/components/admin/AdminSeedsClaimsTab";
 import { BioregionSelect } from "@/components/BioregionSelect";
 import { BioregionMultiSelect } from "@/components/BioregionMultiSelect";
@@ -1413,6 +1414,10 @@ export const STORIES: Record<string, Story> = {
       };
     },
     render: () => <ClaimSeeds />,
+  },
+  "claim-seeds-article": {
+    title: "SEEDS article: the claim box, with the last day to claim, and the warning",
+    render: () => <div className="mx-auto max-w-3xl px-6"><ClaimSeedsCTA /><FraudWarningCallout /></div>,
   },
   "claim-seeds-less": {
     title: "SEEDS claim: sold some of it, with the amount missing",

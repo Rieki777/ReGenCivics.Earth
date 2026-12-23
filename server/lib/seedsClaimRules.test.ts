@@ -53,6 +53,36 @@ describe("claimAccess", () => {
     }
   });
 
+  it("takes claims through December 31, 2028 everywhere, then stops", () => {
+    // 11:30 pm that day in Baker Island time (UTC-12), the last place it ends.
+    const lastHour = new Date("2029-01-01T11:30:00Z");
+    const after = new Date("2029-01-01T12:00:00Z");
+    const released = claim({ status: "denied", userId: null, email: "" });
+    for (const [existing, viewer] of [
+      [null, null],
+      [null, stranger],
+      [claim(), owner],
+      [claim({ status: "pending", isDispute: true }), owner],
+      [released, stranger],
+    ] as const) {
+      expect(claimAccess(existing, viewer, lastHour)).toEqual({ ok: true });
+      expect(claimAccess(existing, viewer, after)).toMatchObject({
+        ok: false,
+        reason: "closed",
+        message: expect.stringContaining("closed on December 31, 2028"),
+      });
+    }
+  });
+
+  it("still takes the proof we asked for after the last day, from its owner only", () => {
+    const after = new Date("2029-03-01T00:00:00Z");
+    expect(claimAccess(claim({ status: "flagged" }), owner, after)).toEqual({ ok: true });
+    expect(claimAccess(claim({ status: "flagged" }), stranger, after)).toMatchObject({ reason: "other_owner" });
+    expect(claimAccess(claim({ status: "denied" }), owner, after)).toMatchObject({
+      message: expect.stringContaining("reviewed and denied"),
+    });
+  });
+
   it("reopens a denied account an admin released", () => {
     const released = claim({ status: "denied", userId: null, email: "" });
     expect(isReleased(released)).toBe(true);

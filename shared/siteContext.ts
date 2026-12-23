@@ -10,6 +10,8 @@
  * full dump of APP_ROUTE_PATTERNS.
  */
 
+import { SEEDS_CLAIMS_LAST_DAY } from "./seedsClaims";
+
 /** Production apex. Prefer this in outbound mail and prompts. */
 export const SITE_ORIGIN = "https://regencivics.earth";
 
@@ -91,7 +93,7 @@ export const SITE_CANONICAL_PAGES: readonly SitePage[] = [
   {
     path: "/claim-seeds",
     title: "Claim SEEDS",
-    description: "SEEDS claim flow for community participants.",
+    description: `Claim $ReGen for the SEEDS you bought. Claims are open until ${SEEDS_CLAIMS_LAST_DAY}.`,
   },
   {
     path: "/newsletter",
