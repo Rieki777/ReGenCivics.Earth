@@ -335,7 +335,7 @@ export default function CrowdPoolingProjects() {
   const { data: openNeeds, isLoading: needsLoading } = trpc.campaigns.listOpenNeeds.useQuery(undefined, {
     staleTime: 60 * 1000,
   });
-  // Villages' own campaigns, shown from their signed documents (ADR-81). Their
+  // Villages' own campaigns, shown from their signed documents (ADR-86). Their
   // own section, never in the impact strip, the map or the tab counts.
   const { data: villageRows } = trpc.villageCampaigns.list.useQuery(undefined, {
     staleTime: 5 * 60 * 1000,
@@ -703,7 +703,7 @@ export default function CrowdPoolingProjects() {
                 <div className={viewMode === "map" ? "hidden" : ""}>
                   <CardGrid campaigns={realShown} />
 
-                  {/* Villages' own campaigns, apart from hub-run ones (ADR-81) */}
+                  {/* Villages' own campaigns, apart from hub-run ones (ADR-86) */}
                   {villageShown.length > 0 && (
                     <section aria-labelledby="village-campaigns-heading" className="mt-12">
                       <h2 id="village-campaigns-heading" className="text-2xl font-bold text-white" style={{ fontFamily: 'var(--font-display)' }}>

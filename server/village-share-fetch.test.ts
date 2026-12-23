@@ -1,5 +1,5 @@
 /**
- * The guarded fetcher for village documents (ADR-81, share-contract section 7,
+ * The guarded fetcher for village documents (ADR-86, share-contract section 7,
  * OWASP A10). Every rule is checked here: the allow-listed origin, https only,
  * no IP literal, private addresses refused at connect time, every redirect
  * re-checked, one deadline, a body cap, and a non-200 answer never read.

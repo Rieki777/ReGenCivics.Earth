@@ -1,0 +1,109 @@
+/**
+ * The United Planet pages' first paint (ADR-82, ADR-85).
+ *
+ * The UP app renders only after the hub's shared JavaScript and the UP chunk
+ * have loaded, so on a slow phone its first words came about 5 seconds in. For
+ * the home page and the Quest pages the server now draws the nav and the page
+ * as plain HTML before #root, styled by the UP stylesheet in the head. When
+ * the app mounts it removes this block in the same frame it paints its own
+ * copy (UpApp.tsx), so nothing flashes or moves.
+ *
+ * The page itself is the app's own component, rendered here: UpHomeHero,
+ * UpQuestsView or UpQuestView. A component drawn here may import only what
+ * runs without a browser, so no tRPC, no auth hook and no upUi. The nav uses
+ * both, so its markup is written out below, and
+ * client/src/pages/up/upFirstPaint.test.tsx fails if it drifts from UpNav, or
+ * if a page starts to look different from what is drawn here before its data
+ * loads.
+ */
+
+import type { ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Router } from "wouter";
+import { getUpQuest, upNextGameChip } from "@shared/upGame";
+import { UP_NAV, upBrandImg } from "@shared/upRoutes";
+import { UpHomeHero } from "../../client/src/pages/up/UpHomeHero";
+import { UpQuestsView } from "../../client/src/pages/up/UpQuestsView";
+import { UpQuestView } from "../../client/src/pages/up/UpQuestView";
+
+export const UP_FIRST_PAINT_ID = "up-first-paint";
+
+/** Text and attribute escaping, as React does it. */
+function esc(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#x27;");
+}
+
+/** UpNav as it renders signed out, with the phone menu closed, on `appPath`. */
+export function upNavHtml(base: string, appPath = "/", now: Date = new Date()): string {
+  const chip = upNextGameChip(now);
+  const links = UP_NAV.map((l) => {
+    const current = appPath === l.href || appPath.startsWith(l.href + "/") ? ` aria-current="page"` : "";
+    return `<a href="${esc(base + l.href)}"${current}>${esc(l.label)}</a>`;
+  }).join("");
+  return (
+    `<header class="up-nav"><div class="up-wrap">` +
+    `<a href="${esc(base + "/")}" class="up-brand" aria-label="UP.Game home">` +
+    `<img class="up-brand-icon" src="${esc(upBrandImg("up-icon-reverse.png", 96))}" alt="" width="34" height="34"/>` +
+    `<img src="${esc(upBrandImg("upgame-wordmark-white.png", 320))}" alt="UP.Game" width="128" height="22"/></a>` +
+    `<nav id="up-nav-links" class="up-nav-links" aria-label="United Planet">${links}` +
+    `<button type="button" class="up-nav-signin">Sign in</button></nav>` +
+    (chip
+      ? `<a href="${esc(base + "/games")}" class="up-nav-chip" aria-label="${esc(chip.ariaLabel)}"><span class="up-nav-chip-dot" aria-hidden="true"></span>${esc(chip.label)}</a>`
+      : "") +
+    `<button type="button" class="up-nav-toggle" aria-expanded="false" aria-controls="up-nav-links">Menu</button>` +
+    `</div></header>`
+  );
+}
+
+/**
+ * What goes in <main> at this path, or null where the server draws nothing.
+ * The home page's is for signed-out visitors only: someone with a passport
+ * gets a different home, and a swap would jump. The Quest pages are the same
+ * for everyone until their Upgrades load.
+ */
+function pageFor(appPath: string, signedIn: boolean, now: Date): ReactElement | null {
+  if (appPath === "/") return signedIn ? null : <UpHomeHero now={now} />;
+  if (appPath === "/quests") return <UpQuestsView upgradeCount={() => null} />;
+  const quest = getUpQuest(appPath.match(/^\/quests\/([^/]+)$/)?.[1]);
+  return quest ? <UpQuestView quest={quest} upgrades={null} /> : null;
+}
+
+/**
+ * The whole first paint: the app's root, skip link, nav and the page inside
+ * <main>. Undefined for a page the server doesn't draw. `appPath` is relative
+ * to the UP root (upAppPath in shared/upRoutes.ts). The block says when it was
+ * drawn for a visitor without a session, because the home page shows its
+ * signed-out view at once to them (SERVED_SIGNED_OUT in UpHome.tsx).
+ */
+export function upFirstPaintHtml(
+  base: string,
+  appPath: string,
+  { signedIn = false, now = new Date() }: { signedIn?: boolean; now?: Date } = {},
+): string | undefined {
+  const page = pageFor(appPath, signedIn, now);
+  if (!page) return undefined;
+  let body: string;
+  try {
+    body = renderToStaticMarkup(
+      <Router base={base} ssrPath={base + appPath}>
+        {page}
+      </Router>,
+    );
+  } catch (err) {
+    // The app draws the page anyway, only later. Never fail the request.
+    console.error(`[up] first paint failed for ${appPath}`, err);
+    return undefined;
+  }
+  return (
+    `<div id="${UP_FIRST_PAINT_ID}" class="up-root"${signedIn ? "" : " data-signed-out"}>` +
+    `<a href="#up-main" class="up-skip-link">Skip to main content</a>` +
+    upNavHtml(base, appPath, now) +
+    `<main id="up-main" class="up-main">${body}</main>` +
+    `</div>`
+  );
+}

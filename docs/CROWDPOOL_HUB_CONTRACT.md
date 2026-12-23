@@ -13,7 +13,7 @@ adds the need window and give-or-lend fields, verified money routes and the `pro
 reading (section 10). **Updated 2026-09-27:** the fund-channel mechanic in sections 1, 6
 and 7 is held pending counsel (v1.2); no field, procedure or version changes. **Updated
 2026-12-12:** section 11 adds the other direction, a village's own campaign shown on the
-hub from a signed document, and `meta.contract` gains `crowdpoolShare` (ADR-81).
+hub from a signed document, and `meta.contract` gains `crowdpoolShare` (ADR-86).
 
 ---
 
@@ -305,7 +305,7 @@ months."
 
 ## 11. The other direction: a village's own campaign on the hub
 
-**Added 2026-12-12 (ADR-81).** Sections 1 to 10 describe a village READING a hub
+**Added 2026-12-12 (ADR-86).** Sections 1 to 10 describe a village READING a hub
 campaign. Since Village OS's crowdpool module became the place a village runs its own
 campaign, a village can also SHARE one, and the hub shows it. **The village is the
 record**: every offer, figure and name lives in the village. The hub fetches one signed
@@ -325,7 +325,7 @@ this repo is fixed. The hub's side:
 | The reader (a port of the village's `readShareDoc`, plus the hub's own field checks) | `shared/villageShare.ts` |
 | Pinning, verifying against the pinned key, refreshing, the link's states | `server/lib/village-share.ts` |
 | The guarded fetcher (allow-listed origins, https only, private addresses refused at connect time, every redirect re-checked, 10 seconds, 256 KB) | `server/lib/village-share-fetch.ts` |
-| The links, which are also the fetch allow-list | `village_campaign_links`, migration 0303 |
+| The links, which are also the fetch allow-list | `village_campaign_links`, migration 0306 |
 | Public reads `villageCampaigns.list`, `get`, `names`; admin `adminList`, `link`, `refresh`, `acceptKey`, `unlink` | `server/routes/villageCampaigns.ts` |
 | The page and card | `client/src/pages/VillageCampaign.tsx`, `client/src/components/crowdpool/VillageCampaignCard.tsx` |
 
@@ -367,5 +367,5 @@ word. A name the rule would change is refused.
 
 | Version | Meaning | Since |
 |---|---|---|
-| 1 | The hub reads share document `v` 1 (share-contract.md section 4): verified against the key pinned from the village's `/.well-known/village.json` at link time, refused whole when it breaks a privacy rule (section 6), and shown with only the tallies it carries. | ADR-81, 2026-12-12 |
+| 1 | The hub reads share document `v` 1 (share-contract.md section 4): verified against the key pinned from the village's `/.well-known/village.json` at link time, refused whole when it breaks a privacy rule (section 6), and shown with only the tallies it carries. | ADR-86, 2026-12-12 |
 

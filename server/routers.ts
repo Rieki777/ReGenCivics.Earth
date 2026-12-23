@@ -15,6 +15,7 @@ import { forumRouter, moderationRouter, notificationsRouter, projectJoinRequests
 import { forumFeedRouter } from "./routes/forumFeed";
 import { playerProfilesRouter, playerContributionsRouter, questsRouter, questRouter, siteTourRouter } from "./routes/players";
 import { questCrewsRouter } from "./routes/questCrews";
+import { upGameRouter } from "./routes/upGame";
 import { mapLayersRouter } from "./routes/mapLayers";
 import { needsOffersRouter } from "./routes/needsOffers";
 import { companionMemoryRouter } from "./routes/companionMemory";
@@ -128,7 +129,7 @@ export const appRouter = router({
   crowdPoolingProposals: crowdPoolingProposalsRouter,
   savedContributions: savedContributionsRouter,
   // A village's own crowdpool campaign, shown from its signed document; the
-  // hub records none of its offers (ADR-81, share-contract.md).
+  // hub records none of its offers (ADR-86, share-contract.md).
   villageCampaigns: villageCampaignsRouter,
   // The public project page (/project/:key) and its steward tools.
   projects: projectsRouter,
@@ -150,6 +151,8 @@ export const appRouter = router({
   quests: questsRouter,
   quest: questRouter,
   questCrews: questCrewsRouter,
+  // United Planet (UP Games) module at up.regencivics.earth (ADR-81).
+  upGame: upGameRouter,
   mapLayers: mapLayersRouter,
   needsOffers: needsOffersRouter,
   companionMemory: companionMemoryRouter,

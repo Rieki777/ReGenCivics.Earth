@@ -59,7 +59,7 @@ Someone who offers without an account gets a private link to that one offer: its
 
 ### Village campaign documents (worked example, 2026-12-12)
 
-A village on Village OS shares its own crowdpool campaign as a signed document, and the hub shows it (ADR-81). An admin pastes an address; the server then fetches it on a schedule and when a visitor opens a due page. That is a user-supplied origin in a server fetch (section 6), plus a trust question: whose words are these? The pattern (`server/lib/village-share.ts`, `server/lib/village-share-fetch.ts`, `shared/villageShare.ts`, `server/routes/villageCampaigns.ts`):
+A village on Village OS shares its own crowdpool campaign as a signed document, and the hub shows it (ADR-86). An admin pastes an address; the server then fetches it on a schedule and when a visitor opens a due page. That is a user-supplied origin in a server fetch (section 6), plus a trust question: whose words are these? The pattern (`server/lib/village-share.ts`, `server/lib/village-share-fetch.ts`, `shared/villageShare.ts`, `server/routes/villageCampaigns.ts`):
 
 - [ ] **The links are the allow-list.** Only an `adminProcedure` adds one; the fetcher dials no origin that is not a linked one, and the address is parsed to an origin and a slug (`parseCampaignAddress`: https, default port, no credentials, a named host).
 - [ ] **The fetcher trusts nothing.** Private addresses are refused inside the socket's own lookup (`guardedLookup`), never in a separate pre-check; redirects by hand and re-checked; one deadline; a streamed byte cap; a non-200 body never read. Section 6 below, done all the way.

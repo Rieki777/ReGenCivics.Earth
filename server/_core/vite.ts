@@ -11,6 +11,10 @@ import { createServer as createViteServer } from "vite";
 import viteConfig from "../../vite.config";
 import { resolveCrawlerContent, escapeHtml, wrapForInjection, type CrawlerContent } from "./crawler-content";
 import { isCoreHost, getCorePageContent } from "./core-crawler";
+import { applyUpShell, getUpPageContent, UP_OG_IMAGE } from "./up-crawler";
+import { upFirstPaintHtml } from "./up-first-paint";
+import { COOKIE_NAME } from "@shared/const";
+import { matchesUpRoute, upAppPath, isUpHostname, UP_PATH_BASE } from "@shared/upRoutes";
 import { LEARN_SLUGS } from "@shared/learnContent";
 import { matchesAppRoute } from "@shared/appRoutes";
 
@@ -460,20 +464,30 @@ export function serveStatic(app: Express) {
     // line. Measured on production after it shipped, and invisible in the diff
     // because this code was never touched by the change that caused it.
     const coreRoute = isCoreHost(_req.headers.host) && getCorePageContent(reqPath) !== null;
-    const unknownRoute = !coreRoute && !matchesAppRoute(reqPath);
+    // The United Planet app (ADR-81) answers on up.* hosts and under /up, from
+    // its own route table, so its pages are real routes too.
+    const upPath = upAppPath(_req.headers.host, reqPath);
+    const upRoute = upPath !== null && matchesUpRoute(upPath);
+    const unknownRoute = !coreRoute && !upRoute && !matchesAppRoute(reqPath);
     const isNotFound = unknownRoute || unknownLearnSlug;
 
     // A page that does not exist must not nominate itself as canonical.
     // Unknown Learn slugs point at the hub, which is the real page for that
     // space; anything else points at the site root.
+    // A UP page on the up. host names that host as its canonical.
+    const upHostOrigin = isUpHostname(_req.headers.host)
+      ? `https://${String(_req.headers.host).split(":")[0]!.toLowerCase()}`
+      : null;
     const canonical = unknownLearnSlug
       ? `${BASE_URL}/learn`
       : unknownRoute
-        ? BASE_URL
-        : `${BASE_URL}${reqPath === "/" ? "" : reqPath}`;
+        ? (upHostOrigin ?? BASE_URL)
+        : `${upHostOrigin ?? BASE_URL}${reqPath === "/" ? "" : reqPath}`;
 
     // Dynamic OG images for content pages
     let ogImage = meta.image ?? DEFAULT_META.image;
+    // United Planet's pages share United Planet's card (ADR-81).
+    if (upPath !== null) ogImage = UP_OG_IMAGE;
     const forumMatch = reqPath.match(/^\/community\/post\/(\d+)$/);
     if (forumMatch) {
       ogImage = `${BASE_URL}/api/og?type=forum&id=${forumMatch[1]}`;
@@ -503,7 +517,10 @@ export function serveStatic(app: Express) {
     // .earth/` resolved to the same entry by construction. Host is part of the
     // key now, and it has to be checked first or `/` collides immediately.
     const corePage = isCoreHost(_req.headers.host) ? getCorePageContent(reqPath) : null;
-    if (corePage) {
+    const upPage = upPath !== null ? getUpPageContent(upPath) : null;
+    if (upPage) {
+      crawlerContent = { title: upPage.title, description: upPage.description, bodyHtml: wrapForInjection(upPage.bodyHtml) };
+    } else if (corePage) {
       crawlerContent = {
         title: corePage.title,
         description: corePage.description,
@@ -533,7 +550,17 @@ export function serveStatic(app: Express) {
 
     // Inject crawler content: JSON-LD into <head>, prose before <div id="root">
     // (same placement as the blog prerender output).
-    const withContent = crawlerContent ? injectCrawlerContent(injected, crawlerContent) : injected;
+    // United Planet's home and Quest pages are drawn as HTML before the app
+    // loads (server/_core/up-first-paint.tsx). A signed-in visitor's home
+    // differs, and a swap would jump, so theirs is not drawn.
+    const hasSession = new RegExp(`(?:^|;\\s*)${COOKIE_NAME}=`).test(String(_req.headers.cookie ?? ""));
+    const upFirstPaint = upPath !== null
+      ? upFirstPaintHtml(isUpHostname(_req.headers.host) ? "" : UP_PATH_BASE, upPath, { signedIn: hasSession })
+      : undefined;
+    const shaped = upPath !== null
+      ? applyUpShell(injected, path.resolve(distPath, "assets"), { firstPaint: upFirstPaint })
+      : injected;
+    const withContent = crawlerContent ? injectCrawlerContent(shaped, crawlerContent) : shaped;
 
     // Per-request CSP nonce substitution. Same applyNonce helper used
     // by the dedicated /offline.html and / handlers above.

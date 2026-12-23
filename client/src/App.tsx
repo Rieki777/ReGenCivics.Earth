@@ -4,6 +4,7 @@ import { Route, Switch, Redirect, useLocation } from "wouter";
 import { lazy, Suspense, ReactNode, type ComponentType } from "react";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { captureOfferTokenFromLocation } from "./lib/offerStatusToken";
+import { isUpBasePath, isUpHostname, UP_PATH_BASE } from "@shared/upRoutes";
 
 // A private offer status link (/offer#<token>) leaves the address bar before
 // anything else runs: this module evaluates before main.tsx registers
@@ -38,9 +39,16 @@ import Navigation from "./components/Navigation";
 // don't delay first paint. They're purely ambient, so a null fallback is fine.
 const MycelialBackground = lazy(() => import("./components/MycelialBackground").then(m => ({ default: m.MycelialBackground })));
 const AnimationLayer = lazy(() => import("./components/AnimationLayer").then(m => ({ default: m.AnimationLayer })));
-import { WizardRadialMenu } from "./components/mobile/WizardRadialMenu";
-import { HarvestCaptureModal } from "./components/HarvestCaptureModal";
-import { MobileMoreMenu } from "./components/mobile/MobileMoreMenu";
+// Chrome that shows nothing until someone reaches for it, plus the footer
+// below the page: each its own chunk, mounted once the page is idle
+// (AfterPageIdle), so a phone on a slow network spends its first seconds on
+// the page itself (2026-12-17).
+const WizardRadialMenu = lazy(() => import("./components/mobile/WizardRadialMenu").then(m => ({ default: m.WizardRadialMenu })));
+const HarvestCaptureModal = lazy(() => import("./components/HarvestCaptureModal").then(m => ({ default: m.HarvestCaptureModal })));
+const MobileMoreMenu = lazy(() => import("./components/mobile/MobileMoreMenu").then(m => ({ default: m.MobileMoreMenu })));
+const SiteFooter = lazy(() => import("./components/SiteFooter"));
+import { AfterPageIdle } from "./components/AfterPageIdle";
+import { HARVEST_CAPTURE_EVENT } from "./components/harvestCaptureEvent";
 import { StructuredData } from "./components/StructuredData";
 import { TaoSpinner } from "./components/TaoSpinner";
 import { AdminAuthGate } from "./components/admin/AdminAuthGate";
@@ -49,7 +57,6 @@ const CookieConsent = lazy(() => import("./components/CookieConsent"));
 import AnalyticsLoader from "./components/AnalyticsLoader";
 const ReGenGuide = lazy(() => import("./components/ReGenGuide"));
 import AMABanner from "./components/AMABanner";
-import SiteFooter from "./components/SiteFooter";
 import { GameHookBanner } from "./components/GameHookBanner";
 import { ScrollToTop } from "./components/ScrollToTop";
 const ExitIntentCapture = lazy(() => import("./components/ExitIntentCapture").then(m => ({ default: m.ExitIntentCapture })));
@@ -72,7 +79,15 @@ import { useLocation as useWouterLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { holdsFirstScreen } from "@/lib/firstScreen";
 const OnboardingWizard = lazy(() => import("./components/OnboardingWizard").then(m => ({ default: m.OnboardingWizard })));
-const RegenIntroGate = lazy(() => import("./components/RegenIntroGate").then(m => ({ default: m.RegenIntroGate })));
+// Not lazy: for a first visit the welcome is the first thing on screen (and
+// Lighthouse's LCP element on most hub pages), so it paints with the first
+// render instead of waiting for a chunk of its own.
+import { RegenIntroGate } from "./components/RegenIntroGate";
+
+/** Window events whose overlays load after the page is idle; AfterPageIdle replays early ones. */
+const MORE_MENU_EVENTS = ["open-mobile-more"] as const;
+const HARVEST_EVENTS = [HARVEST_CAPTURE_EVENT] as const;
+const PALETTE_EVENTS = ["open-command-palette"] as const;
 
 /**
  * Pages where the first-visit welcome stays closed: a private offer, the forms
@@ -109,6 +124,20 @@ function isCoreHost() {
 }
 // The whole church app is one lazily-loaded chunk so it never bloats the main bundle.
 const CoreApp = lazyWithRetry(() => import("./pages/core/CoreApp"));
+
+/**
+ * United Planet's game site (ADR-81): the root of any host starting "up.", and
+ * /up on every other host, so regencivics.earth/up works before the up. DNS
+ * record exists and is where sign-in returns. Fixed for the page's lifetime,
+ * like isCoreHost, so App() can branch before any hook runs.
+ */
+function upAppBase(): string | null {
+  if (typeof window === "undefined") return null;
+  if (isUpHostname(window.location.hostname)) return "";
+  if (isUpBasePath(window.location.pathname)) return UP_PATH_BASE;
+  return null;
+}
+const UpApp = lazyWithRetry(() => import("./pages/up/UpApp"));
 // Lazy load pages for better initial load performance
 const Home = lazy(() => import("./pages/Home"));
 const Quest = lazy(() => import("./pages/Quest"));
@@ -307,6 +336,8 @@ function Router() {
     <Switch>
       <Route path={"/"}><EB><Home /></EB></Route>
       <Route path={"/form"}>{() => { window.location.replace('/connect'); return null; }}</Route>
+      {/* United Planet's app mounts at load time (App below). Reaching /up from inside the hub reloads the page so it can. */}
+      <Route path={"/up"}>{() => { window.location.assign("/up"); return null; }}</Route>
       {/* CORE lives on its own subdomain; on the main domain, /church sends users there. */}
       <Route path={"/church"}>{() => { window.location.replace('https://core.regencivics.earth'); return null; }}</Route>
       <Route path={"/quest/:slug"}><EB><Quest /></EB></Route>
@@ -607,10 +638,10 @@ function MainApp() {
           )}
           {!bareMode && <div className={`seasonal-wash seasonal-wash--${getCurrentSeason()}`} />}
           {!bareMode && (
-            <Suspense fallback={null}>
+            <AfterPageIdle>
               <MycelialBackground />
               <AnimationLayer />
-            </Suspense>
+            </AfterPageIdle>
           )}
           {!bareMode && <AMABanner />}
           {!bareMode && <Navigation />}
@@ -645,26 +676,26 @@ function MainApp() {
               }
             />
           )}
-          {!bareMode && <SiteFooter />}
+          {!bareMode && <AfterPageIdle><SiteFooter /></AfterPageIdle>}
           {!adminMode && <Suspense fallback={null}><CookieConsent /></Suspense>}
           <AnalyticsLoader />
           {!bareMode && <ScrollToTop />}
-          {!bareMode && <Suspense fallback={null}><ReGenGuide /></Suspense>}
+          {!bareMode && <AfterPageIdle><ReGenGuide /></AfterPageIdle>}
           {!bareMode && <AppInner />}
           <StripStaleAuthErrorParams />
-          {!bareMode && <Suspense fallback={null}><ExitIntentCapture /></Suspense>}
-          {!bareMode && <Suspense fallback={null}><CommandPalette /></Suspense>}
-          {!bareMode && <Suspense fallback={null}><ShortcutPill onOpen={() => window.dispatchEvent(new CustomEvent("open-command-palette"))} /></Suspense>}
-          {!bareMode && <WizardRadialMenu />}
-          {!bareMode && <HarvestCaptureModal />}
-          {!bareMode && <MobileMoreMenu />}
+          {!bareMode && <AfterPageIdle><ExitIntentCapture /></AfterPageIdle>}
+          {!bareMode && <AfterPageIdle replay={PALETTE_EVENTS}><CommandPalette /></AfterPageIdle>}
+          {!bareMode && <AfterPageIdle><ShortcutPill onOpen={() => window.dispatchEvent(new CustomEvent("open-command-palette"))} /></AfterPageIdle>}
+          {!bareMode && <AfterPageIdle><WizardRadialMenu /></AfterPageIdle>}
+          {!bareMode && <AfterPageIdle replay={HARVEST_EVENTS}><HarvestCaptureModal /></AfterPageIdle>}
+          {!bareMode && <AfterPageIdle replay={MORE_MENU_EVENTS}><MobileMoreMenu /></AfterPageIdle>}
           {/* SiteTour removed -- Fix 82; ReGenGuide is now the single help entry point */}
           {!bareMode && <OnboardingController />}
           {/* Not on the private offer page: someone opening their offer from an
               email sees it first, not a first-visit welcome over it. Nor on the
               application and tool forms: someone sent straight to a form came to
               fill it in, and the welcome opened over it mid-typing (ADR-73). */}
-          {!bareMode && !skipsIntroGate(location) && <Suspense fallback={null}><RegenIntroGate /></Suspense>}
+          {!bareMode && !skipsIntroGate(location) && <RegenIntroGate />}
           <ReturnToHandler />
         </TooltipProvider>
       </ThemeProvider>
@@ -692,8 +723,41 @@ function CoreShell() {
   );
 }
 
+/**
+ * The server sends the hub's stylesheet to United Planet pages as a print
+ * stylesheet, so it never holds UP's first paint (ADR-84). Switch it on once
+ * the shell has rendered: the error screen below, the update notice and the
+ * translate widget use it, and up.css carries every hub rule that reaches UP,
+ * so nothing on the page moves when it applies.
+ */
+function useUpHubStylesheet() {
+  useEffect(() => {
+    document.querySelectorAll<HTMLLinkElement>("link[data-up-hub-css]").forEach((link) => {
+      link.media = "all";
+    });
+  }, []);
+}
+
+/** United Planet's app, with the same outer shell CORE has. */
+function UpShell({ base }: { base: string }) {
+  useUpHubStylesheet();
+  return (
+    <ErrorBoundary fallback={<TaoErrorState />}>
+      <TooltipProvider>
+        <Toaster />
+        <Suspense fallback={<div style={{ minHeight: "100vh", background: "#0b0420" }} aria-hidden="true" />}>
+          <UpApp base={base} />
+        </Suspense>
+      </TooltipProvider>
+    </ErrorBoundary>
+  );
+}
+
 function App() {
-  return isCoreHost() ? <CoreShell /> : <MainApp />;
+  if (isCoreHost()) return <CoreShell />;
+  const upBase = upAppBase();
+  if (upBase !== null) return <UpShell base={upBase} />;
+  return <MainApp />;
 }
 
 export default App;

@@ -1,5 +1,5 @@
 /**
- * A village's shared crowdpool campaign, as the hub reads it (ADR-81).
+ * A village's shared crowdpool campaign, as the hub reads it (ADR-86).
  *
  * THE VILLAGE IS THE RECORD. A village on Village OS runs its own crowdpool and,
  * when its steward turns "Share on ReGen Civics" on, publishes one signed public
@@ -294,8 +294,7 @@ const CURRENCY_RE = /^[A-Z]{3}$/;
  * The village's name rule, copied byte for byte from Village OS
  * shared/crowdpool/share.ts at contract v1.2.9 (wt/crowdpool-spec 3110553f),
  * the final rule (K28 (a) to (i)), from PUBLISH_STRIP to the end of
- * nameVerdict, unchanged. Copy it again when the village changes it; never
- * edit it here.
+ * nameVerdict, unchanged. Copy it again when the village changes it; never edit it here.
  */
 /**
  * What a published name never carries: control characters and bidi controls (ADV on v1.2.3 to v1.2.5). Joiners

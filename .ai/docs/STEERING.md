@@ -252,6 +252,19 @@ Measure, do not guess:
 - `pnpm perf:live` times clicks, keystrokes, scroll frames and page-to-page navigation with the CPU slowed 4x (`harness/perf-live.mjs`).
 - `pnpm perf:typing` measures keystroke delay on chosen fields (`harness/typing-bench.mjs`). Under 50ms per key is the bar.
 
+## 14. Pages paint before the chrome loads
+
+Adopted 2026-12-17 (ADR-83). Every regencivics.earth page, United Planet and CORE included, loaded 1.7 MB of JavaScript before it could paint, plus a 1.4 MB song and, on the home page, a second 1.7 MB background nobody saw. Phones on slow networks waited about 6 seconds for the first paint and 14 to 30 for the largest. These rules keep the first load small:
+
+- **The first load has a budget.** The entry script and the chunks `index.html` modulepreloads stay under the gzip budget in `scripts/check-first-load-js.mjs`; CI fails over it. Raising it is a decision with a reason in the commit.
+- **`react-vendor` is React and nothing else.** `manualChunks` lives in `scripts/vendorChunks.ts` and matches package folders exactly. A substring test there caught `@sentry/react` and `@tiptap/react`, and Rollup pulls a manual chunk's dependencies in with it. Never name recharts, Radix, framer-motion or tRPC there (the circular-chunk crash in that file's header).
+- **Chrome that shows nothing until someone acts loads after the page.** Menus, dialogs, panels, the music player, overlays and the footer are lazy: mounted when first opened, or wrapped in `AfterPageIdle` (`client/src/components/AfterPageIdle.tsx`), which mounts them once the page has loaded and gone idle. An overlay opened by a window event lists that event in `replay`, so a tap before it mounts still opens it. Never add a static import of such a piece to `App.tsx`, `Navigation` or the bottom bars.
+- **No media downloads before someone asks.** An audio element gets no source until someone plays: with one, Chrome fetched about 1.5 MB of the song during page load even with `preload = 'none'`. A background with a phone and a desktop picture loads only the one the screen shows (`PageBackground`). The service worker registers after the page is idle, because its install downloads every precached file.
+- **What a first visit sees first paints first.** The welcome dialog is a static import and `index.html` preloads its photo; its images are sized for the size they show at.
+- **Load libraries by name.** A lazily loaded library is imported with named imports in a small module (`client/src/lib/sentryInit.ts`), never used as a whole namespace, or Rollup keeps all of it.
+
+Measure, do not guess: build with `VITE_SENTRY_DSN` set (production bundles Sentry; a build without it hides that cost), run the built server on the scratch database, and run the repo's Lighthouse on phone and desktop presets, two or more runs each, interleaving the old and new builds because this machine's numbers swing.
+
 ---
 
 ## What is NOT a hard constraint

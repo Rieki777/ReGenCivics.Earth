@@ -224,7 +224,7 @@ function TopEventsList({ rows }: { rows: TopEvent[] }) {
           <li key={row.event}>
             <div className="flex items-baseline justify-between gap-3 mb-1">
               <span className="text-sm font-medium text-[#1a472a] truncate">
-                <span className="text-[11px] tabular-nums text-[#1a472a]/60 mr-2">
+                <span className="text-[11px] tabular-nums text-[#1a472a]/80 mr-2">
                   {String(index + 1).padStart(2, "0")}
                 </span>
                 {formatEventLabel(row.event)}
@@ -297,6 +297,9 @@ function VolumeCard({ points, days }: { points: DayPoint[]; days: number }) {
                 wrapperStyle={{ fontSize: 12, color: "#1a472a", paddingTop: 8 }}
                 iconType="circle"
                 iconSize={8}
+                // The dot carries the series colour; the words stay dark green,
+                // since the lighter series colours read under 4.5:1 on white.
+                formatter={(value) => <span style={{ color: "#1a472a" }}>{value}</span>}
               />
               {series.map((item) =>
                 item.key === "total" ? (
@@ -407,10 +410,10 @@ export function AdminEventAnalytics() {
               type="button"
               onClick={() => setDays(range)}
               aria-pressed={days === range}
-              className={`px-3 py-1.5 text-sm font-medium transition-colors min-h-9 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a472a] focus-visible:ring-inset ${
+              className={`px-3 py-1.5 text-sm transition-colors min-h-9 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a472a] focus-visible:ring-inset ${
                 days === range
-                  ? "bg-[#1a472a] text-white"
-                  : "text-[#1a472a] hover:bg-[#1a472a]/5"
+                  ? "bg-[#1a472a] text-white font-bold"
+                  : "text-[#1a472a] font-medium hover:bg-[#1a472a]/5"
               }`}
             >
               {range}d

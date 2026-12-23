@@ -7048,8 +7048,155 @@ export const villageProfileClaims = mysqlTable("village_profile_claims", {
   index("village_profile_claims_app_idx").on(table.applicationId),
 ]));
 
+// ─── United Planet (UP Games) module (ADR-81, migration 0303) ─────────────────
 /**
- * Village campaigns the hub shows (ADR-81, migration 0303). One row per linked
+ * United Planet's game site at up.regencivics.earth. Every table is prefixed
+ * up_ so the module can move to its own instance later without untangling it
+ * from the hub. Quests, Leagues and games are file-based (shared/upGame.ts);
+ * Upgrades live here so curators can edit them. Stars are United Planet's
+ * recognition currency and never touch user_token_ledger (STEERING.md §5).
+ */
+export const upUpgrades = mysqlTable("up_upgrades", {
+  id: int("id").autoincrement().primaryKey(),
+  slug: varchar("slug", { length: 120 }).notNull(),
+  title: varchar("title", { length: 200 }).notNull(),
+  /** The achieved future, told in the past tense. */
+  story: text("story").notNull(),
+  /** JSON array of UP Quest slugs from shared/upGame.ts. */
+  questSlugs: json("questSlugs").$type<string[]>().notNull(),
+  status: mysqlEnum("status", ["sample", "proposed", "curated", "retired"]).default("proposed").notNull(),
+  /** Who said it and where, or a note that it is a sample. */
+  sourceNote: varchar("sourceNote", { length: 500 }),
+  createdBy: int("createdBy"),
+  updatedBy: int("updatedBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (t) => ([
+  uniqueIndex("up_upgrades_slug_idx").on(t.slug),
+  index("up_upgrades_status_idx").on(t.status),
+]));
+export type UpUpgradeRow = typeof upUpgrades.$inferSelect;
+
+/** A Gaian's passport: one per user, created on first save or first signal. */
+export const upPassports = mysqlTable("up_passports", {
+  userId: int("userId").primaryKey(),
+  league: mysqlEnum("league", ["water", "fire", "air", "earth"]),
+  /** One of the five archetype keys in shared/archetypes.ts. */
+  archetypeKey: varchar("archetypeKey", { length: 40 }),
+  /** JSON array of Council role keys from shared/upGame.ts. */
+  councilRoles: json("councilRoles").$type<string[]>(),
+  homePlace: varchar("homePlace", { length: 120 }),
+  gamesPlayed: varchar("gamesPlayed", { length: 500 }),
+  /** The three consent switches. All start off. */
+  consentRecall: boolean("consentRecall").default(false).notNull(),
+  consentAttribution: boolean("consentAttribution").default(false).notNull(),
+  consentAgent: boolean("consentAgent").default(false).notNull(),
+  /** JSON array of UTC hours of the week (Monday 00:00 = 0). */
+  availability: json("availability").$type<number[]>(),
+  /** The passport holder's personal invitation code (/join/:code). */
+  inviteCode: varchar("inviteCode", { length: 24 }).notNull(),
+  /** Who brought this Gaian in, through their personal link. */
+  invitedBy: int("invitedBy"),
+  /** Set once the passport has a League and a character, when its Stars are credited. */
+  completedAt: timestamp("completedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (t) => ([
+  uniqueIndex("up_passports_inviteCode_idx").on(t.inviteCode),
+]));
+export type UpPassportRow = typeof upPassports.$inferSelect;
+
+/** A Gaian saying "I want to work on this Upgrade". teamId is set when a curator forms the team. */
+export const upSignals = mysqlTable("up_signals", {
+  id: int("id").autoincrement().primaryKey(),
+  upgradeId: int("upgradeId").notNull(),
+  userId: int("userId").notNull(),
+  note: varchar("note", { length: 280 }),
+  teamId: int("teamId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => ([
+  uniqueIndex("up_signals_upgrade_user_idx").on(t.upgradeId, t.userId),
+  index("up_signals_userId_idx").on(t.userId),
+]));
+export type UpSignalRow = typeof upSignals.$inferSelect;
+
+/** An Upgrade team, formed all at once by a curator from waiting signals. */
+export const upTeams = mysqlTable("up_teams", {
+  id: int("id").autoincrement().primaryKey(),
+  upgradeId: int("upgradeId").notNull(),
+  /** The first meeting, chosen from the members' availability. */
+  meetingAt: timestamp("meetingAt"),
+  meetingLink: varchar("meetingLink", { length: 500 }),
+  formedBy: int("formedBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => ([
+  index("up_teams_upgradeId_idx").on(t.upgradeId),
+]));
+export type UpTeamRow = typeof upTeams.$inferSelect;
+
+export const upTeamMembers = mysqlTable("up_team_members", {
+  id: int("id").autoincrement().primaryKey(),
+  teamId: int("teamId").notNull(),
+  userId: int("userId").notNull(),
+  status: mysqlEnum("status", ["joined", "left"]).default("joined").notNull(),
+  joinedAt: timestamp("joinedAt").defaultNow().notNull(),
+}, (t) => ([
+  uniqueIndex("up_team_members_team_user_idx").on(t.teamId, t.userId),
+  index("up_team_members_userId_idx").on(t.userId),
+]));
+export type UpTeamMemberRow = typeof upTeamMembers.$inferSelect;
+
+/**
+ * Stars: United Planet's recognition currency. Append-only. refKey is the
+ * idempotency key, so a repeated act never credits twice. Not transferable,
+ * never claimed, never bridged (2027 is the whitepaper's Stage 1).
+ */
+export const upStarLedger = mysqlTable("up_star_ledger", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  amount: int("amount").notNull(),
+  source: varchar("source", { length: 40 }).notNull(),
+  refKey: varchar("refKey", { length: 191 }).notNull(),
+  note: varchar("note", { length: 200 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => ([
+  uniqueIndex("up_star_ledger_refKey_idx").on(t.refKey),
+  index("up_star_ledger_userId_idx").on(t.userId),
+]));
+export type UpStarLedgerRow = typeof upStarLedger.$inferSelect;
+
+/** A personal invitation. The link only works once a named curator approves it. */
+export const upInvitations = mysqlTable("up_invitations", {
+  id: int("id").autoincrement().primaryKey(),
+  token: varchar("token", { length: 64 }).notNull(),
+  name: varchar("name", { length: 200 }).notNull(),
+  email: varchar("email", { length: 320 }),
+  league: mysqlEnum("league", ["water", "fire", "air", "earth"]),
+  gamesPlayed: varchar("gamesPlayed", { length: 500 }),
+  personalNote: varchar("personalNote", { length: 1000 }),
+  status: mysqlEnum("status", ["draft", "approved", "accepted", "withdrawn"]).default("draft").notNull(),
+  createdBy: int("createdBy").notNull(),
+  approvedBy: int("approvedBy"),
+  approvedAt: timestamp("approvedAt"),
+  acceptedBy: int("acceptedBy"),
+  acceptedAt: timestamp("acceptedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => ([
+  uniqueIndex("up_invitations_token_idx").on(t.token),
+  index("up_invitations_status_idx").on(t.status),
+]));
+export type UpInvitationRow = typeof upInvitations.$inferSelect;
+
+/** People who curate Upgrades and approve invitations until the Quest Councils are seated. Admins curate too. */
+export const upCurators = mysqlTable("up_curators", {
+  userId: int("userId").primaryKey(),
+  addedBy: int("addedBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type UpCuratorRow = typeof upCurators.$inferSelect;
+
+/**
+ * Village campaigns the hub shows (ADR-86, migration 0306). One row per linked
  * campaign: the pinned identity and key, the link's state, and the last
  * document that verified under the pin. The rows are the fetch allow-list.
  * server/lib/village-share.ts is the only writer.

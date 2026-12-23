@@ -1,5 +1,5 @@
 /**
- * The hub's own words around a village's shared campaign (ADR-81).
+ * The hub's own words around a village's shared campaign (ADR-86).
  *
  * Everything the village wrote (title, summary, labels, the disclaimer) is
  * shown as the village sent it and attributed to the village; nothing here

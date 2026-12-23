@@ -63,7 +63,7 @@ describe("hub contract version", () => {
     expect(doc).toMatch(/`active`, `funded`, `completed`, `closed` and `cancelled`/);
   });
 
-  it("says which village share document it reads (crowdpoolShare, ADR-81), and reads exactly that version", async () => {
+  it("says which village share document it reads (crowdpoolShare, ADR-86), and reads exactly that version", async () => {
     const { SHARE_DOC_VERSION } = await import("../shared/villageShare");
     // A village serves a new document version only once this number says the hub reads it.
     expect(HUB_CONTRACT.crowdpoolShare).toBe(SHARE_DOC_VERSION);

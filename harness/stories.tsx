@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { mockData } from "./trpc-stub";
 import { PublicationReview, ComposeBox } from "@/components/HarvestCompose";
 import { QuestGameIntro } from "@/components/QuestGameIntro";
+import { RegenIntroGate } from "@/components/RegenIntroGate";
 import { AdminAllianceTab } from "@/components/admin/AdminAllianceTab";
 import { InquirySection } from "@/components/admin/AdminInquirySection";
 import { AdminEventAnalytics } from "@/components/AdminEventAnalytics";
@@ -68,9 +69,30 @@ import LOI from "@/pages/LOI";
 import Fund from "@/pages/Fund";
 import ShipCrew from "@/pages/ship/ShipCrew";
 import ShipShipwright from "@/pages/ship/ShipShipwright";
+import "@/pages/up/up.css";
+import UpHome from "@/pages/up/UpHome";
+import UpQuest from "@/pages/up/UpQuest";
+import { UpQuestView } from "@/pages/up/UpQuestView";
+import UpQuests from "@/pages/up/UpQuests";
+import UpUpgrade from "@/pages/up/UpUpgrade";
+import UpPassport from "@/pages/up/UpPassport";
+import UpCurate from "@/pages/up/UpCurate";
+import UpHowItWorks from "@/pages/up/UpHowItWorks";
+import UpInvite from "@/pages/up/UpInvite";
+import UpNav from "@/pages/up/UpNav";
+import UpFooter from "@/pages/up/UpFooter";
+import { UpBaseContext, UpSignInProvider, useUpSignIn } from "@/pages/up/upUi";
+import { getUpQuest, UP_SAMPLE_UPGRADES } from "@shared/upGame";
 
 export type Story = {
   title: string;
+  /**
+   * The theme the app shows this in: admin pages are light, every other page
+   * dark (App.tsx ThemeProvider). Without it a story is light only when its
+   * name starts with admin, alliance-admin or alliance-inquiry (main.tsx).
+   * Set it on any story of an admin-only component named otherwise.
+   */
+  theme?: "light" | "dark";
   /** Runs before render. Put mockData writes and localStorage setup here. */
   setup?: () => void;
   render: () => ReactNode;
@@ -244,7 +266,7 @@ function BlockedMicStory() {
         ref={ref}
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        className="mb-2 min-h-[80px] w-full rounded-xl border border-[#1a472a]/25 bg-white p-2 text-sm text-[#1a472a]"
+        className="mb-2 min-h-[80px] w-full rounded-xl border border-[#1a472a]/60 bg-white p-2 text-sm text-[#1a472a]"
       />
       <DictationButton value={value} onChange={setValue} targetRef={ref} />
     </div>
@@ -848,7 +870,7 @@ function ProgressMapStory() {
       <div className="relative w-full aspect-[3/2]">
         <ProgressMapSVG progress={progress} onNodeClick={setOpened} />
       </div>
-      <p data-testid="map-opened" className="px-6 py-3 text-sm text-[#1a472a]">
+      <p data-testid="map-opened" className="px-6 py-3 text-sm text-foreground">
         {opened ? `Opened: ${opened.landmark}, ${opened.label}` : "Tap a landmark, or press Enter on it, to open it."}
       </p>
     </div>
@@ -906,8 +928,118 @@ const PROFILE_SETUP = () => {
   mockData["villageProfile.get"] = PROFILE_FIXTURE;
 };
 
+/** United Planet app (ADR-81): the real pages inside the real shell, on canned data. */
+function UpStory({ path, children }: { path: string; children: ReactNode }) {
+  const { hook } = memoryLocation({ path, static: true });
+  return (
+    <div className="-m-6">
+      <UpBaseContext.Provider value="">
+        <Router hook={hook}>
+          <UpSignInProvider>
+            <div className="up-root">
+              <UpNav />
+              <main className="up-main">{children}</main>
+              <UpFooter />
+            </div>
+          </UpSignInProvider>
+        </Router>
+      </UpBaseContext.Provider>
+      <Toaster />
+    </div>
+  );
+}
+
+/** Opens the UP sign-in dialog on mount, so the audit measures the portal. */
+function UpOpenSignIn() {
+  const signIn = useUpSignIn();
+  useEffect(() => {
+    signIn.open("Sign in to signal the Upgrades you want to work on.");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
+}
+
+const UP_UPGRADES = UP_SAMPLE_UPGRADES.map((u, i) => ({
+  id: i + 1,
+  slug: u.slug,
+  title: u.title,
+  story: u.story,
+  questSlugs: [...u.questSlugs],
+  status: (i === 0 ? "curated" : i === 1 ? "proposed" : "sample") as "curated" | "proposed" | "sample",
+  sourceNote: u.sourceNote,
+  signals: [14, 6, 3, 0, 9][i % 5],
+  waiting: [2, 6, 3, 0, 1][i % 5],
+  teams: [2, 0, 0, 0, 1][i % 5],
+  seats: [
+    [{ key: "building", league: "earth", count: 2 }, { key: "researching", league: "water", count: 1 }, { key: "facilitating", league: "fire", count: 1 }],
+    [{ key: "building", league: "air", count: 1 }, { key: "facilitating", league: "water", count: 3 }, { key: "catalyzing", league: "earth", count: 1 }, { key: "storytelling", league: "fire", count: 1 }],
+    [{ key: "researching", league: "fire", count: 1 }],
+    [],
+    [{ key: "facilitating", league: "water", count: 1 }, { key: "storytelling", league: null, count: 1 }],
+  ][i % 5] as { key: string; league: "water" | "fire" | "air" | "earth" | null; count: number }[],
+}));
+
+function upOverview() {
+  mockData["upGame.overview"] = { upgrades: UP_UPGRADES, gaians: 212, teams: 4 };
+}
+
+function upSignedIn(opts: { curator?: boolean } = {}) {
+  mockData["auth.me"] = { id: 7, name: "Ana Ribeiro", email: "ana@example.org", role: opts.curator ? "admin" : "user" };
+  mockData["upGame.me"] = {
+    passport: {
+      league: "water",
+      archetypeKey: "facilitating",
+      councilRoles: ["weaver", "storyteller"],
+      homePlace: "Lisbon, Portugal",
+      gamesPlayed: "Bhutan 2025, Ibiza 2024",
+      consentRecall: true,
+      consentAttribution: false,
+      consentAgent: false,
+      availability: [9, 10, 11, 12, 33, 34, 35, 36, 129, 130, 131, 132],
+      inviteCode: "k3Yd9_aPq2Lm",
+      invitedBy: null,
+      completedAt: "2026-12-10T10:00:00Z",
+    },
+    stars: {
+      total: 13,
+      entries: [
+        { id: 4, amount: 5, label: "Brought someone in", createdAt: "2026-12-14T10:00:00Z" },
+        { id: 3, amount: 2, label: "Joined an Upgrade team", createdAt: "2026-12-13T10:00:00Z" },
+        { id: 2, amount: 1, label: "Signalled an Upgrade", createdAt: "2026-12-12T10:00:00Z" },
+        { id: 1, amount: 3, label: "Made your passport", createdAt: "2026-12-10T10:00:00Z" },
+      ],
+    },
+    signals: [
+      { upgradeId: 1, slug: UP_UPGRADES[0].slug, title: UP_UPGRADES[0].title, note: "A farm in the Alentejo to test on", teamId: 3, createdAt: "2026-12-12T10:00:00Z" },
+      { upgradeId: 5, slug: UP_UPGRADES[4].slug, title: UP_UPGRADES[4].title, note: null, teamId: null, createdAt: "2026-12-11T10:00:00Z" },
+    ],
+    teams: [
+      {
+        id: 3,
+        upgradeSlug: UP_UPGRADES[0].slug,
+        upgradeTitle: UP_UPGRADES[0].title,
+        meetingAt: "2027-01-06T18:00:00Z",
+        meetingLink: "https://meet.jit.si/UPGame-plastic-left-the-food-chain-a1b2c3",
+        members: [
+          { userId: 7, name: "Ana", archetypeKey: "facilitating", league: "water", isYou: true },
+          { userId: 12, name: "Kenji", archetypeKey: "building", league: "earth", isYou: false },
+          { userId: 15, name: "Amara", archetypeKey: "storytelling", league: "fire", isYou: false },
+          { userId: 19, name: "Tashi", archetypeKey: "researching", league: "air", isYou: false },
+        ],
+      },
+    ],
+    invitedCount: 2,
+    isCurator: Boolean(opts.curator),
+  };
+}
+
+function upSignedOut() {
+  mockData["auth.me"] = null;
+  mockData["upGame.me"] = undefined;
+}
+
 /**
- * Village campaigns (ADR-81). The documents are the ones Village OS's own
+ * Village campaigns (ADR-86). The documents are the ones Village OS's own
  * buildShareDoc and signDocument made (server/test-fixtures), read through the
  * hub's reader exactly as the server reads them, then shaped like
  * villageCampaigns.get. Neutral test figures, never a real campaign.
@@ -975,6 +1107,7 @@ export const STORIES: Record<string, Story> = {
   "audit-selftest": {
     title: "Audit self-test: each check's bad example, beside a good one",
     render: () => (
+      <>
       <div className="space-y-4 bg-white p-6 text-[#1a472a]">
         {/* The site's global focus ring (index.css) covers plain outline-none,
             so the bad examples override it the way a real regression would. */}
@@ -988,7 +1121,39 @@ export const STORIES: Record<string, Story> = {
           .audit-svg-ring { display: none; }
           .audit-svg-btn:focus-visible { outline: none; box-shadow: none; }
           .audit-svg-btn:focus-visible .audit-svg-ring { display: inline; }
+          .audit-abs-btn { position: absolute; top: 6px; right: 6px; min-height: 44px; padding: 0 14px; border: 2px solid #1a472a; border-radius: 10px; background: #ffffff; color: #1a472a; }
+          .audit-field { min-height: 44px; width: 260px; padding: 0 12px; border: 2px solid #1a472a; border-radius: 10px; background: #ffffff; color: #1a472a; }
+          .audit-faint-ph::placeholder { color: #c9d6c9; opacity: 1; }
+          .audit-strong-ph::placeholder { color: #4a5d4a; opacity: 1; }
+          .audit-faint-ink { color: #c9d6c9; }
         `}</style>
+        {/* Placeholder and typed text: what a field shows before and after
+            someone types, each against the field's fill. Never had a bad case
+            until 2026-12-17, so neither check had been shown to bite. */}
+        <div className="flex flex-wrap gap-4">
+          <input className="audit-field audit-faint-ph" placeholder="Bad: a faint example" aria-label="Bad placeholder" />
+          <input className="audit-field audit-strong-ph" placeholder="Good: a clear example" aria-label="Good placeholder" />
+          <input className="audit-field audit-faint-ink" defaultValue="Bad: faint typed words" aria-label="Bad typed text" />
+          <input className="audit-field" defaultValue="Good: clear typed words" aria-label="Good typed text" />
+        </div>
+        {/* Sideways scroll: a box wider than the screen moves the whole page
+            sideways (bad); a wide table in its own scrolling box does not
+            (good). */}
+        <div style={{ width: "calc(100vw + 40px)", height: 4, background: "#1a472a" }} aria-hidden="true" />
+        <div style={{ overflowX: "auto" }} className="rounded border border-[#1a472a]">
+          <p style={{ width: "calc(100vw + 200px)", margin: 0, padding: 8 }}>Good: a wide table scrolls inside its own box.</p>
+        </div>
+        {/* Placement: both buttons are placed by one class. On phones the hub's
+            touch rule makes the bad one position: relative, so it falls into
+            the flow; the good one opts out with .no-touch-extend. */}
+        <div className="flex gap-4">
+          <div style={{ position: "relative", height: 60, width: 220 }} className="rounded border border-[#1a472a]">
+            <button type="button" className="audit-abs-btn">Bad: placed</button>
+          </div>
+          <div style={{ position: "relative", height: 60, width: 220 }} className="rounded border border-[#1a472a]">
+            <button type="button" className="audit-abs-btn no-touch-extend">Good: placed</button>
+          </div>
+        </div>
         {/* SVG buttons: Tab must reach them, and focus must show in what they
             draw, since Safari paints no outline or box-shadow on a shape
             inside an SVG. The second one leaves focus to the site's ring. */}
@@ -1121,6 +1286,15 @@ export const STORIES: Record<string, Story> = {
         <div className="rounded-xl border border-[#1a472a]" style={{ padding: 0 }}><p>Bad: words on the border</p></div>
         <div className="rounded-xl border border-[#1a472a] p-4"><p>Good: words with room</p></div>
       </div>
+      {/* Words with no fill of their own sit on the page the app paints
+          (main.tsx PAGE): dark green, as the body is in the dark theme. On
+          the harness's old parchment the bad one passed and the good one
+          failed. */}
+      <div className="space-y-2 p-6">
+        <p className="text-[#1a472a]">Bad: dark words that lean on the page</p>
+        <p className="text-foreground">Good: the page's own words</p>
+      </div>
+      </>
     ),
   },
 
@@ -1401,6 +1575,18 @@ export const STORIES: Record<string, Story> = {
     ),
   },
 
+  /**
+   * The first-visit welcome (RegenIntroGate). Since 2026-12-17 it renders with
+   * the app's first paint (it was a lazy chunk) and shows a 288px emblem.
+   */
+  "welcome-gate": {
+    title: "First-visit welcome dialog over the page",
+    setup: () => {
+      localStorage.removeItem("regen-intro-seen");
+    },
+    render: () => <RegenIntroGate />,
+  },
+
   "alliance-inquiry-list": {
     title: "Admin Alliance Partner Inquiries: application blurb on each row",
     render: () => (
@@ -1413,6 +1599,7 @@ export const STORIES: Record<string, Story> = {
 
   "harvest-compose": {
     title: "Harvest Compose idea box with the shared dictation mic",
+    theme: "light",
     render: () => (
       <div className="max-w-3xl">
         <ComposeBox onComposed={() => undefined} />
@@ -1422,6 +1609,7 @@ export const STORIES: Record<string, Story> = {
 
   "email-draft-agent": {
     title: "Write with me chat input with the shared dictation mic",
+    theme: "light",
     render: () => (
       <div className="max-w-xl">
         <EmailDraftAgent
@@ -1438,6 +1626,7 @@ export const STORIES: Record<string, Story> = {
 
   "dictation-blocked-mic": {
     title: "DictationButton when the browser has Blocked the microphone",
+    theme: "light",
     setup: () => {
       class FakeSpeechRecognition {
         continuous = false;
@@ -1479,6 +1668,7 @@ export const STORIES: Record<string, Story> = {
 
   "broadcast-message": {
     title: "Broadcast Message field with the shared dictation mic",
+    theme: "light",
     setup: () => {
       mockData["admin.broadcast.getBufferProfiles"] = [
         { id: "tw", service: "twitter", service_username: "regencivics", formatted_username: "@regencivics" },
@@ -1494,6 +1684,7 @@ export const STORIES: Record<string, Story> = {
 
   "publication-review": {
     title: "Publication review: fact flags, first comment, weekly note",
+    theme: "light",
     setup: () => {
       mockData["harvest.publicationReview"] = REVIEW_FIXTURE;
       mockData["harvest.sendPreview.result"] = {
@@ -1516,6 +1707,7 @@ export const STORIES: Record<string, Story> = {
    */
   "behavior-analytics": {
     title: "Behavior analytics, current 30d shape (zeros + apply funnel)",
+    theme: "light",
     setup: () => {
       mockData["analytics.funnel"] = {
         pageViews: 0,
@@ -1548,6 +1740,7 @@ export const STORIES: Record<string, Story> = {
    */
   "behavior-analytics-rich": {
     title: "Behavior analytics, richer series (page views + CTA + apply)",
+    theme: "light",
     setup: () => {
       mockData["analytics.funnel"] = {
         pageViews: 184,
@@ -2417,7 +2610,115 @@ export const STORIES: Record<string, Story> = {
       </div>
     ),
   },
-  /** A village's own campaign by lots (ADR-81): the numbers first, the join button beside the village's disclaimer. */
+  "up-home": {
+    title: "United Planet: home, signed out",
+    setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/"><UpHome /></UpStory>,
+  },
+  "up-home-signed-in": {
+    title: "United Planet: home, signed in with a passport, Stars and a signal",
+    setup: () => { upSignedIn(); upOverview(); },
+    render: () => <UpStory path="/"><UpHome /></UpStory>,
+  },
+  "up-home-signed-in-new": {
+    title: "United Planet: home, signed in with a new passport, no seats or team yet",
+    setup: () => {
+      upSignedIn();
+      upOverview();
+      const me = mockData["upGame.me"] as { stars: unknown; signals: unknown; teams: unknown; invitedCount: number };
+      mockData["upGame.me"] = {
+        ...me,
+        stars: { total: 3, entries: [{ id: 1, amount: 3, label: "Made your passport", createdAt: "2026-12-17T10:00:00Z" }] },
+        signals: [],
+        teams: [],
+        invitedCount: 0,
+      };
+    },
+    render: () => <UpStory path="/"><UpHome /></UpStory>,
+  },
+  "up-quest": {
+    title: "United Planet: Nutritious Food Quest, signed in with a team",
+    setup: () => { upSignedIn(); upOverview(); },
+    render: () => <UpStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpStory>,
+  },
+  "up-quest-empty": {
+    title: "United Planet: a Quest with no Upgrades yet",
+    setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/quests/gender-harmony"><UpQuest slug="gender-harmony" /></UpStory>,
+  },
+  "up-quest-loading": {
+    title: "United Planet: a Quest before its Upgrades arrive, as the server draws it",
+    setup: () => { upSignedOut(); },
+    render: () => <UpStory path="/quests/nutritious-food"><UpQuestView quest={getUpQuest("nutritious-food")!} upgrades={null} /></UpStory>,
+  },
+  "up-quests": {
+    title: "United Planet: the 16 Quests",
+    setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/quests"><UpQuests /></UpStory>,
+  },
+  "up-upgrade": {
+    title: "United Planet: one Upgrade, signed in and signalled",
+    setup: () => {
+      upSignedIn();
+      upOverview();
+      mockData["upGame.upgrade"] = { upgrade: UP_UPGRADES[4], mine: { note: "Three days a week, and a network of village schools", teamId: null } };
+    },
+    render: () => <UpStory path={`/upgrades/${UP_UPGRADES[4].slug}`}><UpUpgrade slug={UP_UPGRADES[4].slug} /></UpStory>,
+  },
+  "up-passport": {
+    title: "United Planet: passport with a team, Stars and a personal link",
+    setup: () => { upSignedIn(); upOverview(); },
+    render: () => <UpStory path="/passport"><UpPassport /></UpStory>,
+  },
+  "up-passport-signed-out": {
+    title: "United Planet: passport, signed out",
+    setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/passport"><UpPassport /></UpStory>,
+  },
+  "up-how-it-works": {
+    title: "United Planet: how the game works",
+    setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/how-it-works"><UpHowItWorks /></UpStory>,
+  },
+  "up-invite": {
+    title: "United Planet: a personal invitation, signed out",
+    setup: () => {
+      upSignedOut();
+      mockData["upGame.invitation"] = {
+        name: "Tashi Dorji",
+        league: "air",
+        gamesPlayed: "Bhutan 2025",
+        personalNote: "Your words on Air Day in Punakha are in three of our Upgrades. We'd love you in the Societal Thriving Quest.",
+        accepted: false,
+        fromName: "Lucian",
+      };
+    },
+    render: () => <UpStory path="/invite/Zk1pQ8wLr4sT6vY2nB0cXe9h"><UpInvite token="Zk1pQ8wLr4sT6vY2nB0cXe9h" /></UpStory>,
+  },
+  "up-curate": {
+    title: "United Planet: curator tools, Upgrades tab",
+    setup: () => {
+      upSignedIn({ curator: true });
+      upOverview();
+      mockData["upGame.curate.dashboard"] = {
+        isAdmin: true,
+        upgrades: UP_UPGRADES,
+        invitations: [
+          { id: 2, name: "Tashi Dorji", email: "tashi@example.org", league: "air", gamesPlayed: "Bhutan 2025", personalNote: null, status: "draft", token: null, createdByName: "Lucian", approvedByName: null, createdAt: "2026-12-15T10:00:00Z" },
+          { id: 1, name: "Amara Okafor", email: null, league: "fire", gamesPlayed: null, personalNote: null, status: "approved", token: "Qm8rT2vXk9pL4sW1nB7cY0eA", createdByName: "Lucian", approvedByName: "Rye", createdAt: "2026-12-14T10:00:00Z" },
+        ],
+        curators: [{ userId: 9, name: "Lucian Tarnowski", email: "lucian@example.org" }],
+      };
+    },
+    render: () => <UpStory path="/curate"><UpCurate /></UpStory>,
+  },
+  "up-signin-dialog": {
+    title: "United Planet: the sign-in dialog, open (renders in a portal)",
+    setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/"><UpOpenSignIn /><UpHome /></UpStory>,
+  },
+
+  /** A village's own campaign by lots (ADR-86): the numbers first, the join button beside the village's disclaimer. */
   "village-campaign-lots": {
     title: "A village's own campaign by lots, shown from its signed document",
     setup: () => {

@@ -189,7 +189,7 @@ export default function ToolsLibrary() {
                     onError={(e) => {
                       const img = e.currentTarget as HTMLImageElement;
                       const fallback = document.createElement('div');
-                      fallback.className = 'w-12 h-12 rounded-lg flex-shrink-0 bg-[#7dd87d]/20 text-[#7dd87d] font-bold text-lg flex items-center justify-center';
+                      fallback.className = 'w-12 h-12 rounded-lg flex-shrink-0 bg-[#7dd87d]/20 text-[#c9f2c9] font-bold text-lg flex items-center justify-center';
                       fallback.textContent = (tool.name[0] || '?').toUpperCase();
                       img.replaceWith(fallback);
                     }}
@@ -199,8 +199,8 @@ export default function ToolsLibrary() {
                       <h3 className="text-white font-bold text-base group-hover:text-[#7dd87d] transition-colors">{tool.name}</h3>
                       <ExternalLink className="w-3 h-3 text-white/65" />
                     </div>
-                    <p className="text-[#7dd87d]/70 text-xs mb-2">{tool.tagline}</p>
-                    <p className="text-white/60 text-sm leading-relaxed">{tool.description}</p>
+                    <p className="text-[#7dd87d] text-xs mb-2">{tool.tagline}</p>
+                    <p className="text-white/75 text-sm leading-relaxed">{tool.description}</p>
                   </div>
                 </a>
               ))}

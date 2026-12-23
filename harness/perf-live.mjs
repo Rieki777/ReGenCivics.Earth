@@ -6,6 +6,7 @@
  *   PERF_SESSION=<cookie> node harness/perf-live.mjs --base ... --as admin  (every Admin tab and /admin page)
  *   node harness/perf-live.mjs --base ... --only /community --mobile --cpu 6
  *   node harness/perf-live.mjs --base ... --nav      (time from a link click to the next page's content)
+ *   node harness/perf-live.mjs --base ... --up       (United Planet's app, ADR-81; signed out it writes nothing)
  *
  * Each page loads in Chromium with the CPU slowed (4x by default, about a
  * mid-range phone), settles, and is then measured:
@@ -56,7 +57,27 @@ const SAMPLES = {
   "/community/c/:slug": "/community/c/general",
 };
 
+/** United Planet's app (ADR-81): its own route table, as in harness/audit-live.mjs --up. */
+const UP_SAMPLES = {
+  "/quests/:slug": "/quests/nutritious-food",
+  "/leagues/:league": "/leagues/fire",
+  "/upgrades/:slug": "/upgrades/school-meals-from-nearby-farms",
+  "/invite/:token": "/invite/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "/join/:code": "/join/AAAAAAAAAAAA",
+};
+function upRoutes() {
+  const src = fs.readFileSync(path.join(here, "..", "shared", "upRoutes.ts"), "utf8");
+  const block = (src.match(/export const UP_ROUTE_PATTERNS[^=]*=\s*\[([\s\S]*?)\n\](?: as const)?;/) || [])[1] || "";
+  const all = [...block.matchAll(/"(\/[^"]*)"/g)].map((m) => m[1]);
+  const prefix = new URL(BASE).hostname.startsWith("up.") ? "" : "/up";
+  return all.map((r) => (r.includes(":") ? UP_SAMPLES[r] : r)).filter(Boolean).map((r) => (prefix && r === "/" ? prefix : prefix + r));
+}
+
 function routes() {
+  if (args.up) {
+    const list = upRoutes();
+    return ONLY ? list.filter((r) => ONLY.split(",").some((o) => r.includes(o))) : list;
+  }
   const src = fs.readFileSync(path.join(here, "..", "shared", "appRoutes.ts"), "utf8");
   const block = (src.match(/export const APP_ROUTE_PATTERNS[^=]*=\s*\[([\s\S]*?)\n\](?: as const)?;/) || [])[1] || "";
   const all = [...block.matchAll(/"(\/[^"]*)"/g)].map((m) => m[1]);
@@ -194,8 +215,12 @@ async function measureRoute(browser, route) {
     await page.waitForTimeout(250);
   }
 
-  // Typing into the first text field.
-  const field = page.locator("main [contenteditable=true], main textarea, main input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=number]):not([type=date]):not([type=submit]):not([type=button])").filter({ visible: true }).first();
+  // Typing into the first text field a person can type into. Read-only and
+  // disabled fields are skipped: on United Planet's Upgrade page the first
+  // field was a read-only share link, where Space is not typed and scrolls the
+  // page instead, so "typing" measured three page scrolls at 160 to 260ms
+  // (2026-12-16; scrollY 829 to 1107 during the run).
+  const field = page.locator("main [contenteditable=true], main textarea:not([readonly]):not([disabled]), main input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=number]):not([type=date]):not([type=submit]):not([type=button]):not([readonly]):not([disabled])").filter({ visible: true }).first();
   row.typing = null;
   if (await field.count()) {
     try {

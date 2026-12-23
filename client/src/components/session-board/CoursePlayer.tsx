@@ -269,6 +269,8 @@ export function CoursePlayer({
                   data-testid={`course-mode-${item}`}
                   onClick={() => { if (ready) setMode(item); }}
                 >
+                  {/* A tick marks the chosen side, so colour is not the only cue (WCAG 1.4.1). */}
+                  {item === mode && <span aria-hidden="true" className="sb-course-tick">✓</span>}
                   {item === "live" ? "Live" : "Edited"}
                 </button>
               );

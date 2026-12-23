@@ -93,7 +93,7 @@ keeps every offer, figure and name itself. When its steward shares a campaign, t
 village publishes a signed summary, and this site shows it in its own section of the
 gallery, marked as the village's own. The join button opens the village's page, where
 the offer is made. This site records nothing for that campaign and never adds its numbers
-to anything of its own (ADR-81, `docs/CROWDPOOL_HUB_CONTRACT.md` section 11).
+to anything of its own (ADR-86, `docs/CROWDPOOL_HUB_CONTRACT.md` section 11).
 
 ---
 

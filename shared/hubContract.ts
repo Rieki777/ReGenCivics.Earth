@@ -32,7 +32,7 @@
  * landed at its close date moves to 'completed' on its own; getById and
  * list gain closedAt and closeOutcome (server/lib/campaign-close.ts).
  *
- * crowdpoolShare (2026-12-12, ADR-81): the OTHER direction. The version of a
+ * crowdpoolShare (2026-12-12, ADR-86): the OTHER direction. The version of a
  * village's signed crowdpool campaign document (share-contract.md, Village OS
  * shared/crowdpool/share.ts) that this hub reads, so a village serves a new
  * version only once the hub says it reads it. A village reads a missing key as

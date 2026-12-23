@@ -136,6 +136,8 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const [location] = useLocation()
   const hasInteracted = useRef(false)
   const restoredTimeRef = useRef<number>(persisted?.time ?? 0)
+  // Which playlist entry the element holds; null until the first play.
+  const loadedIndexRef = useRef<number | null>(null)
   const isPlayingRef = useRef(false)
   useEffect(() => { isPlayingRef.current = isPlaying }, [isPlaying])
 
@@ -148,7 +150,12 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     const audio = new Audio()
     audio.volume = persisted?.volume ?? 0.7
     audio.muted = persisted?.muted ?? false
-    audio.preload = 'metadata'
+    // This provider wraps every hub page. The element gets no src until
+    // someone plays (loadTrack below): with a src, Chrome fetched about
+    // 1.5 MB of the first song during page load even with preload 'none'
+    // (Lighthouse on production, 2026-12-17, ADR-83). The saved position is
+    // restored on 'loadedmetadata' below.
+    audio.preload = 'none'
     audioRef.current = audio
 
     audio.addEventListener('ended', () => {
@@ -228,7 +235,8 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       const audio = audioRef.current
       localStorage.setItem(PERSIST_KEY, JSON.stringify({
         index: currentIndexRef.current,
-        time: audio?.currentTime ?? 0,
+        // Before the first play nothing is loaded: keep the saved position.
+        time: loadedIndexRef.current === null ? restoredTimeRef.current : (audio?.currentTime ?? 0),
         volume: audio?.volume ?? 0.7,
         muted: audio?.muted ?? false,
       } satisfies PersistedState))
@@ -255,18 +263,34 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     }
   }, [persistNow])
 
+  /** Give the element this track (if it holds another, or none yet). Every play goes through here. */
+  const loadTrack = useCallback((index: number) => {
+    const audio = audioRef.current
+    if (!audio || loadedIndexRef.current === index) return audio
+    audio.src = PLAYLIST[index].src
+    loadedIndexRef.current = index
+    audio.load()
+    return audio
+  }, [])
+
   useEffect(() => {
     const audio = audioRef.current
     if (!audio) return
-    audio.src = PLAYLIST[currentIndex].src
-    audio.load()
+    // Nothing loads before the first play; a track already loaded stays put.
+    if (loadedIndexRef.current === null) {
+      // A saved position belongs to the saved track, not one picked since.
+      if (currentIndex !== (persisted?.index ?? 0)) restoredTimeRef.current = 0
+      return
+    }
+    if (loadedIndexRef.current === currentIndex) return
+    loadTrack(currentIndex)
     // isPlayingRef (not state) so the resume also works when a track just
     // ended: the mechanical 'pause' right before 'ended' is ignored above,
     // leaving the ref true, and the next track starts without a tap.
     if (isPlayingRef.current) {
       audio.play().catch(() => setIsPlaying(false))
     }
-  }, [currentIndex])
+  }, [currentIndex, loadTrack])
 
   useEffect(() => {
     const pagePath = '/' + location.split('/')[1]
@@ -283,11 +307,12 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     // Drive the element and let its 'play'/'pause' events update state, so
     // this button and the lock-screen controls stay in agreement.
     if (audio.paused) {
+      loadTrack(currentIndexRef.current)
       audio.play().catch(() => setIsPlaying(false))
     } else {
       audio.pause()
     }
-  }, [])
+  }, [loadTrack])
 
   const nextSong = useCallback(() => {
     hasInteracted.current = true
@@ -321,6 +346,8 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const seek = useCallback((t: number) => {
     const audio = audioRef.current
     if (!audio) return
+    // Before the first play there is no track yet: start there once it loads.
+    if (loadedIndexRef.current === null) restoredTimeRef.current = t
     audio.currentTime = t
     // Reflect the jump immediately instead of waiting for 'timeupdate',
     // so the seek bar doesn't snap back for a frame after a drag.
@@ -334,11 +361,11 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     setCurrentIndex(index)
     // Start playback after src swap settles
     setTimeout(() => {
-      const audio = audioRef.current
+      const audio = loadTrack(index)
       if (!audio) return
       audio.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false))
     }, 0)
-  }, [])
+  }, [loadTrack])
 
   const playSongBySlug = useCallback((slug: string) => {
     const i = indexFromSlug(slug)
@@ -346,12 +373,12 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     hasInteracted.current = true
     setCurrentIndex(i)
     setTimeout(() => {
-      const audio = audioRef.current
+      const audio = loadTrack(i)
       if (!audio) return
       audio.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false))
     }, 0)
     return true
-  }, [])
+  }, [loadTrack])
 
   const queueSongBySlug = useCallback((slug: string) => {
     const i = indexFromSlug(slug)
@@ -390,7 +417,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     const ms = (navigator as any).mediaSession
     if (!ms || typeof ms.setActionHandler !== 'function') return
     const handlers: Array<[string, ((d?: any) => void) | null]> = [
-      ['play', () => { audioRef.current?.play().catch(() => setIsPlaying(false)) }],
+      ['play', () => { loadTrack(currentIndexRef.current)?.play().catch(() => setIsPlaying(false)) }],
       ['pause', () => { audioRef.current?.pause() }],
       ['previoustrack', prevSong],
       ['nexttrack', nextSong],
@@ -404,7 +431,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         try { ms.setActionHandler(action, null) } catch { /* ignore */ }
       }
     }
-  }, [prevSong, nextSong, seek])
+  }, [prevSong, nextSong, seek, loadTrack])
 
   // Keep the lock-screen progress bar honest after seeks and track changes.
   useEffect(() => {

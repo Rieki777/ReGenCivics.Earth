@@ -162,7 +162,7 @@ export function AskShipwright() {
       <form onSubmit={submit} className="space-y-3">
         <div>
           <Label htmlFor="sw-system" className="text-xs">Which system?</Label>
-          <select id="sw-system" value={system} onChange={(e) => setSystem(e.target.value)} className="w-full h-11 rounded-md border bg-background px-3 text-base">
+          <select id="sw-system" value={system} onChange={(e) => setSystem(e.target.value)} className="w-full h-11 rounded-md border border-input bg-background px-3 text-base">
             {SYSTEMS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </select>
         </div>

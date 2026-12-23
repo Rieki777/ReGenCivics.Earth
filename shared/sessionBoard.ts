@@ -609,6 +609,8 @@ export const PROMPT_COPY = {
   notChosen: "not chosen yet",
   addMore: "Add another",
   saved: "Saved",
+  noteEmpty: "Write a line first, then save.",
+  noteUnchanged: "Already saved. Change the words to save again.",
 } as const;
 
 /** The human needs cards (stages 6, 7, 9 and 13). */

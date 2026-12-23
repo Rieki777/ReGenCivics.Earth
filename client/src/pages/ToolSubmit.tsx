@@ -153,11 +153,15 @@ export default function ToolSubmit() {
             {/* Step 1: URL Input */}
             {step === "url" && (
               <div className="bg-white/5 border border-white/10 rounded-2xl p-6 space-y-4">
-                <label className="block text-white/70 text-sm font-medium mb-1">Tool website URL</label>
-                <div className="flex gap-2">
+                <label htmlFor="tool-submit-url" className="block text-white/70 text-sm font-medium mb-1">Tool website URL</label>
+                {/* Stacked on phones, so the field is wide enough to show its example. */}
+                <div className="flex flex-col gap-2 sm:flex-row">
                   <div className="relative flex-1">
                     <LinkIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/70" />
                     <Input
+                      id="tool-submit-url"
+                      type="url"
+                      inputMode="url"
                       value={url}
                       onChange={(e) => setUrl(e.target.value)}
                       placeholder="https://example.com"

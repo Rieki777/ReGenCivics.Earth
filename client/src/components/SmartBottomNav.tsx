@@ -5,7 +5,7 @@
  * Visible on all screen sizes.
  */
 
-import { useState, useRef, useCallback } from "react";
+import { lazy, Suspense, useState, useRef, useCallback, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import {
   Scroll, Sprout, Leaf, Sun, FileText, TrendingUp, PenLine,
@@ -14,10 +14,16 @@ import {
   PlayCircle, PauseCircle, ChevronUp,
 } from "lucide-react";
 import { useSmartNav, type NavSlot } from "@/hooks/useSmartNav";
-import { NavCustomizeSheet } from "./NavCustomizeSheet";
 import { useAudio } from "@/contexts/AudioContext";
-import { CommandPanel } from "./CommandPanel";
 import { getCurrentSeason, SEASON_THEMES } from "@/lib/seasons";
+import { afterPageIdle } from "@/lib/pageIdle";
+import { QuietBoundary } from "@/components/AfterPageIdle";
+
+// The tool panel (with its music player and progress map) and the long-press
+// sheet are their own chunks: this bar renders on every page, phones included
+// (hidden below md), and neither shows until someone opens it (2026-12-17).
+const CommandPanel = lazy(() => import("./CommandPanel").then((m) => ({ default: m.CommandPanel })));
+const NavCustomizeSheet = lazy(() => import("./NavCustomizeSheet").then((m) => ({ default: m.NavCustomizeSheet })));
 
 // Page-reactive color accent: thin gradient line at top of nav
 const PAGE_ACCENTS: Record<string, string> = {
@@ -56,6 +62,18 @@ export default function SmartBottomNav() {
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [pressedSlot, setPressedSlot] = useState<number | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  // Mounted closed once the page is idle where the bar shows (md and up), so
+  // the first open still slides in; a click before then mounts it at once.
+  const [panelMounted, setPanelMounted] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    afterPageIdle().then(() => {
+      if (alive && window.matchMedia?.("(min-width: 768px)").matches) setPanelMounted(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
   const panelToggleRef = useRef<HTMLButtonElement>(null);
   const { isPlaying, togglePlay, currentSong } = useAudio();
 
@@ -93,7 +111,13 @@ export default function SmartBottomNav() {
 
   return (
     <>
-      <CommandPanel isOpen={panelOpen} onClose={() => setPanelOpen(false)} toggleRef={panelToggleRef} />
+      {panelMounted && (
+        <QuietBoundary>
+          <Suspense fallback={null}>
+            <CommandPanel isOpen={panelOpen} onClose={() => setPanelOpen(false)} toggleRef={panelToggleRef} />
+          </Suspense>
+        </QuietBoundary>
+      )}
 
       <nav
         className="fixed bottom-0 left-0 right-0 z-50 bg-[#1a472a]/95 backdrop-blur-sm border-t border-[#7dd87d]/20 safe-area-pb"
@@ -143,7 +167,7 @@ export default function SmartBottomNav() {
           {/* Expand panel slot */}
           <button
             ref={panelToggleRef}
-            onClick={() => setPanelOpen(p => !p)}
+            onClick={() => { setPanelMounted(true); setPanelOpen(p => !p); }}
             className={`flex flex-col items-center justify-center gap-1 transition-colors ${
               panelOpen ? "text-[#7dd87d]" : "text-white/60 hover:text-white/70"
             }`}
@@ -157,6 +181,8 @@ export default function SmartBottomNav() {
 
       {/* Long-press customization sheet */}
       {customizeSlot && (
+        <QuietBoundary>
+        <Suspense fallback={null}>
         <NavCustomizeSheet
           slotKey={customizeSlot}
           onSelect={() => {
@@ -172,6 +198,8 @@ export default function SmartBottomNav() {
             setPressedSlot(null);
           }}
         />
+        </Suspense>
+        </QuietBoundary>
       )}
     </>
   );

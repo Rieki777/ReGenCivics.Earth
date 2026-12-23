@@ -8,6 +8,10 @@
  *     (client/src/App.tsx for the main site, plus client/src/pages/core/CoreApp.tsx
  *     for the core.regencivics.earth subdomain), or be a real static file under
  *     client/public.
+ *   - United Planet's game (client/src/pages/up/) is its own app with its own
+ *     route tree (pages/up/UpApp.tsx, ADR-81). Its links are relative to its
+ *     router base, so a link in pages/up/ resolves against that tree only, and
+ *     a /up/... link anywhere resolves against it with /up taken off.
  *   - #fragment links must have a matching id / name / getElementById somewhere
  *     in the source (a place they can land).
  *
@@ -20,7 +24,7 @@
  */
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { dirname, join, extname, resolve } from "node:path";
+import { dirname, join, extname, resolve, relative, sep } from "node:path";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const srcDir = join(repo, "client/src");
@@ -39,25 +43,38 @@ const ALLOW = [
   "/calendar/interop-circle.ics",
 ];
 
-// --- 1. Build the route table from every route tree's <Route path="..."> decls.
-const staticRoutes = new Set();
-const paramMatchers = [];
-for (const rf of routeFiles) {
-  if (!existsSync(rf)) continue;
-  const routeSrc = readFileSync(rf, "utf8");
-  for (const m of routeSrc.matchAll(/<Route\s+path=(?:\{)?["'`]([^"'`]+)["'`]/g)) {
-    const p = m[1];
-    if (p.includes(":")) {
-      const rx =
-        "^" +
-        p.replace(/:[^/]+\?/g, "[^/]*").replace(/:[^/]+/g, "[^/]+").replace(/\//g, "\\/") +
-        "\\/?$";
-      paramMatchers.push(new RegExp(rx));
-    } else {
-      staticRoutes.add((p.replace(/\/$/, "") || "/"));
+// United Planet's game: its own route tree, and the path the hub mounts it at
+// (UP_PATH_BASE in shared/upRoutes.ts; on up.regencivics.earth the base is "").
+const upRouteFile = join(srcDir, "pages/up/UpApp.tsx");
+const upDir = "client/src/pages/up/";
+const UP_PATH_BASE = "/up";
+
+// --- 1. Build a route table from each route tree's <Route path="..."> decls.
+function routeTable(files) {
+  const statics = new Set();
+  const params = [];
+  for (const rf of files) {
+    if (!existsSync(rf)) continue;
+    const routeSrc = readFileSync(rf, "utf8");
+    for (const m of routeSrc.matchAll(/<Route\s+path=(?:\{)?["'`]([^"'`]+)["'`]/g)) {
+      const p = m[1];
+      if (p.includes(":")) {
+        const rx =
+          "^" +
+          p.replace(/:[^/]+\?/g, "[^/]*").replace(/:[^/]+/g, "[^/]+").replace(/\//g, "\\/") +
+          "\\/?$";
+        params.push(new RegExp(rx));
+      } else {
+        statics.add((p.replace(/\/$/, "") || "/"));
+      }
     }
   }
+  return { statics, params };
 }
+const hubTree = routeTable(routeFiles);
+const upTree = routeTable([upRouteFile]);
+const staticRoutes = hubTree.statics;
+const paramMatchers = hubTree.params;
 
 // --- 2. Walk source files.
 function walk(dir, out = []) {
@@ -87,7 +104,7 @@ const linkPatterns = [
 
 for (const f of files) {
   const text = readFileSync(f, "utf8");
-  const rel = f.replace(repo + "/", "");
+  const rel = relative(repo, f).split(sep).join("/");
   for (const m of text.matchAll(/\bid\s*=\s*["'`]([A-Za-z0-9_-]+)["'`]/g)) anchorTargets.add(m[1]);
   for (const m of text.matchAll(/\bid\s*=\s*\{\s*["'`]([A-Za-z0-9_-]+)["'`]\s*\}/g)) anchorTargets.add(m[1]);
   for (const m of text.matchAll(/\bname\s*=\s*["'`]([A-Za-z0-9_-]+)["'`]/g)) anchorTargets.add(m[1]);
@@ -127,9 +144,15 @@ function routeResolves(l) {
   // is deliberately no "prefix" shortcut here.
   const base = (isDynamic(l.raw) ? l.raw : p).split("#")[0].split("?")[0];
   const candidate = base.replace(/\$\{[^}]*\}/g, "x").replace(/\/$/, "") || "/";
-  if (staticRoutes.has(candidate)) return true;
-  if (paramMatchers.some((rx) => rx.test(candidate))) return true;
-  return false;
+  const inTree = (tree, path) => tree.statics.has(path) || tree.params.some((rx) => rx.test(path));
+  // United Planet's pages link relative to their own router base; a link with
+  // the hub's /up mount in front (from the hub, or a UP test that renders under
+  // that base) resolves the same way once the mount is taken off.
+  const viaMount = candidate === UP_PATH_BASE || candidate.startsWith(UP_PATH_BASE + "/");
+  if (viaMount || l.file.startsWith(upDir)) {
+    return inTree(upTree, viaMount ? candidate.slice(UP_PATH_BASE.length) || "/" : candidate);
+  }
+  return inTree(hubTree, candidate);
 }
 
 const allowed = (raw) => ALLOW.some((a) => raw === a || raw.startsWith(a));
@@ -156,6 +179,7 @@ const badCrossPageAnchors = uniq(
 console.log("Link + anchor integrity guard");
 console.log(
   `  files=${files.length} routes=${staticRoutes.size}+${paramMatchers.length}param ` +
+    `up=${upTree.statics.size}+${upTree.params.length}param ` +
     `links=${linkRefs.length} anchors=${anchorRefs.length} targets=${anchorTargets.size}`
 );
 

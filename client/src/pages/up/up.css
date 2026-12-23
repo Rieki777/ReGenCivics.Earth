@@ -1,0 +1,2418 @@
+/*
+ * United Planet app (ADR-81). Everything is scoped under .up-root so the hub
+ * is untouched. Brand: United Planet's usage guide (the Civana 2019 guide with
+ * United Planet's wordmarks). Indigo base, because the brand's teal and sky
+ * fail contrast on white and pass easily on indigo. No endless animations
+ * (STEERING.md section 13).
+ *
+ * Averta is licensed for United Planet's web use and served same-origin from
+ * R2 by /api/up/fonts/:file (the repository is public, so the files are not
+ * committed). Without R2 the stack falls back to the system sans.
+ *
+ * Orbit (2026-12-17, the design canvas's direction "A" with B's Quest ring):
+ * a deeper night sky with a still star field, big sentence-case headings, and
+ * element glows on cards. The one endless animation is the home page's "you
+ * are here" pulse: transform and opacity on an HTML element, off for reduced
+ * motion.
+ */
+
+/* Averta, cut to Latin letters, punctuation and the few symbols the site uses
+   (scripts/upload-up-assets.mjs has the cut). unicode-range tells the browser
+   what each file holds, so a name in another script goes straight to the next
+   font in --up-font. */
+@font-face {
+  font-family: "Averta UP";
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url("/api/up/fonts/averta-light-latin.woff2") format("woff2");
+  unicode-range: U+0000-017F, U+0218-021B, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-0304, U+0308, U+030A,
+    U+030C, U+0327-0328, U+2000-206F, U+2074, U+20A0-20BF, U+2122, U+2190-2199, U+2212, U+2215, U+2713, U+2715;
+}
+@font-face {
+  font-family: "Averta UP";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/api/up/fonts/averta-regular-latin.woff2") format("woff2");
+  unicode-range: U+0000-017F, U+0218-021B, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-0304, U+0308, U+030A,
+    U+030C, U+0327-0328, U+2000-206F, U+2074, U+20A0-20BF, U+2122, U+2190-2199, U+2212, U+2215, U+2713, U+2715;
+}
+@font-face {
+  font-family: "Averta UP";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/api/up/fonts/averta-bold-latin.woff2") format("woff2");
+  unicode-range: U+0000-017F, U+0218-021B, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-0304, U+0308, U+030A,
+    U+030C, U+0327-0328, U+2000-206F, U+2074, U+20A0-20BF, U+2122, U+2190-2199, U+2212, U+2215, U+2713, U+2715;
+}
+
+/* ── Base: the hub's rules that reach UP (ADR-84) ─────────────────────────
+   UP paints before the hub's stylesheet (index-*.css, 64 KB) arrives: the
+   server sends that file as a print stylesheet and UpShell (App.tsx)
+   switches it on once it renders. Every hub rule that matches a UP element is copied
+   here with the hub's values, so nothing moves when the file lands:
+   - Tailwind's preflight and the hub's base and utility layers under
+     :where() at zero specificity. The originals are layered, so any UP rule
+     beats them; at zero specificity any UP rule beats these too.
+   - The hub's unlayered rules with their own selectors and specificity.
+     They beat some UP rules today (the touch rule, the 44px sizes), so the
+     copies have to as well.
+   The scope is :where(.up-root, .up-dialog): the dialog sits beside the root.
+   `node harness/up-hub-css.mjs --base <origin>` lists the hub rules that
+   match UP and diffs every UP page with and without the hub file. Rerun it
+   when the hub's base rules change: a rule it reports and this block lacks
+   moves UP's layout when the hub file lands. */
+
+/* Preflight, as the hub builds it. */
+:where(.up-root, .up-dialog),
+:where(.up-root, .up-dialog) *,
+:where(.up-root, .up-dialog)::before,
+:where(.up-root, .up-dialog)::after,
+:where(.up-root, .up-dialog)::backdrop,
+:where(.up-root, .up-dialog) ::before,
+:where(.up-root, .up-dialog) ::after,
+:where(.up-root, .up-dialog) ::backdrop,
+:where(.up-root, .up-dialog) ::file-selector-button {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0 solid;
+}
+:where(.up-root, .up-dialog) {
+  tab-size: 4;
+  -webkit-tap-highlight-color: transparent;
+}
+:where(.up-root, .up-dialog) :where(h1, h2, h3, h4, h5, h6) {
+  font-size: inherit;
+  font-weight: inherit;
+}
+:where(.up-root, .up-dialog) :where(a) {
+  color: inherit;
+  -webkit-text-decoration: inherit;
+  text-decoration: inherit;
+}
+:where(.up-root, .up-dialog) :where(b, strong) {
+  font-weight: bolder;
+}
+:where(.up-root, .up-dialog) :where(small) {
+  font-size: 80%;
+}
+:where(.up-root, .up-dialog) :where(table) {
+  text-indent: 0;
+  border-color: inherit;
+  border-collapse: collapse;
+}
+:where(.up-root, .up-dialog) :where(ol, ul, menu) {
+  list-style: none;
+}
+:where(.up-root, .up-dialog) :where(img, svg, video, canvas, audio, iframe, embed, object) {
+  display: block;
+  vertical-align: middle;
+}
+:where(.up-root, .up-dialog) :where(img, video) {
+  max-width: 100%;
+  height: auto;
+}
+:where(.up-root, .up-dialog) :where(button, input, select, optgroup, textarea),
+:where(.up-root, .up-dialog) ::file-selector-button {
+  font: inherit;
+  font-feature-settings: inherit;
+  font-variation-settings: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  border-radius: 0;
+  background-color: transparent;
+  opacity: 1;
+}
+:where(.up-root, .up-dialog) ::file-selector-button {
+  margin-inline-end: 4px;
+}
+:where(.up-root, .up-dialog) ::placeholder {
+  opacity: 1;
+  color: color-mix(in oklab, currentcolor 50%, transparent);
+}
+:where(.up-root, .up-dialog) :where(textarea) {
+  resize: vertical;
+}
+:where(.up-root, .up-dialog) :where(button, input:where([type="button"], [type="reset"], [type="submit"])),
+:where(.up-root, .up-dialog) ::file-selector-button {
+  appearance: button;
+}
+:where(.up-root, .up-dialog) ::-webkit-inner-spin-button,
+:where(.up-root, .up-dialog) ::-webkit-outer-spin-button {
+  height: auto;
+}
+
+/* The hub's base layer. */
+:where(.up-root, .up-dialog),
+:where(.up-root, .up-dialog) * {
+  border-color: oklch(88% 0.02 80); /* the hub's --border */
+  outline-color: color-mix(in oklab, oklch(79% 0.16 145) 50%, transparent); /* --ring at half */
+}
+:where(.up-root, .up-dialog) {
+  color-scheme: dark;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+:where(html:has(.up-root)) {
+  color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+:where(html:has(.up-root)),
+:where(html:has(.up-root)) body {
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+:where(.up-root, .up-dialog) :where(button, a, [role="button"], input, textarea, select, summary) {
+  -webkit-tap-highlight-color: rgba(125, 216, 125, 0.15);
+  touch-action: manipulation;
+}
+:where(.up-root, .up-dialog) :where(
+    button:not(:disabled),
+    [role="button"]:not([aria-disabled="true"]),
+    [type="button"]:not(:disabled),
+    [type="submit"]:not(:disabled),
+    [type="reset"]:not(:disabled),
+    a[href],
+    select:not(:disabled),
+    input[type="checkbox"]:not(:disabled),
+    input[type="radio"]:not(:disabled)
+  ) {
+  cursor: pointer;
+}
+:where(.up-root, .up-dialog) :where(h1, h2, h3, h4, h5, h6) {
+  font-weight: 700;
+}
+:where(.up-root, .up-dialog) :where(select) {
+  color-scheme: light;
+}
+:where(.up-root, .up-dialog) :where(select option, select optgroup) {
+  background-color: #ffffff;
+  color: #0a1f14;
+}
+:where(.up-root, .up-dialog) ::selection {
+  background: rgba(125, 216, 125, 0.35);
+  color: #f0ebe3;
+}
+@media (pointer: coarse), (max-width: 767px) {
+  :where(.up-root, .up-dialog) :where(button, [role="button"], summary, header a, header button, nav a) {
+    min-height: 44px;
+  }
+  :where(.up-root, .up-dialog) :where(button, [role="button"], header a, header button, nav a) {
+    min-width: 44px;
+  }
+}
+@media (max-width: 767px) {
+  :where(.up-root, .up-dialog) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"])) {
+    font-size: 16px !important;
+  }
+  :where(.up-root, .up-dialog) :where(footer a[href]) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(html:has(.up-root)) {
+    scroll-behavior: auto;
+  }
+  :where(.up-root, .up-dialog),
+  :where(.up-root, .up-dialog) *,
+  :where(.up-root, .up-dialog) *::before,
+  :where(.up-root, .up-dialog) *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* The hub's utilities that UP uses or that reach it. */
+:where(.up-root, .up-dialog) .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border-width: 0;
+}
+:where(.up-root, .up-dialog) :where(img) {
+  content-visibility: auto;
+}
+:where(html:has(.up-root)),
+:where(html:has(.up-root)) :where(body, #root),
+:where(.up-root, .up-dialog),
+:where(.up-root, .up-dialog) * {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(74, 124, 89) rgb(26, 71, 42);
+}
+:where(html:has(.up-root)) ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+:where(html:has(.up-root)) ::-webkit-scrollbar-track {
+  background: rgb(26, 71, 42);
+  border-radius: 5px;
+}
+:where(html:has(.up-root)) ::-webkit-scrollbar-thumb {
+  background: linear-gradient(rgb(74, 124, 89), rgb(212, 165, 116));
+  border: 2px solid rgb(26, 71, 42);
+  border-radius: 5px;
+}
+:where(html:has(.up-root)) ::-webkit-scrollbar-corner {
+  background: rgb(26, 71, 42);
+}
+:where(#root > #google_translate_element.hidden) {
+  display: none;
+}
+
+/* The hub's unlayered rules, with their own specificity. */
+:where(.up-root, .up-dialog)[id],
+:where(.up-root, .up-dialog) [id] {
+  scroll-margin-top: calc(var(--top-nav-height, 56px) + 56px);
+}
+:where(.up-root, .up-dialog) :focus-visible {
+  outline: 2px solid rgb(10, 61, 31);
+  outline-offset: 2px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 4px rgba(125, 216, 125, 0.85);
+}
+:where(.up-root, .up-dialog) main p a[href]:not(.no-underline) {
+  text-decoration-line: underline;
+  text-underline-offset: 2px;
+}
+@media (pointer: coarse) {
+  :where(.up-root, .up-dialog) button:not([disabled]):not(.no-touch-extend),
+  :where(.up-root, .up-dialog) [role="button"]:not([aria-disabled="true"]):not(.no-touch-extend),
+  :where(.up-root, .up-dialog) [role="checkbox"]:not([aria-disabled="true"]):not(.no-touch-extend),
+  :where(.up-root, .up-dialog) [role="radio"]:not([aria-disabled="true"]):not(.no-touch-extend),
+  :where(.up-root, .up-dialog) [role="switch"]:not([aria-disabled="true"]):not(.no-touch-extend) {
+    position: relative;
+  }
+  :where(.up-root, .up-dialog) button:not([disabled]):not(.no-touch-extend)::after,
+  :where(.up-root, .up-dialog) [role="button"]:not([aria-disabled="true"]):not(.no-touch-extend)::after,
+  :where(.up-root, .up-dialog) [role="checkbox"]:not([aria-disabled="true"]):not(.no-touch-extend)::after,
+  :where(.up-root, .up-dialog) [role="radio"]:not([aria-disabled="true"]):not(.no-touch-extend)::after,
+  :where(.up-root, .up-dialog) [role="switch"]:not([aria-disabled="true"]):not(.no-touch-extend)::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    min-height: 44px;
+    min-width: 44px;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+  }
+  :where(.up-root, .up-dialog) main :is(a[href], button, [role="button"], [role="tab"], summary):is([class*="flex"], [class*="block"], button, summary, [role="button"], [role="tab"]):not(p *):not(.tap-exempt) {
+    min-height: 44px;
+  }
+}
+@media (pointer: coarse), (max-width: 767px) {
+  :where(.up-root, .up-dialog) button,
+  :where(.up-root, .up-dialog) [role="button"],
+  :where(.up-root, .up-dialog) summary,
+  :where(.up-root, .up-dialog) header a,
+  :where(.up-root, .up-dialog) header button,
+  :where(.up-root, .up-dialog) nav a,
+  :where(.up-root, .up-dialog) footer a[href] {
+    min-height: 44px;
+  }
+  :where(.up-root, .up-dialog) header a,
+  :where(.up-root, .up-dialog) header button,
+  :where(.up-root, .up-dialog) footer a[href] {
+    min-width: 44px;
+  }
+  :where(.up-root, .up-dialog) footer a[href] {
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+/* The colour and type tokens live on the app root and on the sign-in dialog,
+   which renders in a portal outside the root. */
+.up-root,
+.up-dialog {
+  --up-ink: #0b0420;
+  --up-band: #170a3d;
+  --up-card: #120731;
+  --up-indigo: #2e1263;
+  --up-panel: #21104d;
+  --up-panel-2: #2b1763;
+  --up-line: #5c4a9c;
+  --up-field-line: #a99ce0;
+  --up-text: #ffffff;
+  --up-muted: #d6d0f2;
+  --up-teal: #66c4ab;
+  --up-sky: #45bde5;
+  --up-blue: #0099db;
+  --up-focus: #f5e600;
+  --up-water: #45bde5;
+  --up-fire: #ffaa00;
+  --up-air: #f5e600;
+  --up-earth: #14e178;
+  --up-radius: 14px;
+  --up-font: "Averta UP", "Avenir Next", "Avenir", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+.up-root {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  color: var(--up-text);
+  font-family: var(--up-font);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  background-color: var(--up-ink);
+}
+
+/* The brand's mesh gradients sit on one fixed, screen-sized layer. Drawn as
+   the root's own background they covered the whole page height, so on a 3x
+   phone every newly scrolled strip repainted them: scroll frames of 380 to
+   430ms on the Upgrade page in the live perf run, 0 with this layer. */
+.up-root::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--up-ink);
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 18%, #ffffff 50%, transparent 51%),
+    radial-gradient(1px 1px at 28% 42%, #d7dcff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 71% 14%, #ffffff 50%, transparent 51%),
+    radial-gradient(1px 1px at 86% 36%, #b4e6ff 50%, transparent 51%),
+    radial-gradient(1px 1px at 44% 9%, #ffffff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 93% 8%, #d7ffcd 50%, transparent 51%),
+    radial-gradient(1px 1px at 6% 62%, #ffffff 50%, transparent 51%),
+    radial-gradient(1px 1px at 58% 70%, #ffe6a5 50%, transparent 51%),
+    radial-gradient(1px 1px at 78% 88%, #ffffff 50%, transparent 51%),
+    radial-gradient(1100px 600px at 8% -8%, rgba(102, 196, 171, 0.16), transparent 60%),
+    radial-gradient(900px 520px at 100% 0%, rgba(0, 153, 219, 0.16), transparent 62%),
+    radial-gradient(900px 700px at 50% 115%, rgba(120, 0, 160, 0.26), transparent 62%);
+}
+
+.up-root *,
+.up-root *::before,
+.up-root *::after {
+  box-sizing: border-box;
+}
+
+/* The hub sets headings and some text in its own faces with element
+   selectors, which beat inheritance. Everything inside the UP app is Averta. */
+.up-root h1,
+.up-root h2,
+.up-root h3,
+.up-root h4,
+.up-root p,
+.up-root li,
+.up-root a,
+.up-root button,
+.up-root input,
+.up-root textarea,
+.up-root select,
+.up-root label,
+.up-root legend,
+.up-root blockquote,
+.up-root th,
+.up-root td,
+.up-dialog,
+.up-dialog * {
+  font-family: var(--up-font);
+}
+
+.up-root a {
+  color: var(--up-teal);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.up-root a:hover {
+  color: #8fd8c4;
+}
+
+.up-root :focus-visible {
+  outline: 3px solid var(--up-focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.up-skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 100;
+  padding: 10px 16px;
+  background: var(--up-focus);
+  color: var(--up-ink) !important;
+  font-weight: 700;
+  border-radius: 8px;
+  text-decoration: none !important;
+}
+.up-skip-link:focus {
+  left: 12px;
+}
+
+.up-wrap {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+/* At least a screen tall under the 64px nav, so the footer starts below the
+   fold and never jumps when a page's data arrives. Lighthouse found the
+   footer moving on load: layout shift 0.52 on the Upgrade page and 0.11 on
+   the passport on phones (2026-12-17); 0 with this. */
+.up-main {
+  flex: 1;
+  min-height: calc(100vh - 64px);
+  padding-bottom: 64px;
+}
+
+/* ── Nav ─────────────────────────────────────────────────────────────── */
+
+.up-nav {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(11, 4, 32, 0.94);
+  border-bottom: 1px solid var(--up-line);
+}
+.up-nav .up-wrap {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+}
+.up-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--up-text) !important;
+  text-decoration: none !important;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.up-brand img {
+  display: block;
+  height: 22px;
+  width: auto;
+}
+.up-brand-icon {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+.up-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.up-nav-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--up-muted) !important;
+  text-decoration: none !important;
+  font-weight: 400;
+}
+.up-nav-links a:hover {
+  color: var(--up-text) !important;
+  background: rgba(255, 255, 255, 0.06);
+}
+.up-nav-links a[aria-current="page"] {
+  color: var(--up-text) !important;
+  font-weight: 700;
+  box-shadow: inset 0 -3px 0 var(--up-teal);
+}
+.up-nav-signin {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  margin-left: 6px;
+  border-radius: 999px;
+  border: 2px solid var(--up-teal);
+  background: transparent;
+  color: var(--up-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.up-nav-signin:hover {
+  background: rgba(102, 196, 171, 0.14);
+}
+.up-nav-toggle {
+  display: none;
+  margin-left: auto;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 2px solid var(--up-field-line);
+  background: transparent;
+  color: var(--up-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 860px) {
+  .up-nav-toggle {
+    display: inline-flex;
+    align-items: center;
+  }
+  .up-nav-links {
+    display: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 64px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 8px 20px 16px;
+    background: var(--up-ink);
+    border-bottom: 1px solid var(--up-line);
+  }
+  .up-nav-links.up-open {
+    display: flex;
+  }
+  .up-nav-links a {
+    min-height: 48px;
+  }
+}
+
+/* ── Type ────────────────────────────────────────────────────────────── */
+
+.up-eyebrow {
+  margin: 0 0 10px;
+  color: var(--up-teal);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+}
+.up-h1 {
+  margin: 0 0 18px;
+  font-size: clamp(2.25rem, 5.4vw, 3.75rem);
+  line-height: 1.06;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.up-h2 {
+  margin: 0 0 14px;
+  font-size: clamp(1.5rem, 3vw, 2.125rem);
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.up-h3 {
+  margin: 0 0 6px;
+  font-size: 1.1875rem;
+  line-height: 1.3;
+  font-weight: 700;
+}
+.up-lead {
+  margin: 0 0 24px;
+  max-width: 62ch;
+  color: var(--up-muted);
+  font-size: 1.1875rem;
+  font-weight: 300;
+}
+.up-muted {
+  color: var(--up-muted);
+}
+.up-small {
+  font-size: 0.9375rem;
+}
+.up-p {
+  margin: 0 0 14px;
+  max-width: 68ch;
+}
+
+/* ── Layout blocks ───────────────────────────────────────────────────── */
+
+.up-hero {
+  padding: 56px 0 36px;
+}
+.up-section {
+  padding: 36px 0;
+}
+.up-grid {
+  display: grid;
+  gap: 16px;
+}
+.up-grid-2 {
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
+.up-grid-3 {
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+.up-grid-4 {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+.up-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.up-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.up-card {
+  background: var(--up-panel);
+  border: 1px solid var(--up-line);
+  border-radius: var(--up-radius);
+  padding: 20px;
+}
+.up-card-accent {
+  border-top: 4px solid var(--up-teal);
+}
+.up-card-water { border-top: 4px solid var(--up-water); background: linear-gradient(180deg, rgba(69, 189, 229, 0.16), rgba(33, 16, 77, 0) 120px), var(--up-panel); }
+.up-card-fire { border-top: 4px solid var(--up-fire); background: linear-gradient(180deg, rgba(255, 170, 0, 0.14), rgba(33, 16, 77, 0) 120px), var(--up-panel); }
+.up-card-air { border-top: 4px solid var(--up-air); background: linear-gradient(180deg, rgba(245, 230, 0, 0.12), rgba(33, 16, 77, 0) 120px), var(--up-panel); }
+.up-card-earth { border-top: 4px solid var(--up-earth); background: linear-gradient(180deg, rgba(20, 225, 120, 0.13), rgba(33, 16, 77, 0) 120px), var(--up-panel); }
+
+.up-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 16px 20px;
+  border-radius: var(--up-radius);
+  background: var(--up-panel-2);
+  border: 1px solid var(--up-line);
+}
+
+/* ── Buttons ─────────────────────────────────────────────────────────── */
+
+.up-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 2px solid var(--up-teal);
+  background: var(--up-teal);
+  color: var(--up-ink) !important;
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-decoration: none !important;
+  cursor: pointer;
+}
+.up-btn:hover {
+  background: #8fd8c4;
+  border-color: #8fd8c4;
+}
+.up-btn[disabled],
+.up-btn[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.up-btn-ghost {
+  background: transparent;
+  color: var(--up-text) !important;
+}
+.up-btn-ghost:hover {
+  background: rgba(102, 196, 171, 0.14);
+  border-color: var(--up-teal);
+}
+.up-btn-small {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 0.9375rem;
+}
+@media (pointer: coarse) {
+  .up-btn-small {
+    min-height: 44px;
+  }
+}
+.up-btn-danger {
+  border-color: #ff8fb0;
+  background: transparent;
+  color: #ffc2d4 !important;
+}
+
+/* ── Chips and badges ────────────────────────────────────────────────── */
+
+.up-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--up-line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--up-muted);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.up-chip-link {
+  min-height: 28px;
+  color: var(--up-text) !important;
+  text-decoration: none !important;
+  border-color: var(--up-field-line);
+}
+.up-chip-link:hover {
+  border-color: var(--up-teal);
+}
+.up-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 10px;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.up-badge-launch { background: var(--up-teal); color: var(--up-ink); }
+.up-badge-sample { background: #ffe6a5; color: #3b2a00; }
+.up-badge-curated { background: var(--up-earth); color: #062a17; }
+.up-badge-proposed { background: #d7dcff; color: #1d1450; }
+.up-badge-retired { background: #ada5a5; color: #1e1a1a; }
+.up-badge-later { background: transparent; color: var(--up-muted); border: 1px solid var(--up-line); }
+
+.up-element {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.up-element svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.up-element-water { color: var(--up-water); }
+.up-element-fire { color: var(--up-fire); }
+.up-element-air { color: var(--up-air); }
+.up-element-earth { color: var(--up-earth); }
+
+/* ── Score ───────────────────────────────────────────────────────────── */
+
+.up-score {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.up-stat {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--up-line);
+}
+.up-stat-value {
+  display: block;
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.up-stat-label {
+  display: block;
+  color: var(--up-muted);
+  font-size: 0.9375rem;
+}
+
+/* ── Quests and Upgrades ─────────────────────────────────────────────── */
+
+.up-quest-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.up-quest-list a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  color: var(--up-text) !important;
+  text-decoration: none !important;
+}
+.up-quest-list a:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.up-quest-list a span:first-child {
+  text-decoration: underline;
+  text-decoration-color: rgba(102, 196, 171, 0.6);
+  text-underline-offset: 3px;
+}
+
+.up-upgrade {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.up-upgrade-title {
+  margin: 0;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.up-upgrade-title a {
+  color: var(--up-text) !important;
+}
+.up-upgrade-story {
+  margin: 0;
+  color: var(--up-muted);
+}
+.up-upgrade-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+.up-signal-on {
+  background: transparent;
+  color: var(--up-text) !important;
+}
+.up-signal-on::before {
+  content: "✓";
+  font-weight: 700;
+}
+
+/* ── Forms ───────────────────────────────────────────────────────────── */
+
+.up-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+.up-label {
+  font-weight: 700;
+}
+.up-hint {
+  color: var(--up-muted);
+  font-size: 0.9375rem;
+}
+.up-input,
+.up-textarea,
+.up-select {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 2px solid var(--up-field-line);
+  background: var(--up-ink);
+  color: var(--up-text);
+  font: inherit;
+}
+.up-textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+.up-input::placeholder,
+.up-textarea::placeholder {
+  color: #b9b1e0;
+}
+.up-input:focus-visible,
+.up-textarea:focus-visible,
+.up-select:focus-visible {
+  border-color: var(--up-focus);
+}
+
+.up-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.up-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 12px;
+  border: 2px solid var(--up-field-line);
+  background: transparent;
+  color: var(--up-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.up-choice:hover {
+  border-color: var(--up-teal);
+}
+.up-choice[aria-pressed="true"],
+.up-choice[aria-selected="true"] {
+  border-color: var(--up-teal);
+  background: rgba(102, 196, 171, 0.16);
+  font-weight: 700;
+}
+.up-choice[aria-pressed="true"]::before,
+.up-choice[aria-selected="true"]::before {
+  content: "✓";
+  font-weight: 700;
+  color: var(--up-teal);
+}
+.up-choice-sub {
+  display: block;
+  font-weight: 400;
+  font-size: 0.875rem;
+  color: var(--up-muted);
+}
+
+.up-switch {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--up-line);
+}
+.up-switch input {
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+  flex: none;
+  accent-color: var(--up-teal);
+}
+
+.up-week {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 4px;
+}
+.up-week th {
+  font-weight: 700;
+  font-size: 0.875rem;
+  text-align: left;
+  color: var(--up-muted);
+  padding: 0 4px;
+}
+.up-week td {
+  padding: 0;
+}
+.up-slot {
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 8px;
+  border: 2px solid var(--up-field-line);
+  background: transparent;
+  color: var(--up-muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.up-slot[aria-pressed="true"] {
+  background: var(--up-teal);
+  border-color: var(--up-teal);
+  color: var(--up-ink);
+  font-weight: 700;
+}
+.up-week-scroll {
+  overflow-x: auto;
+}
+
+.up-error {
+  color: #ffc2d4;
+  font-weight: 700;
+}
+.up-ok {
+  color: #9ff0c6;
+  font-weight: 700;
+}
+
+/* ── Lists ───────────────────────────────────────────────────────────── */
+
+.up-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.up-list > li {
+  padding: 12px 0;
+  border-top: 1px solid var(--up-line);
+}
+.up-list > li:first-child {
+  border-top: 0;
+}
+.up-moves {
+  counter-reset: move;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.up-moves > li {
+  counter-increment: move;
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 12px;
+  align-items: start;
+}
+.up-moves > li::before {
+  content: counter(move);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid var(--up-teal);
+  font-weight: 700;
+}
+
+.up-oath {
+  margin: 0;
+  padding: 28px;
+  border-radius: var(--up-radius);
+  background: linear-gradient(135deg, rgba(102, 196, 171, 0.16), rgba(0, 153, 219, 0.16)), var(--up-panel);
+  border: 1px solid var(--up-line);
+  font-size: 1.25rem;
+  font-weight: 300;
+  line-height: 1.5;
+}
+.up-oath cite {
+  display: block;
+  margin-top: 12px;
+  color: var(--up-muted);
+  font-size: 0.9375rem;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* ── Footer ──────────────────────────────────────────────────────────── */
+
+.up-footer {
+  border-top: 1px solid var(--up-line);
+  background: rgba(20, 8, 50, 0.9);
+  padding: 28px 0 36px;
+  color: var(--up-muted);
+  font-size: 0.9375rem;
+}
+.up-footer .up-row {
+  justify-content: space-between;
+}
+.up-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.up-footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 6px;
+}
+.up-footer-logo {
+  height: 72px;
+  width: auto;
+}
+
+/* ── Dialog (sign in): a native <dialog> in the top layer ───────────── */
+
+.up-dialog {
+  font-family: var(--up-font);
+  background: var(--up-panel);
+  color: var(--up-text);
+  border: 1px solid var(--up-line);
+  border-radius: 18px;
+}
+.up-native-dialog {
+  width: min(440px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.up-native-dialog::backdrop {
+  background: rgba(10, 4, 30, 0.72);
+}
+.up-dialog-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 26px 22px 22px;
+}
+/* .no-touch-extend on the element: the hub's touch rule (index.css, pointer:
+   coarse) otherwise sets position: relative on every button and dropped this
+   to the dialog's foot on phones (2026-12-17). It is 44px already. */
+.up-dialog-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--up-text);
+  font: inherit;
+  font-size: 1.125rem;
+  cursor: pointer;
+}
+.up-dialog-close:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.up-dialog a {
+  color: var(--up-teal);
+}
+
+.up-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.up-copy {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.up-copy .up-input {
+  flex: 1;
+  min-width: 0;
+}
+.up-break {
+  overflow-wrap: anywhere;
+}
+
+.up-heading-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--up-text) !important;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.45);
+  text-underline-offset: 4px;
+}
+.up-heading-link:hover {
+  text-decoration-color: var(--up-teal);
+}
+
+/* A link that stands on its own line, outside running text. */
+.up-more-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.up-list-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+@media (pointer: coarse) {
+  .up-chip-link,
+  .up-list-link {
+    min-height: 44px;
+  }
+}
+
+/* The line that stands where the rest of a page is still loading. A screen
+   tall, so the footer waits below the fold and isn't pushed out of view. */
+.up-loading-rest {
+  min-height: 100vh;
+}
+
+/* ── The server's first paint (server/_core/up-first-paint.tsx) ───────── */
+
+/* Laid over the top of the page, out of the flow, so #root starts at the top
+   and the app renders in place beneath it. In the flow, #root sat below this
+   block and moved up when the app removed it: a layout shift of 1.0 on a
+   throttled phone (2026-12-17). Removed by UpApp in its first layout effect. */
+#up-first-paint {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+}
+
+/* ── Orbit home (UpHome.tsx, upOrbit.tsx) ───────────────────────────── */
+
+.up-btn-lg {
+  min-height: 52px;
+  padding: 0 28px;
+  font-size: 1.0625rem;
+}
+
+.up-display {
+  margin: 0 0 16px;
+  font-size: clamp(2.125rem, 4.4vw, 3.5rem);
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.up-display span {
+  display: block;
+  font-weight: 300;
+  color: #b4e6ff;
+}
+
+.up-orbit-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 80px 0 0;
+  text-align: center;
+}
+.up-orbit-hero-text {
+  position: relative;
+  z-index: 1;
+}
+.up-orbit-title,
+.up-display,
+.up-mission-title,
+.up-ticket-place,
+.up-oath-text,
+.up-archive-lead {
+  text-wrap: balance;
+}
+.up-orbit-title {
+  margin: 0 auto;
+  max-width: 1100px;
+  font-size: clamp(2.75rem, 7.6vw, 6.75rem);
+  line-height: 0.98;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.up-orbit-title span {
+  display: block;
+  font-weight: 300;
+  color: #b4e6ff;
+}
+.up-orbit-lead {
+  margin: 28px auto 0;
+  max-width: 620px;
+  color: var(--up-muted);
+  font-size: 1.25rem;
+  line-height: 1.6;
+  font-weight: 300;
+}
+.up-orbit-ctas {
+  justify-content: center;
+  margin-top: 36px;
+}
+
+/* The planet's limb: one big static disc. The band below shares its colour,
+   so the planet runs on into the missions. */
+.up-horizon {
+  position: relative;
+  margin-top: 72px;
+  padding: 110px 20px 48px;
+}
+.up-horizon-planet {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 2600px;
+  height: 2600px;
+  margin-left: -1300px;
+  border-radius: 50%;
+  background: var(--up-band);
+  box-shadow:
+    0 -24px 90px rgba(69, 189, 229, 0.42),
+    0 -4px 30px rgba(102, 196, 171, 0.55),
+    inset 0 3px 0 rgba(175, 255, 255, 0.9),
+    inset 0 40px 80px rgba(0, 153, 219, 0.3);
+}
+.up-timeline {
+  position: relative;
+  list-style: none;
+  margin: 0 auto;
+  padding: 0;
+  max-width: 1040px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 28px;
+}
+.up-timeline::before {
+  content: "";
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 9px;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(214, 208, 242, 0.25), var(--up-teal) 50%, rgba(214, 208, 242, 0.25));
+}
+@media (max-width: 760px) {
+  .up-timeline::before {
+    display: none;
+  }
+}
+.up-timeline li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.up-timeline strong {
+  font-size: 0.875rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.up-timeline li > span:last-child {
+  max-width: 250px;
+  color: var(--up-muted);
+  font-size: 0.9375rem;
+}
+.up-timeline-dot {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #2b1763;
+  border: 2px solid var(--up-muted);
+}
+.up-timeline-now .up-timeline-dot {
+  background: var(--up-teal);
+  border-color: var(--up-teal);
+  box-shadow: 0 0 18px var(--up-teal);
+}
+.up-timeline-now strong {
+  color: var(--up-teal);
+}
+.up-pulse {
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  background: var(--up-teal);
+  animation: up-pulse 2.4s ease-out infinite;
+}
+@keyframes up-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .up-pulse {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* Bands: full-width sections in the planet's colour. */
+.up-band {
+  background: var(--up-band);
+  padding: 72px 0;
+}
+.up-band-deep {
+  background: var(--up-ink);
+}
+#up-missions {
+  padding-top: 24px;
+}
+.up-band-links {
+  margin: 20px 0 0;
+  gap: 4px 28px;
+}
+.up-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 32px;
+  margin-bottom: 28px;
+}
+.up-section-head > div {
+  max-width: 680px;
+}
+.up-section-head .up-p {
+  margin: 0;
+}
+
+/* Missions and their seats. */
+.up-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  color: var(--up-muted);
+  font-size: 0.9375rem;
+}
+.up-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.up-legend svg {
+  width: 20px;
+  height: 20px;
+  color: var(--up-text);
+}
+.up-missions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px;
+}
+.up-mission {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  border-radius: 22px;
+  border: 1px solid var(--up-mission-edge);
+  background: linear-gradient(180deg, var(--up-mission-glow), rgba(18, 7, 49, 0) 44%), var(--up-card);
+}
+.up-mission-water { --up-mission-color: var(--up-water); --up-mission-glow: rgba(69, 189, 229, 0.2); --up-mission-edge: rgba(69, 189, 229, 0.42); }
+.up-mission-fire { --up-mission-color: var(--up-fire); --up-mission-glow: rgba(255, 170, 0, 0.18); --up-mission-edge: rgba(255, 170, 0, 0.42); }
+.up-mission-air { --up-mission-color: var(--up-air); --up-mission-glow: rgba(245, 230, 0, 0.16); --up-mission-edge: rgba(245, 230, 0, 0.4); }
+.up-mission-earth { --up-mission-color: var(--up-earth); --up-mission-glow: rgba(20, 225, 120, 0.16); --up-mission-edge: rgba(20, 225, 120, 0.4); }
+.up-mission-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.up-mission-quest {
+  color: var(--up-mission-color);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.up-mission-left {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(245, 230, 0, 0.14);
+  color: var(--up-air);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.up-mission-title {
+  margin: 0;
+  font-size: 1.4375rem;
+  line-height: 1.22;
+  font-weight: 700;
+}
+.up-mission-title a {
+  color: var(--up-text) !important;
+  text-decoration-color: rgba(255, 255, 255, 0.35);
+}
+.up-mission-title a:hover {
+  text-decoration-color: var(--up-teal);
+}
+@media (pointer: coarse) {
+  .up-mission-title a {
+    display: block;
+    min-height: 44px;
+  }
+}
+.up-mission-story {
+  margin: 0;
+  color: var(--up-muted);
+}
+.up-mission-need {
+  margin: 0;
+  color: var(--up-air);
+  font-size: 0.9375rem;
+}
+.up-mission-foot {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.up-mission-ghost {
+  min-height: 440px;
+  border-radius: 22px;
+  border: 1px dashed var(--up-line);
+  background: rgba(255, 255, 255, 0.03);
+}
+.up-seats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.up-seat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 2px dashed rgba(214, 208, 242, 0.6);
+  color: var(--up-muted);
+}
+.up-seat svg {
+  width: 22px;
+  height: 22px;
+}
+.up-seat-taken {
+  border-style: solid;
+  color: var(--up-ink);
+}
+.up-seat-water { background: var(--up-water); border-color: var(--up-water); box-shadow: 0 0 18px rgba(69, 189, 229, 0.5); }
+.up-seat-fire { background: var(--up-fire); border-color: var(--up-fire); box-shadow: 0 0 18px rgba(255, 170, 0, 0.5); }
+.up-seat-air { background: var(--up-air); border-color: var(--up-air); box-shadow: 0 0 18px rgba(245, 230, 0, 0.45); }
+.up-seat-earth { background: var(--up-earth); border-color: var(--up-earth); box-shadow: 0 0 18px rgba(20, 225, 120, 0.45); }
+.up-seat-none { background: var(--up-teal); border-color: var(--up-teal); }
+
+/* The Quest ring. The SVG is a picture; the sixteen radio buttons laid over
+   it carry the choice, the keyboard and the focus ring. */
+.up-split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 40px 56px;
+}
+.up-split > * {
+  flex: 1 1 440px;
+  min-width: 0;
+}
+.up-quests-orbit {
+  padding: 96px 0;
+}
+.up-ring-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+.up-ring {
+  position: relative;
+  width: 100%;
+  max-width: 600px;
+  aspect-ratio: 1 / 1;
+}
+.up-ring-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.up-ring-seg {
+  cursor: pointer;
+  fill-opacity: 0.72;
+  transition: fill-opacity 0.15s;
+}
+.up-ring-next {
+  fill-opacity: 0.46;
+}
+.up-ring-later {
+  fill-opacity: 0.26;
+}
+.up-ring-seg:hover {
+  fill-opacity: 1;
+}
+.up-ring-on {
+  fill-opacity: 1;
+  stroke: #ffffff;
+  stroke-width: 3;
+}
+.up-ring-water { fill: var(--up-water); }
+.up-ring-fire { fill: var(--up-fire); }
+.up-ring-air { fill: var(--up-air); }
+.up-ring-earth { fill: var(--up-earth); }
+.up-ring-centre {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 42%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  pointer-events: none;
+}
+.up-ring-centre svg {
+  width: 40px;
+  height: 40px;
+}
+.up-ring-centre-league {
+  font-size: 0.75rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.up-ring-centre-name {
+  color: var(--up-text);
+  font-size: clamp(1rem, 3.4vw, 1.5625rem);
+  line-height: 1.12;
+}
+.up-ring-picks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* Each pick carries .no-touch-extend: the hub's touch rule set position:
+   relative on phones and scattered the picks off their segments, so a tap
+   could choose the wrong Quest (2026-12-17). They are 44px already. */
+.up-ring-pick {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  padding: 0;
+  border: 0 none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.up-ring-pick:hover {
+  border: 2px solid rgba(255, 255, 255, 0.7);
+}
+.up-ring-pick[aria-checked="true"] {
+  border: 3px solid #ffffff;
+}
+/* On a phone the ring's segments are about 22px thick, and a 44px circle
+   crowded its neighbours: the dot inside carries the choice there. */
+@media (max-width: 700px) {
+  .up-ring-pick[aria-checked="true"],
+  .up-ring-pick:hover {
+    border: 0 none;
+  }
+}
+.up-ring-pick-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px var(--up-ink);
+}
+/* A dark ring inside a white one, so focus shows on every element's colour
+   (a yellow ring vanished on the Air segments). */
+.up-root .up-ring-pick:focus-visible {
+  outline: 3px solid var(--up-ink);
+  outline-offset: 0;
+  box-shadow: 0 0 0 7px #ffffff;
+}
+.up-ring-panel {
+  width: 100%;
+  max-width: 600px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: rgba(18, 7, 49, 0.88);
+  border: 1px solid var(--up-line);
+}
+.up-ring-panel-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.up-ring-line {
+  margin: 10px 0 2px;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+}
+.up-ring-steps {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+.up-ring-step {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 2px solid var(--up-field-line);
+  background: transparent;
+  color: var(--up-text);
+  font: inherit;
+  font-size: 1.375rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.up-ring-step:hover {
+  border-color: var(--up-text);
+}
+.up-ring-live { color: var(--up-ink); }
+.up-ring-live-water { background: var(--up-water); }
+.up-ring-live-fire { background: var(--up-fire); }
+.up-ring-live-air { background: var(--up-air); }
+.up-ring-live-earth { background: var(--up-earth); }
+@media (max-width: 520px) {
+  .up-ring-panel {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .up-ring-steps {
+    justify-content: flex-end;
+  }
+}
+
+/* The passport card: a collectible with a rainbow edge. */
+.up-split > .up-passport-card {
+  flex: 0 1 380px;
+}
+.up-passport-card {
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto;
+  padding: 3px;
+  border-radius: 26px;
+  background: conic-gradient(from 210deg, #45bde5, #66c4ab, #14e178, #f5e600, #ffaa00, #ff0064, #7800a0, #45bde5);
+  box-shadow: 0 30px 80px rgba(69, 189, 229, 0.22);
+}
+.up-passport-inner {
+  position: relative;
+  overflow: hidden;
+  min-height: 500px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 26px;
+  border-radius: 23px;
+  background: #1a0b42;
+}
+.up-passport-inner > * {
+  position: relative;
+}
+.up-passport-inner > .up-passport-watermark {
+  position: absolute;
+  right: -40px;
+  top: -30px;
+  width: 200px;
+  height: auto;
+  opacity: 0.08;
+}
+.up-passport-head {
+  margin: 0;
+  color: #b4e6ff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+}
+.up-passport-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 84px;
+}
+.up-passport-mark svg {
+  width: 84px;
+  height: 84px;
+  stroke-width: 1.4px;
+}
+.up-passport-mark.up-passport-empty {
+  border: 2px dashed rgba(214, 208, 242, 0.5);
+  border-radius: 50%;
+  font-size: 2rem;
+  font-weight: 300;
+}
+.up-passport-empty {
+  color: var(--up-muted);
+}
+.up-passport-name {
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-weight: 700;
+}
+.up-passport-league {
+  margin: 0;
+  font-weight: 700;
+}
+.up-passport-char {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.up-passport-char svg {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+.up-passport-char-empty {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px dashed rgba(214, 208, 242, 0.5);
+}
+.up-passport-char-label {
+  margin: 0;
+  color: var(--up-muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.up-passport-char-name {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.up-passport-sky {
+  display: block;
+  width: 100%;
+  height: 90px;
+}
+.up-passport-foot {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--up-muted);
+  font-size: 0.9375rem;
+}
+.up-passport-stars {
+  color: var(--up-air);
+  font-weight: 700;
+}
+.up-steps {
+  list-style: none;
+  margin: 0 0 28px;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  font-size: 1.0625rem;
+}
+.up-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+.up-steps li span {
+  color: var(--up-teal);
+  font-weight: 700;
+}
+
+/* The archive and the live score. */
+.up-archive-lead {
+  margin: 0 0 40px;
+  max-width: 780px;
+  font-size: clamp(1.375rem, 2.4vw, 1.75rem);
+  line-height: 1.35;
+  font-weight: 300;
+}
+.up-archive-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 28px;
+}
+.up-archive-num {
+  margin: 0;
+  font-size: clamp(3rem, 6vw, 4.25rem);
+  line-height: 1;
+  font-weight: 300;
+}
+.up-archive-label {
+  margin: 8px 0 0;
+  color: var(--up-muted);
+}
+.up-live-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 28px;
+  margin: 44px 0 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--up-line);
+  color: var(--up-muted);
+}
+.up-live-score strong {
+  color: var(--up-text);
+  font-size: 1.25rem;
+}
+
+/* The next game, as a boarding pass. */
+.up-ticket {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #f4f1ff;
+  color: #140832;
+}
+.up-ticket-main {
+  flex: 999 1 480px;
+  padding: 36px 40px;
+}
+.up-ticket-kicker {
+  margin: 0;
+  color: #5a3fb0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+}
+.up-ticket-place {
+  margin: 10px 0 8px;
+  color: #140832;
+  font-size: clamp(2rem, 4.4vw, 3.25rem);
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.up-ticket-note {
+  margin: 0 0 24px;
+  max-width: 60ch;
+  color: #3d2c78;
+  font-size: 1.125rem;
+}
+.up-ticket-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 18px;
+  margin: 0;
+}
+.up-ticket-meta dt {
+  color: #5a3fb0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.up-ticket-meta dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.up-ticket-stub {
+  flex: 1 1 240px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 36px 32px;
+  background: #2e1263;
+  color: #ffffff;
+  border-left: 3px dashed rgba(255, 255, 255, 0.5);
+}
+@media (max-width: 760px) {
+  .up-ticket-main {
+    padding: 28px 24px;
+  }
+  .up-ticket-stub {
+    border-left: 0;
+    border-top: 3px dashed rgba(255, 255, 255, 0.5);
+  }
+}
+.up-ticket-days-label {
+  margin: 0;
+  color: #b4e6ff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.up-ticket-days {
+  margin: 0;
+  font-size: 4rem;
+  line-height: 1;
+  font-weight: 300;
+}
+.up-ticket-days-unit {
+  margin: 0;
+  color: var(--up-muted);
+}
+.up-ticket-cta {
+  margin-top: 26px;
+  gap: 8px 20px;
+}
+.up-ticket .up-ticket-link {
+  color: #3d2c78 !important;
+}
+/* The site's yellow focus ring is 1.5:1 on the light ticket: indigo there. */
+.up-root .up-ticket-main :focus-visible {
+  outline-color: #2e1263;
+}
+.up-ticket-mark {
+  width: 56px;
+  height: auto;
+  opacity: 0.9;
+}
+
+/* The Oath, over a faint field of the United Planet mark. */
+.up-oath-block {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: -64px;
+  padding: 104px 0;
+  text-align: center;
+  background: var(--up-card);
+}
+.up-pattern {
+  position: absolute;
+  inset: 0;
+  opacity: 0.06;
+  background-size: 64px;
+  background-repeat: space;
+}
+.up-oath-block .up-wrap {
+  position: relative;
+  max-width: 920px;
+}
+.up-oath-text {
+  margin: 0 auto;
+  font-size: clamp(1.625rem, 3.4vw, 2.625rem);
+  line-height: 1.3;
+  font-weight: 300;
+}
+.up-oath-cta {
+  justify-content: center;
+  margin-top: 36px;
+}
+
+/* The next game's countdown in the nav, on wide screens. */
+.up-nav-chip {
+  display: none;
+}
+@media (min-width: 1100px) {
+  .up-nav-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    margin-left: 8px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(245, 230, 0, 0.45);
+    color: var(--up-air) !important;
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-decoration: none !important;
+    white-space: nowrap;
+  }
+}
+.up-nav-chip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--up-air);
+}
+
+/* ── Signed-in home, "C · Your orbit" (UpHomeSignedIn.tsx) ───────────── */
+
+.up-home-wait {
+  min-height: 100vh;
+}
+.up-me-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 56px 0 0;
+}
+.up-me-grid {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 40px 56px;
+}
+.up-me-text {
+  flex: 1 1 480px;
+  min-width: 0;
+}
+.up-me-card {
+  flex: 0 1 380px;
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto;
+}
+@media (min-width: 900px) {
+  .up-me-card {
+    transform: rotate(2deg);
+  }
+}
+.up-me-title {
+  margin: 0;
+  font-size: clamp(2.25rem, 4.6vw, 3.875rem);
+  line-height: 1.04;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.up-me-title span {
+  display: block;
+  font-weight: 300;
+  color: #b4e6ff;
+}
+.up-me-call {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 20px;
+  margin-top: 30px;
+  padding: 20px 22px;
+  border-radius: 20px;
+  background: rgba(102, 196, 171, 0.12);
+  border: 1px solid rgba(102, 196, 171, 0.5);
+}
+.up-me-call-text {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.up-me-call-label {
+  margin: 0;
+  color: var(--up-teal);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.up-me-call-time {
+  margin: 8px 0 0;
+  font-size: 1.375rem;
+  line-height: 1.25;
+  font-weight: 700;
+}
+.up-me-call-who {
+  margin: 4px 0 0;
+  color: var(--up-muted);
+}
+.up-me-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+.up-me-tile {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(214, 208, 242, 0.24);
+}
+.up-root a.up-me-tile-link {
+  color: var(--up-text);
+  text-decoration: none;
+}
+.up-root a.up-me-tile-link:hover {
+  border-color: var(--up-teal);
+}
+.up-me-tile-label {
+  margin: 0;
+  color: var(--up-air);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.up-me-tile-value {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  font-weight: 700;
+}
+.up-me-tile-link .up-me-tile-value {
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.35);
+  text-underline-offset: 4px;
+}
+.up-me-horizon {
+  position: relative;
+  height: 170px;
+  margin-top: 48px;
+}
+.up-me-horizon .up-horizon-planet {
+  top: 60px;
+}
+.up-me-band {
+  padding-top: 8px;
+}
+
+/* A formed team, and the visitor's own seat: a white ring outside the glow. */
+.up-mission-formed {
+  background: var(--up-teal);
+  color: var(--up-ink);
+}
+.up-mission-met {
+  color: #9fe3d0;
+}
+.up-seat-you {
+  box-shadow: 0 0 0 3px var(--up-ink), 0 0 0 6px #ffffff;
+}
+
+/* Missions waiting for the visitor's character. */
+.up-need-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 20px;
+  margin-bottom: 26px;
+}
+.up-need-head > div {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+.up-need-head .up-display {
+  margin-bottom: 6px;
+}
+.up-need-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 2px dashed var(--up-teal);
+  color: var(--up-teal);
+}
+.up-need-mark svg {
+  width: 28px;
+  height: 28px;
+}
+.up-need-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+.up-need {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--up-card);
+  border: 1px solid var(--up-mission-edge);
+}
+.up-root a.up-need-title {
+  color: var(--up-text);
+  font-size: 1.125rem;
+  line-height: 1.3;
+  font-weight: 700;
+  text-decoration-color: rgba(255, 255, 255, 0.35);
+}
+@media (pointer: coarse) {
+  .up-root a.up-need-title {
+    display: block;
+    min-height: 44px;
+  }
+}
+.up-need-dots {
+  display: flex;
+  gap: 6px;
+}
+.up-need-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px dashed rgba(214, 208, 242, 0.6);
+}
+.up-need-dot[class*="up-seat-"] {
+  border-style: solid;
+  box-shadow: none;
+}
+.up-need-dot-yours {
+  border-color: #ffffff;
+  background: rgba(255, 255, 255, 0.18);
+}
+.up-need .up-btn {
+  margin-top: auto;
+}
+
+/* Stars. */
+.up-eyebrow-air {
+  color: var(--up-air);
+}
+.up-stars {
+  align-items: flex-start;
+}
+.up-star-ways {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px 24px;
+  margin: 24px 0 0;
+}
+.up-star-ways > div {
+  display: contents;
+}
+.up-star-ways dt {
+  color: var(--up-muted);
+}
+.up-star-ways dd {
+  margin: 0;
+  color: var(--up-air);
+  font-weight: 700;
+  text-align: right;
+}
+.up-star-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.up-star-log li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid rgba(214, 208, 242, 0.16);
+}
+.up-star-mark {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  fill: var(--up-air);
+}
+.up-star-what {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 700;
+}
+.up-star-when {
+  display: block;
+  color: var(--up-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.up-star-n {
+  color: var(--up-air);
+  font-weight: 700;
+}

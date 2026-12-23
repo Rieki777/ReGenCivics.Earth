@@ -455,6 +455,9 @@ button.sb-mic[data-listening="true"] { background: var(--sb-spring) !important; 
 .sb-course-toggle button[aria-pressed="true"] { background: var(--sb-spring); color: var(--sb-on-spring); }
 .sb-course-toggle button:disabled { opacity: 0.45; cursor: not-allowed; }
 .sb-course-toggle button:focus-visible { outline: 2px solid var(--sb-spring); outline-offset: -2px; }
+.sb-course-tick { margin-right: 6px; }
+/* The class outranks the hub's 44px touch floor for buttons, so it sets its own. */
+@media (pointer: coarse) { .sb-course-toggle button { min-height: 44px; } }
 .sb-course-side, .sb-course-range { font-variant-numeric: tabular-nums; font-weight: 800; color: var(--sb-muted); font-size: 14px; }
 .sb-course-coming { font-size: 13px; font-weight: 700; color: var(--sb-muted); }
 .sb-course-resume { margin-left: auto; }

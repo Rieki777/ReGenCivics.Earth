@@ -136,7 +136,7 @@ const ToolCard = memo(function ToolCard({
       <ToolHeader index={i} onRemove={onRemove} />
       <div className="mt-2 grid gap-3 sm:grid-cols-2">
         <ToolText index={i} name="url" id={`tool-url-${i}`} label="Link" type="url" inputMode="url" value={tool.url} onUpdate={onUpdate} placeholder="https://yourtool.org" className={field} />
-        <ToolText index={i} name="name" id={`tool-name-${i}`} label={NAME_LABEL} value={tool.name} onUpdate={onUpdate} placeholder="We use the link's site name if blank" className={field} />
+        <ToolText index={i} name="name" id={`tool-name-${i}`} label={NAME_LABEL} value={tool.name} onUpdate={onUpdate} placeholder="Blank uses the site's name" className={field} />
       </div>
       <ToolText index={i} name="description" id={`tool-desc-${i}`} label="What it does, and who it is for" value={tool.description} onUpdate={onUpdate} multiline wrapperClassName="mt-3" className={`${field} min-h-[80px]`} />
       <ToolKind index={i} kind={tool.kind} isOpenSource={tool.isOpenSource} onUpdate={onUpdate} />

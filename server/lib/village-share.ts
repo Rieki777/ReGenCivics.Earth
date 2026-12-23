@@ -1,5 +1,5 @@
 /**
- * Village campaigns on the hub: link, pin, verify, refresh, show (ADR-81).
+ * Village campaigns on the hub: link, pin, verify, refresh, show (ADR-86).
  *
  * A village on Village OS is the record for its own crowdpool campaign. When
  * its steward shares a campaign, the village publishes a signed document; this

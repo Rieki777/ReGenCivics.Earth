@@ -1,4 +1,4 @@
--- Village campaigns on the hub (ADR-81). ADDITIVE ONLY: one new table, which
+-- Village campaigns on the hub (ADR-86). ADDITIVE ONLY: one new table, which
 -- old code never reads. MariaDB and MySQL 8+ compatible.
 --
 -- A village on Village OS is the record for its own crowdpool campaign. When
@@ -20,7 +20,7 @@
 -- cannot bring back a withdrawn campaign or a name the village has removed.
 --
 -- Safe to apply before the deploy: old code reads none of it.
---   npx tsx scripts/run-migration.ts drizzle/0303_village_campaign_links.sql
+--   npx tsx scripts/run-migration.ts drizzle/0306_village_campaign_links.sql
 
 CREATE TABLE IF NOT EXISTS `village_campaign_links` (
   `id` INT NOT NULL AUTO_INCREMENT,

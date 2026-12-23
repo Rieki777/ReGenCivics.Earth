@@ -402,9 +402,9 @@ export function AdminBroadcastPanel() {
             <Radio className="w-5 h-5" />
             Broadcast
           </CardTitle>
-          <CardDescription>
-            Compose and publish to social channels
-            {showPerChannelEditors ? " — each selected channel gets its own body" : ""}
+          <CardDescription className="text-[#1a472a]/80">
+            Compose and publish to social channels.
+            {showPerChannelEditors ? " Each selected channel gets its own body." : ""}
           </CardDescription>
         </CardHeader>
 
@@ -552,7 +552,7 @@ export function AdminBroadcastPanel() {
                 <button
                   type="button"
                   onClick={() => void refetchProfiles()}
-                  className="text-xs text-[#1a472a] underline hover:no-underline inline-flex items-center gap-1"
+                  className="min-h-6 px-1 text-xs text-[#1a472a] underline hover:no-underline inline-flex items-center gap-1"
                   disabled={refetchingProfiles || bufferNotConfigured}
                 >
                   <RefreshCw className={`w-3 h-3 ${refetchingProfiles ? "animate-spin" : ""}`} />
@@ -562,7 +562,7 @@ export function AdminBroadcastPanel() {
                 <button
                   type="button"
                   onClick={selectAll}
-                  className="text-xs text-[#1a472a] underline hover:no-underline"
+                  className="min-h-6 px-1 text-xs text-[#1a472a] underline hover:no-underline"
                 >
                   Select all
                 </button>
@@ -570,7 +570,7 @@ export function AdminBroadcastPanel() {
                 <button
                   type="button"
                   onClick={clearAll}
-                  className="text-xs text-[#1a472a] underline hover:no-underline"
+                  className="min-h-6 px-1 text-xs text-[#1a472a] underline hover:no-underline"
                 >
                   Clear
                 </button>
@@ -617,7 +617,7 @@ export function AdminBroadcastPanel() {
                             </p>
                           )}
                           {notConnected && (
-                            <p className="text-xs text-amber-600">Not connected</p>
+                            <p className="text-xs text-amber-800">Not connected</p>
                           )}
                           {!channel.isBuffer && (
                             <p className="text-xs text-[#1a472a]/80">Opens Warpcast</p>
@@ -630,7 +630,7 @@ export function AdminBroadcastPanel() {
                           target={bufferNotConfigured ? undefined : "_blank"}
                           rel={bufferNotConfigured ? undefined : "noopener noreferrer"}
                           data-testid={`connect-${channel.id}`}
-                          className="shrink-0 inline-flex items-center gap-0.5 text-xs font-medium text-white bg-[#1a472a] hover:bg-[#2d5a3d] rounded-md px-2 min-h-8"
+                          className="shrink-0 inline-flex items-center gap-0.5 text-xs font-medium text-white bg-[#1a472a] hover:bg-[#2d5a3d] rounded-md px-2 min-h-8 pointer-coarse:min-h-11"
                         >
                           Connect
                           {!bufferNotConfigured && <ExternalLink className="w-3 h-3" />}

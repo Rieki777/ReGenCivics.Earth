@@ -20,7 +20,8 @@
  *                 included; links inside a sentence exempt
  *   keyboard      a role=button (link, checkbox...) that Tab can reach
  *                 (WCAG 2.1.1)
- *   overflow      sideways scroll
+ *   overflow      content wider than the screen, measured with the hub's
+ *                 html/body clamp lifted (the clamp hides it, it doesn't fix it)
  *   focus         every control shows a visible change on keyboard focus
  *                 (WCAG 2.4.7), and a ring is not faint (under 3:1); a shape
  *                 inside an SVG shows it in what it draws
@@ -28,6 +29,8 @@
  *                 chosen toggle, tab or chip must differ from its siblings by
  *                 more than colour (WCAG 1.4.1)
  *   main thread   no endless animation the compositor cannot run (typing lag)
+ *   placement     a control its CSS places absolutely, knocked into the flow
+ *                 on phones by the hub's touch rule (.no-touch-extend fixes it)
  */
 
 /** Installs window.__audit in the page: colour maths and the page-side checks. */
@@ -551,6 +554,44 @@ export function installAuditLib() {
       failures.push(`keyboard: ${el.getAttribute("role")} "${label(el)}" has no tabindex, so Tab never reaches it`);
     }
 
+    // Placement: a control its own CSS places with position absolute or fixed
+    // has to stay placed. The hub's touch rule (index.css, pointer: coarse)
+    // sets position: relative on every button and role=button, radio,
+    // checkbox and switch that lacks .no-touch-extend, and it outranks a single
+    // class or a Tailwind utility. Miss that taught this: on phones United
+    // Planet's Quest ring buttons drifted off their segments, so a tap could
+    // choose the wrong Quest, and the sign-in dialog's close button fell to the
+    // dialog's foot. The ring buttons are transparent, so no number and no
+    // screenshot showed it; a live check at 320px found it (2026-12-17).
+    {
+      const placed = [];
+      const clobbers = [];
+      const walk = (rules) => {
+        for (const r of rules) {
+          if (!r.selectorText && r.cssRules) {
+            if (r.media && !matchMedia(r.media.mediaText).matches) continue;
+            walk(r.cssRules);
+            continue;
+          }
+          const pos = r.style?.getPropertyValue?.("position");
+          if (!r.selectorText || !pos) continue;
+          if (pos === "absolute" || pos === "fixed") placed.push(r.selectorText);
+          else if (pos === "relative" && r.selectorText.includes("no-touch-extend")) clobbers.push(r.selectorText);
+        }
+      };
+      for (const sh of document.styleSheets) {
+        try { walk(sh.cssRules); } catch { /* a cross-origin sheet */ }
+      }
+      const matchesAny = (el, list) => list.find((s) => { try { return el.matches(s); } catch { return false; } });
+      if (clobbers.length) {
+        for (const el of root.querySelectorAll("button, [role=button], [role=checkbox], [role=radio], [role=switch]")) {
+          if (!visible(el) || !["relative", "static"].includes(getComputedStyle(el).position)) continue;
+          const sel = matchesAny(el, placed);
+          if (sel && matchesAny(el, clobbers)) failures.push(`placement: "${label(el)}" is placed by ${sel.slice(0, 60)} (absolute) but the touch rule makes it relative, so it sits in the flow: add .no-touch-extend`);
+        }
+      }
+    }
+
     // Colour only (WCAG 1.4.1), part 1: a link inside a sentence needs a cue
     // besides colour (underline, weight or a bottom border).
     for (const el of root.querySelectorAll("a[href]")) {
@@ -608,9 +649,19 @@ export function installAuditLib() {
       if (!differs) failures.push(`colour only: chosen "${label(on)}" differs from "${label(off)}" by colour alone`);
     }
 
-    // Sideways scroll.
-    const over = document.documentElement.scrollWidth - document.documentElement.clientWidth;
-    if (over > 1) failures.push(`page scrolls sideways by ${over}px`);
+    // Wider than the screen. The hub clamps html and body (index.css:
+    // overflow-x clip, then hidden), so a page can never scroll sideways and
+    // the old scrollWidth test could not fire: content past the right edge
+    // was cut off with no finding. Measure with the clamp lifted for a moment.
+    // Miss that taught this: the self-test's first box 40px wider than the
+    // screen passed, and at 320px United Planet's misplaced ring buttons sat
+    // past the edge while this reported 0px (2026-12-17).
+    const lift = document.createElement("style");
+    lift.textContent = "html, body { overflow-x: visible !important; max-width: none !important; }";
+    document.head.appendChild(lift);
+    const over = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth;
+    lift.remove();
+    if (over > 1) failures.push(`page is ${over}px wider than the screen (it scrolls sideways, or the edge cuts it off)`);
 
     // Words pressed against the inside of their own bordered box: a panel lost
     // its padding. Miss that taught this: Week 4's "Every week's board" card

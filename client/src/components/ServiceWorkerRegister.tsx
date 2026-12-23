@@ -16,6 +16,7 @@
  */
 
 import { useEffect, useState } from "react";
+import { afterPageIdle } from "@/lib/pageIdle";
 import {
   controllerReloadAction,
   SW_REFRESH_LABEL,
@@ -77,19 +78,25 @@ export function ServiceWorkerRegister() {
     navigator.serviceWorker.addEventListener("controllerchange", onChange);
     cleanups.push(() => navigator.serviceWorker.removeEventListener("controllerchange", onChange));
 
-    navigator.serviceWorker.register("/sw.js", { scope: "/" }).then((registration) => {
+    // Register once the page is up. Installing the worker downloads its whole
+    // precache list (about 750 files), and on a phone that competed with the
+    // page's own first load (2026-12-17, ADR-83).
+    afterPageIdle().then(() => {
       if (cancelled) return;
-      const check = () => {
-        registration.update().catch((e) => console.error("[SW] Update check failed:", e));
-      };
-      timer = window.setInterval(check, 6 * 60 * 60 * 1000);
-      const onVis = () => {
-        if (document.visibilityState === "visible") check();
-      };
-      document.addEventListener("visibilitychange", onVis);
-      cleanups.push(() => document.removeEventListener("visibilitychange", onVis));
-    }).catch((error) => {
-      console.error("[SW] Service worker registration failed:", error);
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).then((registration) => {
+        if (cancelled) return;
+        const check = () => {
+          registration.update().catch((e) => console.error("[SW] Update check failed:", e));
+        };
+        timer = window.setInterval(check, 6 * 60 * 60 * 1000);
+        const onVis = () => {
+          if (document.visibilityState === "visible") check();
+        };
+        document.addEventListener("visibilitychange", onVis);
+        cleanups.push(() => document.removeEventListener("visibilitychange", onVis));
+      }).catch((error) => {
+        console.error("[SW] Service worker registration failed:", error);
+      });
     });
 
     return () => {

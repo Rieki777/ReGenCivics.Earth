@@ -165,7 +165,7 @@ function TargetRow({ publicationId, target, item, onChanged }: {
           </span>
         )}
         {target.externalUrl && !target.externalUrl.startsWith("buffer:") && (
-          <a href={target.externalUrl} target="_blank" rel="noreferrer" className="text-xs text-[#2d5a3d] hover:underline inline-flex items-center gap-1">
+          <a href={target.externalUrl} target="_blank" rel="noreferrer" className="min-h-6 pointer-coarse:min-h-11 text-xs text-[#2d5a3d] hover:underline inline-flex items-center gap-1">
             <ExternalLink className="w-3 h-3" /> view
           </a>
         )}
@@ -242,7 +242,7 @@ function TargetRow({ publicationId, target, item, onChanged }: {
         <button
           type="button"
           onClick={() => { setBodyDraft(item.body ?? ""); setOpen(true); }}
-          className="w-full text-left text-xs text-[#2d5a3d] line-clamp-2 hover:text-[#1a472a]"
+          className="min-h-6 w-full text-left text-xs text-[#2d5a3d] line-clamp-2 hover:text-[#1a472a]"
           title="Open the full draft to read and edit it"
         >
           {item.body.slice(0, 200)}
@@ -300,12 +300,12 @@ function TargetRow({ publicationId, target, item, onChanged }: {
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-semibold text-[#2d5a3d] uppercase tracking-wide">First comment</span>
-            <span className="text-[10px] text-[#2d5a3d]/80">the link goes here, not in the post</span>
+            <span className="text-[10px] text-[#2d5a3d]">the link goes here, not in the post</span>
             <span className="flex-1" />
             {firstCommentDraft.trim() && (
               <button
                 type="button"
-                className="text-[10px] text-[#2d5a3d] hover:underline inline-flex items-center gap-1"
+                className="min-h-6 px-1 text-[10px] text-[#2d5a3d] hover:underline inline-flex items-center gap-1"
                 onClick={async () => {
                   await navigator.clipboard.writeText(firstCommentDraft);
                   setCopied(true);

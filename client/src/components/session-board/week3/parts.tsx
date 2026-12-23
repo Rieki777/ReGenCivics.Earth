@@ -212,6 +212,17 @@ export function QuickAdd({ placeholder, max, label, onAdd, button = false, butto
 
 /** Notes as chips, with take-back for the writer and the facilitator. */
 export function Chips({ items, mine, facilitator, actions, className = "sb-chips" }: { items: BoardItem[]; mine: Mine; facilitator: boolean; actions: BoardActions; className?: string }) {
+  /** Take a chip back; focus moves to the chip beside it, or the word field above, never to the page. */
+  const takeBack = (button: HTMLElement, id: number) => {
+    const li = button.closest("li");
+    const scope = button.closest("ul")?.parentElement ?? null;
+    const next = li?.nextElementSibling?.querySelector<HTMLElement>("button") ?? li?.previousElementSibling?.querySelector<HTMLElement>("button") ?? null;
+    void actions.removeItem(id);
+    // The chip leaves the screen at once (the write paints first), so focus moves then.
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => (next?.isConnected ? next : scope?.querySelector<HTMLElement>("input, textarea, button"))?.focus());
+    }
+  };
   return (
     <ul className={className}>
       {items.map((i) => {
@@ -220,7 +231,7 @@ export function Chips({ items, mine, facilitator, actions, className = "sb-chips
           <li key={i.id} className={`sb-chip${removable ? " sb-has-x" : ""}${i.hidden ? " sb-r-hidden" : ""}`}>
             <span className="sb-chip-t">{i.text}</span>
             {removable ? (
-              <button type="button" className="sb-x" aria-label={`Take back "${i.text}"`} onClick={() => void actions.removeItem(i.id)}>×</button>
+              <button type="button" className="sb-x" aria-label={`Take back "${i.text}"`} onClick={(ev) => takeBack(ev.currentTarget, i.id)}>×</button>
             ) : null}
           </li>
         );

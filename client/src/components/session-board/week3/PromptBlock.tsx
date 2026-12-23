@@ -277,11 +277,21 @@ function NoteOne({ current, label, placeholder, disabled, onSave, draftKey }: {
   const [dirty, setDirty] = useState(() => readDraft(draftKey) != null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  // Save stays focusable when there is nothing to save (aria-disabled), and a
+  // try says why, so Enter or a screen reader never meets a silent button.
+  const [tried, setTried] = useState(false);
+  const reasonId = useId();
   useEffect(() => {
     if (!dirty) setDraft(current);
   }, [current, dirty]);
+  const unchanged = draft.trim() === current.trim();
+  const reason = !draft.trim() ? PROMPT_COPY.noteEmpty : unchanged ? PROMPT_COPY.noteUnchanged : null;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (reason) {
+      setTried(true);
+      return;
+    }
     const v = foldSpokenPunctuation(draft);
     if (!v || busy) return;
     setBusy(true);
@@ -300,9 +310,9 @@ function NoteOne({ current, label, placeholder, disabled, onSave, draftKey }: {
     setDraft(v);
     setDirty(true);
     setSaved(false);
+    setTried(false);
     writeDraft(draftKey, v);
   };
-  const unchanged = draft.trim() === current.trim();
   return (
     <>
       <form className="sb-add sb-note-one" onSubmit={submit}>
@@ -327,9 +337,11 @@ function NoteOne({ current, label, placeholder, disabled, onSave, draftKey }: {
           disabled={disabled}
         />
         <BoardMic label={speakLabel(label)} value={draft} onChange={change} disabled={disabled || busy} />
-        <button className="sb-btn" type="submit" disabled={disabled || busy || !draft.trim() || unchanged}>Save</button>
+        <button className="sb-btn" type="submit" disabled={disabled} aria-disabled={busy || reason != null} aria-describedby={tried && reason ? reasonId : undefined}>Save</button>
       </form>
-      {saved && !dirty ? <p className="sb-saved" role="status">{PROMPT_COPY.saved}</p> : null}
+      <div role="status">
+        {saved && !dirty ? <p className="sb-saved">{PROMPT_COPY.saved}</p> : tried && reason ? <p id={reasonId} className="sb-hint">{reason}</p> : null}
+      </div>
     </>
   );
 }

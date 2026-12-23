@@ -1,5 +1,5 @@
 /**
- * The guarded fetcher for village campaign documents (ADR-81, share-contract
+ * The guarded fetcher for village campaign documents (ADR-86, share-contract
  * section 7). The only code that dials a village.
  *
  * A server fetch of an address someone typed is the SSRF surface (OWASP A10),

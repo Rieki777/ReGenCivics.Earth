@@ -43,6 +43,8 @@ export default function SeasonalRhythmSection() {
       emoji: SEASON_EMOJI[key],
       name: s.title,
       color: SEASON_LOOK[key].color,
+      // For small words in the season's colour: fall's own colour reads 3.3:1 here.
+      text: SEASON_LOOK[key].text,
       months: `${s.pattern} pattern · ${MONTH[TURNING_POINTS[key].month - 1]} to ${MONTH[TURNING_POINTS[next].month - 1]}, loosely`,
       theme: s.headline,
       description: s.summary,
@@ -229,7 +231,7 @@ export default function SeasonalRhythmSection() {
               <p
                 style={{
                   fontSize: "0.8rem",
-                  color: "#94a3b8",
+                  color: "#cbd5e1",
                   margin: "0 0 0.25rem",
                 }}
               >
@@ -256,7 +258,7 @@ export default function SeasonalRhythmSection() {
                       fontSize: "0.7rem",
                       fontWeight: 600,
                       background: `${s.color}1a`,
-                      color: s.color,
+                      color: s.text,
                       padding: "0.15rem 0.5rem",
                       borderRadius: "9999px",
                       border: `1px solid ${s.color}33`,
@@ -294,7 +296,7 @@ export default function SeasonalRhythmSection() {
           </h3>
           <p
             style={{
-              color: "#94a3b8",
+              color: "#cbd5e1",
               fontSize: "0.875rem",
               margin: "0 0 2rem",
               maxWidth: "32rem",
@@ -323,7 +325,7 @@ export default function SeasonalRhythmSection() {
                     width: "2.5rem",
                     height: "2.5rem",
                     borderRadius: "50%",
-                    background: "linear-gradient(135deg, #7dd87d, #1a472a)",
+                    background: "linear-gradient(135deg, #3d7a4a, #1a472a)",
                     color: "#ffffff",
                     display: "inline-flex",
                     alignItems: "center",
@@ -353,7 +355,7 @@ export default function SeasonalRhythmSection() {
             ))}
           </div>
 
-          <p style={{ fontSize: "0.8rem", color: "#64748b", margin: 0 }}>
+          <p style={{ fontSize: "0.8rem", color: "#cbd5e1", margin: 0 }}>
             Festivals fall near the solstices and equinoxes. The exact date flexes to fit the
             community's energy.
           </p>

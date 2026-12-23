@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { defineConfig, type UserConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { manualChunk } from "./scripts/vendorChunks";
 
 export default defineConfig(({ mode }): UserConfig => ({
   plugins: [
@@ -124,28 +125,11 @@ export default defineConfig(({ mode }): UserConfig => ({
     modulePreload: { polyfill: true },
     rollupOptions: {
       output: {
-        // Function-based manualChunks is more reliable than object syntax for node_modules
-        // Only isolate react-vendor for long-term caching.
-        // All other chunks are handled by Vite's automatic code splitting,
-        // which is designed to avoid circular dependencies.
-        //
-        // Previous manual chunks (recharts, radix-ui, utils, sentry, icons,
-        // framer-motion, trpc-vendor) created a fragile circular dependency
-        // chain that broke whenever the module graph changed. The cycle was:
-        //   recharts → utils → radix-ui → react-vendor → recharts
-        // This caused React to be undefined at call time, crashing with:
-        //   "Cannot read properties of undefined (reading 'forwardRef')"
-        manualChunks: (id) => {
-          if (!id.includes('node_modules')) return;
-          // Core React: long-term cache, rarely changes
-          if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) return 'react-vendor';
-          // Icons: bundle ALL lucide icons into one chunk (eliminates 100+ tiny files)
-          if (id.includes('lucide-react')) return 'icons';
-          // IMPORTANT: Do NOT manually chunk recharts, radix-ui, framer-motion,
-          // or @trpc. They share circular dependencies through React that cause
-          // "Cannot access 'X' before initialization" temporal dead zone errors.
-          // Let Vite's automatic splitting handle them safely.
-        },
+        // react-vendor (React only) and icons; everything else is Vite's
+        // automatic splitting. Read scripts/vendorChunks.ts before changing
+        // this: a hand-made split once crashed production with a circular
+        // chunk graph, and a loose match put 1 MB on every page's first load.
+        manualChunks: manualChunk,
       },
     },
   },
