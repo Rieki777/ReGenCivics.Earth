@@ -56,6 +56,8 @@ export function resetCookieConsent() {
   } catch {
     // ignore
   }
+  // useCookieConsent hears this, so nothing is reported until they choose again.
+  window.dispatchEvent(new StorageEvent("storage", { key: CONSENT_KEY }));
   window.dispatchEvent(new CustomEvent(MANAGE_COOKIES_EVENT));
 }
 
