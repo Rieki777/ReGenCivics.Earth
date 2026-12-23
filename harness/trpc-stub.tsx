@@ -9,7 +9,8 @@
  * fill `mockData` with canned responses keyed by the dotted procedure path
  * ("harvest.publicationReview"); anything a story does not stub returns
  * undefined, which is the same thing a component sees before its first fetch
- * resolves. Mutations are no-ops that fire onSuccess so optimistic UI still
+ * resolves. `mockData["<path>.failed"] = true` stands for a query that gave up.
+ * Mutations are no-ops that fire onSuccess so optimistic UI still
  * settles.
  */
 
@@ -37,7 +38,10 @@ function makeProxy(path: string[]): any {
           dataUpdatedAt: mockData[key] === undefined ? 0 : Date.now(),
           isLoading: false,
           isPending: false,
-          isError: false,
+          isFetching: false,
+          isPaused: false,
+          isError: mockData[`${key}.failed`] === true,
+          errorUpdateCount: mockData[`${key}.failed`] === true ? 1 : 0,
           error: null,
           refetch: () => Promise.resolve(),
         });
