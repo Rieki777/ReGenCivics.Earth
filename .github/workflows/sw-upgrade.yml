@@ -1,0 +1,88 @@
+name: Service worker upgrade
+
+# scripts/check-sw-upgrade.mjs on GitHub's machines (ADR-92): a phone installs
+# the base branch's service worker, the change's build is served at the same
+# address, as a deploy does, and the open tabs come back to it. A new worker
+# reaches every open tab of every visitor, so a change to it is tested this
+# way before it ships. It needs two builds, so it runs when a change touches
+# the worker, and on demand:
+#
+#   gh workflow run sw-upgrade.yml --ref <branch>               from main
+#   gh workflow run sw-upgrade.yml --ref <branch> -f old=<ref>  from another build
+#
+# Read what a first visit downloads, and the result, on the run's summary page.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - vite.config.ts
+      - scripts/precacheList.ts
+      - scripts/check-sw-upgrade.mjs
+      - client/public/push-sw-*.js
+      - client/src/components/ServiceWorkerRegister.tsx
+      - client/src/components/serviceWorkerReload.ts
+      - client/src/main.tsx
+      - pnpm-lock.yaml
+      - .github/workflows/sw-upgrade.yml
+  workflow_dispatch:
+    inputs:
+      old:
+        description: "The build to upgrade from: a branch, tag or commit."
+        required: false
+        default: main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sw-upgrade-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  upgrade:
+    name: Old worker to new
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      NODE_ENV: production
+      JWT_SECRET: ci-test-secret
+      DATABASE_URL: mysql://test:test@localhost:3306/test
+      VITE_APP_ID: ci-build
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+        env:
+          NODE_ENV: development
+
+      - name: Build the change
+        run: pnpm build
+
+      - name: Build the base
+        env:
+          OLD: ${{ github.event.pull_request.base.sha || inputs.old || 'main' }}
+        run: |
+          ref=$(git rev-parse --verify --quiet "origin/$OLD^{commit}" || git rev-parse --verify "$OLD^{commit}")
+          echo "Upgrading from $OLD ($ref)"
+          git worktree add --detach ../old "$ref"
+          cd ../old
+          NODE_ENV=development pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Install a browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: The upgrade, in a real browser
+        run: node scripts/check-sw-upgrade.mjs ../old .
