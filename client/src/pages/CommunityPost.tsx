@@ -406,7 +406,7 @@ const PostCard = memo(function PostCard({
               {(post as any).authorCitizenshipTier && (post as any).authorCitizenshipTier !== 'explorer' && (
                 <CitizenshipBadge tier={(post as any).authorCitizenshipTier} size="sm" />
               )}
-              <Badge variant="secondary" className="bg-[#f0f7f0] text-[#4a7c59] border-0 text-[10px] px-1.5 py-0">
+              <Badge variant="secondary" className="bg-[#f0f7f0] text-[#2d5a3d] border-0 text-[10px] px-1.5 py-0">
                 Author
               </Badge>
             </div>
@@ -434,7 +434,7 @@ const PostCard = memo(function PostCard({
             {canDeletePost && (
               <button
                 onClick={() => onDeletePost(post.id)}
-                className="text-red-400 hover:text-red-600 p-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11 inline-flex items-center justify-center transition-colors"
+                className="text-red-600 hover:text-red-700 p-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11 inline-flex items-center justify-center transition-colors"
                 title="Delete post"
                 aria-label="Delete post"
               >
@@ -740,7 +740,7 @@ const ReplyItem = memo(function ReplyItem({
                 <CitizenshipBadge tier={authorTier} size="sm" />
               )}
               {isOp && (
-                <Badge variant="secondary" className="bg-[#f0f7f0] text-[#4a7c59] border-0 text-[10px] px-1.5 py-0">
+                <Badge variant="secondary" className="bg-[#f0f7f0] text-[#2d5a3d] border-0 text-[10px] px-1.5 py-0">
                   OP
                 </Badge>
               )}
@@ -1364,7 +1364,8 @@ export default function CommunityPost() {
           </div>
         ) : replies && replies.length > 0 ? (
           <div className="space-y-3 mb-6">
-            <h3 className="text-sm font-bold text-[#1a472a]/80 uppercase tracking-wider" style={{ fontFamily: 'var(--font-display)' }}>
+            {/* On the page's dark green, not on a card: dark words read 1.37:1 here. */}
+            <h3 className="text-sm font-bold text-white/85 uppercase tracking-wider" style={{ fontFamily: 'var(--font-display)' }}>
               Replies ({replies.length})
             </h3>
             {replies.map((reply, index) => (

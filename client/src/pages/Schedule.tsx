@@ -79,6 +79,7 @@ import {
   formatStartWithReference,
 } from "@/lib/calendarLinks";
 import { VoteCallTimesCta } from "@/components/VoteCallTimesCta";
+import { SHADE_TO_EDGES, WordShade } from "@/components/WordShade";
 
 
 
@@ -406,7 +407,11 @@ export default function Schedule() {
           <div className="absolute inset-0 bg-gradient-to-b from-[#1a472a]/70 via-[#1a472a]/50 to-[#1a472a]" />
         </div>
         
-        <div className="relative z-10 container mx-auto px-4 text-center">
+        <div className="relative isolate z-10 container mx-auto px-4 text-center">
+          {/* The photo's veil is light in the middle, so the heading's green
+              word and the line under it read 2.4 to 3.4:1 on it (UI audit,
+              2026-12-23). The site's soft shade sits behind the words. */}
+          <WordShade rgb="13, 40, 24" className={SHADE_TO_EDGES} />
           <div className="inline-flex items-center gap-2 bg-[#0d2818]/85 px-4 py-2 rounded-full mb-6 border border-[#7dd87d]/40">
             <Calendar className="w-5 h-5 text-[#7dd87d]" />
             <span className="text-[#7dd87d] font-medium">Season 2 Schedule</span>
@@ -416,7 +421,7 @@ export default function Schedule() {
             Upcoming <span className="text-[#7dd87d]">Episodes</span>
           </h1>
           
-          <p className="text-xl text-white/80 max-w-2xl mx-auto safe-prose">
+          <p className="text-xl text-white/90 max-w-2xl mx-auto safe-prose">
             Join our gatherings and be part of the ReGenerative Renaissance. Add events to your calendar and tune in!
           </p>
           <div className="mt-8">

@@ -599,7 +599,12 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
   return (
     <div
       ref={editorContainerRef}
-      className={`relative border border-white/20 rounded-lg bg-white/5 flex flex-col cursor-text ${className ?? ''}`}
+      // Both places that use the editor put it on a white card, and its white
+      // toolbar icons read 1.00:1 there on a computer (the phone toolbar has
+      // its own dark fill). The editor is white with a visible edge, and both
+      // toolbars and the link row sit on the same dark strip (UI audit,
+      // 2026-12-23).
+      className={`relative border border-[#1a472a]/60 rounded-lg bg-white flex flex-col cursor-text ${className ?? ''}`}
       onClick={(e) => {
         if (isPreview) return
         const target = e.target as HTMLElement
@@ -612,13 +617,13 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
       onKeyDown={handleSlashKeyDown}
     >
       {/* Desktop toolbar — top, hidden on mobile */}
-      <div className="hidden sm:flex gap-0.5 p-1.5 border-b border-white/10 flex-wrap items-center">
+      <div className="hidden sm:flex gap-0.5 p-1.5 border-b border-white/10 flex-wrap items-center bg-[#1a472a] rounded-t-lg">
         <ToolbarContents {...toolbarProps} />
       </div>
 
       {/* Link URL panel */}
       {linkPanelOpen && (
-        <div className="flex items-center gap-2 px-3 py-2 border-b border-white/10 bg-white/5">
+        <div className="flex items-center gap-2 px-3 py-2 border-b border-white/10 bg-[#1a472a]">
           <Link2 className="w-4 h-4 text-white/60 flex-shrink-0" />
           <input
             type="url"
@@ -664,7 +669,7 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
           {previewContent.trim() ? (
             <ForumMarkdown content={previewContent} className="text-sm" />
           ) : (
-            <p className="text-white/70 text-sm italic">Nothing to preview yet.</p>
+            <p className="opacity-80 text-sm italic">Nothing to preview yet.</p>
           )}
         </div>
       ) : (
