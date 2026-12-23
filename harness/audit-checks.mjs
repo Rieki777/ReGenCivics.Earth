@@ -11,6 +11,10 @@
  * Checks:
  *   contrast      text against the real background it sits on (WCAG 1.4.3);
  *                 over a picture, against the pixels under each line
+ *   icon          a control whose only label is an icon: the icon 3:1 against
+ *                 what is behind it (WCAG 1.4.11)
+ *   picture missing  a picture of ours (img, video, CSS background) that
+ *                 never arrives, so nothing on it is measured as it shows
  *   placeholder   placeholder text, 4.5:1
  *   cut off       text a box that hides overflow cuts at its edge or below a
  *                 fixed height, with no ellipsis or clamp to say so
@@ -34,12 +38,13 @@
  *   placement     a control its CSS places absolutely, knocked into the flow
  *                 on phones by the hub's touch rule (.no-touch-extend fixes it)
  *   covered       a pinned control (fixed, or sticky while stuck) with another
- *                 pinned element on top of its middle, so a tap never lands
+ *                 pinned element on its middle or an end, so a tap there misses
  *   not shown     words in a section that never faded in, so nothing above
  *                 measured them
- *   keys taken     a control inside another (a button on a pressable row)
- *                 whose Enter or Space the outer one cancels, so the inner
- *                 control can't be pressed from the keyboard
+ *   keys taken    a control inside another (a button on a pressable row, a
+ *                 link in an open dialog) whose Enter, or Space on a button
+ *                 or tick box, the outer one cancels, so the inner control
+ *                 can't be pressed from the keyboard
  *   reading order on a narrow screen, two controls (or two passages of prose)
  *                 in one flex or grid box that CSS shows in the opposite
  *                 order to the page's (WCAG 1.3.2, 2.4.3)
@@ -276,17 +281,56 @@ export function installAuditLib() {
    * live at 1.5 to 2.6:1, white words straight on photos, and the check
    * measured them against the colour behind the photo (2026-12-23).
    */
-  const PICTURE = new Set(["IMG", "VIDEO", "CANVAS", "PICTURE", "IFRAME"]);
+  const PICTURE = new Set(["IMG", "VIDEO", "CANVAS", "IFRAME", "image"]);
   const hasUrl = (cs) => cs.backgroundClip !== "text" && /url\(/.test(cs.backgroundImage || "");
-  const pictureBehind = (el) => {
+  /**
+   * Every picture on the page, found once per audit: img, video, canvas,
+   * iframe, an SVG <image>, and any element (or its ::before or ::after) with
+   * a url() background. A backdrop pinned to the screen (at least half of it
+   * each way) counts at every height, since scrolling brings any words over
+   * it; a small pinned picture, a floating badge, is usually in front.
+   */
+  let pictures = [];
+  const collectPictures = () => {
+    const out = [];
+    for (const n of [document.body, ...document.body.querySelectorAll("*")]) {
+      if (!PICTURE.has(n.tagName)) {
+        const cs = getComputedStyle(n);
+        if (!hasUrl(cs) && !hasUrl(getComputedStyle(n, "::before")) && !hasUrl(getComputedStyle(n, "::after"))) continue;
+      }
+      const box = n.getBoundingClientRect();
+      if (box.width < 2 || box.height < 2) continue;
+      const cs = getComputedStyle(n);
+      if (cs.visibility === "hidden" || opacityOf(n) < 0.05) continue;
+      out.push({ node: n, box, pinned: box.width >= innerWidth / 2 && box.height >= innerHeight / 2 && !!pinnedBy(n) });
+    }
+    return out;
+  };
+  const crosses = (a, b, pinned) =>
+    Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && (pinned || Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1);
+  /**
+   * Is a picture behind these lines of el's, with no solid paint between? A
+   * picture counts when it crosses a line, and the words reach the element
+   * that is or holds it before reaching anything opaque: their own fill, an
+   * ancestor's, or a solid layer laid under them.
+   *
+   * Miss that taught the rest: only pictures in an absolutely placed sibling
+   * counted, so words over a picture in the page's flow passed on the colour
+   * behind it: /community's hero is an absolute <img> inside a <picture>
+   * (14px label, about 2.9:1 on phones), and Season2 and Opportunity pull
+   * words over ordinary images (review of PR 283, 2026-12-23).
+   */
+  const pictureBehind = (el, lines) => {
+    const hits = pictures.filter((p) => lines.some((l) => crosses(l, p.box, p.pinned)));
+    if (!hits.length) return false;
     const box = el.getBoundingClientRect();
     for (let n = el; n; n = n.parentElement) {
-      const cs = getComputedStyle(n);
-      if (hasUrl(cs)) return true;
-      const c = parse(cs.backgroundColor);
+      // A picture inside n paints above n's own fill, so this comes first.
+      if (hits.some((p) => n === p.node || n.contains(p.node))) return true;
+      const c = parse(getComputedStyle(n).backgroundColor);
       if (c && c.a >= 0.99) return false;
       for (const l of layersUnder(n, box)) {
-        if (PICTURE.has(l.s.tagName) || hasUrl(getComputedStyle(l.s)) || (l.s.querySelector && l.s.querySelector("img, video, canvas, picture"))) return true;
+        if (hits.some((p) => l.s === p.node || l.s.contains(p.node))) return true;
         const lc = parse(getComputedStyle(l.s).backgroundColor);
         if (lc && lc.a * l.opacity >= 0.99) return false;
       }
@@ -319,6 +363,36 @@ export function installAuditLib() {
   const label = (el) =>
     (el.getAttribute("aria-label") || el.innerText || el.getAttribute("placeholder") || el.getAttribute("title") || el.tagName)
       .trim().replace(/\s+/g, " ").slice(0, 60);
+  /** Does the control show words? Screen-reader-only text and text drawn in an SVG don't count. */
+  const shownWords = (ctl) => {
+    const walker = document.createTreeWalker(ctl, NodeFilter.SHOW_TEXT);
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+      const p = t.parentElement;
+      if (!t.textContent.trim() || !p || p.closest("svg") || !visible(p)) continue;
+      const b = p.getBoundingClientRect();
+      if (b.width > 2 || b.height > 2) return true;
+    }
+    return false;
+  };
+  const SHAPES = "path, circle, rect, line, polyline, polygon, ellipse, text, use";
+  /** The colour of the stroke or fill an SVG draws that stands out most against `under`. */
+  const inkOf = (svg, under) => {
+    let best = null;
+    let most = 0;
+    for (const s of svg.querySelectorAll(SHAPES)) {
+      const cs = getComputedStyle(s);
+      if (cs.display === "none" || cs.visibility === "hidden") continue;
+      for (const [paint, alpha, drawn] of [[cs.stroke, cs.strokeOpacity, parseFloat(cs.strokeWidth) > 0], [cs.fill, cs.fillOpacity, true]]) {
+        if (!drawn || !paint || paint === "none") continue;
+        const c = parse(paint);
+        if (!c) continue;
+        const col = { ...c, a: c.a * Number(alpha) * Number(cs.opacity) };
+        const r = col.a > 0 ? ratio(blend(col, under), under) : 0;
+        if (r > most) [most, best] = [r, col];
+      }
+    }
+    return best;
+  };
   // "In a sentence": an inline link with real words beside it in the same
   // parent. Miss that taught this: a button wrapped in a link, under a card's
   // heading, counted as a sentence link because the card had other text.
@@ -340,7 +414,8 @@ export function installAuditLib() {
    */
   function auditPage(rootSel) {
     overPictures = [];
-    document.querySelectorAll("[data-audit-pix]").forEach((n) => n.removeAttribute("data-audit-pix"));
+    document.querySelectorAll("[data-audit-pix], [data-audit-pix-icon]").forEach((n) => { n.removeAttribute("data-audit-pix"); n.removeAttribute("data-audit-pix-icon"); });
+    pictures = collectPictures();
     const root = document.querySelector(rootSel) || document.body;
     const layers = [...document.querySelectorAll(PORTALED)].filter((el) => !root.contains(el) && visible(el));
     const outermost = layers.filter((el) => !layers.some((other) => other !== el && other.contains(el)));
@@ -379,17 +454,46 @@ export function installAuditLib() {
       const large = size >= 24 || (bold && size >= 18.66);
       const need = large ? 3 : 4.5;
       const disabled = el.closest("button[disabled], [aria-disabled='true'], fieldset[disabled]");
-      if (pictureBehind(el)) {
+      if (pictureBehind(el, linesNow(el))) {
         // Measured from the screen by sampleOverPictures, line by line.
-        if (disabled || !linesNow(el).length) continue;
-        el.setAttribute("data-audit-pix", String(overPictures.length));
-        overPictures.push({ el, fg: { ...fg, a: fg.a * opacity }, need, size, label: label(el) });
+        if (disabled) continue;
+        el.setAttribute("data-audit-pix", "");
+        overPictures.push({ el, rects: () => linesNow(el), fg: { ...fg, a: fg.a * opacity }, need, kind: "contrast", who: `"${label(el)}"`, detail: `${size}px`, measured: new Set(), worst: Infinity });
         continue;
       }
       const bg = bgOf(el);
       fg = blend({ ...fg, a: fg.a * opacity }, bg);
       const r = ratio(fg, bg);
       if (r < need && !disabled) failures.push(`contrast ${r.toFixed(2)} < ${need}: "${label(el)}" (${size}px)`);
+    }
+
+    // An icon that is a control's only visible label (a close cross, a share
+    // arrow) needs 3:1 against what is behind it (WCAG 1.4.11). Its colour is
+    // the strongest stroke or fill it draws; over a picture it is measured
+    // from the screen like words. Miss that taught this: four light windows
+    // drew their close cross in cream on white, 1.16:1, and nothing measured
+    // a drawing, only words (review of PR 283, 2026-12-23).
+    for (const ctl of [root, ...root.querySelectorAll(PRESSABLE)]) {
+      if (!ctl.matches(PRESSABLE) || !visible(ctl) || ctl.matches(":disabled, [aria-disabled='true']") || ctl.closest("[aria-hidden='true'], [inert]")) continue;
+      if (shownWords(ctl)) continue;
+      const icon = [...ctl.querySelectorAll("svg")].find((s) => {
+        const b = s.getBoundingClientRect();
+        return b.width >= 6 && b.height >= 6 && visible(s) && !s.parentElement.closest("svg");
+      });
+      if (!icon) continue;
+      const opacity = opacityOf(icon);
+      const ink = inkOf(icon, bgOf(icon));
+      if (!ink || opacity < 0.05) continue;
+      const fg = { ...ink, a: ink.a * opacity };
+      const box = icon.getBoundingClientRect();
+      if (pictureBehind(icon, [box])) {
+        icon.setAttribute("data-audit-pix-icon", "");
+        overPictures.push({ el: icon, rects: () => [icon.getBoundingClientRect()], fg, need: 3, kind: "icon", who: `the icon on "${label(ctl)}"`, detail: "its only label", measured: new Set(), worst: Infinity });
+        continue;
+      }
+      const bg = bgOf(icon);
+      const r = ratio(blend(fg, bg), bg);
+      if (r < 3) failures.push(`icon ${r.toFixed(2)} < 3: "${label(ctl)}" has only its icon to show it, drawn too faint to see`);
     }
 
     // Text cut off by a box that hides overflow: words pushed past the edge
@@ -1121,34 +1225,62 @@ export function installAuditLib() {
 
   /**
    * Keys taken: a control inside another control must keep its own Enter and
-   * Space. Each inner control gets a keydown for each key; if something
-   * cancelled it and the inner control has no key handler of its own, the
-   * outer one took the key, and Enter or Space on the inner control does
-   * nothing. Runs last, because an outer control that takes the key also
-   * acts on it. Miss that taught this: Enter on a button inside a quest card
-   * opened the guide instead (review of PR 280, 2026-12-23).
+   * Space. Each inner control gets a keydown; when it is cancelled, the same
+   * key is sent again with the outer controls' key handlers set aside. If that
+   * one goes through, an outer control took the key, and pressing it on the
+   * inner control does nothing. A control with a key handler of its own
+   * answers Enter itself, so only Space is tried on it, and only when it is a
+   * button or a tick box, which Space presses. Text fields are left out, and
+   * Space is not tried on links, which it never presses. Open dialogs and
+   * popovers are looked at too. Runs last, because an outer control that
+   * takes the key also acts on it. Miss that taught this: Enter on a button
+   * inside a quest card opened the guide instead (review of PR 280,
+   * 2026-12-23). Misses that taught the rest: a handler on the inner control
+   * excused it entirely, and the windows the page opens were never looked in
+   * (review of PR 283, 2026-12-23).
    */
-  const INNER = "button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button], [role=link], [role=checkbox], [role=switch], [role=tab]";
+  const INNER = "button, a[href], input:not([type=hidden]), select, summary, [role=button], [role=link], [role=checkbox], [role=switch], [role=radio], [role=tab]";
+  const TEXT_FIELD = "input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=image]):not([type=file]):not([type=color]):not([type=range]), [contenteditable=''], [contenteditable=true], [role=textbox], [role=searchbox]";
+  const SPACE_PRESSES = "button, select, summary, input[type=checkbox], input[type=radio], input[type=button], input[type=submit], input[type=reset], [role=button], [role=checkbox], [role=switch], [role=radio], [role=tab]";
+  const propsKey = (n) => Object.keys(n).find((key) => key.startsWith("__reactProps$"));
   const reactProps = (n) => {
-    const k = Object.keys(n).find((key) => key.startsWith("__reactProps$"));
+    const k = propsKey(n);
     return k ? n[k] : null;
   };
   const ownKeys = (n) => { const rp = reactProps(n); return !!(rp && (rp.onKeyDown || rp.onKeyDownCapture)); };
+  /** Runs `send` with every key handler above `inner` set aside (React reads them from the node as it dispatches). */
+  const withoutOuterKeys = (inner, send) => {
+    const kept = [];
+    for (let n = inner.parentElement; n; n = n.parentElement) {
+      if (!ownKeys(n)) continue;
+      const k = propsKey(n);
+      kept.push([n, k, n[k]]);
+      n[k] = { ...n[k], onKeyDown: undefined, onKeyDownCapture: undefined };
+    }
+    try { return send(); } finally { for (const [n, k, p] of kept) n[k] = p; }
+  };
   function keysTaken(rootSel) {
     const root = document.querySelector(rootSel) || document.body;
+    const layers = [...document.querySelectorAll(PORTALED)].filter((el) => !root.contains(el) && visible(el));
+    const roots = [root, ...layers.filter((el) => !layers.some((other) => other !== el && other.contains(el)))];
     const failures = [];
-    for (const inner of root.querySelectorAll(INNER)) {
-      if (!visible(inner) || inner.matches(":disabled, [aria-disabled='true']") || inner.closest("[aria-hidden='true'], [inert]")) continue;
+    for (const inner of roots.flatMap((r) => [...r.querySelectorAll(INNER)])) {
+      if (!inner.isConnected || !visible(inner) || inner.matches(":disabled, [aria-disabled='true']") || inner.matches(TEXT_FIELD) || inner.closest("[aria-hidden='true'], [inert]")) continue;
       // Only where an ancestor listens for keys: elsewhere nothing can take them.
       let outer = null;
       for (let n = inner.parentElement; n && n !== document.body; n = n.parentElement) {
         if (ownKeys(n)) { outer = n; break; }
       }
-      if (!outer || ownKeys(inner)) continue;
+      if (!outer) continue;
+      const own = ownKeys(inner);
       for (const key of ["Enter", " "]) {
-        const ev = new KeyboardEvent("keydown", { key, code: key === " " ? "Space" : "Enter", bubbles: true, cancelable: true });
-        inner.dispatchEvent(ev);
-        if (!ev.defaultPrevented) continue;
+        if (key === "Enter" ? own || inner.matches("select") : !inner.matches(SPACE_PRESSES)) continue;
+        const send = () => {
+          const ev = new KeyboardEvent("keydown", { key, code: key === " " ? "Space" : "Enter", bubbles: true, cancelable: true });
+          inner.dispatchEvent(ev);
+          return ev.defaultPrevented;
+        };
+        if (!send() || withoutOuterKeys(inner, send)) continue;
         failures.push(`keys taken: ${key === " " ? "Space" : "Enter"} on "${label(inner)}" is cancelled by "${label(outer)}" around it, so it can't be pressed from the keyboard`);
         break;
       }
@@ -1163,14 +1295,18 @@ export function installAuditLib() {
     return !!over && !over.contains(el);
   });
   const onScreen = (l) => l.top >= 0 && l.bottom <= innerHeight && l.left >= 0 && l.right <= innerWidth;
+  const seenAt = (l) => l.bottom > 0 && l.top < innerHeight && l.right > 0 && l.left < innerWidth;
 
   /**
-   * Score the words over pictures that this screenshot of the viewport shows
-   * whole (taken with those words hidden, their shadows kept). For each line,
-   * the text colour against every pixel under it; the line fails when it
-   * misses the bar against the worst 5% of them.
+   * Score each line over a picture that this screenshot of the viewport shows
+   * whole and clear of pinned bars (taken with those words hidden, their
+   * shadows kept), against every pixel under it; a line fails when it misses
+   * the bar against the worst 5% of them. Line by line, so a passage taller
+   * than a phone's screen is measured a screenful at a time. Miss that taught
+   * this: a passage was scored only when all of it was on the screen at once,
+   * so a long one never was (review of PR 283, 2026-12-23).
    */
-  async function scorePictureShot(b64, done) {
+  async function scorePictureShot(b64) {
     const img = new Image();
     img.src = "data:image/png;base64," + b64;
     await img.decode();
@@ -1179,13 +1315,10 @@ export function installAuditLib() {
     const cx = canvas.getContext("2d", { willReadFrequently: true });
     cx.drawImage(img, 0, 0);
     const k = img.naturalWidth / innerWidth;
-    const out = [];
-    overPictures.forEach((it, i) => {
-      if (done.includes(i)) return;
-      const lines = linesNow(it.el);
-      if (!lines.length || !lines.every((l) => onScreen(l) && !underBar(it.el, l))) return;
-      let worst = Infinity;
-      for (const l of lines) {
+    let measured = 0;
+    for (const it of overPictures) {
+      it.rects().forEach((l, j) => {
+        if (it.measured.has(j) || !onScreen(l) || underBar(it.el, l)) return;
         const [x, y, w, h] = [Math.round(l.left * k), Math.round(l.top * k), Math.max(1, Math.round(l.width * k)), Math.max(1, Math.round(l.height * k))];
         const data = cx.getImageData(x, y, w, h).data;
         const ratios = [];
@@ -1198,28 +1331,40 @@ export function installAuditLib() {
           }
         }
         ratios.sort((a, b) => a - b);
-        worst = Math.min(worst, ratios[Math.floor(ratios.length * 0.05)]);
-      }
-      out.push({ i, failure: worst < it.need ? `contrast ${worst.toFixed(2)} < ${it.need}: "${it.label}" (${it.size}px, over a picture)` : null });
-    });
-    return out;
+        it.worst = Math.min(it.worst, ratios[Math.floor(ratios.length * 0.05)]);
+        it.measured.add(j);
+        measured += 1;
+      });
+    }
+    return measured;
   }
 
-  /** Where each one starts on the page, or null once it has left it. */
-  const pictureTops = () => overPictures.map(({ el }) => {
-    const lines = linesNow(el);
-    return lines.length ? Math.min(...lines.map((l) => l.top)) + scrollY : null;
+  /** Where each line still to measure starts on the page. */
+  const pictureLines = () => overPictures.flatMap((it, i) =>
+    it.rects().flatMap((l, j) => (it.measured.has(j) ? [] : [{ i, j, top: l.top + scrollY }])));
+  /** The pictures with lines still to measure. */
+  const picturesLeft = () => overPictures.flatMap((it, i) => (it.rects().some((_, j) => !it.measured.has(j)) ? [i] : []));
+  const bringPicture = (i, block) => overPictures[i].el.scrollIntoView({ block, inline: "center", behavior: "instant" });
+  /**
+   * What the measuring found: each line that missed the bar, and each that
+   * could not be measured because it is never whole on the screen or always
+   * under a pinned bar. Lines nobody can see here (a closed panel, a slide
+   * off the side) are left out.
+   */
+  const pictureFindings = () => overPictures.flatMap((it) => {
+    const out = [];
+    if (it.worst < it.need) out.push(`${it.kind} ${it.worst.toFixed(2)} < ${it.need}: ${it.who} (${it.detail}, over a picture)`);
+    const left = it.rects().filter((l, j) => !it.measured.has(j) && seenAt(l));
+    if (left.length) {
+      const why = left.some((l) => underBar(it.el, l)) ? "always under a pinned bar" : "never whole on the screen";
+      const all = it.rects().length;
+      const part = all > 1 ? `${left.length} of ${all} lines of ${it.who}` : it.who;
+      out.push(`not measured: ${part} over a picture, ${why}, so the contrast there is unknown`);
+    }
+    return out;
   });
-  const bringPicture = (i) => overPictures[i].el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
-  /** Why words were never measured, or null when nobody can see them here (a closed panel, a slide off the side). */
-  const pictureMissed = (i) => {
-    const { el, label: name } = overPictures[i];
-    const shown = linesNow(el).filter((l) => l.bottom > 0 && l.top < innerHeight && l.right > 0 && l.left < innerWidth);
-    if (!shown.length) return null;
-    return `not measured: "${name}" is over a picture and ${shown.some((l) => underBar(el, l)) ? "always under a pinned bar" : "never whole on the screen"}, so its contrast is unknown`;
-  };
 
-  window.__audit = { auditPage, snapFocusables, checkActiveFocus, coveredControls, keysTaken, scorePictureShot, pictureTops, bringPicture, pictureMissed };
+  window.__audit = { auditPage, snapFocusables, checkActiveFocus, coveredControls, keysTaken, scorePictureShot, pictureLines, picturesLeft, bringPicture, pictureFindings };
 }
 
 /**
@@ -1313,38 +1458,125 @@ export async function runKeyChecks(page, rootSel) {
  * measured is said, not passed.
  */
 async function sampleOverPictures(page) {
-  const tops = await page.evaluate(() => window.__audit.pictureTops());
-  if (!tops.length) return [];
-  const style = await page.addStyleTag({ content: "[data-audit-pix], [data-audit-pix] * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-decoration-color: transparent !important; }" });
-  const failures = [];
-  const done = [];
+  const first = await page.evaluate(() => window.__audit.pictureLines());
+  if (!first.length) return [];
+  const style = await page.addStyleTag({
+    content: [
+      "[data-audit-pix], [data-audit-pix] * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-decoration-color: transparent !important; }",
+      "[data-audit-pix-icon], [data-audit-pix-icon] * { color: transparent !important; stroke: transparent !important; fill: transparent !important; }",
+    ].join("\n"),
+  });
   const shoot = async () => {
+    await settlePictures(page);
     await page.waitForTimeout(150);
     const shot = (await page.screenshot({ type: "png" })).toString("base64");
-    for (const { i, failure } of await page.evaluate(([b64, d]) => window.__audit.scorePictureShot(b64, d), [shot, done])) {
-      done.push(i);
-      if (failure) failures.push(failure);
-    }
+    return page.evaluate((b64) => window.__audit.scorePictureShot(b64), shot);
   };
-  const order = tops.map((top, i) => ({ top, i })).filter((it) => it.top !== null).sort((a, b) => a.top - b.top);
-  for (const { top, i } of order) {
-    if (done.includes(i)) continue;
-    await page.evaluate((y) => window.scrollTo({ top: Math.max(0, y - innerHeight / 3), behavior: "instant" }), top);
+  // Down the page: the next line still to measure, a third of the way down
+  // the screen. Each step goes further down, so a line that can't be measured
+  // there costs one screenshot, not a loop.
+  let below = -Infinity;
+  for (let shots = 0; shots < 80; shots++) {
+    const next = (await page.evaluate(() => window.__audit.pictureLines()))
+      .filter((l) => l.top > below)
+      .sort((a, b) => a.top - b.top)[0];
+    if (!next) break;
+    below = next.top;
+    await page.evaluate((y) => window.scrollTo({ top: Math.max(0, y - innerHeight / 3), behavior: "instant" }), next.top);
     await shoot();
   }
-  // What is left sits in a box that scrolls on its own, or under a bar there.
-  for (const { i } of order) {
-    if (done.includes(i)) continue;
-    await page.evaluate((n) => window.__audit.bringPicture(n), i);
-    await shoot();
-    if (done.includes(i)) continue;
-    const missed = await page.evaluate((n) => window.__audit.pictureMissed(n), i);
-    if (missed) failures.push(missed);
+  // What is left sits in a box that scrolls on its own, or under a bar there:
+  // bring each into view by its middle, its start and its end.
+  for (const i of (await page.evaluate(() => window.__audit.picturesLeft())).slice(0, 40)) {
+    for (const block of ["center", "start", "end"]) {
+      await page.evaluate(([n, b]) => window.__audit.bringPicture(n, b), [i, block]);
+      await shoot();
+      if (!(await page.evaluate((n) => window.__audit.picturesLeft().includes(n), i))) break;
+    }
   }
+  const failures = await page.evaluate(() => window.__audit.pictureFindings());
   await style.evaluate((el) => el.remove());
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   return failures;
 }
+
+/**
+ * Pictures of ours that never arrive: an image or video request answered by
+ * an error, by a page instead of a picture, or not at all. Vite's dev server
+ * answers a missing /images/ file with index.html and status 200, so what
+ * came back is judged by its type. Requests the page itself drops (a slide
+ * moving on) don't count. Miss that taught this: nothing answered /api/img
+ * in the harness, so /fund's and /ally's backdrops never loaded and their
+ * words passed on a flat colour (review of PR 283, 2026-12-23).
+ *
+ * Call watchPictures(page) before the page loads, and missingPictures(page)
+ * once it is measured.
+ */
+const watched = new WeakMap();
+const pictureName = (url) => {
+  try {
+    const u = new URL(url);
+    const inner = u.pathname === "/api/img" && u.searchParams.get("url");
+    return (inner ? `/api/img ${inner}` : u.pathname + u.search).slice(0, 140);
+  } catch {
+    return url.slice(0, 140);
+  }
+};
+export function watchPictures(page) {
+  const w = { missing: new Map(), pending: new Set() };
+  const ours = (url) => {
+    try {
+      const u = new URL(url);
+      return /(^|\.)regencivics\.earth$/.test(u.hostname) || u.origin === new URL(page.url()).origin;
+    } catch {
+      return false;
+    }
+  };
+  page.on("request", (req) => {
+    if (["image", "media"].includes(req.resourceType()) && ours(req.url())) w.pending.add(req);
+  });
+  page.on("requestfailed", (req) => {
+    if (!w.pending.delete(req)) return;
+    const why = req.failure()?.errorText ?? "failed";
+    if (!/ERR_ABORTED/.test(why)) w.missing.set(pictureName(req.url()), why);
+  });
+  page.on("requestfinished", async (req) => {
+    if (!w.pending.has(req)) return;
+    try {
+      const res = await req.response();
+      const status = res ? res.status() : 0;
+      const type = res ? (res.headers()["content-type"] ?? "").split(";")[0] : "";
+      if (status >= 300 && status < 400) return; // a redirect: its next request is watched
+      if (status >= 400 || !status) w.missing.set(pictureName(req.url()), status ? String(status) : "no answer");
+      else if (/^text\/|json/.test(type)) w.missing.set(pictureName(req.url()), `a ${type} answer, not a picture`);
+    } catch {
+      /* the page closed */
+    } finally {
+      w.pending.delete(req);
+    }
+  });
+  watched.set(page, w);
+}
+/** Each picture of ours that never arrived, as findings. */
+export function missingPictures(page) {
+  const w = watched.get(page);
+  return w ? [...w.missing].map(([name, why]) => `picture missing: ${name} (${why})`) : [];
+}
+/** Wait (up to 5s) for pictures still on their way, and for those on the screen to be drawn. */
+async function settlePictures(page) {
+  const w = watched.get(page);
+  // Images only: a video streams for as long as it plays.
+  const waiting = () => w && [...w.pending].some((req) => req.resourceType() === "image");
+  for (let t = 0; waiting() && t < 50; t++) await page.waitForTimeout(100);
+  await page.evaluate(() => Promise.race([
+    Promise.all([...document.images].filter((img) => {
+      const r = img.getBoundingClientRect();
+      return r.bottom > 0 && r.top < innerHeight && r.width > 0 && !img.complete;
+    }).map((img) => img.decode().catch(() => {}))),
+    new Promise((r) => setTimeout(r, 3000)),
+  ]));
+}
+
 
 /** Page-side checks. */
 export async function runPageChecks(page, rootSel) {
