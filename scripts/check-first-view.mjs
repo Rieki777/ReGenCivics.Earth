@@ -25,7 +25,12 @@ async function check(name, { path, screen = PHONE, seenWelcome = true, before = 
   if (seenWelcome) await context.addInitScript(() => localStorage.setItem("regen-intro-seen", "true"));
   const page = await context.newPage();
   const crashes = [];
-  page.on("pageerror", (e) => crashes.push(String(e).split("\n")[0]));
+  page.on("pageerror", (e) => {
+    const said = String(e).split("\n")[0];
+    // The browser cancelling its own fade between two pages (@view-transition
+    // in index.css) when the next one isn't styled yet. Nothing broke.
+    if (!/ViewTransition|Transition was (aborted|skipped)/.test(said)) crashes.push(said);
+  });
   let start;
   const held = new Promise((resolve) => { start = resolve; });
   // A new script address in every build, and the only one the page's loader adds.
@@ -99,8 +104,9 @@ await check("an invited person who moves on early keeps who invited them", {
   before: async (page) => {
     await page.locator(`${BLOCK} a[href="/connect"]:visible`).first().click();
     await page.waitForURL(/\/connect/, { waitUntil: "commit" });
+    return page.url(); // as they arrive: the app writes the invite down, then tidies the address
   },
-  after: async (page) => (new URL(page.url()).searchParams.get("ref") === "first-view-check" ? null : `arrived at ${page.url()}`),
+  after: async (_page, arrived) => (new URL(arrived).searchParams.get("ref") === "first-view-check" ? null : `arrived at ${arrived}`),
 });
 
 await browser.close();
