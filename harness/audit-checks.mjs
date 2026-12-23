@@ -293,6 +293,17 @@ export function installAuditLib() {
     return false;
   };
   let overPictures = [];
+  /** Each line of el's own words, where it is on the screen now. */
+  const linesNow = (el) => {
+    const lines = [];
+    for (const n of el.childNodes) {
+      if (n.nodeType !== 3 || !n.textContent.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) if (r.width > 1 && r.height > 1) lines.push(r);
+    }
+    return lines;
+  };
 
   const visible = (el) => {
     const r = el.getBoundingClientRect();
@@ -369,19 +380,9 @@ export function installAuditLib() {
       const disabled = el.closest("button[disabled], [aria-disabled='true'], fieldset[disabled]");
       if (pictureBehind(el)) {
         // Measured from the screen by sampleOverPictures, line by line.
-        if (disabled) continue;
-        const lines = [];
-        for (const n of el.childNodes) {
-          if (n.nodeType !== 3 || !n.textContent.trim()) continue;
-          const range = document.createRange();
-          range.selectNodeContents(n);
-          for (const r of range.getClientRects()) {
-            if (r.width > 1 && r.height > 1) lines.push({ x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height });
-          }
-        }
-        if (!lines.length) continue;
+        if (disabled || !linesNow(el).length) continue;
         el.setAttribute("data-audit-pix", String(overPictures.length));
-        overPictures.push({ fg: { ...fg, a: fg.a * opacity }, need, size, label: label(el), lines });
+        overPictures.push({ el, fg: { ...fg, a: fg.a * opacity }, need, size, label: label(el) });
         continue;
       }
       const bg = bgOf(el);
@@ -1103,13 +1104,21 @@ export function installAuditLib() {
     return failures;
   }
 
+  /** Is a pinned bar or button over this line? Then the pixels there are the bar's. */
+  const underBar = (el, line) => [0.03, 0.25, 0.5, 0.75, 0.97].some((f) => {
+    const hit = document.elementFromPoint(line.left + line.width * f, line.top + line.height / 2);
+    const over = hit && !el.contains(hit) && !hit.contains(el) && pinnedBy(hit);
+    return !!over && !over.contains(el);
+  });
+  const onScreen = (l) => l.top >= 0 && l.bottom <= innerHeight && l.left >= 0 && l.right <= innerWidth;
+
   /**
-   * Score the words over pictures that lie inside this screenshot of the
-   * viewport (taken with those words hidden, their shadows kept). For each
-   * line, the text colour against every pixel under it; the line fails when
-   * it misses the bar against the worst 5% of them.
+   * Score the words over pictures that this screenshot of the viewport shows
+   * whole (taken with those words hidden, their shadows kept). For each line,
+   * the text colour against every pixel under it; the line fails when it
+   * misses the bar against the worst 5% of them.
    */
-  async function scorePictureShot(b64, top, done) {
+  async function scorePictureShot(b64, done) {
     const img = new Image();
     img.src = "data:image/png;base64," + b64;
     await img.decode();
@@ -1121,11 +1130,11 @@ export function installAuditLib() {
     const out = [];
     overPictures.forEach((it, i) => {
       if (done.includes(i)) return;
-      const inside = it.lines.every((l) => l.y >= top && l.y + l.h <= top + innerHeight && l.x >= 0 && l.x + l.w <= innerWidth);
-      if (!inside) return;
+      const lines = linesNow(it.el);
+      if (!lines.length || !lines.every((l) => onScreen(l) && !underBar(it.el, l))) return;
       let worst = Infinity;
-      for (const l of it.lines) {
-        const [x, y, w, h] = [Math.round(l.x * k), Math.round((l.y - top) * k), Math.max(1, Math.round(l.w * k)), Math.max(1, Math.round(l.h * k))];
+      for (const l of lines) {
+        const [x, y, w, h] = [Math.round(l.left * k), Math.round(l.top * k), Math.max(1, Math.round(l.width * k)), Math.max(1, Math.round(l.height * k))];
         const data = cx.getImageData(x, y, w, h).data;
         const ratios = [];
         const step = Math.max(1, Math.floor(Math.sqrt((w * h) / 4000)));
@@ -1144,7 +1153,21 @@ export function installAuditLib() {
     return out;
   }
 
-  window.__audit = { auditPage, snapFocusables, checkActiveFocus, coveredControls, keysTaken, scorePictureShot, pictureCount: () => overPictures.length, pictureTops: () => overPictures.map((it) => Math.min(...it.lines.map((l) => l.y))) };
+  /** Where each one starts on the page, or null once it has left it. */
+  const pictureTops = () => overPictures.map(({ el }) => {
+    const lines = linesNow(el);
+    return lines.length ? Math.min(...lines.map((l) => l.top)) + scrollY : null;
+  });
+  const bringPicture = (i) => overPictures[i].el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+  /** Why words were never measured, or null when nobody can see them here (a closed panel, a slide off the side). */
+  const pictureMissed = (i) => {
+    const { el, label: name } = overPictures[i];
+    const shown = linesNow(el).filter((l) => l.bottom > 0 && l.top < innerHeight && l.right > 0 && l.left < innerWidth);
+    if (!shown.length) return null;
+    return `not measured: "${name}" is over a picture and ${shown.some((l) => underBar(el, l)) ? "always under a pinned bar" : "never whole on the screen"}, so its contrast is unknown`;
+  };
+
+  window.__audit = { auditPage, snapFocusables, checkActiveFocus, coveredControls, keysTaken, scorePictureShot, pictureTops, bringPicture, pictureMissed };
 }
 
 /**
@@ -1225,39 +1248,53 @@ export async function runKeyChecks(page, rootSel) {
   return page.evaluate((sel) => window.__audit.keysTaken(sel), rootSel);
 }
 
-/** Page-side checks. */
 /**
  * Words over pictures: hide them (their shadows stay), screenshot the
  * screenful each one sits in, and score the pixels under each line. The
  * coordinator's method (2026-12-23); see pictureBehind for the miss.
+ *
+ * Each is measured a third of the way down the screen, clear of the bars
+ * pinned to its top and foot, and never while one lies over it. Miss that
+ * taught this: brought to the top of the screen, /fund's heading was measured
+ * against the phone's gold buttons over it, and failed at 1.7:1 on a page
+ * where it reads fine (first full run, 2026-12-23). One that could not be
+ * measured is said, not passed.
  */
 async function sampleOverPictures(page) {
-  const count = await page.evaluate(() => window.__audit.pictureCount());
-  if (!count) return [];
-  const style = await page.addStyleTag({ content: "[data-audit-pix], [data-audit-pix] * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-decoration-color: transparent !important; }" });
   const tops = await page.evaluate(() => window.__audit.pictureTops());
-  const vh = await page.evaluate(() => innerHeight);
+  if (!tops.length) return [];
+  const style = await page.addStyleTag({ content: "[data-audit-pix], [data-audit-pix] * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-decoration-color: transparent !important; }" });
   const failures = [];
   const done = [];
-  for (const t of [...tops].sort((a, b) => a - b)) {
-    if (done.length >= count) break;
-    const top = Math.max(0, t - 40);
-    await page.evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), top);
+  const shoot = async () => {
     await page.waitForTimeout(150);
-    const actual = await page.evaluate(() => scrollY);
-    const shot = await page.screenshot({ type: "png" });
-    const scored = await page.evaluate(([b64, y, d]) => window.__audit.scorePictureShot(b64, y, d), [shot.toString("base64"), actual, done]);
-    for (const { i, failure } of scored) {
+    const shot = (await page.screenshot({ type: "png" })).toString("base64");
+    for (const { i, failure } of await page.evaluate(([b64, d]) => window.__audit.scorePictureShot(b64, d), [shot, done])) {
       done.push(i);
       if (failure) failures.push(failure);
     }
+  };
+  const order = tops.map((top, i) => ({ top, i })).filter((it) => it.top !== null).sort((a, b) => a.top - b.top);
+  for (const { top, i } of order) {
+    if (done.includes(i)) continue;
+    await page.evaluate((y) => window.scrollTo({ top: Math.max(0, y - innerHeight / 3), behavior: "instant" }), top);
+    await shoot();
+  }
+  // What is left sits in a box that scrolls on its own, or under a bar there.
+  for (const { i } of order) {
+    if (done.includes(i)) continue;
+    await page.evaluate((n) => window.__audit.bringPicture(n), i);
+    await shoot();
+    if (done.includes(i)) continue;
+    const missed = await page.evaluate((n) => window.__audit.pictureMissed(n), i);
+    if (missed) failures.push(missed);
   }
   await style.evaluate((el) => el.remove());
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-  void vh;
   return failures;
 }
 
+/** Page-side checks. */
 export async function runPageChecks(page, rootSel) {
   await page.evaluate(installAuditLib);
   const failures = await page.evaluate((sel) => window.__audit.auditPage(sel), rootSel);
