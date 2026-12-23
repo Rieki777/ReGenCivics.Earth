@@ -14,7 +14,9 @@
  */
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Calendar, CheckCircle2, Clock, ExternalLink, Mail, UserRound, Video, Wrench } from 'lucide-react';
+import { Link } from 'wouter';
+import { Calendar, CheckCircle2, Clock, ExternalLink, Mail, PauseCircle, UserRound, Video, Wrench } from 'lucide-react';
+import { LIVE_PAUSE_NOTICE } from '@shared/livePause';
 import { INTEROP_PAUSED_NOTICE, INTEROP_SLOTS, interopSlot, isInteropSlotKey, type InteropSlot, type InteropSlotKey } from '@shared/interopCircle';
 import { repoLabel } from '@shared/interopTools';
 import { CALENDAR_FEEDS } from '@/lib/calendarLinks';
@@ -29,6 +31,7 @@ import { trpc } from '@/lib/trpc';
 import { seasonTwoPhase } from '@shared/seasonTwoPhase';
 import { InteropSheets } from '@/components/interop/InteropSheets';
 import { MemberBadgeChips } from '@/components/CallTimeVoteNudge';
+import { LivePauseNotice, useLivePause } from '@/components/LivePauseNotice';
 import { usePersistFn } from '@/hooks/usePersistFn';
 import type { MemberBadge } from '@shared/memberBadges';
 
@@ -107,7 +110,19 @@ const NO_SESSIONS: CircleSession[] = [];
 // the name, email, repo or agent fields re-renders the page body and the
 // section holding the field, not the slot list, the sheets or the dialog.
 
-const IntroSections = memo(function IntroSections({ seasonTwoOpen, paused }: { seasonTwoOpen: boolean; paused: boolean }) {
+/**
+ * `circlePaused` is the Circle's own break (events.interopPaused); Season Two's
+ * pause is the live-session switch (shared/livePause.ts). They turn separately.
+ */
+const IntroSections = memo(function IntroSections({
+  seasonTwoOpen,
+  seasonTwoPaused,
+  circlePaused,
+}: {
+  seasonTwoOpen: boolean;
+  seasonTwoPaused: boolean;
+  circlePaused: boolean;
+}) {
   return (
     <>
       <BackButton />
@@ -127,7 +142,7 @@ const IntroSections = memo(function IntroSections({ seasonTwoOpen, paused }: { s
         </header>
       </AnimatedSection>
 
-      {paused && (
+      {circlePaused && (
         <section role="status" className="bg-[#e3ac4f]/10 rounded-2xl border border-[#e3ac4f]/50 p-6 mb-8">
           <h2 className="text-white text-xl font-bold mb-2">The Interoperability Circle is on a break</h2>
           <p className="text-white/80">{INTEROP_PAUSED_NOTICE}</p>
@@ -138,15 +153,26 @@ const IntroSections = memo(function IntroSections({ seasonTwoOpen, paused }: { s
       <AnimatedSection>
         <section className="bg-white/5 backdrop-blur-sm rounded-2xl border border-[#7dd87d]/30 p-6 md:p-8 mb-8">
           <div className="flex items-center gap-3 mb-3">
-            <Calendar className="w-5 h-5 text-[#7dd87d]" />
-            <p className="text-[#7dd87d] text-xs font-semibold tracking-[0.2em] uppercase">
-              {seasonTwoOpen ? 'Starts Saturday' : 'Running now'}
-            </p>
+            {seasonTwoPaused ? (
+              <>
+                <PauseCircle className="w-5 h-5 text-[#e3ac4f]" aria-hidden="true" />
+                <p className="text-[#e3ac4f] text-xs font-semibold tracking-[0.2em] uppercase">On pause</p>
+              </>
+            ) : (
+              <>
+                <Calendar className="w-5 h-5 text-[#7dd87d]" />
+                <p className="text-[#7dd87d] text-xs font-semibold tracking-[0.2em] uppercase">
+                  {seasonTwoOpen ? 'Starts Saturday' : 'Running now'}
+                </p>
+              </>
+            )}
           </div>
           <h2 className="text-2xl md:text-3xl font-bold text-white mb-4">ReGen Civics Season Two</h2>
           <p className="text-white/75 mb-4">
             {seasonTwoOpen
               ? 'Thirteen weeks with thirteen land projects, starting with Selection Day on Saturday, September 26. Each week the cohort designs one layer of their game: governance, legal and land structure, economics, financing, then a shared crowdpooling launch where the world decides what to pool into.'
+              : seasonTwoPaused
+              ? 'Thirteen weeks with thirteen land projects. Each week the cohort designs one layer of their game: governance, legal and land structure, economics, financing, then a shared crowdpooling launch where the world decides what to pool into.'
               : 'Thirteen weeks with thirteen land projects, already under way. Each week the cohort designs one layer of their game: governance, legal and land structure, economics, financing, then a shared crowdpooling launch where the world decides what to pool into. The schedule has every session, past and upcoming.'}
           </p>
           <p className="text-white/75 mb-6">
@@ -175,6 +201,20 @@ const IntroSections = memo(function IntroSections({ seasonTwoOpen, paused }: { s
           </div>
           )}
 
+          {/* While the sessions are paused the schedule and the weekly time vote
+              have nothing to offer, so the recordings take their place. */}
+          {seasonTwoPaused ? (
+            <>
+              <LivePauseNotice className="mb-5" />
+              <Link
+                href="/season2"
+                className="inline-flex items-center gap-2 min-h-[44px] bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/20"
+              >
+                <Calendar className="w-4 h-4" aria-hidden="true" />
+                Season Two, and how it works
+              </Link>
+            </>
+          ) : (
           <div className="flex flex-wrap gap-3">
             <a
               href={seasonTwoOpen ? '/season2' : '/schedule'}
@@ -199,6 +239,7 @@ const IntroSections = memo(function IntroSections({ seasonTwoOpen, paused }: { s
               </a>
             )}
           </div>
+          )}
         </section>
       </AnimatedSection>
 
@@ -207,7 +248,9 @@ const IntroSections = memo(function IntroSections({ seasonTwoOpen, paused }: { s
         <section className="bg-white/5 backdrop-blur-sm rounded-2xl border border-white/10 p-6 md:p-8 mb-8">
           <div className="flex items-center gap-3 mb-3">
             <Wrench className="w-5 h-5 text-[#e3ac4f]" />
-            <p className="text-[#e3ac4f] text-xs font-semibold tracking-[0.2em] uppercase">New, weekly</p>
+            <p className="text-[#e3ac4f] text-xs font-semibold tracking-[0.2em] uppercase">
+              {circlePaused ? 'On a break' : 'New, weekly'}
+            </p>
           </div>
           <h2 className="text-2xl md:text-3xl font-bold text-white mb-4">The Interoperability Circle</h2>
           <p className="text-white/75 mb-6">
@@ -488,6 +531,20 @@ const DirectorySection = memo(function DirectorySection({ directory }: { directo
   );
 });
 
+/** While the Circle is on a break there is no form, no reminder and no calendar to offer. */
+const JoinPaused = memo(function JoinPaused() {
+  return (
+    <>
+      <div className="flex items-center gap-3 mb-3">
+        <PauseCircle className="w-5 h-5 text-[#e3ac4f]" aria-hidden="true" />
+        <p className="text-[#e3ac4f] text-xs font-semibold tracking-[0.2em] uppercase">On a break</p>
+      </div>
+      <h2 className="text-2xl md:text-3xl font-bold text-white mb-3">When the Circle comes back</h2>
+      <p className="text-white/80 mb-4">{INTEROP_PAUSED_NOTICE}</p>
+    </>
+  );
+});
+
 const JoinIntro = memo(function JoinIntro() {
   return (
     <>
@@ -518,11 +575,11 @@ const JoinIntro = memo(function JoinIntro() {
   );
 });
 
-const LeftCircleNote = memo(function LeftCircleNote() {
+const LeftCircleNote = memo(function LeftCircleNote({ paused }: { paused: boolean }) {
   return (
     <p className="inline-flex items-center gap-2 text-[#7dd87d] font-semibold mb-4">
       <CheckCircle2 className="w-5 h-5" />
-      You have left the Circle. No more reminders. Sign up again below whenever you want back in.
+      You have left the Circle. No more reminders.{paused ? '' : ' Sign up again below whenever you want back in.'}
     </p>
   );
 });
@@ -538,14 +595,16 @@ const JoinedNote = memo(function JoinedNote({ alreadyMember }: { alreadyMember: 
 
 const JoinFooter = memo(function JoinFooter({
   isAuthenticated,
+  paused,
   onCreateProfile,
 }: {
   isAuthenticated: boolean;
+  paused: boolean;
   onCreateProfile: () => void;
 }) {
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3 mb-8">
+      <div className={`flex flex-wrap items-center gap-3 ${paused ? '' : 'mb-8'}`}>
         {isAuthenticated ? (
           <a
             href="/profile"
@@ -567,23 +626,35 @@ const JoinFooter = memo(function JoinFooter({
         <span className="text-white/50 text-sm">Sign in with Google or email.</span>
       </div>
 
-      <p className="text-white/75 mb-3">
-        Just want it on your calendar? This calendar follows the vote, so it moves when the Circle moves.
-      </p>
-      <SubscribeButtons feed={CALENDAR_FEEDS.interopCircle} />
+      {!paused && (
+        <>
+          <p className="text-white/75 mb-3">
+            Just want it on your calendar? This calendar follows the vote, so it moves when the Circle moves.
+          </p>
+          <SubscribeButtons feed={CALENDAR_FEEDS.interopCircle} />
+        </>
+      )}
     </>
   );
 });
 
 const StillAuthDialog = memo(AuthDialog);
 
-const ClosingSections = memo(function ClosingSections() {
+const ClosingSections = memo(function ClosingSections({
+  seasonTwoPaused,
+  circlePaused,
+}: {
+  seasonTwoPaused: boolean;
+  circlePaused: boolean;
+}) {
   return (
     <>
       {/* Prep */}
       <AnimatedSection>
         <section className="bg-white/5 backdrop-blur-sm rounded-2xl border border-white/10 p-6 md:p-8 mb-8">
-          <h2 className="text-xl font-bold text-white mb-4">Come to the first Circle with three things</h2>
+          <h2 className="text-xl font-bold text-white mb-4">
+            {circlePaused ? 'Bring three things when the Circle comes back' : 'Come to the first Circle with three things'}
+          </h2>
           <ul className="space-y-2 text-white/75 list-disc pl-5">
             <li>A link to your repo, or whatever stands in for it today.</li>
             <li>One or two sentences on what your tool does and who it serves.</li>
@@ -594,15 +665,25 @@ const ClosingSections = memo(function ClosingSections() {
 
       <AnimatedSection>
         <div className="flex flex-wrap gap-3 pb-8">
-          <a
-            href="https://www.youtube.com/@SEEDSRegenerativeEconomies"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 text-white/70 hover:text-white text-sm"
-          >
-            <ExternalLink className="w-4 h-4" />
-            Follow the season live on YouTube
-          </a>
+          {seasonTwoPaused ? (
+            <Link
+              href={LIVE_PAUSE_NOTICE.recordingsHref}
+              className="inline-flex items-center gap-2 text-white/70 hover:text-white text-sm underline underline-offset-4"
+            >
+              <Video className="w-4 h-4" aria-hidden="true" />
+              {LIVE_PAUSE_NOTICE.recordingsLabel}
+            </Link>
+          ) : (
+            <a
+              href="https://www.youtube.com/@SEEDSRegenerativeEconomies"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 text-white/70 hover:text-white text-sm"
+            >
+              <ExternalLink className="w-4 h-4" />
+              Follow the season live on YouTube
+            </a>
+          )}
         </div>
       </AnimatedSection>
     </>
@@ -745,9 +826,11 @@ function InteropSessionsBody() {
   // Recomputed on render rather than stored, so an open tab retires the
   // Selection Day copy at the cutoff without needing a reload.
   const seasonTwoOpen = seasonTwoPhase() === 'before';
+  const seasonTwoPaused = useLivePause().season2 && !seasonTwoOpen;
   // Raising a hand and being reachable are different things: the vote is
   // anonymous, so without this a slot can win with nobody we can write to.
-  const votedButNotJoined = mySlots.length > 0 && !join.isSuccess;
+  // Not during a break: the button jumps to an email field that isn't there.
+  const votedButNotJoined = mySlots.length > 0 && !join.isSuccess && !paused;
   // The register is offered at the vote, which is the moment somebody is
   // actually thinking about their tool. Waiting for the sign-up form further
   // down meant only people who gave an email ever got asked.
@@ -789,7 +872,7 @@ function InteropSessionsBody() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#0d2818] via-[#14301f] to-[#0d2818]">
       <div className="max-w-4xl mx-auto px-4 py-10 md:py-16">
-        <IntroSections seasonTwoOpen={seasonTwoOpen} paused={paused} />
+        <IntroSections seasonTwoOpen={seasonTwoOpen} seasonTwoPaused={seasonTwoPaused} circlePaused={paused} />
 
         {/* Rolling time vote */}
         <AnimatedSection>
@@ -899,17 +982,15 @@ function InteropSessionsBody() {
         {/* Join: optional. Anyone can come; signing up adds reminders, recaps and a profile. */}
         <AnimatedSection>
           <section id="join" className="bg-white/5 backdrop-blur-sm rounded-2xl border border-[#7dd87d]/30 p-6 md:p-8 mb-8">
-            <JoinIntro />
+            {paused ? <JoinPaused /> : <JoinIntro />}
             {(schedule.data?.members ?? 0) === 1 && <p className="text-white/50 text-sm mb-3">1 person has signed up so far.</p>}
             {(schedule.data?.members ?? 0) > 1 && <p className="text-white/50 text-sm mb-3">{schedule.data!.members} people have signed up so far.</p>}
 
-            {leftCircle && <LeftCircleNote />}
+            {leftCircle && <LeftCircleNote paused={paused} />}
             {leave.isError && (
               <p className="text-red-300 text-sm mb-4">{leave.error.message || 'That leave link is not valid any more.'}</p>
             )}
-            {paused ? (
-              <p className="text-white/80 mb-4">{INTEROP_PAUSED_NOTICE}</p>
-            ) : join.isSuccess ? (
+            {paused ? null : join.isSuccess ? (
               <JoinedNote alreadyMember={!!join.data?.alreadyMember} />
             ) : (
               <form onSubmit={submitJoin} className="mb-2">
@@ -960,13 +1041,13 @@ function InteropSessionsBody() {
             {join.isError && (
               <p className="text-red-300 text-sm mb-4">{join.error.message || 'That did not go through. Try again in a minute.'}</p>
             )}
-            <p className="text-white/40 text-xs mb-5">
+            {!paused && <p className="text-white/40 text-xs mb-5">
               An email is all reminders need. Your name comes from the field above. Every email has a link to leave.
               The repo and agent build the register of what the movement is running, so the first session can start
               from a real list instead of a blank screen. Leave them empty if you would rather not say.
-            </p>
+            </p>}
 
-            <JoinFooter isAuthenticated={isAuthenticated} onCreateProfile={openAuth} />
+            <JoinFooter isAuthenticated={isAuthenticated} paused={paused} onCreateProfile={openAuth} />
           </section>
         </AnimatedSection>
         <StillAuthDialog
@@ -976,7 +1057,7 @@ function InteropSessionsBody() {
           title="Create your ReGen Civics profile"
         />
 
-        <ClosingSections />
+        <ClosingSections seasonTwoPaused={seasonTwoPaused} circlePaused={paused} />
       </div>
     </div>
   );
