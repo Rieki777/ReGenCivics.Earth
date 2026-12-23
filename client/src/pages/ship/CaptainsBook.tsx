@@ -11,6 +11,8 @@ import { Link } from "wouter";
 import { SEO } from "@/components/SEO";
 import { PageWrapper } from "@/components/PageWrapper";
 import { trpc } from "@/lib/trpc";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { getLoginUrl } from "@/const";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -100,8 +102,11 @@ function CrewRoles({ existingRoles, draftRef, onSaved }: {
 }
 
 export default function CaptainsBook() {
-  const voyage = trpc.ship.myVoyage.useQuery();
-  const cases = trpc.ship.shipwright.myCases.useQuery();
+  // The page is public, so a signed-out visitor asks for nothing private: a
+  // refused read would send them to Google's sign-in before they read a word.
+  const { isAuthenticated, loading: authLoading } = useAuth();
+  const voyage = trpc.ship.myVoyage.useQuery(undefined, { enabled: isAuthenticated });
+  const cases = trpc.ship.shipwright.myCases.useQuery(undefined, { enabled: isAuthenticated });
   const logPreSail = trpc.ship.voyage.logPreSail.useMutation();
 
   const booking = voyage.data?.booking ?? null;
@@ -148,13 +153,16 @@ export default function CaptainsBook() {
           <BookOpen className="w-8 h-8 text-[#4a7c59] dark:text-[#7dd87d] shrink-0" aria-hidden="true" />
           Everything you need mid-voyage
         </h1>
-        {voyage.isLoading ? (
+        {authLoading || voyage.isLoading ? (
           <p className="text-muted-foreground">Opening the book…</p>
         ) : !booking ? (
           <div className="max-w-2xl rounded-2xl border border-[#d4a574]/50 bg-[#d4a574]/10 p-5">
             <p className="text-foreground/85">The Captain's Book opens once you have a voyage aboard her. When your booking is confirmed, come back here for the Shipwright, the pre-sail checklist, your crew roles, and your log.</p>
             <div className="mt-4 flex flex-wrap gap-3">
               <BookNowButton />
+              {!isAuthenticated && (
+                <Button asChild variant="outline"><a href={getLoginUrl("/ship/voyage")}>Sign in to open your book</a></Button>
+              )}
               <Link href="/ship/log"><Button variant="outline">Read the fleet's log</Button></Link>
             </div>
           </div>

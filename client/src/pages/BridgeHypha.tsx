@@ -13,6 +13,7 @@
 import { useParams, Link } from "wouter";
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
+import { useAuth } from "@/_core/hooks/useAuth";
 import { SEO } from "@/components/SEO";
 import { ArrowRight, ExternalLink, AlertCircle, ArrowLeft, Sparkles, FileText, Wallet, Coins, Zap } from "lucide-react";
 
@@ -27,7 +28,10 @@ export default function BridgeHypha() {
     { enabled: bridgeKey.length >= 6 },
   );
   const markSent = trpc.hyphaBridge.markHandoffSent.useMutation();
+  // The balance line is extra: asked for only when there is someone to ask about.
+  const { isAuthenticated } = useAuth();
   const claimQuery = trpc.governance.getClaimEligibility.useQuery(undefined, {
+    enabled: isAuthenticated,
     staleTime: 60 * 1000,
   });
 
