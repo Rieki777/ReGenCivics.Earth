@@ -15,7 +15,7 @@ import { chromium } from "playwright";
 import { fileURLToPath } from "url";
 import path from "path";
 import fs from "fs";
-import { revealAll, runFocusChecks, runFocusReturnChecks, runPageChecks } from "./audit-checks.mjs";
+import { revealAll, runFocusChecks, runFocusReturnChecks, runKeyChecks, runPageChecks } from "./audit-checks.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SHOTS = path.join(here, "shots");
@@ -266,6 +266,8 @@ for (const story of stories) {
         if (BEFORE[story]) await BEFORE[story](page);
       })));
     }
+    // Last, since a control that takes another's key also acts on it.
+    failures.push(...(await runKeyChecks(page, ROOT)));
     const unique = [...new Set(failures)];
     console.log(`${unique.length ? "✗" : "✓"} ${story} (${vp.name})${unique.length ? `: ${unique.length}` : ""}`);
     for (const f of unique) console.log(`    ${f}`);

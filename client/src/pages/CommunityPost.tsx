@@ -44,6 +44,7 @@ import ThreadRootsBase from "@/components/ThreadRoots";
 import { LinkPreviewCard } from "@/components/LinkPreviewCard";
 import { decodeEntities } from "@/utils/sanitize";
 import { useLinkPreview } from "@/hooks/useLinkPreview";
+import { usePanel } from "@/hooks/usePanel";
 
 type ForumPostData = inferRouterOutputs<AppRouter>["forum"]["postById"];
 
@@ -363,6 +364,8 @@ const PostCard = memo(function PostCard({
 
   // Flag dropdown state
   const [showFlagMenu, setShowFlagMenu] = useState(false);
+  // Escape closes the flag menu and focus goes back to the flag button.
+  const flagMenuRef = usePanel(showFlagMenu, () => setShowFlagMenu(false));
 
   const submitReportMutation = trpc.moderation.submitReport.useMutation({
     onSuccess: () => {
@@ -435,6 +438,7 @@ const PostCard = memo(function PostCard({
                   className="flex items-center gap-1 text-[#1a472a]/75 hover:text-amber-500 p-1 transition-colors"
                   title="Flag this content"
                   aria-label="Flag this content"
+                  aria-expanded={showFlagMenu}
                 >
                   <Flag className="w-3.5 h-3.5" />
                 </button>
@@ -443,7 +447,7 @@ const PostCard = memo(function PostCard({
                     <div
                       // touch-ok: click-catcher behind the open flag menu: a tap anywhere else closes it
                       className="fixed inset-0 z-10" onClick={() => setShowFlagMenu(false)} />
-                    <div className="absolute right-0 bottom-full mb-1 z-20 bg-[#1a472a] border border-white/20 rounded-xl shadow-xl w-52 py-1 overflow-hidden">
+                    <div ref={flagMenuRef} role="dialog" aria-label="Flag this content" className="absolute right-0 bottom-full mb-1 z-20 bg-[#1a472a] border border-white/20 rounded-xl shadow-xl w-52 py-1 overflow-hidden">
                       <p className="text-white/60 text-xs px-3 py-2 border-b border-white/10">Flag this content</p>
                       <button
                         onClick={() => {
@@ -700,6 +704,8 @@ const ReplyItem = memo(function ReplyItem({
   triedPending, flagMenuOpen, showTranslate, translated, translating, onLike, onTriedThis,
   onReplyTo, onDelete, onToggleFlagMenu, onCloseFlagMenu, onReport, onTranslate, onShowOriginal,
 }: ReplyItemProps) {
+  // Escape closes the flag menu and focus goes back to the flag button.
+  const flagMenuRef = usePanel(flagMenuOpen, onCloseFlagMenu);
   return (
     <AnimatedSection delay={index * 0.03}>
       <div id={`reply-${replyId}`} className={`bg-white rounded-xl border border-[#e8e4de] overflow-hidden ${isNested ? 'ml-6 md:ml-10' : ''}`}>
@@ -809,6 +815,7 @@ const ReplyItem = memo(function ReplyItem({
                     className="text-[#1a472a]/20 hover:text-amber-500 text-xs flex items-center gap-1 transition-colors"
                     title="Flag this reply"
                     aria-label="Flag this reply"
+                    aria-expanded={flagMenuOpen}
                   >
                     <Flag className="w-3 h-3" />
                   </button>
@@ -817,7 +824,7 @@ const ReplyItem = memo(function ReplyItem({
                       <div
                         // touch-ok: click-catcher behind the open flag menu: a tap anywhere else closes it
                         className="fixed inset-0 z-10" onClick={onCloseFlagMenu} />
-                      <div className="absolute right-0 bottom-full mb-1 z-20 bg-[#1a472a] border border-white/20 rounded-xl shadow-xl w-52 py-1 overflow-hidden">
+                      <div ref={flagMenuRef} role="dialog" aria-label="Flag this reply" className="absolute right-0 bottom-full mb-1 z-20 bg-[#1a472a] border border-white/20 rounded-xl shadow-xl w-52 py-1 overflow-hidden">
                         <p className="text-white/60 text-xs px-3 py-2 border-b border-white/10">Flag this reply</p>
                         <button
                           onClick={() => onReport(replyId, "soft")}
