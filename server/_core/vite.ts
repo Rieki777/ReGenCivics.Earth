@@ -14,6 +14,7 @@ import { isCoreHost, getCorePageContent } from "./core-crawler";
 import { applyUpShell, getUpPageContent, UP_OG_IMAGE } from "./up-crawler";
 import { upUpgradeShare } from "../lib/upUpgradeShare";
 import { upFirstPaintHtml } from "./up-first-paint";
+import { hubFirstPaintHeadScript, hubFirstPaintHtml, startAppAfterFirstPaint } from "./hub-first-paint";
 import { COOKIE_NAME } from "@shared/const";
 import { matchesUpRoute, upAppPath, isUpHostname, UP_PATH_BASE } from "@shared/upRoutes";
 import { LEARN_SLUGS } from "@shared/learnContent";
@@ -160,6 +161,26 @@ export async function setupVite(app: Express, server: Server) {
       next(e);
     }
   });
+}
+
+/**
+ * A page the server draws (ADR-89) needs no JavaScript to paint, only its
+ * HTML, stylesheet and fonts; the app's scripts asked for at high priority
+ * shared a slow phone's link with those and held the first paint back. They
+ * follow at low priority.
+ */
+/** The hub page with its first paint (ADR-89): head script, block, deferred app. */
+function withHubFirstPaint(html: string, block: string): string {
+  const { html: deferred, entry } = startAppAfterFirstPaint(lowPriorityScripts(html));
+  return deferred
+    .replace(/<head>/i, (h) => `${h}${hubFirstPaintHeadScript(entry)}`)
+    .replace('<div id="root">', () => `${block}<div id="root">`);
+}
+
+function lowPriorityScripts(html: string): string {
+  return html
+    .replace(/<script type="module"(?![^>]*fetchpriority)/g, '<script type="module" fetchpriority="low"')
+    .replace(/<link rel="modulepreload"(?![^>]*fetchpriority)/g, '<link rel="modulepreload" fetchpriority="low"');
 }
 
 export function serveStatic(app: Express) {
@@ -558,9 +579,17 @@ export function serveStatic(app: Express) {
     const upFirstPaint = upPath !== null
       ? upFirstPaintHtml(isUpHostname(_req.headers.host) ? "" : UP_PATH_BASE, upPath, { signedIn: hasSession })
       : undefined;
+    // The hub's home and cooperative pages get the same, for visitors without
+    // a session (ADR-89, server/_core/hub-first-paint.tsx). Not on CORE's
+    // host, whose "/" is the church, nor on a 404.
+    const hubFirstPaint = upPath === null && !isCoreHost(_req.headers.host) && !isNotFound
+      ? hubFirstPaintHtml(reqPath, { signedIn: hasSession })
+      : undefined;
     const shaped = upPath !== null
       ? applyUpShell(injected, path.resolve(distPath, "assets"), { firstPaint: upFirstPaint })
-      : injected;
+      : hubFirstPaint
+        ? withHubFirstPaint(injected, hubFirstPaint)
+        : injected;
     const withContent = crawlerContent ? injectCrawlerContent(shaped, crawlerContent) : shaped;
 
     // Per-request CSP nonce substitution. Same applyNonce helper used

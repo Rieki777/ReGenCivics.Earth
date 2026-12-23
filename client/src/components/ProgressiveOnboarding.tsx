@@ -15,6 +15,7 @@ import { useAuth } from '@/_core/hooks/useAuth';
 import { cdnImg } from "@/lib/utils";
 import { COOP } from "@shared/fund";
 import { SITE_TAGLINE } from "@shared/siteCopy";
+import { takeFirstPaintTap, useFirstPaint, useServerFirstPaint } from "@/lib/firstPaint";
 
 const VISIT_KEY = 'regen_civics_visit_count';
 const ONBOARDING_DISMISSED_KEY = 'regen_civics_onboarding_dismissed';
@@ -87,8 +88,22 @@ const pathCards = [
   },
 ];
 
+/** Return visitor = visited at least once before AND hasn't dismissed onboarding. */
+function readReturnVisitor(): boolean {
+  try {
+    const visitCount = parseInt(localStorage.getItem(VISIT_KEY) || '0', 10);
+    return visitCount >= 1 && localStorage.getItem(ONBOARDING_DISMISSED_KEY) !== 'true';
+  } catch {
+    return false;
+  }
+}
+
 export function useIsReturnVisitor(): boolean {
-  const [isReturn, setIsReturn] = useState(false);
+  // On a page the server drew (ADR-89) the greeting is already on screen, as
+  // its inline script chose it (data-fp-return on <html>, same test), so read
+  // it now rather than switch "Welcome" to "Welcome Back" a frame later.
+  const firstPaint = useFirstPaint();
+  const [isReturn, setIsReturn] = useState(() => firstPaint && readReturnVisitor());
   
   useEffect(() => {
     try {
@@ -240,7 +255,13 @@ export function ProgressiveOnboarding({ onShowFullPage }: { onShowFullPage: () =
   // Track which card has its "more" panel expanded. Only one expanded at a
   // time; tapping a second card collapses the first. Expanding also flips
   // the card's image to its activated variant via PathCardImage.forceActivated.
-  const [expandedCard, setExpandedCard] = useState<string | null>(null);
+  // A card's More tapped on the server's copy before the app loaded opens here.
+  const [expandedCard, setExpandedCard] = useState<string | null>(
+    () => takeFirstPaintTap((t) => t.startsWith('more:'))?.slice(5) ?? null,
+  );
+  // The server can't see localStorage, so its copy carries both greetings and
+  // its inline script shows one (ADR-89).
+  const serverDraw = useServerFirstPaint();
 
   const userPaths = {
     fund: profile?.path === 'investor' || !!investorInquiry,
@@ -259,14 +280,24 @@ export function ProgressiveOnboarding({ onShowFullPage }: { onShowFullPage: () =
             className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-3 text-shadow-strong"
             style={{ fontFamily: 'var(--font-display)' }}
           >
-            {isNewcomer ? (
+            {serverDraw ? (
+              <>
+                <span className="fp-newcomer">Welcome to <span className="text-[#7dd87d]">ReGen</span> Civics</span>
+                <span className="fp-return">Welcome Back to <span className="text-[#7dd87d]">ReGen</span> Civics</span>
+              </>
+            ) : isNewcomer ? (
               <>Welcome to <span className="text-[#7dd87d]">ReGen</span> Civics</>
             ) : (
               <>Welcome Back to <span className="text-[#7dd87d]">ReGen</span> Civics</>
             )}
           </h1>
           <p className="text-white/80 text-base md:text-lg max-w-xl mx-auto text-shadow-subtle">
-            {isNewcomer
+            {serverDraw ? (
+              <>
+                <span className="fp-newcomer">{`${SITE_TAGLINE} Pick a path to start.`}</span>
+                <span className="fp-return">Where would you like to go?</span>
+              </>
+            ) : isNewcomer
               ? `${SITE_TAGLINE} Pick a path to start.`
               : "Where would you like to go?"}
           </p>
@@ -338,6 +369,7 @@ export function ProgressiveOnboarding({ onShowFullPage }: { onShowFullPage: () =
                     e.stopPropagation();
                     setExpandedCard(isExpanded ? null : card.id);
                   }}
+                  data-fp-tap={`more:${card.id}`}
                   aria-expanded={isExpanded}
                   className="mt-3 inline-flex items-center gap-1 text-[10px] md:text-xs font-semibold uppercase tracking-wider text-white/65 hover:text-white transition-colors"
                   style={{ textShadow: '0 2px 6px rgba(0,0,0,0.9)' }}
@@ -367,6 +399,7 @@ export function ProgressiveOnboarding({ onShowFullPage }: { onShowFullPage: () =
         <Button
           variant="ghost"
           onClick={onShowFullPage}
+          data-fp-tap="full-page"
           className="text-white/80 hover:text-white hover:bg-white/10 text-sm font-medium group"
         >
           <ChevronDown className="w-4 h-4 mr-1 group-hover:translate-y-0.5 transition-transform" />

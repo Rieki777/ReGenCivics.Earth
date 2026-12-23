@@ -23,6 +23,8 @@
  */
 
 import { Link } from "wouter";
+import { useLayoutEffect, useState } from "react";
+import { removeHubFirstPaint, useFirstPaint } from "@/lib/firstPaint";
 import { Button } from "@/components/ui/button";
 import {
   ArrowRight,
@@ -54,6 +56,18 @@ import TakePartJourney from "@/components/InvestorJourney";
 import { RelatedContent, relatedContentMap } from "@/components/RelatedContent";
 import { PageWrapper } from "@/components/PageWrapper";
 import { cdnImg } from "@/lib/utils";
+
+/**
+ * The top of each painting, cut from it as /api/img serves it (ADR-89): the
+ * first screen's part, which paints well before the whole one arrives (43 KB
+ * against 537 KB on a phone, 176 KB against 989 KB on a computer). The share
+ * is rows cut over the painting's rows. Re-cut both if a painting changes;
+ * client/index.html preloads the same addresses.
+ */
+const FUND_BG_TOP = "/images/backgrounds/fund-desktop-top.webp";
+const FUND_BG_TOP_SHARE = 1000 / 4939;
+const FUND_BG_MOBILE_TOP = "/images/backgrounds/fund-mobile-top.webp";
+const FUND_BG_MOBILE_TOP_SHARE = 960 / 6425;
 
 const COOP_SECTIONS: TocSection[] = [
   { id: "coop-principles", title: "Design principles" },
@@ -134,6 +148,19 @@ const AUDIENCES: {
 const HEADING_STYLE = { fontFamily: "var(--font-display)" } as const;
 const BODY_STYLE = { fontFamily: "var(--font-body)" } as const;
 const ACCENT_STYLE = { fontFamily: "var(--font-accent)" } as const;
+/**
+ * A soft shade in the page's own blend colour behind the hero's words. The
+ * hero's veil is light so the painting shows, and its words sat on the bright
+ * cloud bank: the statement measured 1.2 to 2.2:1 on phones and 2.3:1 on a
+ * computer, the heading 2.5:1 on a computer. With the shade and white words
+ * every line is 5.8:1 or more, measured against the painting's own pixels at
+ * 360 to 1920 wide (2026-12-23). The audit can't see this: it measures words
+ * against colours and skips a picture.
+ */
+const HERO_SHADE_STYLE = {
+  background:
+    "radial-gradient(ellipse 85% 70% at 50% 60%, rgba(8, 26, 30, 0.72) 0%, rgba(8, 26, 30, 0.58) 55%, rgba(8, 26, 30, 0) 100%)",
+} as const;
 
 const PRIMARY_CTA_CLASS =
   "bg-amber-400 text-[#1a472a] hover:bg-amber-300 font-bold px-8 py-4 text-lg w-full sm:w-auto h-auto min-h-[48px] shadow-[0_0_20px_rgba(251,191,36,0.5),0_0_40px_rgba(251,191,36,0.25)] hover:shadow-[0_0_30px_rgba(251,191,36,0.7),0_0_60px_rgba(251,191,36,0.35)] transition-shadow";
@@ -144,6 +171,14 @@ const SECONDARY_CTA_CLASS =
   "border-2 border-amber-400/70 bg-transparent text-amber-300 hover:bg-amber-400/10 hover:text-amber-200 font-bold px-8 py-4 text-lg w-full sm:w-auto h-auto min-h-[48px]";
 
 export default function Fund() {
+  // The server drew this page before the app loaded (ADR-89): its heading is
+  // already inked in, and this frame paints the same page, so the server's
+  // copy goes now, before the paint.
+  const firstPaint = useFirstPaint();
+  const [inked] = useState(firstPaint);
+  useLayoutEffect(() => {
+    removeHubFirstPaint();
+  }, []);
   const heroImages = [
     cdnImg("https://assets.regencivics.earth/OfqiIKxSsWfMhFwN.webp", 1920),
     cdnImg("https://assets.regencivics.earth/AxJkbpktjcGvTnJs.webp", 900),
@@ -157,6 +192,10 @@ export default function Fund() {
       mobileBackgroundImage={cdnImg("https://assets.regencivics.earth/AxJkbpktjcGvTnJs.webp", 900)}
       blurPlaceholder={cdnImg("https://assets.regencivics.earth/mCYNtInTzAALMYmI.webp")}
       mobileBlurPlaceholder={cdnImg("https://assets.regencivics.earth/CPfORGmZXXuBnUvg.webp")}
+      topImage={FUND_BG_TOP}
+      topImageShare={FUND_BG_TOP_SHARE}
+      mobileTopImage={FUND_BG_MOBILE_TOP}
+      mobileTopImageShare={FUND_BG_MOBILE_TOP_SHARE}
       overlayOpacity={0.65}
       theme="ocean"
       blendColor="12, 42, 48"
@@ -204,7 +243,12 @@ export default function Fund() {
 
       {/* Hero */}
       <section className="min-h-[70vh] flex flex-col items-center justify-center px-4 py-16 md:py-24">
-        <div className="max-w-4xl mx-auto text-center">
+        <div className="relative isolate max-w-4xl mx-auto text-center">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-x-3 -inset-y-6 -z-10 rounded-[2rem]"
+            style={HERO_SHADE_STYLE}
+          />
           <AnimatedSection animation="fade-in">
             <div
               className="inline-flex items-center gap-2 px-4 py-2 mb-6 rounded-full glass-panel-light text-amber-400 text-base"
@@ -223,7 +267,7 @@ export default function Fund() {
               {COOP.name}
             </p>
             <h1
-              className="ink-reveal text-4xl md:text-6xl lg:text-7xl font-bold mb-6 text-white leading-tight text-shadow-strong"
+              className={`ink-reveal${inked ? " ink-reveal-on" : ""} text-4xl md:text-6xl lg:text-7xl font-bold mb-6 text-white leading-tight text-shadow-strong`}
               style={HEADING_STYLE}
             >
               {COOP.tagline}
@@ -232,7 +276,7 @@ export default function Fund() {
 
           <AnimatedSection animation="slide-up" delay={400}>
             <p
-              className="text-lg md:text-xl text-white/85 mb-8 leading-relaxed max-w-3xl mx-auto text-shadow-subtle safe-prose"
+              className="text-lg md:text-xl text-white mb-8 leading-relaxed max-w-3xl mx-auto text-shadow-subtle safe-prose"
               style={BODY_STYLE}
             >
               {COOP.statement}

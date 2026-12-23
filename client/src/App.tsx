@@ -49,6 +49,7 @@ const MobileMoreMenu = lazy(() => import("./components/mobile/MobileMoreMenu").t
 const SiteFooter = lazy(() => import("./components/SiteFooter"));
 import { AfterPageIdle } from "./components/AfterPageIdle";
 import { HARVEST_CAPTURE_EVENT } from "./components/harvestCaptureEvent";
+import { endFirstPaintMode, removeHubFirstPaint } from "./lib/firstPaint";
 import { StructuredData } from "./components/StructuredData";
 import { TaoSpinner } from "./components/TaoSpinner";
 import { AdminAuthGate } from "./components/admin/AdminAuthGate";
@@ -583,6 +584,15 @@ function StripStaleAuthErrorParams() {
 
 function MainApp() {
   const [location] = useLocation();
+  // The server drew the first page (ADR-89); the first move to another page
+  // ends that, so later pages fade in as before, and takes the copy away if
+  // the drawn page never mounted to do it itself.
+  const [firstLocation] = useState(location);
+  useEffect(() => {
+    if (location === firstLocation) return;
+    endFirstPaintMode();
+    removeHubFirstPaint();
+  }, [location, firstLocation]);
   const adminMode = isAdminRoute(location);
   // Admin pages and live session boards both drop the site chrome.
   const bareMode = adminMode || isSessionBoardRoute(location);

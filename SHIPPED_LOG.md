@@ -13,6 +13,16 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-23 (hub): the home and cooperative pages show before the app loads
+
+- **Why**: on a first visit a phone showed nothing on `/` or `/fund` until all of the app's JavaScript had loaded and run, about 6 seconds on a slow phone. ADR-89.
+- **The server draws them**: for a visitor without a session, the server renders the app's own components for `/` and `/fund` (the nav, the page and the welcome dialog) into the HTML (`server/_core/hub-first-paint.tsx`). The app takes over with no flash and no shift. Taps made before it does are kept: Skip and close work at once, and the menu, search, a card's More and the full landing page open when the app arrives. Signed-in members get the plain page, and so does everyone if the drawing throws.
+- **Paintings**: the home phone painting is 197 KB (was 747 KB). Both pages paint the top of their painting first from a small cut (43 to 206 KB) that lands on the same pixels as the whole one.
+- **Numbers** (throttled phone, first visit, local production builds of main and this change, three runs each taking turns): home's first paint 5.8 s to 4.4 s (middle run) and the cooperative page's 5.6 s to 4.5 s. The largest paint was the painting fading in after the app, 12.0 s on home and 15.7 s on the cooperative page, and is now the first paint (4.5 and 5.1 s in the same runs). Layout shift 0, first-load JavaScript unchanged at 237 KB gzip.
+- **Checks**: `server/hubFirstPaint.test.ts` renders both pages in Node, including a drawing that throws. Member, returning visitor, crawler and no-cache checks on a local server; the top cuts compared with the whole paintings at seven screen sizes; late fonts tested with Arial, Verdana and Tahoma.
+- **The cooperative page's opening words read over the clouds**: its statement sat on the painting's bright cloud bank at 1.2 to 2.2:1 on phones and 2.3:1 on a computer, found by the coordinator on the live site. A soft shade in the page's blend colour behind the hero's words, and white words, bring every line to 5.8:1 or more from 360 to 1920 wide, measured against the painting's own pixels. ui:audit's story passed it, because the audit measures words against colours and skips pictures.
+- **Left for later**: the service worker's 100 MB precache, in its own pull request.
+
 ## 2026-12-23 (United Planet): sign-in remembers your mission, and speaks in United Planet's name
 
 - **Why**: the coordinator's review of the live site. Each point was measured before it was changed.
