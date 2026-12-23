@@ -2,6 +2,12 @@
  * Schedule Page
  * Design: Magical community gathering space theme
  * Features: Calendar integration, live session join info
+ *
+ * Two pages in one address (2026-12-23). While the Season has sessions to come
+ * this is the schedule. Any other time, and while the site does not know yet,
+ * it is QuietSchedule: the weeks that ran, then what comes next. Which one is
+ * worked out from the live rows and the pause switch (shared/seasonProgress.ts),
+ * so nobody has to flip it back.
  */
 
 import { useState, useEffect } from 'react';
@@ -36,7 +42,11 @@ import { useAuth } from '@/_core/hooks/useAuth';
 import { CalendarCta } from "@/components/CalendarCta";
 import { CalendarFeedUrls } from "@/components/CalendarFeedUrls";
 import { CalendarOptions } from "@/components/CalendarOptions";
-import { LivePauseNotice, useLivePause } from "@/components/LivePauseNotice";
+import { useLivePause } from "@/components/LivePauseNotice";
+import { QuietSchedule } from "@/components/schedule/QuietSchedule";
+import { useSeasonWeeks } from "@/components/schedule/SeasonRecordings";
+import { seasonProgress } from "@shared/seasonProgress";
+import { ACTIVE_SEASON, SEASON_SCHEDULES } from "@shared/seasonSchedule";
 import { liveSeriesOf } from "@shared/livePause";
 import {
   PastEventCollapsedMeta,
@@ -50,7 +60,6 @@ import {
   resolveEventStart,
 } from "@/lib/eventTemporal";
 import {
-  upcomingEventsFallback,
   upcomingOpenAccessSessions as listUpcomingOpenAccessSessions,
   parseCompactUtc,
   openAccessGoogleUrl,
@@ -59,7 +68,6 @@ import {
   buildIcsDataUrl,
   OPEN_ACCESS_PITCH,
   sessionTopic,
-  SESSION_TIME_ZONE,
 } from "@/lib/seasonEvents";
 import { SessionBoardLink } from "@/components/SessionBoardLink";
 import {
@@ -131,16 +139,22 @@ export default function Schedule() {
     (signupCountsData ?? []).map(({ eventId, count }) => [eventId, Number(count)])
   );
 
-  // Use DB events if available, otherwise fall back to hardcoded list until DB is ready
-  // The fallback carries every catalog date, past ones included, and its rows
-  // have no `status` for the upcoming filter to key off. So until the query
-  // resolved, the Upcoming tab listed May, June, July and August 2026 as though
-  // they were still to come. Brief, but it is the first thing a reader sees and
-  // it is wrong. Drop anything already past before it can render.
-  const todayYmd = new Date().toLocaleDateString("en-CA", { timeZone: SESSION_TIME_ZONE });
-  const fallbackEvents = upcomingEventsFallback.filter(e => e.date >= todayYmd);
+  // Where the Season stands, from its rows and the pause switch. The catalog's
+  // own dates never stand in for the rows: they are the days the Season was
+  // first published with, and it has moved and paused since.
+  const now = new Date();
+  const seasonConfig = SEASON_SCHEDULES[ACTIVE_SEASON];
+  const seasonWeeks = useSeasonWeeks();
+  const progress = seasonProgress({
+    rows: seasonWeeks.rows,
+    paused: pause.known ? pause.season2 : null,
+    now,
+    total: seasonConfig.weeks.length,
+  });
+  const live = progress.phase === "running" || progress.phase === "before";
+  const settling = pause.loading || seasonWeeks.loading;
 
-  const upcomingEvents = (dbEvents && dbEvents.length > 0 ? dbEvents : fallbackEvents).map(ev => ({
+  const upcomingEvents = (dbEvents ?? []).map(ev => ({
     ...ev,
     startTime: (ev as any).startTime ?? null,
     googleCalendarUrl: (ev as any).googleCalendarUrl ?? ((ev as any).startTime ? buildGoogleCalendarUrl(ev as any) : ''),
@@ -244,6 +258,79 @@ export default function Schedule() {
     );
   };
 
+  // The next session on the calendar, for search engines. None, no event.
+  const nextEvent = upcomingEvents
+    .filter((e) => e.startTime && !isScheduleEventPast(e as any) && !isPausedEvent(e))
+    .sort((a, b) => (toMs(a.startTime) ?? 0) - (toMs(b.startTime) ?? 0))[0];
+
+  const openAccessOn = pause.known && !pause.open_access;
+  const nextOpenCard =
+    openAccessOn && nextOpenAccessSession && nextOpenStart && nextOpenEnd ? (
+      <section className="py-8 px-4">
+        <div className="container mx-auto max-w-5xl">
+          <div className="bg-[#0d2818]/75 rounded-2xl p-6 border border-[#7dd87d]/50 ring-2 ring-[#7dd87d]/20">
+            <span className="inline-block bg-[#7dd87d] text-[#1a472a] text-xs font-bold px-2 py-0.5 rounded-full mb-2">
+              NEXT SESSION
+            </span>
+            <h2 className="text-xl font-bold text-white mb-1">Open Access Session</h2>
+            <p className="text-white font-semibold text-sm">{formatLocalDate(nextOpenStart)}</p>
+            <p className="text-white/80 text-sm mb-4">
+              {formatRangeWithReference(nextOpenStart, nextOpenEnd)}
+            </p>
+            {(() => {
+              const topic = sessionTopic(nextOpenAccessSession.date);
+              if (!topic) return null;
+              return (
+                <div className="mb-4 rounded-lg bg-[#7dd87d]/15 border border-[#7dd87d]/30 p-4">
+                  <div className="text-[#7dd87d] text-[10px] font-bold tracking-wider uppercase mb-1">This session</div>
+                  <div className="text-white font-semibold text-sm mb-1">{topic.headline}</div>
+                  <p className="text-white/75 text-xs leading-relaxed">{topic.body}</p>
+                </div>
+              );
+            })()}
+            {/* The standing pitch stays put whether or not this one has a topic:
+                a first-time reader still needs to know who the session is for. */}
+            <p className="text-white/80 text-sm mb-4">Every new moon. {OPEN_ACCESS_PITCH}</p>
+            <CalendarCta
+              googleUrl={openAccessGoogleUrl(nextOpenAccessSession)}
+              appleUrl={openAccessIcsUrl(nextOpenAccessSession)}
+              appleDownload="regen-civics-open-session.ics"
+            />
+            {followingOpenAccessSessions.length > 0 && (
+              <div className="mt-4">
+                <p className="text-xs uppercase tracking-wider text-[#7dd87d] font-bold mb-1">Also coming up</p>
+                <ul className="text-white/80 text-sm space-y-0.5">
+                  {followingOpenAccessSessions.map((s) => {
+                    const start = parseCompactUtc(s.startUtc);
+                    return (
+                      <li key={s.date}>
+                        {formatLocalDateShort(start)} · {formatStartWithReference(start)}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+    ) : null;
+
+  // #23. Token balance for signed-in users.
+  const tokenPill = user && tokenData && tokenData.balance > 0 && (
+      <section className="px-4 pt-4">
+        <div className="container mx-auto max-w-4xl">
+          <div className="inline-flex items-center gap-2 bg-[#0d2818]/75 border border-[#7dd87d]/40 rounded-full px-4 py-2">
+            <span className="w-5 h-5 rounded-full bg-[#7dd87d]/30 flex items-center justify-center text-xs">
+              <svg className="w-3 h-3 text-[#7dd87d]" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/></svg>
+            </span>
+            <span className="text-[#7dd87d] font-semibold text-sm">$ReGen Balance: {tokenData.balance}</span>
+            <span className="text-white/80 text-xs">from {tokenData.entries.length} event{tokenData.entries.length !== 1 ? 's' : ''}</span>
+          </div>
+        </div>
+      </section>
+    );
+
   const formatDate = (dateStr: string) => {
     // Parse date parts directly to avoid timezone issues
     const [year, month, day] = dateStr.split('-').map(Number);
@@ -260,8 +347,8 @@ export default function Schedule() {
     <PageWrapper>
     <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#2d5a3d] to-[#1a472a]">
       {/* Open Session Announcement Banner. Gone while Open Access is paused. */}
-      {!pause.open_access && nextOpenAccessSession && nextOpenStart && (
-        <div className="bg-[#7dd87d]/20 border-b border-[#7dd87d]/30 px-4 py-3 text-center">
+      {openAccessOn && nextOpenAccessSession && nextOpenStart && (
+        <div className="bg-[#0d2818]/85 border-b border-[#7dd87d]/40 px-4 py-3 text-center">
           <p className="text-[#7dd87d] font-medium text-sm md:text-base">
             🌿 Next Open Access Session: {formatLocalDate(nextOpenStart)} at {formatStartWithReference(nextOpenStart)}.{" "}
             {sessionTopic(nextOpenAccessSession.date)
@@ -271,14 +358,40 @@ export default function Schedule() {
         </div>
       )}
       <BackButton />
-      <SEO {...pageSEO.schedule} />
-      <JsonLD data={schemas.event({
-        name: "ReGen Civics Open Community Call",
-        description: "Monthly community sessions, open calls, and events where regenerators connect, coordinate, and co-create the ReGenerative Renaissance. Join investors, land stewards, and players.",
-        startDate: "2026-04-01",
-        url: "https://regencivics.earth/schedule",
-      })} />
-      
+      <SEO
+        {...pageSEO.schedule}
+        description={live ? pageSEO.schedule.description : `Recordings of ReGen Civics ${seasonConfig.name}, what comes next, and any dates ahead.`}
+      />
+      {nextEvent && (
+        <JsonLD data={schemas.event({
+          name: nextEvent.title,
+          description: nextEvent.description ?? pageSEO.schedule.description,
+          startDate: new Date(nextEvent.startTime as string).toISOString(),
+          url: `https://regencivics.earth/events/${nextEvent.id}`,
+        })} />
+      )}
+
+      {!live ? (
+        <QuietSchedule
+          seasonName={seasonConfig.name}
+          total={seasonConfig.weeks.length}
+          progress={progress}
+          openAccessPaused={pause.open_access}
+          // Until both answers are in, hold the space: a running Season is about to show its schedule.
+          weeks={settling ? null : seasonWeeks.ran}
+          loading={settling}
+          nextOpen={nextOpenCard}
+          coming={upcomingEvents
+            .filter((e) => pause.known && e.startTime && !isScheduleEventPast(e as any) && !isPausedEvent(e))
+            // The next Open Access session has its own card above.
+            .filter((e) => !(nextOpenCard && liveSeriesOf(e as any) === "open_access"))
+            .map((e) => ({ id: e.id, title: e.title, start: new Date(e.startTime as string) }))}
+          now={now}
+        >
+          {tokenPill}
+        </QuietSchedule>
+      ) : (
+      <>
       {/* Hero Section */}
       <section className="relative min-h-[50vh] flex items-center justify-center overflow-hidden">
         <div className="absolute inset-0">
@@ -294,7 +407,7 @@ export default function Schedule() {
         </div>
         
         <div className="relative z-10 container mx-auto px-4 text-center">
-          <div className="inline-flex items-center gap-2 bg-[#7dd87d]/20 backdrop-blur-sm px-4 py-2 rounded-full mb-6 border border-[#7dd87d]/30">
+          <div className="inline-flex items-center gap-2 bg-[#0d2818]/85 px-4 py-2 rounded-full mb-6 border border-[#7dd87d]/40">
             <Calendar className="w-5 h-5 text-[#7dd87d]" />
             <span className="text-[#7dd87d] font-medium">Season 2 Schedule</span>
           </div>
@@ -313,77 +426,20 @@ export default function Schedule() {
       </section>
 
       {/* The next open session, then the three ways to subscribe. */}
-      {pause.any && (
-        <section className="py-8 px-4">
-          <div className="container mx-auto max-w-5xl">
-            <LivePauseNotice />
-          </div>
-        </section>
-      )}
-      {!pause.open_access && nextOpenAccessSession && nextOpenStart && nextOpenEnd && (
-        <section className="py-8 px-4">
-          <div className="container mx-auto max-w-5xl">
-            <div className="bg-gradient-to-br from-[#7dd87d]/25 to-[#4a7c59]/15 backdrop-blur-sm rounded-2xl p-6 border border-[#7dd87d]/40 ring-2 ring-[#7dd87d]/20">
-              <span className="inline-block bg-[#7dd87d] text-[#1a472a] text-xs font-bold px-2 py-0.5 rounded-full mb-2">
-                NEXT SESSION
-              </span>
-              <h2 className="text-xl font-bold text-white mb-1">Open Access Session</h2>
-              <p className="text-white font-semibold text-sm">{formatLocalDate(nextOpenStart)}</p>
-              <p className="text-white/65 text-sm mb-4">
-                {formatRangeWithReference(nextOpenStart, nextOpenEnd)}
-              </p>
-              {(() => {
-                const topic = sessionTopic(nextOpenAccessSession.date);
-                if (!topic) return null;
-                return (
-                  <div className="mb-4 rounded-lg bg-[#7dd87d]/15 border border-[#7dd87d]/30 p-4">
-                    <div className="text-[#7dd87d] text-[10px] font-bold tracking-wider uppercase mb-1">This session</div>
-                    <div className="text-white font-semibold text-sm mb-1">{topic.headline}</div>
-                    <p className="text-white/75 text-xs leading-relaxed">{topic.body}</p>
-                  </div>
-                );
-              })()}
-              {/* The standing pitch stays put whether or not this one has a topic:
-                  a first-time reader still needs to know who the session is for. */}
-              <p className="text-white/70 text-xs mb-4">Every new moon. {OPEN_ACCESS_PITCH}</p>
-              <CalendarCta
-                googleUrl={openAccessGoogleUrl(nextOpenAccessSession)}
-                appleUrl={openAccessIcsUrl(nextOpenAccessSession)}
-                appleDownload="regen-civics-open-session.ics"
-              />
-              {followingOpenAccessSessions.length > 0 && (
-                <div className="mt-4">
-                  <p className="text-[10px] uppercase tracking-wider text-[#7dd87d]/80 font-bold mb-1">Also coming up</p>
-                  <ul className="text-white/60 text-xs space-y-0.5">
-                    {followingOpenAccessSessions.map((s) => {
-                      const start = parseCompactUtc(s.startUtc);
-                      return (
-                        <li key={s.date}>
-                          {formatLocalDateShort(start)} · {formatStartWithReference(start)}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-      )}
+      {nextOpenCard}
 
       {!pause.any && <CalendarOptions />}
 
       {/* Live call join info */}
-      {!pause.season2 && (
       <section className="py-12 px-4">
         <div className="container mx-auto max-w-4xl">
-          <div className="bg-gradient-to-r from-[#7dd87d]/20 to-[#4a7c59]/20 backdrop-blur-sm rounded-2xl p-6 border border-[#7dd87d]/30">
+          <div className="bg-[#0d2818]/75 rounded-2xl p-6 border border-[#7dd87d]/30">
             <div className="flex items-center gap-3 mb-4">
               <Video className="w-6 h-6 text-[#7dd87d]" />
               <h2 className="text-xl font-bold text-white">Join every episode live</h2>
             </div>
 
-            <p className="text-white/60 text-sm mb-4">Join via your browser. No download required.</p>
+            <p className="text-white/85 text-sm mb-4">Join via your browser. No download required.</p>
 
             <a
               href={siteJoinUrl()}
@@ -399,12 +455,10 @@ export default function Schedule() {
         </div>
       </section>
 
-      )}
-
       {/* The floor under every one-click subscribe path above. See the
           component for why a copyable URL has to exist alongside the buttons. */}
       {!pause.any && (
-      <section className="py-8 px-4">
+      <section className="py-8 px-4 bg-[#0d2818]/70">
         <div className="container mx-auto max-w-4xl">
           <CalendarFeedUrls />
         </div>
@@ -419,13 +473,13 @@ export default function Schedule() {
       {/* Follow Along with YouTube. FOLLOW_ALONG_HREF links here. */}
       <section id="follow-along" className="py-8 px-4 scroll-mt-24">
         <div className="container mx-auto max-w-4xl">
-          <div className="bg-gradient-to-r from-[#7dd87d]/20 to-[#4a7c59]/20 backdrop-blur-sm rounded-2xl p-6 border border-[#7dd87d]/30">
+          <div className="bg-[#0d2818]/75 rounded-2xl p-6 border border-[#7dd87d]/30">
             <div className="text-center">
               <h3 className="text-2xl font-bold text-white mb-3">Follow Along with the Whole Season!</h3>
               <p className="text-[#7dd87d] text-lg font-semibold mb-2">
                 Seasons are streamed live on YouTube!
               </p>
-              <p className="text-white/70 mb-4 max-w-2xl mx-auto">
+              <p className="text-white/85 mb-4 max-w-2xl mx-auto">
                 You can follow the season even if your project isn't selected. Add the whole season to your calendar and tune in each week. Sometimes there are opportunities for the audience to ask questions and participate.
                 {(APPLICATIONS.followAlong || APPLICATIONS.rolling) && (
                   <>
@@ -466,20 +520,7 @@ export default function Schedule() {
         </div>
       </section>
 
-      {/* #23. Token balance widget for signed-in users */}
-      {user && tokenData && tokenData.balance > 0 && (
-        <section className="px-4 pt-4">
-          <div className="container mx-auto max-w-4xl">
-            <div className="inline-flex items-center gap-2 bg-[#7dd87d]/15 border border-[#7dd87d]/30 rounded-full px-4 py-2">
-              <span className="w-5 h-5 rounded-full bg-[#7dd87d]/30 flex items-center justify-center text-xs">
-                <svg className="w-3 h-3 text-[#7dd87d]" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/></svg>
-              </span>
-              <span className="text-[#7dd87d] font-semibold text-sm">$ReGen Balance: {tokenData.balance}</span>
-              <span className="text-white/60 text-xs">from {tokenData.entries.length} event{tokenData.entries.length !== 1 ? 's' : ''}</span>
-            </div>
-          </div>
-        </section>
-      )}
+      {tokenPill}
 
       {/* Events List */}
       <section className="py-12 px-4">
@@ -492,34 +533,34 @@ export default function Schedule() {
           <div className="flex justify-center gap-2 mb-8">
             <button
               onClick={() => { setActiveTab("upcoming"); setExpandedEvent(null); }}
-              className={`px-5 py-2 rounded-xl font-medium text-sm transition-colors ${
+              className={`min-h-11 px-5 py-2 rounded-xl font-medium text-sm transition-colors ${
                 activeTab === "upcoming"
                   ? "bg-[#7dd87d] text-[#1a472a]"
-                  : "bg-white/10 text-white/60 hover:bg-white/15 hover:text-white"
+                  : "bg-white/10 text-white/85 hover:bg-white/15 hover:text-white"
               }`}
             >
               Upcoming
             </button>
             <button
               onClick={() => { setActiveTab("historical"); setExpandedEvent(null); }}
-              className={`px-5 py-2 rounded-xl font-medium text-sm transition-colors ${
+              className={`min-h-11 px-5 py-2 rounded-xl font-medium text-sm transition-colors ${
                 activeTab === "historical"
                   ? "bg-[#7dd87d] text-[#1a472a]"
-                  : "bg-white/10 text-white/60 hover:bg-white/15 hover:text-white"
+                  : "bg-white/10 text-white/85 hover:bg-white/15 hover:text-white"
               }`}
             >
               Historical
             </button>
           </div>
           <p className="text-center mb-8">
-            <Link href="/recordings" className="text-[#7dd87d] text-sm font-semibold hover:underline">
+            <Link href="/recordings" className="inline-flex min-h-11 items-center text-[#7dd87d] text-sm font-semibold hover:underline">
               All recordings
             </Link>
           </p>
 
           <div className="space-y-4">
             {filteredEvents.length === 0 && (
-              <p className="text-center text-white/70 py-8">
+              <p className="text-center text-white/85 py-8">
                 {activeTab === "upcoming" ? "No upcoming events scheduled yet." : "No past events to show."}
               </p>
             )}
@@ -534,7 +575,7 @@ export default function Schedule() {
               return (
               <div 
                 key={event.id}
-                className={`bg-white/5 backdrop-blur-sm rounded-2xl border transition-all duration-300 overflow-hidden ${isPast ? 'opacity-80' : ''} ${
+                className={`bg-[#0d2818]/70 rounded-2xl border transition-all duration-300 overflow-hidden ${
                   event.type === 'open' 
                     ? 'border-[#7dd87d]/50 ring-2 ring-[#7dd87d]/20' 
                     : 'border-[#7dd87d]/20 hover:border-[#7dd87d]/40'
@@ -553,11 +594,11 @@ export default function Schedule() {
                       </span>
                     )}
                     <h3 className="text-xl font-bold text-white">
-                      <Link href={`/events/${event.id}`} className="hover:text-[#7dd87d] transition-colors" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
+                      <Link href={`/events/${event.id}`} className="inline-flex items-center pointer-coarse:min-h-11 hover:text-[#7dd87d] transition-colors" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
                         {event.title}
                       </Link>
                     </h3>
-                    <div className="flex flex-wrap items-center gap-4 mt-2 text-white/60">
+                    <div className="flex flex-wrap items-center gap-4 mt-2 text-white/85">
                       <span className="flex items-center gap-1">
                         <Calendar className="w-4 h-4" />
                         {(event as any).startTime
@@ -614,7 +655,7 @@ export default function Schedule() {
                       {effectiveExpanded === event.id ? (
                         <ChevronUp className="w-5 h-5 text-[#7dd87d]" />
                       ) : (
-                        <ChevronDown className="w-5 h-5 text-white/70" />
+                        <ChevronDown className="w-5 h-5 text-white/85" />
                       )}
                     </button>
                   </div>
@@ -642,7 +683,7 @@ export default function Schedule() {
                     />
                   ) : (
                   <div className="px-6 pb-6 pt-0 border-t border-white/10">
-                    <p className="text-white/70 mb-6 mt-4 safe-prose">{event.description}</p>
+                    <p className="text-white/85 mb-6 mt-4 safe-prose">{event.description}</p>
                     {(event as any).guestSpeakerName && (
                       <div className="bg-[#7dd87d]/10 border border-[#7dd87d]/20 rounded-xl px-4 py-3 mb-4 flex items-start gap-3">
                         <div className="w-8 h-8 rounded-full bg-[#7dd87d]/20 flex items-center justify-center flex-shrink-0 mt-0.5">
@@ -653,7 +694,7 @@ export default function Schedule() {
                             With {(event as any).guestSpeakerName}{(event as any).guestSpeakerTopic ? ` on ${(event as any).guestSpeakerTopic}` : ''}
                           </p>
                           {(event as any).guestSpeakerBio && (
-                            <p className="text-white/70 text-xs mt-1">{(event as any).guestSpeakerBio}</p>
+                            <p className="text-white/85 text-xs mt-1">{(event as any).guestSpeakerBio}</p>
                           )}
                         </div>
                       </div>
@@ -678,7 +719,7 @@ export default function Schedule() {
                         href={siteJoinUrl(event.id)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-xl font-medium transition-colors"
+                        className="inline-flex min-h-11 items-center gap-2 bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-xl font-medium transition-colors"
                       >
                         <Video className="w-5 h-5" />
                         Join the call
@@ -712,7 +753,7 @@ export default function Schedule() {
                             </button>
                             <button
                               onClick={() => { setReminderOpenFor(null); setReminderEmail(''); setReminderPhone(''); }}
-                              className="text-white/60 hover:text-white/70 px-2 py-2 text-sm"
+                              className="text-white/85 hover:text-white/70 px-2 py-2 text-sm"
                             >
                               ✕
                             </button>
@@ -731,7 +772,7 @@ export default function Schedule() {
                       ) : (
                         <button
                           onClick={() => setReminderOpenFor(event.id)}
-                          className="inline-flex items-center gap-2 bg-white/5 hover:bg-white/10 text-white/60 hover:text-white px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/10"
+                          className="inline-flex min-h-11 items-center gap-2 bg-white/5 hover:bg-white/10 text-white/85 hover:text-white px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/10"
                         >
                           <Bell className="w-4 h-4" />
                           {(event as any).maxAttendees ? 'Join Waitlist' : 'Get Reminder'}
@@ -772,14 +813,14 @@ export default function Schedule() {
                             </button>
                             <button
                               onClick={() => { setAgendaOpenFor(null); setAgendaText(''); setAgendaEmail(''); }}
-                              className="text-white/60 hover:text-white/70 px-2 py-2 text-sm"
+                              className="text-white/85 hover:text-white/70 px-2 py-2 text-sm"
                             >✕</button>
                           </div>
                         </div>
                       ) : (
                         <button
                           onClick={() => setAgendaOpenFor(event.id)}
-                          className="inline-flex items-center gap-2 bg-white/5 hover:bg-purple-600/20 text-white/70 hover:text-purple-300 px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/10 hover:border-purple-500/30"
+                          className="inline-flex min-h-11 items-center gap-2 bg-white/5 hover:bg-purple-600/20 text-white/85 hover:text-purple-300 px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/10 hover:border-purple-500/30"
                         >
                           <Plus className="w-4 h-4" />
                           Suggest agenda item
@@ -794,14 +835,13 @@ export default function Schedule() {
             })}
           </div>
           
-          {/* Note about TBD dates — only relevant for upcoming episodes.
-              Hidden under the Historical tab because past episodes
-              already have their final times. */}
-          {activeTab === "upcoming" && (
+          {/* The cohort sets the weekly time at the first episode, so the note
+              goes once that has happened. */}
+          {activeTab === "upcoming" && progress.phase === "before" && (
             <div className="mt-6 text-center">
-              <div className="inline-flex items-center gap-2 bg-white/5 backdrop-blur-sm px-6 py-3 rounded-xl border border-white/10">
+              <div className="inline-flex items-center gap-2 bg-[#0d2818]/70 px-6 py-3 rounded-xl border border-white/10">
                 <Clock className="w-5 h-5 text-[#7dd87d]" />
-                <span className="text-white/60">Episode day/time may be adjusted during the 1st Episode based on the 13 selected projects' availability</span>
+                <span className="text-white/85">Episode day/time may be adjusted during the 1st Episode based on the 13 selected projects' availability</span>
               </div>
             </div>
           )}
@@ -816,22 +856,22 @@ export default function Schedule() {
           </h2>
           
           <div className="grid md:grid-cols-3 gap-6">
-            <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-6 border border-[#7dd87d]/20 text-center">
+            <div className="bg-[#0d2818]/70 rounded-2xl p-6 border border-[#7dd87d]/20 text-center">
               <div className="w-12 h-12 bg-[#7dd87d]/20 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold text-[#7dd87d]">1</div>
               <h3 className="font-bold text-white mb-2">Add to Calendar</h3>
-              <p className="text-white/60 text-sm">Click "Add to Calendar" to save events and get reminders.</p>
+              <p className="text-white/85 text-sm">Click "Add to Calendar" to save events and get reminders.</p>
             </div>
             
-            <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-6 border border-[#7dd87d]/20 text-center">
+            <div className="bg-[#0d2818]/70 rounded-2xl p-6 border border-[#7dd87d]/20 text-center">
               <div className="w-12 h-12 bg-[#7dd87d]/20 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold text-[#7dd87d]">2</div>
               <h3 className="font-bold text-white mb-2">Join the call or watch on YouTube</h3>
-              <p className="text-white/60 text-sm">Open the join link in your browser at the scheduled time. No download needed.</p>
+              <p className="text-white/85 text-sm">Open the join link in your browser at the scheduled time. No download needed.</p>
             </div>
             
-            <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-6 border border-[#7dd87d]/20 text-center">
+            <div className="bg-[#0d2818]/70 rounded-2xl p-6 border border-[#7dd87d]/20 text-center">
               <div className="w-12 h-12 bg-[#7dd87d]/20 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold text-[#7dd87d]">3</div>
               <h3 className="font-bold text-white mb-2">Participate</h3>
-              <p className="text-white/60 text-sm">Engage in discussions, ask questions, and connect with the community.</p>
+              <p className="text-white/85 text-sm">Engage in discussions, ask questions, and connect with the community.</p>
             </div>
           </div>
         </div>
@@ -841,9 +881,9 @@ export default function Schedule() {
       <section className="py-16 px-4">
         <div className="container mx-auto max-w-3xl text-center">
           <h2 className="text-3xl font-bold text-white mb-4" style={{ fontFamily: 'var(--font-display)' }}>
-            Want to join the <span className="text-[#7dd87d]">next season</span>?
+            Want to join <span className="text-[#7dd87d]">{APPLICATIONS.rolling ? `Season ${APPLICATIONS.openSeason}` : "the next season"}</span>?
           </h2>
-          <p className="text-white/70 mb-8 safe-prose">
+          <p className="text-white/85 mb-8 safe-prose">
             {APPLICATIONS_STATUS}
           </p>
           
@@ -861,6 +901,8 @@ export default function Schedule() {
           </div>
         </div>
       </section>
+      </>
+      )}
 
       {/* Related Content */}
       <RelatedContent pages={relatedContentMap.schedule.pages} blog={relatedContentMap.schedule.blog} />

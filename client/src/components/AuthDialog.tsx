@@ -2,16 +2,20 @@
  * AuthDialog  -  Unified auth modal.
  * Shows Google and Email magic-link login options.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
+import { XIcon } from "lucide-react";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { getGoogleLoginUrl } from "@/const";
 import { normalizeReturnTo } from "@shared/oauthReturnTo";
+import { emailLinkRefusal, SIGN_IN_LASTS_MINUTES } from "@shared/signInProblem";
 
 /**
  * Google blocks OAuth inside embedded in-app browsers (Instagram, Facebook,
@@ -52,6 +56,17 @@ interface AuthDialogProps {
    * value that passes normalizeReturnTo; anything else opens /profile.
    */
   returnTo?: string;
+  /** The quiet line under the title. "Sign in to continue" without one. */
+  description?: string;
+  /**
+   * What stopped the last try, in one plain sentence (shared/signInProblem.ts).
+   * Focus starts on it, so a screen reader reads it before the choices.
+   */
+  notice?: string;
+  /** Under the choices: a way back for someone who would rather not sign in. */
+  footer?: ReactNode;
+  /** A sign-in link has gone to this address, so the page underneath can say so too, even if the dialog closed first. */
+  onEmailSent?: (email: string) => void;
 }
 
 /**
@@ -75,12 +90,24 @@ export function AuthDialog({
   onClose,
   defaultEmail,
   returnTo,
+  description,
+  notice,
+  footer,
+  onEmailSent,
 }: AuthDialogProps) {
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const noticeId = useId();
+  const descriptionId = useId();
+  const emailErrorId = useId();
   const [internalOpen, setInternalOpen] = useState(open);
   const [email, setEmail] = useState(defaultEmail ?? "");
-  const [emailSent, setEmailSent] = useState(false);
+  /** The address a link has gone to. The field can change after that; this doesn't. */
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [emailLoading, setEmailLoading] = useState(false);
   const [emailError, setEmailError] = useState("");
+  /** Counts up with each send, and when the dialog closes, so a late answer finds it has moved on. */
+  const latestSend = useRef(0);
   const [inAppBrowser, setInAppBrowser] = useState(false);
 
   // Detect embedded in-app browsers on mount (client only) so we can warn
@@ -96,7 +123,7 @@ export function AuthDialog({
   // Each time the dialog opens, start from the email we were handed (the
   // person can still change it).
   useEffect(() => {
-    if (open && defaultEmail && !emailSent) setEmail(defaultEmail);
+    if (open && defaultEmail && !sentTo) setEmail(defaultEmail);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, defaultEmail]);
 
@@ -108,9 +135,12 @@ export function AuthDialog({
     }
     if (!nextOpen) {
       onClose?.();
-      // Reset email state when closing
+      // Reset email state when closing, and let go of a send still out: its
+      // answer belongs to the page now, never to the dialog opened next.
+      latestSend.current += 1;
       setEmail("");
-      setEmailSent(false);
+      setSentTo(null);
+      setEmailLoading(false);
       setEmailError("");
     }
   };
@@ -121,10 +151,13 @@ export function AuthDialog({
     // `email.includes("@")` accepted. Same shape used by the rest of the
     // signup flow.
     const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!EMAIL_RE.test(email.trim())) {
+    const address = email.trim();
+    if (!EMAIL_RE.test(address)) {
       setEmailError("Please enter a valid email address.");
       return;
     }
+    const send = ++latestSend.current;
+    const stillOurs = () => send === latestSend.current;
     setEmailLoading(true);
     setEmailError("");
     try {
@@ -133,26 +166,52 @@ export function AuthDialog({
         headers: { "Content-Type": "application/json" },
         // The server stores returnTo with the token, so the link in the email
         // opens this page (or the one the caller named) in the new tab.
-        body: JSON.stringify({ email, returnTo: returnTo ?? currentPath() }),
+        body: JSON.stringify({ email: address, returnTo: returnTo ?? currentPath() }),
       });
       if (res.ok) {
-        setEmailSent(true);
+        if (stillOurs()) setSentTo(address);
+        // Told even after the dialog has closed: the page is what they're looking at.
+        onEmailSent?.(address);
       } else {
         const data = await res.json().catch(() => ({}));
-        setEmailError(data.error || "Something went wrong. Please try again.");
+        const said = emailLinkRefusal(
+          { status: res.status, retryAfter: res.headers?.get("Retry-After") ?? null, error: data.error },
+          !inAppBrowser,
+        );
+        if (stillOurs()) setEmailError(said ?? "Something went wrong. Please try again.");
       }
     } catch {
-      setEmailError("Network error. Please try again.");
+      if (stillOurs()) setEmailError("Network error. Please try again.");
     } finally {
-      setEmailLoading(false);
+      if (stillOurs()) setEmailLoading(false);
     }
   };
 
+  // Back to the form with what they typed, selected: a mistyped address is the
+  // usual reason a link never arrives. Focused in the same press, so a phone
+  // opens its keyboard.
+  const tryAnotherEmail = () => {
+    flushSync(() => setSentTo(null));
+    emailRef.current?.focus();
+    emailRef.current?.select();
+  };
+
   const isOpen = onOpenChange ? open : internalOpen;
+  const showNotice = Boolean(notice) && !sentTo;
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogContent className="py-5 bg-[#0d2818] rounded-[20px] md:max-w-[400px] shadow-[0px_4px_24px_0px_rgba(0,0,0,0.4)] border border-[#7dd87d]/20 p-0 gap-0 text-center">
+      <DialogContent
+        showCloseButton={false}
+        // What happened first, then the rest: a screen reader reads them in this order.
+        aria-describedby={showNotice ? `${noticeId} ${descriptionId}` : descriptionId}
+        onOpenAutoFocus={(e) => {
+          if (!noticeRef.current) return;
+          e.preventDefault();
+          noticeRef.current.focus();
+        }}
+        className="py-5 bg-[#0d2818] rounded-[20px] md:max-w-[400px] shadow-[0px_4px_24px_0px_rgba(0,0,0,0.4)] border border-[#7dd87d]/20 p-0 gap-0 text-center"
+      >
         <div className="flex flex-col items-center gap-2 p-6 pt-10">
           {logo ? (
             <div className="w-14 h-14 bg-[#1a472a] rounded-xl border border-[#7dd87d]/20 flex items-center justify-center mb-1">
@@ -172,19 +231,36 @@ export function AuthDialog({
               {title}
             </DialogTitle>
           )}
-          <DialogDescription className="text-sm text-white/70">
-            Sign in to continue
+          {/* Focused when the dialog opens, never by Tab, so it draws no ring.
+              role="alert" would be spoken over by the dialog's own opening. */}
+          {showNotice && (
+            <p ref={noticeRef} id={noticeId} tabIndex={-1} className="text-[15px] leading-relaxed text-white text-balance outline-none! shadow-none!">
+              {notice}
+            </p>
+          )}
+          <DialogDescription id={descriptionId} className={notice && !description ? "sr-only" : "text-sm text-white/70 text-balance"}>
+            {description ?? "Sign in to continue"}
           </DialogDescription>
         </div>
 
         <div className="px-6 pb-6 flex flex-col gap-3">
-          {emailSent ? (
-            <div className="rounded-xl bg-[#1a472a]/60 border border-[#7dd87d]/30 p-4 text-center">
-              <p className="text-[#7dd87d] font-semibold mb-1">Check your email!</p>
-              <p className="text-white/60 text-sm">
-                A login link was sent to <strong className="text-white/80">{email}</strong>. It expires in 15 minutes.
-              </p>
-            </div>
+          {sentTo ? (
+            <>
+              <div role="status" className="rounded-xl bg-[#1a472a]/60 border border-[#7dd87d]/30 p-4 text-center">
+                <p className="text-[#7dd87d] font-semibold mb-1">Check your email!</p>
+                <p className="text-white/80 text-sm text-balance">
+                  A link to sign in is on its way to <strong className="text-white wrap-anywhere">{sentTo}</strong>. It works once, within {SIGN_IN_LASTS_MINUTES} minutes. If it isn't in your inbox, look in your spam folder.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={tryAnotherEmail}
+                className="w-full h-11 rounded-xl border-[#7dd87d]/60 bg-transparent text-sm text-white hover:bg-white/10 hover:text-white"
+              >
+                Use another email
+              </Button>
+            </>
           ) : (
             <>
               {/* In-app browsers (Instagram, Telegram, the iOS WKWebView, etc.)
@@ -227,9 +303,11 @@ export function AuthDialog({
               {/* Email */}
               <form onSubmit={handleEmailSubmit} className="flex flex-col gap-2">
                 <input
+                  ref={emailRef}
                   type="email"
                   value={email}
                   aria-label="Email address"
+                  aria-describedby={emailError ? emailErrorId : undefined}
                   onChange={(e) => setEmail(e.target.value)}
                   onFocus={(e) => {
                     // After the keyboard opens and the sheet lifts, pull the
@@ -245,7 +323,7 @@ export function AuthDialog({
                   className="w-full h-11 rounded-xl bg-[#1a472a]/40 border border-[#7dd87d]/60 text-white placeholder-white/70 px-4 text-base md:text-sm focus:outline-none focus:border-[#7dd87d]/50"
                 />
                 {emailError && (
-                  <p className="text-red-400 text-xs text-left">{emailError}</p>
+                  <p id={emailErrorId} role="alert" className="text-red-300 text-sm text-left">{emailError}</p>
                 )}
                 <Button
                   type="submit"
@@ -257,7 +335,15 @@ export function AuthDialog({
               </form>
             </>
           )}
+          {footer}
         </div>
+        {/* no-touch-extend: the hub's touch rule makes buttons position:
+            relative on phones, which drops the shared dialog's own Close out
+            of its corner. */}
+        <DialogClose className="no-touch-extend absolute top-2 right-2 inline-flex size-9 items-center justify-center rounded-md text-white/80 hover:text-white pointer-coarse:size-11">
+          <XIcon className="size-4" aria-hidden="true" />
+          <span className="sr-only">Close</span>
+        </DialogClose>
       </DialogContent>
     </Dialog>
   );

@@ -3,9 +3,10 @@
  *
  * Before recommending (or applying) a model swap for a tier, run the candidate
  * through prompts shaped like our real workloads and see whether it holds up:
- * exact-token classification, tool-forced JSON, persona voice rules, synthesis
- * with a schema. This is a smoke test for capability shape and voice, not a
- * benchmark; a model that fails here would fail in production the same way.
+ * exact-token classification, tool-forced JSON, persona voice rules, a photo
+ * read into JSON (the ship cook), synthesis with a schema. This is a smoke test
+ * for capability shape and voice, not a benchmark; a model that fails here would
+ * fail in production the same way.
  *
  * Also the monthly probe for `openrouter/auto`: run it as the model and the
  * report shows which underlying models the router picked per prompt and
@@ -16,7 +17,13 @@
  *   npx tsx scripts/eval-llm-candidates.ts --model openrouter/auto --tier all
  *   npx tsx scripts/eval-llm-candidates.ts --model google/gemini-2.5-flash-lite --tier light
  *
- * Exit code 0 when every selected prompt passes, 1 otherwise.
+ * Without a .env (a worktree, a fresh machine), skip the server's startup check
+ * with NODE_ENV=test and pass only the key. Nothing here opens the database:
+ *   NODE_ENV=test OPENROUTER_API_KEY=... npx tsx scripts/eval-llm-candidates.ts --model openai/gpt-6-luna --tier all
+ *
+ * Exit code 0 when every selected prompt passes, 1 otherwise. After a full pass,
+ * record the date in RETIRED_MODELS (server/_core/llm.ts) if the model is listed
+ * there, so the server may use it.
  */
 import "dotenv/config";
 import Anthropic from "@anthropic-ai/sdk";
@@ -36,6 +43,10 @@ type GoldenPrompt = {
   maxTokens: number;
   /** Tool-forced JSON schema, when the real call site uses structured output. */
   schema?: { name: string; schema: Record<string, unknown>; required: string[] };
+  /** A public picture sent ahead of the text, the way ship-cook.ts sends one. */
+  imageUrl?: string;
+  /** The answer has to match this (used to prove the picture was really seen). */
+  expectMatch?: RegExp;
   /** Exact-match allow-list (classification prompts). */
   expectOneOf?: string[];
   /** Apply the voice rules check (persona/writing prompts). */
@@ -122,6 +133,23 @@ const PROMPTS: GoldenPrompt[] = [
     voiceChecked: true,
   },
   {
+    // The ship cook and the shipwright send photos on the standard tier, and no
+    // prompt here checked that a candidate could see one. Neither the question
+    // nor the file name says what the picture shows.
+    id: "standard-photo-structured",
+    tier: "standard",
+    system: "Name what you actually see in the photo. Do not claim to see anything it does not clearly show.",
+    user: "What kind of vehicle takes up the front of this photo?",
+    imageUrl: "https://regencivics.earth/images/ship/ship-double-rainbow.jpg",
+    maxTokens: 300,
+    schema: {
+      name: "photo_answer",
+      schema: { type: "object", properties: { vehicle: { type: "string" } }, required: ["vehicle"] },
+      required: ["vehicle"],
+    },
+    expectMatch: /\b(rv|motor ?home|motor ?coach|camper|recreational vehicle|bus)\b/i,
+  },
+  {
     id: "complex-assembly-synthesis",
     tier: "complex",
     system: [
@@ -200,6 +228,11 @@ async function main() {
   }
 
   const client = new Anthropic({
+    // null, never omitted: the SDK would otherwise send ANTHROPIC_API_KEY from
+    // the environment to OpenRouter, which then refuses every non-Anthropic
+    // model. llm.ts was fixed for this on 2026-07-24; the harness was missed, so
+    // with that key set every candidate failed for a reason of ours.
+    apiKey: null,
     authToken: apiKey,
     baseURL: "https://openrouter.ai/api",
     defaultHeaders: { "HTTP-Referer": "https://regencivics.earth", "X-Title": "ReGen Civics eval" },
@@ -229,12 +262,16 @@ async function main() {
       const joinText = (content: Array<{ type: string; text?: string }>) =>
         content.filter((b) => b.type === "text").map((b) => b.text ?? "").join("");
 
+      const content: Anthropic.MessageParam["content"] = p.imageUrl
+        ? [{ type: "image", source: { type: "url", url: p.imageUrl } }, { type: "text", text: p.user }]
+        : p.user;
+
       if (p.schema && reasoning) {
         const res = await client.messages.create({
           model,
           max_tokens: effectiveMax,
           system: `${p.system}\n\nRespond with ONLY a single JSON object that matches this JSON Schema (no prose, no code fences):\n${JSON.stringify(p.schema.schema)}`,
-          messages: [{ role: "user", content: p.user }],
+          messages: [{ role: "user", content }],
           ...extraBody,
         } as Anthropic.MessageCreateParamsNonStreaming);
         servedModel = res.model;
@@ -252,7 +289,7 @@ async function main() {
           model,
           max_tokens: effectiveMax,
           system: p.system,
-          messages: [{ role: "user", content: p.user }],
+          messages: [{ role: "user", content }],
           tools: [{ name: p.schema.name, description: "Return the structured response as specified", input_schema: p.schema.schema as Anthropic.Tool["input_schema"] }],
           tool_choice: { type: "tool", name: p.schema.name },
         });
@@ -272,7 +309,7 @@ async function main() {
           model,
           max_tokens: effectiveMax,
           system: p.system,
-          messages: [{ role: "user", content: p.user }],
+          messages: [{ role: "user", content }],
           ...extraBody,
         } as Anthropic.MessageCreateParamsNonStreaming);
         servedModel = res.model;
@@ -287,6 +324,9 @@ async function main() {
         if (!p.expectOneOf.includes(normalized)) {
           problems.push(`expected one of [${p.expectOneOf.join(", ")}], got: "${text.trim().slice(0, 60)}"`);
         }
+      }
+      if (p.expectMatch && !p.expectMatch.test(text)) {
+        problems.push(`expected ${p.expectMatch}, got: "${text.trim().slice(0, 60)}"`);
       }
       if (p.voiceChecked) {
         for (const v of voiceViolations(text)) problems.push(`voice: ${v}`);

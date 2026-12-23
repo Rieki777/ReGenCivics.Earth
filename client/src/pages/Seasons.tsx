@@ -16,9 +16,15 @@
  * shared/season2Curriculum.ts, its dates from shared/sessionClock.ts, and every
  * word about the cooperative from COOP in shared/fund.ts (the old FUND export
  * was retired 2026-09-27). Nothing on this page restates them.
+ *
+ * What it says about Season 2's weekly sessions (what ran, what is next, whether
+ * they are paused) comes from shared/seasonProgress.ts, which reads the live
+ * rows and the pause switch. Until both answer, the page says less. On
+ * 2026-12-23 it worked that out from the published dates instead, and told
+ * visitors the Design Season was complete and the crowdpooling round open.
  */
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import {
   ArrowRight,
@@ -31,12 +37,15 @@ import {
   Compass,
   MapPin,
   Moon,
+  PauseCircle,
+  Play,
   Radio,
   Sparkles,
   Sprout,
   Star,
   Sun,
   Users,
+  type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -57,6 +66,8 @@ import type { SeasonSlot } from "@shared/seasonSchedule";
 import { useSeasonSchedule, type SeasonSessionView } from "@/hooks/useSeasonSchedule";
 import { useLivePause } from "@/components/LivePauseNotice";
 import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
+import { DATES_BY_EMAIL, ranCount, ranLine, restLine, roundLine, seasonProgress, type SeasonPhase, type SeasonProgress } from "@shared/seasonProgress";
+import { SEASON_2_ROLLING } from "@shared/incubatorSeason";
 import { JOIN_PATH, SEEDS_YOUTUBE_URL } from "@shared/sessionLinks";
 import {
   REGEN_SEASONS,
@@ -64,6 +75,7 @@ import {
   SEASON_ONE,
   TURNING_POINTS,
   regenSeasonSpan,
+  type PlayMove,
   type RegenSeasonKey,
 } from "@shared/regenYear";
 import { COOP } from "@shared/fund";
@@ -94,10 +106,8 @@ const SESSION_TIME = `${hourLabel(SESSION_START_HOUR_PT)} Pacific`;
 type Week = (typeof SEASON2_CURRICULUM)[number] & { start: Date | null; end: Date | null };
 
 /**
- * The thirteen weeks with their real dates: the shared curriculum, timed by
- * the Season Schedule. The land projects' vote can move the weekly time
- * (ADR-64), so the times come from the live schedule, and until it answers
- * from the time the Season opened on.
+ * The thirteen weeks with their real dates: the shared curriculum, timed by the
+ * live rows. A week with no row has no date, which is what a paused week is.
  */
 function weeksFrom(sessions: readonly SeasonSessionView[]): Week[] {
   return SEASON2_CURRICULUM.map((ep) => {
@@ -106,23 +116,37 @@ function weeksFrom(sessions: readonly SeasonSessionView[]): Week[] {
   });
 }
 
-type Season2Status =
-  | { phase: "before"; selectionDay: Date }
-  | { phase: "during"; week: number; title: string; next: Date | null }
-  | { phase: "after" };
+const TOTAL_WEEKS = SEASON2_CURRICULUM.length;
 
-function season2Status(now: Date, weeks: readonly Week[]): Season2Status {
-  const first = weeks[0]?.start;
-  const lastEnd = weeks[weeks.length - 1]?.end;
-  if (!first) return { phase: "after" };
-  if (now < first) return { phase: "before", selectionDay: first };
-  if (lastEnd && now > lastEnd) return { phase: "after" };
-  let week = 1;
-  weeks.forEach((w) => {
-    if (w.start && now >= w.start) week = w.week;
-  });
-  const next = weeks[week]?.start ?? null;
-  return { phase: "during", week, title: weeks[week - 1].title, next };
+/** What each season is for, said of the one we are in. Winter with its sessions running has its own lines. */
+const SEASON_LEAD: Record<RegenSeasonKey, { before: string; accent: string; body: string }> = {
+  winter: {
+    before: "This season, land projects",
+    accent: "design their games",
+    body: "Each project works out how its village decides, shares value, holds roles, and stays legal and fair. The Resource Season begins at the December solstice, and the shared crowdpool launches at the March equinox.",
+  },
+  spring: {
+    before: "This season, land projects",
+    accent: "get ready to crowdpool",
+    body: "Each project lines up the hands, roles, tools, materials and money it needs. At the March equinox they launch their crowdpools together: the Season 2 cohort, and every community project that is ready.",
+  },
+  summer: {
+    before: "This season, the designs",
+    accent: "meet the ground",
+    body: "The crowdpools launched together at the March equinox. Now we plant gardens, raise buildings, and hold work parties and festivals on the land.",
+  },
+  fall: {
+    before: "This season, we",
+    accent: "harvest and rest",
+    body: "Harvest gatherings fill the land projects, and then we take real time off. Land projects apply for the next season, which starts at the September equinox.",
+  },
+};
+
+/** Where the site sends people who want Season 2's sessions, by what there is to see. */
+function sessionsLink(phase: SeasonPhase): { label: string; what: string } {
+  return phase === "unknown"
+    ? { label: "See the sessions", what: "See Season 2's sessions, then crowdpool with the cohort if you're ready." }
+    : { label: "Watch the weeks that ran", what: "Watch the weeks of Season 2 that ran, then crowdpool with the cohort if you're ready." };
 }
 
 const localWhen = (() => {
@@ -149,14 +173,14 @@ function SessionTimesNote({
   weeks,
   scheduled,
   voting,
-  ready,
+  openAccess,
 }: {
   now: Date;
   weeks: readonly Week[];
   scheduled: SeasonSlot;
   voting: boolean;
-  /** False while the live schedule is still loading after the vote decided (useSeasonSchedule). */
-  ready: boolean;
+  /** False while the Open Access calls are paused. */
+  openAccess: boolean;
 }) {
   const next = weeks.find((w) => w.start && w.start > now)?.start ?? null;
   let zone = "";
@@ -176,16 +200,14 @@ function SessionTimesNote({
           Session times for every region
         </h3>
         <p className="text-white/75 text-sm md:text-base leading-relaxed safe-prose">
-          {!ready
-            ? "The cohort meets weekly, at the time the land projects pick on the "
-            : voting
+          {voting
             ? `The cohort meets ${scheduled.label} for now, and the land projects are picking the weekly time on the `
             : `The cohort meets ${scheduled.label}, following the land projects' vote on the `}
           <Link href="/season-schedule" className="underline underline-offset-2 hover:text-white">
             Season Schedule
           </Link>
-          . Open Access Sessions start at {SESSION_TIME}.
-          {ready && local ? ` Where you are, the next Season session lands on ${local}.` : ""}
+          .{openAccess ? ` Open Access Sessions start at ${SESSION_TIME}.` : ""}
+          {local ? ` Where you are, the next Season session lands on ${local}.` : ""}
         </p>
       </div>
     </div>
@@ -253,12 +275,11 @@ const JOURNEY: Stop[] = [
     id: "s2-winter",
     when: windowLabel("winter", S2_WINTER_YEAR),
     title: "Season 2 · Design",
-    label: "Thirteen land projects design their games",
+    label: "Land projects design their games",
     color: SEASON_LOOK.winter.color,
     at: [2, "winter"],
     items: [
-      "Selection Day opens the season in public",
-      "13 weeks: governance, Game Guides, economies, tokens, legal structures",
+      "A 13-week plan: governance, Game Guides, economies, tokens, legal structures",
       "The ReGen Game template and custom land games",
       "$ReGen and RGVoice live on Base for the Game",
     ],
@@ -267,12 +288,11 @@ const JOURNEY: Stop[] = [
     id: "s2-spring",
     when: windowLabel("spring", S2_WINTER_YEAR),
     title: "Resource",
-    label: "The shared crowdpool",
+    label: "Getting ready for the shared crowdpool",
     color: SEASON_LOOK.spring.color,
     at: [2, "spring"],
     items: [
-      "The cohort and every ready community project crowdpool together",
-      "Roles filled, tools lent, time and materials offered",
+      "Each project lines up its roles, tools, time, materials and money",
       `Design of the ${COOP.name} continues with land projects, future members and counsel`,
     ],
   },
@@ -315,7 +335,40 @@ const JOURNEY: Stop[] = [
   },
 ];
 
-function stopStatus(stop: Stop, now: Date): "complete" | "active" | "future" {
+type StopStatus = "complete" | "active" | "future" | "paused" | "unknown";
+const STOP_CHIP: Record<StopStatus, string | null> = {
+  complete: "Complete",
+  active: "Now",
+  future: "Coming",
+  paused: "On pause",
+  // The calendar has moved past it and we cannot say it finished.
+  unknown: null,
+};
+
+/** Season 2's Design stop is over when its weeks are, whatever the calendar says. */
+function designStatus(phase: SeasonPhase, byCalendar: StopStatus): StopStatus {
+  if (phase === "finished") return "complete";
+  if (phase === "paused") return "paused";
+  if (phase === "running") return "active";
+  return byCalendar === "complete" ? "unknown" : byCalendar;
+}
+
+/** The lines only the live rows and the date can write. */
+function stopItems(stop: Stop, progress: SeasonProgress, now: Date): string[] {
+  if (stop.id === "s2-winter" && progress.ran?.length) {
+    const lines = [ranLine(progress.ran, TOTAL_WEEKS)];
+    if (progress.phase === "paused" || progress.phase === "between") lines.push(restLine(progress.ran, TOTAL_WEEKS));
+    // List items here carry no end stop.
+    return [...lines.filter(Boolean).map((l) => l.replace(/\.$/, "")), ...stop.items];
+  }
+  if (stop.id === "s2-spring") {
+    const opens = now.getTime() < SEASON_2_ROLLING.closes.getTime() ? "opens" : "opened";
+    return [`The crowdpooling round ${opens} ${SEASON_2_ROLLING.closesOn}, for the cohort and every community project that is ready`, ...stop.items];
+  }
+  return stop.items;
+}
+
+function stopStatus(stop: Stop, now: Date): StopStatus {
   if (stop.at === "past") return "complete";
   const span = regenSeasonSpan(now);
   const [n, key] = stop.at;
@@ -326,17 +379,83 @@ function stopStatus(stop: Stop, now: Date): "complete" | "active" | "future" {
   return "future";
 }
 
+// ─── Where things stand ─────────────────────────────────────────────────────
+
+const STATUS_ACTION =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80";
+const STATUS_FILLED = `${STATUS_ACTION} font-bold`;
+const STATUS_OUTLINE = `${STATUS_ACTION} border border-white/40 font-semibold text-white hover:bg-white/10`;
+
+function StatusCard({
+  Icon,
+  color,
+  title,
+  action,
+  children,
+}: {
+  Icon: LucideIcon;
+  color: string;
+  title: string;
+  action: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="glass-panel flex h-full flex-col rounded-3xl p-6 md:p-8" style={{ borderColor: `${color}66` }}>
+      <div className="flex items-center gap-4">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl" style={{ background: `${color}22` }}>
+          <Icon className="h-6 w-6" style={{ color }} aria-hidden="true" />
+        </div>
+        <h3 className="text-xl md:text-2xl font-bold leading-snug text-white text-balance" style={display}>
+          {title}
+        </h3>
+      </div>
+      <p className="mt-4 text-white/85 leading-relaxed">{children}</p>
+      <div className="mt-auto flex flex-wrap gap-3 pt-5">{action}</div>
+    </div>
+  );
+}
+
 // ─── Page ───────────────────────────────────────────────────────────────────
 
 export default function Seasons() {
   const now = useMemo(() => new Date(), []);
-  const { sessions, scheduled, data: schedule, ready } = useSeasonSchedule();
-  const weeks = useMemo(() => weeksFrom(sessions), [sessions]);
-  const status = useMemo(() => season2Status(now, weeks), [now, weeks]);
+  const { sessions, scheduled, data: schedule } = useSeasonSchedule();
+  // The rows the server sent. The hook's stand-ins (every week on its opening
+  // date) are left out: they are not an answer.
+  const rows = schedule?.sessions?.length ? sessions : null;
+  const weeks = useMemo(() => weeksFrom(rows ?? []), [rows]);
   const voting = schedule ? !schedule.decided : false;
-  // Season 2 paused (Admin > Events, shared/livePause.ts): the "this week"
-  // card says so instead of naming a next session.
   const livePause = useLivePause();
+  const progress = useMemo(
+    () =>
+      seasonProgress({
+        rows,
+        paused: livePause.known ? livePause.season2 : null,
+        now,
+        total: TOTAL_WEEKS,
+      }),
+    [rows, livePause.known, livePause.season2, now],
+  );
+  const { phase, ran } = progress;
+  /** Sessions are ahead: their time, their stream and their weekly rhythm are true again. */
+  const live = phase === "running" || phase === "before";
+  const openAccessOn = livePause.known && !livePause.open_access;
+  const span = regenSeasonSpan(now);
+  const season = REGEN_SEASONS[span.season];
+  const look = SEASON_LOOK[span.season];
+  const lead = SEASON_LEAD[span.season];
+  const watch = sessionsLink(phase);
+  const designMove: PlayMove | undefined = live
+    ? undefined
+    : { who: "Land projects", what: watch.what, href: "/schedule", label: watch.label };
+  const relatedPages = live
+    ? relatedContentMap.seasons.pages
+    : [
+        phase === "unknown"
+          ? { href: "/schedule", title: "Season 2 Sessions", description: "Recordings of past sessions, and any dates ahead." }
+          : { href: "/schedule", title: "Season 2 Recordings", description: "The weeks that ran, in order, free to watch." },
+        ...relatedContentMap.seasons.pages.slice(1),
+      ];
   const [curriculumOpen, setCurriculumOpen] = useState(false);
   const [selectionOpen, setSelectionOpen] = useState(false);
 
@@ -346,149 +465,141 @@ export default function Seasons() {
       <SEO {...pageSEO.seasons} />
 
       {/* ── 1. The wheel ── */}
-      <SeasonWheel now={now} />
+      <SeasonWheel now={now} designMove={designMove} />
 
-      {/* ── 2. This season: Season 2 opens with the Design Season ── */}
+      {/* ── 2. The season we are in, and where Season 2's sessions stand ── */}
       <section id="season-2" className="relative py-20 px-4 bg-gradient-to-b from-[#0d2818] via-[#0e3334] to-[#0d2818]">
         <div className="container mx-auto max-w-5xl">
           <AnimatedSection animation="fade-in" className="text-center mb-12">
             <p
               className="inline-flex items-center gap-2 rounded-full px-4 py-2 mb-6 text-sm font-semibold border"
-              style={{ color: WINTER.color, background: `${WINTER.color}14`, borderColor: `${WINTER.color}40` }}
+              style={{ color: look.color, background: `${look.color}14`, borderColor: `${look.color}40` }}
             >
-              <WINTER.Icon className="h-4 w-4" aria-hidden="true" />
-              Season 2 · the Design Season, {S2_WINTER_YEAR}
+              <look.Icon className="h-4 w-4" aria-hidden="true" />
+              Season {span.seasonNumber} · the {season.title}
             </p>
-            <h2 className="text-3xl md:text-5xl font-bold text-white mb-5 leading-tight" style={display}>
-              This season, thirteen land projects{" "}
-              <span style={{ color: WINTER.color }}>design their games</span>
+            <h2 className="text-3xl md:text-5xl font-bold text-white mb-5 leading-tight text-balance" style={display}>
+              {span.season === "winter" && live ? "This season, thirteen land projects" : lead.before}{" "}
+              <span style={{ color: look.color }}>{lead.accent}</span>
             </h2>
             <p className="text-lg text-white/85 max-w-3xl mx-auto leading-relaxed safe-prose">
-              Season 2 opens with the Design Season and our incubator. For 13 weeks, thirteen
-              regenerative land projects design how their villages decide, share value, hold roles,
-              and stay legal and fair. The Resource Season begins at the December solstice. The
-              shared crowdpool launches at the March equinox, joined by every community project
-              that's ready. Anyone can follow along live.
+              {span.season === "winter" && live
+                ? "Season 2 opens with the Design Season and our incubator. For 13 weeks, thirteen regenerative land projects design how their villages decide, share value, hold roles, and stay legal and fair. The Resource Season begins at the December solstice. The shared crowdpool launches at the March equinox, joined by every community project that's ready. Anyone can follow along live."
+                : lead.body}
             </p>
           </AnimatedSection>
 
-          {/* Where Season 2 is right now */}
-          <AnimatedSection animation="slide-up" className="mb-12">
-            <div
-              className="glass-panel rounded-3xl p-6 md:p-8 flex flex-col md:flex-row md:items-center gap-6"
-              style={{ borderColor: `${WINTER.color}55` }}
-            >
-              <div
-                className="shrink-0 w-14 h-14 rounded-2xl flex items-center justify-center"
-                style={{ background: `${WINTER.color}22` }}
-              >
-                {status.phase === "during" ? (
-                  <Radio className="w-7 h-7" style={{ color: WINTER.color }} aria-hidden="true" />
-                ) : (
-                  <Calendar className="w-7 h-7" style={{ color: WINTER.color }} aria-hidden="true" />
-                )}
-              </div>
-              <div className="flex-1 min-w-0">
-                {status.phase === "before" && (
-                  <>
-                    <h3 className="text-xl md:text-2xl font-bold text-white mb-1" style={display}>
-                      Selection Day is open to everyone
-                    </h3>
-                    <p className="text-white/80 safe-prose">
-                      {pacificDay.format(status.selectionDay)}, {SESSION_TIME}. Every applying project
-                      shares what they are building, and the season council chooses the thirteen live
-                      on the call. Come and watch.
-                    </p>
-                  </>
-                )}
-                {status.phase === "during" && livePause.season2 && (
-                  <>
-                    <h3 className="text-xl md:text-2xl font-bold text-white mb-1" style={display}>
-                      {LIVE_PAUSE_NOTICE.heading}
-                    </h3>
-                    <p className="text-white/80 safe-prose">{LIVE_PAUSE_NOTICE.body}</p>
-                  </>
-                )}
-                {status.phase === "during" && !livePause.season2 && (
-                  <>
-                    <h3 className="text-xl md:text-2xl font-bold text-white mb-1" style={display}>
-                      Week {status.week} of 13: {status.title}
-                    </h3>
-                    <p className="text-white/80 safe-prose">
-                      The cohort meets {ready ? scheduled.label : "weekly"}, and the sessions stream on the SEEDS
-                      channel for anyone who wants to follow along. If your project is ready by the
-                      last week, join the community crowdpooling round.
-                      {ready && status.next ? ` Next session: ${pacificDay.format(status.next)}.` : ""}
-                    </p>
-                  </>
-                )}
-                {status.phase === "after" && (
-                  <>
-                    <h3 className="text-xl md:text-2xl font-bold text-white mb-1" style={display}>
-                      Season 2's Design Season is complete
-                    </h3>
-                    <p className="text-white/80 safe-prose">
-                      The cohort designed their games, and the crowdpooling round is open to every
-                      project that's ready. The Resource Season is here: see what they are calling in.
-                    </p>
-                  </>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-3 md:flex-col md:items-stretch">
-                {status.phase === "before" && (
-                  <a
-                    href={JOIN_PATH}
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 py-2.5 font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
-                    style={{ background: WINTER.color, color: WINTER.ink }}
-                  >
-                    Join Selection Day
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </a>
-                )}
-                {status.phase === "during" && (
-                  <a
-                    href={SEEDS_YOUTUBE_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 py-2.5 font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
-                    style={{ background: WINTER.color, color: WINTER.ink }}
-                  >
-                    Watch on the SEEDS channel
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </a>
-                )}
-                {status.phase === "after" && (
-                  <Link
-                    href="/campaigns"
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 py-2.5 font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
-                    style={{ background: SEASON_LOOK.spring.color, color: SEASON_LOOK.spring.ink }}
-                  >
-                    See the crowdpool
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                )}
-                <Link
-                  href="/schedule"
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/25 px-5 py-2.5 font-semibold text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+          {/* The round ahead, beside where the sessions stand. While the Design
+              Season's sessions run, the paragraph above already names the round. */}
+          <div className={`mb-12 grid gap-5 ${span.season === "winter" && live ? "" : "md:grid-cols-2"}`}>
+            {!(span.season === "winter" && live) && (
+              <AnimatedSection animation="slide-up" className="h-full">
+                <StatusCard
+                  Icon={Sprout}
+                  color={SEASON_LOOK.spring.color}
+                  title={roundLine(now)}
+                  action={
+                    <Link href="/crowd-pooling" className={STATUS_OUTLINE}>
+                      How crowdpooling works
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  }
                 >
-                  <Calendar className="h-4 w-4" aria-hidden="true" />
-                  Full schedule
-                </Link>
-              </div>
-            </div>
-          </AnimatedSection>
+                  The Season 2 cohort and every community project that is ready launch their campaigns together. There is
+                  room for far more than thirteen.
+                </StatusCard>
+              </AnimatedSection>
+            )}
+            <AnimatedSection animation="slide-up" className="h-full">
+              {phase === "before" && progress.next ? (
+                <StatusCard
+                  Icon={Calendar}
+                  color={WINTER.color}
+                  title="Selection Day is open to everyone"
+                  action={
+                    <a href={JOIN_PATH} className={STATUS_FILLED} style={{ background: WINTER.color, color: WINTER.ink }}>
+                      Join Selection Day
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </a>
+                  }
+                >
+                  {pacificDay.format(progress.next.start)}, {SESSION_TIME}. Every applying project shares what they are
+                  building, and the season council chooses the thirteen live on the call. Come and watch.
+                </StatusCard>
+              ) : phase === "running" && progress.week ? (
+                <StatusCard
+                  Icon={Radio}
+                  color={WINTER.color}
+                  title={`Week ${progress.week} of ${TOTAL_WEEKS}: ${weeks[progress.week - 1]?.title ?? ""}`}
+                  action={
+                    <>
+                      <a
+                        href={SEEDS_YOUTUBE_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={STATUS_FILLED}
+                        style={{ background: WINTER.color, color: WINTER.ink }}
+                      >
+                        Watch on the SEEDS channel
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </a>
+                      <Link href="/schedule" className={STATUS_OUTLINE}>
+                        <Calendar className="h-4 w-4" aria-hidden="true" />
+                        Full schedule
+                      </Link>
+                    </>
+                  }
+                >
+                  The cohort meets {scheduled.label}, and the sessions stream on the SEEDS channel for anyone who wants to
+                  follow along. If your project is ready by the last week, join the community crowdpooling round.
+                  {progress.next ? ` Next session: ${pacificDay.format(progress.next.start)}.` : ""}
+                </StatusCard>
+              ) : (
+                <StatusCard
+                  Icon={phase === "paused" ? PauseCircle : Calendar}
+                  color={phase === "paused" ? "#e3ac4f" : WINTER.color}
+                  title={
+                    phase === "paused"
+                      ? livePause.open_access
+                        ? LIVE_PAUSE_NOTICE.heading
+                        : "Season 2's sessions are on pause"
+                      : phase === "between"
+                        ? "Season 2 so far"
+                        : phase === "finished"
+                          ? `Season 2's ${TOTAL_WEEKS} weeks are done`
+                          : "Season 2's weekly sessions"
+                  }
+                  action={
+                    <Link href="/schedule" className={STATUS_FILLED} style={{ background: "#7dd87d", color: "#1a472a" }}>
+                      {phase !== "unknown" && <Play className="h-4 w-4 fill-current" aria-hidden="true" />}
+                      {watch.label}
+                    </Link>
+                  }
+                >
+                  {ran?.length && phase !== "unknown"
+                    ? [ranLine(ran, TOTAL_WEEKS), phase === "finished" ? "" : restLine(ran, TOTAL_WEEKS)].filter(Boolean).join(" ")
+                    : "Recordings of past sessions, and any dates ahead, are on the schedule page."}
+                  {phase === "paused" && (
+                    <span className="mt-2 block">
+                      Rye is recording how-to videos for each part of what we built, and they will arrive by email.
+                    </span>
+                  )}
+                  {phase === "between" && <span className="mt-2 block">{DATES_BY_EMAIL}</span>}
+                </StatusCard>
+              )}
+            </AnimatedSection>
+          </div>
 
           <ApplicationsNotice className="mb-12" />
 
-          {/* How the weeks work */}
+          {/* How the weeks work, while they do */}
+          {live && (
           <div className="grid md:grid-cols-3 gap-5 mb-12">
             {[
               {
                 Icon: Clock,
                 title: `${SESSION_DURATION_HOURS}-hour live sessions`,
-                body: ready
-                  ? `Every ${scheduled.day} at ${scheduled.hour} Pacific: examples, tools, lessons, practical how-to's, and open questions.`
-                  : "Every week: examples, tools, lessons, practical how-to's, and open questions.",
+                body: `Every ${scheduled.day} at ${scheduled.hour} Pacific: examples, tools, lessons, practical how-to's, and open questions.`,
               },
               {
                 Icon: BookOpen,
@@ -510,6 +621,7 @@ export default function Seasons() {
               </AnimatedSection>
             ))}
           </div>
+          )}
 
           {/* The thirteen weeks */}
           <Collapsible open={curriculumOpen} onOpenChange={setCurriculumOpen}>
@@ -529,11 +641,11 @@ export default function Seasons() {
                       The 13 weeks of the Design Season
                     </span>
                     <span className="block text-white/70 text-sm">
-                      {!ready
-                        ? "Weekly, through the Design Season"
-                        : weeks[0]?.start && weeks[12]?.start
-                        ? `${pacificShort.format(weeks[0].start)} to ${pacificShort.format(weeks[12].start)}, ${scheduled.label}`
-                        : `${scheduled.days} through the winter`}
+                      {live && weeks[0]?.start && weeks[TOTAL_WEEKS - 1]?.start
+                        ? `${pacificShort.format(weeks[0].start)} to ${pacificShort.format(weeks[TOTAL_WEEKS - 1].start!)}, ${scheduled.label}`
+                        : phase !== "unknown" && ran?.length
+                          ? `${ranCount(ran, TOTAL_WEEKS)}. See what each one covers.`
+                          : "What each week covers"}
                     </span>
                   </div>
                 </div>
@@ -547,7 +659,8 @@ export default function Seasons() {
             <CollapsibleContent>
               <ol className="mt-4 space-y-2">
                 {weeks.map((w) => {
-                  const isNow = status.phase === "during" && status.week === w.week;
+                  const isNow = phase === "running" && progress.week === w.week;
+                  const met = ran?.some((r) => r.week === w.week) ?? false;
                   return (
                     <li
                       key={w.week}
@@ -564,7 +677,11 @@ export default function Seasons() {
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                             <h4 className="text-base md:text-lg font-semibold text-white">{w.title}</h4>
-                            {w.start && <span className="text-xs text-white/65">{pacificShort.format(w.start)}</span>}
+                            {w.start ? (
+                              <span className="text-xs text-white/70">{pacificShort.format(w.start)}</span>
+                            ) : rows && livePause.known ? (
+                              <span className="text-xs text-white/70">No date yet</span>
+                            ) : null}
                             {w.audience === "public" && (
                               <span
                                 className="text-[0.65rem] font-bold uppercase tracking-wider rounded-full px-2 py-0.5"
@@ -576,7 +693,7 @@ export default function Seasons() {
                             {isNow && <span className="text-xs font-semibold" style={{ color: WINTER.color }}>This week</span>}
                           </div>
                           <p className="mt-1 text-sm text-white/75 leading-relaxed safe-prose">{w.description}</p>
-                          <SessionBoardLink week={w.week} status={isNow ? "live" : w.end && w.end.getTime() < Date.now() ? "completed" : undefined} />
+                          <SessionBoardLink week={w.week} status={met ? "completed" : isNow ? "live" : undefined} />
                         </div>
                       </div>
                     </li>
@@ -859,17 +976,19 @@ export default function Seasons() {
                   The moon keeps one clock for everyone
                 </h3>
                 <p className="text-white/75 text-sm leading-relaxed safe-prose">
-                  The moon is the same everywhere on Earth. Gratitude rounds follow the lunar cycle, and the Open
-                  Access Sessions meet with the new moon. The seasons set the arc of the year; the moon sets its
-                  heartbeat.
+                  The moon is the same everywhere on Earth. Gratitude rounds follow the lunar cycle
+                  {openAccessOn ? ", and the Open Access Sessions meet with the new moon" : ""}. The seasons set the arc of
+                  the year; the moon sets its heartbeat.
                 </p>
               </div>
             </AnimatedSection>
           </div>
 
-          <AnimatedSection animation="slide-up">
-            <SessionTimesNote now={now} weeks={weeks} scheduled={scheduled} voting={voting} ready={ready} />
-          </AnimatedSection>
+          {live && (
+            <AnimatedSection animation="slide-up">
+              <SessionTimesNote now={now} weeks={weeks} scheduled={scheduled} voting={voting} openAccess={openAccessOn} />
+            </AnimatedSection>
+          )}
         </div>
       </section>
 
@@ -877,7 +996,7 @@ export default function Seasons() {
       <section className="py-20 px-4 bg-gradient-to-b from-[#10301f] to-[#0d2818]">
         <div className="container mx-auto max-w-4xl">
           <AnimatedSection animation="fade-in" className="text-center mb-14">
-            <p className="inline-flex items-center gap-2 bg-[#d4a574]/20 px-4 py-2 rounded-full mb-4 border border-[#d4a574]/30 text-[#d4a574] font-medium text-sm">
+            <p className="inline-flex items-center gap-2 bg-[#d4a574]/10 px-4 py-2 rounded-full mb-4 border border-[#d4a574]/30 text-[#d4a574] font-medium text-sm">
               <Star className="w-4 h-4" aria-hidden="true" />
               The story so far
             </p>
@@ -897,7 +1016,7 @@ export default function Seasons() {
               className="absolute left-8 md:left-1/2 top-0 bottom-0 w-px -translate-x-px bg-gradient-to-b from-[#d4a574]/40 via-[#8fd8e8]/40 to-[#8fd8e8]/10 hidden sm:block"
             />
             {JOURNEY.map((stop, idx) => {
-              const st = stopStatus(stop, now);
+              const st = stop.id === "s2-winter" ? designStatus(phase, stopStatus(stop, now)) : stopStatus(stop, now);
               const right = idx % 2 === 1;
               return (
                 <li key={stop.id} className="mb-10 sm:mb-12">
@@ -921,6 +1040,8 @@ export default function Seasons() {
                               />
                               <span className="relative inline-flex h-4 w-4 rounded-full" style={{ background: stop.color }} />
                             </span>
+                          ) : st === "paused" ? (
+                            <PauseCircle className="w-7 h-7" style={{ color: stop.color }} aria-hidden="true" />
                           ) : (
                             <Sparkles className="w-6 h-6" style={{ color: stop.color, opacity: 0.6 }} aria-hidden="true" />
                           )}
@@ -931,17 +1052,19 @@ export default function Seasons() {
                           <h3 className="text-white font-bold text-lg" style={display}>
                             {stop.title}
                           </h3>
-                          <span
-                            className="text-xs px-2.5 py-1 rounded-full font-semibold"
-                            style={{ backgroundColor: `${stop.color}22`, color: stop.color, border: `1px solid ${stop.color}55` }}
-                          >
-                            {st === "complete" ? "Complete" : st === "active" ? "Now" : "Coming"}
-                          </span>
+                          {STOP_CHIP[st] && (
+                            <span
+                              className="text-xs px-2.5 py-1 rounded-full font-semibold"
+                              style={{ backgroundColor: `${stop.color}22`, color: stop.color, border: `1px solid ${stop.color}55` }}
+                            >
+                              {STOP_CHIP[st]}
+                            </span>
+                          )}
                         </div>
                         <p className="text-white/65 text-sm mb-1">{stop.when}</p>
                         <p className="text-white font-semibold mb-3">{stop.label}</p>
                         <ul className="space-y-1.5">
-                          {stop.items.map((item) => (
+                          {stopItems(stop, progress, now).map((item) => (
                             <li key={item} className={`flex items-start gap-2 text-white/75 text-sm ${right ? "sm:flex-row-reverse" : ""}`}>
                               <span style={{ color: stop.color }} className="mt-0.5 shrink-0" aria-hidden="true">
                                 •
@@ -982,7 +1105,7 @@ export default function Seasons() {
             in the Rest Season.
           </p>
           <div className="flex flex-wrap justify-center gap-4">
-            {status.phase === "before" ? (
+            {phase === "before" ? (
               <Button asChild size="lg" className="rounded-xl font-bold min-h-11" style={{ background: WINTER.color, color: WINTER.ink }}>
                 <a href={JOIN_PATH}>
                   Join Selection Day
@@ -991,8 +1114,8 @@ export default function Seasons() {
               </Button>
             ) : (
               <Button asChild size="lg" className="rounded-xl font-bold min-h-11" style={{ background: WINTER.color, color: WINTER.ink }}>
-                <Link href="/season2">
-                  Follow Season 2
+                <Link href={live ? "/season2" : "/schedule"}>
+                  {live ? "Follow Season 2" : watch.label}
                   <ArrowRight className="ml-2 w-5 h-5" aria-hidden="true" />
                 </Link>
               </Button>
@@ -1000,17 +1123,19 @@ export default function Seasons() {
             <Button asChild size="lg" className="bg-[#7dd87d] hover:bg-[#9de89d] text-[#1a472a] rounded-xl font-bold min-h-11">
               <Link href="/apply">{APPLY_BUTTON_LABEL}</Link>
             </Button>
-            <Button asChild size="lg" variant="outline" className="rounded-xl border-white/30 bg-transparent text-white hover:bg-white/10 min-h-11">
-              <Link href="/schedule">
-                <Calendar className="mr-2 w-5 h-5" aria-hidden="true" />
-                Open Access Sessions
-              </Link>
-            </Button>
+            {openAccessOn && (
+              <Button asChild size="lg" variant="outline" className="rounded-xl border-white/30 bg-transparent text-white hover:bg-white/10 min-h-11">
+                <Link href="/schedule">
+                  <Calendar className="mr-2 w-5 h-5" aria-hidden="true" />
+                  Open Access Sessions
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
       </section>
 
-      <RelatedContent pages={relatedContentMap.seasons.pages} blog={relatedContentMap.seasons.blog} />
+      <RelatedContent pages={relatedPages} blog={relatedContentMap.seasons.blog} />
     </div>
   );
 }

@@ -11,7 +11,11 @@
  *   2. Tier detection runs (Land Project Co-Creator).
  *   3. The project gets its pinned thread in the Land Projects forum, once.
  *   4. The applicant gets the vote invite: vote for the Season's weekly call
- *      time on /season-schedule, and how to join the sessions.
+ *      time on /season-schedule, and how to join the sessions. While the
+ *      Season's calls are paused (shared/livePause.ts) they get a welcome with
+ *      the recordings instead, and the vote invite waits. With no dates set,
+ *      the invite says the dates will come by email. Either way another letter
+ *      is owed, and Admin lists who is due it.
  *
  * The handoff is idempotent per application, not per status change. The
  * kanban board offers Undo, and an approved, un-approved, re-approved project
@@ -33,9 +37,11 @@ import { sendEmail, toAbsoluteUrl, type EmailSendStatus } from "../_core/email";
 import { notifyOwner } from "../_core/notification";
 import { getOrCreateTeamUserId, LAND_PROJECTS_CATEGORY_SLUG } from "./team-user";
 import { clearBadgeCache } from "./memberBadges";
-import { moveFooterHtml, seasonEpisodeRows, sessionWhen, stillRunning } from "./seasonSchedule";
-import { ACTIVE_SEASON, seasonConfig } from "@shared/seasonSchedule";
+import { moveFooterHtml, seasonStanding, sessionWhen } from "./seasonSchedule";
+import { ACTIVE_SEASON, SEASON_SCHEDULES } from "@shared/seasonSchedule";
 import { ACCEPTANCE_LINE } from "@shared/applicationWindow";
+import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
+import { DATES_NOT_SET, type SeasonPhase } from "@shared/seasonProgress";
 import { textForEmail, textForSubject } from "@shared/htmlText";
 
 export type ApplicationStatus = (typeof applications.$inferSelect)["status"];
@@ -45,6 +51,38 @@ export const APPROVED_STATUSES: readonly ApplicationStatus[] = ["approved", "act
 
 /** email_logs.template for the vote invite. Admin reads invite state by it. */
 export const VOTE_INVITE_TEMPLATE = "land_project_vote_invite";
+
+/**
+ * The welcome an approval sends while the Season's calls are paused. A
+ * template of its own, so that when the pause lifts these projects show up in
+ * Admin's list of who is due the approval letter. Sending that list is how the
+ * welcome's "We will email you when the next dates are set" is kept.
+ */
+export const VOTE_INVITE_PAUSED_TEMPLATE = "land_project_welcome_paused";
+
+/**
+ * The invite an approval sends between dates, when there is a vote and no
+ * session. A template of its own for the same reason: once dates are set,
+ * these projects are due the letter that has them.
+ */
+export const VOTE_INVITE_NO_DATES_TEMPLATE = "land_project_vote_invite_no_dates";
+
+/** The templates that count as a land project's letter while the Season is in this phase. */
+export function landInviteTemplates(phase: SeasonPhase): readonly string[] {
+  if (phase === "paused") return [VOTE_INVITE_TEMPLATE, VOTE_INVITE_NO_DATES_TEMPLATE, VOTE_INVITE_PAUSED_TEMPLATE];
+  if (phase === "between") return [VOTE_INVITE_TEMPLATE, VOTE_INVITE_NO_DATES_TEMPLATE];
+  return [VOTE_INVITE_TEMPLATE];
+}
+
+/** The templates that count as someone's letter right now: the paused welcome, only while paused. */
+export function inviteTemplates(voteInvite: string, pausedWelcome: string, paused: boolean): readonly string[] {
+  return paused ? [voteInvite, pausedWelcome] : [voteInvite];
+}
+
+/** Where the Season stands (shared/seasonProgress.ts), and its next session. */
+async function activeSeasonStanding(now: Date = new Date()) {
+  return seasonStanding(await database(), SEASON_SCHEDULES[ACTIVE_SEASON], now);
+}
 
 /** email_logs statuses that mean the invite reached Resend. */
 const INVITE_DELIVERED = ["sent", "delivered"] as const;
@@ -80,16 +118,24 @@ export type StatusChangeResult = {
 /** Plain words for each outcome, shared by the timeline and the admin toasts. */
 export function voteInviteOutcomeLabel(outcome: VoteInviteOutcome): string {
   switch (outcome) {
-    case "sent": return "Vote invite sent";
-    case "already_sent": return "Vote invite already sent earlier";
-    case "no_email": return "Vote invite not sent: the applicant has no email address";
-    case "not_approved": return "Vote invite not sent: the application is not approved";
-    case "not_requested": return "Approved without the vote invite email";
-    case "held": return "Vote invite held: outbound email is paused (EMAIL_HOLD)";
-    case "rate_limited": return "Vote invite not sent: the hourly email limit was reached. Send it again later.";
-    case "provider_error": return "Vote invite not sent: the email provider returned an error. Send it again.";
+    case "sent": return "Approval letter sent";
+    case "already_sent": return "Approval letter already sent earlier";
+    case "no_email": return "Approval letter not sent: the applicant has no email address";
+    case "not_approved": return "Approval letter not sent: the application is not approved";
+    case "not_requested": return "Approved without the approval letter";
+    case "held": return "Approval letter held: outbound email is paused (EMAIL_HOLD)";
+    case "rate_limited": return "Approval letter not sent: the hourly email limit was reached. Send it again later.";
+    case "provider_error": return "Approval letter not sent: the email provider returned an error. Send it again.";
   }
 }
+
+/** The timeline line for a letter that went out while the calls are paused. */
+export const PAUSED_WELCOME_SENT_LABEL =
+  "Welcome sent without the vote, because the calls are paused. Send the letter again when they are back.";
+
+/** The timeline line for a letter that went out between dates. */
+export const NO_DATES_SENT_LABEL =
+  "Approval letter sent with the vote and no dates, because none are set. Send it again once they are set.";
 
 async function database() {
   const d = await getDb();
@@ -321,20 +367,22 @@ export type VoteInviteState = {
 
 /** What Admin shows for one application's invite. */
 export async function voteInviteState(applicationId: number): Promise<VoteInviteState> {
-  return inviteLogState(VOTE_INVITE_TEMPLATE, "application", applicationId);
+  const { phase } = await activeSeasonStanding();
+  return inviteLogState(landInviteTemplates(phase), "application", applicationId);
 }
 
 /**
- * One invite's state from email_logs, by template and the record it was sent
- * for. Shared by the land project and alliance partner invites.
+ * One invite's state from email_logs, by the templates that count as it and
+ * the record it was sent for. Shared by the land project and alliance partner
+ * invites.
  */
-export async function inviteLogState(template: string, inquiryType: string, inquiryId: number): Promise<VoteInviteState> {
+export async function inviteLogState(templates: readonly string[], inquiryType: string, inquiryId: number): Promise<VoteInviteState> {
   const d = await database();
   const rows = await d
     .select({ status: emailLogs.status, sentAt: emailLogs.sentAt })
     .from(emailLogs)
     .where(and(
-      eq(emailLogs.template, template),
+      inArray(emailLogs.template, [...templates]),
       eq(emailLogs.inquiryType, inquiryType),
       eq(emailLogs.inquiryId, inquiryId),
     ))
@@ -350,18 +398,19 @@ export async function inviteLogState(template: string, inquiryType: string, inqu
 
 /** Application ids among these that already got an invite through. */
 export async function applicationsWithInvite(ids: number[]): Promise<Set<number>> {
-  return idsWithInvite(VOTE_INVITE_TEMPLATE, "application", ids);
+  const { phase } = await activeSeasonStanding();
+  return idsWithInvite(landInviteTemplates(phase), "application", ids);
 }
 
-/** Record ids among these whose invite (this template) reached Resend. */
-export async function idsWithInvite(template: string, inquiryType: string, ids: number[]): Promise<Set<number>> {
+/** Record ids among these whose invite (any of these templates) reached Resend. */
+export async function idsWithInvite(templates: readonly string[], inquiryType: string, ids: number[]): Promise<Set<number>> {
   if (ids.length === 0) return new Set();
   const d = await database();
   const rows = await d
     .select({ id: emailLogs.inquiryId })
     .from(emailLogs)
     .where(and(
-      eq(emailLogs.template, template),
+      inArray(emailLogs.template, [...templates]),
       eq(emailLogs.inquiryType, inquiryType),
       inArray(emailLogs.inquiryId, ids),
       inArray(emailLogs.status, [...INVITE_DELIVERED]),
@@ -375,8 +424,8 @@ export type VoteInviteCopyInput = {
   recipientName: string | null;
   projectName: string;
   seasonName: string;
-  /** False once the Season's last session has passed. */
-  running: boolean;
+  /** Where the Season stands (shared/seasonProgress.ts). */
+  phase: SeasonPhase;
   next: VoteInviteSession | null;
   footerHtml: string;
 };
@@ -400,25 +449,45 @@ export function voteInviteEmail(input: VoteInviteCopyInput): { subject: string; 
     ? `<p ${p}>The next session is ${textForEmail(input.next.title)}, ${textForEmail(sessionWhen(input.next.start))}.</p>`
     : "";
 
-  const steps = input.running
+  const recordingsUrl = toAbsoluteUrl(LIVE_PAUSE_NOTICE.recordingsHref, { campaign: "vote-invite" });
+  const recordingsLine = `<p ${p}>Watch the sessions we have shared so far with your team, at your own pace.</p>`;
+
+  const steps = input.phase === "paused"
     ? `
+      <h3 ${h3}>1. The weekly calls</h3>
+      <p ${p}>${textForEmail(LIVE_PAUSE_NOTICE.heading)}, so there is no call to join and no call time to pick right now. ${textForEmail(LIVE_PAUSE_NOTICE.whenBack)}</p>
+      <h3 ${h3}>2. Start with the recordings</h3>
+      ${recordingsLine}
+      ${button(recordingsUrl, LIVE_PAUSE_NOTICE.recordingsLabel)}
+      <h3 ${h3}>3. Your next steps</h3>
+      <p ${p}>Your status page keeps every next step in one place: your project page, the readiness checklist and your campaign.</p>
+      <p ${p}><a href="${textForEmail(statusUrl)}" style="color:#1a472a;font-weight:bold;">Open your status page</a></p>`
+    : input.phase === "finished"
+    ? `
+      <p ${p}>${season} has held its last session. When the next Season opens its call time vote, it will be on the Season Schedule, and your status page keeps every next step in one place.</p>
+      ${button(statusUrl, "Open your status page")}
+      <p ${p}><a href="${textForEmail(voteUrl)}" style="color:#1a472a;font-weight:bold;">The Season Schedule</a></p>`
+    : `
       <h3 ${h3}>1. Vote for your weekly call time</h3>
       <p ${p}>The land projects in ${season} choose the weekly call time together. Mark every time your team can make, and the time that works for the most projects becomes the Season's call. You can change your picks any week, and the call moves with the group.</p>
       ${button(voteUrl, "Vote for a call time")}
-      <h3 ${h3}>2. Join the calls</h3>
+      ${input.phase === "between"
+        ? `<h3 ${h3}>2. The weekly calls</h3>
+      <p ${p}>${textForEmail(DATES_NOT_SET)}</p>
+      ${recordingsLine}
+      <p ${p}><a href="${textForEmail(recordingsUrl)}" style="color:#1a472a;font-weight:bold;">${textForEmail(LIVE_PAUSE_NOTICE.recordingsLabel)}</a></p>`
+        : `<h3 ${h3}>2. Join the calls</h3>
       <p ${p}>You are on the list for every session. A reminder with the link to join arrives before each one, so you only need to watch your inbox.</p>
       ${next}
-      <p ${p}><a href="${textForEmail(scheduleUrl)}" style="color:#1a472a;font-weight:bold;">See every session and add them to your calendar</a></p>
+      <p ${p}><a href="${textForEmail(scheduleUrl)}" style="color:#1a472a;font-weight:bold;">See every session and add them to your calendar</a></p>`}
       <h3 ${h3}>3. Your next steps</h3>
       <p ${p}>Your status page keeps every next step in one place: your project page, the readiness checklist and your campaign.</p>
-      ${button(statusUrl, "Open your status page")}`
-    : `
-      <p ${p}>${season} has held its last session. When the next Season opens its call time vote, it will be on the Season Schedule, and your status page keeps every next step in one place.</p>
-      ${button(statusUrl, "Open your status page")}
-      <p ${p}><a href="${textForEmail(voteUrl)}" style="color:#1a472a;font-weight:bold;">The Season Schedule</a></p>`;
+      ${button(statusUrl, "Open your status page")}`;
 
   return {
-    subject: `${textForSubject(input.projectName)} is accepted: vote for your call time`,
+    subject: input.phase === "paused" || input.phase === "finished"
+      ? `${textForSubject(input.projectName)} is accepted: welcome to ${textForSubject(input.seasonName)}`
+      : `${textForSubject(input.projectName)} is accepted: vote for your call time`,
     html: `
       <h2 style="color:#1a472a;margin-top:0;">Welcome to ${season}</h2>
       ${hello}
@@ -440,11 +509,17 @@ export async function sendVoteInvite(
   app: HandoffApplication,
   opts: { adminUserId: number | null; force?: boolean; now?: Date },
 ): Promise<VoteInviteOutcome> {
-  const outcome = await attemptVoteInvite(app, opts);
+  const { phase, next } = await activeSeasonStanding(opts.now);
+  const outcome = await attemptVoteInvite(app, { force: opts.force, phase, next });
+  const sent = outcome === "sent";
   await timeline(
     app.id,
-    outcome === "sent" ? "email_sent" : "admin_action",
-    voteInviteOutcomeLabel(outcome),
+    sent ? "email_sent" : "admin_action",
+    sent && phase === "paused"
+      ? PAUSED_WELCOME_SENT_LABEL
+      : sent && phase === "between"
+        ? NO_DATES_SENT_LABEL
+        : voteInviteOutcomeLabel(outcome),
     opts.adminUserId,
   );
   return outcome;
@@ -452,32 +527,17 @@ export async function sendVoteInvite(
 
 async function attemptVoteInvite(
   app: HandoffApplication,
-  opts: { force?: boolean; now?: Date },
+  { force, phase, next }: { force?: boolean; phase: SeasonPhase; next: VoteInviteSession | null },
 ): Promise<VoteInviteOutcome> {
   if (!isApprovedStatus(app.status)) return "not_approved";
   if (!app.contactEmail) return "no_email";
-  if (!opts.force && (await applicationsWithInvite([app.id])).has(app.id)) return "already_sent";
-
-  const now = opts.now ?? new Date();
-  const config = seasonConfig(ACTIVE_SEASON);
-  let running = false;
-  let next: VoteInviteSession | null = null;
-  if (config) {
-    running = stillRunning(config, now);
-    try {
-      const rows = await seasonEpisodeRows(await database(), config.season);
-      const upcoming = rows.find((r) => r.status === "upcoming" && new Date(r.startTime).getTime() > now.getTime());
-      if (upcoming) next = { title: upcoming.title, start: new Date(upcoming.startTime) };
-    } catch (err) {
-      console.warn("[approvalHandoff] next session lookup failed:", err);
-    }
-  }
+  if (!force && (await idsWithInvite(landInviteTemplates(phase), "application", [app.id])).has(app.id)) return "already_sent";
 
   const { subject, html } = voteInviteEmail({
     recipientName: app.contactName ?? null,
     projectName: app.projectName,
-    seasonName: config?.name ?? "the Season",
-    running: running && config != null,
+    seasonName: SEASON_SCHEDULES[ACTIVE_SEASON].name,
+    phase,
     next,
     footerHtml: await moveFooterHtml(app.contactEmail, "season2"),
   });
@@ -486,7 +546,7 @@ async function attemptVoteInvite(
     to: [app.contactEmail],
     subject,
     html,
-    template: VOTE_INVITE_TEMPLATE,
+    template: phase === "paused" ? VOTE_INVITE_PAUSED_TEMPLATE : phase === "between" ? VOTE_INVITE_NO_DATES_TEMPLATE : VOTE_INVITE_TEMPLATE,
     inquiryType: "application",
     inquiryId: app.id,
     recipientName: app.contactName ?? undefined,

@@ -2,10 +2,10 @@
  * Admin > Alliance: Alliance Partner applications (ADR-72), reviewed the way
  * land project applications are. A list, one application's answers and
  * timeline, the note the applicant sees, status changes with the approve
- * dialog (the Circle vote invite on by default), the invite panel and the
+ * dialog (the approval letter on by default), the letter panel and the
  * backlog banner. Approval goes through setAllianceApplicationStatus, which
  * registers the organization, signs them up for the Interoperability Circle
- * and emails the invite, once.
+ * and emails the letter, once.
  */
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,7 @@ import { toast } from "sonner";
 import { Handshake, Loader2 } from "lucide-react";
 import { adminStatusChipClass } from "@/lib/adminContrast";
 import { ALLIANCE_ROLES, ALLIANCE_STATUSES, cleanRoles, type AllianceStatus } from "@shared/allianceApplication";
-import { VoteInviteBacklogBar, VoteInvitePanel } from "./VoteInvitePanel";
+import { APPROVAL_LETTER_NOTE, VoteInviteBacklogBar, VoteInvitePanel } from "./VoteInvitePanel";
 
 const STATUS_LABEL: Record<AllianceStatus, string> = {
   draft: "Draft",
@@ -53,9 +53,9 @@ export function allianceApprovalSummary(handoff: HandoffSummary): string | null 
   else if (handoff.circle === "no_sessions") parts.push("no Circle weeks are on the calendar yet");
   else if (handoff.circle === "failed") parts.push("the Circle sign-up failed");
   if (handoff.tools) parts.push(`${handoff.tools} tool${handoff.tools === 1 ? "" : "s"} listed in the library`);
-  if (handoff.invite === "sent") parts.push("vote invite sent");
+  if (handoff.invite === "sent") parts.push("approval letter sent");
   else if (handoff.invite === "not_requested") parts.push("approved without email");
-  else if (handoff.invite !== "already_sent") parts.push("vote invite not sent, see the invite panel");
+  else if (handoff.invite !== "already_sent") parts.push("approval letter not sent, see its panel");
   return parts.join(", ");
 }
 
@@ -185,13 +185,13 @@ function ApplicationSheetBody({ id }: { id: number }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Approve {app.organizationName || "this organization"}?</AlertDialogTitle>
             <AlertDialogDescription>
-              They join the Alliance registry and are signed up for every Interoperability Circle week. With the email on,
-              they also get the call time vote invite: a link to vote on the Circle's time and how to join the calls.
+              They join the Alliance registry and are signed up for the Interoperability Circle. With the email on, they
+              also get the approval letter. {APPROVAL_LETTER_NOTE}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <label className="flex min-h-11 items-center gap-3 text-sm text-[#1a472a]">
             <Checkbox checked={emailOnApprove} onCheckedChange={(v) => setEmailOnApprove(v === true)} />
-            Email them the call time vote invite
+            Email them the approval letter
           </label>
           {pendingTools.length > 0 && (
             <div className="space-y-1">
@@ -302,8 +302,8 @@ export function AdminAllianceApplications() {
 /**
  * Convert one alliance inquiry from /connect into an application (ADR-72).
  * The inquiry form has no organization-name field, so the admin types it.
- * Convert and approve (the default) sends the Circle vote invite and signs
- * them up for the Circle at once.
+ * Convert and approve (the default) sends the approval letter and signs them
+ * up for the Circle at once.
  */
 export function ConvertInquiryButton({ inquiry }: { inquiry: { id: number; fullName?: string | null; organizationUrl?: string | null } }) {
   const utils = trpc.useUtils();
@@ -352,7 +352,7 @@ export function ConvertInquiryButton({ inquiry }: { inquiry: { id: number; fullN
           </label>
           <label className="flex min-h-11 items-center gap-3 text-sm text-[#1a472a]">
             <Checkbox checked={approve} onCheckedChange={(v) => setApprove(v === true)} />
-            Approve now: sign them up for the Circle and email the call time vote invite
+            Approve now: sign them up for the Circle and email the approval letter
           </label>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

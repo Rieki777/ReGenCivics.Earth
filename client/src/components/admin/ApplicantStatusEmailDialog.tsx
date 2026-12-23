@@ -32,7 +32,7 @@ import {
 const DEFAULT_TEMPLATE: Record<string, TemplateType> = {
   submitted: "follow_up",
   under_review: "follow_up",
-  // Approval already emails each project the call time vote invite
+  // Approval already emails each project the approval letter
   // (server/lib/approvalHandoff.ts), so this letter starts as a plain note.
   approved: "follow_up",
   rejected: "rejection",
@@ -224,7 +224,7 @@ export function ApplicantStatusEmailDialog({
           </DialogDescription>
           {status === "approved" && (
             <p className="text-sm text-[#1a472a] bg-[#fffaf0] border border-[#d4a574]/50 rounded-md p-3">
-              Approving a project emails it the call time vote invite. Projects approved before that started show in the banner on the Applications list, which sends theirs.
+              Approving a project emails it the approval letter. Projects approved before that started show in the banner on the Applications list, which sends theirs.
             </p>
           )}
         </DialogHeader>

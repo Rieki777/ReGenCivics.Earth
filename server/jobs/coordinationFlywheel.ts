@@ -27,9 +27,11 @@ import { and, eq, isNotNull, lt, sql } from "drizzle-orm";
 import { getDb } from "../db";
 import { bounties, bountyRoles, bountyDemandFactors, notifications, roleHolders, roles } from "../../drizzle/schema";
 import { getGameVariable } from "../game";
+import { EXAMPLE_BOUNTY_REPO } from "../lib/exampleBounties";
 import {
   computeDemandFactor,
   DEFAULT_LEARNING,
+  roleOfBounty,
   SCOPE_TIERS,
   type ScopeTier,
   type DemandSignals,
@@ -423,9 +425,10 @@ export async function runDemandPrecedentAgent(): Promise<DemandPrecedentReport> 
       CASE WHEN r.userId IS NOT NULL THEN DATEDIFF(r.updatedAt, b.createdAt) ELSE NULL END AS claimLagDays
     FROM bounties b
     JOIN bounty_roles r ON r.bountyId = b.id AND r.role = 'doer'
-    LEFT JOIN roles ro ON ro.slug = b.roleSlug
+    LEFT JOIN roles ro ON ${roleOfBounty("b")}
     WHERE b.tier IS NOT NULL
       AND b.createdAt >= (NOW() - INTERVAL ${windowDays} DAY)
+      AND (b.githubRepo IS NULL OR b.githubRepo <> ${EXAMPLE_BOUNTY_REPO})
   `);
   const rows: DoerRow[] = ((raw as any)?.[0] ?? []).map((r: any) => ({
     circle: String(r.circle ?? "general"),

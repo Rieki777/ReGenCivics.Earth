@@ -31,11 +31,21 @@ export interface BoardBounty {
   openRoles: OpenRole[];
 }
 
+/** Fields on the bounty pages' dark green: an edge at 3:1 and a ring you can see. */
+export const BOUNTY_FIELD =
+  "min-h-9 pointer-coarse:min-h-11 rounded-md border border-white/50 bg-[#0f2417] px-3 py-1.5 text-sm text-white placeholder:text-white/65 focus-visible:border-[#7dd87d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7dd87d]";
+
+/** The page with every way to sign in, then back to this bounty. */
+export const claimSignInHref = (bountyId: number) => `/sign-in?returnTo=${encodeURIComponent(`/bounties/${bountyId}`)}`;
+
+/** What a bounty pays the person who does it. */
+export const headlineReward = (b: Pick<BoardBounty, "valuationBreakdown" | "openRoles">) => b.valuationBreakdown?.amount ?? b.openRoles[0]?.amount ?? 0;
+
 export const TIER_EFFORT: Record<string, string> = {
-  trivial: "a quick favor",
-  small: "one clear deliverable",
-  medium: "a real piece of work",
-  large: "a substantial build",
+  trivial: "A quick favor",
+  small: "One clear deliverable",
+  medium: "A real piece of work",
+  large: "A substantial build",
 };
 
 /** "opened 2 days ago" / "opened today" from an ISO date. */

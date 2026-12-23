@@ -1,7 +1,7 @@
 /**
  * /season2 as time passes: the hero, the closing call and the lines around
- * them follow the applications window (shared/applicationWindow.ts) and the
- * live-session pause (shared/livePause.ts).
+ * them follow the applications window (shared/applicationWindow.ts) and where
+ * Season Two's sessions stand (shared/seasonProgress.ts).
  *
  * On 2026-12-22 the hero still read "Season Two · 13 seats · selected on the
  * Equinox" beside a pulsing dot, three months after that equinox, above a
@@ -13,12 +13,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
+import { DATES_BY_EMAIL } from "@shared/seasonProgress";
 
 const pause = vi.hoisted(() => ({ season2: false, open_access: false }));
 vi.mock("@/components/LivePauseNotice", () => ({
   useLivePause: () => ({ ...pause, any: pause.season2 || pause.open_access }),
   LivePauseNotice: () => null,
 }));
+/** Where the sessions stand while the pause is off. */
+const season = vi.hoisted(() => ({ phase: "running" }));
+vi.mock("@/components/CallTimeVoteNudge", () => ({ useSeasonCalls: () => (pause.season2 ? "paused" : season.phase) }));
 vi.mock("@/components/StickyThumbCta", () => ({ StickyThumbCta: () => null }));
 vi.mock("@/components/ViewportTriggeredVideo", () => ({ ViewportTriggeredVideo: () => null }));
 vi.mock("@/components/SEO", () => ({ SEO: () => null }));
@@ -46,6 +50,7 @@ describe("/season2 today", () => {
     vi.useFakeTimers();
     pause.season2 = false;
     pause.open_access = false;
+    season.phase = "running";
   });
   afterEach(() => {
     cleanup();
@@ -87,6 +92,22 @@ describe("/season2 today", () => {
     expect(body()).not.toMatch(/tune in each week/);
     expect(body()).not.toMatch(/through\s+December 19/);
     expect(document.querySelectorAll('a[href="/season-schedule"], a[href^="/schedule"]')).toHaveLength(0);
+  }, 30_000);
+
+  it.each([
+    ["between", /its next sessions have no dates yet/, DATES_BY_EMAIL],
+    ["finished", /its weekly sessions are done/, "The recordings are free to watch."],
+  ])("%s: says so, and nothing says sessions are running, live, paused or on a calendar", async (phase, standing, line) => {
+    season.phase = phase;
+    await show("2027-01-05T18:00:00Z");
+    expect(body()).toMatch(standing);
+    expect(body()).toContain(line);
+    expect(body()).not.toMatch(/sessions are running now|follow along live|tune in each week|through\s+December 19/i);
+    expect(body()).not.toContain(LIVE_PAUSE_NOTICE.heading);
+    expect(document.querySelectorAll('a[href^="/schedule"]')).toHaveLength(0);
+    expect(hero().querySelector(`a[href="${LIVE_PAUSE_NOTICE.recordingsHref}"]`)).not.toBeNull();
+    // Between dates the vote picks the time the next sessions will use.
+    expect(screen.queryAllByRole("link", { name: /Vote on call times/ })).toHaveLength(phase === "between" ? 1 : 0);
   }, 30_000);
 
   it("Open Access running while Season 2 is paused: the call is still there to join", async () => {

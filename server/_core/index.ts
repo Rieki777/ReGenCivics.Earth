@@ -20,7 +20,7 @@ function parseCookieHeader(str: string): Record<string, string> {
 }
 import * as Sentry from "@sentry/node";
 import { scrubServerEvent } from "../lib/sentryServerScrub";
-import { digestFollowUpDelayMs, runDigestJob } from "../jobs/digestJob";
+import { startWeeklyDigest } from "../jobs/digestJob";
 import { runNotificationDigestJob } from "../jobs/notificationDigestJob";
 import { runForumAffinityJob } from "../jobs/forumAffinityJob";
 import { runElderForumJob } from "../jobs/elderForumJob";
@@ -51,7 +51,8 @@ import compression from "compression";
 import { createServer } from "http";
 import net from "net";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
-import { registerOAuthRoutes, CHAT_SYSTEM_PROMPT } from "./oauth";
+import { registerOAuthRoutes, signInBusyPage, CHAT_SYSTEM_PROMPT } from "./oauth";
+import { EMAIL_LINKS_PER_CONNECTION, SIGN_IN_STARTS_PER_CONNECTION, SIGN_IN_TRIES_WINDOW_MS } from "@shared/signInProblem";
 import { registerUpFontRoutes } from "../routes/upFonts";
 import { registerYoutubeOAuthRoutes } from "../routes/youtubeOAuth";
 import { streamLLM } from "./llm";
@@ -91,9 +92,7 @@ import { registerWorldviewUploadRoutes } from "../webhooks/worldview-upload";
 import { getGuideWorldviewPreamble } from "../lib/worldview";
 import { registerOidcRoutes } from "../routes/oidc";
 import * as db from "../db";
-import { msUntilStartupEmailGuardEnds, sendEmail } from "./email";
-import { scheduledEmailNextStatus } from "../lib/emailAttempt";
-import { emailDocumentFromMarkdown } from "../lib/emailHtml";
+import { runScheduledEmails } from "../jobs/scheduledEmails";
 import { addressCheck } from "./address-check";
 import { cspMiddleware, cspNonceMiddleware, securityHeadersMiddleware, rateLimitMiddleware, generateCSRFToken } from "./security";
 import { cronAuthOk } from "./cronAuth";
@@ -284,67 +283,13 @@ async function startServer() {
     next();
   });
   
-  // Rate limiting on public endpoints
-  app.use('/api/trpc/newsletter.subscribe', rateLimitMiddleware(15 * 60 * 1000, 5));
-  app.use('/api/trpc/applications.submit', rateLimitMiddleware(60 * 60 * 1000, 10));
-  app.use('/api/trpc/investor.submit', rateLimitMiddleware(60 * 60 * 1000, 10));
-  app.use('/api/trpc/inquiry.submit', rateLimitMiddleware(60 * 60 * 1000, 10));
+  // Rate limiting on public endpoints outside tRPC. The limits on tRPC
+  // procedures are in ./procedure-limits.ts and are checked inside tRPC.
   app.use('/api/chat/stream', rateLimitMiddleware(60 * 1000, 20));
-  app.use('/api/auth/email/request', rateLimitMiddleware(60 * 1000, 5));
-  app.use('/api/oauth', rateLimitMiddleware(60 * 1000, 10));
+  app.use('/api/auth/email/request', rateLimitMiddleware(SIGN_IN_TRIES_WINDOW_MS, EMAIL_LINKS_PER_CONNECTION));
+  app.use('/api/oauth', rateLimitMiddleware(SIGN_IN_TRIES_WINDOW_MS, SIGN_IN_STARTS_PER_CONNECTION, signInBusyPage));
   app.use('/api/youtube/oauth', rateLimitMiddleware(60 * 1000, 10));
   app.use('/api/webhooks', rateLimitMiddleware(60 * 1000, 30));
-  // Forum and messaging rate limits (anti-spam)
-  app.use('/api/trpc/forum.createPost', rateLimitMiddleware(60 * 1000, 5));
-  app.use('/api/trpc/forum.createReply', rateLimitMiddleware(60 * 1000, 10));
-  app.use('/api/trpc/messages.send', rateLimitMiddleware(60 * 1000, 50));
-  // Contribution and quest rate limits (anti-gaming)
-  app.use('/api/trpc/playerContributions.create', rateLimitMiddleware(60 * 1000, 10));
-  app.use('/api/trpc/game.sendGratitude', rateLimitMiddleware(60 * 1000, 10));
-  app.use('/api/trpc/proposals.create', rateLimitMiddleware(60 * 60 * 1000, 5));
-
-  // Governance pipeline rate limits
-  app.use('/api/trpc/governance.requestPromotion', rateLimitMiddleware(60 * 60 * 1000, 3));
-  app.use('/api/trpc/governance.coSignPromotion', rateLimitMiddleware(60 * 60 * 1000, 10));
-  app.use('/api/trpc/governance.watchForReady', rateLimitMiddleware(60 * 1000, 20));
-  app.use('/api/trpc/governance.parkInBackField', rateLimitMiddleware(60 * 1000, 10));
-  app.use('/api/trpc/governance.createStrawPoll', rateLimitMiddleware(60 * 1000, 5));
-  app.use('/api/trpc/governance.voteStrawPoll', rateLimitMiddleware(60 * 1000, 30));
-  app.use('/api/trpc/governance.createTenant', rateLimitMiddleware(60 * 60 * 1000, 3));
-  app.use('/api/trpc/governance.suggestTemplate', rateLimitMiddleware(60 * 1000, 5));
-  app.use('/api/trpc/governance.draftDecision', rateLimitMiddleware(60 * 1000, 3));
-  app.use('/api/trpc/governance.joinTenant', rateLimitMiddleware(60 * 60 * 1000, 10));
-  app.use('/api/trpc/governance.addLineage', rateLimitMiddleware(60 * 60 * 1000, 5));
-  app.use('/api/trpc/governance.toggleStorytellerOptIn', rateLimitMiddleware(60 * 60 * 1000, 10));
-  app.use('/api/trpc/governance.publishStorytellerNarrative', rateLimitMiddleware(60 * 60 * 1000, 5));
-  app.use('/api/trpc/governance.postPreMortemConcern', rateLimitMiddleware(60 * 1000, 10));
-  app.use('/api/trpc/governance.setDelegation', rateLimitMiddleware(60 * 60 * 1000, 10));
-  app.use('/api/trpc/governance.revokeDelegation', rateLimitMiddleware(60 * 60 * 1000, 10));
-  app.use('/api/trpc/governance.promoteFromBackField', rateLimitMiddleware(60 * 60 * 1000, 5));
-  app.use('/api/trpc/players.setStoryteller', rateLimitMiddleware(60 * 60 * 1000, 10));
-  // Token claim touches the private ledger and the Hypha bridge, so throttle
-  // hard to blunt race/replay attempts. (seedsClaims.submit is rate-limited
-  // at the tRPC layer in server/routes/seedsClaims.ts.)
-  app.use('/api/trpc/players.requestClaim', rateLimitMiddleware(60 * 1000, 5));
-  app.use('/api/trpc/hyphaBridge.create', rateLimitMiddleware(60 * 60 * 1000, 5));
-  app.use('/api/trpc/proposals.signalVote', rateLimitMiddleware(60 * 1000, 20));
-  // Referrals: throttle the public landing endpoint and the
-  // signup-time attribution endpoint so a single IP can't backfill
-  // bogus referrer credit by hammering either route.
-  app.use('/api/trpc/sharing.recordReferral', rateLimitMiddleware(60 * 1000, 30));
-  app.use('/api/trpc/sharing.attributeSignup', rateLimitMiddleware(60 * 60 * 1000, 10));
-  // H4 additions: forum likes, profile updates, campaign contributions, profile/avatar updates
-  app.use('/api/trpc/forum.toggleLike', rateLimitMiddleware(60 * 1000, 30));
-  app.use('/api/trpc/forum.editPost', rateLimitMiddleware(60 * 1000, 10));
-  app.use('/api/trpc/forum.editReply', rateLimitMiddleware(60 * 1000, 15));
-  app.use('/api/trpc/forum.deletePost', rateLimitMiddleware(60 * 1000, 5));
-  app.use('/api/trpc/forum.deleteReply', rateLimitMiddleware(60 * 1000, 10));
-  app.use('/api/trpc/profiles.update', rateLimitMiddleware(60 * 1000, 10));
-  app.use('/api/trpc/profiles.updateAvatar', rateLimitMiddleware(60 * 1000, 5));
-  app.use('/api/trpc/players.updateProfile', rateLimitMiddleware(60 * 1000, 10));
-  app.use('/api/trpc/campaigns.contribute', rateLimitMiddleware(60 * 1000, 20));
-  app.use('/api/trpc/campaigns.create', rateLimitMiddleware(60 * 60 * 1000, 10));
-  app.use('/api/trpc/campaigns.update', rateLimitMiddleware(60 * 1000, 20));
   // Body parser. Default limit is intentionally TIGHT to bound DoS surface.
   // Was 50mb which would allow a single attacker request to balloon Express
   // memory by 50mb. Real uploads (images, video, PDFs) go through the
@@ -1656,45 +1601,16 @@ async function startServer() {
 
 startServer().catch(console.error);
 
-// ─── Scheduled email processor ─────────────────────────────────────────────
-async function processScheduledEmails() {
-  try {
-    const due = await db.getDueScheduledEmails();
-    const now = new Date();
-    for (const item of due) {
-      if (new Date(item.scheduledFor) > now) continue; // not yet due
-      try {
-        const result = await sendEmail({
-          to: item.recipientEmail,
-          subject: item.subject,
-          html: emailDocumentFromMarkdown(item.body),
-          template: "scheduled_email",
-          // No replyTo: replies route through /connect, not into an inbox.
-        });
-        const next = scheduledEmailNextStatus(result);
-        if (next === "pending") {
-          log.warn("ScheduledEmail rate limited, leaving pending", { id: item.id });
-          continue;
-        }
-        if (next === "sent") {
-          await db.updateScheduledEmailStatus(item.id, "sent", new Date());
-          log.info("ScheduledEmail sent", { id: item.id });
-        } else {
-          await db.updateScheduledEmailStatus(item.id, "failed");
-          log.warn("ScheduledEmail not accepted", { id: item.id, status: result.status });
-        }
-      } catch (err) {
-        await db.updateScheduledEmailStatus(item.id, 'failed');
-        log.error(`ScheduledEmail failed id=${item.id}`, err);
-      }
-    }
-  } catch (err) {
-    log.error("ScheduledEmail processor error", err);
-  }
-}
+// ─── Timers and two servers ─────────────────────────────────────────────────
+// Railway starts the new server before it stops the old one, so for a while
+// after a deploy every timer below runs twice. A job that sends, posts or
+// credits has to survive that: it claims each row before it acts
+// (server/lib/reminderClaim.ts), or it runs under withJobLock
+// (server/lib/jobLock.ts) and reads what is due after it holds the lock.
+// server/jobs/lockedJobs.test.ts lists the ones that use the lock.
 
-// Run every minute
-setInterval(processScheduledEmails, 60_000);
+// ─── Scheduled email processor (every minute) ───────────────────────────────
+setInterval(() => { void runScheduledEmails(); }, 60_000);
 
 // ─── Auto-scheduled event reminders (every 5 minutes) ────────────────────────
 // ─── Outbound newsletter scheduled letters (every minute) ────────────────────
@@ -1737,28 +1653,17 @@ setTimeout(async () => {
 }, 2 * 60 * 1000);
 
 // ─── Weekly digest job ───────────────────────────────────────────────────────
-// First fire waits out the boot burst guard. A partial send retries in minutes
-// and does not save the week, so a restart cannot mark the digest done.
-const DIGEST_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-async function runDigestOnce() {
-  try {
-    const result = await runDigestJob();
-    const retryInMs = digestFollowUpDelayMs(result);
-    if (retryInMs != null) setTimeout(() => { void runDigestOnce(); }, retryInMs);
-  } catch (e) {
-    log.error("DigestJob error", e);
-  }
-}
-const digestFirstWaitMs = Math.max(1000, msUntilStartupEmailGuardEnds() + 5000);
-setTimeout(() => {
-  void runDigestOnce();
-  setInterval(() => { void runDigestOnce(); }, DIGEST_WEEK_MS);
-}, digestFirstWaitMs);
+// First look waits out the boot burst guard. A partial send retries in minutes
+// and does not save the week, so a restart cannot mark the digest done. A
+// server that finds another one sending does nothing, and looks again later.
+// Every look says when the next one is, so nothing here repeats on its own.
+startWeeklyDigest();
 
 // ─── Daily notification digest ───────────────────────────────────────────────
 // Batches unread, un-emailed forum notifications (mentions, replies,
 // gratitude) into one email per user per day, honoring per-type prefs.
-// Deterministic aggregation, no LLM. Idempotent via emailedAt stamps.
+// Deterministic aggregation, no LLM. One server at a time; emailedAt stamps
+// keep a later run from repeating an event.
 setTimeout(async () => {
   try { await runNotificationDigestJob(); } catch (e) { log.error("NotificationDigestJob error", e); }
   setInterval(async () => {
@@ -1779,7 +1684,8 @@ setTimeout(async () => {
 // ─── Daily ReGen Ship crew-list trigger ─────────────────────────────────────
 // Emails confirmed crew-list signups when a bookable week now matches their
 // interests (any week / this season / winter / year two), at most once a
-// fortnight per signup. Deterministic enumeration, idempotent via lastNotifiedAt.
+// fortnight per signup. Deterministic enumeration, one server at a time, and
+// lastNotifiedAt keeps a later run quiet.
 setTimeout(async () => {
   try { await runShipCrewListJob(); } catch (e) { log.error("ShipCrewListJob error", e); }
   setInterval(async () => {
@@ -1790,7 +1696,7 @@ setTimeout(async () => {
 // ─── Multiplayer crew assembly (every 30 minutes) ────────────────────────────
 // Forms quest crews when (quest, bioregion) signups reach crewSizeMin, creates
 // crew chat threads, sends formation emails (idempotent per member per crew),
-// and sweeps completions. Deterministic, zero LLM, safe to re-run; also
+// and sweeps completions. Deterministic, zero LLM, one server at a time; also
 // triggerable via POST /api/cron/quest-crew-assembly for a manual kick.
 setTimeout(async () => {
   try { await runQuestCrewAssemblyJob(); } catch (e) { log.error("QuestCrewAssemblyJob error", e); }
@@ -1814,7 +1720,7 @@ setTimeout(async () => {
 // ─── Needs and Offers matcher (daily) ────────────────────────────────────────
 // Deterministic tag + bioregion matching over the board and application-form
 // captures. One introduction email per (need, offer) pair ever (ledgered),
-// per-party daily cap. Also triggerable via POST /api/cron/needs-offers-matcher.
+// per-party daily cap, one server at a time. Also triggerable via POST /api/cron/needs-offers-matcher.
 setTimeout(async () => {
   try { const { runNeedsOffersMatcherJob } = await import("../jobs/needsOffersMatcher"); await runNeedsOffersMatcherJob(); } catch (e) { log.error("NeedsOffersMatcherJob error", e); }
   setInterval(async () => {
@@ -1848,8 +1754,9 @@ if (process.env.NODE_ENV === "production") {
 // The elders comment on new community posts (routed to the best-fit elder, or
 // called by an @mention) and reply once to replies to their comments, in their
 // own voice. Deterministic-first: the poll is a plain DB query; only routing and
-// the comment text cost a model call. Runs a few times a day. Silenced by setting
-// ELDER_FORUM_ENABLED=false. Bounded by per-run caps in elderForumJob.
+// the comment text cost a model call. Runs a few times a day, one server at a
+// time. Silenced by setting ELDER_FORUM_ENABLED=false. Bounded by per-run caps
+// in elderForumJob.
 const ELDER_FORUM_INTERVAL_MS = 6 * 60 * 60 * 1000; // every 6 hours (~4x/day)
 setTimeout(async () => {
   try { await runElderForumJob(); } catch (e) { log.error("ElderForumJob error", e); }

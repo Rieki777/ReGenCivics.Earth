@@ -1,13 +1,12 @@
 /**
- * Rate Limiting for Form Submissions
- * Sliding-window rate limiter backed by Redis when available.
- * Falls back to an in-memory Map when Redis is not connected.
- * Limits form submissions per IP address to prevent spam.
+ * Rate limits that run inside a procedure: forms, conversations, offers and
+ * sign-in links. Every one counts through checkKeyedLimit below. Redis holds
+ * the counts when it is connected, this process when it is not.
  */
 import { createHash } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import type { TrpcContext } from "./_core/context";
-import { redisKeyedLimit, redisRateLimit, isCacheAvailable } from "./cache";
+import { redisKeyedLimit, isCacheAvailable } from "./cache";
 import { clientIp } from "./_core/client-ip";
 import { OFFER_LIMIT } from "../shared/crowdpoolCopy";
 
@@ -61,49 +60,49 @@ const ACTION_LIMITS: Record<string, number> = {
   // capped at 5 per offer per 24 hours, counted in the database.
   offer_status_view: 60,
   offer_status_write: 10,
+
+  // A steward adding a campaign's ways to give: up to two for each partner,
+  // usually in one sitting, with a wrong link or two along the way. Seven was
+  // the form number, and ran out half way through.
+  campaign_money_route: 30,
 };
 
 function maxForAction(action: string): number {
   return ACTION_LIMITS[action] ?? MAX_SUBMISSIONS_PER_WINDOW;
 }
 
-// ── In-memory fallback (single-process only) ─────────────────────────────────
+// ── Counting in this process, when Redis is not connected ────────────────────
 interface RateLimitEntry {
   timestamps: number[];
   /** The window this entry counts over, so the sweep keeps longer windows whole. */
   windowMs: number;
 }
 const memoryStore = new Map<string, RateLimitEntry>();
-/** checkKeyedLimit's entries: any key (an email hash, say), any window. */
-const keyedStore = new Map<string, RateLimitEntry>();
 
-// Clean up the in-memory stores every 10 minutes
+// Clean up every 10 minutes
 const sweep = setInterval(() => {
   const now = Date.now();
-  for (const store of [memoryStore, keyedStore]) {
-    Array.from(store.entries()).forEach(([key, entry]) => {
-      entry.timestamps = entry.timestamps.filter(
-        (ts: number) => now - ts < entry.windowMs
-      );
-      if (entry.timestamps.length === 0) {
-        store.delete(key);
-      }
-    });
-  }
+  Array.from(memoryStore.entries()).forEach(([key, entry]) => {
+    entry.timestamps = entry.timestamps.filter(
+      (ts: number) => now - ts < entry.windowMs
+    );
+    if (entry.timestamps.length === 0) {
+      memoryStore.delete(key);
+    }
+  });
 }, 10 * 60 * 1000);
 sweep.unref?.();
 
 function memoryRateLimit(
   key: string,
-  max: number = MAX_SUBMISSIONS_PER_WINDOW,
-  windowMs: number = RATE_LIMIT_WINDOW_MS,
-  store: Map<string, RateLimitEntry> = memoryStore
+  max: number,
+  windowMs: number
 ): { allowed: boolean; count: number; resetAt: number } {
   const now = Date.now();
-  let entry = store.get(key);
+  let entry = memoryStore.get(key);
   if (!entry) {
     entry = { timestamps: [], windowMs };
-    store.set(key, entry);
+    memoryStore.set(key, entry);
   }
   entry.windowMs = windowMs;
 
@@ -126,72 +125,71 @@ function memoryRateLimit(
 // ── IP extraction ─────────────────────────────────────────────────────────────
 /**
  * The caller's address as Railway reports it (server/_core/client-ip.ts
- * explains why req.ip is a shared proxy address in production).
- *
- * This used to read the FIRST X-Forwarded-For entry, which is whatever the
- * client sent, so changing it on each request gave a fresh counter every
- * time and no per-IP limit held (security review 2026-09-28). Every limiter
- * and failure blocker now reads the same helper.
+ * explains why req.ip is a shared proxy address in production). Every limiter
+ * and failure blocker reads the same helper.
  */
 export function getClientIp(req: TrpcContext["req"]): string {
   return clientIp(req);
 }
 
+// ── What the person reads ─────────────────────────────────────────────────────
+/** Whole minutes until one more would pass, never less than 1. */
+function minutesUntil(retryAfterMs: number): number {
+  return Math.max(1, Math.ceil(retryAfterMs / 60_000));
+}
+
+/**
+ * The sentence for someone who is asked to wait: by checkRateLimit below, by
+ * the table in server/_core/procedure-limits.ts and by rateLimited in
+ * server/_core/trpc.ts. "N minutes" stays in it: the site's toast takes the
+ * wait from it (client/src/main.tsx). Signed out, the count belongs to a
+ * connection that others may share, so the words name the connection.
+ */
+export function waitMessage(signedIn: boolean, retryAfterMs: number): string {
+  const minutes = minutesUntil(retryAfterMs);
+  const wait = `Please try again in about ${minutes} minute${minutes === 1 ? "" : "s"}.`;
+  return signedIn
+    ? `That was a lot in a short time. ${wait}`
+    : `We've had a lot of these from your connection just now. ${wait}`;
+}
+
 // ── Public API ────────────────────────────────────────────────────────────────
 /**
- * Check rate limit for this IP + action combination.
- * Throws TRPCError(TOO_MANY_REQUESTS) when the limit is exceeded.
- * Uses Redis when available, in-memory Map otherwise.
+ * Count one try at `action`, and throw TOO_MANY_REQUESTS when it is over its
+ * number for 15 minutes.
+ *
+ * Signed in, it counts for the account, so people who share a Wi-Fi never
+ * share a count. Signed out, it counts for the connection. A refused try does
+ * not count, so trying again never makes the wait longer.
  */
 export async function checkRateLimit(
   ctx: TrpcContext,
   action: string = "form_submission"
 ): Promise<void> {
-  const ip = getClientIp(ctx.req);
-  const key = `ratelimit:${ip}:${action}`;
-  const max = maxForAction(action);
-
-  let allowed: boolean;
-  let resetAt: number;
-
-  if (isCacheAvailable()) {
-    ({ allowed, resetAt } = await redisRateLimit(
-      key,
-      max,
-      RATE_LIMIT_WINDOW_MS
-    ));
-  } else {
-    ({ allowed, resetAt } = memoryRateLimit(key, max, RATE_LIMIT_WINDOW_MS));
-  }
+  const accountId = ctx.user?.id;
+  const signedIn = accountId != null;
+  const who = signedIn ? `u:${accountId}` : `ip:${getClientIp(ctx.req)}`;
+  const { allowed, retryAfterMs } = await checkKeyedLimit(`ratelimit:${who}:${action}`, maxForAction(action), RATE_LIMIT_WINDOW_MS);
 
   if (!allowed) {
-    const minutesRemaining = Math.max(
-      1,
-      Math.ceil((resetAt - Date.now()) / 60_000)
-    );
-    throw new TRPCError({
-      code: "TOO_MANY_REQUESTS",
-      message: `You've reached the maximum number of submissions (${max} per 15 minutes). Please try again in about ${minutesRemaining} minute${minutesRemaining !== 1 ? "s" : ""}. If you believe this is an error, please contact us directly.`,
-    });
+    throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: waitMessage(signedIn, retryAfterMs) });
   }
 }
 
 /**
  * A sliding-window limit on any key (Redis when connected, else this process).
  *
- * For limits that are not per IP: the sign-in link counts per email address
- * (server/_core/oauth.ts, 3 per 15 minutes), because one address can be asked
- * for from many networks. Callers pass a key that holds no personal data (a
- * SHA-256 of the address, never the address), since it lands in Redis.
+ * The key says who or what is counted: an account, a connection, or the inbox
+ * a sign-in link goes to (server/_core/oauth.ts, 3 per 15 minutes). It lands
+ * in Redis, so an email address goes in as a SHA-256, never as itself.
  *
  * Only requests it lets through are counted, on both paths. Anyone can ask
  * for someone else's address, so a refused request must never push the
  * window forward, or a stranger could keep an address locked out of sign-in
- * for good (redisKeyedLimit in server/cache.ts has the story).
+ * for good.
  *
  * retryAfterMs is how long until one more request would pass: until the
- * oldest counted request leaves the window. Never throws: a Redis error fails
- * open, the same as checkRateLimit.
+ * oldest counted request leaves the window. Never throws.
  */
 export async function checkKeyedLimit(
   key: string,
@@ -200,7 +198,7 @@ export async function checkKeyedLimit(
 ): Promise<{ allowed: boolean; retryAfterMs: number }> {
   const { allowed, resetAt } = isCacheAvailable()
     ? await redisKeyedLimit(key, max, windowMs)
-    : memoryRateLimit(key, max, windowMs, keyedStore);
+    : memoryRateLimit(key, max, windowMs);
   return { allowed, retryAfterMs: allowed ? 0 : Math.max(0, resetAt - Date.now()) };
 }
 
@@ -219,11 +217,6 @@ export const OFFER_LIMITS = {
   perConnection: 40,           // signed out: everyone on one connection together
   perConnectionAndEmail: 7,    // signed out: one person on that connection
 } as const;
-
-/** Whole minutes until one more offer would pass, never less than 1. */
-function minutesUntil(retryAfterMs: number): number {
-  return Math.max(1, Math.ceil(retryAfterMs / 60_000));
-}
 
 /**
  * The inbox an address lands in, for counting offers only: trimmed and
@@ -282,9 +275,9 @@ export async function checkOfferLimit(ctx: TrpcContext, email: string): Promise<
   if (!connection.allowed) throw refuse(connection.retryAfterMs, OFFER_LIMIT.connection);
 }
 
-/** Tests only: forget every in-process keyed limit. */
+/** Tests only: forget every count kept in this process. */
 export function __resetKeyedLimitsForTests(): void {
-  keyedStore.clear();
+  memoryStore.clear();
 }
 
 /**
@@ -305,7 +298,7 @@ export function getRateLimitStats(): {
 
   for (const [key, entry] of Array.from(memoryStore.entries())) {
     const active = entry.timestamps.filter(
-      (ts: number) => now - ts < RATE_LIMIT_WINDOW_MS
+      (ts: number) => now - ts < entry.windowMs
     );
     if (active.length > 0) {
       entries.push({

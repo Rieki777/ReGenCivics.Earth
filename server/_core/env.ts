@@ -13,6 +13,16 @@ export function httpsOriginOrEmpty(value: string | undefined): string {
   }
 }
 
+/**
+ * A daily ceiling from a variable: the number that is set, 0 to switch the
+ * ceiling off, and the default when it is unset, empty or not a number. An
+ * empty one used to read as 0, so copying .env.example took the ceiling away.
+ */
+export function dailyCeiling(value: string | undefined, fallback: number): number {
+  const set = value?.trim() ?? "";
+  return /^\d+$/.test(set) ? Number(set) : fallback;
+}
+
 // ── Required env var validation ──────────────────────────────────────────────
 // Fail fast at startup with a clear error rather than silently using empty
 // strings that cause cryptic runtime failures mid-request.
@@ -79,8 +89,8 @@ export const ENV = {
   // ceilings across EVERY invokeLLM/streamLLM call, so one runaway feature (or
   // a bot hammering a public AI surface) cannot burn unbounded spend. Tokens
   // are estimated at ~4 chars/token. Set to 0 to disable a given ceiling.
-  llmDailyCallBudget: Number.parseInt(process.env.LLM_DAILY_CALL_BUDGET ?? "4000", 10) || 0,
-  llmDailyTokenBudget: Number.parseInt(process.env.LLM_DAILY_TOKEN_BUDGET ?? "8000000", 10) || 0,
+  llmDailyCallBudget: dailyCeiling(process.env.LLM_DAILY_CALL_BUDGET, 4000),
+  llmDailyTokenBudget: dailyCeiling(process.env.LLM_DAILY_TOKEN_BUDGET, 8_000_000),
   // Per-task OpenRouter model tiers (cheapest model that does the job; see
   // server/_core/llm.ts and ADR-43 + its amendment). All slugs must route to
   // providers this OpenRouter account can reach (NOT anthropic/*). Tiers that
@@ -92,6 +102,12 @@ export const ENV = {
   // the moonshot defaults were reverted on 2026-07-17. Legacy OPENROUTER_MODEL,
   // when set, still pins the standard tier so an existing Railway var keeps
   // its old meaning.
+  // openai/gpt-4o-mini stops answering on 2027-01-14. RETIRED_MODELS in
+  // server/_core/llm.ts swaps in a harness-passed model from that day, for these
+  // defaults and for a tier var that still names it. When a successor passes the
+  // harness, record it there and change these two defaults in the same commit.
+  // An empty or blank tier variable counts as not set. A tier with no model name
+  // skips OpenRouter and sends every call to the failover.
   // Optional FREE lane for the light tier (opt-in, empty = off). When set to a
   // `:free` OpenRouter variant that passed the harness, light-tier calls try it
   // first and fall through to the paid light model on 429/no-providers (free
@@ -99,21 +115,21 @@ export const ENV = {
   // PRIVACY GATE: only enable after setting the OpenRouter account data policy
   // to exclude providers that train on inputs; light-tier traffic includes
   // Rye's private quick-notes. See ADR-45 + the monthly model review.
-  llmModelLightFree: process.env.LLM_MODEL_LIGHT_FREE ?? "",
+  llmModelLightFree: process.env.LLM_MODEL_LIGHT_FREE?.trim() ?? "",
   // Models matching this pattern get reasoning-aware plumbing (ADR-45 part 3):
   // schema-in-prompt JSON instead of forced tool_choice (reasoning endpoints
   // reject tool_choice forcing), a max_tokens floor so reasoning tokens cannot
   // starve the answer, and reasoning excluded from the returned content.
   // Override when a new reasoning family appears before a deploy can.
   llmReasoningModelPattern:
-    process.env.LLM_REASONING_MODEL_PATTERN ??
+    process.env.LLM_REASONING_MODEL_PATTERN?.trim() ||
     "kimi-k[3-9]|kimi-k2\\.[5-9]|thinking|reasoning|gemini-2\\.5-pro|gemini-[3-9]|gpt-[5-9]|(^|/)o[0-9]+",
   llmModelLight:
-    process.env.LLM_MODEL_LIGHT ?? "google/gemini-2.5-flash-lite",
+    process.env.LLM_MODEL_LIGHT?.trim() || "google/gemini-2.5-flash-lite",
   llmModelStandard:
-    process.env.LLM_MODEL_STANDARD ?? process.env.OPENROUTER_MODEL ?? "openai/gpt-4o-mini",
+    process.env.LLM_MODEL_STANDARD?.trim() || process.env.OPENROUTER_MODEL?.trim() || "openai/gpt-4o-mini",
   llmModelComplex:
-    process.env.LLM_MODEL_COMPLEX ?? "openai/gpt-4o-mini",
+    process.env.LLM_MODEL_COMPLEX?.trim() || "openai/gpt-4o-mini",
   // Conversational Companion voice layer (all optional; browser SpeechRecognition
   // + speechSynthesis are the free v1 default). STT_API_KEY lights up the server
   // fallback transcription endpoint for browsers without SpeechRecognition

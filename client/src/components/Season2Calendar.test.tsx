@@ -49,6 +49,10 @@ vi.mock("@/components/LivePauseNotice", () => ({
   LivePauseNotice: () => <div role="note">Live sessions are on pause</div>,
 }));
 
+/** Where Season Two's sessions stand while the pause is off. */
+const season = vi.hoisted(() => ({ phase: "running" }));
+vi.mock("@/components/CallTimeVoteNudge", () => ({ useSeasonCalls: () => (pauseState.season2 ? "paused" : season.phase) }));
+
 const WEEK_1 = episodeTitle(SEASON2_CURRICULUM[0]!);
 const WEEK_13 = episodeTitle(SEASON2_CURRICULUM[12]!);
 
@@ -61,6 +65,7 @@ describe("Season2Calendar", () => {
     vi.useRealTimers();
     pauseState.season2 = false;
     pauseState.open_access = false;
+    season.phase = "running";
   });
 
   it("shows only the pause notice, with no calendar links, when both series are paused", () => {
@@ -90,6 +95,17 @@ describe("Season2Calendar", () => {
       fireEvent.click(screen.getByRole("button", { name: re }));
     }
   }
+
+  it.each(["between", "finished"])("offers no Season Two dates when its sessions are %s, and keeps the Open Access ones", (phase) => {
+    season.phase = phase;
+    const { container } = render(<Season2Calendar />);
+    expect(screen.getByRole("heading", { name: "Open Access Sessions" })).toBeInTheDocument();
+    expect(screen.queryByText(WEEK_1)).toBeNull();
+    expect(container.textContent).not.toMatch(/Thirteen weekly sessions|All 13 weekly episodes|all thirteen Season Two episodes/);
+    const said = "Season Two's next sessions have no dates yet. If your project is in the Season, we will email you when the next dates are set.";
+    if (phase === "between") expect(container).toHaveTextContent(said);
+    else expect(container).not.toHaveTextContent(said);
+  });
 
   it("says what the next session is about and who the sessions are for", () => {
     render(<Season2Calendar />);
