@@ -67,10 +67,13 @@ export function StickyThumbCta({
       ? createPortal(<div ref={markerRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 w-px" style={{ height: revealAfter }} />, document.body)
       : null}
     <div
-      className={`md:hidden fixed left-0 right-0 z-40 px-4 transition-all duration-300 ${
+      className={`md:hidden fixed left-0 right-0 z-40 pl-4 pr-20 transition-all duration-300 ${
         visible ? "opacity-100 translate-y-0 pointer-events-auto" : "opacity-0 translate-y-4 pointer-events-none"
       }`}
-      style={{ bottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+      // Clears the phone navigation (SmartBottomNav: 65px, z-50), which hid the
+      // whole button when this sat at the bottom edge. pr-20 leaves the corner to
+      // the round quick-actions button.
+      style={{ bottom: "calc(4.75rem + env(safe-area-inset-bottom, 0px))" }}
       aria-hidden={!visible}
     >
       <Link
