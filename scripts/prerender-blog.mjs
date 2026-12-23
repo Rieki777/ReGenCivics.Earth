@@ -155,7 +155,7 @@ function renderInline(s) {
 // literal "[MARKER]" text. Keep these in sync with SPECIAL_MARKERS.
 const SPECIAL_MARKER_MARKDOWN = {
   "[CLAIM_SEEDS_BUTTON]":
-    "**[Claim your $ReGen for the SEEDS you bought](/claim-seeds)** — if you purchased SEEDS and want to simply claim your $ReGen, price your purchase and claim it here.",
+    "**[Claim your $ReGen for the SEEDS you bought](/claim-seeds).** If you purchased SEEDS and want to simply claim your $ReGen, price your purchase and claim it here. If your total is different from what we have on record, you can enter your own and show us proof.",
   "[NINE_FORMS_OF_CAPITAL]": [
     "**Social capital:** relationships, networks, trust you built",
     "**Material capital:** tools, equipment, land improvements, physical infrastructure",
@@ -168,7 +168,7 @@ const SPECIAL_MARKER_MARKDOWN = {
     "**Health capital:** movement, bodywork, nutrition, recovery, the care that kept people able to work",
   ].join("\n\n"),
   "[FRAUD_WARNING]":
-    "**Zero tolerance for fraud.** Our ecosystem is rooted in trust. Without that we have nothing. If your claim isn't verified on chain, or you attempt to misrepresent your contributions, your claim will be denied, you'll lose your opportunity to claim again, and you'll be banned from participating in ReGen Civics.",
+    "**Zero tolerance for fraud.** Our ecosystem is rooted in trust. Without that we have nothing. If your claim isn't verified on chain, or any of your proof is false, we deny the whole claim, including the purchases recorded in the SEEDS sales contract. You'll lose your opportunity to claim again, and you'll be banned from participating in ReGen Civics.",
   "[SHIP_QUEST_STEPS]": [
     "**Earn points.** Real regenerative actions, each worth points on a public board, each one verified. No single action is required.",
     "**Raise your crew card.** Publish it on the quest page whenever you like.",

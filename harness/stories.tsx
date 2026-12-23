@@ -55,6 +55,8 @@ import { AdminVillageProfiles } from "@/components/admin/AdminVillageProfiles";
 import { buildProfile, type ProfileSources } from "@shared/projectProfile";
 import { toVillageFile } from "@shared/villageFile";
 import { cardText } from "@shared/boardCards";
+import ClaimSeeds from "@/pages/ClaimSeeds";
+import { AdminSeedsClaimsTab } from "@/components/admin/AdminSeedsClaimsTab";
 import { BioregionSelect } from "@/components/BioregionSelect";
 import { BioregionMultiSelect } from "@/components/BioregionMultiSelect";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
@@ -922,6 +924,53 @@ const PROFILE_SETUP = () => {
   mockData["villageProfile.get"] = PROFILE_FIXTURE;
 };
 
+/** The SEEDS claim page opened partway, the way a saved draft opens it (ADR-86). */
+const SEEDS_DRAFT = {
+  seedsAccount: "anaribeiro12",
+  found: true,
+  totalUsd: 1240.5,
+  transactions: [
+    { transactionId: "a81c09f2b7d44e10", date: "2021-03-14T10:00:00Z", usdValue: 400 },
+    { transactionId: "77be0c12d9a83f55", date: "2021-06-02T10:00:00Z", usdValue: 840.5 },
+  ],
+  existingStatus: "approved",
+  choice: "custom",
+  customText: "2,750.50",
+  disputeExplanation: "March 2021: $1,240.50 from the sales contract.\nAugust 2021: bought $1,510 of SEEDS from a community member, paid by bank transfer.",
+  disputeEvidence: [
+    { name: "telos-explorer-balance.png", url: "https://assets.regencivics.earth/uploads/a.png", size: 2_400_000, type: "image/png" },
+    { name: "bank-transfer-august-2021-with-a-long-name.pdf", url: "https://assets.regencivics.earth/uploads/b.pdf", size: 310_000, type: "application/pdf" },
+  ],
+  evidenceLinks: "https://explorer.telos.net/transaction/77be0c12d9a83f5577be0c12d9a83f5577be0c12d9a83f55",
+  baseWalletAddress: "0xaAaF12bC34dE56f7890123456789012345678354e".slice(0, 42),
+  email: "ana@example.org",
+  step: 2,
+};
+const seedsDraft = (over: object, signedIn = true) => () => {
+  mockData["auth.me"] = signedIn ? SIGNED_IN : null;
+  localStorage.setItem("seeds-claim-draft", JSON.stringify({ ...SEEDS_DRAFT, ...over }));
+};
+const SEEDS_CLAIM_ROW = {
+  id: 31, seedsAccount: "anaribeiro12", email: "ana@example.org", filerName: "Ana Ribeiro", userId: 7,
+  originalUsdTotal: 1240.5, spentUsdAmount: 0, claimedUsdAmount: 2750.5, regenAmount: 27505, creditedRegen: 12405,
+  baseWalletAddress: "0x1111111111111111111111111111111111111111", isDispute: true,
+  disputeReason: SEEDS_DRAFT.disputeExplanation,
+  evidenceUrls: JSON.stringify([
+    "https://assets.regencivics.earth/uploads/a.png",
+    "https://assets.regencivics.earth/uploads/b.pdf",
+    "https://explorer.telos.net/transaction/77be0c12d9a83f5577be0c12d9a83f5577be0c12d9a83f55",
+  ]),
+  status: "pending",
+  adminNotes: "[2026-12-22 18:30 UTC] Claimant sent a new version. Before: $1240.50, approved, wallet 0x1111111111111111111111111111111111111111.",
+  reviewedAt: null, reviewedBy: null, createdAt: "2026-12-20T10:00:00Z", updatedAt: "2026-12-22T18:30:00Z",
+};
+const seedsAdmin = (over: object) => () => {
+  mockData["seedsClaims.adminStats"] = {
+    totalClaims: 1, pendingCount: 1, approvedCount: 0, deniedCount: 0, flaggedCount: 0, disputeCount: 1, totalRegenCommitted: 0,
+  };
+  mockData["seedsClaims.adminList"] = { claims: [{ ...SEEDS_CLAIM_ROW, ...over }], total: 1 };
+};
+
 /** United Planet app (ADR-81): the real pages inside the real shell, on canned data. */
 function UpStory({ path, children }: { path: string; children: ReactNode }) {
   const { hook } = memoryLocation({ path, static: true });
@@ -1177,6 +1226,17 @@ export const STORIES: Record<string, Story> = {
         <div className="w-56 truncate rounded border border-[#1a472a] px-2 py-1">Good: a long name that ends in an ellipsis instead</div>
         <div className="h-6 w-64 overflow-hidden rounded border border-[#1a472a] px-2 text-sm leading-5">Bad: several lines of words in a box one line tall, so all but the first are cut off where nobody can read them.</div>
         <div className="w-64 line-clamp-1 rounded border border-[#1a472a] px-2 text-sm leading-5">Good: several lines of words clamped to one, so it ends in an ellipsis that says there is more.</div>
+        {/* Words that run past the sides of their own button, beside a label
+            that fits and a count hung on a corner on purpose. */}
+        <div className="flex gap-8">
+          <button type="button" className="flex min-h-11 w-28 items-center justify-center whitespace-nowrap rounded bg-[#1a472a] text-white focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#1a472a]">
+            <span className="rounded bg-[#1a472a] py-3">Bad: words past both sides</span>
+          </button>
+          <button type="button" className="relative flex min-h-11 w-28 items-center justify-center whitespace-nowrap rounded bg-[#1a472a] text-white focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#1a472a]">
+            Good: fits
+            <span className="absolute -right-3 -top-2 rounded bg-[#1a472a] px-1 text-xs text-white">12</span>
+          </button>
+        </div>
         {/* A hint under a field: the bad one isn't tied to its field, the good one is. */}
         <div>
           <label htmlFor="audit-hint-bad">Bad: who holds it</label>
@@ -1231,6 +1291,74 @@ export const STORIES: Record<string, Story> = {
       </div>
       </>
     ),
+  },
+
+  // The SEEDS claim page and its review tab (ADR-86, 2026-12-22): a claimant with
+  // purchases on record had no way to enter a different total or add proof.
+  "claim-seeds-start": {
+    title: "SEEDS claim: an account somebody else filed for, after looking it up",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      localStorage.removeItem("seeds-claim-draft");
+      mockData["seedsClaims.lookup.result"] = {
+        found: true, totalUsd: 10, transactions: [],
+        blocked: { reason: "other_owner", message: "Someone else has already filed for this SEEDS account. If it is yours, write to us from the Connect page and we will sort it out with you." },
+      };
+    },
+    render: () => <ClaimSeeds />,
+  },
+  "claim-seeds-less": {
+    title: "SEEDS claim: sold some of it, with the amount missing",
+    setup: seedsDraft({ choice: "less", spentText: "", existingStatus: null }),
+    render: () => <ClaimSeeds />,
+  },
+  "claim-seeds-custom": {
+    title: "SEEDS claim: my total is different, filled in",
+    setup: seedsDraft({}),
+    render: () => <ClaimSeeds />,
+  },
+  "claim-seeds-custom-errors": {
+    title: "SEEDS claim: a custom total with everything missing, after Continue",
+    setup: seedsDraft({ customText: "", disputeExplanation: "", disputeEvidence: [], evidenceLinks: "", existingStatus: "flagged" }),
+    render: () => <ClaimSeeds />,
+  },
+  "claim-seeds-custom-signed-out": {
+    title: "SEEDS claim: no records, signed out",
+    setup: seedsDraft({ found: false, totalUsd: 0, transactions: [], existingStatus: null, disputeEvidence: [] }, false),
+    render: () => <ClaimSeeds />,
+  },
+  "claim-seeds-wallet": {
+    title: "SEEDS claim: wallet and email, signed out, with a short address",
+    setup: seedsDraft({ step: 3, choice: "all", baseWalletAddress: "0x12" }, false),
+    render: () => <ClaimSeeds />,
+  },
+  "claim-seeds-confirm": {
+    title: "SEEDS claim: confirm a custom claim",
+    setup: seedsDraft({ step: 4 }),
+    render: () => <ClaimSeeds />,
+  },
+  "claim-seeds-sent": {
+    title: "SEEDS claim: a custom claim, sent",
+    setup: () => {
+      seedsDraft({ step: 4 })();
+      mockData["seedsClaims.submit.result"] = { claimId: 31, autoApproved: false, needsReview: true, tokensOnProfile: false };
+    },
+    render: () => <ClaimSeeds />,
+  },
+  "admin-seeds-claim": {
+    title: "Admin: a custom SEEDS claim, open for review",
+    setup: seedsAdmin({}),
+    render: () => <AdminSeedsClaimsTab />,
+  },
+  "admin-seeds-claim-deny": {
+    title: "Admin: denying a SEEDS claim (dialog)",
+    setup: seedsAdmin({ status: "approved", creditedRegen: 27505 }),
+    render: () => <AdminSeedsClaimsTab />,
+  },
+  "admin-seeds-claim-denied": {
+    title: "Admin: a denied SEEDS claim, with the way to open the account",
+    setup: seedsAdmin({ status: "denied", creditedRegen: 0 }),
+    render: () => <AdminSeedsClaimsTab />,
   },
 
   "alliance-apply-form": {

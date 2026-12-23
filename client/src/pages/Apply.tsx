@@ -1709,7 +1709,7 @@ export default function Apply() {
                 onChange={setDocuments}
                 maxFiles={5}
                 maxSizeMB={10}
-                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif"
+                accept=".pdf,.jpg,.jpeg,.png,.gif"
                 label="Project Documents"
                 helperText="Upload supporting documents (pitch deck, photos, plans, etc.)"
               />

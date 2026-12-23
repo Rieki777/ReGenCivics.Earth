@@ -64,9 +64,9 @@ export function FraudWarningCallout() {
         <p className="font-bold text-red-300">Zero tolerance for fraud</p>
         <p className="mt-1 text-sm leading-relaxed text-white/80">
           Our ecosystem is rooted in trust. Without that we have nothing. If your claim
-          isn't verified on chain, or you attempt to misrepresent your contributions, your
-          claim will be denied, you'll lose your opportunity to claim again, and you'll be
-          banned from participating in ReGen Civics.
+          isn't verified on chain, or any of your proof is false, we deny the whole claim,
+          including the purchases recorded in the SEEDS sales contract. You'll lose your
+          opportunity to claim again, and you'll be banned from participating in ReGen Civics.
         </p>
       </div>
     </div>
@@ -82,7 +82,8 @@ export function ClaimSeedsCTA() {
       </h3>
       <p className="mx-auto mt-3 max-w-xl text-white/80">
         If you purchased SEEDS and want to simply claim your $ReGen, price your purchase and
-        claim it here. It takes a few minutes.
+        claim it here. It takes a few minutes. If your total is different from what we have on
+        record, you can enter your own and show us proof.
       </p>
       <a
         href="/claim-seeds"

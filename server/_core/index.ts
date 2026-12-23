@@ -68,6 +68,7 @@ import { registerUpFontRoutes } from "../routes/upFonts";
 import { registerYoutubeOAuthRoutes } from "../routes/youtubeOAuth";
 import { streamLLM } from "./llm";
 import { sdk } from "./sdk";
+import { uploadBodyParser } from "./upload-body";
 import { buildGuidePersona, buildGuideContext, fetchGuidePreferences } from "../lib/guide-companion";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
@@ -362,6 +363,9 @@ async function startServer() {
   // endpoint legitimately needs more than 2mb of JSON, it should mount a
   // route-specific express.json({ limit: "Nmb" }) inline rather than
   // raising the global default.
+  // files.upload is that route, and it reads a larger body only for a
+  // signed-in member (server/_core/upload-body.ts).
+  app.use('/api/trpc/files.upload', uploadBodyParser((req) => sdk.authenticateRequest(req)));
   // Capture the raw bytes for webhook signature verification before json() parses them.
   // Handlers read (req as any).rawBody; falls back to JSON.stringify(req.body) if absent.
   app.use(express.json({

@@ -3,6 +3,7 @@
 **Created:** 2026-04-01
 **Status:** Ready to build
 **Priority:** Urgent, needs to be live ASAP
+**Superseded in part (2026-12-22):** the dispute path (Step 6), who may resubmit, and what approving or denying does are now ADR-86 in `.ai/docs/DECISIONS.md`. The page says claims are open and names no closing date.
 
 ---
 

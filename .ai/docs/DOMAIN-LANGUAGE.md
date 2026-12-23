@@ -36,6 +36,8 @@ Last reviewed: 2026-10-21 (ADR-78: the cooperative is a cooperative treasury in 
 
 **$ReGen**. Game-side economic token. Tracks contributions to the Game / movement. Earned via gratitude received, harvest events, quest completion, SEEDS claim conversions. Contract on Base: `0x4E617cd113364193d215d107AdD6fa50418AA2E4`.
 
+**Custom claim** (SEEDS). A SEEDS claim for the claimant's own total, with proof, on `/claim-seeds`. A person decides it, and a false one is denied whole, the purchases on record included (ADR-86). In code and in the database it is `isDispute`. A plain claim is for what the `tlosto.seeds` sales contract shows, and a signed-in member's is approved on the spot.
+
 **$RCivics**. Economic token from the earlier fund design. A live ERC-20 with a public claim bridge, so it must not be tied to cooperative capital or votes (legal research, 2026-09-27); its role, if any, in the cooperative is under review with counsel (`COOP.coopTokens.rcivics`). Public copy never gives it value, a price, a market or a claim on anything. Contract on Base: `0x72e9B17a2F93A923D63666eC0a1c096B1443ef26`.
 
 ### What the four split means

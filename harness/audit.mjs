@@ -38,6 +38,44 @@ const stories = wanted.length ? keys.filter((k) => wanted.includes(k)) : keys.fi
 
 /** Story-specific steps before measuring (e.g. try to send so the errors show). */
 const BEFORE = {
+  // The SEEDS claim page (ADR-86): what people see after pressing the button.
+  "claim-seeds-start": async (page) => {
+    await page.getByRole("textbox", { name: "SEEDS Account Name" }).fill("anaribeiro12");
+    await page.getByRole("button", { name: "Look Up My Account" }).click();
+    await page.getByRole("alert").waitFor();
+  },
+  "claim-seeds-less": async (page) => {
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.waitForTimeout(200);
+  },
+  "claim-seeds-wallet": async (page) => {
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.waitForTimeout(200);
+  },
+  "claim-seeds-custom-errors": async (page) => {
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.waitForTimeout(200);
+  },
+  "claim-seeds-sent": async (page) => {
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: "Send for review" }).click();
+    await page.getByText("We have your claim").waitFor();
+  },
+  "admin-seeds-claim": async (page) => {
+    await page.getByText("ana@example.org").first().click();
+    await page.getByText("Submitted answers").waitFor();
+  },
+  "admin-seeds-claim-deny": async (page) => {
+    await page.getByText("ana@example.org").first().click();
+    await page.getByRole("button", { name: "Deny" }).click();
+    await page.getByRole("alertdialog").waitFor();
+    await page.getByLabel("Message to the claimant (optional)").fill("The balance in your screenshot does not match the account.");
+    await page.waitForTimeout(300);
+  },
+  "admin-seeds-claim-denied": async (page) => {
+    await page.getByText("ana@example.org").first().click();
+    await page.getByText("Submitted answers").waitFor();
+  },
   // The letter of intent (ADR-78), filled in: typed text in every kind of
   // field, a chosen signer and accreditation answer, and a ticked capital.
   "loi-letter": async (page) => {

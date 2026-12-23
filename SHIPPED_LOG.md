@@ -13,6 +13,17 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-22: SEEDS claims take a custom total with proof, from the form to the decision
+
+- **Why**: a claimant could not change their total or upload evidence on `/claim-seeds`. The custom form only showed for accounts we had no records for, the server cut a higher total back to the records, and any file over about 1.5 MB failed while the form promised 10 MB (ADR-86).
+- **The claim page**: after the lookup it asks whether the total is right. "My total is different" opens a total in USD that reads back what it understood, how they got to it, up to 6 files and 10 links, and what counts as proof with a link to their own account on the Telos explorer. A signed-out person signs in and comes back to what they typed (the old draft reopened on an empty page). Every blocked step says what is missing.
+- **True claims only**: the page, the confirm box, the article and the denial email all say that false proof denies the whole claim, the purchases in the sales contract included, and closes the SEEDS account to new claims.
+- **Deciding a claim** (Admin, SEEDS Claims): every claim can be approved, denied or sent back for more proof, with a message that goes in the claimant's email and notice. Approving credits the difference, denying takes back all of it, and the dialog says the number first. A denied account can be opened to its real owner. The owner gets a notice when a custom claim arrives.
+- **Who owns a claim**: `seeds_claims.userId` (migration 0304). Nobody else can replace the wallet or amount on it.
+- **Proven** on the scratch database: `server/seeds-claims.test.ts` (in `test:integration`), and a browser run on desktop and phone from the plain claim through a 6 MB screenshot, approval, denial, release, sign-in halfway and a second round of proof.
+- **The audit learned** to catch a button's words running past its own sides, and stopped calling a strong focus ring faint on a field the page focuses itself.
+- Open: the page used to say claims closed on September 22, 2026. That date had passed and nothing enforced it, so it is gone from the page; whether claims close, and when, is Rye's call.
+
 ## 2026-12-22 (United Planet): Lucian's answers, on the site
 
 - **Why**: Lucian answered the questions from the December call. The site promised nine Quests at Davos; three are backed to launch in 2027.

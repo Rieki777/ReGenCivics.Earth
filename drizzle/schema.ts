@@ -734,7 +734,7 @@ export const userTokenLedger = mysqlTable("user_token_ledger", {
   // Signed amount. Positive = credit to private ledger, negative = debit
   // (e.g., when tokens are claimed on Hypha and move on-chain).
   amount: int("amount").notNull(),
-  // Source tag. Known values: 'seeds_claim', 'gratitude_received',
+  // Source tag. Known values: 'seeds_claim', 'seeds_claim_denied', 'gratitude_received',
   // 'quest_completion', 'harvest', 'grant', 'expense', 'adjustment',
   // 'claimed_to_base', 'manual', 'migrated_from_*'. Left as varchar so
   // new sources can be added without an ALTER.
@@ -4035,7 +4035,8 @@ export type InsertSeedsContribution = typeof seedsContributions.$inferInsert;
 
 /**
  * User-submitted claims for SEEDS -> $ReGen token conversion.
- * One claim per SEEDS account. Editable until September equinox 2026.
+ * One claim per SEEDS account, changed only by the account that filed it
+ * (userId, ADR-86) and closed once it is denied.
  */
 export const seedsClaims = mysqlTable("seeds_claims", {
   id: int("id").autoincrement().primaryKey(),
@@ -4046,17 +4047,19 @@ export const seedsClaims = mysqlTable("seeds_claims", {
   claimedUsdAmount: double("claimedUsdAmount").notNull(), // Final USD claim (original - spent, or custom)
   regenAmount: double("regenAmount").notNull(), // $ReGen = claimedUsdAmount * SEEDS_REGEN_PER_USD (server-derived)
   baseWalletAddress: varchar("baseWalletAddress", { length: 42 }).notNull(), // 0x + 40 hex chars
-  isDispute: boolean("isDispute").default(false).notNull(), // True if claiming different amount
-  disputeReason: text("disputeReason"), // Why their claim differs (dispute only)
-  evidenceUrls: text("evidenceUrls"), // JSON array of uploaded file URLs (dispute only)
+  isDispute: boolean("isDispute").default(false).notNull(), // A custom claim: their own total, with evidence
+  disputeReason: text("disputeReason"), // Why their total differs (custom claims only)
+  evidenceUrls: text("evidenceUrls"), // JSON array of file and page links (custom claims only)
   status: mysqlEnum("status", ["pending", "approved", "denied", "flagged"]).default("pending").notNull(),
   adminNotes: text("adminNotes"),
   reviewedAt: timestamp("reviewedAt"),
   reviewedBy: int("reviewedBy"), // Admin user ID
+  userId: int("userId"), // Who filed it. Null when it was filed signed out.
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, (table) => [
   index("seeds_claims_status_idx").on(table.status),
+  index("seeds_claims_user_idx").on(table.userId),
 ]);
 export type SeedsClaim = typeof seedsClaims.$inferSelect;
 export type InsertSeedsClaim = typeof seedsClaims.$inferInsert;
