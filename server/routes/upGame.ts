@@ -116,33 +116,36 @@ async function loadUpgrades(db: Db, opts: { includeRetired: boolean }): Promise<
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
 
-  const signalCounts = await db
-    .select({
-      upgradeId: upSignals.upgradeId,
-      total: sql<number>`count(*)`,
-      waiting: sql<number>`sum(case when ${upSignals.teamId} is null then 1 else 0 end)`,
-    })
-    .from(upSignals)
-    .where(inArray(upSignals.upgradeId, ids))
-    .groupBy(upSignals.upgradeId);
-  const teamCounts = await db
-    .select({ upgradeId: upTeams.upgradeId, total: sql<number>`count(*)` })
-    .from(upTeams)
-    .where(inArray(upTeams.upgradeId, ids))
-    .groupBy(upTeams.upgradeId);
-
-  // Seats: who is waiting, as characters and elements only. Never identities.
-  const seatRows = await db
-    .select({
-      upgradeId: upSignals.upgradeId,
-      archetypeKey: upPassports.archetypeKey,
-      league: upPassports.league,
-      n: sql<number>`count(*)`,
-    })
-    .from(upSignals)
-    .innerJoin(upPassports, eq(upPassports.userId, upSignals.userId))
-    .where(and(inArray(upSignals.upgradeId, ids), isNull(upSignals.teamId)))
-    .groupBy(upSignals.upgradeId, upPassports.archetypeKey, upPassports.league);
+  // Asked together: from the Americas each question crosses the Atlantic, about
+  // 0.15 s a time, and asked in turn the missions took 1.2 s to arrive (2026-12-23).
+  const [signalCounts, teamCounts, seatRows] = await Promise.all([
+    db
+      .select({
+        upgradeId: upSignals.upgradeId,
+        total: sql<number>`count(*)`,
+        waiting: sql<number>`sum(case when ${upSignals.teamId} is null then 1 else 0 end)`,
+      })
+      .from(upSignals)
+      .where(inArray(upSignals.upgradeId, ids))
+      .groupBy(upSignals.upgradeId),
+    db
+      .select({ upgradeId: upTeams.upgradeId, total: sql<number>`count(*)` })
+      .from(upTeams)
+      .where(inArray(upTeams.upgradeId, ids))
+      .groupBy(upTeams.upgradeId),
+    // Seats: who is waiting, as characters and elements only. Never identities.
+    db
+      .select({
+        upgradeId: upSignals.upgradeId,
+        archetypeKey: upPassports.archetypeKey,
+        league: upPassports.league,
+        n: sql<number>`count(*)`,
+      })
+      .from(upSignals)
+      .innerJoin(upPassports, eq(upPassports.userId, upSignals.userId))
+      .where(and(inArray(upSignals.upgradeId, ids), isNull(upSignals.teamId)))
+      .groupBy(upSignals.upgradeId, upPassports.archetypeKey, upPassports.league),
+  ]);
   const seatsBy = summariseSeats(seatRows.map((r) => ({ ...r, n: Number(r.n) })));
 
   const signalsBy = new Map(signalCounts.map((r) => [r.upgradeId, r]));
@@ -462,9 +465,11 @@ export const upGameRouter = router({
   overview: publicProcedure.query(async () => {
     const db = await getDb();
     if (!db) return { upgrades: [] as UpUpgradeView[], gaians: 0, teams: 0 };
-    const upgrades = await loadUpgrades(db, { includeRetired: false });
-    const [passportCount] = await db.select({ n: sql<number>`count(*)` }).from(upPassports);
-    const [teamCount] = await db.select({ n: sql<number>`count(*)` }).from(upTeams);
+    const [upgrades, [passportCount], [teamCount]] = await Promise.all([
+      loadUpgrades(db, { includeRetired: false }),
+      db.select({ n: sql<number>`count(*)` }).from(upPassports),
+      db.select({ n: sql<number>`count(*)` }).from(upTeams),
+    ]);
     return { upgrades, gaians: Number(passportCount?.n ?? 0), teams: Number(teamCount?.n ?? 0) };
   }),
 
