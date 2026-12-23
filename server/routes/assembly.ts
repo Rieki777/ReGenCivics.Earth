@@ -24,7 +24,7 @@ import { requireCoCreatorPlus } from "./proposals";
 import { bridgeToHypha } from "../lib/hypha-bridge";
 import { notifyGovernanceSubscribers } from "../jobs/assemblyNotify";
 import { executionPayloadSchema } from "../lib/evolution-payload";
-import { getGameVariableOr, citizenshipTierRank } from "../game";
+import { getGameVariableOr, getGameVariables, citizenshipTierRank } from "../game";
 
 // ─── Shared helpers ────────────────────────────────────────────────────────
 
@@ -32,6 +32,15 @@ import { getGameVariableOr, citizenshipTierRank } from "../game";
 // per-file raw-SQL copies.
 async function readGameVariable(key: string, fallback: number): Promise<number> {
   return getGameVariableOr(key, fallback);
+}
+
+/** Several at once, each with its fallback: one question instead of one each. */
+async function readGameVariables<K extends string>(fallbacks: Record<K, number>): Promise<Record<K, number>> {
+  const keys = Object.keys(fallbacks) as K[];
+  const found: Record<string, number> = await getGameVariables(keys).catch(() => ({}));
+  const out = { ...fallbacks };
+  for (const key of keys) if (Number.isFinite(found[key])) out[key] = found[key]!;
+  return out;
 }
 
 interface SignalAggregate {
@@ -232,61 +241,73 @@ export const assemblyRouter = router({
     const db = await getDb();
     if (!db) return [];
 
-    const rows = await db
-      .select()
-      .from(proposals)
-      .where(eq(proposals.status, "signaling"))
-      .limit(100);
-    const ids = rows.map((p) => p.id);
-    const aggs = await signalAggregates(ids);
-
-    // Cached synthesis per proposal (pros/cons/steelman/summary/changelog)
-    const synthRows = ids.length
-      ? await db
-          .select()
-          .from(proposalSynthesis)
-          .where(inArray(proposalSynthesis.proposalId, ids))
-      : [];
-    const synthMap = new Map(synthRows.map((s) => [s.proposalId, s]));
-
-    // The caller's own signals, when signed in (aggregate-only rule applies to
-    // everyone else's; your own score is yours to see and move).
-    const myMap = new Map<number, { score: number; updatedAt: Date }>();
-    const userId = (ctx as any).user?.id as number | undefined;
-    if (userId && ids.length) {
-      const mine = await db
-        .select({ proposalId: proposalSignals.proposalId, score: proposalSignals.score, updatedAt: proposalSignals.updatedAt })
-        .from(proposalSignals)
-        .where(sql`${proposalSignals.userId} = ${userId} AND ${inArray(proposalSignals.proposalId, ids)}`);
-      for (const m of mine) myMap.set(m.proposalId, { score: Number(m.score), updatedAt: m.updatedAt as any });
-    }
-
-    const [advancePoints, advanceAvg, neededHours, neededVoices, minorQuietDays, lastCallHours] = await Promise.all([
-      readGameVariable("governance.signal_advance_points", 12),
-      readGameVariable("governance.signal_advance_avg", 1.0),
-      readGameVariable("governance.promotion.min_thread_age_hours", 48),
-      readGameVariable("governance.promotion.min_unique_voices", 3),
-      readGameVariable("governance.minor_lane_quiet_days", 7),
-      readGameVariable("governance.last_call_hours", 48),
+    // Two rounds: the proposals beside the gate settings, then everything
+    // about those proposals together.
+    const [rows, vars] = await Promise.all([
+      db
+        .select()
+        .from(proposals)
+        .where(eq(proposals.status, "signaling"))
+        .limit(100),
+      readGameVariables({
+        "governance.signal_advance_points": 12,
+        "governance.signal_advance_avg": 1.0,
+        "governance.promotion.min_thread_age_hours": 48,
+        "governance.promotion.min_unique_voices": 3,
+        "governance.minor_lane_quiet_days": 7,
+        "governance.last_call_hours": 48,
+      }),
     ]);
+    const advancePoints = vars["governance.signal_advance_points"];
+    const advanceAvg = vars["governance.signal_advance_avg"];
+    const neededHours = vars["governance.promotion.min_thread_age_hours"];
+    const neededVoices = vars["governance.promotion.min_unique_voices"];
+    const minorQuietDays = vars["governance.minor_lane_quiet_days"];
+    const lastCallHours = vars["governance.last_call_hours"];
 
-    // Batched readiness inputs: thread ages + distinct reply voices
+    const ids = rows.map((p) => p.id);
     const threadIds = rows.map((p) => p.forumThreadId).filter((t): t is number => !!t);
+    const userId = (ctx as any).user?.id as number | undefined;
+    const [aggs, synthRows, mine, threads, voiceRows] = await Promise.all([
+      signalAggregates(ids),
+      // Cached synthesis per proposal (pros/cons/steelman/summary/changelog)
+      ids.length
+        ? db
+            .select()
+            .from(proposalSynthesis)
+            .where(inArray(proposalSynthesis.proposalId, ids))
+        : [],
+      // The caller's own signals, when signed in (aggregate-only rule applies to
+      // everyone else's; your own score is yours to see and move).
+      userId && ids.length
+        ? db
+            .select({ proposalId: proposalSignals.proposalId, score: proposalSignals.score, updatedAt: proposalSignals.updatedAt })
+            .from(proposalSignals)
+            .where(sql`${proposalSignals.userId} = ${userId} AND ${inArray(proposalSignals.proposalId, ids)}`)
+        : [],
+      // Batched readiness inputs: thread ages + distinct reply voices
+      threadIds.length
+        ? db
+            .select({ id: forumPosts.id, createdAt: forumPosts.createdAt })
+            .from(forumPosts)
+            .where(inArray(forumPosts.id, threadIds))
+        : [],
+      threadIds.length
+        ? db
+            .select({ postId: forumReplies.postId, voices: sql<number>`COUNT(DISTINCT authorId)` })
+            .from(forumReplies)
+            .where(inArray(forumReplies.postId, threadIds))
+            .groupBy(forumReplies.postId)
+        : [],
+    ]);
+    const synthMap = new Map<number, typeof proposalSynthesis.$inferSelect>();
+    for (const s of synthRows) synthMap.set(s.proposalId, s);
+    const myMap = new Map<number, { score: number; updatedAt: Date }>();
+    for (const m of mine) myMap.set(m.proposalId, { score: Number(m.score), updatedAt: m.updatedAt as any });
     const threadAgeMap = new Map<number, Date>();
+    for (const t of threads) threadAgeMap.set(t.id, t.createdAt as any);
     const threadVoiceMap = new Map<number, number>();
-    if (threadIds.length) {
-      const threads = await db
-        .select({ id: forumPosts.id, createdAt: forumPosts.createdAt })
-        .from(forumPosts)
-        .where(inArray(forumPosts.id, threadIds));
-      for (const t of threads) threadAgeMap.set(t.id, t.createdAt as any);
-      const voiceRows = await db
-        .select({ postId: forumReplies.postId, voices: sql<number>`COUNT(DISTINCT authorId)` })
-        .from(forumReplies)
-        .where(inArray(forumReplies.postId, threadIds))
-        .groupBy(forumReplies.postId);
-      for (const v of voiceRows) threadVoiceMap.set(v.postId, Number(v.voices));
-    }
+    for (const v of voiceRows) threadVoiceMap.set(v.postId, Number(v.voices));
 
     const cards = rows.map((p) => {
       const agg = aggs.get(p.id) ?? EMPTY_AGGREGATE;
@@ -370,17 +391,19 @@ export const assemblyRouter = router({
   lastCall: publicProcedure.query(async () => {
     const db = await getDb();
     if (!db) return { inWindow: [], readyToLaunch: [] };
-    const lastCallHours = await readGameVariable("governance.last_call_hours", 48);
-    const inWindowRows = await db
-      .select()
-      .from(proposals)
-      .where(sql`${proposals.status} = 'signaling' AND ${proposals.lastCallStartedAt} IS NOT NULL`)
-      .limit(50);
-    const readyRows = await db
-      .select()
-      .from(proposals)
-      .where(eq(proposals.status, "threshold_reached"))
-      .limit(50);
+    const [lastCallHours, inWindowRows, readyRows] = await Promise.all([
+      readGameVariable("governance.last_call_hours", 48),
+      db
+        .select()
+        .from(proposals)
+        .where(sql`${proposals.status} = 'signaling' AND ${proposals.lastCallStartedAt} IS NOT NULL`)
+        .limit(50),
+      db
+        .select()
+        .from(proposals)
+        .where(eq(proposals.status, "threshold_reached"))
+        .limit(50),
+    ]);
     return {
       inWindow: inWindowRows.map((p) => ({
         id: p.id,
@@ -601,18 +624,20 @@ export const assemblyRouter = router({
   evolutionStatus: publicProcedure.query(async () => {
     const db = await getDb();
     if (!db) return { tier: 1, launchWindowHours: 24, circuitBreakerFailures: 2, inFlight: [] };
-    const [tier, launchWindowHours, circuitBreakerFailures, launchRequireApproval] = await Promise.all([
-      readGameVariable("evolution.max_autonomy_tier", 1),
-      readGameVariable("evolution.launch_window_hours", 24),
-      readGameVariable("evolution.circuit_breaker_failures", 2),
-      readGameVariable("evolution.launch_require_approval", 1),
+    const [vars, inFlight] = await Promise.all([
+      readGameVariables({
+        "evolution.max_autonomy_tier": 1,
+        "evolution.launch_window_hours": 24,
+        "evolution.circuit_breaker_failures": 2,
+        "evolution.launch_require_approval": 1,
+      }),
+      db
+        .select()
+        .from(governanceExecutions)
+        .where(sql`${governanceExecutions.kind} = 'feature' AND ${governanceExecutions.status} IN ('pending','shipping','paused','shipped')`)
+        .orderBy(sql`${governanceExecutions.id} DESC`)
+        .limit(25),
     ]);
-    const inFlight = await db
-      .select()
-      .from(governanceExecutions)
-      .where(sql`${governanceExecutions.kind} = 'feature' AND ${governanceExecutions.status} IN ('pending','shipping','paused','shipped')`)
-      .orderBy(sql`${governanceExecutions.id} DESC`)
-      .limit(25);
     // Which of these belong to demonstration proposals, so the UI can label
     // them and no one mistakes the stand-in ship for a live one.
     const flightProposalIds = inFlight.map((e) => e.proposalId);
@@ -625,10 +650,10 @@ export const assemblyRouter = router({
       for (const r of exRows) exampleIds.add(r.id);
     }
     return {
-      tier: Math.trunc(tier),
-      launchWindowHours,
-      circuitBreakerFailures,
-      launchRequireApproval: launchRequireApproval >= 1,
+      tier: Math.trunc(vars["evolution.max_autonomy_tier"]),
+      launchWindowHours: vars["evolution.launch_window_hours"],
+      circuitBreakerFailures: vars["evolution.circuit_breaker_failures"],
+      launchRequireApproval: vars["evolution.launch_require_approval"] >= 1,
       inFlight: inFlight
         .map((e) => ({
           id: e.id,
@@ -845,20 +870,22 @@ export const assemblyRouter = router({
   needsYou: protectedProcedure.query(async ({ ctx }) => {
     const db = await getDb();
     if (!db) return { unsignaled: [], readyToMove: [], minorPending: [], inLastCall: [] };
-    const [unsignaledRows] = await db.execute(
-      sql`SELECT p.id, p.title FROM proposals p
+    const [[unsignaledRows], [minorRows], [mineReady], quietDays] = await Promise.all([
+      db.execute(
+        sql`SELECT p.id, p.title FROM proposals p
           WHERE p.status = 'signaling' AND p.restingSince IS NULL AND p.isExample = 0
             AND NOT EXISTS (SELECT 1 FROM proposal_signals s WHERE s.proposalId = p.id AND s.userId = ${ctx.user.id})
           ORDER BY p.createdAt DESC LIMIT 10`
-    );
-    const [minorRows] = await db.execute(
-      sql`SELECT id, title, createdAt FROM proposals WHERE status = 'signaling' AND lane = 'minor' AND isExample = 0 ORDER BY createdAt ASC LIMIT 10`
-    );
-    const [mineReady] = await db.execute(
-      sql`SELECT id, title, status, readyToLaunchAt FROM proposals
+      ),
+      db.execute(
+        sql`SELECT id, title, createdAt FROM proposals WHERE status = 'signaling' AND lane = 'minor' AND isExample = 0 ORDER BY createdAt ASC LIMIT 10`
+      ),
+      db.execute(
+        sql`SELECT id, title, status, readyToLaunchAt FROM proposals
           WHERE authorId = ${ctx.user.id} AND status IN ('signaling', 'threshold_reached') AND isExample = 0 ORDER BY createdAt DESC LIMIT 10`
-    );
-    const quietDays = await readGameVariable("governance.minor_lane_quiet_days", 7);
+      ),
+      readGameVariable("governance.minor_lane_quiet_days", 7),
+    ]);
     return {
       unsignaled: unsignaledRows as unknown as any[],
       minorPending: (minorRows as unknown as any[]).map((m) => ({

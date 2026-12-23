@@ -288,8 +288,8 @@ export type CampaignView = Awaited<ReturnType<typeof buildCampaignView>>;
  * The summary progress for many campaigns at once, from one batched read.
  * Used by campaigns.list rows and projects.getPublic's campaigns[].
  */
-export async function progressSummariesFor(list: Campaign[]) {
-  const inputs = await db.getCampaignProgressInputs(list.map((c) => c.id));
+export async function progressSummariesFor(list: Campaign[], opts: { loanRoutesOpen?: Promise<boolean> } = {}) {
+  const inputs = await db.getCampaignProgressInputs(list.map((c) => c.id), opts);
   const out = new Map<number, ReturnType<typeof summarizeProgress>>();
   for (const c of list) {
     const input = inputs.get(c.id) ?? { items: [], rows: [], lends: [], routes: [] };
@@ -978,14 +978,35 @@ export const campaignsRouter = router({
       sort: z.enum(['most-funded', 'ending-soon', 'newest', 'most-contributors']).optional(),
     }).optional())
     .query(async ({ ctx, input }) => {
+      // Asked beside the campaigns, so the progress below doesn't wait for it.
+      const loanRoutesOpen = db.loanRoutesOpen();
       const campaignList = await db.listCampaigns(input?.status, input?.search);
       // Unpublished campaigns are the creator's own. Asking for
       // status=draft used to return every project's unfinished pitch.
       const allowed = campaignList.filter((c) => canSeeCampaign(ctx.user, c));
-      // Batch-fetch all images in one query (eliminates N+1)
-      const imagesMap = await db.getCampaignImagesForMany(allowed.map(c => c.id));
-      // The two-line reading, summary form, from one batched read.
-      const progressMap = await progressSummariesFor(allowed);
+      const contributorCounts = async (): Promise<Map<number, number>> => {
+        const db2 = await getDb();
+        if (input?.sort !== 'most-contributors' || !db2 || allowed.length === 0) return new Map();
+        const counts = await db2
+          .select({
+            campaignId: campaignContributionsTable.campaignId,
+            contributors: sql<number>`COUNT(DISTINCT ${campaignContributionsTable.contributorEmail})`,
+          })
+          .from(campaignContributionsTable)
+          .where(and(
+            inArray(campaignContributionsTable.campaignId, allowed.map(c => c.id)),
+            inArray(campaignContributionsTable.status, ['accepted', 'fulfilled', 'thanked']),
+          ))
+          .groupBy(campaignContributionsTable.campaignId);
+        return new Map(counts.map(c => [c.campaignId, Number(c.contributors)]));
+      };
+      // Every campaign's images, its two-line reading (summary form) and, when
+      // the order needs them, its contributors: one batched read of each, together.
+      const [imagesMap, progressMap, countMap] = await Promise.all([
+        db.getCampaignImagesForMany(allowed.map(c => c.id)),
+        progressSummariesFor(allowed, { loanRoutesOpen }),
+        contributorCounts(),
+      ]);
       const rows = allowed.map((c) => {
         const images = imagesMap[c.id] ?? [];
         const coverImage = images.find(img => img.isCover === 1) || images[0] || null;
@@ -1011,25 +1032,9 @@ export const campaignsRouter = router({
           rows.sort((a, b) => endsAt(a) - endsAt(b));
           break;
         }
-        case 'most-contributors': {
-          const db2 = await getDb();
-          if (db2 && rows.length > 0) {
-            const counts = await db2
-              .select({
-                campaignId: campaignContributionsTable.campaignId,
-                contributors: sql<number>`COUNT(DISTINCT ${campaignContributionsTable.contributorEmail})`,
-              })
-              .from(campaignContributionsTable)
-              .where(and(
-                inArray(campaignContributionsTable.campaignId, rows.map(r => r.id)),
-                inArray(campaignContributionsTable.status, ['accepted', 'fulfilled', 'thanked']),
-              ))
-              .groupBy(campaignContributionsTable.campaignId);
-            const countMap = new Map(counts.map(c => [c.campaignId, Number(c.contributors)]));
-            rows.sort((a, b) => (countMap.get(b.id) ?? 0) - (countMap.get(a.id) ?? 0));
-          }
+        case 'most-contributors':
+          rows.sort((a, b) => (countMap.get(b.id) ?? 0) - (countMap.get(a.id) ?? 0));
           break;
-        }
         case 'newest':
           rows.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
           break;
@@ -1141,7 +1146,8 @@ export const campaignsRouter = router({
     // The body lives in server/lib/open-needs.ts, shared with the close
     // notices' "these could use you now" line.
     const result = await loadOpenNeeds();
-    await cacheSet(OPEN_NEEDS_CACHE_KEY, result, OPEN_NEEDS_CACHE_SECONDS);
+    // Nobody waits for the cache to be written. cacheSet logs its own errors.
+    void cacheSet(OPEN_NEEDS_CACHE_KEY, result, OPEN_NEEDS_CACHE_SECONDS);
     return result;
   }),
 

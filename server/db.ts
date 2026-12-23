@@ -1210,7 +1210,8 @@ export type CampaignProgressInputs = {
  */
 export async function getCampaignProgressInputs(
   campaignIds: number[],
-  opts: { withItems?: boolean } = {},
+  /** loanRoutesOpen: the switch, already on its way, so it is not a question of its own here. */
+  opts: { withItems?: boolean; loanRoutesOpen?: Promise<boolean> } = {},
 ): Promise<Map<number, CampaignProgressInputs>> {
   const out = new Map<number, CampaignProgressInputs>();
   const ids = Array.from(new Set(campaignIds.filter((id) => Number.isInteger(id) && id > 0)));
@@ -1221,7 +1222,7 @@ export async function getCampaignProgressInputs(
 
   const offered = ["pending", "accepted", "fulfilled", "thanked"] as const;
   const cc = campaignContributions;
-  const loanOpen = await loanRoutesOpen();
+  const loanOpen = await (opts.loanRoutesOpen ?? loanRoutesOpen());
 
   const [items, rows, lends, routes] = await Promise.all([
     opts.withItems === false

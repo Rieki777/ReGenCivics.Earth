@@ -44,32 +44,33 @@ export async function badgeIndex(database: Db, now = Date.now()): Promise<BadgeI
     if (userId == null) return;
     index.byUser.set(userId, mergeBadges(index.byUser.get(userId), [badge]));
   };
-  try {
-    const land = await database
+  // One read failing leaves the other's badges on the page.
+  const orNone = async <T>(what: string, read: PromiseLike<T[]>): Promise<T[]> => {
+    try {
+      return await read;
+    } catch (err) {
+      console.error(`[memberBadges] ${what} read failed:`, err);
+      return [];
+    }
+  };
+  const [land, partners] = await Promise.all([
+    orNone("land project", database
       .select({ userId: applications.userId, stewardUserId: applications.stewardUserId, projectName: applications.projectName })
       .from(applications)
-      .where(inArray(applications.status, [...APPROVED]));
-    for (const row of land) {
-      add(row.userId, "land_project");
-      add(row.stewardUserId, "land_project");
-      if (row.projectName?.trim()) index.landProjectNames.add(projectNameKey(row.projectName));
-    }
-  } catch (err) {
-    console.error("[memberBadges] land project read failed:", err);
-  }
-  try {
-    const partners = await database
+      .where(inArray(applications.status, [...APPROVED]))),
+    orNone("alliance", database
       .select({ userId: allianceApplications.userId, contactEmail: allianceApplications.contactEmail })
       .from(allianceApplications)
-      .where(inArray(allianceApplications.status, [...APPROVED]));
-    for (const row of partners) {
-      add(row.userId, "alliance_partner");
-      if (row.contactEmail) index.partnerEmails.add(row.contactEmail.trim().toLowerCase());
-    }
-  } catch (err) {
-    // Before migration 0297 is applied the table is missing; the page keeps
-    // its shape with land project badges only.
-    console.error("[memberBadges] alliance read failed:", err);
+      .where(inArray(allianceApplications.status, [...APPROVED]))),
+  ]);
+  for (const row of land) {
+    add(row.userId, "land_project");
+    add(row.stewardUserId, "land_project");
+    if (row.projectName?.trim()) index.landProjectNames.add(projectNameKey(row.projectName));
+  }
+  for (const row of partners) {
+    add(row.userId, "alliance_partner");
+    if (row.contactEmail) index.partnerEmails.add(row.contactEmail.trim().toLowerCase());
   }
   cached = { at: now, index };
   return index;
