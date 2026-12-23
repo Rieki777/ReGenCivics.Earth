@@ -46,18 +46,6 @@ Add new entries to the top. Format per entry:
 
 ---
 
-## 2026-12-23 (United Planet): a Quest's page opens on its achieved future, and a failed load says so
-
-- **Why**: every Quest's page opened on a scoreboard that read 0 five times, so the first thing a visitor saw was that nobody was here. The way in came after it.
-- **The new order**: the Quest's name and purpose, an achieved future told in the past tense, one button to its missions, then its game, its Council and the way in for a Partner. A count shows only above zero. The Quest's place on the ring stands beside the words on wide screens.
-- **The sixteen openings are drafts**, woven only from the sample Upgrades already on the site (`shared/upQuestFuture.ts`), and each is labelled as an example (Rye, 2026-12-23: "Yes, as examples"). A test holds them to the samples' own words. `UP_SHOW_DRAFT_TELLINGS` turns them all off. United Planet's own words replace them.
-- **Phones**: the button is on an iPhone's first screen on all sixteen Quests. Nothing a reader can see moves as the missions and the Council load.
-- **A failed load**: five live pages, and the new Council page, read a request that failed as "there is nothing here", or waited for ever. They say it didn't load and offer to try again (`UpDidNotLoad.tsx`).
-- **Join links** wait in the browser for an hour at most, and are read once. They had no end, so someone signing in later on a shared device was credited to them.
-- Open: Lucian's own words for the openings, most needed on Gender Harmony, Wealthy Commons and Water Security.
-
----
-
 ## 2026-12-22 (United Planet): founding Councils, Partner pages, and Upgrades from the archive
 
 - **Why**: Rye asked for all the ways to push the site further, after the December call with Lucian. ADR-88 has the decisions.
