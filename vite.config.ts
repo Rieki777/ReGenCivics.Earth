@@ -34,7 +34,7 @@ export default defineConfig(({ mode }): UserConfig => ({
         // 5 MB limit to accommodate large vendor JS chunks
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         // Code only, and only what makes the next page quicker: the entry and
-        // the pages listed in scripts/precacheList.ts (ADR-90). Pictures and
+        // the pages listed in scripts/precacheList.ts (ADR-92). Pictures and
         // fonts are kept by the runtime caches below once a page has shown
         // them; precaching all of them cost every new visitor 93 MB.
         // HTML is never precached, so navigations always hit the network and

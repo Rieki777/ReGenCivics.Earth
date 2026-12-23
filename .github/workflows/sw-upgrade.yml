@@ -1,11 +1,11 @@
 name: Service worker upgrade
 
-# scripts/check-sw-upgrade.mjs on GitHub's machines (ADR-90): a phone installs
+# scripts/check-sw-upgrade.mjs on GitHub's machines (ADR-92): a phone installs
 # the base branch's service worker, the change's build is served at the same
-# address, as a deploy does, and the open tabs come back to it. The worker
-# once took the site down, so a change to it is tested this way before it
-# ships. It needs two builds, so it runs when a change touches the worker,
-# and on demand:
+# address, as a deploy does, and the open tabs come back to it. A new worker
+# reaches every open tab of every visitor, so a change to it is tested this
+# way before it ships. It needs two builds, so it runs when a change touches
+# the worker, and on demand:
 #
 #   gh workflow run sw-upgrade.yml --ref <branch>               from main
 #   gh workflow run sw-upgrade.yml --ref <branch> -f old=<ref>  from another build

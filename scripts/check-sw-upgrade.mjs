@@ -1,11 +1,11 @@
 /**
- * The service worker's upgrade, in a real browser (ADR-90).
+ * The service worker's upgrade, in a real browser (ADR-92).
  *
  *   node scripts/check-sw-upgrade.mjs <old build folder> <new build folder>
  *
  * Each folder holds a built app as `pnpm build` leaves it (dist/index.js and
- * dist/public). The worker once took the site down, so this runs a real
- * upgrade the way a phone meets one:
+ * dist/public). A new worker reaches every open tab of every visitor, so
+ * this runs a real upgrade the way a phone meets one:
  *
  * 1. A first visit to the old build, to count what it downloads.
  * 2. A returning visitor on the old build: its worker installed, three tabs
@@ -143,8 +143,10 @@ async function launch({ returning }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sw-upgrade-"));
   profiles.push(dir);
   // A profile on disk, not an incognito context: an incognito one has a
-  // small storage quota, and the old worker needs about 100 MB.
-  const context = await chromium.launchPersistentContext(dir, { ...PHONE, serviceWorkers: "allow" });
+  // small storage quota, and the old worker needs about 100 MB. Chromium
+  // itself, not the default headless shell, which refuses notification
+  // permission even when it is granted, so no push could ever show.
+  const context = await chromium.launchPersistentContext(dir, { ...PHONE, channel: "chromium", serviceWorkers: "allow" });
   if (returning) await context.addInitScript(() => localStorage.setItem("regen-intro-seen", "true"));
   return context;
 }
@@ -346,7 +348,10 @@ try {
   note(
     formTab.navigations === 0
       ? "/apply, someone typing: not reloaded"
-      : `/apply, someone typing: reloaded ${formTab.navigations} time(s) by the open page's own rule (only the week board holds), and the words ${formWords ? "came back from its draft" : "were lost"}${formField.added ? " (field added by the check)" : ""}`,
+      : `/apply, someone typing: reloaded ${formTab.navigations} time(s) by the open page's own rule (only the week board holds)` +
+          (formField.added
+            ? "; the page shows no text field before its first choice, so the check typed into one it added, which no draft keeps"
+            : `, and the words ${formWords ? "came back from its draft" : "were lost"}`),
   );
 
   for (const page of [home, board, form]) {

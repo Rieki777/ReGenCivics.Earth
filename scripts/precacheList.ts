@@ -1,5 +1,5 @@
 /**
- * What the service worker downloads ahead of time (its precache), ADR-90.
+ * What the service worker downloads ahead of time (its precache), ADR-92.
  *
  * Until 2026-12-23 the worker precached every script, stylesheet, picture and
  * font in the build: 763 files, 93 MB of pictures and about 3 MB of code,

@@ -8,7 +8,7 @@
  *
  * Why: until 2026-12-23 the list was every script, picture and font in the
  * build, 763 files and about 96 MB, fetched by each new visitor's phone once
- * the page was up (ADR-90). scripts/precacheList.ts now chooses the files;
+ * the page was up (ADR-92). scripts/precacheList.ts now chooses the files;
  * this makes sure nothing widens the list again without someone noticing.
  *
  * Raising the budget is a decision: say why in the commit. A page added to

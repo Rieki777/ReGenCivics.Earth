@@ -81,7 +81,7 @@ export function ServiceWorkerRegister() {
     // Register once the page is up. Installing the worker downloads its
     // precache list, and on a phone that competed with the page's own first
     // load (2026-12-17, ADR-83). The list was then about 750 files; it is now
-    // the code for the next few pages (scripts/precacheList.ts, ADR-90).
+    // the code for the next few pages (scripts/precacheList.ts, ADR-92).
     afterPageIdle().then(() => {
       if (cancelled) return;
       navigator.serviceWorker.register("/sw.js", { scope: "/" }).then((registration) => {
