@@ -1,0 +1,97 @@
+name: UI audit
+
+# `pnpm ui:audit` on GitHub's machines: every harness story at a computer's and
+# a phone's width, in eight parts, with the screenshots attached. A full run is
+# slow on a laptop where other work is going on, so it was seldom run whole.
+#
+#   gh workflow run ui-audit.yml --ref <branch>                       every story
+#   gh workflow run ui-audit.yml --ref <branch> -f stories="a b c"    only these
+#   git push origin HEAD:audit/<name>                                 every story
+#
+# Read the findings on the run's summary page. It needs no secrets, and it is
+# not part of CI: a story that fails today fails for every change until it is
+# fixed, and a check that is always red teaches people to ignore red.
+
+on:
+  workflow_dispatch:
+    inputs:
+      stories:
+        description: "Story names with spaces between them. Empty: every story."
+        required: false
+        default: ""
+  push:
+    branches: ["audit/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      parts: ${{ steps.parts.outputs.parts }}
+    steps:
+      - id: parts
+        env:
+          STORIES: ${{ inputs.stories }}
+        run: |
+          if [ -n "$STORIES" ]; then echo 'parts=["1/1"]'; else echo 'parts=["1/8","2/8","3/8","4/8","5/8","6/8","7/8","8/8"]'; fi >> "$GITHUB_OUTPUT"
+
+  audit:
+    name: Stories ${{ matrix.part }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install the browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Audit
+        env:
+          STORIES: ${{ inputs.stories }}
+          AUDIT_PART: ${{ matrix.part }}
+        run: |
+          set -o pipefail
+          read -ra names <<< "$STORIES"
+          node harness/audit.mjs "${names[@]}" 2>&1 | tee audit.log
+
+      - name: Findings on the summary page
+        if: always()
+        run: |
+          {
+            echo "### Stories ${{ matrix.part }}"
+            echo '```'
+            grep -vE '^✓' audit.log || echo "No findings."
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shots-${{ strategy.job-index }}
+          path: harness/shots
+          retention-days: 7
+          if-no-files-found: ignore

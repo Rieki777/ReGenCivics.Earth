@@ -4,6 +4,8 @@
  *
  *   node harness/audit.mjs story-a story-b ...     (no names: every story)
  *
+ * On a busy computer, let GitHub run it: .github/workflows/ui-audit.yml.
+ *
  * For the running app, route by route, use `pnpm ui:audit:live`
  * (harness/audit-live.mjs). The loop that grows the checks is in CLAUDE.md.
  * Exits non-zero when anything fails, so it can gate a change; the
@@ -34,7 +36,11 @@ const storySrc = fs.readFileSync(path.join(here, "stories.tsx"), "utf8");
 const block = storySrc.split("export const STORIES")[1] ?? "";
 const keys = [...block.matchAll(/^\s{2}"([^"]+)":\s*\{/gm)].map((m) => m[1]);
 const wanted = process.argv.slice(2);
-const stories = wanted.length ? keys.filter((k) => wanted.includes(k)) : keys.filter((k) => k !== "audit-selftest");
+// AUDIT_PART=3/8 takes every eighth story from the third, so eight machines share a full run.
+const [part, parts] = (process.env.AUDIT_PART || "1/1").split("/").map(Number);
+const stories = keys
+  .filter((k) => (wanted.length ? wanted.includes(k) : k !== "audit-selftest"))
+  .filter((_, i) => i % parts === part - 1);
 
 /** Story-specific steps before measuring (e.g. try to send so the errors show). */
 const BEFORE = {
