@@ -87,8 +87,20 @@ await check("a first visitor's Skip holds", {
 await check("keyboard focus stays on the same link", {
   path: "/fund",
   screen: COMPUTER,
-  before: async (page) => { await page.locator(`${BLOCK} a[href="/loi"]`).first().focus(); },
+  before: async (page) => {
+    await page.locator(`${BLOCK} a[href="/loi"]:visible`).first().focus();
+    if (!(await page.evaluate((b) => !!document.activeElement?.closest(b), BLOCK))) throw new Error("could not focus the link to begin with");
+  },
   after: async (page) => { const at = await page.evaluate(() => { const a = document.activeElement; return `${a?.tagName} ${a?.getAttribute("href") ?? ""} ${!!a?.closest("#root")}`; }); return at === "A /loi true" ? null : `focus is on ${at}`; },
+});
+
+await check("an invited person who moves on early keeps who invited them", {
+  path: "/?ref=first-view-check",
+  before: async (page) => {
+    await page.locator(`${BLOCK} a[href="/connect"]:visible`).first().click();
+    await page.waitForURL(/\/connect/, { waitUntil: "commit" });
+  },
+  after: async (page) => (new URL(page.url()).searchParams.get("ref") === "first-view-check" ? null : `arrived at ${page.url()}`),
 });
 
 await browser.close();
