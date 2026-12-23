@@ -13,6 +13,16 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-23 (hub): simpler checks at the door, and signed-in pages ask less
+
+- **Changes come from our own pages**: the server compares the page a change comes from with its own address (`server/_core/our-pages.ts`). The token each page had to fetch first is gone, and with it one request and two cookies on every visit.
+- **Signed-in requests are quicker**: "last seen" is written once in ten minutes and nobody waits for it. It was written on every request.
+- **Linking GitHub can finish**: the callback reads the sign-in the way every other page does, and only links the person who set out. The button on the profile stays off (`GITHUB_LINKING_WORKS`) until somebody has done it for real.
+- **The AI**: another provider is asked when one is down, too slow or out of budget, too. The guide's words appear as they are written. The log says what each provider answered.
+- **Removed**: the presence counter nothing used, and the old second entry file of the server.
+
+---
+
 ## 2026-12-23 (hub): the AI answers again when one provider turns our key away
 
 - **Why**: the first AI provider refused the site's key for hours. Every AI answer failed: the guide on every page, the tutors, translations and drafts. The code asks the second provider when the first is out of credit or overloaded, and stopped at a refused key. The guide showed an empty bubble, and nobody was told.

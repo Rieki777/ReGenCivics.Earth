@@ -123,13 +123,28 @@ class SDKServer {
       throw ForbiddenError("User not found");
     }
 
-    await db.upsertUser({
-      openId: user.openId,
-      lastSignedIn: new Date(),
-    });
-
+    noteSeen(user);
     return user;
   }
+}
+
+const SEEN_EVERY_MS = 10 * 60 * 1000;
+const seenAt = new Map<number, number>();
+
+/**
+ * Writes down that this person is here, at most every ten minutes, and nobody
+ * waits for it. It used to be written, and waited for, on every single request.
+ */
+function noteSeen(user: User, now = Date.now()): void {
+  if (now - (seenAt.get(user.id) ?? 0) < SEEN_EVERY_MS) return;
+  seenAt.set(user.id, now);
+  // Started from a promise, so whatever goes wrong here stays here.
+  void Promise.resolve()
+    .then(() => db.upsertUser({ openId: user.openId, lastSignedIn: new Date(now) }))
+    .catch((err) => {
+      seenAt.delete(user.id);
+      console.error("[Auth] could not note when someone was last here:", err);
+    });
 }
 
 export const sdk = new SDKServer();
