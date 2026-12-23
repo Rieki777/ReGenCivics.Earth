@@ -100,14 +100,19 @@ describe("the server's first paint matches the app (ADR-82, ADR-85)", () => {
       [{ slug: "a", title: "A", story: "A", questSlugs: ["nutritious-food"], status, signals: 2, teams }] as unknown as Parameters<typeof UpQuestView>[0]["upgrades"];
     const page = (upgrades: Parameters<typeof UpQuestView>[0]["upgrades"]) => mounted("", "/quests/nutritious-food", <UpQuestView quest={quest} upgrades={upgrades} />);
     const quiet = page(upgrade("sample", 0));
-    expect(quiet).toContain("Be in the first team");
     expect(quiet).not.toContain("up-stat-value");
     for (const live of [page(upgrade("curated", 0)), page(upgrade("proposed", 0)), page(upgrade("sample", 1))]) {
       expect(live).toContain("up-stat-value");
-      expect(live).not.toContain("Be in the first team");
     }
-    // Nothing to signal means no invitation to signal it.
-    expect(page([])).not.toContain("Be in the first team");
+  });
+
+  it("says the Upgrades are examples while every one of them is a sample", () => {
+    const quest = getUpQuest("nutritious-food")!;
+    const page = (...statuses: string[]) =>
+      mounted("", "/quests/nutritious-food", <UpQuestView quest={quest} upgrades={statuses.map((status, i) => ({ slug: `s${i}`, title: "A", story: "A", questSlugs: ["nutritious-food"], status, signals: 0, teams: 0 })) as unknown as Parameters<typeof UpQuestView>[0]["upgrades"]} />);
+    expect(page("sample", "sample")).toContain("These are examples");
+    expect(page("sample", "curated")).not.toContain("These are examples");
+    expect(page()).not.toContain("These are examples");
   });
 
   it("draws nothing below the Upgrades until they have loaded, so nothing there moves", () => {

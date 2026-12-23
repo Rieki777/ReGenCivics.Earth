@@ -88,7 +88,7 @@ export default function UpUpgrade({ slug }: { slug: string }) {
             ) : !isAuthenticated ? (
               <>
                 <p className="up-p">Sign in, signal this Upgrade, and say what you could bring. When enough people signal, a curator forms a team.</p>
-                <button type="button" className="up-btn" onClick={() => signIn.open("Sign in to signal this Upgrade.")}>
+                <button type="button" className="up-btn" onClick={() => signIn.open("Sign in to signal this Upgrade. Your signal is added as soon as you're in.", undefined, { kind: "mission", slug: u.slug })}>
                   Sign in to signal
                 </button>
               </>

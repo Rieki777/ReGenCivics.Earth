@@ -21,8 +21,20 @@ const PAGES: Record<string, [string, string]> = {
 
 export type UpMeta = { heading: string; title: string; description: string };
 
-/** Meta for a path inside the UP app. Unknown paths get the site's own. */
-export function upPageMeta(appPath: string): UpMeta {
+/** A story cut to about a preview's length, at a word, for a share card. */
+function previewLine(story: string): string {
+  const text = story.replace(/\s+/g, " ").trim();
+  if (text.length <= 200) return text;
+  const cut = text.slice(0, 199);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), 120)).replace(/[\s,.;:]+$/, "")}…`;
+}
+
+/**
+ * Meta for a path inside the UP app. Unknown paths get the site's own. An
+ * Upgrade's words live in the database, so whoever has them passes them in
+ * (server/lib/upUpgradeShare.ts).
+ */
+export function upPageMeta(appPath: string, upgrade?: { title: string; story: string } | null): UpMeta {
   const quest = appPath.match(/^\/quests\/([a-z0-9-]+)$/);
   if (quest) {
     const q = getUpQuest(quest[1]);
@@ -37,6 +49,7 @@ export function upPageMeta(appPath: string): UpMeta {
     if (l) return { heading: l.name, title: `${l.name} · ${UP_SITE_NAME}`, description: `${l.name}: ${l.holds}. ${l.leads}` };
   }
   if (appPath.startsWith("/upgrades/")) {
+    if (upgrade) return { heading: upgrade.title, title: `${upgrade.title} · ${UP_SITE_NAME}`, description: previewLine(upgrade.story) };
     return { heading: "Upgrade", title: `Upgrade · ${UP_SITE_NAME}`, description: "A story of an achieved future from the UP Games, and the Gaians who want to work on it." };
   }
   if (appPath.startsWith("/invite/") || appPath.startsWith("/join/")) {

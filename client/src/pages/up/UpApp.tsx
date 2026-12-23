@@ -6,7 +6,8 @@ import UpFooter from "./UpFooter";
 import { UpBaseContext, UpSignInProvider, upImg } from "./upUi";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
-import { UP_INVITE_KEY, UP_JOIN_KEY } from "./upJoinKey";
+import { UP_JOIN_KEY } from "./upJoinKey";
+import { usePendingAfterSignIn } from "./usePendingAfterSignIn";
 import { upPageMeta } from "@shared/upMeta";
 
 /**
@@ -105,36 +106,9 @@ function useRecordJoinCode() {
   }, [isAuthenticated]);
 }
 
-/** An invitation opened before sign-in is accepted once the visitor is signed in. */
-function useAcceptPendingInvitation() {
-  const { isAuthenticated } = useAuth();
-  const utils = trpc.useUtils();
-  const accept = trpc.upGame.acceptInvitation.useMutation({
-    onSettled: () => {
-      try {
-        localStorage.removeItem(UP_INVITE_KEY);
-      } catch {
-        /* storage blocked */
-      }
-      utils.upGame.me.invalidate();
-    },
-  });
-  useEffect(() => {
-    if (!isAuthenticated || accept.isPending || accept.isSuccess) return;
-    let token: string | null = null;
-    try {
-      token = localStorage.getItem(UP_INVITE_KEY);
-    } catch {
-      token = null;
-    }
-    if (token && /^[A-Za-z0-9_-]{16,64}$/.test(token)) accept.mutate({ token });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated]);
-}
-
 function UpRoutes() {
   useRecordJoinCode();
-  useAcceptPendingInvitation();
+  usePendingAfterSignIn();
   return (
     <Switch>
       <Route path="/"><Home /></Route>

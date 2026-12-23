@@ -28,6 +28,7 @@ export function UpQuestView({
   const curated = (upgrades ?? []).filter((u) => u.status === "curated").length;
   const adopted = (upgrades ?? []).filter((u) => u.teams > 0).length;
   const scored = named + curated + adopted > 0;
+  const examples = (upgrades ?? []).length > 0 && (upgrades ?? []).every((u) => u.status === "sample");
   const stage = upQuestStage(quest);
   const partnerMail = `mailto:${UP_LINKS.email}?subject=${encodeURIComponent(`Partnering on the ${quest.name} Quest`)}`;
 
@@ -85,11 +86,16 @@ export function UpQuestView({
               </p>
             </div>
           ) : (
-            <div className="up-grid up-grid-2">
-              {upgrades.map((u) => (
-                <Fragment key={u.slug}>{card?.(u)}</Fragment>
-              ))}
-            </div>
+            <>
+              {examples && (
+                <p className="up-p">These are examples, until this Quest's first Upgrades come out of a game.</p>
+              )}
+              <div className="up-grid up-grid-2">
+                {upgrades.map((u) => (
+                  <Fragment key={u.slug}>{card?.(u)}</Fragment>
+                ))}
+              </div>
+            </>
           )}
         </div>
       </section>
@@ -98,31 +104,17 @@ export function UpQuestView({
           0 five times, so the first thing a visitor saw was that nobody was
           here. It shows once a count is above 0, and follows the Upgrades, so
           its arrival moves nothing. */}
-      {upgrades && upgrades.length > 0 && (
+      {scored && (
         <section className="up-section" aria-labelledby="up-q-score">
           <div className="up-wrap">
-            {scored ? (
-              <>
-                <h2 className="up-h2" id="up-q-score">This Quest's score</h2>
-                <div className="up-score">
-                  <div className="up-stat"><span className="up-stat-value">{named}</span><span className="up-stat-label">Upgrades named</span></div>
-                  <div className="up-stat"><span className="up-stat-value">{curated}</span><span className="up-stat-label">Curated</span></div>
-                  <div className="up-stat"><span className="up-stat-value">{adopted}</span><span className="up-stat-label">Taken on by a team</span></div>
-                  <div className="up-stat"><span className="up-stat-value">0</span><span className="up-stat-label">Backed, from 2028</span></div>
-                  <div className="up-stat"><span className="up-stat-value">0</span><span className="up-stat-label">Verified, from 2028</span></div>
-                </div>
-              </>
-            ) : (
-              <div className="up-callout">
-                <div>
-                  <h2 className="up-h3" id="up-q-score">Be in the first team</h2>
-                  <p className="up-p" style={{ margin: 0 }}>
-                    This Quest's first team is still to form. Signal an Upgrade above and you could be in it.
-                  </p>
-                </div>
-                <a className="up-btn up-btn-ghost" href="#up-q-upgrades">Choose an Upgrade</a>
-              </div>
-            )}
+            <h2 className="up-h2" id="up-q-score">This Quest's score</h2>
+            <div className="up-score">
+              <div className="up-stat"><span className="up-stat-value">{named}</span><span className="up-stat-label">Upgrades named</span></div>
+              <div className="up-stat"><span className="up-stat-value">{curated}</span><span className="up-stat-label">Curated</span></div>
+              <div className="up-stat"><span className="up-stat-value">{adopted}</span><span className="up-stat-label">Taken on by a team</span></div>
+              <div className="up-stat"><span className="up-stat-value">0</span><span className="up-stat-label">Backed, from 2028</span></div>
+              <div className="up-stat"><span className="up-stat-value">0</span><span className="up-stat-label">Verified, from 2028</span></div>
+            </div>
           </div>
         </section>
       )}

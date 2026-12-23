@@ -766,10 +766,12 @@ export const upGameRouter = router({
       }
       await ensurePassport(db, ctx.user.id);
       const note = cleanText(input.note ?? null, 280);
+      // A signal sent without a note (a card's button, or the mission kept
+      // through sign-in) never wipes the note this person already left.
       await db
         .insert(upSignals)
         .values({ upgradeId: upgrade.id, userId: ctx.user.id, note })
-        .onDuplicateKeyUpdate({ set: { note } });
+        .onDuplicateKeyUpdate({ set: input.note === undefined ? { upgradeId: upgrade.id } : { note } });
       await creditStars(db, {
         userId: ctx.user.id,
         amount: UP_STAR_AWARDS.signal,

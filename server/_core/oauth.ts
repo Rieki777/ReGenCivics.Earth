@@ -13,6 +13,7 @@ import { nanoid } from "nanoid";
 import { sendEmail } from "./email";
 import { linkPendingMembersByEmail } from "../routes/roleHolders";
 import { normalizeReturnTo } from "@shared/oauthReturnTo";
+import { signInEmail } from "../lib/signInEmail";
 import { postLoginRedirect } from "./upRedirect";
 import { checkKeyedLimit } from "../rate-limit";
 
@@ -686,15 +687,8 @@ export function registerOAuthRoutes(app: Express) {
         // and stop people signing in (server/_core/email.ts).
         budget: 'auth',
         to: email,
-        subject: "Your ReGen Civics login link",
-        html: `
-          <h2 style="color:#1a472a;margin-top:0;">Log in to ReGen Civics</h2>
-          <p style="color:#333;line-height:1.6;">Click the button below to log in. This link expires in 15 minutes.</p>
-          <div style="text-align:center;margin:30px 0;">
-            <a href="${verifyUrl}" style="display:inline-block;background:#7dd87d;color:#1a472a;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:16px;">Log In to ReGen Civics</a>
-          </div>
-          <p style="color:#888;font-size:13px;">If you didn't request this, you can safely ignore this email.</p>
-        `,
+        // In the name of the site they asked from.
+        ...signInEmail(verifyUrl, returnTo),
       });
 
       if (!result.id) {

@@ -18,6 +18,7 @@ import { getGoogleLoginUrl } from "@/const";
 import { trpc } from "@/lib/trpc";
 import { UP_PATH_BASE, upBrandImg } from "@shared/upRoutes";
 import { getUpQuest, type UpUpgradeStatus } from "@shared/upGame";
+import { newTicket, rememberPending, UP_TICKET_PARAM, type UpPending } from "./upPending";
 
 export { ElementLabel, ElementMark, formatDateRange } from "./upMarks";
 
@@ -68,7 +69,10 @@ export function formatLocalMeeting(at: Date | string | null): string {
 
 // ── Sign in ──────────────────────────────────────────────────────────────
 
-type SignInState = { open: (reason?: string, returnPath?: string) => void };
+type SignInState = {
+  /** `pending`: what to do once they are signed in (upPending.ts). */
+  open: (reason?: string, returnPath?: string, pending?: UpPending) => void;
+};
 const SignInContext = createContext<SignInState>({ open: () => {} });
 export function useUpSignIn(): SignInState {
   return useContext(SignInContext);
@@ -95,6 +99,8 @@ export function UpSignInProvider({ children }: { children: ReactNode }) {
   const [isOpen, setOpen] = useState(false);
   const [reason, setReason] = useState<string | undefined>();
   const [returnPath, setReturnPath] = useState<string | undefined>();
+  const [pending, setPending] = useState<UpPending | undefined>();
+  const [ticket, setTicket] = useState<string | undefined>();
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
@@ -102,18 +108,22 @@ export function UpSignInProvider({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
-  const path = returnPath ?? location;
-  const returnTo = `${UP_PATH_BASE}${path === "/" ? "" : path}`;
+  // An invitation's address holds its token, so the menu's sign-in on that page
+  // goes to the passport too: a return path is written down on the way.
+  const path = returnPath ?? (location.startsWith("/invite/") ? "/passport" : location);
+  const returnTo = `${UP_PATH_BASE}${path === "/" ? "" : path}${ticket ? `?${UP_TICKET_PARAM}=${ticket}` : ""}`;
 
   const value = useMemo<SignInState>(
     () => ({
-      open: (why?: string, back?: string) => {
+      open: (why?: string, back?: string, what?: UpPending) => {
         openerRef.current =
           document.activeElement instanceof HTMLElement
             ? document.activeElement
             : null;
         setReason(why);
         setReturnPath(back);
+        setPending(what);
+        setTicket(what ? newTicket() : undefined);
         const d = dialogRef.current;
         if (d && !d.open) {
           try {
@@ -166,8 +176,10 @@ export function UpSignInProvider({ children }: { children: ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim(), returnTo }),
       });
-      if (res.ok) setSent(true);
-      else {
+      if (res.ok) {
+        rememberPending(pending, ticket);
+        setSent(true);
+      } else {
         const data = await res.json().catch(() => ({}));
         setError(data.error || "That didn't send. Try again in a moment.");
       }
@@ -215,7 +227,11 @@ export function UpSignInProvider({ children }: { children: ReactNode }) {
             </p>
           ) : (
             <div className="up-stack">
-              <a className="up-btn" href={getGoogleLoginUrl(returnTo)}>
+              <a
+                className="up-btn"
+                href={getGoogleLoginUrl(returnTo)}
+                onClick={() => rememberPending(pending, ticket)}
+              >
                 Continue with Google
               </a>
               <form onSubmit={submit} className="up-stack" noValidate>
@@ -367,7 +383,9 @@ export function SignalButton({
       onClick={() => {
         if (!isAuthenticated) {
           signIn.open(
-            "Sign in to signal the Upgrades you want to work on. It takes a moment."
+            `Sign in to work on "${title}". Your signal is added as soon as you're in.`,
+            `/upgrades/${slug}`,
+            { kind: "mission", slug }
           );
           return;
         }

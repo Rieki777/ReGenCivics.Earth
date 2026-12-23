@@ -4,7 +4,6 @@ import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getUpLeague } from "@shared/upGame";
 import { ElementLabel, useUpSignIn } from "./upUi";
-import { UP_INVITE_KEY } from "./upJoinKey";
 
 export default function UpInvite({ token }: { token: string }) {
   const valid = /^[A-Za-z0-9_-]{16,64}$/.test(token);
@@ -67,14 +66,15 @@ export default function UpInvite({ token }: { token: string }) {
           <button
             type="button"
             className="up-btn"
-            onClick={() => {
-              try {
-                localStorage.setItem(UP_INVITE_KEY, token);
-              } catch {
-                /* storage blocked: they can open the link again once signed in */
-              }
-              signIn.open("Sign in to accept your invitation. You'll land on your passport.", "/passport");
-            }}
+            onClick={() =>
+              // The return path is the passport, never this page: the token
+              // stays out of Google's address and the email-link row.
+              signIn.open(
+                "Sign in on this device to accept your invitation. If you open the emailed link on another one, open your invitation there again.",
+                "/passport",
+                { kind: "invitation", token },
+              )
+            }
           >
             Sign in to accept
           </button>
