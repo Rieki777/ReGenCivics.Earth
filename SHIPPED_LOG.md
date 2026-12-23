@@ -28,14 +28,14 @@ Add new entries to the top. Format per entry:
 ## 2026-12-23 (hub): small things that were not true
 
 - **Why**: a review of the site and its letters found eleven. Each was checked in the code first.
-- **Letters**: an approval keeps its status when the schedule cannot be read, and the timeline says the letter did not go. A letter sent while the Season's state is unknown promises no sessions or reminders, and stays due. One address the mail provider refuses no longer holds the weekly letter open, and the ship crew list counts a fortnight only from a letter that went.
+- **Letters**: an approval keeps its status when the schedule cannot be read, and the timeline says the letter did not go. The same holds when the application itself cannot be read. While the Season's state is unknown the project gets a welcome with no vote, sessions or reminders, and the letter stays due. One address the mail provider refuses no longer holds the weekly letter open, and the ship crew list counts a fortnight only from a letter that went, or an address that never will, and tries at most 50 a run.
 - **Governance**: one renewal thread for each decision that is about to end. Every run used to open another, and the marker showed in the outcome.
 - **Profile**: a read that failed was answered as "no profile yet", which showed a member the form to make one. `/profile` now says it did not load and offers another try.
-- **Cookies**: "Essential Only" stops the analytics at once, and so does opening "Manage Cookies". The tracker used to carry on until a reload.
+- **Cookies**: the Umami tracker and the page speed reports it carries now follow the answer at once, "Manage Cookies" included. Umami is not switched on in production, so nothing changes there yet. The site's own event counts (`client/src/lib/analytics.ts`) do not ask the cookie answer, only Do Not Track and Global Privacy Control.
 - **Keyboards**: the phone menu and the photo viewer were dialogs already; focus now goes into the menu, and back to what opened each. "Your quests are ready" moved to the shared dialog.
-- **Pages**: `/connect`'s first card follows the applications window. `/season2` and `/season-schedule` say nothing about sessions until they know. `/game-mechanics` marks three tier settings no code compares, and says gratitude counts different people.
+- **Pages**: `/connect`'s first card follows the applications window. `/season2` and `/season-schedule` say nothing about sessions until they know. `/game-mechanics` marks three tier settings no code compares, in the line and in the tip beside it, and says gratitude counts different people.
 - **Checks**: tests beside each, seen failing first. Two new stories, `season2-unknown` and `profile-unread`.
-- Open: the audit has not run on the two stories yet. Most dialogs opened by a button of our own still drop focus to the top of the page when they close (`useGiveFocusBack` is the fix, best made once in the shared dialog).
+- Open: whether "Essential Only" should also stop the site's own event counts is Rye's call. The audit has not run on the two stories yet. Most dialogs opened by a button of our own still drop focus to the top of the page when they close (`useGiveFocusBack` is the fix, best made once in the shared dialog).
 
 ---
 
