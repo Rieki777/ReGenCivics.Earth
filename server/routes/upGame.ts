@@ -32,6 +32,7 @@ import {
   upCurators,
   upInvitations,
   upPassports,
+  upQuestJoins,
   upSignals,
   upStarLedger,
   upTeamMembers,
@@ -53,6 +54,7 @@ import {
 import { ARCHETYPES } from "@shared/archetypes";
 import { cleanUtcHours } from "@shared/upAvailability";
 import { nextOccurrence, pickMeetingHour, planUpgradeTeams } from "../lib/upTeams";
+import { joinQuest, leaveQuest, myQuests, questJoinCount, questJoinCounts } from "../lib/upQuestJoins";
 import { creditStars, starRefKey } from "../lib/upStars";
 import { uniqueUpgradeSlug } from "../lib/upSlug";
 import { loadUpgradeSources } from "../lib/upUpgradeSources";
@@ -461,11 +463,11 @@ export const upGameRouter = router({
   /** Every live Upgrade with counts, and the totals for the collective score. */
   overview: publicProcedure.query(async () => {
     const db = await getDb();
-    if (!db) return { upgrades: [] as UpUpgradeView[], gaians: 0, teams: 0 };
+    if (!db) return { upgrades: [] as UpUpgradeView[], gaians: 0, teams: 0, questJoins: {} as Record<string, number> };
     const upgrades = await loadUpgrades(db, { includeRetired: false });
     const [passportCount] = await db.select({ n: sql<number>`count(*)` }).from(upPassports);
     const [teamCount] = await db.select({ n: sql<number>`count(*)` }).from(upTeams);
-    return { upgrades, gaians: Number(passportCount?.n ?? 0), teams: Number(teamCount?.n ?? 0) };
+    return { upgrades, gaians: Number(passportCount?.n ?? 0), teams: Number(teamCount?.n ?? 0), questJoins: await questJoinCounts(db) };
   }),
 
   /** One Upgrade, with the signed-in person's own signal when there is one. */
@@ -506,7 +508,7 @@ export const upGameRouter = router({
     };
   }),
 
-  /** The signed-in person's passport, Stars, signals and teams. */
+  /** The signed-in person's passport, Stars, Quests, signals and teams. */
   me: protectedProcedure.query(async ({ ctx }) => {
     const db = await requireDb();
     const passportRows = await db.select().from(upPassports).where(eq(upPassports.userId, ctx.user.id)).limit(1);
@@ -636,6 +638,7 @@ export const upGameRouter = router({
           createdAt: e.createdAt,
         })),
       },
+      quests: await myQuests(db, ctx.user.id),
       signals,
       teams,
       councils,
@@ -714,14 +717,42 @@ export const upGameRouter = router({
       return { recorded: true };
     }),
 
-  /** Signal an Upgrade: "I want to work on this." */
+  /** Join a Quest. Makes the passport when there isn't one yet. */
+  joinQuest: protectedProcedure
+    .use(rateLimited({ windowMs: 60_000, max: 20 }))
+    .input(z.object({ questSlug: questSlugSchema }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await requireDb();
+      await ensurePassport(db, ctx.user.id);
+      await joinQuest(db, ctx.user.id, input.questSlug);
+      return { joined: await questJoinCount(db, input.questSlug) };
+    }),
+
+  /** Leave a Quest. The missions this person joined in it stay theirs. */
+  leaveQuest: protectedProcedure
+    .use(rateLimited({ windowMs: 60_000, max: 20 }))
+    .input(z.object({ questSlug: questSlugSchema }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await requireDb();
+      await leaveQuest(db, ctx.user.id, input.questSlug);
+      return { joined: await questJoinCount(db, input.questSlug) };
+    }),
+
+  /**
+   * Signal an Upgrade: "I want to work on this." Pressed on a Quest's own page
+   * (questSlug), it joins that Quest too, so one press is the whole act.
+   */
   signal: protectedProcedure
     .use(rateLimited({ windowMs: 60_000, max: 20 }))
-    .input(z.object({ upgradeSlug: z.string().min(1).max(120), note: z.string().max(280).nullable().optional() }))
+    .input(z.object({
+      upgradeSlug: z.string().min(1).max(120),
+      note: z.string().max(280).nullable().optional(),
+      questSlug: questSlugSchema.optional(),
+    }))
     .mutation(async ({ ctx, input }) => {
       const db = await requireDb();
       const rows = await db
-        .select({ id: upUpgrades.id, status: upUpgrades.status })
+        .select({ id: upUpgrades.id, status: upUpgrades.status, questSlugs: upUpgrades.questSlugs })
         .from(upUpgrades)
         .where(eq(upUpgrades.slug, input.upgradeSlug))
         .limit(1);
@@ -733,10 +764,16 @@ export const upGameRouter = router({
       const note = cleanText(input.note ?? null, 280);
       // A signal sent without a note (a card's button, or the mission kept
       // through sign-in) never wipes the note this person already left.
-      await db
-        .insert(upSignals)
-        .values({ upgradeId: upgrade.id, userId: ctx.user.id, note })
-        .onDuplicateKeyUpdate({ set: input.note === undefined ? { upgradeId: upgrade.id } : { note } });
+      // Only a Quest this Upgrade belongs to. A curator can move it while the
+      // page is open, and the signal still counts then.
+      const quest = input.questSlug && asStringArray(upgrade.questSlugs).includes(input.questSlug) ? input.questSlug : null;
+      const joinedQuest = await db.transaction(async (tx) => {
+        await tx
+          .insert(upSignals)
+          .values({ upgradeId: upgrade.id, userId: ctx.user.id, note })
+          .onDuplicateKeyUpdate({ set: input.note === undefined ? { upgradeId: upgrade.id } : { note } });
+        return quest !== null && (await joinQuest(tx, ctx.user.id, quest));
+      });
       await creditStars(db, {
         userId: ctx.user.id,
         amount: UP_STAR_AWARDS.signal,
@@ -744,7 +781,7 @@ export const upGameRouter = router({
         refKey: starRefKey("up_signal", ctx.user.id, upgrade.id),
         note: input.upgradeSlug,
       });
-      return { ok: true };
+      return { ok: true, joinedQuest };
     }),
 
   /** Take a signal back, while no team has formed from it. */
@@ -762,8 +799,8 @@ export const upGameRouter = router({
     }),
 
   /**
-   * Delete the passport and everything in it: signals not yet in a team,
-   * team places (marked left, so the team keeps its history), Stars, and
+   * Delete the passport and everything in it: the Quests they joined, signals
+   * not yet in a team, team places (marked left, so the team keeps its history), Stars, and
    * everything they put to a Council. A Council place they held is emptied of
    * their name and words, and stays only as a count of who has served.
    * The ReGen Civics account itself stays; that is the hub's to delete.
@@ -773,6 +810,7 @@ export const upGameRouter = router({
     .mutation(async ({ ctx }) => {
       const db = await requireDb();
       await db.transaction(async (tx) => {
+        await tx.delete(upQuestJoins).where(eq(upQuestJoins.userId, ctx.user.id));
         await tx.delete(upSignals).where(and(eq(upSignals.userId, ctx.user.id), isNull(upSignals.teamId)));
         await tx.update(upTeamMembers).set({ status: "left" }).where(eq(upTeamMembers.userId, ctx.user.id));
         await tx.delete(upStarLedger).where(eq(upStarLedger.userId, ctx.user.id));

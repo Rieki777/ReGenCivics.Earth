@@ -1156,7 +1156,7 @@ const UP_UPGRADES = UP_SAMPLE_UPGRADES.map((u, i) => ({
 }));
 
 function upOverview() {
-  mockData["upGame.overview"] = { upgrades: UP_UPGRADES, gaians: 212, teams: 4 };
+  mockData["upGame.overview"] = { upgrades: UP_UPGRADES, gaians: 212, teams: 4, questJoins: { "nutritious-food": 12, "gender-harmony": 1 } };
 }
 
 function upSignedIn(opts: { curator?: boolean } = {}) {
@@ -1189,6 +1189,7 @@ function upSignedIn(opts: { curator?: boolean } = {}) {
         { id: 1, amount: 3, label: "Made your passport", createdAt: "2026-12-10T10:00:00Z" },
       ],
     },
+    quests: [{ slug: "nutritious-food", joinedAt: "2026-12-23T10:00:00Z" }, { slug: "water-security", joinedAt: "2026-12-20T10:00:00Z" }],
     signals: [
       { upgradeId: 1, slug: UP_UPGRADES[0].slug, title: UP_UPGRADES[0].title, note: "A farm in the Alentejo to test on", teamId: 3, createdAt: "2026-12-12T10:00:00Z" },
       { upgradeId: 5, slug: UP_UPGRADES[4].slug, title: UP_UPGRADES[4].title, note: null, teamId: null, createdAt: "2026-12-11T10:00:00Z" },
@@ -3630,6 +3631,11 @@ export const STORIES: Record<string, Story> = {
     setup: () => { upSignedIn(); upOverview(); upCouncil(null); },
     render: () => <UpStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpStory>,
   },
+  "up-quest-not-joined": {
+    title: "United Planet: a Quest's page, signed in and not joined yet",
+    setup: () => { upSignedIn(); (mockData["upGame.me"] as { quests: unknown[] }).quests = []; upOverview(); upCouncil(null); },
+    render: () => <UpStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpStory>,
+  },
   "up-quest-empty": {
     title: "United Planet: a Quest with no Upgrades and nobody on its Council yet",
     setup: () => { upSignedOut(); upOverview(); upNoCouncil(); },
@@ -3640,7 +3646,7 @@ export const STORIES: Record<string, Story> = {
     setup: () => {
       upSignedOut();
       upOverview();
-      mockData["upGame.overview"] = { upgrades: UP_UPGRADES.map((u) => ({ ...u, status: "sample", teams: 0, signals: 0, waiting: 0, seats: [] })), gaians: 2, teams: 0 };
+      mockData["upGame.overview"] = { upgrades: UP_UPGRADES.map((u) => ({ ...u, status: "sample", teams: 0, signals: 0, waiting: 0, seats: [] })), gaians: 2, teams: 0, questJoins: {} };
       upNoCouncil();
     },
     render: () => <UpStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpStory>,

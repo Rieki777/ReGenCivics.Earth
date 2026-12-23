@@ -114,7 +114,7 @@ export function MissionCard({ mission, mine, here }: { mission: MissionData; min
         {mission.teams > 0 ? ` ${mission.teams} ${mission.teams === 1 ? "team has" : "teams have"} formed here already.` : ""}
       </p>
       <div className="up-mission-foot">
-        <SignalButton slug={mission.slug} title={mission.title} signalled={Boolean(mine)} teamed={Boolean(mine?.teamId)} idleLabel="Join this mission" onLabel="Joined" />
+        <SignalButton slug={mission.slug} title={mission.title} signalled={Boolean(mine)} teamed={Boolean(mine?.teamId)} idleLabel="Join this mission" onLabel="Joined" quest={here} />
         {mission.status === "sample" && <span className="up-badge up-badge-sample">Sample</span>}
       </div>
     </article>

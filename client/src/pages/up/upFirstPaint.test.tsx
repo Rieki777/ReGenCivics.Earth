@@ -17,7 +17,8 @@ vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => ({ isAuthenticated: fal
 // The pages as the app first renders them: the Upgrades still on their way.
 vi.mock("@/lib/trpc", () => {
   const loading = { useQuery: () => ({ data: undefined, isLoading: true }) };
-  return { trpc: { upGame: { overview: loading, me: loading }, upCouncil: { council: loading } } };
+  const act = { useMutation: () => ({ mutate: () => {}, isPending: false }) };
+  return { trpc: { useUtils: () => ({}), upGame: { overview: loading, me: loading, joinQuest: act, leaveQuest: act }, upCouncil: { council: loading } } };
 });
 
 /**

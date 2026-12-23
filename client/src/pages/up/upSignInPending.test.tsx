@@ -8,7 +8,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ signedIn: false, signalled: [] as unknown[], accepted: [] as unknown[] }));
+const state = vi.hoisted(() => ({ signedIn: false, signalled: [] as unknown[], accepted: [] as unknown[], joined: [] as unknown[] }));
 vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => ({ isAuthenticated: state.signedIn, user: null, loading: false }) }));
 vi.mock("@/lib/trpc", () => {
   const cache = { invalidate: () => {} };
@@ -18,15 +18,24 @@ vi.mock("@/lib/trpc", () => {
       useUtils: () => ({ upGame: { overview: cache, me: cache, upgrade: cache } }),
       upGame: {
         signal: mutation(state.signalled),
+        unsignal: mutation([]),
         acceptInvitation: mutation(state.accepted),
+        joinQuest: mutation(state.joined),
+        leaveQuest: mutation([]),
+        overview: { useQuery: () => ({ data: undefined }) },
+        me: { useQuery: () => ({ data: undefined }) },
         invitation: { useQuery: () => ({ data: { name: "Ana", league: "water", personalNote: null, invitedBy: "Lucian", gamesPlayed: null, accepted: false }, isLoading: false }) },
       },
     },
   };
 });
 
+import { getUpQuest } from "@shared/upGame";
+import { upFirstPaintHtml } from "../../../../server/_core/up-first-paint";
 import UpInvite from "./UpInvite";
-import { UpSignInProvider, useUpSignIn } from "./upUi";
+import { UpJoinQuestView } from "./UpJoinQuestView";
+import { SignalButton, UpSignInProvider, useUpSignIn } from "./upUi";
+import { useJoinQuest } from "./useJoinQuest";
 import { usePendingAfterSignIn } from "./usePendingAfterSignIn";
 
 const TOKEN = "Abcdefghij_klmnop-1234567890";
@@ -34,6 +43,12 @@ const TOKEN = "Abcdefghij_klmnop-1234567890";
 let root: Root;
 let box: HTMLDivElement;
 
+/** Something that happens while the app is still drawing itself. */
+let whileDrawing: (() => void) | null = null;
+function LastDrawn() {
+  whileDrawing?.();
+  return null;
+}
 function Site() {
   const signIn = useUpSignIn();
   usePendingAfterSignIn();
@@ -42,6 +57,9 @@ function Site() {
       <button id="mission" onClick={() => signIn.open("Pick", "/upgrades/school-meals", { kind: "mission", slug: "school-meals" })}>mission</button>
       <button id="menu" onClick={() => signIn.open()}>menu</button>
       <div id="invite"><UpInvite token={TOKEN} /></div>
+      <div id="quest"><UpJoinQuestView {...useJoinQuest(getUpQuest("nutritious-food"))} /></div>
+      <div id="quest-mission"><SignalButton slug="school-meals" title="School meals" signalled={false} teamed={false} quest="nutritious-food" /></div>
+      <LastDrawn />
     </>
   );
 }
@@ -81,7 +99,7 @@ const signedOut = async () => {
   root = createRoot(box);
   await draw();
 };
-const done = () => ({ signalled: state.signalled, accepted: state.accepted });
+const done = () => ({ signalled: state.signalled, accepted: state.accepted, ...(state.joined.length > 0 ? { joined: state.joined } : {}) });
 
 beforeEach(async () => {
   localStorage.clear();
@@ -89,6 +107,7 @@ beforeEach(async () => {
   state.signedIn = false;
   state.signalled.length = 0;
   state.accepted.length = 0;
+  state.joined.length = 0;
   // jsdom has <dialog> without its methods.
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
   HTMLDialogElement.prototype.close = function () {
@@ -122,6 +141,23 @@ describe("signing in does what this person signed in for", () => {
     expect(done()).toEqual({ signalled: [], accepted: [{ token: TOKEN }] });
   });
 
+  it.each([["email", byEmail], ["Google", byGoogle]])("joins their Quest, by %s, and brings them back to it", async (_name, signIn) => {
+    await press("#quest button");
+    // Nothing is joined until they are in.
+    expect(done()).toEqual({ signalled: [], accepted: [] });
+    await signIn();
+    expect(returnTo).toMatch(/^\/up\/quests\/nutritious-food\?for=[0-9a-f]{24}$/);
+    await signedIn();
+    expect(done()).toEqual({ signalled: [], accepted: [], joined: [{ questSlug: "nutritious-food" }] });
+  });
+
+  it("joins the Quest with a mission picked on its page, as one act", async () => {
+    await press("#quest-mission button");
+    await byEmail();
+    await signedIn();
+    expect(done()).toEqual({ signalled: [{ upgradeSlug: "school-meals", questSlug: "nutritious-food" }], accepted: [] });
+  });
+
   it("keeps an invitation's token out of the return path", async () => {
     await press("#invite button");
     await byEmail();
@@ -144,8 +180,59 @@ describe("signing in does what this person signed in for", () => {
   });
 });
 
+describe("Join pressed before the app is there", () => {
+  const drawn = () => {
+    // The server's own drawing and its own script, as the browser gets them.
+    const html = upFirstPaintHtml("/up", "/quests/nutritious-food")!;
+    const js = html.match(/<script nonce="\{\{NONCE\}\}">([\s\S]*?)<\/script>/)![1]!;
+    const page = document.body.appendChild(document.createElement("div"));
+    page.innerHTML = html;
+    new Function(js)();
+    return { button: page.querySelector<HTMLButtonElement>("[data-up-early]")!, clear: () => page.remove() };
+  };
+  const arrive = async (isIn: boolean) => {
+    await act(async () => root.unmount());
+    const page = drawn();
+    page.button.click();
+    expect(page.button.getAttribute("aria-busy")).toBe("true");
+    page.clear();
+    state.signedIn = isIn;
+    root = createRoot(box);
+    await draw();
+  };
+
+  it("opens the sign-in for someone signed out, and joins once they are in", async () => {
+    await arrive(false);
+    expect(box.querySelector("dialog")!.hasAttribute("open")).toBe(true);
+    expect(box.querySelector("#up-signin-desc")!.textContent).toContain("Nutritious Food");
+    expect(done()).toEqual({ signalled: [], accepted: [] });
+    await byEmail();
+    await signedIn();
+    expect(done()).toEqual({ signalled: [], accepted: [], joined: [{ questSlug: "nutritious-food" }] });
+  });
+
+  it("isn't missed when it lands while the app is drawing itself", async () => {
+    // A slow phone draws in steps and takes taps between them (one in two walks, 2026-12-23).
+    await act(async () => root.unmount());
+    const page = drawn();
+    whileDrawing = () => { page.button.click(); whileDrawing = null; };
+    root = createRoot(box);
+    await draw();
+    page.clear();
+    expect(box.querySelector("dialog")!.hasAttribute("open")).toBe(true);
+  });
+
+  it("joins someone signed in, once", async () => {
+    await arrive(true);
+    expect(done()).toEqual({ signalled: [], accepted: [], joined: [{ questSlug: "nutritious-food" }] });
+    // Coming back to the page later doesn't press it again.
+    await signedOut();
+    expect(box.querySelector("dialog")!.hasAttribute("open")).toBe(false);
+  });
+});
+
 describe("the next person on a shared device", () => {
-  it.each([["an invitation", "#invite button"], ["a mission", "#mission"]])("isn't given %s someone else walked away from", async (_name, first) => {
+  it.each([["an invitation", "#invite button"], ["a mission", "#mission"], ["a Quest", "#quest button"]])("isn't given %s someone else walked away from", async (_name, first) => {
     for (const nextSignsIn of [byEmail, byGoogle]) {
       await press(first);
       await byEmail();
@@ -159,7 +246,7 @@ describe("the next person on a shared device", () => {
     }
   });
 
-  it.each([["an invitation", "#invite button"], ["a mission", "#mission"]])("isn't given %s when they signed in from the hub, or with someone else's link", async (_name, first) => {
+  it.each([["an invitation", "#invite button"], ["a mission", "#mission"], ["a Quest", "#quest button"]])("isn't given %s when they signed in from the hub, or with someone else's link", async (_name, first) => {
     for (const path of ["/up", "/up/passport", "/up/passport?for=000000000000000000000000"]) {
       await press(first);
       await byEmail();

@@ -20,6 +20,7 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
+import { UP_EARLY_PRESS_JS } from "@shared/upEarlyPress";
 import { getUpQuest, upNextGameChip } from "@shared/upGame";
 import { UP_NAV, upBrandImg } from "@shared/upRoutes";
 import { UpHomeHero } from "../../client/src/pages/up/UpHomeHero";
@@ -104,6 +105,8 @@ export function upFirstPaintHtml(
     `<a href="#up-main" class="up-skip-link">Skip to main content</a>` +
     upNavHtml(base, appPath, now) +
     `<main id="up-main" class="up-main">${body}</main>` +
+    // Only where there is a button to press. It leaves with the rest of the drawing.
+    (body.includes("data-up-early") ? `<script nonce="{{NONCE}}">${UP_EARLY_PRESS_JS}</script>` : "") +
     `</div>`
   );
 }

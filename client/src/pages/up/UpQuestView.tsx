@@ -4,6 +4,7 @@ import { getUpGame, getUpLeague, upQuestStage, type UpQuest } from "@shared/upGa
 import { upQuestIsTold, upQuestTelling } from "@shared/upQuestFuture";
 import { ElementLabel } from "./upMarks";
 import { QuestRingStill } from "./upRing";
+import { UpJoinQuestView, type JoinQuest } from "./UpJoinQuestView";
 import type { MissionData } from "./upOrbit";
 
 /**
@@ -20,6 +21,7 @@ import type { MissionData } from "./upOrbit";
  */
 export function UpQuestView({
   quest,
+  join = { joined: false, count: null },
   upgrades,
   failed,
   card,
@@ -27,6 +29,8 @@ export function UpQuestView({
   children,
 }: {
   quest: UpQuest;
+  /** Whether this visitor has joined, how many have, and the two acts. The server knows none of it. */
+  join?: JoinQuest;
   upgrades: MissionData[] | null;
   failed?: ReactNode;
   card?: (mission: MissionData) => ReactNode;
@@ -87,11 +91,13 @@ export function UpQuestView({
             )}
             {/* The button comes before the launch line: with that above it, the
                 button fell below what an iPhone shows with Safari's bars open. */}
-            {told ? (
-              <a href="#up-q-upgrades" className="up-btn up-btn-lg">See its missions</a>
-            ) : (
-              <Link href="/games" className="up-btn up-btn-lg">Find a game to tell it in</Link>
-            )}
+            <UpJoinQuestView {...join}>
+              {told ? (
+                <a href="#up-q-upgrades" className="up-more-link">See its missions</a>
+              ) : (
+                <Link href="/games" className="up-more-link">Find a game to tell it in</Link>
+              )}
+            </UpJoinQuestView>
             <div className="up-row up-quest-stage">
               <span className={`up-badge ${stage.key === "launching" ? "up-badge-launch" : "up-badge-later"}`}>{stage.badge}</span>
               <span className="up-small up-muted">{stage.line}</span>
@@ -106,8 +112,8 @@ export function UpQuestView({
           <p className="up-eyebrow">Start here</p>
           <h2 className="up-display" id="up-q-upgrades">{heading}</h2>
           <p className="up-p up-muted">
-            Each mission is an Upgrade: a story of an achieved future, told in a game. Join one and you're a Mission Player: a curator forms
-            teams from each mission's players, mixing the five characters and the elements.
+            Each mission is an Upgrade: a story of an achieved future, told in a game. Join one and you're a Mission Player, and in this Quest
+            too. A curator forms teams from each mission's players, mixing the five characters and the elements.
           </p>
           {failed ? (
             failed

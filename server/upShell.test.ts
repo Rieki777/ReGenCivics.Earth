@@ -117,7 +117,7 @@ describe("applyUpShell (ADR-81)", () => {
       expect([file, /^import\s+"/m.test(src)]).toEqual([file, false]);
     };
     ["UpHomeHero.tsx", "UpQuestsView.tsx", "UpQuestView.tsx"].forEach(visit);
-    expect([...seen].sort()).toEqual(["UpHomeHero.tsx", "UpQuestView.tsx", "UpQuestsView.tsx", "upMarks.tsx", "upRing.tsx"]);
+    expect([...seen].sort()).toEqual(["UpHomeHero.tsx", "UpJoinQuestView.tsx", "UpQuestView.tsx", "UpQuestsView.tsx", "upMarks.tsx", "upRing.tsx"]);
   });
 
   it("finds the chunk once per folder", () => {

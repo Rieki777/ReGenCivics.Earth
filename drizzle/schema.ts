@@ -7204,6 +7204,18 @@ export const upCurators = mysqlTable("up_curators", {
 });
 export type UpCuratorRow = typeof upCurators.$inferSelect;
 
+/** A Gaian who has joined a Quest. Leaving deletes the row. The site shows how many, never who. */
+export const upQuestJoins = mysqlTable("up_quest_joins", {
+  id: int("id").autoincrement().primaryKey(),
+  questSlug: varchar("questSlug", { length: 80 }).notNull(),
+  userId: int("userId").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => ([
+  uniqueIndex("up_quest_joins_quest_user_idx").on(t.questSlug, t.userId),
+  index("up_quest_joins_userId_idx").on(t.userId),
+]));
+export type UpQuestJoinRow = typeof upQuestJoins.$inferSelect;
+
 // ── United Planet: Councils, Partner letters, past games (0309) ─────────────
 
 /** One Council per Quest, plus one per bioregion once a curator opens it. */
