@@ -3,7 +3,6 @@
  *
  * Mounts the page-wide pieces of the complex animation layer:
  *   - sets <html data-season="..."> for the seasonal backdrop
- *   - kicks off the ink-reveal IntersectionObserver
  *   - kicks off the blur-up image loader
  *   - renders the scroll progress ring
  *   - renders the ambient leaf drift layer
@@ -16,7 +15,6 @@ import { useEffect, useRef, useState } from "react";
 import { useModalOpen } from "@/hooks/useModalOpen";
 import {
   useSeasonalTheme,
-  useInkReveal,
   useBlurUp,
   useScrollProgress,
   useGlobalMagnetic,
@@ -47,15 +45,12 @@ function ScrollProgressRing() {
 
 export function AnimationLayer() {
   useSeasonalTheme();
-  useInkReveal();
   useBlurUp();
   useGlobalMagnetic();
   useGlobalRipple();
   useStillWhileTyping();
 
-  // Re-run blur-up on route changes. Ink reveal handles late-mounted elements
-  // itself via the MutationObserver in useInkReveal, so it is not repeated
-  // here; a per-navigation IntersectionObserver was also never disconnected.
+  // Re-run blur-up on route changes.
   useEffect(() => {
     const onRouteChange = () => {
       window.setTimeout(() => {
