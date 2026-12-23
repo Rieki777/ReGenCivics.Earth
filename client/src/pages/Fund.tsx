@@ -152,14 +152,18 @@ const ACCENT_STYLE = { fontFamily: "var(--font-accent)" } as const;
  * A soft shade in the page's own blend colour behind the hero's words. The
  * hero's veil is light so the painting shows, and its words sat on the bright
  * cloud bank: the statement measured 1.2 to 2.2:1 on phones and 2.3:1 on a
- * computer, the heading 2.5:1 on a computer. With the shade and white words
- * every line is 5.8:1 or more, measured against the painting's own pixels at
- * 360 to 1920 wide (2026-12-23). The audit can't see this: it measures words
- * against colours and skips a picture.
+ * computer, the heading 2.5:1 on a computer, against the painting's own
+ * pixels at 360 to 1920 wide (2026-12-23). The fund-page story measures them
+ * from the screen now.
+ *
+ * It is even behind the words and gone before the section ends, so no edge of
+ * it shows across the painting. The words are at most 56rem wide: past them it
+ * fades out toward the sides, and on a phone it runs to the screen's own edge.
  */
 const HERO_SHADE_STYLE = {
   background:
-    "radial-gradient(ellipse 85% 70% at 50% 60%, rgba(8, 26, 30, 0.72) 0%, rgba(8, 26, 30, 0.58) 55%, rgba(8, 26, 30, 0) 100%)",
+    "linear-gradient(to right, rgba(8, 26, 30, 0), rgba(8, 26, 30, 0.66) calc(50% - 28rem), rgba(8, 26, 30, 0.66) calc(50% + 28rem), rgba(8, 26, 30, 0))",
+  maskImage: "linear-gradient(to bottom, transparent, #000 5rem, #000 calc(100% - 5rem), transparent)",
 } as const;
 
 const PRIMARY_CTA_CLASS =
@@ -242,13 +246,9 @@ export default function Fund() {
       />
 
       {/* Hero */}
-      <section className="min-h-[70vh] flex flex-col items-center justify-center px-4 py-16 md:py-24">
-        <div className="relative isolate max-w-4xl mx-auto text-center">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -inset-x-3 -inset-y-6 -z-10 rounded-[2rem]"
-            style={HERO_SHADE_STYLE}
-          />
+      <section className="relative isolate min-h-[70vh] flex flex-col items-center justify-center px-4 py-16 md:py-24">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10" style={HERO_SHADE_STYLE} />
+        <div className="max-w-4xl mx-auto text-center">
           <AnimatedSection animation="fade-in">
             <div
               className="inline-flex items-center gap-2 px-4 py-2 mb-6 rounded-full glass-panel-light text-amber-400 text-base"

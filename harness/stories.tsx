@@ -5,6 +5,7 @@
  */
 import AnimatedSection from "@/components/AnimatedSection";
 import type { ReactNode } from "react";
+import { Calendar, PenLine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { mockData } from "./trpc-stub";
 import { PublicationReview, ComposeBox } from "@/components/HarvestCompose";
@@ -74,6 +75,7 @@ import ShipCrew from "@/pages/ship/ShipCrew";
 import Ship from "@/pages/ship/Ship";
 import { StickyThumbCta } from "@/components/StickyThumbCta";
 import { ScrollToTop } from "@/components/ScrollToTop";
+import { MobileTableOfContents } from "@/components/MobileTableOfContents";
 import { OnboardingWizard } from "@/components/OnboardingWizard";
 import { QuestStartPopup } from "@/components/QuestStartPopup";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -2827,6 +2829,41 @@ export const STORIES: Record<string, Story> = {
           ))}
         </div>
         <StickyThumbCta href="/loi" label="Sign a letter of intent" where="story" page="/fund" tone="amber" />
+        <ScrollToTop />
+        <BottomNavStandIn />
+      </div>
+    ),
+  },
+
+  /**
+   * /fund's section menu on a phone, open over a scrolled page. Its layer sat
+   * inside the page's own, so Scroll to top lay over the start of a row and
+   * the bottom bar over the last ones, whatever its z-index said. No story
+   * had a hand-made panel open with the floating controls around it, and it
+   * went live (2026-12-23).
+   */
+  "sections-menu": {
+    title: "A page's section menu on a phone, open over the bottom bar and Scroll to top",
+    render: () => (
+      <div className="-m-6">
+        {/* The app lays a page out in a layer of its own (PageBackground). */}
+        <div className="relative z-10">
+          <MobileTableOfContents
+            fallbackTitle="Cooperative"
+            sections={["Design principles", "Nine forms of capital", "Who it's for", "How to take part", "Where it stands", "Questions"].map((title) => ({ id: title.toLowerCase().replace(/[^a-z]+/g, "-"), title }))}
+            actions={[
+              { label: "Sign a letter of intent", href: "/loi", icon: PenLine },
+              { label: "Book a call", href: "/connect", icon: Calendar },
+            ]}
+          />
+          <div className="space-y-4 p-6 pt-56">
+            {Array.from({ length: 30 }, (_, i) => (
+              <p key={i} className="text-foreground">
+                Section {i + 1}. Land projects and people pool what they have, and each one keeps a vote, written long enough that the page scrolls.
+              </p>
+            ))}
+          </div>
+        </div>
         <ScrollToTop />
         <BottomNavStandIn />
       </div>

@@ -118,6 +118,15 @@ const BLOCK_CSS =
   `#${HUB_FIRST_PAINT_ID} [aria-busy="true"]{opacity:.6;transition:opacity .15s}`;
 
 /**
+ * A drawing is kept for a minute. Everyone without a session gets the same
+ * one, and drawing it takes 7 to 8 ms of the server's only thread, so a hall
+ * of people opening the site together would have waited in line for it. A page
+ * that failed is kept as "none", so it is tried and logged once a minute.
+ */
+const KEEP_MS = 60_000;
+const kept = new Map<string, { html: string | undefined; until: number }>();
+
+/**
  * The first paint for this path, or undefined where the server draws none:
  * other paths, signed-in visitors (their header and home differ, and a swap
  * would jump), and any render that throws (the app draws the page anyway).
@@ -126,6 +135,14 @@ export function hubFirstPaintHtml(path: string, { signedIn = false }: { signedIn
   if (signedIn) return undefined;
   const page = pageFor(path);
   if (!page) return undefined;
+  const last = kept.get(path);
+  if (last && Date.now() < last.until) return last.html;
+  const html = draw(path, page);
+  kept.set(path, { html, until: Date.now() + KEEP_MS });
+  return html;
+}
+
+function draw(path: string, page: ReactElement): string | undefined {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const trpcClient = trpc.createClient({
     links: [httpLink({ url: "http://first-paint.invalid/api/trpc", transformer: superjson })],

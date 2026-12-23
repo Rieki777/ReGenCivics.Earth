@@ -115,11 +115,29 @@ describe("the hub's first paint (ADR-89)", () => {
     const { hubFirstPaintHtml: fresh } = await import("./_core/hub-first-paint");
     expect(fresh("/fund")).toBeUndefined();
     expect(errors).toHaveBeenCalledWith(expect.stringContaining("first paint failed for /fund"), expect.anything());
+    // The next visitor doesn't pay for the same failure again.
+    errors.mockClear();
+    expect(fresh("/fund")).toBeUndefined();
+    expect(errors).not.toHaveBeenCalled();
     // The home page, which doesn't use Fund, still draws.
     expect(fresh("/")).toContain('id="hub-first-paint"');
     errors.mockRestore();
     vi.doUnmock("../client/src/pages/Fund");
     vi.resetModules();
+  });
+
+  it("draws a page once a minute, however many people arrive at once", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      // The painting's fireflies land somewhere new in every drawing.
+      const first = hubFirstPaintHtml("/");
+      expect(hubFirstPaintHtml("/")).toBe(first);
+      expect(hubFirstPaintHtml("/fund")).not.toBe(first);
+      vi.advanceTimersByTime(60_001);
+      expect(hubFirstPaintHtml("/")).not.toBe(first);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("draws nothing for signed-in visitors or other pages", () => {

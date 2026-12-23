@@ -163,12 +163,6 @@ export async function setupVite(app: Express, server: Server) {
   });
 }
 
-/**
- * A page the server draws (ADR-89) needs no JavaScript to paint, only its
- * HTML, stylesheet and fonts; the app's scripts asked for at high priority
- * shared a slow phone's link with those and held the first paint back. They
- * follow at low priority.
- */
 /** The hub page with its first paint (ADR-89): head script, block, deferred app. */
 function withHubFirstPaint(html: string, block: string): string {
   const { html: deferred, entry } = startAppAfterFirstPaint(lowPriorityScripts(html));
@@ -177,6 +171,12 @@ function withHubFirstPaint(html: string, block: string): string {
     .replace('<div id="root">', () => `${block}<div id="root">`);
 }
 
+/**
+ * A page the server draws (ADR-89) needs no JavaScript to paint, only its
+ * HTML, stylesheet and fonts; the app's scripts asked for at high priority
+ * shared a slow phone's link with those and held the first paint back. They
+ * follow at low priority.
+ */
 function lowPriorityScripts(html: string): string {
   return html
     .replace(/<script type="module"(?![^>]*fetchpriority)/g, '<script type="module" fetchpriority="low"')

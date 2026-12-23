@@ -43,6 +43,14 @@ const BEFORE = {
     await page.getByRole("dialog", { name: /^Share / }).waitFor();
     await page.waitForTimeout(400);
   },
+  // Phones only: the menu's button isn't there on a computer.
+  "sections-menu": async (page) => {
+    if (page.viewportSize().width >= 768) return;
+    await page.evaluate(() => window.scrollTo({ top: 900, behavior: "instant" }));
+    await page.getByRole("button", { name: "Cooperative" }).click();
+    await page.getByRole("dialog", { name: "Jump to section" }).waitFor();
+    await page.waitForTimeout(300);
+  },
   // The letter of intent (ADR-78), filled in: typed text in every kind of
   // field, a chosen signer and accreditation answer, and a ticked capital.
   "loi-letter": async (page) => {
