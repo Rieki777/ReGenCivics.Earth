@@ -877,7 +877,7 @@ export default function Seasons() {
       <section className="py-20 px-4 bg-gradient-to-b from-[#10301f] to-[#0d2818]">
         <div className="container mx-auto max-w-4xl">
           <AnimatedSection animation="fade-in" className="text-center mb-14">
-            <p className="inline-flex items-center gap-2 bg-[#d4a574]/20 px-4 py-2 rounded-full mb-4 border border-[#d4a574]/30 text-[#e6c39c] font-medium text-sm">
+            <p className="inline-flex items-center gap-2 bg-[#d4a574]/20 px-4 py-2 rounded-full mb-4 border border-[#d4a574]/30 text-[#d4a574] font-medium text-sm">
               <Star className="w-4 h-4" aria-hidden="true" />
               The story so far
             </p>

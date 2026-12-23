@@ -218,13 +218,13 @@ const IntroSections = memo(function IntroSections({
           <div className="flex flex-wrap gap-3">
             <a
               href={seasonTwoOpen ? '/season2' : '/schedule'}
-              className="inline-flex items-center gap-2 pointer-coarse:min-h-11 bg-[#7dd87d] hover:bg-[#9de89d] text-[#1a472a] px-4 py-2 rounded-xl font-semibold transition-colors text-sm"
+              className="inline-flex items-center gap-2 bg-[#7dd87d] hover:bg-[#9de89d] text-[#1a472a] px-4 py-2 rounded-xl font-semibold transition-colors text-sm"
             >
               {seasonTwoOpen ? 'Season Two, and how it works' : 'Every session, past and upcoming'}
             </a>
             <a
               href={seasonTwoOpen ? '/schedule' : '/season2'}
-              className="inline-flex items-center gap-2 pointer-coarse:min-h-11 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/20"
+              className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/20"
             >
               <Calendar className="w-4 h-4" />
               {seasonTwoOpen ? 'Add all sessions to your calendar' : 'Season Two, and how it works'}
@@ -232,7 +232,7 @@ const IntroSections = memo(function IntroSections({
             {!seasonTwoOpen && (
               <a
                 href="/season-schedule"
-                className="inline-flex items-center gap-2 pointer-coarse:min-h-11 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/20"
+                className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/20"
               >
                 <Clock className="w-4 h-4" />
                 Season Two's weekly time
@@ -679,7 +679,7 @@ const ClosingSections = memo(function ClosingSections({
               href="https://www.youtube.com/@SEEDSRegenerativeEconomies"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 min-h-6 pointer-coarse:min-h-11 text-white/70 hover:text-white text-sm"
+              className="inline-flex items-center gap-2 text-white/70 hover:text-white text-sm"
             >
               <ExternalLink className="w-4 h-4" />
               Follow the season live on YouTube
@@ -1042,7 +1042,7 @@ function InteropSessionsBody() {
             {join.isError && (
               <p className="text-red-300 text-sm mb-4">{join.error.message || 'That did not go through. Try again in a minute.'}</p>
             )}
-            {!paused && <p className="text-white/70 text-xs mb-5">
+            {!paused && <p className="text-white/40 text-xs mb-5">
               An email is all reminders need. Your name comes from the field above. Every email has a link to leave.
               The repo and agent build the register of what the movement is running, so the first session can start
               from a real list instead of a blank screen. Leave them empty if you would rather not say.
