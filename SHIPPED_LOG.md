@@ -53,6 +53,25 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-23 (hub): the AI answers again when one provider turns our key away
+
+- **Why**: the first AI provider refused the site's key for hours. Every AI answer failed: the guide on every page, the tutors, translations and drafts. The code asks the second provider when the first is out of credit or overloaded, and stopped at a refused key. The guide showed an empty bubble, and nobody was told.
+- **Now**: a refused key moves on to the next provider (`isRefusedKey` in `server/_core/llm.ts`), and the provider that refused goes last for ten minutes, so nobody waits for the same refusal twice. The owner gets one letter a day until the key works (`server/lib/aiKeyAlert.ts`).
+- **Words**: the guide says it can't answer, or that it was asked too much at once, or that it broke off, with a way to write to us (`client/src/lib/guideAnswer.ts`). A provider's own error stays in the log.
+- **Removed**: the old site tour and its address. Its page went in March.
+
+---
+
+## 2026-12-23 (hub): a first visit no longer downloads 93 MB of pictures in the background
+
+- **Why**: the service worker precached every picture, font and script in the build, 769 files, and each new visitor's phone fetched them once the page was up. None of it worked offline, and most were pictures nobody had looked at. Roaming data in Davos. ADR-92.
+- **Now**: the worker keeps code only: what every page loads, and the pages a visitor reaches from the four paths and the phone's tab bar (`scripts/precacheList.ts`). Pictures and fonts are kept by the runtime caches once a page has shown them. Push notifications, the runtime caches and the reload rules are unchanged.
+- **Numbers** (a phone against a local production server on GitHub, main against this change): a first visit to `/` downloads 1.5 MB, was 93.5 MB; the worker's share is 0.2 MB, was 92.2 MB with 388 pictures. The precache is 93 files and 2.5 MB, was 769 files and 101.6 MB. A returning visitor's next visit frees the rest: the site's storage went from 105.7 MB to 4.5 MB.
+- **Checks**: `scripts/check-precache.mjs` in CI (code only, no admin page, under 900 KB gzip). `.github/workflows/sw-upgrade.yml` installs main's worker in Chromium with three tabs open, deploys the change at the same address and checks the upgrade: the home tab reloads once, the week board holds its reload and keeps its words, nothing answers 404, the old pictures leave Cache Storage, a push still shows.
+- **Found on the way**: every page but the week board reloads under someone typing when a new worker arrives. That is the next pull request.
+
+---
+
 ## 2026-12-23 (hub): the home and cooperative pages show before the app loads
 
 - **Why**: on a first visit a phone showed nothing on `/` or `/fund` until all of the app's JavaScript had loaded and run, about 6 seconds on a slow phone. ADR-89.

@@ -16,6 +16,7 @@ import { councilCountLine, UP_COUNCIL_KIND_LABEL, type UpCouncilKind } from "@sh
 import { ElementLabel } from "./upMarks";
 import { useUpSignIn } from "./upUi";
 import { CouncilCircle } from "./UpCouncilArt";
+import { DidNotLoad, didNotLoad } from "./UpDidNotLoad";
 import UpNotFound from "./UpNotFound";
 
 // Only the people who gather a Council ever load these.
@@ -59,12 +60,16 @@ export default function UpCouncil({ slug }: { slug: string }) {
                 <ElementLabel league={league.key}>{quest.name}</ElementLabel>
               </Link>
             </p>
-            <h1 className="up-h1">The {quest.name} Council</h1>
+            <h1 className="up-h1" id="up-c-title">The {quest.name} Council</h1>
             <p className="up-lead">
               This Quest belongs to everyone. Up to twelve people look after it, with Gaia as the thirteenth member: she speaks for the living
               planet and never votes.
             </p>
-            <p className="up-council-count" aria-live="polite">{data ? councilCountLine(members.length) : "Opening the Council."}</p>
+            {didNotLoad(page) ? (
+              <DidNotLoad query={page} focusId="up-c-title">This Council didn't load.</DidNotLoad>
+            ) : (
+              <p className="up-council-count" aria-live="polite">{data ? councilCountLine(members.length) : "Opening the Council."}</p>
+            )}
           </div>
           <CouncilCircle names={members.map((m) => m.name)} />
         </div>

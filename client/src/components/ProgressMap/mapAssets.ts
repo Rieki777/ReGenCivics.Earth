@@ -60,7 +60,21 @@ export function getMapSrc(asset: ResponsiveAsset): string {
   return asset.lg;
 }
 
-/** Per-landmark illustrations, keyed by mapData node id (Fix 5). */
-export function getLandmarkSrc(nodeId: string): string {
-  return `/map/landmarks/${nodeId}.webp`;
+/**
+ * The landmarks that have an illustration of their own (client/public/map/
+ * landmarks). The Bounty Board (play-7) has none yet: every map asked for its
+ * picture and got a 404, so it draws a plain disc in its path's colour until
+ * one is made (UI audit, 2026-12-23). mapAssets.test.ts keeps this list and
+ * the folder in step.
+ */
+export const LANDMARK_PICTURES: ReadonlySet<string> = new Set([
+  "ally-1", "ally-2", "ally-3", "ally-4", "ally-5",
+  "fund-1", "fund-2", "fund-3", "fund-4", "fund-5", "fund-6", "fund-7",
+  "land-1", "land-2", "land-3", "land-4", "land-5",
+  "play-1", "play-2", "play-3", "play-4", "play-5", "play-6",
+]);
+
+/** A landmark's illustration, keyed by mapData node id (Fix 5), or null when it has none yet. */
+export function getLandmarkSrc(nodeId: string): string | null {
+  return LANDMARK_PICTURES.has(nodeId) ? `/map/landmarks/${nodeId}.webp` : null;
 }

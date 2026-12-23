@@ -5,7 +5,7 @@
  */
 import AnimatedSection from "@/components/AnimatedSection";
 import type { ReactNode } from "react";
-import { Calendar, PenLine } from "lucide-react";
+import { Calendar, PenLine, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { mockData } from "./trpc-stub";
 import { joinLandingHtml } from "../server/lib/joinRedirect";
@@ -95,6 +95,10 @@ import { OnboardingWizard } from "@/components/OnboardingWizard";
 import { QuestStartPopup } from "@/components/QuestStartPopup";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { CommandPalette } from "@/components/CommandPalette";
+import { CalculatorWeightsSheet } from "@/components/CalculatorWeightsSheet";
+import CommunityPost from "@/pages/CommunityPost";
+import { LanguageProvider } from "@/contexts/LanguageContext";
 import FormCompanion from "@/components/companion/FormCompanion";
 import { SharePanel } from "@/components/SharePanel";
 import { Card } from "@/components/ui/card";
@@ -205,6 +209,24 @@ const REVIEW_FIXTURE = {
  * just to occupy 4rem of screen. What matters for layout is the geometry, so
  * this reproduces it exactly: fixed, full width, h-16, z-50.
  */
+/** A thread of Ana's at /community/post/7, so she can delete it. */
+const OWN_THREAD = {
+  id: 7, title: "Seed swap at Hill Farm this spring", content: "We are gathering seeds from every bed this autumn. Bring what you saved and take what you need.",
+  postType: "discussion", threadStage: null, authorId: 1, authorName: "Ana Ribeiro", authorAvatar: null, authorBadges: [],
+  createdAt: "2026-12-01T18:00:00.000Z", replyCount: 0, viewCount: 12, isPinned: false, isLocked: false, chainId: null,
+  categorySlug: "general", categoryName: "General", generatedImageUrl: null,
+};
+function ThreadPage() {
+  const { hook } = memoryLocation({ path: "/community/post/7", static: true });
+  return (
+    <LanguageProvider>
+      <Router hook={hook}>
+        <Route path="/community/post/:id"><CommunityPost /></Route>
+      </Router>
+    </LanguageProvider>
+  );
+}
+
 function BottomNavStandIn() {
   return (
     <div
@@ -1052,8 +1074,10 @@ const SEEDS_CLAIM_ROW = {
   originalUsdTotal: 1240.5, spentUsdAmount: 0, claimedUsdAmount: 2750.5, regenAmount: 27505, creditedRegen: 12405,
   baseWalletAddress: "0x1111111111111111111111111111111111111111", isDispute: true,
   disputeReason: SEEDS_DRAFT.disputeExplanation,
+  // A picture that exists: uploads/a.png never did, so the admin's thumbnail
+  // came back as an error and the new picture-missing check said so.
   evidenceUrls: JSON.stringify([
-    "https://assets.regencivics.earth/uploads/a.png",
+    "https://assets.regencivics.earth/core/core-crest-128.webp",
     "https://assets.regencivics.earth/uploads/b.pdf",
     "https://explorer.telos.net/transaction/77be0c12d9a83f5577be0c12d9a83f5577be0c12d9a83f55",
   ]),
@@ -1247,6 +1271,10 @@ function upCouncil(viewer: Record<string, unknown> | null) {
     places: [{ id: 42, name: "Azores Temperate Mixed Forests" }, { id: 41, name: "Isthmian-Atlantic Moist Forests" }],
     viewer,
   };
+}
+
+function upNoCouncil() {
+  mockData["upCouncil.council"] = { members: [], bioregional: [], standing: [], places: [], viewer: null };
 }
 
 function upCouncilManage(access: "curator" | "steward") {
@@ -1582,6 +1610,10 @@ export const STORIES: Record<string, Story> = {
           <PopoverContent align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
             <p className="text-[#1a472a]">Bad: dark words in a popover outside the story</p>
             <p className="text-[#7dd87d]">Good: light green words in it</p>
+            {/* Keys are looked for in open layers too. */}
+            <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") e.preventDefault(); }} className="mt-2 rounded border border-[#7dd87d] p-2">
+              <button type="button" className="min-h-11 rounded border border-[#7dd87d] px-3">Bad: keys taken in a popover</button>
+            </div>
           </PopoverContent>
         </Popover>
         {/* A bordered box: the bad one lost its padding, so its words sit on the border. */}
@@ -1603,6 +1635,14 @@ export const STORIES: Record<string, Story> = {
           <a href="#end-covered" className="inline-flex h-11 w-64 items-center justify-center rounded-lg bg-[#1a472a] text-white">Bad: one end covered</a>
         </div>
         <div className="fixed bottom-36 left-2 z-50 h-11 w-11 rounded-full border border-[#1a472a] bg-white" role="region" aria-label="Pinned square" />
+        {/* Words on a pinned photo that a pinned bar always lies over: they
+            can't be measured anywhere, which is a finding, not a pass. The
+            words on photos further up pass under the foot bar as the page
+            scrolls, and are measured clear of it. */}
+        <div className="fixed bottom-56 left-2 z-30 w-72 rounded bg-[#0d2818] bg-cover bg-center p-2" style={{ backgroundImage: "url(/images/backgrounds/community-hero.webp)" }}>
+          <p className="text-white">Bad: words a bar always covers</p>
+        </div>
+        <div className="fixed bottom-56 left-0 z-50 h-14 w-80 border-y border-[#1a472a] bg-white" role="region" aria-label="Bar over the pinned photo" />
         {/* Sections that fade in on scroll, more than a screen down: their
             words are only measured if the audit really scrolls to them. */}
         <div className="h-screen" aria-hidden="true" />
@@ -1628,10 +1668,40 @@ export const STORIES: Record<string, Story> = {
         </div>
         {/* Words straight on a photo: colour maths can't read a picture, so
             these are measured from the screen. The faint words fail on the
-            bright sky; the same words on a dark scrim pass. */}
-        <div className="rounded-xl bg-cover bg-center p-4" style={{ backgroundImage: "url(/images/backgrounds/community-hero.webp)" }}>
+            bright sky; the same words on a dark scrim pass. The box is dark
+            green under its photo, so colour maths alone would pass the bad
+            words: only the screen can fail them. */}
+        <div className="rounded-xl bg-[#0d2818] bg-cover bg-center p-4" style={{ backgroundImage: "url(/images/backgrounds/community-hero.webp)" }}>
           <p className="text-[#f0ebe3]/70 text-lg">Bad: faint words straight on a bright photo</p>
           <p className="mt-6 inline-block rounded bg-black/75 px-2 py-1 text-white">Good: the same photo, words on a dark scrim</p>
+        </div>
+        {/* The same, with an ordinary <img> in the page's flow and the words
+            pulled up over it, as Season2 and Opportunity do. */}
+        {/* pb-20: the words are pulled up, so without it the photo hangs
+            out of the box and over whatever comes next. */}
+        <div className="rounded-xl bg-[#0d2818] p-4 pb-20">
+          <img src="/images/backgrounds/community-hero.webp" alt="" className="h-48 w-full rounded object-cover" />
+          <p className="relative -mt-36 px-2 text-lg text-[#f0ebe3]/70">Bad: faint words pulled over a photo in the flow</p>
+          <p className="relative mx-2 mt-8 inline-block rounded bg-black/75 px-2 py-1 text-white">Good: the photo in the flow, words on a scrim</p>
+        </div>
+        {/* A control whose only label is its icon: cream on white can't be
+            seen, dark green can. The bad one has a screen-reader name, as
+            the windows' close crosses did. */}
+        <div className="flex gap-3">
+          <button type="button" className="inline-flex h-11 w-11 items-center justify-center rounded text-[#f0ebe3]">
+            <X className="h-4 w-4" aria-hidden="true" />
+            <span className="sr-only">Bad: a cream cross on white</span>
+          </button>
+          <button type="button" aria-label="Good: a green cross on white" className="inline-flex h-11 w-11 items-center justify-center rounded text-[#1a472a]">
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+        {/* A picture of ours that never arrives (the harness answers a
+            missing file with a page, status 200), beside one that comes
+            through /api/img from the live site. */}
+        <div className="flex gap-3">
+          <img src="/images/audit-selftest-missing.webp" alt="Bad: a picture that never arrives" className="h-11 w-11" />
+          <img src="/api/img?url=https%3A%2F%2Fassets.regencivics.earth%2Fcore%2Fcore-crest-128.webp&w=128" alt="Good: a picture through the image proxy" className="h-11 w-11" />
         </div>
         {/* A pressable card with a button inside. The bad card takes Enter and
             Space from it; the good one only acts on keys aimed at itself. */}
@@ -1642,6 +1712,16 @@ export const STORIES: Record<string, Story> = {
         <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === "Enter" || e.key === " ") e.preventDefault(); }} className="rounded border border-[#1a472a] p-3">
           <p>Good card</p>
           <button type="button" className="min-h-11 rounded border border-[#1a472a] px-3">Good: it keeps its keys</button>
+        </div>
+        {/* A button with a key handler of its own answers Enter itself, but
+            Space still presses it, so a card that cancels Space takes it. */}
+        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === " ") e.preventDefault(); }} className="rounded border border-[#1a472a] p-3">
+          <p>Bad card, Space</p>
+          <button type="button" onKeyDown={(e) => { if (e.key === "Enter") e.stopPropagation(); }} className="min-h-11 rounded border border-[#1a472a] px-3">Bad: its own Enter, Space taken</button>
+        </div>
+        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === " ") e.preventDefault(); }} className="rounded border border-[#1a472a] p-3">
+          <p>Good card, Space</p>
+          <button type="button" onKeyDown={(e) => { if (e.key === "Enter") e.stopPropagation(); }} className="min-h-11 rounded border border-[#1a472a] px-3">Good: its own Enter, its own Space</button>
         </div>
         {/* Swaps a neighbour-only comparison missed: words between two
             buttons, a button between two passages, and a pair inside a
@@ -3613,6 +3693,30 @@ export const STORIES: Record<string, Story> = {
     ),
   },
 
+  /**
+   * Three windows nobody had measured open (review of PR 283, 2026-12-23):
+   * site search, with a word typed so its results show; the weights sheet on
+   * /calculator, whose close button had dropped to the sheet's foot on
+   * phones; and "Delete Thread?", whose Delete sat where Cancel had been.
+   */
+  "site-search-open": {
+    title: "Site search, open, with results for a word",
+    render: () => <CommandPalette />,
+  },
+  "calculator-weights-open": {
+    title: "/calculator: the weights sheet, open",
+    render: () => <div className="p-6"><CalculatorWeightsSheet /></div>,
+  },
+  "community-delete-thread": {
+    title: "/community/post/7: Delete Thread?, open",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["forum.postById"] = OWN_THREAD;
+      mockData["forum.replies"] = [];
+    },
+    render: () => <div className="-m-6"><ThreadPage /></div>,
+  },
+
   "up-home": {
     title: "United Planet: home, signed out",
     setup: () => { upSignedOut(); upOverview(); },
@@ -3640,13 +3744,13 @@ export const STORIES: Record<string, Story> = {
     render: () => <UpStory path="/"><UpHome /></UpStory>,
   },
   "up-quest": {
-    title: "United Planet: Nutritious Food Quest, signed in with a team",
-    setup: () => { upSignedIn(); upOverview(); },
+    title: "United Planet: Nutritious Food Quest, signed in, with a team and its first Council Members",
+    setup: () => { upSignedIn(); upOverview(); upCouncil(null); },
     render: () => <UpStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpStory>,
   },
   "up-quest-empty": {
-    title: "United Planet: a Quest with no Upgrades yet",
-    setup: () => { upSignedOut(); upOverview(); },
+    title: "United Planet: a Quest with no Upgrades and nobody on its Council yet",
+    setup: () => { upSignedOut(); upOverview(); upNoCouncil(); },
     render: () => <UpStory path="/quests/gender-harmony"><UpQuest slug="gender-harmony" /></UpStory>,
   },
   "up-quest-first": {
@@ -3654,7 +3758,17 @@ export const STORIES: Record<string, Story> = {
     setup: () => {
       upSignedOut();
       upOverview();
-      mockData["upGame.overview"] = { upgrades: UP_UPGRADES.map((u) => ({ ...u, status: "sample", teams: 0 })), gaians: 2, teams: 0 };
+      mockData["upGame.overview"] = { upgrades: UP_UPGRADES.map((u) => ({ ...u, status: "sample", teams: 0, signals: 0, waiting: 0, seats: [] })), gaians: 2, teams: 0 };
+      upNoCouncil();
+    },
+    render: () => <UpStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpStory>,
+  },
+  "up-quest-failed": {
+    title: "United Planet: a Quest whose missions and Council didn't load",
+    setup: () => {
+      upSignedOut();
+      mockData["upGame.overview.error"] = true;
+      mockData["upCouncil.council.error"] = true;
     },
     render: () => <UpStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpStory>,
   },
@@ -3733,9 +3847,14 @@ export const STORIES: Record<string, Story> = {
     title: "United Planet: a Quest's Council before anyone has said yes",
     setup: () => {
       upSignedOut();
-      mockData["upCouncil.council"] = { members: [], bioregional: [], standing: [], places: [], viewer: null };
+      upNoCouncil();
     },
     render: () => <UpStory path="/quests/gender-harmony/council"><UpCouncil slug="gender-harmony" /></UpStory>,
+  },
+  "up-council-failed": {
+    title: "United Planet: a Quest's Council that didn't load",
+    setup: () => { upSignedOut(); mockData["upCouncil.council.error"] = true; },
+    render: () => <UpStory path="/quests/nutritious-food/council"><UpCouncil slug="nutritious-food" /></UpStory>,
   },
   "up-council-standing": {
     title: "United Planet: a Quest's Council, signed in, putting yourself forward",

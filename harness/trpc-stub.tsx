@@ -51,7 +51,10 @@ function makeProxy(path: string[]): any {
             isLoading: mockData[`${key}.loading`] === true,
             isPending: mockData[`${key}.loading`] === true,
             isFetching: false,
+            isPaused: false,
             isError: failed,
+            // Stays up while a failed query tries again, which isError doesn't.
+            errorUpdateCount: failed ? 1 : 0,
             error: failed ? new Error("The harness was told to fail this one.") : null,
             // `mockData["events.list.onRefetch"] = () => ...` hears that it was asked again.
             refetch: () => {

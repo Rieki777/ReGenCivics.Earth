@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { DidNotLoad, didNotLoad } from "./UpDidNotLoad";
 import { UP_GAIAN_OATH, UP_LINKS, UP_STAR_AWARDS, getUpQuest, upNextGame } from "@shared/upGame";
 import { upFeaturedMissions } from "@shared/upSeats";
 import { formatDateRange, upImg, useMySignals, useUpSignIn } from "./upUi";
@@ -142,7 +143,9 @@ export default function UpHome() {
             </div>
             <SeatLegend />
           </div>
-          {overview.isLoading ? (
+          {didNotLoad(overview) ? (
+            <DidNotLoad query={overview} focusId="up-missions-h">The missions didn't load.</DidNotLoad>
+          ) : !overview.data ? (
             <div className="up-missions" aria-hidden="true">
               <div className="up-mission-ghost" />
               <div className="up-mission-ghost" />
@@ -205,7 +208,8 @@ export default function UpHome() {
             <div><p className="up-archive-num">1,000+</p><p className="up-archive-label">Gaians from 100+ nations</p></div>
             <div><p className="up-archive-num">~4,000</p><p className="up-archive-label">hours filmed</p></div>
           </div>
-          <p className="up-live-score">
+          {/* Out of sight until the counts are in: it said 0 of everything while they loaded, or didn't. */}
+          <p className="up-live-score" style={overview.data ? undefined : { visibility: "hidden" }}>
             <span>The score so far:</span>
             <span><strong>{overview.data?.gaians ?? 0}</strong> {overview.data?.gaians === 1 ? "passport" : "passports"}</span>
             <span><strong>{totalSignals}</strong> {totalSignals === 1 ? "mission joined" : "missions joined"}</span>
