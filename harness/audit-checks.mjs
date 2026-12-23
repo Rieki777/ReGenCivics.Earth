@@ -9,7 +9,8 @@
  * portals out of a story into <body>.
  *
  * Checks:
- *   contrast      text against the real background it sits on (WCAG 1.4.3)
+ *   contrast      text against the real background it sits on (WCAG 1.4.3);
+ *                 over a picture, against the pixels under each line
  *   placeholder   placeholder text, 4.5:1
  *   cut off       text a box that hides overflow cuts at its edge or below a
  *                 fixed height, with no ellipsis or clamp to say so
@@ -36,9 +37,12 @@
  *                 pinned element on top of its middle, so a tap never lands
  *   not shown     words in a section that never faded in, so nothing above
  *                 measured them
- *   reading order on a narrow screen, CSS (order, a reversed direction, grid
- *                 placement) never shows a later item before an earlier one
- *                 (WCAG 1.3.2, 2.4.3)
+ *   keys taken     a control inside another (a button on a pressable row)
+ *                 whose Enter or Space the outer one cancels, so the inner
+ *                 control can't be pressed from the keyboard
+ *   reading order on a narrow screen, two controls (or two passages of prose)
+ *                 in one flex or grid box that CSS shows in the opposite
+ *                 order to the page's (WCAG 1.3.2, 2.4.3)
  */
 
 /** Installs window.__audit in the page: colour maths and the page-side checks. */
@@ -264,6 +268,44 @@ export function installAuditLib() {
     for (let i = layers.length - 1; i >= 0; i--) out = blend(layers[i], out);
     return out;
   };
+  /**
+   * Is a picture behind el, before any solid paint? A url() background, or an
+   * img, video, canvas or picture laid under the words. Colour maths can't
+   * read a photo, so those words are measured from the screen instead
+   * (sampleOverPictures). Miss that taught this: all seven CORE banners went
+   * live at 1.5 to 2.6:1, white words straight on photos, and the check
+   * measured them against the colour behind the photo (2026-12-23).
+   */
+  const PICTURE = new Set(["IMG", "VIDEO", "CANVAS", "PICTURE", "IFRAME"]);
+  const hasUrl = (cs) => cs.backgroundClip !== "text" && /url\(/.test(cs.backgroundImage || "");
+  const pictureBehind = (el) => {
+    const box = el.getBoundingClientRect();
+    for (let n = el; n; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (hasUrl(cs)) return true;
+      const c = parse(cs.backgroundColor);
+      if (c && c.a >= 0.99) return false;
+      for (const l of layersUnder(n, box)) {
+        if (PICTURE.has(l.s.tagName) || hasUrl(getComputedStyle(l.s)) || (l.s.querySelector && l.s.querySelector("img, video, canvas, picture"))) return true;
+        const lc = parse(getComputedStyle(l.s).backgroundColor);
+        if (lc && lc.a * l.opacity >= 0.99) return false;
+      }
+    }
+    return false;
+  };
+  let overPictures = [];
+  /** Each line of el's own words, where it is on the screen now. */
+  const linesNow = (el) => {
+    const lines = [];
+    for (const n of el.childNodes) {
+      if (n.nodeType !== 3 || !n.textContent.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) if (r.width > 1 && r.height > 1) lines.push(r);
+    }
+    return lines;
+  };
+
   const visible = (el) => {
     const r = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
@@ -297,6 +339,8 @@ export function installAuditLib() {
    * 2:1 realm notes on its highlighted row.
    */
   function auditPage(rootSel) {
+    overPictures = [];
+    document.querySelectorAll("[data-audit-pix]").forEach((n) => n.removeAttribute("data-audit-pix"));
     const root = document.querySelector(rootSel) || document.body;
     const layers = [...document.querySelectorAll(PORTALED)].filter((el) => !root.contains(el) && visible(el));
     const outermost = layers.filter((el) => !layers.some((other) => other !== el && other.contains(el)));
@@ -330,14 +374,21 @@ export function installAuditLib() {
       if (!fg) continue;
       const opacity = opacityOf(el);
       if (opacity < 0.05) continue;
-      const bg = bgOf(el);
-      fg = blend({ ...fg, a: fg.a * opacity }, bg);
       const size = parseFloat(cs.fontSize);
       const bold = Number(cs.fontWeight) >= 700;
       const large = size >= 24 || (bold && size >= 18.66);
       const need = large ? 3 : 4.5;
-      const r = ratio(fg, bg);
       const disabled = el.closest("button[disabled], [aria-disabled='true'], fieldset[disabled]");
+      if (pictureBehind(el)) {
+        // Measured from the screen by sampleOverPictures, line by line.
+        if (disabled || !linesNow(el).length) continue;
+        el.setAttribute("data-audit-pix", String(overPictures.length));
+        overPictures.push({ el, fg: { ...fg, a: fg.a * opacity }, need, size, label: label(el) });
+        continue;
+      }
+      const bg = bgOf(el);
+      fg = blend({ ...fg, a: fg.a * opacity }, bg);
+      const r = ratio(fg, bg);
       if (r < need && !disabled) failures.push(`contrast ${r.toFixed(2)} < ${need}: "${label(el)}" (${size}px)`);
     }
 
@@ -484,7 +535,9 @@ export function installAuditLib() {
     // off check passes, and the page is no wider, so overflow passes too: the
     // SEEDS claim's "Send my claim for review" ran over both sides of its
     // button on a phone, and only the screenshot showed it (2026-12-22). A
-    // badge hung on a corner is placed absolutely and is left alone.
+    // badge hung on a corner is placed absolutely and is left alone. Words a box
+    // inside the button already cuts with an ellipsis don't spill: Outbound's
+    // Audience picker was reported for a list name it shortens (2026-12-23).
     for (const el of root.querySelectorAll("button, a[href], summary, [role=button], [role=tab]")) {
       if (!visible(el) || opacityOf(el) < 0.05) continue;
       const cs = getComputedStyle(el);
@@ -497,14 +550,20 @@ export function installAuditLib() {
       for (let node = words.nextNode(); node; node = words.nextNode()) {
         if (!node.textContent.trim() || !visible(node.parentElement)) continue;
         let hung = false;
+        let [from, to] = [-Infinity, Infinity];
         for (let up = node.parentElement; up && up !== el; up = up.parentElement) {
-          if (/absolute|fixed/.test(getComputedStyle(up).position)) hung = true;
+          const ucs = getComputedStyle(up);
+          if (/absolute|fixed/.test(ucs.position)) hung = true;
+          if (ucs.overflowX !== "visible") {
+            const b = up.getBoundingClientRect();
+            [from, to] = [Math.max(from, b.left), Math.min(to, b.right)];
+          }
         }
         if (hung) continue;
         const range = document.createRange();
         range.selectNodeContents(node);
         for (const r of range.getClientRects()) {
-          if (r.width > 1) over = Math.max(over, box.left - r.left, r.right - box.right);
+          if (r.width > 1) over = Math.max(over, box.left - Math.max(r.left, from), Math.min(r.right, to) - box.right);
         }
       }
       if (over > 1) failures.push(`words spill ${Math.round(over)}px out of their button: "${label(el)}"`);
@@ -678,25 +737,33 @@ export function installAuditLib() {
           ? b.right <= a.left + 2 || (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 * Math.min(a.width, b.width) && b.bottom <= a.top + 2)
           : b.bottom <= a.top + 2 || (Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5 * Math.min(a.height, b.height) && b.right <= a.left + 2);
       const name = (el) => (el.getAttribute("aria-label") || words(el) || el.tagName).replace(/\s+/g, " ").slice(0, 40);
-      for (const box of root.querySelectorAll("*")) {
+      // A display: contents wrapper draws no box: its children are the flex
+      // or grid items, so they are read as the box's own.
+      const itemsOf = (box) => [...box.children].flatMap((c) => {
+        const st = getComputedStyle(c);
+        if (st.display === "contents") return itemsOf(c);
+        return st.position !== "absolute" && st.position !== "fixed" && visible(c) ? [c] : [];
+      });
+      // Each item is compared with the nearest earlier item of its own kind,
+      // one run over controls and one over prose, so a control between two
+      // passages (or words between two controls) can't hide a swap. Miss
+      // that taught this: comparing only neighbours that shared a kind passed
+      // "text, button, text with order-first" and "button, text, button with
+      // order-first" (review of PR 280, 2026-12-23).
+      for (const box of [root, ...root.querySelectorAll("*")]) {
         const cs = getComputedStyle(box);
         if (!/flex|grid/.test(cs.display) || !visible(box) || opacityOf(box) < 0.05) continue;
-        const items = [...box.children]
-          .filter((c) => {
-            const st = getComputedStyle(c);
-            return st.position !== "absolute" && st.position !== "fixed" && st.display !== "contents" && visible(c);
-          })
-          .map((el) => ({ el, ...kinds(el) }))
-          .filter((it) => it.control || it.prose);
-        for (let i = 1; i < items.length; i++) {
-          const [a, b] = [items[i - 1], items[i]];
-          const control = a.control && b.control;
-          if (!control && !(a.prose && b.prose)) continue;
-          const colMajor = (/grid/.test(cs.display) && cs.gridAutoFlow.includes("column")) || (/flex/.test(cs.display) && cs.flexDirection.startsWith("column") && cs.flexWrap !== "nowrap");
-          if (!shownBefore(b.el.getBoundingClientRect(), a.el.getBoundingClientRect(), colMajor)) continue;
-          const why = cs.flexDirection.includes("reverse") ? cs.flexDirection : "CSS order or grid placement";
-          failures.push(`reading order: "${name(b.el)}" shows before "${name(a.el)}" on a narrow screen, but ${control ? "Tab reaches it" : "a screen reader reads it"} after (${why})`);
-          break;
+        const items = itemsOf(box).map((el) => ({ el, ...kinds(el) }));
+        const colMajor = (/grid/.test(cs.display) && cs.gridAutoFlow.includes("column")) || (/flex/.test(cs.display) && cs.flexDirection.startsWith("column") && cs.flexWrap !== "nowrap");
+        const why = cs.flexDirection.includes("reverse") ? cs.flexDirection : "CSS order or grid placement";
+        for (const kind of ["control", "prose"]) {
+          const run = items.filter((it) => it[kind]);
+          for (let i = 1; i < run.length; i++) {
+            const [a, b] = [run[i - 1], run[i]];
+            if (!shownBefore(b.el.getBoundingClientRect(), a.el.getBoundingClientRect(), colMajor)) continue;
+            failures.push(`reading order: "${name(b.el)}" shows before "${name(a.el)}" on a narrow screen, but ${kind === "control" ? "Tab reaches it" : "a screen reader reads it"} after (${why})`);
+            break;
+          }
         }
       }
     }
@@ -1020,26 +1087,139 @@ export function installAuditLib() {
       const own = pinnedBy(el);
       if (!own || opacityOf(el) < 0.05) continue;
       const r = el.getBoundingClientRect();
-      const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
-      if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
-      // Scrolled out of its own panel: nobody sees it there, so nothing covers it.
-      let clipped = false;
-      for (let n = el.parentElement; n && own.contains(n) && !clipped; n = n.parentElement) {
-        const cs = getComputedStyle(n);
-        const b = n.getBoundingClientRect();
-        clipped = (cs.overflowY !== "visible" && (y < b.top || y > b.bottom)) || (cs.overflowX !== "visible" && (x < b.left || x > b.right));
+      // The middle and a point near each end of the long side. Miss that
+      // taught this: Scroll to top lay on the left end of the full-width
+      // Apply button on phones, the middle was clear, and the check passed
+      // (review of PR 280, 2026-12-23).
+      const wide = r.width >= r.height;
+      const inset = (len) => Math.min(10, len / 4);
+      const points = [
+        ["middle", r.left + r.width / 2, r.top + r.height / 2],
+        [wide ? "left end" : "top end", wide ? r.left + inset(r.width) : r.left + r.width / 2, wide ? r.top + r.height / 2 : r.top + inset(r.height)],
+        [wide ? "right end" : "bottom end", wide ? r.right - inset(r.width) : r.left + r.width / 2, wide ? r.top + r.height / 2 : r.bottom - inset(r.height)],
+      ];
+      for (const [part, x, y] of points) {
+        if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+        // Scrolled out of its own panel: nobody sees it there, so nothing covers it.
+        let clipped = false;
+        for (let n = el.parentElement; n && own.contains(n) && !clipped; n = n.parentElement) {
+          const cs = getComputedStyle(n);
+          const b = n.getBoundingClientRect();
+          clipped = (cs.overflowY !== "visible" && (y < b.top || y > b.bottom)) || (cs.overflowX !== "visible" && (x < b.left || x > b.right));
+        }
+        if (clipped) continue;
+        const hit = document.elementFromPoint(x, y);
+        if (!hit || el.contains(hit) || hit.contains(el) || hit.closest("label")?.control === el) continue;
+        const over = pinnedBy(hit);
+        if (!over || over === own || over.contains(el) || onPurpose(over)) continue;
+        failures.push(`covered: "${label(el)}" sits behind "${label(over)}" at its ${part}, so a tap there lands on that instead`);
+        break;
       }
-      if (clipped) continue;
-      const hit = document.elementFromPoint(x, y);
-      if (!hit || el.contains(hit) || hit.contains(el) || hit.closest("label")?.control === el) continue;
-      const over = pinnedBy(hit);
-      if (!over || over === own || over.contains(el) || onPurpose(over)) continue;
-      failures.push(`covered: "${label(el)}" sits behind "${label(over)}", so a tap on it lands there instead`);
     }
     return failures;
   }
 
-  window.__audit = { auditPage, snapFocusables, checkActiveFocus, coveredControls };
+  /**
+   * Keys taken: a control inside another control must keep its own Enter and
+   * Space. Each inner control gets a keydown for each key; if something
+   * cancelled it and the inner control has no key handler of its own, the
+   * outer one took the key, and Enter or Space on the inner control does
+   * nothing. Runs last, because an outer control that takes the key also
+   * acts on it. Miss that taught this: Enter on a button inside a quest card
+   * opened the guide instead (review of PR 280, 2026-12-23).
+   */
+  const INNER = "button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button], [role=link], [role=checkbox], [role=switch], [role=tab]";
+  const reactProps = (n) => {
+    const k = Object.keys(n).find((key) => key.startsWith("__reactProps$"));
+    return k ? n[k] : null;
+  };
+  const ownKeys = (n) => { const rp = reactProps(n); return !!(rp && (rp.onKeyDown || rp.onKeyDownCapture)); };
+  function keysTaken(rootSel) {
+    const root = document.querySelector(rootSel) || document.body;
+    const failures = [];
+    for (const inner of root.querySelectorAll(INNER)) {
+      if (!visible(inner) || inner.matches(":disabled, [aria-disabled='true']") || inner.closest("[aria-hidden='true'], [inert]")) continue;
+      // Only where an ancestor listens for keys: elsewhere nothing can take them.
+      let outer = null;
+      for (let n = inner.parentElement; n && n !== document.body; n = n.parentElement) {
+        if (ownKeys(n)) { outer = n; break; }
+      }
+      if (!outer || ownKeys(inner)) continue;
+      for (const key of ["Enter", " "]) {
+        const ev = new KeyboardEvent("keydown", { key, code: key === " " ? "Space" : "Enter", bubbles: true, cancelable: true });
+        inner.dispatchEvent(ev);
+        if (!ev.defaultPrevented) continue;
+        failures.push(`keys taken: ${key === " " ? "Space" : "Enter"} on "${label(inner)}" is cancelled by "${label(outer)}" around it, so it can't be pressed from the keyboard`);
+        break;
+      }
+    }
+    return failures;
+  }
+
+  /** Is a pinned bar or button over this line? Then the pixels there are the bar's. */
+  const underBar = (el, line) => [0.03, 0.25, 0.5, 0.75, 0.97].some((f) => {
+    const hit = document.elementFromPoint(line.left + line.width * f, line.top + line.height / 2);
+    const over = hit && !el.contains(hit) && !hit.contains(el) && pinnedBy(hit);
+    return !!over && !over.contains(el);
+  });
+  const onScreen = (l) => l.top >= 0 && l.bottom <= innerHeight && l.left >= 0 && l.right <= innerWidth;
+
+  /**
+   * Score the words over pictures that this screenshot of the viewport shows
+   * whole (taken with those words hidden, their shadows kept). For each line,
+   * the text colour against every pixel under it; the line fails when it
+   * misses the bar against the worst 5% of them.
+   */
+  async function scorePictureShot(b64, done) {
+    const img = new Image();
+    img.src = "data:image/png;base64," + b64;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [img.naturalWidth, img.naturalHeight];
+    const cx = canvas.getContext("2d", { willReadFrequently: true });
+    cx.drawImage(img, 0, 0);
+    const k = img.naturalWidth / innerWidth;
+    const out = [];
+    overPictures.forEach((it, i) => {
+      if (done.includes(i)) return;
+      const lines = linesNow(it.el);
+      if (!lines.length || !lines.every((l) => onScreen(l) && !underBar(it.el, l))) return;
+      let worst = Infinity;
+      for (const l of lines) {
+        const [x, y, w, h] = [Math.round(l.left * k), Math.round(l.top * k), Math.max(1, Math.round(l.width * k)), Math.max(1, Math.round(l.height * k))];
+        const data = cx.getImageData(x, y, w, h).data;
+        const ratios = [];
+        const step = Math.max(1, Math.floor(Math.sqrt((w * h) / 4000)));
+        for (let yy = 0; yy < h; yy += step) {
+          for (let xx = 0; xx < w; xx += step) {
+            const o = (yy * w + xx) * 4;
+            const px = { r: data[o], g: data[o + 1], b: data[o + 2], a: 1 };
+            ratios.push(ratio(blend(it.fg, px), px));
+          }
+        }
+        ratios.sort((a, b) => a - b);
+        worst = Math.min(worst, ratios[Math.floor(ratios.length * 0.05)]);
+      }
+      out.push({ i, failure: worst < it.need ? `contrast ${worst.toFixed(2)} < ${it.need}: "${it.label}" (${it.size}px, over a picture)` : null });
+    });
+    return out;
+  }
+
+  /** Where each one starts on the page, or null once it has left it. */
+  const pictureTops = () => overPictures.map(({ el }) => {
+    const lines = linesNow(el);
+    return lines.length ? Math.min(...lines.map((l) => l.top)) + scrollY : null;
+  });
+  const bringPicture = (i) => overPictures[i].el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+  /** Why words were never measured, or null when nobody can see them here (a closed panel, a slide off the side). */
+  const pictureMissed = (i) => {
+    const { el, label: name } = overPictures[i];
+    const shown = linesNow(el).filter((l) => l.bottom > 0 && l.top < innerHeight && l.right > 0 && l.left < innerWidth);
+    if (!shown.length) return null;
+    return `not measured: "${name}" is over a picture and ${shown.some((l) => underBar(el, l)) ? "always under a pinned bar" : "never whole on the screen"}, so its contrast is unknown`;
+  };
+
+  window.__audit = { auditPage, snapFocusables, checkActiveFocus, coveredControls, keysTaken, scorePictureShot, pictureTops, bringPicture, pictureMissed };
 }
 
 /**
@@ -1114,10 +1294,63 @@ export async function runFocusReturnChecks(page, rootSel, reset) {
   return out;
 }
 
+/** Keys taken (see keysTaken above). Call it last on a page: it can make an outer control act. */
+export async function runKeyChecks(page, rootSel) {
+  await page.evaluate(installAuditLib);
+  return page.evaluate((sel) => window.__audit.keysTaken(sel), rootSel);
+}
+
+/**
+ * Words over pictures: hide them (their shadows stay), screenshot the
+ * screenful each one sits in, and score the pixels under each line. The
+ * coordinator's method (2026-12-23); see pictureBehind for the miss.
+ *
+ * Each is measured a third of the way down the screen, clear of the bars
+ * pinned to its top and foot, and never while one lies over it. Miss that
+ * taught this: brought to the top of the screen, /fund's heading was measured
+ * against the phone's gold buttons over it, and failed at 1.7:1 on a page
+ * where it reads fine (first full run, 2026-12-23). One that could not be
+ * measured is said, not passed.
+ */
+async function sampleOverPictures(page) {
+  const tops = await page.evaluate(() => window.__audit.pictureTops());
+  if (!tops.length) return [];
+  const style = await page.addStyleTag({ content: "[data-audit-pix], [data-audit-pix] * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-decoration-color: transparent !important; }" });
+  const failures = [];
+  const done = [];
+  const shoot = async () => {
+    await page.waitForTimeout(150);
+    const shot = (await page.screenshot({ type: "png" })).toString("base64");
+    for (const { i, failure } of await page.evaluate(([b64, d]) => window.__audit.scorePictureShot(b64, d), [shot, done])) {
+      done.push(i);
+      if (failure) failures.push(failure);
+    }
+  };
+  const order = tops.map((top, i) => ({ top, i })).filter((it) => it.top !== null).sort((a, b) => a.top - b.top);
+  for (const { top, i } of order) {
+    if (done.includes(i)) continue;
+    await page.evaluate((y) => window.scrollTo({ top: Math.max(0, y - innerHeight / 3), behavior: "instant" }), top);
+    await shoot();
+  }
+  // What is left sits in a box that scrolls on its own, or under a bar there.
+  for (const { i } of order) {
+    if (done.includes(i)) continue;
+    await page.evaluate((n) => window.__audit.bringPicture(n), i);
+    await shoot();
+    if (done.includes(i)) continue;
+    const missed = await page.evaluate((n) => window.__audit.pictureMissed(n), i);
+    if (missed) failures.push(missed);
+  }
+  await style.evaluate((el) => el.remove());
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  return failures;
+}
+
 /** Page-side checks. */
 export async function runPageChecks(page, rootSel) {
   await page.evaluate(installAuditLib);
   const failures = await page.evaluate((sel) => window.__audit.auditPage(sel), rootSel);
+  failures.push(...(await sampleOverPictures(page)));
   // Pinned controls come and go with scrolling (the sticky main button shows
   // after 400px), so look for covered ones at the top, middle and foot.
   for (const at of [0, 0.5, 1]) {

@@ -604,6 +604,8 @@ export function InquirySection({
                 tabIndex={0}
                 onClick={() => setOpen(isOpen ? null : inquiry.id)}
                 onKeyDown={(e) => {
+                  // Only keys aimed at the row: its tick box and Email keep their own.
+                  if (e.target !== e.currentTarget) return;
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
                     setOpen(isOpen ? null : inquiry.id);

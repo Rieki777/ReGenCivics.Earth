@@ -5,10 +5,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { ArrowUp } from "lucide-react";
+import { useFirstPaint } from "@/lib/firstPaint";
 
 export function ScrollToTop() {
   const [location] = useLocation();
   const [showButton, setShowButton] = useState(false);
+
+  // A page the server drew (ADR-89) is on screen before the app starts, and
+  // someone may be reading further down it by then. The page hasn't changed, so
+  // the app's own start doesn't scroll. The browser has already been to a hash
+  // that the drawn page has.
+  const alreadyThere = useRef(useFirstPaint());
 
   // Scroll to top on route change, UNLESS the URL carries a hash fragment.
   // When there's a hash (e.g. /bionomics#local-food-economies), scroll to that
@@ -18,6 +25,10 @@ export function ScrollToTop() {
   // and stop as soon as the person scrolls on their own.
   useEffect(() => {
     const hash = typeof window !== "undefined" ? window.location.hash : "";
+    if (alreadyThere.current) {
+      alreadyThere.current = false;
+      if (hash.length < 2 || document.getElementById(decodeURIComponent(hash.slice(1)))) return;
+    }
     if (hash && hash.length > 1) {
       const id = decodeURIComponent(hash.slice(1));
       const scrollToHash = () => {

@@ -8,16 +8,24 @@
 import { useEffect, useState } from "react";
 import { Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { introSeen, tappedEarly, useFirstPaint, useServerFirstPaint } from "@/lib/firstPaint";
 
 const STORAGE_KEY = "regen-intro-seen";
 const VIDEO_ID = "GMLyhJw4Bps";
 
 export function RegenIntroGate() {
-  const [open, setOpen] = useState(false);
-  const [showVideo, setShowVideo] = useState(false);
+  // On a page the server drew (ADR-89) the dialog is already on screen for a
+  // first visit, so it opens on the first render, not in an effect a frame
+  // later. The server draws it open, and its inline script hides it from
+  // anyone who has seen it (data-fp-intro on <html>).
+  const firstPaint = useFirstPaint();
+  const serverDraw = useServerFirstPaint();
+  const [open, setOpen] = useState(() => serverDraw || (firstPaint && !introSeen()));
+  // "What is Regeneration?" tapped on the drawn copy before the app loaded.
+  const [showVideo, setShowVideo] = useState(() => !serverDraw && open && tappedEarly("intro-video"));
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || open) return;
     try {
       const seen = localStorage.getItem(STORAGE_KEY);
       if (!seen) setOpen(true);
@@ -25,6 +33,8 @@ export function RegenIntroGate() {
       // localStorage blocked, show once per session instead of failing closed
       setOpen(true);
     }
+    // Runs once, on mount; `open` is only its starting value.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const dismiss = () => {
@@ -33,6 +43,8 @@ export function RegenIntroGate() {
     } catch {
       /* ignore */
     }
+    // The server's copy of the page draws the same dialog under this one (ADR-89).
+    document.documentElement.removeAttribute("data-fp-intro");
     setOpen(false);
     setShowVideo(false);
   };
@@ -45,10 +57,12 @@ export function RegenIntroGate() {
       role="dialog"
       aria-modal="true"
       aria-label="Welcome to ReGen Civics"
+      data-fp-intro-dialog={serverDraw ? "" : undefined}
     >
       <div className="relative w-full max-w-2xl bg-[#1a472a] border border-[#7dd87d]/30 rounded-2xl shadow-2xl overflow-hidden">
         <button
           onClick={dismiss}
+          data-fp-tap="intro-close"
           aria-label="Close intro"
           // no-touch-extend: the hub's touch rule makes buttons position:
           // relative on phones, which dropped this one into the flow above
@@ -95,6 +109,9 @@ export function RegenIntroGate() {
                   alt="A sunlit path opening into a living, tree-grown gathering circle"
                   className="absolute inset-0 w-full h-full object-cover"
                   fetchPriority="high"
+                  // The server's copy is hidden from returning visitors; lazy
+                  // keeps a hidden image from downloading (ADR-89).
+                  loading={serverDraw ? "lazy" : undefined}
                 />
               </picture>
               {/* top scrim so the close button stays legible over bright sky */}
@@ -113,6 +130,7 @@ export function RegenIntroGate() {
                   height={288}
                   alt="ReGen Civics"
                   className="relative w-full h-full object-contain drop-shadow-xl"
+                  loading={serverDraw ? "lazy" : undefined}
                 />
               </div>
             </div>
@@ -136,12 +154,14 @@ export function RegenIntroGate() {
               <div className="flex flex-col sm:flex-row gap-3 justify-center">
                 <Button
                   onClick={dismiss}
+                  data-fp-tap="intro-close"
                   className="bg-[#7dd87d] text-[#0d2818] hover:bg-[#9de89d] font-bold"
                 >
                   Skip, I'm ready
                 </Button>
                 <Button
                   onClick={() => setShowVideo(true)}
+                  data-fp-tap="intro-video"
                   variant="outline"
                   className="border-[#7dd87d] text-[#7dd87d] hover:bg-[#7dd87d]/10 hover:text-[#7dd87d]"
                 >

@@ -499,7 +499,8 @@ export function QuestDetailModal({ quest, isOpen, onClose }: QuestDetailModalPro
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
       onClick={onClose}
-      onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+      // With the submit window open on top, Escape is that window's.
+      onKeyDown={(e) => { if (e.key === 'Escape' && !submitModalOpen) onClose(); }}
       role="presentation"
     >
       <div
@@ -748,13 +749,15 @@ export function QuestDetailModal({ quest, isOpen, onClose }: QuestDetailModalPro
 
         {/* Footer */}
         <div className="p-4 border-t bg-gray-50 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
-          <div className="flex items-center gap-2 order-3 sm:order-1">
+          {/* Page order everywhere: Close, then the quest's actions (below it on
+              phones), so Tab follows the eye. */}
+          <div className="flex items-center gap-2">
             <Button variant="ghost" onClick={onClose}>
               Close
             </Button>
 
           </div>
-          <div className="flex flex-col sm:flex-row gap-2 order-1 sm:order-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             {/* Start Quest Button - Links to video, disabled if no video */}
             <Button
               variant="outline"

@@ -1,4 +1,6 @@
+import { PanelLayer } from "@/components/PanelLayer";
 import { usePanel } from "@/hooks/usePanel";
+import { tappedEarly } from "@/lib/firstPaint";
 import { useState, useCallback } from 'react';
 import { ChevronUp, Compass, X } from 'lucide-react';
 import { useThrottledScroll } from '@/hooks/useThrottledScroll';
@@ -27,7 +29,8 @@ interface MobileTableOfContentsProps {
 }
 
 export function MobileTableOfContents({ sections, fallbackTitle = 'Sections', actions }: MobileTableOfContentsProps) {
-  const [isOpen, setIsOpen] = useState(false);
+  // Tapped on the server's copy of the page before the app loaded (ADR-89).
+  const [isOpen, setIsOpen] = useState(() => tappedEarly("sections"));
   const [currentSection, setCurrentSection] = useState<string>('');
   const panelRef = usePanel(isOpen, () => setIsOpen(false));
 
@@ -74,6 +77,7 @@ export function MobileTableOfContents({ sections, fallbackTitle = 'Sections', ac
         <div className="px-4 py-2 space-y-2">
           <button
             onClick={() => setIsOpen(true)}
+            data-fp-tap="sections"
             className="w-full bg-[#7dd87d]/90 hover:bg-[#7dd87d] backdrop-blur-sm text-[#1a472a] px-4 py-2 rounded-full text-sm font-semibold transition-colors flex items-center justify-center gap-2 min-h-[44px]"
           >
             <Compass className="w-4 h-4" />
@@ -104,7 +108,7 @@ export function MobileTableOfContents({ sections, fallbackTitle = 'Sections', ac
 
       {/* Navigation Drawer - Mobile Only */}
       {isOpen && (
-        <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Jump to section" className="fixed inset-0 z-50 md:hidden">
+        <PanelLayer ref={panelRef} role="dialog" aria-modal="true" aria-label="Jump to section" className="md:hidden">
           {/* Backdrop */}
           <div
             // touch-ok: the dim backdrop: a tap outside closes; the Close button or Escape does the same for keyboards
@@ -139,7 +143,7 @@ export function MobileTableOfContents({ sections, fallbackTitle = 'Sections', ac
                       href={action.href}
                       target={action.external ? '_blank' : undefined}
                       rel={action.external ? 'noopener noreferrer' : undefined}
-                      className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg bg-amber-400/20 text-amber-400 font-semibold text-sm hover:bg-amber-400/30 transition-colors border border-amber-400/30"
+                      className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg bg-amber-400/20 text-amber-300 font-semibold text-sm hover:bg-amber-400/30 transition-colors border border-amber-400/30"
                       onClick={() => setIsOpen(false)}
                     >
                       <Icon className="w-4 h-4" />
@@ -167,7 +171,7 @@ export function MobileTableOfContents({ sections, fallbackTitle = 'Sections', ac
               ))}
             </div>
           </div>
-        </div>
+        </PanelLayer>
       )}
     </>
   );

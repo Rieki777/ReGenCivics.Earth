@@ -670,14 +670,15 @@ const FormNav = memo(function FormNav({
         variant="outline"
         onClick={onBack}
         disabled={currentStep === 1 || isLoading}
-        className="border-[#1a472a]/40 text-[#1a472a] hover:bg-[#1a472a]/10 w-full sm:w-auto order-2 sm:order-1"
+        className="border-[#1a472a]/40 text-[#1a472a] hover:bg-[#1a472a]/10 w-full sm:w-auto"
       >
         <ArrowLeft className="w-4 h-4 mr-2" />
         Back
       </Button>
       )}
 
-      <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 order-1 sm:order-2">
+      {/* Back, then Save and Next: page order on phones too, so Tab follows the eye. */}
+      <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
         {!isSentEdit && (
         <Button
           variant="outline"

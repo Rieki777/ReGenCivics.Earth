@@ -23,6 +23,8 @@
  */
 
 import { Link } from "wouter";
+import { useLayoutEffect, useState } from "react";
+import { removeHubFirstPaint, useFirstPaint } from "@/lib/firstPaint";
 import { Button } from "@/components/ui/button";
 import {
   ArrowRight,
@@ -54,6 +56,18 @@ import TakePartJourney from "@/components/InvestorJourney";
 import { RelatedContent, relatedContentMap } from "@/components/RelatedContent";
 import { PageWrapper } from "@/components/PageWrapper";
 import { cdnImg } from "@/lib/utils";
+
+/**
+ * The top of each painting, cut from it as /api/img serves it (ADR-89): the
+ * first screen's part, which paints well before the whole one arrives (43 KB
+ * against 537 KB on a phone, 176 KB against 989 KB on a computer). The share
+ * is rows cut over the painting's rows. Re-cut both if a painting changes;
+ * client/index.html preloads the same addresses.
+ */
+const FUND_BG_TOP = "/images/backgrounds/fund-desktop-top.webp";
+const FUND_BG_TOP_SHARE = 1000 / 4939;
+const FUND_BG_MOBILE_TOP = "/images/backgrounds/fund-mobile-top.webp";
+const FUND_BG_MOBILE_TOP_SHARE = 960 / 6425;
 
 const COOP_SECTIONS: TocSection[] = [
   { id: "coop-principles", title: "Design principles" },
@@ -134,6 +148,31 @@ const AUDIENCES: {
 const HEADING_STYLE = { fontFamily: "var(--font-display)" } as const;
 const BODY_STYLE = { fontFamily: "var(--font-body)" } as const;
 const ACCENT_STYLE = { fontFamily: "var(--font-accent)" } as const;
+/**
+ * A soft shade in the page's own blend colour behind the hero's words. The
+ * hero's veil is light so the painting shows, and its words sat on the bright
+ * cloud bank: the statement measured 1.2 to 2.2:1 on phones and 2.3:1 on a
+ * computer, the heading 2.5:1 on a computer, against the painting's own
+ * pixels at 360 to 1920 wide (2026-12-23). The fund-page story measures them
+ * from the screen now.
+ *
+ * It is even behind the words and gone before the section ends, so no edge of
+ * it shows across the painting. The words are at most 56rem wide: past them it
+ * fades out over 16rem toward the sides, and on a narrower screen it runs to
+ * the screen's own edge.
+ */
+const SHADE_FADE = "linear-gradient(to bottom, transparent, #000 5rem, #000 calc(100% - 5rem), transparent)";
+const SHADE_STYLE = {
+  background:
+    "linear-gradient(to right, rgba(8, 26, 30, 0) calc(50% - 44rem), rgba(8, 26, 30, 0.66) calc(50% - 28rem), rgba(8, 26, 30, 0.66) calc(50% + 28rem), rgba(8, 26, 30, 0) calc(50% + 44rem))",
+  maskImage: SHADE_FADE,
+  // Chromium before 120 knows only this name.
+  WebkitMaskImage: SHADE_FADE,
+} as const;
+
+function Shade({ className }: { className: string }) {
+  return <div aria-hidden="true" className={`pointer-events-none absolute -z-10 ${className}`} style={SHADE_STYLE} />;
+}
 
 const PRIMARY_CTA_CLASS =
   "bg-amber-400 text-[#1a472a] hover:bg-amber-300 font-bold px-8 py-4 text-lg w-full sm:w-auto h-auto min-h-[48px] shadow-[0_0_20px_rgba(251,191,36,0.5),0_0_40px_rgba(251,191,36,0.25)] hover:shadow-[0_0_30px_rgba(251,191,36,0.7),0_0_60px_rgba(251,191,36,0.35)] transition-shadow";
@@ -144,6 +183,14 @@ const SECONDARY_CTA_CLASS =
   "border-2 border-amber-400/70 bg-transparent text-amber-300 hover:bg-amber-400/10 hover:text-amber-200 font-bold px-8 py-4 text-lg w-full sm:w-auto h-auto min-h-[48px]";
 
 export default function Fund() {
+  // The server drew this page before the app loaded (ADR-89): its heading is
+  // already inked in, and this frame paints the same page, so the server's
+  // copy goes now, before the paint.
+  const firstPaint = useFirstPaint();
+  const [inked] = useState(firstPaint);
+  useLayoutEffect(() => {
+    removeHubFirstPaint();
+  }, []);
   const heroImages = [
     cdnImg("https://assets.regencivics.earth/OfqiIKxSsWfMhFwN.webp", 1920),
     cdnImg("https://assets.regencivics.earth/AxJkbpktjcGvTnJs.webp", 900),
@@ -157,6 +204,10 @@ export default function Fund() {
       mobileBackgroundImage={cdnImg("https://assets.regencivics.earth/AxJkbpktjcGvTnJs.webp", 900)}
       blurPlaceholder={cdnImg("https://assets.regencivics.earth/mCYNtInTzAALMYmI.webp")}
       mobileBlurPlaceholder={cdnImg("https://assets.regencivics.earth/CPfORGmZXXuBnUvg.webp")}
+      topImage={FUND_BG_TOP}
+      topImageShare={FUND_BG_TOP_SHARE}
+      mobileTopImage={FUND_BG_MOBILE_TOP}
+      mobileTopImageShare={FUND_BG_MOBILE_TOP_SHARE}
       overlayOpacity={0.65}
       theme="ocean"
       blendColor="12, 42, 48"
@@ -203,7 +254,8 @@ export default function Fund() {
       />
 
       {/* Hero */}
-      <section className="min-h-[70vh] flex flex-col items-center justify-center px-4 py-16 md:py-24">
+      <section className="relative isolate min-h-[70vh] flex flex-col items-center justify-center px-4 py-16 md:py-24">
+        <Shade className="inset-0" />
         <div className="max-w-4xl mx-auto text-center">
           <AnimatedSection animation="fade-in">
             <div
@@ -223,7 +275,7 @@ export default function Fund() {
               {COOP.name}
             </p>
             <h1
-              className="ink-reveal text-4xl md:text-6xl lg:text-7xl font-bold mb-6 text-white leading-tight text-shadow-strong"
+              className={`ink-reveal${inked ? " ink-reveal-on" : ""} text-4xl md:text-6xl lg:text-7xl font-bold mb-6 text-white leading-tight text-shadow-strong`}
               style={HEADING_STYLE}
             >
               {COOP.tagline}
@@ -232,7 +284,7 @@ export default function Fund() {
 
           <AnimatedSection animation="slide-up" delay={400}>
             <p
-              className="text-lg md:text-xl text-white/85 mb-8 leading-relaxed max-w-3xl mx-auto text-shadow-subtle safe-prose"
+              className="text-lg md:text-xl text-white mb-8 leading-relaxed max-w-3xl mx-auto text-shadow-subtle safe-prose"
               style={BODY_STYLE}
             >
               {COOP.statement}
@@ -260,7 +312,10 @@ export default function Fund() {
 
       {/* Design principles */}
       <section id="coop-principles" className="py-12 md:py-20 px-4">
-        <div className="max-w-5xl mx-auto">
+        {/* These words sit straight on the painting's pale mist: 2.3:1 on a
+            phone without the shade, which spans the section's full width. */}
+        <div className="relative isolate">
+          <Shade className="-inset-x-4 -inset-y-20" />
           <AnimatedSection animation="slide-up">
             <h2
               className="story-grow text-3xl md:text-5xl font-bold text-white mb-4 text-center text-shadow-strong"
@@ -275,7 +330,9 @@ export default function Fund() {
               {COOP.designPrinciplesNote}
             </p>
           </AnimatedSection>
+        </div>
 
+        <div className="max-w-5xl mx-auto">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {COOP.designPrinciples.map((principle, i) => {
               const Icon = PRINCIPLE_ICONS[principle.title] ?? Leaf;

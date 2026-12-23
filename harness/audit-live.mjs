@@ -24,7 +24,7 @@ import { chromium } from "playwright";
 import { fileURLToPath } from "url";
 import path from "path";
 import fs from "fs";
-import { revealAll, runFocusChecks, runPageChecks } from "./audit-checks.mjs";
+import { revealAll, runFocusChecks, runKeyChecks, runPageChecks } from "./audit-checks.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = Object.fromEntries(
@@ -99,10 +99,11 @@ async function auditRoute(browser, route) {
         localStorage.setItem("regen-intro-seen", "true");
         localStorage.setItem("rc_cookie_consent", `${Date.now()}:essential`);
         localStorage.setItem("regen_game_entered", "true");
-        // A fresh signed-in user also meets the onboarding wizard and the
-        // "your quests are ready" prompt; both are modal and hide the page
-        // from the checks, so a signed-in run measured them on every route
-        // (noted 2026-10-21, added 2026-12-22).
+        // A fresh signed-in user also meets the onboarding wizard (every
+        // page) and, on /profile only, the "your quests are ready" prompt.
+        // Both are modal and hide the page from the checks, so they are off
+        // here and measured in their own stories, onboarding-wizard and
+        // quest-start-popup (noted 2026-10-21, added 2026-12-22).
         localStorage.setItem("onboarding_complete", "true");
         localStorage.setItem("hasSeenQuestPrompt", "true");
       } catch { /* storage blocked */ }
@@ -128,6 +129,8 @@ async function auditRoute(browser, route) {
         const file = path.join(OUT, "shots", `${AS}${route.replace(/[^a-z0-9]+/gi, "_")}.png`);
         await page.screenshot({ path: file, fullPage: false });
       }
+      // Last, since a control that takes another's key also acts on it.
+      failures.push(...(await runKeyChecks(page, "body")));
     } catch (err) {
       failures.push(`could not run: ${String(err).split("\n")[0]}`);
     }

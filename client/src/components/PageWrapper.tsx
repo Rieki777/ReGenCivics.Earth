@@ -9,6 +9,7 @@ import { ReadingProgressBar } from "./ReadingProgressBar";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { useLocation } from "wouter";
 import { shouldShowConfetti, currentSeasonFromDate } from "@/lib/seasonalConfetti";
+import { useFirstPaint } from "@/lib/firstPaint";
 
 const SEASON_COLORS: Record<string, string[]> = {
   spring: ["#7dd87d", "#4a7c59", "#9de89d"],
@@ -63,7 +64,9 @@ const SEGMENT_LABELS: Record<string, string> = {
 };
 
 export function PageWrapper({ children, className }: PageWrapperProps) {
-  const [mounted, setMounted] = useState(false);
+  // A page the server drew (ADR-89) starts visible, as it was drawn.
+  const firstPaint = useFirstPaint();
+  const [mounted, setMounted] = useState(firstPaint);
   const [location] = useLocation();
   const crumbs = location === "/" ? [] : location.split("/").filter(Boolean).map((seg, i, arr) => ({
     label: SEGMENT_LABELS[seg] ?? seg.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase()),
@@ -75,8 +78,11 @@ export function PageWrapper({ children, className }: PageWrapperProps) {
   useEffect(() => {
     setMounted(true);
     // Restore high-contrast mode from localStorage
-    const mode = localStorage.getItem("rc-contrast-mode");
-    if (mode === "high") document.documentElement.dataset.contrast = "high";
+    try {
+      if (localStorage.getItem("rc-contrast-mode") === "high") document.documentElement.dataset.contrast = "high";
+    } catch {
+      /* storage blocked: the page draws in the usual contrast */
+    }
     // Seasonal confetti on transition days
     if (shouldShowConfetti()) {
       setConfetti(true);

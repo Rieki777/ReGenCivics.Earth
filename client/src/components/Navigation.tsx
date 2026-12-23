@@ -15,6 +15,8 @@ import { Link, useLocation } from "wouter";
 import { ChevronDown, Menu, Users, Calendar, Layers, BookOpen, Calculator, UsersRound, User, LogIn, LogOut, Settings, Sparkles, Globe, Coins, Sprout, Handshake, Heart, MessageCircle, Search, Lightbulb, Wrench, TrendingUp, SlidersHorizontal, Vote, Video } from "lucide-react";
 import { afterPageIdle } from "@/lib/pageIdle";
 import { QuietBoundary } from "@/components/AfterPageIdle";
+import { earlyTaps, tappedEarly } from "@/lib/firstPaint";
+import { useEarlySearch } from "@/hooks/useEarlySearch";
 
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
@@ -76,14 +78,23 @@ function BellSlot() {
   return <span aria-hidden="true" className="inline-block w-[38px] h-[38px]" />;
 }
 
-export default function Navigation() {
+/**
+ * `firstPaint`: the server's copy of the header (ADR-89,
+ * server/_core/hub-first-paint.tsx). It leaves out the bottom bars: the phone
+ * tab bar renders through a portal, which a server cannot, and both are fixed
+ * to the screen's foot, so they arrive with the app without moving anything.
+ */
+export default function Navigation({ firstPaint = false }: { firstPaint?: boolean } = {}) {
   const [location] = useLocation();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // A menu tapped on the server's copy before the app loaded opens now.
+  const [menuTapped] = useState(() => tappedEarly("menu"));
+  const [headerMenuTapped] = useState(() => earlyTaps("nav:").at(-1));
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(menuTapped);
   // The drawer mounts the first time someone opens it. vaul adds a scroll
   // listener per mounted drawer that reads window.scrollY, which made the
   // browser finish its layout work inside every scroll event, on every page,
   // for a menu most visits never open (STEERING.md section 13).
-  const [drawerMounted, setDrawerMounted] = useState(false);
+  const [drawerMounted, setDrawerMounted] = useState(menuTapped);
   const { user, isAuthenticated, loading, logout } = useAuth();
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   // Mounted on first open and kept, so closing still animates.
@@ -93,6 +104,8 @@ export default function Navigation() {
     setAuthDialogMounted(true);
     setAuthDialogOpen(true);
   };
+
+  useEarlySearch();
 
   useEffect(() => {
     afterPageIdle().then(() => {
@@ -167,18 +180,16 @@ export default function Navigation() {
           </Link>
 
           {/* Mobile Participate Button - centered with gold glow */}
-          <Link
-            href="/connect"
-            className="lg:hidden shrink-0"
+          <Button
+            asChild
+            className="lg:hidden shrink-0 touch-press bg-gradient-to-r from-[#d4a574] to-[#ffd700] text-[#1a472a] hover:from-[#e0b88a] hover:to-[#ffe44d] rounded-full px-3 min-[400px]:px-5 text-sm font-bold shadow-[0_0_15px_rgba(255,215,0,0.4),0_0_30px_rgba(212,165,116,0.2)] hover:shadow-[0_0_20px_rgba(255,215,0,0.6),0_0_40px_rgba(212,165,116,0.3)] transition-all"
+            style={{ fontFamily: 'var(--font-accent)' }}
           >
-            <Button
-              className="touch-press bg-gradient-to-r from-[#d4a574] to-[#ffd700] text-[#1a472a] hover:from-[#e0b88a] hover:to-[#ffe44d] rounded-full px-3 min-[400px]:px-5 text-sm font-bold shadow-[0_0_15px_rgba(255,215,0,0.4),0_0_30px_rgba(212,165,116,0.2)] hover:shadow-[0_0_20px_rgba(255,215,0,0.6),0_0_40px_rgba(212,165,116,0.3)] transition-all"
-              style={{ fontFamily: 'var(--font-accent)' }}
-            >
+            <Link href="/connect">
               <Sparkles className="w-5 h-5 mr-1" />
               Participate
-            </Button>
-          </Link>
+            </Link>
+          </Button>
 
           {/* Desktop Navigation. Full labels return at 1440. Padding stays tight
               until 1680 so the row, including Search, stays inside the
@@ -189,10 +200,11 @@ export default function Navigation() {
                 <body> and marks the rest of the page aria-hidden, so opening one
                 restyled every element on the page first (STEERING.md section 13). */}
             {/* 4 Paths Dropdown - NEW */}
-            <DropdownMenu modal={false}>
+            <DropdownMenu modal={false} defaultOpen={headerMenuTapped === "paths"}>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
+                  data-fp-tap="nav:paths"
                   className={`flex shrink-0 items-center gap-1.5 rounded-full px-2 min-[1680px]:px-4 ${
                     is4PathsActive
                       ? 'bg-[#7dd87d] text-[#1a472a] hover:bg-[#7dd87d] hover:text-[#1a472a]'
@@ -242,10 +254,11 @@ export default function Navigation() {
             </DropdownMenu>
 
             {/* Play the Game Dropdown - ghost variant of the gold Participate CTA */}
-            <DropdownMenu modal={false}>
+            <DropdownMenu modal={false} defaultOpen={headerMenuTapped === "play"}>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
+                  data-fp-tap="nav:play"
                   className={`flex shrink-0 items-center gap-1.5 rounded-full px-2 min-[1680px]:px-4 border-2 transition-all ${
                     isPlayGameActive
                       ? 'bg-[#7dd87d] text-[#1a472a] border-[#7dd87d] hover:bg-[#7dd87d] hover:text-[#1a472a]'
@@ -366,10 +379,11 @@ export default function Navigation() {
 
             {/* Seasons + Schedule. Folded into Explore below 1440 so the bar fits. */}
             <div className="hidden min-[1440px]:block">
-            <DropdownMenu modal={false}>
+            <DropdownMenu modal={false} defaultOpen={headerMenuTapped === "seasons"}>
               <DropdownMenuTrigger asChild>
                 <Button 
                   variant="ghost" 
+                  data-fp-tap="nav:seasons"
                   className={`flex shrink-0 items-center gap-1.5 rounded-full px-2 min-[1680px]:px-4 ${
                     isSeasonsActive
                       ? 'bg-[#7dd87d] text-[#1a472a] hover:bg-[#7dd87d] hover:text-[#1a472a]' 
@@ -440,21 +454,23 @@ export default function Navigation() {
             </Link>
 
             {/* Desktop Participate CTA with gold glow */}
-            <Link href="/connect">
-              <Button
-                className="touch-press shrink-0 bg-gradient-to-r from-[#d4a574] to-[#ffd700] text-[#1a472a] hover:from-[#e0b88a] hover:to-[#ffe44d] rounded-full px-3 min-[1680px]:px-5 font-bold shadow-[0_0_15px_rgba(255,215,0,0.4),0_0_30px_rgba(212,165,116,0.2)] hover:shadow-[0_0_20px_rgba(255,215,0,0.6),0_0_40px_rgba(212,165,116,0.3)] transition-all"
-                style={{ fontFamily: 'var(--font-accent)' }}
-              >
+            <Button
+              asChild
+              className="touch-press shrink-0 bg-gradient-to-r from-[#d4a574] to-[#ffd700] text-[#1a472a] hover:from-[#e0b88a] hover:to-[#ffe44d] rounded-full px-3 min-[1680px]:px-5 font-bold shadow-[0_0_15px_rgba(255,215,0,0.4),0_0_30px_rgba(212,165,116,0.2)] hover:shadow-[0_0_20px_rgba(255,215,0,0.6),0_0_40px_rgba(212,165,116,0.3)] transition-all"
+              style={{ fontFamily: 'var(--font-accent)' }}
+            >
+              <Link href="/connect">
                 <Sparkles className="w-5 h-5 mr-1" />
                 Participate
-              </Button>
-            </Link>
+              </Link>
+            </Button>
 
             {/* Explore + Connect Dropdown */}
-            <DropdownMenu modal={false}>
+            <DropdownMenu modal={false} defaultOpen={headerMenuTapped === "explore"}>
               <DropdownMenuTrigger asChild>
                 <Button 
                   variant="ghost" 
+                  data-fp-tap="nav:explore"
                   className={`flex shrink-0 items-center gap-1.5 rounded-full px-2 min-[1680px]:px-4 ${
                     isSocialsBlogActive
                       ? 'bg-[#7dd87d] text-[#1a472a] hover:bg-[#7dd87d] hover:text-[#1a472a]' 
@@ -718,6 +734,7 @@ export default function Navigation() {
             onClick={() => {
               window.dispatchEvent(new CustomEvent("open-command-palette"));
             }}
+            data-fp-tap="search"
             className="shrink-0 p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors"
             aria-label="Search (Ctrl+K)"
           >
@@ -757,6 +774,7 @@ export default function Navigation() {
           <button
             className="lg:hidden shrink-0 text-white p-2 min-h-[44px] min-w-[44px] flex items-center justify-center"
             onClick={() => { setDrawerMounted(true); setMobileMenuOpen(true); }}
+            data-fp-tap="menu"
             aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-nav-drawer"
@@ -797,11 +815,13 @@ export default function Navigation() {
     </header>
 
       {/* Mobile bottom nav: 5-slot tab bar (Home, Quests, Community, Profile, More) */}
-      <MobileTabBar />
+      {!firstPaint && <MobileTabBar />}
       {/* Desktop keeps the legacy adaptive bottom nav with music + tool panel */}
-      <div className="hidden md:block">
-        <SmartBottomNav />
-      </div>
+      {!firstPaint && (
+        <div className="hidden md:block">
+          <SmartBottomNav />
+        </div>
+      )}
     </>
   );
 }

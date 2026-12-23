@@ -22,10 +22,16 @@ function formatDate(dateStr: string): string {
   }
 }
 
+function wasDismissed(): boolean {
+  try {
+    return sessionStorage.getItem(DISMISS_KEY) === "1";
+  } catch {
+    return false; // storage blocked: the banner shows, and the page still draws
+  }
+}
+
 export default function AMABanner() {
-  const [dismissed, setDismissed] = useState(
-    () => sessionStorage.getItem(DISMISS_KEY) === "1"
-  );
+  const [dismissed, setDismissed] = useState(wasDismissed);
 
   const { data: ama } = trpc.amas.getNext.useQuery(undefined, {
     staleTime: 5 * 60 * 1000,
@@ -35,7 +41,11 @@ export default function AMABanner() {
   if (dismissed || !ama) return null;
 
   const handleDismiss = () => {
-    sessionStorage.setItem(DISMISS_KEY, "1");
+    try {
+      sessionStorage.setItem(DISMISS_KEY, "1");
+    } catch {
+      /* storage blocked: dismissed until the next load */
+    }
     setDismissed(true);
   };
 

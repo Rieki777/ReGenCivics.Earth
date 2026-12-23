@@ -677,7 +677,7 @@ export function CalculatorWeightsSheet() {
           View Current Weights & Details
         </button>
       </SheetTrigger>
-      <SheetContent className="w-full sm:max-w-xl overflow-y-auto bg-white border-l border-[#7dd87d]/20">
+      <SheetContent className="w-full sm:max-w-xl overflow-y-auto bg-white text-[#1a472a] border-l border-[#7dd87d]/20">
         <SheetHeader className="pb-4 border-b border-[#1a472a]/10">
           <SheetTitle className="flex items-center gap-2 text-[#1a472a]">
             <Scale className="w-5 h-5 text-[#7dd87d]" />

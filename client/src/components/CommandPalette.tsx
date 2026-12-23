@@ -166,8 +166,10 @@ export function CommandPalette() {
             />
             <button
               onClick={() => setOpen(false)}
-              aria-label="Close command palette"
-              className="text-white/70 hover:text-white transition-colors"
+              // The list around it opens the highlighted result on Enter.
+              onKeyDown={(e) => { if (e.key === "Enter") e.stopPropagation(); }}
+              aria-label="Close search"
+              className="-my-1 -mr-2 inline-flex h-8 w-8 items-center justify-center text-white/70 hover:text-white transition-colors"
             >
               <X className="w-4 h-4" />
             </button>

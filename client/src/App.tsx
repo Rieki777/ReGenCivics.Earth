@@ -53,6 +53,7 @@ const MobileMoreMenu = lazy(() => import("./components/mobile/MobileMoreMenu").t
 const SiteFooter = lazy(() => import("./components/SiteFooter"));
 import { AfterPageIdle } from "./components/AfterPageIdle";
 import { HARVEST_CAPTURE_EVENT } from "./components/harvestCaptureEvent";
+import { endFirstPaintMode, removeHubFirstPaint } from "./lib/firstPaint";
 import { StructuredData } from "./components/StructuredData";
 import { TaoSpinner } from "./components/TaoSpinner";
 import { AdminAuthGate } from "./components/admin/AdminAuthGate";
@@ -77,7 +78,7 @@ import { useReferralAttribute } from "./hooks/useReferralAttribute";
 import { useFocusOnNavigation } from "./hooks/useFocusOnNavigation";
 import { useAuth } from "./_core/hooks/useAuth";
 import { useUserStream } from "./hooks/useUserStream";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useLocation as useWouterLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 const OnboardingWizard = lazy(() => import("./components/OnboardingWizard").then(m => ({ default: m.OnboardingWizard })));
@@ -587,6 +588,15 @@ function StripStaleAuthErrorParams() {
 
 function MainApp() {
   const [location] = useLocation();
+  // The server drew the first page (ADR-89); the first move to another page
+  // ends that, so later pages fade in as before, and takes the copy away if
+  // the drawn page never mounted to do it itself.
+  const [firstLocation] = useState(location);
+  useEffect(() => {
+    if (location === firstLocation) return;
+    endFirstPaintMode();
+    removeHubFirstPaint();
+  }, [location, firstLocation]);
   const adminMode = isAdminRoute(location);
   // Admin pages and live session boards both drop the site chrome.
   const bareMode = adminMode || isSessionBoardRoute(location);
@@ -601,7 +611,12 @@ function MainApp() {
   useReferralAttribute();
 
   // Maintenance mode, toggle VITE_MAINTENANCE_MODE=true in Railway env vars before risky deploys
-  if (import.meta.env.VITE_MAINTENANCE_MODE === "true") {
+  const closed = import.meta.env.VITE_MAINTENANCE_MODE === "true";
+  // The server still draws its pages then (ADR-89), over the notice.
+  useLayoutEffect(() => {
+    if (closed) removeHubFirstPaint();
+  }, [closed]);
+  if (closed) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#0d2818]">
         <TaoSpinner size={72} showQuote={false} fullPage={false} className="mb-6" />

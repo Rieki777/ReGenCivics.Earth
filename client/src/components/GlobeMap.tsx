@@ -655,6 +655,8 @@ const EntityCard = memo(function EntityCard({
       tabIndex={0}
       onClick={() => onSelect(entity)}
       onKeyDown={(e) => {
+        // Only keys aimed at the card. Enter on a link inside it is the link's.
+        if (e.target !== e.currentTarget) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           onSelect(entity);

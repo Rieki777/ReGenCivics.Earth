@@ -191,7 +191,7 @@ export const DesignCompanion = memo(function DesignCompanion({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-full sm:max-w-md gap-0 p-0 bg-[#f0f7f0] flex flex-col"
+        className="w-full sm:max-w-md gap-0 p-0 bg-[#f0f7f0] text-[#1a472a] flex flex-col"
       >
         <SheetHeader className="px-5 pt-5 pb-3 pr-12 border-b border-[#7dd87d]/30 bg-white">
           <SheetTitle

@@ -10,11 +10,12 @@ import { useEffect, useState } from "react";
  * while this is true.
  *
  * Radix marks the body with data-scroll-locked while a modal dialog is open;
- * an open [role=dialog] counts too, for a dialog that does not lock scroll.
+ * an open [role=dialog] counts too, for a dialog that does not lock scroll,
+ * and so does the layer the site's hand-made panels open in (PanelLayer).
  */
 export function isModalOpen(doc: Document = document): boolean {
   if (doc.body?.hasAttribute("data-scroll-locked")) return true;
-  return !!doc.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]');
+  return !!doc.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [data-panel-layer]');
 }
 
 export function useModalOpen(): boolean {

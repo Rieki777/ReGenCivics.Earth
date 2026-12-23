@@ -5,6 +5,7 @@
  */
 import AnimatedSection from "@/components/AnimatedSection";
 import type { ReactNode } from "react";
+import { Calendar, PenLine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { mockData } from "./trpc-stub";
 import { PublicationReview, ComposeBox } from "@/components/HarvestCompose";
@@ -75,6 +76,13 @@ import LOI from "@/pages/LOI";
 import Fund from "@/pages/Fund";
 import ShipCrew from "@/pages/ship/ShipCrew";
 import Ship from "@/pages/ship/Ship";
+import { StickyThumbCta } from "@/components/StickyThumbCta";
+import { ScrollToTop } from "@/components/ScrollToTop";
+import { MobileTableOfContents } from "@/components/MobileTableOfContents";
+import { OnboardingWizard } from "@/components/OnboardingWizard";
+import { QuestStartPopup } from "@/components/QuestStartPopup";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import FormCompanion from "@/components/companion/FormCompanion";
 import { SharePanel } from "@/components/SharePanel";
 import { Card } from "@/components/ui/card";
@@ -1430,10 +1438,16 @@ export const STORIES: Record<string, Story> = {
         <div className="fixed bottom-3 left-2 z-40">
           <a href="#covered" className="inline-flex h-11 items-center rounded-lg bg-[#1a472a] px-4 text-white">Bad: behind the bar</a>
         </div>
-        <div className="fixed bottom-20 left-2 z-40">
+        <div className="fixed bottom-20 right-2 z-40">
           <a href="#clear" className="inline-flex h-11 items-center rounded-lg bg-[#1a472a] px-4 text-white">Good: above the bar</a>
         </div>
         <div className="fixed bottom-0 left-0 z-50 h-16 w-56 border-t border-[#1a472a] bg-white" role="region" aria-label="Pinned bar" />
+        {/* A wide pinned button with a small pinned square on its left end:
+            the middle is clear, the end is not. */}
+        <div className="fixed bottom-36 left-2 z-40">
+          <a href="#end-covered" className="inline-flex h-11 w-64 items-center justify-center rounded-lg bg-[#1a472a] text-white">Bad: one end covered</a>
+        </div>
+        <div className="fixed bottom-36 left-2 z-50 h-11 w-11 rounded-full border border-[#1a472a] bg-white" role="region" aria-label="Pinned square" />
         {/* Sections that fade in on scroll, more than a screen down: their
             words are only measured if the audit really scrolls to them. */}
         <div className="h-screen" aria-hidden="true" />
@@ -1456,6 +1470,42 @@ export const STORIES: Record<string, Story> = {
         <div className="flex flex-col gap-1">
           <p>Good: read first, shown first</p>
           <p>Good: read second, shown second</p>
+        </div>
+        {/* Words straight on a photo: colour maths can't read a picture, so
+            these are measured from the screen. The faint words fail on the
+            bright sky; the same words on a dark scrim pass. */}
+        <div className="rounded-xl bg-cover bg-center p-4" style={{ backgroundImage: "url(/images/backgrounds/community-hero.webp)" }}>
+          <p className="text-[#f0ebe3]/70 text-lg">Bad: faint words straight on a bright photo</p>
+          <p className="mt-6 inline-block rounded bg-black/75 px-2 py-1 text-white">Good: the same photo, words on a dark scrim</p>
+        </div>
+        {/* A pressable card with a button inside. The bad card takes Enter and
+            Space from it; the good one only acts on keys aimed at itself. */}
+        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") e.preventDefault(); }} className="rounded border border-[#1a472a] p-3">
+          <p>Bad card</p>
+          <button type="button" className="min-h-11 rounded border border-[#1a472a] px-3">Bad: its keys are taken</button>
+        </div>
+        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === "Enter" || e.key === " ") e.preventDefault(); }} className="rounded border border-[#1a472a] p-3">
+          <p>Good card</p>
+          <button type="button" className="min-h-11 rounded border border-[#1a472a] px-3">Good: it keeps its keys</button>
+        </div>
+        {/* Swaps a neighbour-only comparison missed: words between two
+            buttons, a button between two passages, and a pair inside a
+            display: contents wrapper. */}
+        <div className="flex flex-col gap-1">
+          <button type="button" className="min-h-11 rounded border border-[#1a472a] px-3">Bad: Tab first, shown second</button>
+          <p>Words that sit between the two buttons</p>
+          <button type="button" className="order-first min-h-11 rounded border border-[#1a472a] px-3">Bad: Tab last, shown first</button>
+        </div>
+        <div className="flex flex-col gap-1">
+          <p>Bad: this passage is read first, shown second</p>
+          <button type="button" className="min-h-11 rounded border border-[#1a472a] px-3">A button between</button>
+          <p className="order-first">Bad: this passage is read last, shown first</p>
+        </div>
+        <div className="flex flex-col-reverse gap-1">
+          <div className="contents">
+            <button type="button" className="min-h-11 rounded border border-[#1a472a] px-3">Bad: inside contents, Tab 1st</button>
+            <button type="button" className="min-h-11 rounded border border-[#1a472a] px-3">Bad: inside contents, Tab 2nd</button>
+          </div>
         </div>
         {/* A two-row carousel that fills column by column: Tab goes down,
             then up and right, which is the order it is laid out in. */}
@@ -2977,6 +3027,112 @@ export const STORIES: Record<string, Story> = {
     title: "/ally: the alliance path",
     render: () => <div className="-m-6"><Ally /></div>,
   },
+  /**
+   * A long page on a phone, scrolled: the sticky main button, Scroll to top
+   * and the bottom bar all pinned at once. The covered check scrolls it and
+   * tests each pinned control's middle and both ends. Miss that taught
+   * this: Scroll to top lay on the left end of Apply on /season2, /land,
+   * /play and /custom-games, and no story had the two together (2026-12-23).
+   */
+  "pinned-phone-actions": {
+    title: "A long page, scrolled: the sticky main button, Scroll to top and the bottom bar",
+    render: () => (
+      <div className="-m-6">
+        <div className="space-y-4 p-6">
+          {Array.from({ length: 30 }, (_, i) => (
+            <p key={i} className="text-foreground">
+              Section {i + 1}. A land project and its people, the circles they keep and the work they share, written long enough that the page scrolls.
+            </p>
+          ))}
+        </div>
+        <StickyThumbCta href="/loi" label="Sign a letter of intent" where="story" page="/fund" tone="amber" />
+        <ScrollToTop />
+        <BottomNavStandIn />
+      </div>
+    ),
+  },
+
+  /**
+   * /fund's section menu on a phone, open over a scrolled page. Its layer sat
+   * inside the page's own, so Scroll to top lay over the start of a row and
+   * the bottom bar over the last ones, whatever its z-index said. No story
+   * had a hand-made panel open with the floating controls around it, and it
+   * went live (2026-12-23).
+   */
+  "sections-menu": {
+    title: "A page's section menu on a phone, open over the bottom bar and Scroll to top",
+    render: () => (
+      <div className="-m-6">
+        {/* The app lays a page out in a layer of its own (PageBackground). */}
+        <div className="relative z-10">
+          <MobileTableOfContents
+            fallbackTitle="Cooperative"
+            sections={["Design principles", "Nine forms of capital", "Who it's for", "How to take part", "Where it stands", "Questions"].map((title) => ({ id: title.toLowerCase().replace(/[^a-z]+/g, "-"), title }))}
+            actions={[
+              { label: "Sign a letter of intent", href: "/loi", icon: PenLine },
+              { label: "Book a call", href: "/connect", icon: Calendar },
+            ]}
+          />
+          <div className="space-y-4 p-6 pt-56">
+            {Array.from({ length: 30 }, (_, i) => (
+              <p key={i} className="text-foreground">
+                Section {i + 1}. Land projects and people pool what they have, and each one keeps a vote, written long enough that the page scrolls.
+              </p>
+            ))}
+          </div>
+        </div>
+        <ScrollToTop />
+        <BottomNavStandIn />
+      </div>
+    ),
+  },
+
+  /**
+   * The first window a new member meets: the onboarding wizard, on every
+   * page after a first sign-in. The live run switches it off so the pages
+   * behind it get measured, so this story is where it is measured.
+   */
+  "onboarding-wizard": {
+    title: "First sign-in: the onboarding wizard",
+    setup: () => {
+      try { localStorage.removeItem("onboarding_complete"); } catch { /* storage blocked */ }
+    },
+    render: () => <OnboardingWizard user={{ createdAt: new Date().toISOString() }} />,
+  },
+
+  /** The second: "your quests are ready", on /profile only (PlayerProfile.tsx). */
+  "quest-start-popup": {
+    title: "/profile, first visit: your quests are ready",
+    setup: () => {
+      try { localStorage.removeItem("hasSeenQuestPrompt"); } catch { /* storage blocked */ }
+    },
+    render: () => <QuestStartPopup onNavigateToQuests={() => undefined} />,
+  },
+
+  /**
+   * A dialog with a footer, open. The shared footer showed its main action
+   * first on phones (flex-col-reverse) while Tab reached Cancel first; the
+   * reading-order check reads the open dialog, which renders outside the
+   * story, through the layers it measures (2026-12-23).
+   */
+  "dialog-footer": {
+    title: "A dialog with Cancel and a main action in its footer",
+    render: () => (
+      <Dialog open>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Leave this season?</DialogTitle>
+            <DialogDescription>Your answers stay saved, and you can come back any week before the season ends.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline">Stay in the season</Button>
+            <Button>Leave for now</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    ),
+  },
+
   "up-home": {
     title: "United Planet: home, signed out",
     setup: () => { upSignedOut(); upOverview(); },

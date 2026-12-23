@@ -1,5 +1,6 @@
 import { Component, ReactNode } from "react";
 import { track } from "@/lib/analytics";
+import { removeHubFirstPaint } from "@/lib/firstPaint";
 
 interface Props {
   children: ReactNode;
@@ -65,6 +66,9 @@ class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, errorInfo: { componentStack?: string | null }) {
+    // The server's first paint (ADR-89) sits over the page; it must not hide
+    // the error screen.
+    removeHubFirstPaint();
     // Log to console so we can diagnose production crashes
     console.error("[ErrorBoundary] Caught error:", error?.message || error);
     console.error("[ErrorBoundary] Component stack:", errorInfo?.componentStack);
