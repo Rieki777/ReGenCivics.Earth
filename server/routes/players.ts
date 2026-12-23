@@ -137,15 +137,20 @@ export const playerProfilesRouter = router({
       return out;
     }),
 
-  // Get current user's profile
+  /**
+   * The current user's profile. null means they have none yet, and the site
+   * then offers to make one, so a read that failed has to be an error.
+   */
   me: protectedProcedure.query(async ({ ctx }) => {
     try {
       const profile = await db.getPlayerProfileByUserId(ctx.user.id);
-      return profile || null;
+      if (profile) return profile;
+      // Without a database that lookup finds nobody.
+      if (await getDb()) return null;
     } catch (err) {
       console.error("[playerProfiles.me] Error fetching profile for user", ctx.user.id, err);
-      return null;
     }
+    throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Your profile could not be read. Try again in a minute." });
   }),
 
   // Get profile by ID. Public projection unless the caller owns the profile

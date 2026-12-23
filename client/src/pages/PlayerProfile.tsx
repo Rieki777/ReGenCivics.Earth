@@ -2615,7 +2615,7 @@ export default function PlayerProfile() {
               </Card>
             </AnimatedSection>
             </div>
-          ) : !profile ? (
+          ) : profile === null ? (
             // Logged in but no profile
             <AnimatedSection animation="slide-up">
               <Card className="bg-white/95 backdrop-blur-sm border-2 border-[#7dd87d]/30">
@@ -2641,6 +2641,30 @@ export default function PlayerProfile() {
                 </div>
               </ErrorBoundary>
             </AnimatedSection>
+          ) : !profile ? (
+            // No answer. They may well have a profile, so nothing here offers to make one.
+            <div className="space-y-6">
+              <Card className="bg-white/95 backdrop-blur-sm border-2 border-[#7dd87d]/30" role="alert">
+                <CardHeader>
+                  <CardTitle className="text-2xl text-[#1a472a]" style={{ fontFamily: 'var(--font-display)' }}>
+                    Your profile did not load
+                  </CardTitle>
+                  <CardDescription className="text-[#14331f]">
+                    The site could not read it just now. Nothing on it has changed.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Button onClick={() => refetch()} className="touch-press min-h-11 bg-[#1a472a] hover:bg-[#2d5a3d] text-white">
+                    Try again
+                  </Button>
+                </CardContent>
+              </Card>
+              <ErrorBoundary fallback={<div className="py-12 text-center text-white/60 text-sm">Something went quiet here. Try refreshing.</div>}>
+                <div id="submissions">
+                  <SessionSubmissions />
+                </div>
+              </ErrorBoundary>
+            </div>
           ) : (
             // Has profile  -  tabbed layout
             <div className="space-y-0">
