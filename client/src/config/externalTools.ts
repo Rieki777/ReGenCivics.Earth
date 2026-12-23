@@ -2,8 +2,10 @@
  * External tools the ReGen Civics community actively uses or watches.
  * Surfaced as a "Tools we use" strip on /tools and (later) in the mobile More menu.
  *
- * To add a tool: drop a logo into client/public/images/tools/{slug}.webp
- * (placeholder accepted), then add an entry here.
+ * To add a tool, add an entry here. Give it a `logo` once its picture is in
+ * client/public/images/tools/{slug}.webp; until then the card shows the
+ * tool's first letter. None of the four logos below was ever added, so every
+ * visit asked for four pictures that 404'd (UI audit, 2026-12-23).
  */
 export type ExternalTool = {
   slug: string;
@@ -11,7 +13,7 @@ export type ExternalTool = {
   url: string;
   tagline: string;
   description: string;
-  logo: string;
+  logo?: string;
 };
 
 export const EXTERNAL_TOOLS: ExternalTool[] = [
@@ -22,7 +24,6 @@ export const EXTERNAL_TOOLS: ExternalTool[] = [
     tagline: "Governance and DAO tooling",
     description:
       "Where ReGen Civics proposals and votes live. We use Hypha for the Fund governance and for ratifying game variable changes.",
-    logo: "/images/tools/hypha.webp",
   },
   {
     slug: "localscale",
@@ -31,7 +32,6 @@ export const EXTERNAL_TOOLS: ExternalTool[] = [
     tagline: "Bioregional coordination",
     description:
       "Maps and activates bioregional cohorts. We're watching LocalScale closely as a potential partner for the Land Projects network.",
-    logo: "/images/tools/localscale.webp",
   },
   {
     slug: "gitcoin",
@@ -40,7 +40,6 @@ export const EXTERNAL_TOOLS: ExternalTool[] = [
     tagline: "Public goods funding",
     description:
       "Quadratic-funding rounds for open public goods. We run and support rounds relevant to regenerative projects.",
-    logo: "/images/tools/gitcoin.webp",
   },
   {
     slug: "hylo",
@@ -49,6 +48,5 @@ export const EXTERNAL_TOOLS: ExternalTool[] = [
     tagline: "Community coordination",
     description:
       "Group hosting for regen communities. Several land projects run their internal coordination on Hylo and we link out for that.",
-    logo: "/images/tools/hylo.webp",
   },
 ];

@@ -154,15 +154,16 @@ export function CommandPalette() {
         onClick={(e) => e.stopPropagation()}
       >
         <Command label="Search pages" className="[&_[cmdk-group-heading]]:text-[#7dd87d]/75 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-widest [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2">
-          {/* Search input */}
-          <div className="flex items-center gap-3 px-4 py-3 border-b border-[#7dd87d]/20">
+          {/* Search input. The row's line is the field's edge, so it is
+              strong enough to see (3:1); the field is 44px tall on phones. */}
+          <div className="flex items-center gap-3 px-4 py-3 border-b border-[#7dd87d]/50">
             <Search className="w-4 h-4 text-[#7dd87d]/80 shrink-0" />
             <Command.Input
               placeholder="Search pages, blog, forum..."
               autoFocus
               value={query}
               onValueChange={setQuery}
-              className="flex-1 bg-transparent text-white placeholder-white/70 text-sm outline-none"
+              className="flex-1 bg-transparent text-white placeholder-white/70 text-sm outline-none pointer-coarse:min-h-11"
             />
             <button
               onClick={() => setOpen(false)}
