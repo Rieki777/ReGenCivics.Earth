@@ -28,10 +28,12 @@ Add new entries to the top. Format per entry:
 
 ## 2026-12-22 (United Planet): the Quest pages show before the app loads
 
-- **Why**: links from Davos land on the Quest pages, and on a throttled phone (slow 4G, 4x CPU) the live ones stayed blank for 3.5 to 5.1 seconds, until the app had loaded. PageSpeed Insights already scored both pages 100 on mobile after ADR-84 (first paint 1.2 s, an estimate), so this is for slow phones and the score doesn't show it.
+- **Why**: links from Davos land on the Quest pages, and on a throttled phone (slow 4G, 4x CPU) the live ones stayed blank for 3.5 to 5.1 seconds, until the app had loaded. PageSpeed Insights already scored both pages 100 on mobile after ADR-84 (first paint 1.2 s, an estimate), so this is for slow phones.
 - **The server draws them (ADR-85)**: `/quests` and all 16 Quest pages arrive as finished HTML with their CSS inside, signed in or out. The server renders the app's own components (`UpQuestsView`, `UpQuestView`, and now the home page's `UpHomeHero`), so there is no second copy of the page to keep in step. That needed `jsx: react-jsx` in `tsconfig.json`, so server code can hold React from here on.
 - **Nothing moves under a reader**: with the page drawn early, the Quest Council was pushed 1,141 pixels down a phone when the Upgrades arrived. A Quest page now ends at "Loading the Upgrades." until they are in. Counts still on their way read "…" or "Counting its Upgrades", where they used to claim 0.
 - **Checks**: `upFirstPaint.test.tsx` compares the server's page with the app's first render for all 17 pages at both mounts (it found the logo's link differed under `/up`); `server/upShell.test.ts` limits what those components may import; `pnpm ui:audit:up-hub-css` covers the Quest pages with scripts blocked; stories `up-quest-loading` and `up-quests`.
+- **On production**: the first words show at 1.1 to 2.1 seconds on the same throttled phone, with no layout shift, and PageSpeed Insights reads the first paint at 0.9 s.
+- **Open: PageSpeed Insights went from 100 to 91 on mobile for both pages** (desktop is 100, and the home page is still 100 on mobile). Its largest paint reads 3.5 s. The server's words show in a backup font, and when the app replaces them in Averta the same paragraph covers slightly more of the screen, which counts as a new largest paint. Resizing the backup font to Averta's widths did not settle it (at best, Averta was still larger on 86 of 162 page and width pairs). Sending Averta inside the page did, in a test browser on 4 pages. That waits for Rye's word on the font licence.
 
 ---
 
