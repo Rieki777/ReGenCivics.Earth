@@ -173,9 +173,9 @@ export async function getUserByEmail(email: string) {
 }
 
 /**
- * Link a GitHub account to the player_profiles row for a given openId.
- * Called from the GitHub OAuth callback. De-duplicates: if another profile
- * already holds this githubId, the call returns false without updating.
+ * Link a GitHub account to this person's player_profiles row. Called from the
+ * GitHub OAuth callback, which sends the outcome on as it is
+ * (shared/githubLink.ts). A GitHub account another profile holds stays there.
  */
 export async function linkGithubToProfile(
   userId: number,

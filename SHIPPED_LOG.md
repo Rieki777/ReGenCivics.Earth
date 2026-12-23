@@ -36,7 +36,8 @@ Add new entries to the top. Format per entry:
 - **Keyboards**: the phone menu and the photo viewer were dialogs already; focus now goes into the menu, and back to what opened each. "Your quests are ready" moved to the shared dialog.
 - **Pages**: `/connect`'s first card follows the applications window. `/season2` and `/season-schedule` say nothing about sessions until they know. `/game-mechanics` marks three tier settings no code compares, in the line and in the tip beside it, and says gratitude counts different people.
 - **Checks**: tests beside each, seen failing first. Two new stories, `season2-unknown` and `profile-unread`.
-- Open: whether "Essential Only" should also stop the site's own event counts is Rye's call. The audit has not run on the two stories yet. Most dialogs opened by a button of our own still drop focus to the top of the page when they close (`useGiveFocusBack` is the fix, best made once in the shared dialog).
+- **The site's own counts follow the cookie answer too** (`client/src/lib/analytics.ts`). "Essential Only" stops them; until someone answers, an event is counted and nothing ties it to another. They never looked at the answer before.
+- Open: the audit has not run on the two stories yet. Most dialogs opened by a button of our own still drop focus to the top of the page when they close (`useGiveFocusBack` is the fix, best made once in the shared dialog).
 
 ---
 
@@ -49,7 +50,7 @@ Add new entries to the top. Format per entry:
 - **Smaller requests**: avatars asked for the whole original and now ask for 64 to 240 wide. The path cards' second try, the original after an error, works again: the site's broken-image guard had been emptying the picture first.
 - **Found on the way**: every quest card first asked for a picture that never existed, and the "continue your journey" cards showed no picture at all. Both use the art that ships with the site. Photos taken sideways on a phone now show upright.
 - **Checks**: `server/pictures.test.ts` runs both addresses on a real Express server; ten of its tests fail on the old route.
-- Open: when a picture can't be made, the service worker still stores the untouched file for a visit. Its picture rule in `vite.config.ts` has to store only 200 answers; another pull request has that file.
+- **The service worker** keeps a picture only when the whole of it arrived, and never a person's own photo (`vite.config.ts`).
 
 ---
 

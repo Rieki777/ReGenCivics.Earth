@@ -655,7 +655,6 @@ async function startServer() {
   registerWorldviewUploadRoutes(app);
   // OIDC provider for shared auth with the ReGen Gov app at gov.regencivics.earth
   registerOidcRoutes(app);
-  // Presence heartbeat and count
   // Outbound availability feed the rental channels subscribe to
   // (GET /api/ship/calendar/:token/regen-ship.ics, guarded by SHIP_ICAL_TOKEN).
   // Our calendar is the source of truth; Outdoorsy re-reads this every 2h.
