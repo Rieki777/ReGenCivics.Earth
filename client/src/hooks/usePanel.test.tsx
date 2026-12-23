@@ -8,13 +8,13 @@ import { usePanel } from "./usePanel";
 
 afterEach(cleanup);
 
-function Panel({ onInnerKey }: { onInnerKey?: (e: React.KeyboardEvent) => void }) {
+function Panel({ onInnerKey, field = false }: { onInnerKey?: (e: React.KeyboardEvent) => void; field?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = usePanel(open, () => setOpen(false));
   return (
     <>
       <button onClick={() => setOpen(true)}>Open</button>
-      {open && <div ref={ref} role="dialog" aria-label="Panel"><button onKeyDown={onInnerKey}>First</button></div>}
+      {open && <div ref={ref} role="dialog" aria-label="Panel"><button onKeyDown={onInnerKey}>First</button>{field && <input aria-label="Link" autoFocus />}</div>}
     </>
   );
 }
@@ -28,6 +28,13 @@ describe("usePanel", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "First" }));
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+  it("lets a field that asks for focus have it, and still gives it back to the button", () => {
+    render(<Panel field />);
+    const opener = press("Open");
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Link" }));
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(document.activeElement).toBe(opener);
   });
   it("stays open when something inside took the Escape", () => {
