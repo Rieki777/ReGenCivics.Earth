@@ -1,10 +1,14 @@
 /**
- * The call time vote invite on one approved application: whether it went
- * out, and a button to send it (or send it again). Approval sends it
- * automatically (server/lib/approvalHandoff.ts for land projects, ADR-71;
+ * The approval letter on one approved application: whether it went out, and a
+ * button to send it (or send it again). Approval sends it automatically
+ * (server/lib/approvalHandoff.ts for land projects, ADR-71;
  * server/lib/allianceApproval.ts for Alliance Partners, ADR-72); this panel is
  * for the quiet approvals, the ones the hourly email limit held back, and
  * anyone who lost the email.
+ *
+ * The letter is the call time vote invite, or a welcome without the vote while
+ * the calls are paused. The server decides which when it sends, so Admin calls
+ * it the approval letter and says both.
  */
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
@@ -15,16 +19,11 @@ const APPROVED = new Set(["approved", "active"]);
 
 export type InviteKind = "land" | "alliance";
 
-const COPY: Record<InviteKind, { what: string; noun: (n: number) => string }> = {
-  land: {
-    what: "It links to the Season Schedule vote and explains how to join the calls.",
-    noun: (n) => `approved project${n === 1 ? " has" : "s have"}`,
-  },
-  alliance: {
-    what: "It links to the Interoperability Circle vote and explains how to join the calls.",
-    noun: (n) => `Alliance Partner${n === 1 ? " has" : "s have"}`,
-  },
-};
+/** What the approval letter carries, true whether or not the calls are paused. */
+export const APPROVAL_LETTER_NOTE =
+  "While the calls run, the letter asks them to vote for the weekly call time and says how to join. While the calls are paused, it welcomes them without the vote, and the vote is due when the calls are back.";
+
+const NOUN: Record<InviteKind, string> = { land: "approved project", alliance: "Alliance Partner" };
 
 function when(d: Date | string | null | undefined): string {
   if (!d) return "";
@@ -61,16 +60,16 @@ export function VoteInvitePanel({ applicationId, status, kind = "land" }: { appl
     <div className="rounded-lg border border-[#1a472a]/15 bg-white p-4">
       <p className="flex items-center gap-2 text-sm font-semibold text-[#1a472a]">
         <CalendarCheck className="h-4 w-4" aria-hidden="true" />
-        Call time vote invite
+        Approval letter
       </p>
       <p className="mt-1 text-sm text-[#1a472a]/80">
         {state.isLoading
           ? "Checking…"
           : sentAt
-            ? `Sent ${when(sentAt)}. ${COPY[kind].what}`
+            ? `Sent ${when(sentAt)}. ${APPROVAL_LETTER_NOTE}`
             : lastFailed
               ? `Not sent yet. The last try on ${when(state.data?.lastAttemptAt)} ended as "${state.data?.lastStatus}".`
-              : `Not sent yet. ${COPY[kind].what}`}
+              : `They are due this letter. ${APPROVAL_LETTER_NOTE}`}
       </p>
       <Button
         type="button"
@@ -79,12 +78,12 @@ export function VoteInvitePanel({ applicationId, status, kind = "land" }: { appl
         className="mt-3 min-h-11"
         disabled={send.isPending || state.isLoading}
         onClick={() => {
-          if (sentAt && !window.confirm("They already got the invite. Send it again?")) return;
+          if (sentAt && !window.confirm("They already got the letter. Send it again?")) return;
           send.mutate({ id: applicationId, force: !!sentAt });
         }}
       >
         {send.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-        {sentAt ? "Send again" : "Send the vote invite"}
+        {sentAt ? "Send again" : "Send the letter"}
       </Button>
     </div>
   );
@@ -93,8 +92,8 @@ export function VoteInvitePanel({ applicationId, status, kind = "land" }: { appl
 type BacklogResult = { sent: number; failed: number; noEmail: number; stoppedBy: string | null };
 
 /**
- * The approved applications that never got the invite through, with one
- * button to send them all. Hidden when there are none.
+ * The approved applications that are due their letter, with one button to send
+ * them all. Hidden when there are none.
  */
 export function VoteInviteBacklogBar({ kind = "land" }: { kind?: InviteKind }) {
   const utils = trpc.useUtils();
@@ -106,7 +105,7 @@ export function VoteInviteBacklogBar({ kind = "land" }: { kind?: InviteKind }) {
     if (res.noEmail) parts.push(`${res.noEmail} with no email address`);
     if (res.stoppedBy === "rate_limited") parts.push("stopped at the hourly email limit, send the rest later");
     if (res.stoppedBy === "held") parts.push("outbound email is paused (EMAIL_HOLD)");
-    (res.stoppedBy || res.failed ? toast.error : toast.success)(`Vote invites: ${parts.join(", ")}.`);
+    (res.stoppedBy || res.failed ? toast.error : toast.success)(`Approval letters: ${parts.join(", ")}.`);
     utils.applications.voteInviteBacklog.invalidate();
     utils.applications.voteInviteState.invalidate();
     utils.allianceApplications.inviteBacklog.invalidate();
@@ -126,8 +125,8 @@ export function VoteInviteBacklogBar({ kind = "land" }: { kind?: InviteKind }) {
   return (
     <div className="mt-3 flex flex-col gap-2 rounded-lg border border-[#d4a574]/50 bg-[#fffaf0] p-3 text-sm text-[#1a472a] sm:flex-row sm:items-center sm:justify-between">
       <p>
-        <strong>{rows.length}</strong> {COPY[kind].noun(rows.length)} not had the call time vote invite: {names}
-        {rows.length > 4 ? ` and ${rows.length - 4} more` : ""}.
+        <strong>{rows.length}</strong> {NOUN[kind]}{rows.length === 1 ? " is" : "s are"} due the approval letter: {names}
+        {rows.length > 4 ? ` and ${rows.length - 4} more` : ""}. After a pause, that includes anyone welcomed without the vote.
       </p>
       <Button
         type="button"
@@ -135,7 +134,7 @@ export function VoteInviteBacklogBar({ kind = "land" }: { kind?: InviteKind }) {
         className="min-h-11 shrink-0"
         disabled={sendAll.isPending}
         onClick={() => {
-          if (!window.confirm(`Email the call time vote invite to ${rows.length}?`)) return;
+          if (!window.confirm(`Email the approval letter to ${rows.length}?`)) return;
           sendAll.mutate();
         }}
       >

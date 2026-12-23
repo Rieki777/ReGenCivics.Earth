@@ -13,6 +13,7 @@ import { emailsAcceptedForInquiry } from "../emailTracking";
 import { audienceForTopic, managePreferencesUrl } from "./emailPrefs";
 import { sendPacedEmails, type PaceResult } from "./pacedEmail";
 import { chaptersForSend } from "./youtubeDescription";
+import { activeSeasonPhase } from "./seasonSchedule";
 import { logger } from "../_core/logger";
 import { extractYoutubeVideoId } from "../../shared/youtubeVideoId";
 import { priorLetterAlreadySent } from "../../shared/editedCut";
@@ -24,6 +25,7 @@ import {
   editedRecordingSubject,
   sessionNotesSubject,
 } from "../../shared/editedCutEmail";
+import { takesTimeVotes } from "../../shared/seasonProgress";
 import { coerceChapters, type YoutubeChapter } from "../../shared/youtubeChapters";
 
 const log = logger("edited-cut-email");
@@ -227,6 +229,7 @@ async function deliverEditedLetter(
     weekBoardHref,
     origin: APP_BASE_URL,
   });
+  const voteOpen = takesTimeVotes(await activeSeasonPhase());
   return pacedToRecordings({
     recordingId: rec.id,
     template: "recording_edited",
@@ -242,6 +245,7 @@ async function deliverEditedLetter(
       steps: digest.steps,
       prefsUrl,
       origin: APP_BASE_URL,
+      voteOpen,
     }),
   });
 }
@@ -293,6 +297,7 @@ async function deliverSessionNotes(
     weekBoardHref,
     origin: APP_BASE_URL,
   });
+  const voteOpen = takesTimeVotes(await activeSeasonPhase());
   return pacedToRecordings({
     recordingId: rec.id,
     template: "recording_notes",
@@ -308,6 +313,7 @@ async function deliverSessionNotes(
       chapters,
       prefsUrl,
       origin: APP_BASE_URL,
+      voteOpen,
     }),
   });
 }

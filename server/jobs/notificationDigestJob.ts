@@ -5,8 +5,9 @@
  *
  * Deterministic aggregation, zero LLM (STEERING §11). Registered as a
  * 24h interval in server/_core/index.ts next to the weekly digest job.
- * Idempotent: included rows get emailedAt stamped, so a crashed or
- * double-fired run never re-emails an event.
+ * Included rows get emailedAt stamped after the send, so a later run never
+ * re-emails an event. The stamp comes too late to stop two runs at once, so
+ * one server at a time does the work (server/lib/jobLock.ts).
  */
 import { and, gte, inArray, isNull, eq, asc } from "drizzle-orm";
 import { getDb, isUserBanned } from "../db";
@@ -18,6 +19,7 @@ import {
   CAMPAIGN_NOTIFICATION_TYPES,
   type DigestItem,
 } from "../lib/notification-email";
+import { withJobLock, type JobLock, type JobNotRun } from "../lib/jobLock";
 
 // Campaign notices join the digest for people who chose a daily cadence,
 // and campaign_update always lands here (cadenceFor downgrades it).
@@ -27,8 +29,13 @@ const DIGESTABLE_TYPES = [
 ] as const;
 const LOOKBACK_DAYS = 3;
 
-export async function runNotificationDigestJob(): Promise<void> {
-  if (process.env.VITEST || process.env.NODE_ENV === "test") return;
+export async function runNotificationDigestJob(): Promise<{ notRun?: JobNotRun }> {
+  if (process.env.VITEST || process.env.NODE_ENV === "test") return {};
+  const run = await withJobLock("notification-digest", sendNotificationDigests);
+  return run.ran ? {} : { notRun: run.reason };
+}
+
+async function sendNotificationDigests(lock: JobLock): Promise<void> {
   const db = await getDb();
   if (!db) return;
 
@@ -73,6 +80,7 @@ export async function runNotificationDigestJob(): Promise<void> {
 
   let sent = 0;
   for (const [userId, userRows] of byUser) {
+    if (!(await lock.stillHeld())) break;
     try {
       // Profile prefs, or the users row for an account with no profile.
       const { prefs, paused } = await loadEmailPrefs(userId);

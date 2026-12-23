@@ -12,8 +12,9 @@ import { notifyIfEnabled } from "../notify-with-prefs";
 import { sendEmail, toAbsoluteUrl } from "../_core/email";
 import { textForEmail, textForSubject } from "../../shared/htmlText";
 import { currentIncubatorSeason } from "../../shared/incubatorSeason";
-import { ACCEPTANCE_LINE, applicationCopy, FOLLOW_ALONG_HREF, FOLLOW_ALONG_LINE, intakeStatus } from "../../shared/applicationWindow";
-import { READINESS_HREF } from "../../shared/crowdpoolReadiness";
+import { intakeStatus } from "../../shared/applicationWindow";
+import { applicantNextStepsHtml } from "../lib/applicantConfirmation";
+import { activeSeasonPhase } from "../lib/seasonSchedule";
 import { isAdminRole } from "@shared/adminRole";
 import {
   APPLICATION_EMAIL_STATUSES,
@@ -286,6 +287,7 @@ export const applicationsRouter = router({
           const safeName = textForEmail(applicantName);
           const safeProject = textForEmail(application.projectName);
           const safeLocation = textForEmail(application.location);
+          const phase = await activeSeasonPhase();
           const projectKind = application.projectType === "early_stage" ? "Early Stage" : "Mature Project";
           await sendEmail({
             to: applicantUser.email,
@@ -295,16 +297,7 @@ export const applicationsRouter = router({
               <p>Hi ${safeName},</p>
               <p>Thank you for applying to the <strong>ReGen Civics Incubator</strong>! We have received your application for <strong>${safeProject}</strong> and our team will review it carefully.</p>
               <h3>What happens next?</h3>
-              ${intake.rolling ? `<ol>
-                <li><strong>Review:</strong> We review applications as they come in and email you our decision.</li>
-                <li><strong>What acceptance means:</strong> ${ACCEPTANCE_LINE}</li>
-                <li><strong>Season ${intake.openSeason} is live now:</strong> find the weekly time, the sessions and the recordings on the <a href="${toAbsoluteUrl("/season-schedule")}">Season Schedule</a>.</li>
-                <li><strong>Getting ready:</strong> <a href="${toAbsoluteUrl(READINESS_HREF)}">the eight things the review checks</a> before a campaign opens.</li>
-              </ol>` : intake.reviewing ? `<ol>
-                <li><strong>Review (1–2 weeks):</strong> Our team reviews your application for fit with the ReGenerative Renaissance mission.</li>
-                <li><strong>Invitation to Connect:</strong> If your project is a strong fit, we will reach out to schedule a call.</li>
-                <li><strong>Season Decision:</strong> Final decisions are communicated before the season kickoff.</li>
-              </ol>` : `<p>${applicationCopy(intake).closedLine} We'll hold your application for the next season. You won't get emails about it until we get closer to the start of the next season. Then we'll review it and let you know.</p>${intake.followAlong ? `<p>${FOLLOW_ALONG_LINE} <a href="${toAbsoluteUrl(FOLLOW_ALONG_HREF)}">Follow along live</a>, and <a href="${toAbsoluteUrl(READINESS_HREF)}">see what ready means</a>.</p>` : ""}`}
+              ${applicantNextStepsHtml(intake, phase)}
               <h3>Your Application Summary</h3>
               <ul>
                 <li><strong>Project:</strong> ${safeProject}</li>

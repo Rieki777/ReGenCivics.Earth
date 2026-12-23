@@ -30,6 +30,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { events, eventSignups, eventAutoReminders, interopTimeVotes } from "../../drizzle/schema";
 import { getDb, getSiteSetting, setSiteSetting } from "../db";
 import { sendEmail, APP_BASE_URL } from "../_core/email";
+import { withJobLock } from "./jobLock";
 import { buildPrefsToken } from "./emailPrefs";
 import { SESSION_TIME_ZONE, zoneName } from "@shared/sessionClock";
 import {
@@ -213,8 +214,8 @@ async function ensureReminderConfig(database: Db, eventId: number): Promise<void
     .onDuplicateKeyUpdate({ set: { eventId: sql`eventId` } });
 }
 
-/** Active sign-ups on the latest Circle row that has any sign-up history. */
-async function currentMembers(database: Db, excludeIds: number[]) {
+/** The latest Circle row that has any sign-up history: a new week copies its people from it. */
+async function latestSignupRowId(database: Db, excludeIds: number[] = []): Promise<number | null> {
   const [latest] = await database
     .select({ eventId: eventSignups.eventId })
     .from(eventSignups)
@@ -225,12 +226,31 @@ async function currentMembers(database: Db, excludeIds: number[]) {
     ))
     .orderBy(desc(events.startTime))
     .limit(1);
-  if (!latest) return [];
+  return latest?.eventId ?? null;
+}
+
+/**
+ * Every row that decides who is in the Circle: the weeks still ahead,
+ * cancelled ones included, and the last week anyone signed up for. On a long
+ * break that last week is behind us and is the only one left, and the first
+ * week back copies its people from it. Joining or leaving during a break has
+ * to reach it, or it changes nothing.
+ */
+export async function circleRosterIds(database: Db, now: Date): Promise<number[]> {
+  const ids = (await upcomingCircleRows(database, now)).map((r) => r.id);
+  const latest = await latestSignupRowId(database);
+  return latest == null || ids.includes(latest) ? ids : [...ids, latest];
+}
+
+/** Active sign-ups on the latest Circle row that has any sign-up history. */
+async function currentMembers(database: Db, excludeIds: number[]) {
+  const latest = await latestSignupRowId(database, excludeIds);
+  if (latest == null) return [];
   return database
     .select({ email: eventSignups.email, name: eventSignups.name })
     .from(eventSignups)
     .where(and(
-      eq(eventSignups.eventId, latest.eventId),
+      eq(eventSignups.eventId, latest),
       eq(eventSignups.signupType, "reminder"),
       isNull(eventSignups.cancelledAt),
     ));
@@ -271,13 +291,20 @@ const MIN_INTERVAL_MS = 60_000;
 /**
  * Run the sync. Callers on hot paths (events.list, the vote) pass nothing and
  * get at most one run a minute per process; admin actions pass force.
+ *
+ * One server at a time: a moved session emails everyone signed up, and two
+ * servers reading the old time would both write. A forced run waits its turn
+ * and then reads the new state. A page load waits for nobody else's run: with
+ * one going here, or on another server, it gets null and reads the rows as they
+ * are.
  */
 export function syncInteropCircle(opts: { force?: boolean; now?: Date } = {}): Promise<CircleSyncResult | null> {
   const now = opts.now ?? new Date();
+  if (!opts.force && (running || now.getTime() - lastRunMs < MIN_INTERVAL_MS)) return Promise.resolve(null);
   if (running) return running;
-  if (!opts.force && now.getTime() - lastRunMs < MIN_INTERVAL_MS) return Promise.resolve(null);
   lastRunMs = now.getTime();
-  running = runSync(now)
+  running = withJobLock("interop-circle", () => runSync(now), { waitSeconds: opts.force ? 10 : 0 })
+    .then((run) => (run.ran ? run.value : null))
     .catch((err) => {
       console.error("[interopCircle] sync failed:", err);
       return null;
@@ -522,15 +549,15 @@ export async function sendCirclePauseNotice(opts: { email: string; name: string 
   return sendEmail({ to: [opts.email], subject: "The Interoperability Circle is taking a break", html, template: "interop_circle_paused" });
 }
 
-/** Leave: cancel this person on every future Circle row. */
+/** Leave: cancel this person on every row a coming week could carry them from. */
 export async function leaveCircle(database: Db, email: string, now: Date = new Date()): Promise<void> {
-  const rows = await upcomingCircleRows(database, now);
-  if (!rows.length) return;
+  const ids = await circleRosterIds(database, now);
+  if (!ids.length) return;
   await database
     .update(eventSignups)
     .set({ cancelledAt: now })
     .where(and(
-      inArray(eventSignups.eventId, rows.map((r) => r.id)),
+      inArray(eventSignups.eventId, ids),
       eq(eventSignups.email, email),
     ));
 }

@@ -97,7 +97,9 @@ import { COOP } from "@shared/fund";
 import { VILLAGE_OS_OFFER, VILLAGE_OS_PATH } from "@shared/villageOsOffer";
 import { VoteCallTimesCta } from "@/components/VoteCallTimesCta";
 import { useLivePause } from "@/components/LivePauseNotice";
+import { useSeasonCalls } from "@/components/CallTimeVoteNudge";
 import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
+import { DATES_BY_EMAIL, takesTimeVotes } from "@shared/seasonProgress";
 
 const display = { fontFamily: "var(--font-display)" } as const;
 
@@ -643,9 +645,11 @@ const SEASON_ONE: { tag: string; name: string; loc: string; img: string }[] = [
 export default function Season2() {
   const heroImgRef = useRef<HTMLImageElement>(null);
   const pause = useLivePause();
-  // Season Two's own sessions. The call button also serves Open Access, so it
-  // stays while either series runs.
-  const paused = pause.season2;
+  const calls = useSeasonCalls();
+  // No Season Two session is ahead: a pause, no dates set, or every week has
+  // run. The call button also serves Open Access, so it stays while either
+  // series runs.
+  const quiet = pause.season2 || calls === "between" || calls === "finished";
   const nothingToJoin = pause.season2 && pause.open_access;
 
   // Slow parallax drift on the hero image
@@ -686,7 +690,7 @@ export default function Season2() {
         <HeroParticles />
 
         <AnimatedSection animation="fade-in" className="relative z-10 max-w-3xl mx-auto">
-          <SeasonStatus paused={paused} className="mb-8" />
+          <SeasonStatus paused={pause.season2} className="mb-8" />
 
           <ReadableScrim block className="max-w-3xl mx-auto mb-8">
             <h1
@@ -708,14 +712,14 @@ export default function Season2() {
             </p>
           </ReadableScrim>
 
-          {!paused && !pause.loading && (
+          {takesTimeVotes(calls) && (
             <div className="mb-8">
               <VoteCallTimesCta />
             </div>
           )}
 
           <div className="flex flex-wrap justify-center gap-4">
-            {APPLICATIONS.followAlong && !paused && (
+            {APPLICATIONS.followAlong && !quiet && (
               <Link href={FOLLOW_ALONG_HREF}>
                 <Button
                   size="lg"
@@ -736,9 +740,9 @@ export default function Season2() {
             <Link href="/apply">
               <Button
                 size="lg"
-                variant={APPLICATIONS.followAlong && !paused ? "outline" : "default"}
+                variant={APPLICATIONS.followAlong && !quiet ? "outline" : "default"}
                 className={
-                  APPLICATIONS.followAlong && !paused
+                  APPLICATIONS.followAlong && !quiet
                     ? OUTLINE_CTA
                     : "bg-[#7dd87d] hover:bg-[#9de89d] text-[#1a472a] font-semibold rounded-xl px-8"
                 }
@@ -747,7 +751,7 @@ export default function Season2() {
                 <ArrowRight className="ml-2 w-5 h-5" />
               </Button>
             </Link>
-            {paused && (
+            {quiet && (
               <Link href={LIVE_PAUSE_NOTICE.recordingsHref}>
                 <Button size="lg" variant="outline" className={OUTLINE_CTA}>
                   {LIVE_PAUSE_NOTICE.recordingsLabel}
@@ -1032,7 +1036,7 @@ export default function Season2() {
           <p className="inline-flex items-start gap-2 text-[#7dd87d] text-sm font-medium mb-8">
             <Clock className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
-              Thirteen weekly sessions{paused ? "" : ", September 26 through December 19"}. Plan for
+              Thirteen weekly sessions{quiet ? "" : ", September 26 through December 19"}. Plan for
               one live session a week, plus a few to many more hours of project
               work between sessions depending on how prepared and advanced your
               team and project already are.
@@ -1054,12 +1058,12 @@ export default function Season2() {
           </div>
 
           <div className="mb-10">
-            <Link href={paused ? LIVE_PAUSE_NOTICE.recordingsHref : "/schedule"} className="tap-44">
+            <Link href={quiet ? LIVE_PAUSE_NOTICE.recordingsHref : "/schedule"} className="tap-44">
               <Button
                 size="lg"
                 className="bg-[#7dd87d] hover:bg-[#9de89d] text-[#1a472a] font-semibold rounded-xl px-8"
               >
-                {paused ? LIVE_PAUSE_NOTICE.recordingsLabel : "See the full season schedule"}
+                {quiet ? LIVE_PAUSE_NOTICE.recordingsLabel : "See the full season schedule"}
                 <ArrowRight className="ml-2 w-5 h-5" />
               </Button>
             </Link>
@@ -1651,9 +1655,9 @@ export default function Season2() {
           </div>
 
           <div className="space-y-0">
-            {/* While paused, the schedule has no dates to show, so its button applies instead. */}
+            {/* With no session ahead, the schedule has no dates to show, so its button applies instead. */}
             {SELECTION.map((step) =>
-              paused && step.cta?.href === "/season-schedule"
+              quiet && step.cta?.href === "/season-schedule"
                 ? { ...step, cta: { href: "/apply", label: APPLY_BUTTON_LABEL } as typeof step.cta }
                 : step,
             ).map((s, i) => (
@@ -1983,7 +1987,7 @@ export default function Season2() {
               our last free-to-participate season, so this is a good one to be in.
             </FaqItem>
             <FaqItem q="How much time does the season take?">
-              Thirteen weeks. Thirteen live weekly sessions{paused ? "" : ", September 26 through December 19"}, plus a few to many more hours of project work between
+              Thirteen weeks. Thirteen live weekly sessions{quiet ? "" : ", September 26 through December 19"}, plus a few to many more hours of project work between
               sessions depending on how prepared and advanced your team and project
               are. Projects move forward together as a cohort.
             </FaqItem>
@@ -2036,15 +2040,22 @@ export default function Season2() {
               {APPLICATIONS.rolling ? (
                 <>
                   Yes. Season Two began on the Equinox with a selection day held
-                  in public, and its {paused ? "live sessions are on pause" : "sessions are running now"}. Applications are
-                  open again on a rolling basis until the crowdpooling round opens
+                  in public, and its{" "}
+                  {pause.season2
+                    ? "live sessions are on pause"
+                    : calls === "between"
+                      ? "next sessions have no dates yet"
+                      : calls === "finished"
+                        ? "weekly sessions are done"
+                        : "sessions are running now"}
+                  . Applications are open again on a rolling basis until the crowdpooling round opens
                   on {APPLICATIONS.closesOn}, and we review them as they come in.{" "}
                   {ACCEPTANCE_LINE}{" "}
                   <Link
-                    href={paused ? LIVE_PAUSE_NOTICE.recordingsHref : "/season-schedule"}
+                    href={quiet ? LIVE_PAUSE_NOTICE.recordingsHref : "/season-schedule"}
                     className="tap-44 text-[#7dd87d] hover:text-[#9de89d] underline underline-offset-2"
                   >
-                    {paused ? LIVE_PAUSE_NOTICE.recordingsLabel : "See the Season Schedule"}
+                    {quiet ? LIVE_PAUSE_NOTICE.recordingsLabel : "See the Season Schedule"}
                   </Link>
                   .
                 </>
@@ -2067,7 +2078,7 @@ export default function Season2() {
                   the minimum criteria to take part in crowdpooling. Then{" "}
                 </>
               )}
-              {paused ? (
+              {quiet ? (
                 <>
                   <Link
                     href={LIVE_PAUSE_NOTICE.recordingsHref}
@@ -2148,8 +2159,12 @@ export default function Season2() {
           {/* What happens next */}
           <div className="mt-10 grid sm:grid-cols-3 gap-4 text-left">
             {[
-              paused
+              pause.season2
                 ? { icon: PauseCircle, t: LIVE_PAUSE_NOTICE.heading, d: "Rye is recording how-to videos for each part of what we built, and they will arrive by email." }
+                : calls === "between"
+                ? { icon: CalendarClock, t: "Season Two's next sessions have no dates yet", d: DATES_BY_EMAIL }
+                : calls === "finished"
+                ? { icon: CheckCircle2, t: "Season Two's weekly sessions are done", d: "The recordings are free to watch." }
                 : { icon: Radio, t: "Follow along live", d: "Every Season Two session streams live for anyone. Add the season to your calendar and tune in each week." },
               { icon: Sprout, t: "Crowdpool with the cohort", d: CROWDPOOL_ROUND_LINE },
               APPLICATIONS.rolling
@@ -2183,7 +2198,7 @@ export default function Season2() {
             </p>
             <p className="text-white/70">
               <Heart className="inline w-4 h-4 text-[#7dd87d] mr-1 -mt-0.5" />
-              {!paused && (
+              {!quiet && (
                 <>
                   <Link href={FOLLOW_ALONG_HREF} className="tap-44 text-[#7dd87d] hover:text-[#9de89d] underline underline-offset-2">
                     Follow along live
@@ -2192,7 +2207,7 @@ export default function Season2() {
                 </>
               )}
               <Link href="/newsletter" className="text-[#7dd87d] hover:text-[#9de89d] underline underline-offset-2">
-                {paused ? "Get the newsletter" : "get the newsletter"}
+                {quiet ? "Get the newsletter" : "get the newsletter"}
               </Link>{" "}
               to hear when the next cohort opens.
             </p>

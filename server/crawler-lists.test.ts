@@ -10,6 +10,7 @@
  * deterministic, rather than depending on what happens to be open today.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { HOW_A_BOUNTY_STARTS, WHAT_A_BOUNTY_IS } from "../shared/bountyCopy";
 
 const rows = vi.hoisted(() => ({ campaigns: [] as any[], bounties: [] as any[], agreements: [] as any[] }));
 
@@ -97,10 +98,20 @@ describe("/bounties", () => {
     expect(b!.bodyHtml).toContain("without relocating");
   });
 
-  it("says so plainly when nothing is open", async () => {
+  it("with nothing open: says so, says how one starts, and offers no pay for open work", async () => {
+    // Until 2026-12-23 this page was headed "Open bounties: paid work" and
+    // listed five invented ones. With none open it has to stand on its own.
     const b = await bounties();
     expect(b!.bodyHtml).toContain("No bounties are open right now");
+    expect(b!.bodyHtml).toContain(WHAT_A_BOUNTY_IS);
+    for (const step of HOW_A_BOUNTY_STARTS) expect(b!.bodyHtml).toContain(step.title);
+    expect(b!.bodyHtml).toContain('href="https://regencivics.earth/quest"');
+    expect(b!.bodyHtml).not.toMatch(/Open bounties|paid work|most can be done remotely/);
     expect(items(b!.jsonld)).toHaveLength(0);
+  });
+
+  it("leaves the page title to the route's own, so the tab reads the same open or empty", async () => {
+    expect((await bounties())!.title).toBeUndefined();
   });
 
   it("never leaks an internal id into the payload", async () => {

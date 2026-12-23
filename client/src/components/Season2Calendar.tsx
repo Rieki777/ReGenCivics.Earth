@@ -14,6 +14,7 @@ import { Link } from "wouter";
 import { AnimatedSection } from "@/components/AnimatedSection";
 import { CalendarCta, LiveFeedNote, SubscribeButtons } from "@/components/CalendarCta";
 import { CalendarFeedUrls } from "@/components/CalendarFeedUrls";
+import { useSeasonCalls } from "@/components/CallTimeVoteNudge";
 import { LivePauseNotice, useLivePause } from "@/components/LivePauseNotice";
 import {
   openAccessGoogleUrl,
@@ -35,6 +36,7 @@ import {
 } from "@/lib/calendarLinks";
 import { useSeasonSchedule } from "@/hooks/useSeasonSchedule";
 import { SEASON2_CURRICULUM, episodeTitle } from "@shared/season2Curriculum";
+import { DATES_BY_EMAIL } from "@shared/seasonProgress";
 import { SessionBoardLink } from "@/components/SessionBoardLink";
 
 const display = { fontFamily: "var(--font-display)" } as const;
@@ -114,8 +116,11 @@ export function Season2Calendar() {
   const shownSessions = sessionsOpen ? sessions : sessions.slice(0, 1);
   const shownEpisodes = episodesOpen ? episodes : episodes.slice(0, 1);
   // A paused series (Admin > Events, shared/livePause.ts) shows the pause
-  // notice in place of its dates and calendar buttons.
+  // notice in place of its dates and calendar buttons. With no pause and no
+  // session ahead there are none of the Season's to offer either.
   const pause = useLivePause();
+  const calls = useSeasonCalls();
+  const seasonAhead = !pause.season2 && calls !== "between" && calls !== "finished";
 
   if (pause.season2 && pause.open_access) {
     return (
@@ -146,7 +151,7 @@ export function Season2Calendar() {
             past two sections of individual dates to find the one button that
             adds all of it was the wrong order. */}
         {pause.any && <LivePauseNotice className="mb-12" />}
-        {!pause.any && (
+        {!pause.any && seasonAhead && (
         <div className="rounded-2xl border border-[#7dd87d]/40 bg-gradient-to-br from-[#7dd87d]/20 to-[#4a7c59]/10 p-5 md:p-6 mb-12">
           <div className="text-white font-semibold mb-1">Everything</div>
           <p className="text-white/70 text-sm mb-4">
@@ -226,7 +231,11 @@ export function Season2Calendar() {
         </>
         )}
 
-        {!pause.season2 && (
+        {calls === "between" && (
+          <p className="mt-12 text-white/75">Season Two's next sessions have no dates yet. {DATES_BY_EMAIL}</p>
+        )}
+
+        {seasonAhead && (
         <>
 
         <div className="flex items-center gap-2 mb-3 mt-12">

@@ -43,6 +43,7 @@ server/
   _core/             # Framework plumbing
     index.ts         # Express app setup, middleware, port binding
     trpc.ts          # tRPC init, procedure types, rate limiting middleware
+    procedure-limits.ts # How often one person can call each limited procedure
     context.ts       # tRPC context (req, res, user from JWT)
     oauth.ts         # Google/Apple OAuth + email magic link flows
     security.ts      # CSP, CSRF, sanitization, rate limiting
@@ -84,7 +85,8 @@ Defined in `server/_core/trpc.ts`:
 - `publicProcedure`: No auth required. Anyone can call.
 - `protectedProcedure`: Requires authenticated user. `ctx.user` is available.
 - `adminProcedure`: Requires user with `role: 'admin'` or `'superadmin'`.
-- `rateLimited({ windowMs, max })`: Middleware. Attach to any procedure to rate limit.
+- `PROCEDURE_LIMITS` in `server/_core/procedure-limits.ts`: how often one person can call each limited procedure, by name. Every procedure type checks it. Add a line there to limit a procedure.
+- `rateLimited({ windowMs, max })`: Middleware. Attach to a single procedure to rate limit it.
 
 ### Adding a New Router
 

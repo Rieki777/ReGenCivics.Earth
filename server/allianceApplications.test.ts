@@ -121,7 +121,7 @@ describe.skipIf(skipIfNoDb)("alliance partner applications", () => {
     expect(twice.changed).toBe(false);
 
     const { events } = await admin.allianceApplications.get({ id: appId });
-    expect(events.map((e) => e.description)).toContain("Vote invite sent");
+    expect(events.map((e) => e.description)).toContain("Approval letter sent");
   });
 
   it("closes the application for edits once decided", async () => {

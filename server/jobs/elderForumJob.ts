@@ -4,7 +4,9 @@
  * Deterministic-first (STEERING 11): the polling and candidate selection are
  * plain DB reads; the only model calls are the routing decision and the comment
  * texts. The forum itself is the cursor (an elder's existing reply excludes the
- * work), so restarts never double-post and no tracking table is needed.
+ * work), so restarts never double-post and no tracking table is needed. That
+ * cursor is read once at the start, so one server at a time runs this
+ * (server/lib/jobLock.ts).
  *
  * Each run, bounded by per-run caps:
  *   1. Comments: a new post is routed to the single best-fit elder (or none),
@@ -19,6 +21,7 @@ import * as db from "../db";
 import { getDb } from "../db";
 import { forumCategories, forumPosts, forumReplies, shipQuestActions } from "../../drizzle/schema";
 import { invokeLLM } from "../_core/llm";
+import { withJobLock, type JobLock, type JobNotRun } from "../lib/jobLock";
 import { retrieveCanonPassages } from "../lib/elder-retrieval";
 import { buildElderForumCommentPrompt, buildElderForumReplyPrompt, detectCrisis } from "../lib/elder-safety";
 import { forumElders, mentionedElders, type Elder } from "../lib/elders";
@@ -39,10 +42,16 @@ import {
 const COMMENT_MAX_TOKENS = 500;
 const WINDOW = 60; // how many recent posts/replies to consider per run
 
-export async function runElderForumJob(): Promise<{ commented: number; replied: number; skipped: number }> {
+type ElderForumStats = { commented: number; replied: number; skipped: number };
+
+export async function runElderForumJob(): Promise<ElderForumStats & { notRun?: JobNotRun }> {
   const stats = { commented: 0, replied: 0, skipped: 0 };
   if (!isForumPresenceEnabled()) return stats;
+  const run = await withJobLock("elder-forum", (lock) => writeAsElders(stats, lock));
+  return run.ran ? run.value : { ...stats, notRun: run.reason };
+}
 
+async function writeAsElders(stats: ElderForumStats, lock: JobLock): Promise<ElderForumStats> {
   const database = await getDb();
   if (!database) return stats;
 
@@ -189,6 +198,7 @@ export async function runElderForumJob(): Promise<{ commented: number; replied: 
       } catch {
         // Offers are decorative; never break a comment over one.
       }
+      if (!(await lock.stillHeld())) break; // the model took its time
       const commentReplyId = await db.createForumReply({ postId: job.post.id, authorId: job.bot.userId, content: commentWithOffer });
       stats.commented++;
       // Notify the post author: an elder responded (deep-links to the comment).
@@ -269,6 +279,7 @@ export async function runElderForumJob(): Promise<{ commented: number; replied: 
         stats.skipped++;
         continue;
       }
+      if (!(await lock.stillHeld())) break;
       const answerReplyId = await db.createForumReply({ postId: job.reply.postId, authorId: job.bot.userId, content: answer, parentReplyId: job.reply.id });
       stats.replied++;
       // Notify the person the elder answered (deep-links to the elder's reply).

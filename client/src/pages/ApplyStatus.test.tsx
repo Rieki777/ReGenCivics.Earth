@@ -4,7 +4,7 @@
  * status card links every next step, with the wizard opened on their project.
  * No line promises an emailed decision (section 15, question 11).
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
 type App = {
@@ -20,10 +20,15 @@ const h = vi.hoisted(() => ({
   user: { id: 1, role: "user" } as { id: number; role: string } | null,
   apps: [] as App[],
   voted: null as boolean | null,
+  /** events.livePause; undefined is a request that has not answered. */
+  pause: undefined as { season2: boolean; open_access: boolean } | undefined,
+  /** seasonSchedule.state, the Season's own rows. */
+  season: undefined as unknown,
 }));
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
+    events: { livePause: { useQuery: () => ({ data: h.pause, isLoading: h.pause === undefined }) } },
     applications: {
       myApplications: { useQuery: () => ({ data: h.apps, isLoading: false }) },
     },
@@ -33,6 +38,7 @@ vi.mock("@/lib/trpc", () => ({
       setProjectTools: { useMutation: () => ({ mutate: () => {}, isPending: false, isError: false }) },
     },
     seasonSchedule: {
+      state: { useQuery: () => ({ data: h.season }) },
       linkMyVote: {
         useMutation: (opts?: { onSuccess?: (r: { voted: boolean }) => void }) => ({
           mutate: () => { if (h.voted !== null) opts?.onSuccess?.({ voted: h.voted }); },
@@ -45,8 +51,10 @@ vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => ({ user: h.user, loadin
 vi.mock("@/components/SEO", () => ({ SEO: () => null }));
 
 import ApplyStatus from "./ApplyStatus";
+import { PAUSED_SEASON_STATE, RUNNING_NOW, RUNNING_SEASON_STATE } from "../../../harness/seasonFixtures";
 import { projectPathForApplication } from "@shared/projectKey";
 import { READINESS_HREF } from "@shared/crowdpoolReadiness";
+import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
 import { VILLAGE_OS_OFFER, VILLAGE_OS_PATH } from "@shared/villageOsOffer";
 
 /** Before the Season 2 opening day (March 2027), so the default day shows. */
@@ -60,10 +68,14 @@ const hrefOf = (name: string | RegExp) => screen.getByRole("link", { name }).get
 
 describe("/apply/status", () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(RUNNING_NOW) });
     h.voted = null;
+    h.pause = { season2: false, open_access: false };
+    h.season = RUNNING_SEASON_STATE;
     h.user = { id: 1, role: "user" };
     h.apps = [];
   });
+  afterEach(() => { vi.useRealTimers(); });
 
   it("gives a signed-out reader Sign in, back to this page, above Return to Apply", () => {
     h.user = null;
@@ -185,6 +197,20 @@ describe("/apply/status", () => {
     ]);
   });
 
+  it("ticks a step the project has reached, and keeps the clock for one it is waiting on", () => {
+    const icons = (status: string) => {
+      h.apps = [app({ status })];
+      const { container, unmount } = render(<ApplyStatus now={BEFORE_OPENING} />);
+      const current = container.querySelector('[data-step-state="current"]')!;
+      const found = { clock: current.querySelectorAll(".lucide-clock").length, tick: current.querySelectorAll(".lucide-circle-check, .lucide-check-circle-2, .lucide-circle-check-big").length };
+      unmount();
+      return found;
+    };
+    expect(icons("under_review")).toEqual({ clock: 1, tick: 0 });
+    expect(icons("approved")).toEqual({ clock: 0, tick: 1 });
+    expect(icons("active")).toEqual({ clock: 0, tick: 1 });
+  });
+
   it("drops the default day once crowdpooling has opened", () => {
     h.apps = [app({ status: "approved" })];
     render(<ApplyStatus now={new Date(Date.UTC(2027, 3, 1))} />);
@@ -211,6 +237,65 @@ describe("/apply/status", () => {
     render(<ApplyStatus now={BEFORE_OPENING} />);
     expect(screen.queryByText(/haven't voted/)).toBeNull();
     expect(screen.getByText(/You have voted for your Season's call time/)).toBeDefined();
+  });
+
+  it("while the calls are paused: the recordings take the place of the vote and the sessions", () => {
+    h.apps = [app({ status: "approved" })];
+    h.voted = false;
+    h.pause = { season2: true, open_access: true };
+    h.season = PAUSED_SEASON_STATE;
+    render(<ApplyStatus now={BEFORE_OPENING} />);
+    expect(screen.getByText(LIVE_PAUSE_NOTICE.heading)).toBeInTheDocument();
+    expect(screen.getByText(LIVE_PAUSE_NOTICE.whenBack)).toBeInTheDocument();
+    expect(hrefOf(new RegExp(LIVE_PAUSE_NOTICE.recordingsLabel))).toBe("/recordings");
+    expect(screen.queryByText(/voted/)).toBeNull();
+    expect(screen.queryByRole("link", { name: /Join the sessions/ })).toBeNull();
+    // The steps that don't need a call stay.
+    expect(hrefOf(/Start your campaign/)).toBe("/create-campaign?application=7");
+  });
+
+  it("before the first session: the vote and the sessions are there", () => {
+    vi.setSystemTime(new Date("2026-09-20T18:00:00Z"));
+    h.apps = [app({ status: "approved" })];
+    h.voted = false;
+    h.season = { ...RUNNING_SEASON_STATE, sessions: RUNNING_SEASON_STATE.sessions.map((s) => ({ ...s, status: "upcoming" })) };
+    render(<ApplyStatus now={BEFORE_OPENING} />);
+    expect(hrefOf(/Vote for your Season's call time/)).toBe("/season-schedule");
+    expect(screen.getByRole("link", { name: /Join the sessions/ })).toBeInTheDocument();
+  });
+
+  // Six weeks ran and seven are still to come, whatever the planned dates do.
+  it.each(["2026-12-23T18:00:00Z", "2027-01-05T18:00:00Z"])("on %s with no dates set: the vote, and that the dates will come by email", (day) => {
+    vi.setSystemTime(new Date(day));
+    h.apps = [app({ status: "approved" })];
+    h.voted = false;
+    h.season = PAUSED_SEASON_STATE;
+    render(<ApplyStatus now={BEFORE_OPENING} />);
+    expect(screen.getByText("The next dates are not set yet. We will email you when they are.")).toBeInTheDocument();
+    expect(hrefOf(/Vote for your Season's call time/)).toBe("/season-schedule");
+    expect(screen.queryByRole("link", { name: /Join the sessions/ })).toBeNull();
+  });
+
+  it("once every week has run: no vote and no sessions to join", () => {
+    vi.setSystemTime(new Date("2027-03-10T18:00:00Z"));
+    h.apps = [app({ status: "approved" })];
+    h.voted = true;
+    h.season = { ...RUNNING_SEASON_STATE, sessions: RUNNING_SEASON_STATE.sessions.map((s) => ({ ...s, status: "completed" })) };
+    render(<ApplyStatus now={BEFORE_OPENING} />);
+    expect(screen.queryByText(/voted/)).toBeNull();
+    expect(screen.queryByRole("link", { name: /Join the sessions/ })).toBeNull();
+  });
+
+  it.each([
+    ["the pause has not answered", () => { h.pause = undefined; }],
+    ["the sessions have not loaded", () => { h.season = undefined; }],
+  ])("offers neither the vote nor the pause while %s", (_what, arrange) => {
+    h.apps = [app({ status: "approved" })];
+    h.voted = false;
+    arrange();
+    render(<ApplyStatus now={BEFORE_OPENING} />);
+    expect(screen.queryByText(/voted/)).toBeNull();
+    expect(screen.queryByText(LIVE_PAUSE_NOTICE.heading)).toBeNull();
   });
 
   it("lets the project pick the library tools it uses", () => {

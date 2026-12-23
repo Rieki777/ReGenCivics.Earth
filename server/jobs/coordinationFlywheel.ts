@@ -27,6 +27,7 @@ import { and, eq, isNotNull, lt, sql } from "drizzle-orm";
 import { getDb } from "../db";
 import { bounties, bountyRoles, bountyDemandFactors, notifications, roleHolders, roles } from "../../drizzle/schema";
 import { getGameVariable } from "../game";
+import { EXAMPLE_BOUNTY_REPO } from "../lib/exampleBounties";
 import {
   computeDemandFactor,
   DEFAULT_LEARNING,
@@ -426,6 +427,7 @@ export async function runDemandPrecedentAgent(): Promise<DemandPrecedentReport> 
     LEFT JOIN roles ro ON ro.slug = b.roleSlug
     WHERE b.tier IS NOT NULL
       AND b.createdAt >= (NOW() - INTERVAL ${windowDays} DAY)
+      AND (b.githubRepo IS NULL OR b.githubRepo <> ${EXAMPLE_BOUNTY_REPO})
   `);
   const rows: DoerRow[] = ((raw as any)?.[0] ?? []).map((r: any) => ({
     circle: String(r.circle ?? "general"),

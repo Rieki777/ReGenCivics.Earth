@@ -4,6 +4,7 @@ import { trpc } from "@/lib/trpc";
 import { WELCOME_ABOARD_QUESTS } from "@/data/welcomeAboardQuests";
 import { SharePanel } from "@/components/SharePanel";
 import { analytics } from "@/lib/analytics";
+import { waitOr } from "@/lib/requestErrors";
 
 interface WelcomeAboardQuestsProps {
   profile: any;
@@ -15,11 +16,14 @@ function QuestCard({
   completed,
   onToggle,
   isPending,
+  notSaved,
 }: {
   quest: (typeof WELCOME_ABOARD_QUESTS)[0];
   completed: boolean;
   onToggle: () => void;
   isPending: boolean;
+  /** Why the last tap on this quest did not save. */
+  notSaved?: string;
 }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -134,6 +138,10 @@ function QuestCard({
           </div>
         </div>
 
+        {notSaved && (
+          <p role="alert" className="mt-2 ml-12 text-red-200 text-xs">Not saved. {notSaved}</p>
+        )}
+
         {/* Expand toggle */}
         <button
           onClick={() => setExpanded(!expanded)}
@@ -182,14 +190,17 @@ export function WelcomeAboardQuests({ profile, onUpdate }: WelcomeAboardQuestsPr
     try { return JSON.parse(profile?.questsCompleted || "[]"); } catch { return []; }
   })();
 
+  const [lastTapped, setLastTapped] = useState<string>();
   const updateMut = trpc.playerProfiles.update.useMutation({
-    onSuccess: () => {
-      utils.playerProfiles.me.invalidate();
+    // Every tap sends the whole list, so the page takes the list just saved as
+    // its own before asking for a fresh copy: the next tap builds on this one
+    // even if that copy never comes. The circles wait while it is on its way.
+    onSuccess: async (_saved, sent) => {
+      utils.playerProfiles.me.setData(undefined, (me) => me && { ...me, questsCompleted: sent.questsCompleted ?? me.questsCompleted });
       onUpdate();
+      await utils.playerProfiles.me.invalidate();
     },
-    onError: () => {
-      // Quest toggle failed silently, user can retry
-    },
+    onError: () => {}, // said on the quest's card, so main.tsx shows no toast as well
   });
 
   const toggleQuest = (questId: string) => {
@@ -197,11 +208,14 @@ export function WelcomeAboardQuests({ profile, onUpdate }: WelcomeAboardQuestsPr
     const next = isCompleted
       ? completed.filter((id) => id !== questId)
       : [...completed, questId];
-    if (!isCompleted) {
-      const quest = WELCOME_ABOARD_QUESTS.find((q) => q.id === questId);
-      analytics.questCompleted(questId, quest?.title ?? questId);
-    }
-    updateMut.mutate({ questsCompleted: JSON.stringify(next) });
+    setLastTapped(questId);
+    updateMut.mutate({ questsCompleted: JSON.stringify(next) }, {
+      onSuccess: () => {
+        if (isCompleted) return;
+        const quest = WELCOME_ABOARD_QUESTS.find((q) => q.id === questId);
+        analytics.questCompleted(questId, quest?.title ?? questId);
+      },
+    });
   };
 
   const completedCount = WELCOME_ABOARD_QUESTS.filter((q) => completed.includes(q.id)).length;
@@ -262,6 +276,7 @@ export function WelcomeAboardQuests({ profile, onUpdate }: WelcomeAboardQuestsPr
             completed={completed.includes(quest.id)}
             onToggle={() => toggleQuest(quest.id)}
             isPending={updateMut.isPending}
+            notSaved={updateMut.isError && quest.id === lastTapped ? waitOr(updateMut.error, "Please try again.") : undefined}
           />
         ))}
       </div>

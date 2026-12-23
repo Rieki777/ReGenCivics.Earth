@@ -12,6 +12,13 @@
  * Forked from /interop-sessions (Rye, 2026-09-28). Since 2026-10-01 it is also
  * where people sign up for the season: the join section reads the intake from
  * shared/applicationWindow.ts, so it says the same thing as /apply and /season2.
+ *
+ * While the weekly sessions are not running (a pause, or no answer yet about
+ * one) the vote, the calendar and the weeks ahead step aside for the weeks that
+ * ran (2026-12-23: the title still said "meets Wednesdays at 10am Pacific" six
+ * weeks into the pause). Everybody's picks stay where they are, in the browser
+ * and on the server, for when it resumes. Between dates (the pause is off and
+ * no week has a date) the vote is back, for the time the next ones will use.
  */
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
@@ -20,14 +27,17 @@ import { MemberBadgeChips } from "@/components/CallTimeVoteNudge";
 import { LandProjectVoteField, type AppliedProjectPick } from "@/components/LandProjectVoteField";
 import { SITE_ORIGIN } from "@shared/sessionLinks";
 import { projectPathForApplication } from "@shared/projectKey";
-import { Calendar, CheckCircle2, Clock, ExternalLink, MessageSquare, Sprout, Users, Video, Youtube } from "lucide-react";
+import { Calendar, CheckCircle2, Clock, ExternalLink, MessageSquare, PauseCircle, Sprout, Users, Video, Youtube } from "lucide-react";
 import { SEO } from "@/components/SEO";
 import { PageWrapper } from "@/components/PageWrapper";
 import { BackButton } from "@/components/BackButton";
 import { AnimatedSection } from "@/components/AnimatedSection";
 import { SessionBoardLink } from "@/components/SessionBoardLink";
 import { LiveFeedNote, SubscribeButtons } from "@/components/CalendarCta";
-import { LivePauseNotice, useLivePause } from "@/components/LivePauseNotice";
+import { useLivePause } from "@/components/LivePauseNotice";
+import { SeasonRecordings, useSeasonWeeks } from "@/components/schedule/SeasonRecordings";
+import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
+import { DATES_BY_EMAIL, ranLine, restLine, seasonProgress, takesTimeVotes, type SeasonPhase } from "@shared/seasonProgress";
 import { CALENDAR_FEEDS, formatLocalDate, formatLocalDateShort, formatLocalTime, formatStartWithReference } from "@/lib/calendarLinks";
 import { trpc } from "@/lib/trpc";
 import { useSeasonSchedule, type SeasonSessionView } from "@/hooks/useSeasonSchedule";
@@ -219,12 +229,78 @@ const HeaderSection = memo(function HeaderSection({
   );
 });
 
+/** The top of the page while no session is ahead: how things stand, then the weeks that ran. */
+const QuietHeader = memo(function QuietHeader({
+  seasonName,
+  phase,
+  standing,
+  settling,
+}: {
+  seasonName: string;
+  phase: SeasonPhase;
+  /** "Six of the 13 weeks ran, ..." or "" when we do not know. */
+  standing: string;
+  /** The answer is on its way: hold the space, since a running Season is about to show its vote. */
+  settling: boolean;
+}) {
+  const weeks = useSeasonWeeks();
+  const waiting = settling || weeks.loading;
+  const ran = waiting ? null : weeks.ran;
+  const paused = phase === "paused";
+  return (
+    <>
+      <BackButton />
+      <AnimatedSection>
+        <header className="mt-6 mb-10">
+          {paused ? (
+            <p className="flex items-center gap-2 text-[#e3ac4f] text-xs font-semibold tracking-[0.2em] uppercase mb-3">
+              <PauseCircle className="w-4 h-4" aria-hidden="true" />
+              Season Schedule
+            </p>
+          ) : (
+            <p className="text-[#7dd87d] text-xs font-semibold tracking-[0.2em] uppercase mb-3">Season Schedule</p>
+          )}
+          <h1 className="text-3xl md:text-5xl font-bold text-white leading-tight mb-4">
+            {paused ? `${seasonName} is on pause` : phase === "finished" ? `${seasonName} has finished` : seasonName}
+          </h1>
+          {standing && <p className="text-white/85 text-lg max-w-2xl">{standing}</p>}
+          {(paused || phase === "between") && <p className="text-white/85 max-w-2xl mt-3">{DATES_BY_EMAIL}</p>}
+        </header>
+      </AnimatedSection>
+
+      <section id="weeks" className="mb-10 scroll-mt-24">
+        <h2 id="catch-up" className="text-2xl md:text-3xl font-bold text-white mb-5 scroll-mt-24">
+          {ran?.length ? "The weeks that ran" : "Recordings"}
+        </h2>
+        {waiting || ran?.length ? (
+          <SeasonRecordings weeks={ran} />
+        ) : (
+          <p className="text-white/85">
+            {ran
+              ? "Recordings of past sessions are free to watch."
+              : "The recordings did not load here. They are in the library, free to watch."}
+          </p>
+        )}
+        <Link
+          href={LIVE_PAUSE_NOTICE.recordingsHref}
+          className="mt-5 inline-flex items-center gap-2 min-h-11 text-[#7dd87d] hover:text-[#9de89d] font-semibold underline-offset-4 hover:underline"
+        >
+          All recordings
+        </Link>
+      </section>
+    </>
+  );
+});
+
 const JoinSeasonSection = memo(function JoinSeasonSection({
   seasonName,
   applyingThisSeason,
+  live,
 }: {
   seasonName: string;
   applyingThisSeason: boolean;
+  /** Sessions are ahead, so there is a calendar to add and a vote to take part in. */
+  live: boolean;
 }) {
   return (
     <AnimatedSection>
@@ -252,20 +328,24 @@ const JoinSeasonSection = memo(function JoinSeasonSection({
             <Sprout className="w-4 h-4" />
             {APPLY_BUTTON_LABEL}
           </Link>
-          <a
-            href="#weeks"
-            className="inline-flex items-center gap-2 min-h-11 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/20"
-          >
-            <Calendar className="w-4 h-4" />
-            Add the season to your calendar
-          </a>
-          <a
-            href="#catch-up"
-            className="inline-flex items-center gap-2 min-h-11 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/20"
-          >
-            <Youtube className="w-4 h-4" />
-            Watch sessions you missed
-          </a>
+          {live && (
+            <>
+              <a
+                href="#weeks"
+                className="inline-flex items-center gap-2 min-h-11 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/20"
+              >
+                <Calendar className="w-4 h-4" />
+                Add the season to your calendar
+              </a>
+              <a
+                href="#catch-up"
+                className="inline-flex items-center gap-2 min-h-11 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/20"
+              >
+                <Youtube className="w-4 h-4" />
+                Watch sessions you missed
+              </a>
+            </>
+          )}
           <Link
             href={READINESS_HREF}
             className="inline-flex items-center gap-2 min-h-11 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/20"
@@ -274,10 +354,12 @@ const JoinSeasonSection = memo(function JoinSeasonSection({
             What a project needs to crowdpool
           </Link>
         </div>
-        <p className="text-white/55 text-sm mt-4">
-          Already in? Vote on the weekly time below, and add the season to your calendar so every session lands
-          on it.
-        </p>
+        {live && (
+          <p className="text-white/75 text-sm mt-4">
+            Already in? Vote on the weekly time below, and add the season to your calendar so every session lands
+            on it.
+          </p>
+        )}
       </section>
     </AnimatedSection>
   );
@@ -308,7 +390,7 @@ const VoteIntro = memo(function VoteIntro({
           ? "The Season follows this vote. When a different time takes the lead and holds it for a day, every session more than three days out moves there, and everyone gets an email with the new time."
           : `The vote decides ${pacificWhen(followsFrom)}: the time most projects can make becomes the next session and the weekly time. After that the Season keeps following the vote, so change your picks whenever your week changes.`}
       </p>
-      <p className="text-white/55 text-sm mb-6">
+      <p className="text-white/75 text-sm mb-6">
         Votes stay anonymous until {revealAt} projects have voted. Until then the page shows only each time's
         share of projects. After that, it shows which projects picked each time.
       </p>
@@ -325,7 +407,6 @@ const SlotList = memo(function SlotList({
   leaderKey,
   decided,
   scheduledKey,
-  seasonOver,
   anyVotes,
   revealed,
   canVote,
@@ -340,7 +421,6 @@ const SlotList = memo(function SlotList({
   leaderKey: string | undefined;
   decided: boolean;
   scheduledKey: string;
-  seasonOver: boolean;
   anyVotes: boolean;
   revealed: boolean;
   /** A voter key is in and no save is on its way. */
@@ -385,27 +465,25 @@ const SlotList = memo(function SlotList({
                   )}
                 </div>
                 {first && !isCurrent && (
-                  <p className="text-white/55 text-sm mt-1">
+                  <p className="text-white/75 text-sm mt-1">
                     Week {first.week} would meet {pacificDay(first.start)}.
                   </p>
                 )}
               </div>
-              {!seasonOver && (
-                <button
-                  type="button"
-                  onClick={() => onToggle(slot.key)}
-                  disabled={!canVote || (!hasProject && !isMine)}
-                  title={!hasProject && !isMine ? "Add your land project first" : undefined}
-                  aria-pressed={isMine}
-                  className={`inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-xl font-semibold text-sm transition-colors disabled:opacity-60 ${
-                    isMine
-                      ? "bg-[#7dd87d] text-[#1a472a]"
-                      : "bg-white/10 hover:bg-white/20 text-white border border-white/20"
-                  }`}
-                >
-                  {isMine ? <><CheckCircle2 className="w-4 h-4" /> You can make this</> : "I can make this"}
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => onToggle(slot.key)}
+                disabled={!canVote || (!hasProject && !isMine)}
+                title={!hasProject && !isMine ? "Add your land project first" : undefined}
+                aria-pressed={isMine}
+                className={`inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-xl font-semibold text-sm transition-colors disabled:opacity-60 ${
+                  isMine
+                    ? "bg-[#7dd87d] text-[#1a472a]"
+                    : "bg-white/10 hover:bg-white/20 text-white border border-white/20"
+                }`}
+              >
+                {isMine ? <><CheckCircle2 className="w-4 h-4" /> You can make this</> : "I can make this"}
+              </button>
             </div>
 
             {first && (
@@ -417,7 +495,7 @@ const SlotList = memo(function SlotList({
                     </li>
                   ))}
                 </ul>
-                <p className="text-white/45 text-xs mt-1 mb-3">
+                <p className="text-white/75 text-xs mt-1 mb-3">
                   Your time: {formatLocalDateShort(first.start)}, {formatLocalTime(first.start)}
                 </p>
               </>
@@ -427,12 +505,12 @@ const SlotList = memo(function SlotList({
               <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
                 <div className="h-full bg-[#e3ac4f] transition-all" style={{ width: `${share}%` }} />
               </div>
-              <span className="text-white/60 text-sm tabular-nums whitespace-nowrap">
+              <span className="text-white/75 text-sm tabular-nums whitespace-nowrap">
                 {anyVotes ? `${share}% of projects` : "No votes yet"}
               </span>
             </div>
             {revealed && t && t.names.length > 0 && (
-              <p className="text-white/50 text-xs mt-2">{t.names.join(", ")}</p>
+              <p className="text-white/75 text-xs mt-2">{t.names.join(", ")}</p>
             )}
           </div>
         );
@@ -448,7 +526,7 @@ type ClockChanges = {
 
 const ShiftNotes = memo(function ShiftNotes({ shift, rescheduleNote }: { shift: ClockChanges; rescheduleNote?: string }) {
   return (
-    <div className="text-white/60 text-sm mt-5 space-y-2">
+    <div className="text-white/75 text-sm mt-5 space-y-2">
       {shift?.lasting?.change && (
         <p>
           US clocks change on {pacificDay(shift.lasting.change)}. Each session keeps its Pacific time, so
@@ -475,7 +553,6 @@ const VoteStatus = memo(function VoteStatus({
   leaderLabel,
   leaderShare,
   hasProject,
-  seasonOver,
   movingSoon,
   pinned,
   picksSaved,
@@ -488,7 +565,6 @@ const VoteStatus = memo(function VoteStatus({
   leaderLabel: string | null;
   leaderShare: number;
   hasProject: boolean;
-  seasonOver: boolean;
   movingSoon: boolean;
   pinned: boolean;
   picksSaved: boolean;
@@ -509,8 +585,8 @@ const VoteStatus = memo(function VoteStatus({
           ? <>Winning right now: <span className="text-white font-semibold">{leaderLabel}</span>, which {leaderShare}% of the projects that voted can make.</>
           : <>No votes yet. The first projects set the lead.</>}
       </p>
-      {!hasProject && !seasonOver && (
-        <p className="text-white/55 text-sm">Add your land project above to vote. Each project counts once, however many of you vote.</p>
+      {!hasProject && (
+        <p className="text-white/75 text-sm">Add your land project above to vote. Each project counts once, however many of you vote.</p>
       )}
       {movingSoon && leaderLabel && (
         <p className="text-[#e3ac4f] text-sm">
@@ -519,7 +595,7 @@ const VoteStatus = memo(function VoteStatus({
         </p>
       )}
       {pinned && (
-        <p className="text-white/50 text-sm">The organizers have set this time for now. The vote keeps counting.</p>
+        <p className="text-white/75 text-sm">The organizers have set {scheduledLabel} for now. The vote keeps counting.</p>
       )}
       {picksSaved && (
         <p className="inline-flex items-center gap-2 text-[#7dd87d] text-sm font-semibold">
@@ -535,9 +611,11 @@ const VoteStatus = memo(function VoteStatus({
 const RegisterSection = memo(function RegisterSection({
   seasonName,
   register,
+  live,
 }: {
   seasonName: string;
   register: RegisterEntry[];
+  live: boolean;
 }) {
   if (register.length === 0) return null;
   return (
@@ -549,8 +627,9 @@ const RegisterSection = memo(function RegisterSection({
         </div>
         <h2 className="text-2xl md:text-3xl font-bold text-white mb-3">The projects in {seasonName}</h2>
         <p className="text-white/75 mb-5">
-          Every project that has shared a link. Open each other's work before the next session.
-          Add yours in the fields above.
+          {live
+            ? "Every project that has shared a link. Open each other's work before the next session. Add yours in the fields above."
+            : "Every project that has shared a link. Open each other's work."}
         </p>
         <ul className="divide-y divide-white/10">
           {register.map((entry, i) => (
@@ -561,13 +640,13 @@ const RegisterSection = memo(function RegisterSection({
                   href={entry.url}
                   target="_blank"
                   rel="noopener noreferrer nofollow"
-                  className="inline-flex items-center gap-1 text-[#7dd87d] hover:text-[#9de89d] text-sm underline underline-offset-2 break-all"
+                  className="inline-flex items-center gap-1 pointer-coarse:min-h-11 text-[#7dd87d] hover:text-[#9de89d] text-sm underline underline-offset-2 break-all"
                 >
                   {entry.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
                   <ExternalLink className="w-3 h-3 shrink-0" />
                 </a>
               )}
-              {entry.names && <span className="text-white/55 text-sm">{entry.names}</span>}
+              {entry.names && <span className="text-white/75 text-sm">{entry.names}</span>}
               <MemberBadgeChips badges={entry.badges} />
             </li>
           ))}
@@ -592,18 +671,6 @@ const WeeksSection = memo(function WeeksSection({
   loadFailed: boolean;
   upcoming: SeasonSessionView[];
 }) {
-  // Season 2 paused (Admin > Events, shared/livePause.ts): no weeks ahead and
-  // no subscribe buttons, just the pause notice.
-  const pause = useLivePause();
-  if (pause.season2) {
-    return (
-      <AnimatedSection>
-        <section id="weeks" className="mb-8">
-          <LivePauseNotice />
-        </section>
-      </AnimatedSection>
-    );
-  }
   return (
     <AnimatedSection>
       <section id="weeks" className="bg-white/5 backdrop-blur-sm rounded-2xl border border-[#7dd87d]/30 p-6 md:p-8 mb-8">
@@ -620,11 +687,11 @@ const WeeksSection = memo(function WeeksSection({
             : `In your own time zone. These are the times the Season opened with; when the vote decides ${pacificWhen(followsFrom)}, this list and the calendar feed move to the winning time.`}
         </p>
         {!ready ? (
-          <p className="text-white/60 mb-6">
+          <p className="text-white/75 mb-6">
             {loadFailed ? "The sessions did not load. Try again in a minute." : "Loading the sessions."}
           </p>
         ) : upcoming.length === 0 ? (
-          <p className="text-white/60">{seasonName} has finished. Thank you for building it with us.</p>
+          <p className="text-white/75">{seasonName} has finished. Thank you for building it with us.</p>
         ) : (
           <ol className="divide-y divide-white/10 mb-6">
             {upcoming.map((s) => (
@@ -666,7 +733,7 @@ const NotesIntro = memo(function NotesIntro({
         Tell us what you want to dig into{nextWeek ? ` at Week ${nextWeek}` : " next"}, and how the
         facilitation is working for you. We read every note before each session.
       </p>
-      <p className="text-white/55 text-sm mb-5">
+      <p className="text-white/75 text-sm mb-5">
         You choose: share a note with the whole cohort on this page, or keep it with the organizers. Leave it
         unsigned and it stays anonymous either way.
         {notesForNext > 0
@@ -743,7 +810,7 @@ const NotesForm = memo(function NotesForm({
             onChange={(e) => setTopic(e.target.value)}
             rows={3}
             placeholder="A question, a sticking point, something another project is doing that you want to hear more about"
-            className="w-full bg-white/10 border border-white/45 rounded-xl px-4 py-3 text-base md:text-sm text-white placeholder-white/40 focus:outline-none focus:border-[#e3ac4f]"
+            className="w-full bg-white/10 border border-white/45 rounded-xl px-4 py-3 text-base md:text-sm text-white placeholder-white/65 focus:outline-none focus:border-[#e3ac4f]"
           />
         </label>
         <label className="block">
@@ -754,7 +821,7 @@ const NotesForm = memo(function NotesForm({
             onChange={(e) => setFacilitation(e.target.value)}
             rows={3}
             placeholder="What is working, what to change, what you need more of"
-            className="w-full bg-white/10 border border-white/45 rounded-xl px-4 py-3 text-base md:text-sm text-white placeholder-white/40 focus:outline-none focus:border-[#e3ac4f]"
+            className="w-full bg-white/10 border border-white/45 rounded-xl px-4 py-3 text-base md:text-sm text-white placeholder-white/65 focus:outline-none focus:border-[#e3ac4f]"
           />
         </label>
         {(name.trim() || project.trim()) && (
@@ -804,30 +871,33 @@ const NotesForm = memo(function NotesForm({
   );
 });
 
-const PublicNotes = memo(function PublicNotes({ notes }: { notes: PublicNote[] }) {
+const PublicNotes = memo(function PublicNotes({ notes, alone = false }: { notes: PublicNote[]; alone?: boolean }) {
   if (notes.length === 0) return null;
+  const Heading = alone ? "h2" : "h3";
   return (
-    <div className="mt-8 pt-6 border-t border-white/10">
-      <h3 className="text-white font-bold text-lg mb-1">What the cohort wants to talk about</h3>
-      <p className="text-white/55 text-sm mb-4">Notes their writers chose to share, newest first.</p>
+    <div className={alone ? "" : "mt-8 pt-6 border-t border-white/10"}>
+      <Heading className="text-white font-bold text-lg mb-1">What the cohort wants to talk about</Heading>
+      <p className="text-white/75 text-sm mb-4">Notes their writers chose to share, newest first.</p>
       <ul className="space-y-3">
-        {notes.map((n, i) => (
-          <li key={`${n.createdAt}-${i}`} className="rounded-xl border border-white/10 bg-white/5 p-4">
-            <p className="text-white/45 text-xs mb-1">
-              {n.week ? `Before Week ${n.week}` : "After the Season"}
-              {n.projectName || n.displayName
-                ? ` · ${[n.projectName, n.displayName].filter(Boolean).join(", ")}`
-                : ""}
-            </p>
-            {n.topic && <p className="text-white/85 text-sm whitespace-pre-wrap">{n.topic}</p>}
-            {n.facilitation && (
-              <p className="text-white/70 text-sm whitespace-pre-wrap mt-1">
-                <span className="text-[#e3ac4f] font-semibold">On the facilitation: </span>
-                {n.facilitation}
-              </p>
-            )}
-          </li>
-        ))}
+        {notes.map((n, i) => {
+          // A note with no week came in when no session was ahead: a pause, between dates, or the end.
+          const about = [
+            n.week ? `Before Week ${n.week}` : "",
+            [n.projectName, n.displayName].filter(Boolean).join(", "),
+          ].filter(Boolean).join(" · ");
+          return (
+            <li key={`${n.createdAt}-${i}`} className="rounded-xl border border-white/10 bg-white/5 p-4">
+              {about && <p className="text-white/75 text-xs mb-1">{about}</p>}
+              {n.topic && <p className="text-white/85 text-sm whitespace-pre-wrap">{n.topic}</p>}
+              {n.facilitation && (
+                <p className="text-white/70 text-sm whitespace-pre-wrap mt-1">
+                  <span className="text-[#e3ac4f] font-semibold">On the facilitation: </span>
+                  {n.facilitation}
+                </p>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
@@ -882,7 +952,7 @@ const CatchUpSection = memo(function CatchUpSection({ selectionVideos }: { selec
   );
 });
 
-const FooterLinks = memo(function FooterLinks({ seasonName }: { seasonName: string }) {
+const FooterLinks = memo(function FooterLinks({ seasonName, live }: { seasonName: string; live: boolean }) {
   return (
     <AnimatedSection>
       <div className="flex flex-wrap gap-3 pb-8">
@@ -898,7 +968,7 @@ const FooterLinks = memo(function FooterLinks({ seasonName }: { seasonName: stri
           className="inline-flex items-center gap-2 min-h-11 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-medium transition-colors text-sm border border-white/20"
         >
           <Calendar className="w-4 h-4" />
-          Every session, past and upcoming
+          {live ? "Every session, past and upcoming" : "What comes next"}
         </a>
       </div>
     </AnimatedSection>
@@ -976,7 +1046,6 @@ function SeasonScheduleBody() {
     [data, config],
   );
   const followsFrom = useMemo(() => (data ? new Date(data.followsFrom) : config.followsFrom), [data, config]);
-  const seasonOver = data ? !data.running : false;
   const tally = useMemo(() => new Map((data?.tally ?? []).map((t) => [t.key, t])), [data]);
   const anyVotes = data?.anyVotes ?? false;
   const revealed = data?.revealed ?? false;
@@ -990,15 +1059,37 @@ function SeasonScheduleBody() {
   const movingSoon = decided && !data?.pinned && leader != null && leader.key !== scheduled.key;
   const hasProject = project.trim().length > 0;
 
+  // Where the Season stands (shared/seasonProgress.ts). The opening dates that
+  // stand in for the rows while they load are left out: they are not an answer.
+  const pause = useLivePause();
+  const total = config.weeks.length;
+  const progress = useMemo(
+    () =>
+      seasonProgress({
+        rows: data?.sessions?.length ? sessions : null,
+        paused: pause.known ? pause.season2 : null,
+        now,
+        total,
+      }),
+    [data, sessions, pause.known, pause.season2, now, total],
+  );
+  const { phase, ran } = progress;
+  const live = phase === "running" || phase === "before";
+  const voteOpen = takesTimeVotes(phase);
+  const standing = ran?.length ? [ranLine(ran, total), phase === "finished" ? "" : restLine(ran, total)].filter(Boolean).join(" ") : "";
+
   /**
    * The first session each time would hold if it won as things stand. Before
    * the first decision, any session that has not started can take the new
    * time (the next one is decided by the vote); after it, only sessions past
-   * the freeze window can.
+   * the freeze window can. Between dates there is none: the days the weeks
+   * were planned for are not dates.
    */
-  const cutoff = decided
-    ? now.getTime() + SEASON_FREEZE_HOURS * 3_600_000
-    : Math.max(now.getTime(), followsFrom.getTime());
+  const cutoff = !live
+    ? Infinity
+    : decided
+      ? now.getTime() + SEASON_FREEZE_HOURS * 3_600_000
+      : Math.max(now.getTime(), followsFrom.getTime());
   const firstWeek = offered.map((slot) => firstSessionOn(config, cutoff, slot)).find(Boolean)?.week ?? null;
 
   // Where the clock change moves the local time, worked out from real dates.
@@ -1038,7 +1129,7 @@ function SeasonScheduleBody() {
   const publicNotes = data?.publicNotes ?? NO_NOTES;
 
   function save(slots: SeasonSlotKey[]) {
-    if (!voterKey || seasonOver) return;
+    if (!voterKey) return;
     writeStored(voteStorage(season), slots.join(","));
     setSlots.mutate({
       season,
@@ -1090,30 +1181,44 @@ function SeasonScheduleBody() {
     <>
       <StillSEO
         title="Season Schedule | ReGen Civics"
-        description={`Sign up for ${config.name} and vote on when it meets each week. Tap every time that works for your project; the time most projects can make becomes the Season's time, and it keeps following the vote.`}
+        description={
+          live
+            ? `Sign up for ${config.name} and vote on when it meets each week. Tap every time that works for your project; the time most projects can make becomes the Season's time, and it keeps following the vote.`
+            : `The weeks of ${config.name} so far, with their recordings, and the projects taking part.`
+        }
         url="https://regencivics.earth/season-schedule"
       />
 
       <div className="min-h-screen bg-gradient-to-b from-[#0d2818] via-[#14301f] to-[#0d2818]">
         <div className="max-w-4xl mx-auto px-4 py-10 md:py-16">
-          <HeaderSection
-            seasonName={config.name}
-            ready={ready}
-            decided={decided}
-            scheduledLabel={scheduled.label}
-            nextUp={nextUp}
-            followsFrom={followsFrom}
-          />
+          {live ? (
+            <HeaderSection
+              seasonName={config.name}
+              ready={ready}
+              decided={decided}
+              scheduledLabel={scheduled.label}
+              nextUp={nextUp}
+              followsFrom={followsFrom}
+            />
+          ) : (
+            <QuietHeader
+              seasonName={config.name}
+              phase={phase}
+              standing={standing}
+              settling={pause.loading || query.isLoading}
+            />
+          )}
 
           {/* Signing up for the season (Rye, 2026-10-01): applications roll until
               the crowdpooling round opens, and being accepted is the bar for
               crowdpooling. Outside that window this says what /apply says. */}
-          <JoinSeasonSection seasonName={config.name} applyingThisSeason={applyingThisSeason} />
+          <JoinSeasonSection seasonName={config.name} applyingThisSeason={applyingThisSeason} live={live} />
 
           {/* The vote */}
+          {voteOpen && (
           <AnimatedSection>
             <section className="bg-white/5 backdrop-blur-sm rounded-2xl border border-[#e3ac4f]/30 p-6 md:p-8 mb-8">
-              <VoteIntro ready={ready} decided={decided} followsFrom={followsFrom} revealAt={revealAt} />
+              <VoteIntro ready={ready && live} decided={decided} followsFrom={followsFrom} revealAt={revealAt} />
 
                 <div className="grid sm:grid-cols-2 gap-3 mb-6">
                   <StillProjectField
@@ -1124,7 +1229,7 @@ function SeasonScheduleBody() {
                     onBlur={saveNamesOnBlur}
                   />
                   <label className="block">
-                    <span className="block text-white/60 text-sm mb-2">Link to your project (optional)</span>
+                    <span className="block text-white/75 text-sm mb-2">Link to your project (optional)</span>
                     <input
                       type="text"
                       inputMode="url"
@@ -1133,11 +1238,11 @@ function SeasonScheduleBody() {
                       onChange={(e) => setLink(e.target.value)}
                       onBlur={() => saveNames()}
                       placeholder="yourproject.org"
-                      className="w-full min-h-11 bg-white/10 border border-white/45 rounded-xl px-4 py-2 text-base md:text-sm text-white placeholder-white/40 focus:outline-none focus:border-[#e3ac4f]"
+                      className="w-full min-h-11 bg-white/10 border border-white/45 rounded-xl px-4 py-2 text-base md:text-sm text-white placeholder-white/65 focus:outline-none focus:border-[#e3ac4f]"
                     />
                   </label>
                   <label className="block">
-                    <span className="block text-white/60 text-sm mb-2">Your name (optional)</span>
+                    <span className="block text-white/75 text-sm mb-2">Your name (optional)</span>
                     <input
                       type="text"
                       value={name}
@@ -1145,12 +1250,12 @@ function SeasonScheduleBody() {
                       onChange={(e) => setName(e.target.value)}
                       onBlur={() => saveNames()}
                       placeholder="Name"
-                      className="w-full min-h-11 bg-white/10 border border-white/45 rounded-xl px-4 py-2 text-base md:text-sm text-white placeholder-white/40 focus:outline-none focus:border-[#e3ac4f]"
+                      className="w-full min-h-11 bg-white/10 border border-white/45 rounded-xl px-4 py-2 text-base md:text-sm text-white placeholder-white/65 focus:outline-none focus:border-[#e3ac4f]"
                     />
                   </label>
-                  <p className="text-white/45 text-xs sm:self-end">
-                    Add a link and your project joins the public list below, so the cohort can find each other.
-                    {seasonOver ? "" : " Your picks save as you tap."}
+                  <p className="text-white/75 text-xs sm:self-end">
+                    Add a link and your project joins the public list below, so the cohort can find each other. Your
+                    picks save as you tap.
                   </p>
                   {saveProject.isError && <p className="text-red-300 text-sm sm:col-span-2">{saveProject.error.message}</p>}
                 </div>
@@ -1162,9 +1267,8 @@ function SeasonScheduleBody() {
                 cutoff={cutoff}
                 mySlots={mySlots}
                 leaderKey={leader?.key}
-                decided={decided}
+                decided={decided && live}
                 scheduledKey={scheduled.key}
-                seasonOver={seasonOver}
                 anyVotes={anyVotes}
                 revealed={revealed}
                 canVote={!!voterKey && !setSlots.isPending}
@@ -1172,52 +1276,63 @@ function SeasonScheduleBody() {
                 onToggle={toggleSlot}
               />
 
-              <ShiftNotes shift={shift} rescheduleNote={config.rescheduleNote} />
+              {/* Both notes are about the planned days, so they go when no planned week is ahead. */}
+              {firstWeek != null && <ShiftNotes shift={shift} rescheduleNote={config.rescheduleNote} />}
 
               <VoteStatus
                 loadFailed={query.isError && !loaded}
-                decided={decided}
+                decided={decided && live}
                 seasonName={config.name}
                 scheduledLabel={scheduled.label}
                 leaderLabel={leader?.label ?? null}
                 leaderShare={leaderShare}
                 hasProject={hasProject}
-                seasonOver={seasonOver}
-                movingSoon={movingSoon}
+                movingSoon={movingSoon && live}
                 pinned={!!data?.pinned}
                 picksSaved={setSlots.isSuccess && mySlots.length > 0}
                 saveError={setSlots.isError ? setSlots.error.message : null}
               />
             </section>
           </AnimatedSection>
+          )}
 
           {/* The register: the cohort's common ground, like the Circle's list of what everyone brings. */}
-          <RegisterSection seasonName={config.name} register={register} />
+          <RegisterSection seasonName={config.name} register={register} live={voteOpen} />
 
-          {/* The weeks ahead, as scheduled right now */}
-          <WeeksSection
-            seasonName={config.name}
-            ready={ready}
-            decided={decided}
-            followsFrom={followsFrom}
-            loadFailed={query.isError}
-            upcoming={upcoming}
-          />
+          {live ? (
+            <>
+              {/* The weeks ahead, as scheduled right now */}
+              <WeeksSection
+                seasonName={config.name}
+                ready={ready}
+                decided={decided}
+                followsFrom={followsFrom}
+                loadFailed={query.isError}
+                upcoming={upcoming}
+              />
 
-          {/* Notes, taken in week by week as the Season runs. The writer decides
-              whether each one is shared on the page or kept with the organizers. */}
-          <AnimatedSection>
-            <section id="notes" className="bg-white/5 backdrop-blur-sm rounded-2xl border border-[#e3ac4f]/30 p-6 md:p-8 mb-8">
-              <NotesIntro nextWeek={data?.nextWeek} notesForNext={data?.notesForNext ?? 0} />
-              <NotesForm season={season} name={name} project={project} onSent={refetchState} />
-              <PublicNotes notes={publicNotes} />
-            </section>
-          </AnimatedSection>
+              {/* Notes, taken in week by week as the Season runs. The writer decides
+                  whether each one is shared on the page or kept with the organizers. */}
+              <AnimatedSection>
+                <section id="notes" className="bg-white/5 backdrop-blur-sm rounded-2xl border border-[#e3ac4f]/30 p-6 md:p-8 mb-8">
+                  <NotesIntro nextWeek={data?.nextWeek} notesForNext={data?.notesForNext ?? 0} />
+                  <NotesForm season={season} name={name} project={project} onSent={refetchState} />
+                  <PublicNotes notes={publicNotes} />
+                </section>
+              </AnimatedSection>
 
-          {/* Catching up */}
-          <CatchUpSection selectionVideos={!!data?.selectionVideos} />
+              {/* Catching up */}
+              <CatchUpSection selectionVideos={!!data?.selectionVideos} />
+            </>
+          ) : publicNotes.length > 0 ? (
+            <AnimatedSection>
+              <section id="notes" className="bg-white/5 backdrop-blur-sm rounded-2xl border border-white/15 p-6 md:p-8 mb-8">
+                <PublicNotes notes={publicNotes} alone />
+              </section>
+            </AnimatedSection>
+          ) : null}
 
-          <FooterLinks seasonName={config.name} />
+          <FooterLinks seasonName={config.name} live={live} />
         </div>
       </div>
     </>

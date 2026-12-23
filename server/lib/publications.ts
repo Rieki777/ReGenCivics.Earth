@@ -24,7 +24,7 @@ import {
 import { draftChannel, upsertDraft, HARVEST_CHANNELS, type HarvestChannel } from "./harvest";
 import { gradeVoice } from "./voice-grader";
 import { invokeLLM } from "../_core/llm";
-import { generateImage, buildImagePrompt } from "../_core/imageGeneration";
+import { generateImage, buildImagePrompt, logPictureFailure } from "../_core/imageGeneration";
 import { getSiteSetting } from "../db";
 import { ENV } from "../_core/env";
 import { logger } from "../_core/logger";
@@ -230,7 +230,7 @@ export async function generateImageOptions(ownerId: number, publicationId: numbe
       });
       created++;
     } catch (err) {
-      log.error(`image option ${n} failed for publication ${publicationId}`, err instanceof Error ? err : undefined);
+      logPictureFailure(`option ${n} of publication ${publicationId}`, err);
     }
   }
   return created;

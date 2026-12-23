@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // A fake database: every select resolves to the next queued result, every
 // update reports the queued affectedRows, inserts are recorded.
@@ -15,8 +15,14 @@ function chain(result: () => unknown) {
   return node;
 }
 
+/**
+ * The Season's session rows. With the pause switch they are all a letter has
+ * to go on, so every state below is set up from these two and the date.
+ */
+let seasonRows: unknown[] = [];
+
 const fakeDb = {
-  select: () => chain(() => selects.shift() ?? []),
+  select: (columns?: object) => chain(() => (columns && "week" in columns ? seasonRows : selects.shift() ?? [])),
   update: () => chain(() => [{ affectedRows: updates.shift() ?? 1 }]),
   insert: () => ({ values: (v: unknown) => { inserts.push(v); return Promise.resolve(); } }),
 };
@@ -57,28 +63,79 @@ vi.mock("../_core/email", () => ({
 }));
 vi.mock("../_core/notification", () => ({ notifyOwner: vi.fn(async () => true) }));
 vi.mock("./team-user", () => ({ getOrCreateTeamUserId: async () => 1, LAND_PROJECTS_CATEGORY_SLUG: "land-projects" }));
+// The Season 2 pause switch (Admin > Events), off unless a test turns it on.
+let seasonPaused = false;
+vi.mock("./livePause", () => ({ isSeriesPaused: async (series: string) => series === "season2" && seasonPaused }));
 vi.mock("./tierDetector", () => ({ detectTierProgression: vi.fn(async () => undefined) }));
-vi.mock("./seasonSchedule", () => ({
+vi.mock("./seasonSchedule", async (original) => ({
+  ...(await original<typeof import("./seasonSchedule")>()),
   moveFooterHtml: async () => "<p>footer</p>",
-  seasonEpisodeRows: async () => [],
   sessionWhen: (d: Date) => d.toISOString(),
-  stillRunning: () => true,
 }));
 
 const {
+  inviteTemplates,
   isApprovalTransition,
+  landInviteTemplates,
   setApplicationStatus,
   voteInviteEmail,
   voteInviteOutcomeLabel,
+  VOTE_INVITE_NO_DATES_TEMPLATE,
+  VOTE_INVITE_PAUSED_TEMPLATE,
+  VOTE_INVITE_TEMPLATE,
 } = await import("./approvalHandoff");
+const { emailText } = await import("../test-fixtures/emailText");
+const { LIVE_PAUSE_NOTICE } = await import("@shared/livePause");
+type SeasonPhase = import("@shared/seasonProgress").SeasonPhase;
+
+const week = (n: number, start: string, status = "completed") => ({
+  id: 100 + n,
+  week: n,
+  title: `Week ${n}: Village life`,
+  startTime: new Date(start),
+  endTime: new Date(Date.parse(start) + 2 * 3_600_000),
+  status,
+  manualOverride: 0,
+});
+/** The six weeks of Season Two that ran. */
+const RAN = [
+  "2026-09-26T18:00:00Z", "2026-10-07T17:00:00Z", "2026-10-14T17:00:00Z",
+  "2026-10-21T17:00:00Z", "2026-10-28T17:00:00Z", "2026-11-04T18:00:00Z",
+].map((start, i) => week(i + 1, start));
+/** The seven the pause cancelled, on the days they were planned for. The last is December 23. */
+const NEVER_MET = Array.from({ length: 7 }, (_, i) =>
+  week(i + 7, new Date(Date.UTC(2026, 10, 11 + i * 7, 18)).toISOString(), "cancelled"));
+
+/** December 26 is when the last planned week is over, whether or not it met. */
+const BEFORE_THE_PLAN_ENDS = "2026-12-24T18:00:00Z";
+const AFTER_THE_PLAN_ENDS = "2027-01-05T18:00:00Z";
+const on = (day: string) => vi.setSystemTime(new Date(day));
+
+/** Running, two days before Week 6. */
+function running() {
+  on("2026-11-02T18:00:00Z");
+  seasonPaused = false;
+  seasonRows = [...RAN.slice(0, 5), week(6, "2026-11-04T18:00:00Z", "upcoming"), week(7, "2026-11-11T18:00:00Z", "upcoming")];
+}
+
+async function approve() {
+  selects.push([{ status: "submitted" }], [], []); // status read, thread lookup, invite lookup
+  const res = await setApplicationStatus({ id: 7, status: "approved", adminUserId: 1 });
+  expect(res.handoff?.invite).toBe("sent");
+  const mail = sendEmail.mock.calls[0][0];
+  return { subject: mail.subject as string, template: mail.template as string, html: mail.html as string, text: emailText(mail.html) };
+}
 
 beforeEach(() => {
   selects.length = 0;
   updates.length = 0;
   inserts.length = 0;
+  vi.useFakeTimers({ toFake: ["Date"] });
+  running();
   sendEmail.mockReset().mockResolvedValue({ id: "e1", status: "sent" });
   createForumPost.mockReset().mockResolvedValue(1);
 });
+afterEach(() => { vi.useRealTimers(); });
 
 describe("isApprovalTransition", () => {
   it("is an approval only when the project moves into approved or active from outside", () => {
@@ -136,7 +193,7 @@ describe("setApplicationStatus", () => {
     const res = await setApplicationStatus({ id: 7, status: "approved", adminUserId: 1, notify: false });
     expect(res.handoff?.invite).toBe("not_requested");
     expect(sendEmail).not.toHaveBeenCalled();
-    expect(inserts).toContainEqual(expect.objectContaining({ description: "Approved without the vote invite email" }));
+    expect(inserts).toContainEqual(expect.objectContaining({ description: "Approved without the approval letter" }));
   });
 
   it("carries a rate limit back to the admin instead of claiming the invite went out", async () => {
@@ -148,12 +205,87 @@ describe("setApplicationStatus", () => {
   });
 });
 
+/** What only a running Season can say. None of it may reach someone while the calls are paused. */
+const CALL_PROMISES =
+  /vote for (?:your|a) (?:weekly )?call time|on the list for every session|before each one|add them to your calendar|next session is|last session|next season/i;
+
+describe("approving a project while the calls are paused", () => {
+  beforeEach(() => {
+    seasonPaused = true;
+    seasonRows = [...RAN, ...NEVER_MET];
+  });
+
+  // The Season has not finished, whatever its planned dates do.
+  it.each([BEFORE_THE_PLAN_ENDS, AFTER_THE_PLAN_ENDS])("on %s sends the welcome with the recordings, and no vote, call or calendar", async (day) => {
+    on(day);
+    const mail = await approve();
+    // Its own template: the vote invite is still owed once the calls are back.
+    expect(mail.template).toBe(VOTE_INVITE_PAUSED_TEMPLATE);
+    expect(sendEmail.mock.calls[0][0].inquiryId).toBe(7);
+    expect(`${mail.subject}\n${mail.text}`).not.toMatch(CALL_PROMISES);
+    expect(mail.text).toContain(LIVE_PAUSE_NOTICE.heading);
+    expect(mail.text).toContain(LIVE_PAUSE_NOTICE.whenBack);
+    expect(inserts).toContainEqual(expect.objectContaining({ eventType: "email_sent", description: expect.stringContaining("calls are paused") }));
+  });
+});
+
+describe("approving a project when the calls are not paused", () => {
+  it("with weeks on the calendar: the vote, the reminders and the next session", async () => {
+    const mail = await approve();
+    expect(mail.template).toBe(VOTE_INVITE_TEMPLATE);
+    expect(mail.subject).toContain("vote for your call time");
+    expect(mail.text).toContain("You are on the list for every session.");
+    expect(mail.text).toContain("The next session is Week 6: Village life, 2026-11-04T18:00:00.000Z.");
+  });
+
+  // Six of the 13 weeks ran and the rest have no dates, so nothing has finished.
+  it.each([BEFORE_THE_PLAN_ENDS, AFTER_THE_PLAN_ENDS])("on %s with no dates set: the vote, and that the dates will come by email", async (day) => {
+    on(day);
+    seasonRows = [...RAN, ...NEVER_MET];
+    const mail = await approve();
+    expect(mail.text).not.toMatch(/last session|next season|on pause/i);
+    expect(mail.text).toContain("The next dates are not set yet. We will email you when they are.");
+    expect(mail.text).toContain("Vote for a call time [https://regencivics.earth/season-schedule]");
+    expect(mail.subject).toContain("vote for your call time");
+    // Its own template: the letter with the dates is still owed once they are set.
+    expect(mail.template).toBe(VOTE_INVITE_NO_DATES_TEMPLATE);
+    expect(inserts).toContainEqual(expect.objectContaining({ eventType: "email_sent", description: expect.stringContaining("Send it again once they are set") }));
+    // Nothing is on the calendar, so there is no session, reminder or calendar to offer.
+    expect(mail.text).not.toMatch(/on the list for every session|before each one|your calendar|next session is/i);
+    expect(mail.text).toContain(`${LIVE_PAUSE_NOTICE.recordingsLabel} [https://regencivics.earth/recordings]`);
+  });
+
+  it("once every week has run: no vote, and the Season has held its last session", async () => {
+    on("2027-03-10T18:00:00Z");
+    seasonRows = [...RAN, ...NEVER_MET.map((r) => ({ ...r, status: "completed" }))];
+    const mail = await approve();
+    expect(mail.text).toContain("Season Two has held its last session.");
+    expect(`${mail.subject}\n${mail.text}`).not.toMatch(/vote for (?:your|a) (?:weekly )?call time/i);
+  });
+});
+
+describe("which letters count, so Admin can list the projects that are due one", () => {
+  it("a letter that says the dates will come by email counts until there are dates", () => {
+    for (const phase of ["before", "running", "finished", "unknown"] as const) {
+      expect(landInviteTemplates(phase)).toEqual([VOTE_INVITE_TEMPLATE]);
+    }
+    expect(landInviteTemplates("between")).toEqual([VOTE_INVITE_TEMPLATE, VOTE_INVITE_NO_DATES_TEMPLATE]);
+    // The welcome from a pause has no vote, so it stops counting as soon as the vote is back.
+    expect(landInviteTemplates("paused")).toEqual([VOTE_INVITE_TEMPLATE, VOTE_INVITE_NO_DATES_TEMPLATE, VOTE_INVITE_PAUSED_TEMPLATE]);
+  });
+
+  it("for the Circle, a break's welcome counts only while the break is on", () => {
+    expect(inviteTemplates("invite", "welcome", true)).toEqual(["invite", "welcome"]);
+    expect(inviteTemplates("invite", "welcome", false)).toEqual(["invite"]);
+  });
+});
+
 describe("voteInviteEmail", () => {
   const base = {
     recipientName: "Sam",
     projectName: "Riverbend <Farm>",
     seasonName: "Season Two",
-    running: true,
+    phase: "running" as SeasonPhase,
     next: { title: "Week 4", start: new Date("2026-10-20T21:00:00Z") },
     footerHtml: "<p>footer</p>",
   };
@@ -170,14 +302,41 @@ describe("voteInviteEmail", () => {
   });
 
   it("points to the next Season when this one has finished", () => {
-    const { html } = voteInviteEmail({ ...base, running: false, next: null });
+    const { subject, html } = voteInviteEmail({ ...base, phase: "finished", next: null });
     expect(html).toContain("has held its last session");
     expect(html).not.toContain("Vote for a call time");
+    expect(subject).toBe("Riverbend <Farm> is accepted: welcome to Season Two");
+  });
+
+  it("while the calls are paused: subject and text say so, in the site's own words", () => {
+    const { subject, html } = voteInviteEmail({ ...base, phase: "paused" });
+    expect(subject).toBe("Riverbend <Farm> is accepted: welcome to Season Two");
+    const text = emailText(html);
+    expect(text).toContain("Hi Sam,");
+    expect(text).toContain("Riverbend <Farm> is accepted into the ReGen Civics incubator.");
+    expect(text).toContain(LIVE_PAUSE_NOTICE.heading);
+    expect(text).toContain(LIVE_PAUSE_NOTICE.whenBack);
+    expect(text).toContain(`${LIVE_PAUSE_NOTICE.recordingsLabel} [https://regencivics.earth/recordings]`);
+    expect(text).toContain("[https://regencivics.earth/apply/status]");
+    expect(`${subject}\n${text}`).not.toMatch(CALL_PROMISES);
+    expect(html).not.toContain("/season-schedule");
+    expect(html).not.toContain("Week 4");
+    // One button, so there is one obvious thing to do.
+    expect(html.match(/display:inline-block;background:#1a472a/g)).toHaveLength(1);
+  });
+
+  it("while the calls run: subject and text invite the project to vote and join", () => {
+    const { subject, html } = voteInviteEmail(base);
+    const text = emailText(html);
+    expect(subject).toBe("Riverbend <Farm> is accepted: vote for your call time");
+    expect(text).toContain("Vote for a call time [https://regencivics.earth/season-schedule]");
+    expect(text).toContain("The next session is Week 4");
+    expect(text).not.toMatch(/on pause|recordings/i);
   });
 
   it("follows the writing rules: no em dashes", () => {
-    for (const running of [true, false]) {
-      const { subject, html } = voteInviteEmail({ ...base, running });
+    for (const phase of ["unknown", "before", "running", "paused", "between", "finished"] as const) {
+      const { subject, html } = voteInviteEmail({ ...base, phase });
       expect(subject + html).not.toMatch(/—/);
     }
   });

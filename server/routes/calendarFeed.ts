@@ -10,6 +10,7 @@
  *   GET /regen-civics-all-events.ics  legacy alias, see below
  *   GET /join                       on-site join page
  *   GET /join?e=<eventId>           that event's stored room, or the join page
+ *                                   (either one says so while the calls are paused)
  *
  * Raw Express rather than tRPC: calendar clients issue a plain unauthenticated
  * GET and expect `text/calendar`. tRPC's JSON envelope would be meaningless.
@@ -34,7 +35,15 @@ import {
 import { eq } from "drizzle-orm";
 import { getDb } from "../db";
 import { events } from "../../drizzle/schema";
-import { joinLandingHtml, parseJoinEventId, resolveJoinRedirectTarget } from "../lib/joinRedirect";
+import {
+  joinLandingHtml,
+  joinPauseFor,
+  parseJoinEventId,
+  resolveJoinRedirectTarget,
+  type JoinPauseStatus,
+} from "../lib/joinRedirect";
+import { livePauseStatus } from "../lib/livePause";
+import { isCirclePaused } from "../lib/interopCircle";
 
 const log = logger("calendar-feed");
 
@@ -58,6 +67,17 @@ function sendCalendar(res: Response, body: string, filename: string): void {
   // The feed is public but it is not a page. Keep it out of the index.
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
   res.status(200).send(body);
+}
+
+/** What is paused right now. Unreadable counts as running: a database hiccup must not shut a live call. */
+async function joinPauses(): Promise<JoinPauseStatus> {
+  try {
+    const [live, circle] = await Promise.all([livePauseStatus(), isCirclePaused()]);
+    return { ...live, circle };
+  } catch (err) {
+    log.error("join pause lookup failed", { err });
+    return { season2: false, open_access: false, circle: false };
+  }
 }
 
 async function serveFeed(kind: FeedKind, filename: string, res: Response): Promise<void> {
@@ -132,11 +152,15 @@ export function registerCalendarFeedRoutes(app: Express): void {
    * Optional `?e=<eventId>`: look up that event and redirect to a stored
    * http(s) room on another host. The old studio host is skipped. Missing
    * id, missing row, or no safe room → the on-site join page.
+   *
+   * A paused series answers with the pause page before any room is looked at.
    */
   app.get("/join", async (req: Request, res: Response) => {
     res.setHeader("Cache-Control", "public, max-age=300");
 
+    const paused = await joinPauses();
     const eventId = parseJoinEventId(req.query.e);
+    let pause = joinPauseFor(null, paused);
     let target: string | null = null;
     if (eventId != null) {
       try {
@@ -144,13 +168,17 @@ export function registerCalendarFeedRoutes(app: Express): void {
         if (database) {
           const [row] = await database
             .select({
+              title: events.title,
+              type: events.type,
+              season: events.season,
               riversideRoomUrl: events.riversideRoomUrl,
               zoomUrl: events.zoomUrl,
             })
             .from(events)
             .where(eq(events.id, eventId))
             .limit(1);
-          target = resolveJoinRedirectTarget(row ?? null);
+          pause = joinPauseFor(row ?? null, paused);
+          target = pause ? null : resolveJoinRedirectTarget(row ?? null);
         }
       } catch (err) {
         log.error("join redirect event lookup failed", { eventId, err });
@@ -163,6 +191,6 @@ export function registerCalendarFeedRoutes(app: Express): void {
       return;
     }
 
-    res.status(200).type("html").send(joinLandingHtml());
+    res.status(200).type("html").send(joinLandingHtml(pause, { callTimeVote: !paused.season2 }));
   });
 }
