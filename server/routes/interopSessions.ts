@@ -30,6 +30,7 @@ import { TRPCError } from "@trpc/server";
 import {
   INTEROP_PAUSED_NOTICE,
   INTEROP_PAUSED_SETTING,
+  INTEROP_RETURN_SETTING,
   INTEROP_PIN_SETTING,
   INTEROP_SLOTS_SETTING,
   INTEROP_SLOT_KEYS as INTEROP_SLOTS,
@@ -657,6 +658,11 @@ export const interopSessionsRouter = router({
   adminSetPaused: adminProcedure
     .input(z.object({ paused: z.boolean() }))
     .mutation(async ({ input }) => {
+      // The pause letter promised everyone signed up the new time first. This
+      // notes the return, so the card can offer that letter; nothing goes out here.
+      if (!input.paused && (await isCirclePaused())) {
+        await setSiteSetting(INTEROP_RETURN_SETTING, JSON.stringify({ id: Math.floor(Date.now() / 1000) }));
+      }
       await setSiteSetting(INTEROP_PAUSED_SETTING, input.paused ? "1" : "");
       if (!input.paused) {
         const database = await getDb();

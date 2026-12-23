@@ -140,11 +140,12 @@ describe("/season-schedule", () => {
     expect(screen.queryByRole("link", { name: /Add the season to your calendar/ })).toBeNull();
   });
 
-  it("between dates with a time the organizers set: names the time", () => {
+  it("between dates with a time the organizers set: asks for no votes, since they would move nothing", () => {
     setPause(false);
-    mockData["seasonSchedule.state"] = { ...PAUSED_SEASON_STATE, pinned: true };
+    mockData["seasonSchedule.state"] = { ...PAUSED_SEASON_STATE, setByHand: true };
     render(<SeasonSchedule />);
-    expect(body()).toContain("The organizers have set Wednesdays at 10am Pacific for now. The vote keeps counting.");
+    expect(screen.queryByRole("button", { name: "I can make this" })).toBeNull();
+    expect(body()).not.toMatch(/keeps following the vote|vote moves/i);
   });
 
   it("finished: says so, with nothing to vote on and no dates to wait for", () => {

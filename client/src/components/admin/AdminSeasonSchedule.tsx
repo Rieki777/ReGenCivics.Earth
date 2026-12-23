@@ -72,7 +72,8 @@ function SeasonNotes({ season }: { season: string }) {
   });
   const byWeek = new Map<string, NonNullable<typeof notes.data>>();
   for (const n of notes.data ?? []) {
-    const key = n.week == null ? "After the Season" : `Before Week ${n.week}`;
+    // Filed with no week during a pause and between dates, as well as after the last one.
+    const key = n.week == null ? "While no session was ahead" : `Before Week ${n.week}`;
     byWeek.set(key, [...(byWeek.get(key) ?? []), n]);
   }
   return (
@@ -153,7 +154,8 @@ export function AdminSeasonSchedule({ season = ACTIVE_SEASON }: { season?: strin
   const data = state.data;
   const offered = data?.offered ?? [];
   const busy = pin.isPending || sync.isPending || setOffered.isPending || setStart.isPending;
-  const lastResult = pin.data?.result ?? sync.data?.result ?? setOffered.data?.result ?? setStart.data?.result;
+  // Null when the change is saved and another run had the schedule (syncSeasonNow).
+  const lastResult = [pin, sync, setOffered, setStart].find((m) => m.data)?.data?.result;
 
   const [startInput, setStartInput] = useState("");
   useEffect(() => {
@@ -193,7 +195,8 @@ export function AdminSeasonSchedule({ season = ACTIVE_SEASON }: { season?: strin
           moves to it, and everyone the sessions remind gets the result by email even if nothing moved. After that the
           Season follows the vote like the Circle: a time that leads for {SEASON_LEAD_SETTLE_HOURS}h moves every
           session more than {SEASON_FREEZE_HOURS}h out, with one email per move. A session meets on the chosen day on
-          or after its week's original date. Ties keep the current time; a pin overrides the vote. The page shows only
+          or after its week's original date, or its new date once the sessions have come back from a pause. Ties keep
+          the current time; a pin overrides the vote, and the page then asks for none. The page shows only
           shares of projects until enough projects vote, then names them. Editing a session above locks it in place.
         </CardDescription>
       </CardHeader>
@@ -231,8 +234,8 @@ export function AdminSeasonSchedule({ season = ACTIVE_SEASON }: { season?: strin
               ({data.tally.voters} {data.tally.voters === 1 ? "person" : "people"}); the page names them from{" "}
               {data.revealNamesAt}. Sessions follow{" "}
               <span className="text-white font-semibold">{data.scheduled.label}</span>
-              {data.pinned ? " (pinned)" : ""}.
-              {data.decidedAt && data.leader && data.leader !== data.scheduled.key && !data.pinned && data.leaderSince
+              {data.held ? " (set by hand)" : data.pinned ? " (pinned)" : ""}.
+              {data.decidedAt && data.leader && data.leader !== data.scheduled.key && !data.setByHand && data.leaderSince
                 ? ` ${offered.find((o) => o.key === data.leader)?.label ?? data.leader} leads since ${when(new Date(data.leaderSince))} and takes over after a day in front.`
                 : ""}
             </p>
@@ -273,7 +276,7 @@ export function AdminSeasonSchedule({ season = ACTIVE_SEASON }: { season?: strin
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-white/70">Pin to</span>
               <Select
-                value={data.pinned ?? "vote"}
+                value={data.held ? "held" : data.pinned ?? "vote"}
                 onValueChange={(v) => pin.mutate({ season, slot: v === "vote" ? null : (v as SeasonSlotKey) })}
                 disabled={busy}
               >
@@ -281,6 +284,11 @@ export function AdminSeasonSchedule({ season = ACTIVE_SEASON }: { season?: strin
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  {data.held && (
+                    <SelectItem value="held" disabled>
+                      {seasonSlot(data.held.key, data.held.hourPT).label}, set by hand
+                    </SelectItem>
+                  )}
                   <SelectItem value="vote">Follow the vote</SelectItem>
                   {offered.map((s) => (
                     <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>
@@ -305,6 +313,9 @@ export function AdminSeasonSchedule({ season = ACTIVE_SEASON }: { season?: strin
               is public.
             </label>
 
+            {lastResult === null && (
+              <p className="text-white/60" role="status">Saved. The sessions follow within five minutes.</p>
+            )}
             {lastResult && (
               <p className="text-white/60">
                 Last sync: {lastResult.moved} {lastResult.moved === 1 ? "session" : "sessions"} moved, {lastResult.notified}{" "}
@@ -371,7 +382,7 @@ export function AdminSeasonSchedule({ season = ACTIVE_SEASON }: { season?: strin
                     <span className="w-16 text-white/50">Week {s.week}</span>
                     <span>{when(s.startTime)}</span>
                     {s.status !== "upcoming" && <span className="text-white/50">{s.status}</span>}
-                    {s.manualOverride && <span className="text-amber-300">edited, stays put</span>}
+                    {s.staysPut && <span className="text-amber-300">edited, stays put</span>}
                   </li>
                 ))}
               </ul>

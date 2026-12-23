@@ -36,14 +36,23 @@ import {
   seasonScheduleVotes,
 } from "../../drizzle/schema";
 import { getDb, setSiteSetting } from "../db";
-import { getSiteSettings } from "./siteSettings";
+import { getSiteSettings, lockSetting, saveSetting, type Tx } from "./siteSettings";
 import { APP_BASE_URL, sendEmail } from "../_core/email";
 import { withJobLock } from "./jobLock";
 import { communityTopicForAudience, resolveAutoReminderRecipients } from "../jobs/eventReminders";
 import { managePreferencesUrl } from "./emailPrefs";
-import { SESSION_TIME_ZONE, zoneName } from "@shared/sessionClock";
+import { SESSION_TIME_ZONE, sessionWhen, zoneName } from "@shared/sessionClock";
 import { liveSeriesOf } from "@shared/livePause";
-import { seasonProgress, type SeasonPhase } from "@shared/seasonProgress";
+import { seasonProgress, takesTimeVotes, type SeasonPhase } from "@shared/seasonProgress";
+import {
+  movedByHand,
+  parseReturnLetterState,
+  parseSeasonReturn,
+  returnLetterWaiting,
+  withNewDates,
+  type ReturnLetterState,
+  type SeasonReturn,
+} from "@shared/seasonReturn";
 import { isSeriesPaused } from "./livePause";
 import { isAlwaysIncluded } from "./reminderAlwaysInclude";
 import {
@@ -113,6 +122,18 @@ export type SeasonVotes = Awaited<ReturnType<typeof readSeasonVotes>>;
 export type SeasonState = {
   season: string;
   name: string;
+  /** The Season's rules, with the new dates of any week that came back after a pause. */
+  config: SeasonScheduleConfig;
+  /** The last time the Season came back, if it has. */
+  back: SeasonReturn | null;
+  /** The letter about it, once an admin has sent one. */
+  returnLetter: ReturnLetterState | null;
+  /** The time an admin set by hand; null while the vote or a pin decides. */
+  held: SeasonSlotTime | null;
+  /** By hand or by a pin: the vote moves nothing, so no page asks for one. */
+  setByHand: boolean;
+  /** The time the vote gives (or the pin), whatever an admin set by hand. */
+  voted: SeasonSlot;
   offered: SeasonSlot[];
   tally: SeasonTally;
   /** The raw vote rows (no voter keys), for the register. Never returned to the public as-is. */
@@ -144,7 +165,9 @@ export async function resolveSeasonState(
   now: Date,
   clean: (raw: string | null | undefined) => string | null = plain,
 ): Promise<SeasonState> {
-  const names = ["offered", "follows_from", "pinned", "applied", "leader", "decided", "selection_videos"] as const;
+  const names = [
+    "offered", "follows_from", "pinned", "applied", "leader", "decided", "selection_videos", "held", "return", "return_letter",
+  ] as const;
   const [settings, rows] = await Promise.all([
     getSiteSettings(names.map((name) => seasonSettingKey(config.season, name))),
     readSeasonVotes(database, config.season).catch((err: unknown): SeasonVotes => {
@@ -153,7 +176,7 @@ export async function resolveSeasonState(
       return [];
     }),
   ]);
-  const [offeredRaw, followsRaw, pinnedRaw, appliedRaw, leaderRaw, decidedRaw, videosRaw] = names.map(
+  const [offeredRaw, followsRaw, pinnedRaw, appliedRaw, leaderRaw, decidedRaw, videosRaw, heldRaw, backRaw, letterRaw] = names.map(
     (name) => settings.get(seasonSettingKey(config.season, name)) ?? null,
   );
   const offered = parseOfferedTimes(offeredRaw, config.offered);
@@ -163,6 +186,8 @@ export async function resolveSeasonState(
   const decidedAt = decided && Number.isFinite(decided.getTime()) ? decided : null;
   const pinned = isSeasonSlotKey(pinnedRaw) ? pinnedRaw : null;
   const applied = parseSlotTime(appliedRaw);
+  const held = parseSlotTime(heldRaw);
+  const back = parseSeasonReturn(backRaw);
 
   const tally = tallySeasonVotes(rows, offered, clean);
   const leader = seasonLeader(tally.counts, offered, (applied ?? config.opening).key);
@@ -174,7 +199,7 @@ export async function resolveSeasonState(
     await setSiteSetting(seasonSettingKey(config.season, "leader"), JSON.stringify({ slot: leader, since: leaderSince }));
   }
 
-  const slot = resolveSeasonSlot({
+  const rules = {
     pinned,
     leader,
     leaderSince,
@@ -184,10 +209,18 @@ export async function resolveSeasonState(
     opening: config.opening,
     offered,
     nowMs: now.getTime(),
-  });
+  };
+  const slot = resolveSeasonSlot({ ...rules, held });
+  const voted = resolveSeasonSlot(rules);
   return {
     season: config.season,
     name: config.name,
+    config: withNewDates(config, back?.weeks),
+    back,
+    returnLetter: parseReturnLetterState(letterRaw),
+    held,
+    setByHand: held != null || (pinned != null && offered.some((o) => o.key === pinned)),
+    voted: seasonSlot(voted.key, voted.hourPT),
     offered,
     tally,
     votes: rows,
@@ -305,7 +338,7 @@ export async function seasonFeedbackCount(database: Db, season: string, week: nu
 }
 
 /** Every episode row of a Season, week order. */
-export async function seasonEpisodeRows(database: Db, season: string) {
+export async function seasonEpisodeRows(database: Db | Tx, season: string) {
   return database
     .select({
       id: events.id,
@@ -328,10 +361,14 @@ export async function seasonEpisodeRows(database: Db, season: string) {
  */
 export async function seasonStanding(database: Db, config: SeasonScheduleConfig, now: Date) {
   const series = liveSeriesOf({ season: config.season, type: "episode" });
-  const [rows, paused] = await Promise.all([
+  const [held, pinned, offered] = (["held", "pinned", "offered"] as const).map((part) => seasonSettingKey(config.season, part));
+  const [rows, paused, settings] = await Promise.all([
     seasonEpisodeRows(database, config.season),
     series ? isSeriesPaused(series) : false,
+    getSiteSettings([held, pinned, offered]),
   ]);
+  const setByHand = parseSlotTime(settings.get(held)) != null
+    || parseOfferedTimes(settings.get(offered), config.offered).some((o) => o.key === settings.get(pinned));
   const progress = seasonProgress({
     rows: rows.map((r) => ({
       week: r.week,
@@ -345,7 +382,7 @@ export async function seasonStanding(database: Db, config: SeasonScheduleConfig,
   });
   const { next } = progress;
   const title = rows.find((r) => new Date(r.startTime).getTime() === next?.start.getTime())?.title ?? "";
-  return { ...progress, next: next && { ...next, title } };
+  return { ...progress, next: next && { ...next, title }, setByHand };
 }
 
 /**
@@ -362,8 +399,24 @@ export async function activeSeasonPhase(now: Date = new Date()): Promise<SeasonP
   }
 }
 
+/**
+ * Whether a page or a letter may ask for a vote on the active Season's weekly
+ * time. False when it cannot be read: leaving the line out costs nothing.
+ */
+export async function activeSeasonVoteOpen(now: Date = new Date()): Promise<boolean> {
+  try {
+    const database = await getDb();
+    if (!database) return false;
+    const { phase, setByHand } = await seasonStanding(database, SEASON_SCHEDULES[ACTIVE_SEASON], now);
+    return takesTimeVotes(phase, setByHand);
+  } catch (err) {
+    console.warn("[seasonSchedule] could not read whether the vote is open:", err);
+    return false;
+  }
+}
+
 /** Mark the offsets already due at a session's new start as handled. Returns how many. */
-async function claimOverdueReminders(database: Db, eventId: number, newStart: Date, now: Date): Promise<number> {
+export async function claimOverdueReminders(database: Db | Tx, eventId: number, newStart: Date, now: Date): Promise<number> {
   const [config] = await database
     .select({ offsetsJson: eventAutoReminders.offsetsJson })
     .from(eventAutoReminders)
@@ -396,13 +449,7 @@ function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-export function sessionWhen(start: Date): string {
-  const date = start.toLocaleDateString("en-US", {
-    weekday: "long", month: "long", day: "numeric", timeZone: SESSION_TIME_ZONE,
-  });
-  const time = start.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: SESSION_TIME_ZONE });
-  return `${date} at ${time} ${zoneName(start, SESSION_TIME_ZONE)}`;
-}
+export { sessionWhen };
 
 /**
  * The footer the reminders use, so a move notice explains itself the same way:
@@ -428,6 +475,8 @@ function moveEmailHtml(opts: {
   next: string | null;
   list: string;
   footer: string;
+  /** An admin moved it. The letter used to thank the vote either way. */
+  setByHand: boolean;
 }): string {
   const p = 'style="color:#444;line-height:1.7;"';
   const hello = opts.name ? `<p ${p}>Hi ${escapeHtml(opts.name)},</p>` : "";
@@ -436,7 +485,7 @@ function moveEmailHtml(opts: {
     : `${escapeHtml(opts.seasonName)} now meets ${escapeHtml(opts.label)}`;
   const lead = opts.kind === "decided"
     ? `The land projects picked the weekly time.${opts.next ? ` The next session is ${escapeHtml(opts.next)}.` : ""} Here is every session still to come:`
-    : "The land projects' vote moved the weekly time. Here is every session still to come:";
+    : `${opts.setByHand ? "The organizers" : "The land projects' vote"} moved the weekly time. Here is every session still to come:`;
   return `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
     <div class="rc-banner" bgcolor="#1a472a" style="background-color:#1a472a;padding:30px 20px;text-align:center;border-radius:8px 8px 0 0;">
       <h1 class="rc-banner-title" style="color:#ffffff;margin:0;font-size:22px;">ReGen Civics</h1>
@@ -448,7 +497,7 @@ function moveEmailHtml(opts: {
       <p ${p}>${lead}</p>
       <ul ${p}>${opts.list}</ul>
       <p ${p}>If you subscribed to the ${escapeHtml(opts.seasonName)} calendar, it already shows these times. Reminders still come before each session.</p>
-      <p ${p}>If your week changes, change your picks on the Season Schedule and the time moves with the group.</p>
+      ${opts.setByHand ? "" : `<p ${p}>If your week changes, change your picks on the Season Schedule and the time moves with the group.</p>`}
       <a href="${APP_BASE_URL}/season-schedule" style="display:inline-block;background:#1a472a;color:#ffffff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:15px;border:2px solid #ffffff;margin-top:8px;">The Season Schedule</a>
       ${opts.footer}
     </div>
@@ -470,6 +519,7 @@ async function notifySeason(
   kind: SeasonNoticeKind,
   eventIds: number[],
   label: string,
+  setByHand: boolean,
   now: Date,
 ): Promise<number> {
   if (!eventIds.length) return 0;
@@ -506,7 +556,7 @@ async function notifySeason(
       await sendEmail({
         to: [person.email],
         subject,
-        html: moveEmailHtml({ kind, name: person.name ?? null, seasonName: config.name, label, next, list, footer }),
+        html: moveEmailHtml({ kind, name: person.name ?? null, seasonName: config.name, label, next, list, footer, setByHand }),
         template: kind === "decided" ? "season_schedule_decided" : "season_schedule_moved",
         recipientName: person.name ?? undefined,
       });
@@ -518,9 +568,13 @@ async function notifySeason(
   return sent;
 }
 
-/** One Season: record the time that applies, then move the rows that should follow it. */
-export async function syncSeason(database: Db, config: SeasonScheduleConfig, now: Date): Promise<SeasonSyncResult> {
-  const state = await resolveSeasonState(database, config, now);
+/**
+ * One Season: record the time that applies, then move the rows that should
+ * follow it. Run it under the season-schedules lock (syncSeasonSchedules).
+ */
+export async function syncSeason(database: Db, published: SeasonScheduleConfig, now: Date): Promise<SeasonSyncResult> {
+  const state = await resolveSeasonState(database, published, now);
+  const { config, back } = state;
   const slot: SeasonSlotTime = { key: state.scheduled.key, hourPT: state.scheduled.hourPT };
   const rows = await seasonEpisodeRows(database, config.season);
   // During a pause and between dates there is nothing to move. The time is not
@@ -551,7 +605,7 @@ export async function syncSeason(database: Db, config: SeasonScheduleConfig, now
       week: r.week,
       start: new Date(r.startTime),
       status: r.status,
-      manualOverride: !!r.manualOverride,
+      manualOverride: movedByHand({ week: r.week, start: new Date(r.startTime), manualOverride: !!r.manualOverride }, back),
     })),
     slot,
     now,
@@ -563,14 +617,33 @@ export async function syncSeason(database: Db, config: SeasonScheduleConfig, now
     // Claim first, then move: the reminder sweep never sees the new start
     // without its overdue offsets already marked.
     claimedReminders += await claimOverdueReminders(database, move.id, move.to, now);
-    await database
-      .update(events)
-      .set({
-        startTime: move.to,
-        endTime: new Date(move.to.getTime() + config.minutes * 60_000),
-        timezone: zoneName(move.to, SESSION_TIME_ZONE),
-      })
-      .where(eq(events.id, move.id));
+  }
+  const write = async (on: Db | Tx) => {
+    for (const move of moves) {
+      await on
+        .update(events)
+        .set({
+          startTime: move.to,
+          endTime: new Date(move.to.getTime() + config.minutes * 60_000),
+          timezone: zoneName(move.to, SESSION_TIME_ZONE),
+        })
+        .where(eq(events.id, move.id));
+    }
+  };
+  if (moves.some((m) => config.redated?.includes(m.week))) {
+    // A week with a new date is "moved by hand" once it leaves the start noted
+    // for it, so the two are written together or not at all.
+    await database.transaction(async (tx) => {
+      const key = seasonSettingKey(config.season, "return");
+      const noted = parseSeasonReturn(await lockSetting(tx, key));
+      await write(tx);
+      if (!noted) return;
+      const weeks = { ...noted.weeks };
+      for (const m of moves) if (weeks[m.week]) weeks[m.week] = { ...weeks[m.week], start: m.to.toISOString() };
+      await saveSetting(tx, key, JSON.stringify({ ...noted, weeks }));
+    });
+  } else {
+    await write(database);
   }
   if (moves.length) {
     console.log(`[seasonSchedule] ${config.season}: moved ${moves.length} sessions to ${state.scheduled.label}`);
@@ -580,10 +653,10 @@ export async function syncSeason(database: Db, config: SeasonScheduleConfig, now
     // Announced whatever the result, so a Saturday win (nothing moves) still
     // tells everyone the next session is on.
     const upcoming = rows.filter((r) => r.status === "upcoming").map((r) => r.id);
-    notified = await notifySeason(database, config, "decided", upcoming, state.scheduled.label, now);
+    notified = await notifySeason(database, config, "decided", upcoming, state.scheduled.label, state.setByHand, now);
     console.log(`[seasonSchedule] ${config.season}: decided on ${state.scheduled.label}, ${notified} told`);
-  } else if (moves.length && changed) {
-    notified = await notifySeason(database, config, "moved", moves.map((m) => m.id), state.scheduled.label, now);
+  } else if (moves.length && changed && !returnLetterWaiting(back, state.returnLetter)) {
+    notified = await notifySeason(database, config, "moved", moves.map((m) => m.id), state.scheduled.label, state.setByHand, now);
   }
   return { season: config.season, slot, moved: moves.length, claimedReminders, notified, decided: firstDecision };
 }
@@ -625,6 +698,19 @@ export function syncSeasonSchedules(opts: { force?: boolean; now?: Date; season?
       running = null;
     });
   return running;
+}
+
+/**
+ * After an admin's change to one Season. Null while another server has the
+ * schedule, or the letter about new dates is going out (returnLetter.ts): the
+ * change is saved, and the reminder timer carries it within five minutes.
+ */
+export async function syncSeasonNow(config: SeasonScheduleConfig): Promise<SeasonSyncResult | null> {
+  const run = await withJobLock("season-schedules", async () => {
+    const database = await getDb();
+    return database ? syncSeason(database, config, new Date()) : null;
+  }, { waitSeconds: 10 });
+  return run.ran ? run.value : null;
 }
 
 async function runAll(now: Date, only?: string): Promise<SeasonSyncResult[]> {

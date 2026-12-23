@@ -446,6 +446,8 @@ export type VoteInviteCopyInput = {
   /** Where the Season stands (shared/seasonProgress.ts). */
   phase: SeasonPhase;
   next: VoteInviteSession | null;
+  /** An admin set the weekly time, so there is no vote to invite anyone to. */
+  setByHand?: boolean;
   footerHtml: string;
 };
 
@@ -471,6 +473,8 @@ export function voteInviteEmail(input: VoteInviteCopyInput): { subject: string; 
   const recordingsUrl = toAbsoluteUrl(LIVE_PAUSE_NOTICE.recordingsHref, { campaign: "vote-invite" });
   const recordingsLine = `<p ${p}>Watch the sessions we have shared so far with your team, at your own pace.</p>`;
 
+  /** The step about the calls: the second, or the first with no vote before it. */
+  const calls = input.setByHand ? 1 : 2;
   const steps = input.phase === "paused"
     ? `
       <h3 ${h3}>1. The weekly calls</h3>
@@ -492,24 +496,24 @@ export function voteInviteEmail(input: VoteInviteCopyInput): { subject: string; 
       <p ${p}>Your status page keeps every next step in one place: your project page, the readiness checklist and your campaign.</p>
       ${button(statusUrl, "Open your status page")}`
     : `
-      <h3 ${h3}>1. Vote for your weekly call time</h3>
+      ${input.setByHand ? "" : `<h3 ${h3}>1. Vote for your weekly call time</h3>
       <p ${p}>The land projects in ${season} choose the weekly call time together. Mark every time your team can make, and the time that works for the most projects becomes the Season's call. You can change your picks any week, and the call moves with the group.</p>
-      ${button(voteUrl, "Vote for a call time")}
+      ${button(voteUrl, "Vote for a call time")}`}
       ${input.phase === "between"
-        ? `<h3 ${h3}>2. The weekly calls</h3>
+        ? `<h3 ${h3}>${calls}. The weekly calls</h3>
       <p ${p}>${textForEmail(DATES_NOT_SET)}</p>
       ${recordingsLine}
       <p ${p}><a href="${textForEmail(recordingsUrl)}" style="color:#1a472a;font-weight:bold;">${textForEmail(LIVE_PAUSE_NOTICE.recordingsLabel)}</a></p>`
-        : `<h3 ${h3}>2. Join the calls</h3>
+        : `<h3 ${h3}>${calls}. Join the calls</h3>
       <p ${p}>You are on the list for every session. A reminder with the link to join arrives before each one, so you only need to watch your inbox.</p>
       ${next}
       <p ${p}><a href="${textForEmail(scheduleUrl)}" style="color:#1a472a;font-weight:bold;">See every session and add them to your calendar</a></p>`}
-      <h3 ${h3}>3. Your next steps</h3>
+      <h3 ${h3}>${calls + 1}. Your next steps</h3>
       <p ${p}>Your status page keeps every next step in one place: your project page, the readiness checklist and your campaign.</p>
       ${button(statusUrl, "Open your status page")}`;
 
   return {
-    subject: input.phase === "paused" || input.phase === "finished" || input.phase === "unknown"
+    subject: input.phase === "paused" || input.phase === "finished" || input.phase === "unknown" || input.setByHand
       ? `${textForSubject(input.projectName)} is accepted: welcome to ${textForSubject(input.seasonName)}`
       : `${textForSubject(input.projectName)} is accepted: vote for your call time`,
     html: `
@@ -541,7 +545,7 @@ export async function sendVoteInvite(
   try {
     const standing = await activeSeasonStanding(opts.now);
     phase = standing.phase;
-    outcome = await attemptVoteInvite(app, { force: opts.force, phase, next: standing.next });
+    outcome = await attemptVoteInvite(app, { force: opts.force, phase, next: standing.next, setByHand: standing.setByHand });
   } catch (err) {
     console.error("[approvalHandoff] approval letter not sent, a read failed:", err);
     outcome = "read_failed";
@@ -564,7 +568,7 @@ export async function sendVoteInvite(
 
 async function attemptVoteInvite(
   app: HandoffApplication,
-  { force, phase, next }: { force?: boolean; phase: SeasonPhase; next: VoteInviteSession | null },
+  { force, phase, next, setByHand }: { force?: boolean; phase: SeasonPhase; next: VoteInviteSession | null; setByHand: boolean },
 ): Promise<VoteInviteOutcome> {
   if (!isApprovedStatus(app.status)) return "not_approved";
   if (!app.contactEmail) return "no_email";
@@ -576,6 +580,7 @@ async function attemptVoteInvite(
     seasonName: SEASON_SCHEDULES[ACTIVE_SEASON].name,
     phase,
     next,
+    setByHand,
     footerHtml: await moveFooterHtml(app.contactEmail, "season2"),
   });
 

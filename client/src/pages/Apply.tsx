@@ -21,7 +21,7 @@ import { BackButton } from "@/components/BackButton";
 import { BannerDisplay } from "@/components/BannerDisplay";
 import { ApplicationsNotice } from "@/components/ApplicationsNotice";
 import { ApplySignedOut, type ApplyStep } from "@/components/apply/ApplySignedOut";
-import { useLivePause } from "@/components/LivePauseNotice";
+import { useSeasonCalls } from "@/components/CallTimeVoteNudge";
 import {
   APPLICATIONS,
   APPLICATIONS_STATUS,
@@ -31,6 +31,7 @@ import {
   type IntakeStatus,
 } from "@shared/applicationWindow";
 import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
+import type { SeasonPhase } from "@shared/seasonProgress";
 import { NeedsOffersFields } from "@/components/NeedsOffersFields";
 import { PageWrapper } from "@/components/PageWrapper";
 import { analytics } from "@/lib/analytics";
@@ -257,16 +258,20 @@ const GARDENER_FIELD_KEYS: Array<keyof FormData> = [
 
 /**
  * Trusted grounding for the Gardener so she can answer program questions. It
- * follows the intake window and the live-session pause, like the page around her.
+ * follows the intake window and where the Season's live sessions stand, like
+ * the page around her. With no date set she must not name one: between dates
+ * she had no word of that, and would have made a time up.
  */
-export function gardenerContext(intake: IntakeStatus, callsPaused: boolean): string {
+export function gardenerContext(intake: IntakeStatus, calls: SeasonPhase): string {
+  const noDates = calls === "paused" ? LIVE_PAUSE_NOTICE.heading : calls === "between" ? "Season 2's next live sessions" : null;
   return [
     `This is the ReGen Civics land project application for ${intake.reviewing ? `Season ${intake.openSeason}` : "the next incubator season"}.`,
     `Facts you can share if asked: applying is free. ${applicationCopy(intake).status}`,
     ...(intake.rolling ? ["Season 2 began with Selection Day on September 26, 2026, and projects can still join it."] : []),
-    ...(callsPaused
-      ? [`${LIVE_PAUSE_NOTICE.heading} and no dates are set, so never give a date or time for a live call. ${LIVE_PAUSE_NOTICE.ifAccepted} The Season 2 recordings are at regencivics.earth${LIVE_PAUSE_NOTICE.recordingsHref}.`]
+    ...(noDates
+      ? [`${noDates}${calls === "paused" ? " and no dates are set" : " have no dates yet"}, so never give a date or time for a live call. ${LIVE_PAUSE_NOTICE.ifAccepted} The Season 2 recordings are at regencivics.earth${LIVE_PAUSE_NOTICE.recordingsHref}.`]
       : []),
+    ...(calls === "unknown" ? ["You do not know when the next live session is, so never give a date or time for one. The schedule is at regencivics.earth/schedule."] : []),
     "If a project is picked, the team commits about one day a week during the season.",
     "Projects at any stage are welcome: ecovillages, food forests, intentional communities, regenerative farms.",
     "After the talk, the review screen also lets them pin the land on the map, add website and video links, and attach documents.",
@@ -747,7 +752,7 @@ const FormNav = memo(function FormNav({
 
 export default function Apply() {
   const { user, loading: authLoading } = useAuth();
-  const callsPaused = useLivePause().season2;
+  const calls = useSeasonCalls();
   const [, navigate] = useLocation();
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState<FormData>(() => {
@@ -1127,7 +1132,7 @@ export default function Apply() {
 
             <FormCompanion
               formId="land-application"
-              context={gardenerContext(APPLICATIONS, callsPaused)}
+              context={gardenerContext(APPLICATIONS, calls)}
               collected={companionCollected}
               onField={handleGardenerField}
               onTranscript={setTranscript}

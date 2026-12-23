@@ -2,8 +2,15 @@
  * Pause and resume cards for Season 2 and the Open Access sessions, on the
  * Admin Events tab beside the Interoperability Circle's card, working the same
  * way (Rye, 2026-11-09). What a pause does: shared/livePause.ts.
+ *
+ * Season 2's card also ends its pause: new dates, then the letter about them.
+ * Lifting it without dates would leave weeks nobody is reminded of, so Resume
+ * is only there while the old dates are still ahead.
  */
+import { useRef } from "react";
 import { CalendarOff, Loader2 } from "lucide-react";
+import { AdminReturnLetter, type ReturnLetterHandle } from "@/components/admin/AdminReturnLetter";
+import { AdminSeasonReturn } from "@/components/admin/AdminSeasonReturn";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { trpc } from "@/lib/trpc";
@@ -23,23 +30,28 @@ function when(d: Date | string): string {
 
 const DESCRIPTION: Record<LiveSeries, string> = {
   season2:
-    "The weekly Season 2 calls. Pausing cancels every upcoming week, turns off its reminder emails, takes the weeks off subscribers' calendars, and swaps the calendar buttons on the site for the pause notice. Resuming brings back the weeks the pause cancelled.",
+    "The weekly Season 2 calls. Pausing cancels every upcoming week, turns off its reminder emails, takes the weeks off subscribers' calendars, and swaps the calendar buttons on the site for the pause notice. The weeks still to come return with new dates.",
   open_access:
     "The monthly new-moon Open Access calls. Pausing cancels every upcoming session, turns off its reminder emails, takes the sessions off subscribers' calendars, and swaps the calendar buttons on the site for the pause notice. Resuming brings back the sessions the pause cancelled.",
 };
 
 function SeriesCard({ series }: { series: LiveSeries }) {
   const utils = trpc.useUtils();
+  const letter = useRef<ReturnLetterHandle>(null);
+  const isSeason = series === "season2";
   const state = trpc.events.adminLivePause.useQuery({ series });
-  const setPaused = trpc.events.adminSetLivePause.useMutation({
-    onSuccess: () => {
-      void utils.events.adminLivePause.invalidate();
-      void utils.events.livePause.invalidate();
-      void utils.events.adminList.invalidate();
-    },
-  });
+  const refresh = () => {
+    void utils.events.adminLivePause.invalidate();
+    void utils.events.livePause.invalidate();
+    void utils.events.adminList.invalidate();
+    if (!isSeason) return;
+    void utils.liveReturn.invalidate();
+    void utils.seasonSchedule.invalidate();
+  };
+  const setPaused = trpc.events.adminSetLivePause.useMutation({ onSuccess: refresh });
   const data = state.data;
   const label = LIVE_SERIES_LABEL[series];
+  const canResume = !isSeason || !!data?.sessions.some((s) => s.status === "cancelled");
 
   return (
     <Card className="bg-[#0a1f14] border-[#e3ac4f]/30 mt-4">
@@ -58,8 +70,11 @@ function SeriesCard({ series }: { series: LiveSeries }) {
               <p className={data.paused ? "text-amber-300" : "text-white/70"}>
                 {data.paused
                   ? "Paused. Every upcoming session is cancelled and no reminder emails go out."
-                  : "Running. Sessions are on the calendar and reminders send."}
+                  : data.sessions.length || !isSeason
+                    ? "Running. Sessions are on the calendar and reminders send."
+                    : "Not paused, and no session has a date yet."}
               </p>
+              {(!data.paused || canResume) && (
               <Button
                 size="sm"
                 variant="outline"
@@ -67,8 +82,9 @@ function SeriesCard({ series }: { series: LiveSeries }) {
                 onClick={() => setPaused.mutate({ series, paused: !data.paused })}
                 disabled={setPaused.isPending}
               >
-                {data.paused ? `Resume ${label}` : `Pause ${label}`}
+                {data.paused ? (isSeason ? "Resume with the old dates" : `Resume ${label}`) : `Pause ${label}`}
               </Button>
+              )}
             </div>
             {setPaused.data && (
               <p className="text-white/60 text-xs" role="status">
@@ -79,6 +95,12 @@ function SeriesCard({ series }: { series: LiveSeries }) {
             )}
             {setPaused.error && (
               <p className="text-red-300 text-xs" role="alert">{setPaused.error.message}</p>
+            )}
+            {isSeason && (
+              <>
+                <AdminSeasonReturn onBack={() => { refresh(); letter.current?.focus(); }} />
+                <AdminReturnLetter ref={letter} series="season2" />
+              </>
             )}
             <div>
               <p className="text-white/80 mb-1">Upcoming sessions</p>

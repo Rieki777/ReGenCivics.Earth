@@ -475,6 +475,21 @@ export type NewsletterSubscriber = typeof newsletterSubscribers.$inferSelect;
 export type InsertNewsletterSubscriber = typeof newsletterSubscribers.$inferInsert;
 
 /**
+ * Everyone who asked on /schedule, while no sessions had dates, to hear when
+ * the next ones are set. A list of its own because newsletter_subscribers keeps
+ * one source per person: someone already on the newsletter who asked here
+ * looked like everybody else. They hear once their newsletter row is confirmed
+ * (server/lib/returnLetter.ts). drizzle/0313_session_dates_signups.sql.
+ */
+export const sessionDatesSignups = mysqlTable("session_dates_signups", {
+  /** Trimmed and lowercased. */
+  email: varchar("email", { length: 320 }).primaryKey(),
+  /** Where they asked: "quiet_schedule". */
+  source: varchar("source", { length: 32 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+/**
  * Newsletter issue (Outbound campaign). Markdown body, audience JSON
  * `{ sources: string[], activeOnly: boolean }`. Status `scheduled` is a
  * newsletter letter queued for later; it is not an Events auto-reminder.

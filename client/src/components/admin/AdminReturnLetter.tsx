@@ -1,0 +1,165 @@
+/**
+ * The letter that says live sessions are back, on the card of the series it is
+ * about (Season 2, the Interoperability Circle). It shows the letter as people
+ * will read it, who gets it and why, and sends it on an admin's press. The site
+ * then writes to one person a second and carries on without this page
+ * (server/lib/returnLetter.ts). Nothing here until the sessions are back.
+ */
+import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
+import { CheckCircle2, Loader2, Mail, Send } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { trpc } from "@/lib/trpc";
+import { RETURN_REASONS, type ReturnReason, type ReturnSeries } from "@shared/returnLetter";
+import { countWord } from "@shared/seasonProgress";
+
+const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
+const OUTLINE = "min-h-11 border-white/45 bg-transparent text-white hover:bg-white/10 hover:text-white";
+const FATE = { sent: "sent", queued: "on its way", stuck: "may not have arrived", failed: "could not be delivered" } as const;
+
+export type ReturnLetterHandle = { focus: () => void };
+
+export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: ReturnSeries }>(function AdminReturnLetter({ series }, ref) {
+  const ids = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const wanted = useRef(false);
+  const [asking, setAsking] = useState(false);
+  const [open, setOpen] = useState<"letter" | "people" | null>("letter");
+  const letter = trpc.liveReturn.adminLetter.useQuery(
+    { series },
+    { refetchInterval: (q) => (q.state.data?.ready && q.state.data.sending ? 5_000 : false) },
+  );
+  const send = trpc.liveReturn.adminSendLetter.useMutation({
+    onSettled: () => {
+      setAsking(false);
+      heading.current?.focus();
+      void letter.refetch();
+    },
+  });
+  const data = letter.data?.ready ? letter.data : null;
+
+  // The dates form leaves once it has saved them; this is the next step, and it
+  // may still be loading when it is asked to take the focus.
+  useImperativeHandle(ref, () => ({
+    focus: () => {
+      wanted.current = true;
+      heading.current?.focus();
+    },
+  }), []);
+  useEffect(() => {
+    if (!data || !wanted.current) return;
+    wanted.current = false;
+    heading.current?.focus();
+  }, [data]);
+
+  if (letter.error) return <p className="text-red-300" role="alert">The letter did not load: {letter.error.message}</p>;
+  if (!data) return null;
+
+  const pressed = data.pressedAt != null;
+  const counts = (Object.keys(RETURN_REASONS) as ReturnReason[])
+    .map((reason) => ({ reason, n: data.people.filter((p) => p.reason === reason).length }))
+    .filter((c) => c.n > 0);
+
+  return (
+    <section aria-labelledby={`${ids}-title`} className="rounded-xl border border-[#7dd87d]/50 p-4">
+      <h3 ref={heading} tabIndex={-1} id={`${ids}-title`} className="flex items-center gap-2 text-base font-semibold text-white focus:outline-none">
+        <Mail className="h-4 w-4 text-[#7dd87d]" aria-hidden="true" />
+        Tell people the dates are set
+      </h3>
+
+      <div role="status" className="mt-1 text-white/85">
+        {data.sending ? (
+          <p className="flex items-center gap-2">
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#7dd87d]" aria-hidden="true" />
+            Sending. {data.sent} of {people(data.people.length)} {data.sent === 1 ? "has" : "have"} it. The site carries on if you leave this page.
+          </p>
+        ) : pressed ? (
+          <p className="flex items-start gap-2">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#7dd87d]" aria-hidden="true" />
+            Sent to {people(data.sent)}.
+            {data.left > 0 ? ` ${data.left === 1 ? "One person" : `${countWord(data.left)} people`} on the list ${data.left === 1 ? "has" : "have"} not had it yet.` : ""}
+          </p>
+        ) : (
+          <p>Nobody has been told yet. This letter goes to {people(data.people.length)}, once each, when you send it.</p>
+        )}
+      </div>
+      {data.stuck.length > 0 && (
+        <p className="mt-2 text-amber-300">The site restarted while it was writing, so this may not have arrived: {data.stuck.join(", ")}.</p>
+      )}
+      {data.failed.length > 0 && <p className="mt-2 text-amber-300">The mail service would not deliver to {data.failed.join(", ")}.</p>}
+
+      {counts.length > 0 && (
+        <ul className="mt-3 space-y-1">
+          {counts.map(({ reason, n }) => (
+            <li key={reason} className="flex gap-2 text-white/85">
+              <span className="w-8 shrink-0 text-right font-semibold tabular-nums text-white">{n}</span>
+              {RETURN_REASONS[reason].admin}
+            </li>
+          ))}
+        </ul>
+      )}
+      {data.unconfirmed > 0 && (
+        <p className="mt-2 text-white/75">
+          {data.unconfirmed === 1 ? "One more person" : `${countWord(data.unconfirmed)} more people`} asked on the schedule page and never
+          pressed the link that confirms their address, so we can't write to them.
+        </p>
+      )}
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button type="button" size="sm" variant="outline" className={OUTLINE} aria-expanded={open === "letter"} aria-controls={`${ids}-letter`} onClick={() => setOpen(open === "letter" ? null : "letter")}>
+          {open === "letter" ? "Hide the letter" : "Read the letter"}
+        </Button>
+        <Button type="button" size="sm" variant="outline" className={OUTLINE} aria-expanded={open === "people"} aria-controls={`${ids}-people`} onClick={() => setOpen(open === "people" ? null : "people")}>
+          {open === "people" ? "Hide the list" : "See who gets it"}
+        </Button>
+      </div>
+      <div id={`${ids}-letter`} hidden={open !== "letter"} className="mt-3">
+        <p className="mb-2 text-white/85"><span className="text-white/75">Subject:</span> {data.subject}</p>
+        <iframe
+          title="The letter as people will read it"
+          sandbox=""
+          referrerPolicy="no-referrer"
+          srcDoc={data.html}
+          className="h-[32rem] w-full rounded-lg bg-white"
+        />
+      </div>
+      <ul id={`${ids}-people`} hidden={open !== "people"} tabIndex={0} aria-label="Who gets the letter" className="mt-3 max-h-80 space-y-1 overflow-y-auto rounded-lg border border-white/20 p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7dd87d]">
+        {data.people.map((p) => (
+          <li key={p.email} className="break-words text-white/85">
+            {p.name ? `${p.name}, ` : ""}{p.email}
+            {p.fate && <span className="text-white/70"> · {FATE[p.fate]}</span>}
+          </li>
+        ))}
+      </ul>
+
+      {!data.sending && data.left > 0 && (
+        <div className="mt-4">
+          {asking ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <p id={`${ids}-ask`} className="text-white">Send it to {people(data.left)} now? A letter can't be unsent.</p>
+              <Button
+                type="button"
+                autoFocus
+                className="min-h-11 bg-[#7dd87d] font-semibold text-[#0a1f14] hover:bg-[#9de89d]"
+                aria-describedby={`${ids}-ask`}
+                disabled={send.isPending}
+                onClick={() => send.mutate({ series, returnId: data.returnId })}
+              >
+                {send.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="mr-2 h-4 w-4" aria-hidden="true" />}
+                Yes, send it
+              </Button>
+              <Button type="button" variant="outline" className={OUTLINE} disabled={send.isPending} onClick={() => { setAsking(false); heading.current?.focus(); }}>
+                Not yet
+              </Button>
+            </div>
+          ) : (
+            <Button type="button" className="min-h-11 bg-[#7dd87d] font-semibold text-[#0a1f14] hover:bg-[#9de89d]" onClick={() => setAsking(true)}>
+              <Send className="mr-2 h-4 w-4" aria-hidden="true" />
+              Send to {people(data.left)}
+            </Button>
+          )}
+        </div>
+      )}
+      {send.error && <p className="mt-2 text-red-300" role="alert">{send.error.message}</p>}
+    </section>
+  );
+});

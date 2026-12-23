@@ -15,6 +15,7 @@ const state = {
   circle: false,
   lookupFails: false,
   row: null as Record<string, unknown> | null,
+  voteOpen: true,
 };
 vi.mock("./lib/livePause", () => ({
   livePauseStatus: async () => {
@@ -23,6 +24,7 @@ vi.mock("./lib/livePause", () => ({
   },
 }));
 vi.mock("./lib/interopCircle", () => ({ isCirclePaused: async () => state.circle }));
+vi.mock("./lib/seasonSchedule", () => ({ activeSeasonVoteOpen: async () => state.voteOpen }));
 vi.mock("./db", () => {
   const node: Record<string, unknown> = {};
   for (const m of ["select", "from", "where"]) node[m] = () => node;
@@ -47,6 +49,7 @@ beforeEach(() => {
   state.circle = false;
   state.lookupFails = false;
   state.row = null;
+  state.voteOpen = true;
 });
 
 async function join(path = "/join") {
@@ -55,6 +58,15 @@ async function join(path = "/join") {
 }
 
 describe("GET /join", () => {
+  // The line followed the pause alone until 2026-12-23, so it would have asked
+  // for votes after the last week had run (server/lib/seasonSchedule.sync.test.ts
+  // has when the vote is open).
+  it("asks for a vote on the call time only while there is one", async () => {
+    expect((await join()).body).toContain("Vote on call times here");
+    state.voteOpen = false;
+    expect((await join()).body).not.toContain("Vote on call times here");
+  });
+
   it("says the calls are paused while every series is, and offers no studio", async () => {
     state.live = { season2: true, open_access: true };
     state.circle = true;
@@ -69,6 +81,7 @@ describe("GET /join", () => {
   it("opens the studio again as soon as one series is back", async () => {
     state.live = { season2: true, open_access: false };
     state.circle = true;
+    state.voteOpen = false;
     const { body } = await join();
     expect(body).toContain(RIVERSIDE_ROOM_URL);
     // Season 2 is still paused, so its call time is not up for a vote.

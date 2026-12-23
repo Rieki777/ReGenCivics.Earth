@@ -104,7 +104,8 @@ describe("seasonProgress", () => {
       before: true, running: true, between: true,
       paused: false, finished: false, unknown: false,
     };
-    for (const [phase, yes] of Object.entries(open)) expect([phase, takesTimeVotes(phase as SeasonPhase)]).toEqual([phase, yes]);
+    for (const [phase, yes] of Object.entries(open)) expect([phase, takesTimeVotes(phase as SeasonPhase, false)]).toEqual([phase, yes]);
+    for (const phase of Object.keys(open)) expect([phase, takesTimeVotes(phase as SeasonPhase, true)]).toEqual([phase, false]);
   });
 });
 

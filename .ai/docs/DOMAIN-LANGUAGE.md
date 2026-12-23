@@ -415,7 +415,13 @@ The hub-side pipeline (ADR-46, matching amended by ADR-47) that carries on-chain
 
 **Used by** (a tool). How many accepted land projects say they use it, from the picker in `/apply` and on `/apply/status` (`regen_tool_project_usage`).
 
-**Vote invite** (call time vote invite). The email an approved applicant gets: vote for the Season's weekly call time on the Season Schedule, how to join the calls, and their status page. Logged in `email_logs` as `land_project_vote_invite` against the application id. A **quiet approval** approves without it; Admin can send it later from the application's panel.
+**Vote invite** (call time vote invite). The email an approved applicant gets: vote for the Season's weekly call time on the Season Schedule, how to join the calls, and their status page. Three templates in `email_logs`, against the application id, so that a letter sent without dates never counts as the one that has them: `land_project_vote_invite` (sessions are ahead; while an admin has set the time by hand it leaves the vote out), `land_project_vote_invite_no_dates` (between dates, or the site could not tell) and `land_project_welcome_paused` (during a pause, the recordings and no vote). A **quiet approval** approves without it; Admin can send it later from the application's panel.
+
+**Return** (of a Season's or the Circle's live sessions). One press by an admin that ends a pause. For a Season it gives every week that has not met a new date, turns their reminders on and lifts the pause, all or nothing, and writes to nobody. The vote then moves those weeks counted from their new dates. Each return has an id (unix seconds). `shared/seasonReturn.ts`, ADR-96.
+
+**Return letter**. "The next dates are set": the letter the pause promised, sent on a separate press and once to each person per return. Logged in `email_logs` as `live_sessions_back`, with the series as the inquiry type and the return's id. `server/lib/returnLetter.ts`.
+
+**Time set by hand**. A weekly time an admin chose, or a pin. While it stands there is no vote: no page or letter invites one or promises a move.
 
 ### Session boards (ADR-68)
 

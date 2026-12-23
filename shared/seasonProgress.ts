@@ -90,10 +90,12 @@ export function seasonProgress(input: {
 
 /**
  * Whether the land projects can vote on the weekly time: while sessions are
- * ahead, and between dates, when the vote picks the time the next ones will use.
+ * ahead, and between dates, when the vote picks the time the next ones will
+ * use. Never while an admin has set the time by hand: nothing would move, so
+ * asking for a vote or promising a move would be untrue.
  */
-export function takesTimeVotes(phase: SeasonPhase): boolean {
-  return phase === "before" || phase === "running" || phase === "between";
+export function takesTimeVotes(phase: SeasonPhase, setByHand: boolean): boolean {
+  return !setByHand && (phase === "before" || phase === "running" || phase === "between");
 }
 
 // ─── The sentences ──────────────────────────────────────────────────────────
@@ -114,6 +116,16 @@ export function countWord(n: number): string {
 /** "September 26", on the Pacific calendar the sessions run on. */
 export function sessionDay(d: Date): string {
   return d.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: SESSION_TIME_ZONE });
+}
+
+/**
+ * "September 26 through December 19, 2026", or with both years when they
+ * differ: a Season that came back after a pause ends in another year.
+ */
+export function sessionSpan(first: Date, last: Date): string {
+  const year = (d: Date) => d.toLocaleDateString("en-US", { year: "numeric", timeZone: SESSION_TIME_ZONE });
+  const [from, to] = [year(first), year(last)];
+  return `${sessionDay(first)}${from === to ? "" : `, ${from}`} through ${sessionDay(last)}, ${to}`;
 }
 
 /** "Weeks 1 to 6", "Week 13", "Weeks 1, 2 and 4 to 6". */

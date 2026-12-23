@@ -42,6 +42,7 @@ import { useAuth } from '@/_core/hooks/useAuth';
 import { CalendarCta } from "@/components/CalendarCta";
 import { CalendarFeedUrls } from "@/components/CalendarFeedUrls";
 import { CalendarOptions } from "@/components/CalendarOptions";
+import { useSeasonStanding } from "@/components/CallTimeVoteNudge";
 import { useLivePause } from "@/components/LivePauseNotice";
 import { QuietSchedule } from "@/components/schedule/QuietSchedule";
 import { useSeasonWeeks } from "@/components/schedule/SeasonRecordings";
@@ -129,6 +130,7 @@ export default function Schedule() {
   // A paused series (Admin > Events, shared/livePause.ts): its sessions leave
   // the Upcoming list and the pause notice takes the next-session card's place.
   const pause = useLivePause();
+  const { voteOpen } = useSeasonStanding();
   const isPausedEvent = (e: any) => {
     const series = liveSeriesOf(e);
     return series != null && pause[series];
@@ -419,9 +421,11 @@ export default function Schedule() {
           <p className="text-xl text-white/80 max-w-2xl mx-auto safe-prose">
             Join our gatherings and be part of the ReGenerative Renaissance. Add events to your calendar and tune in!
           </p>
-          <div className="mt-8">
-            <VoteCallTimesCta />
-          </div>
+          {voteOpen && (
+            <div className="mt-8">
+              <VoteCallTimesCta />
+            </div>
+          )}
         </div>
       </section>
 

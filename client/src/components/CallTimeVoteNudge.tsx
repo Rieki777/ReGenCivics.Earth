@@ -9,6 +9,7 @@
  * While the calls are paused (Admin > Events) there is no call time to vote
  * on: the Season's nudge says so in its place, and the Circle's stays away.
  * Between dates the Season's vote is open, for the time the next ones will use.
+ * While an admin has set the time by hand there is no vote, and no nudge.
  */
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
@@ -17,7 +18,7 @@ import { CheckCircle2, PauseCircle, Vote } from "lucide-react";
 import { useLivePause } from "@/components/LivePauseNotice";
 import { useSeasonSchedule } from "@/hooks/useSeasonSchedule";
 import { LIVE_PAUSE_NOTICE, liveSeriesOf } from "@shared/livePause";
-import { DATES_NOT_SET, seasonProgress, takesTimeVotes, type SeasonPhase } from "@shared/seasonProgress";
+import { DATES_NOT_SET, seasonProgress, sessionSpan, takesTimeVotes, type SeasonPhase } from "@shared/seasonProgress";
 import { ACTIVE_SEASON } from "@shared/seasonSchedule";
 import { MEMBER_BADGE_LABEL, type MemberBadge } from "@shared/memberBadges";
 
@@ -57,18 +58,38 @@ function Nudge({ voted, href, label, votedLine }: { voted: boolean | null; href:
 
 const ACTIVE_SERIES = liveSeriesOf({ season: ACTIVE_SEASON, type: "episode" });
 
-/** Where the active Season's calls stand. Unknown until the site has answered. */
-export function useSeasonCalls(): SeasonPhase {
+/** Where the active Season stands, from its live rows. */
+export function useSeasonStanding(): {
+  /** Unknown until the site has answered. */
+  phase: SeasonPhase;
+  /** Whether to ask for a vote on the weekly time. */
+  voteOpen: boolean;
+  /** An admin set the weekly time, so nothing follows the vote. */
+  setByHand: boolean;
+  /** "September 26, 2026 through March 10, 2027", once every week has a date. */
+  span: string | null;
+} {
   const { config, data, sessions } = useSeasonSchedule();
   const pause = useLivePause();
-  return seasonProgress({
-    // The opening dates the hook shows until the rows load are not an answer.
-    rows: data?.sessions?.length ? sessions : null,
+  // The opening dates the hook shows until the rows load are not an answer.
+  const rows = data?.sessions?.length ? sessions : null;
+  const total = config.weeks.length;
+  const { phase } = seasonProgress({
+    rows,
     paused: pause.known ? ACTIVE_SERIES != null && pause[ACTIVE_SERIES] : null,
     now: new Date(),
-    total: config.weeks.length,
-  }).phase;
+    total,
+  });
+  const setByHand = data?.setByHand ?? false;
+  const starts = (rows ?? []).map((r) => r.start.getTime());
+  const span = new Set(rows?.map((r) => r.week)).size >= total
+    ? sessionSpan(new Date(Math.min(...starts)), new Date(Math.max(...starts)))
+    : null;
+  return { phase, voteOpen: takesTimeVotes(phase, setByHand), setByHand, span };
 }
+
+/** Where the active Season's calls stand. Unknown until the site has answered. */
+export const useSeasonCalls = (): SeasonPhase => useSeasonStanding().phase;
 
 /** Whether the Circle's calls are running. Unknown until the site has answered. */
 export type CallsState = "unknown" | "running" | "paused";
@@ -80,7 +101,7 @@ export function useCircleCalls(enabled = true): CallsState {
 
 /** For accepted land projects: the Season Schedule vote, or the pause while there is none. */
 export function SeasonVoteNudge() {
-  const calls = useSeasonCalls();
+  const { phase: calls, voteOpen } = useSeasonStanding();
   const [voted, setVoted] = useState<boolean | null>(null);
   const link = trpc.seasonSchedule.linkMyVote.useMutation({
     onSuccess: (r) => setVoted(r.voted),
@@ -103,7 +124,7 @@ export function SeasonVoteNudge() {
       </div>
     );
   }
-  if (!takesTimeVotes(calls)) return null;
+  if (!voteOpen) return null;
   return (
     <>
       {calls === "between" && <p className="mb-3 text-sm text-white/90">{DATES_NOT_SET}</p>}

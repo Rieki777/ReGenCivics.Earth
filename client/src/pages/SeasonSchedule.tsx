@@ -175,6 +175,7 @@ const HeaderSection = memo(function HeaderSection({
   seasonName,
   ready,
   decided,
+  setByHand,
   scheduledLabel,
   nextUp,
   followsFrom,
@@ -182,6 +183,8 @@ const HeaderSection = memo(function HeaderSection({
   seasonName: string;
   ready: boolean;
   decided: boolean;
+  /** An admin set the time: nothing follows a vote. */
+  setByHand: boolean;
   scheduledLabel: string;
   nextUp: SeasonSessionView | null;
   followsFrom: Date;
@@ -196,12 +199,14 @@ const HeaderSection = memo(function HeaderSection({
             Season Schedule · {seasonName}
           </p>
           <h1 className="text-3xl md:text-5xl font-bold text-white leading-tight mb-4">
-            {!ready ? seasonName : decided ? `${seasonName} meets ${scheduledLabel}` : `Pick the time ${seasonName} meets`}
+            {!ready ? seasonName : decided || setByHand ? `${seasonName} meets ${scheduledLabel}` : `Pick the time ${seasonName} meets`}
           </h1>
           {/* Waits for the live schedule once the vote has decided (useSeasonSchedule `ready`). */}
           {ready && (
             <p className="text-white/75 text-lg max-w-2xl">
-              {decided
+              {setByHand
+                ? "The organizers set this time, so there is no vote on it right now."
+                : decided
                 ? "The land projects picked this time, and it keeps following their vote. Change your picks whenever your week changes, and the Season moves with the group."
                 : "The land projects choose the next session and the weekly time. Tap every time your project can make, as many as work. The time most projects can make wins, and the Season keeps following the vote as weeks change."}
             </p>
@@ -211,7 +216,7 @@ const HeaderSection = memo(function HeaderSection({
             <div className="mt-8 bg-[#7dd87d]/15 border border-[#7dd87d]/40 rounded-xl p-5 max-w-2xl">
               <p className="text-[#7dd87d] text-xs font-semibold tracking-[0.2em] uppercase mb-1">Next session</p>
               <p className="text-white font-bold text-lg">{nextUp.title ?? `Week ${nextUp.week}`}</p>
-              {decided ? (
+              {decided || setByHand ? (
                 <p className="text-white/80">
                   {formatLocalDate(nextUp.start)}, {formatStartWithReference(nextUp.start)}
                 </p>
@@ -296,11 +301,13 @@ const JoinSeasonSection = memo(function JoinSeasonSection({
   seasonName,
   applyingThisSeason,
   live,
+  voteOpen,
 }: {
   seasonName: string;
   applyingThisSeason: boolean;
-  /** Sessions are ahead, so there is a calendar to add and a vote to take part in. */
+  /** Sessions are ahead, so there is a calendar to add. */
   live: boolean;
+  voteOpen: boolean;
 }) {
   return (
     <AnimatedSection>
@@ -356,8 +363,8 @@ const JoinSeasonSection = memo(function JoinSeasonSection({
         </div>
         {live && (
           <p className="text-white/75 text-sm mt-4">
-            Already in? Vote on the weekly time below, and add the season to your calendar so every session lands
-            on it.
+            Already in? {voteOpen ? "Vote on the weekly time below, and add" : "Add"} the season to your calendar so
+            every session lands on it.
           </p>
         )}
       </section>
@@ -554,7 +561,6 @@ const VoteStatus = memo(function VoteStatus({
   leaderShare,
   hasProject,
   movingSoon,
-  pinned,
   picksSaved,
   saveError,
 }: {
@@ -566,7 +572,6 @@ const VoteStatus = memo(function VoteStatus({
   leaderShare: number;
   hasProject: boolean;
   movingSoon: boolean;
-  pinned: boolean;
   picksSaved: boolean;
   saveError: string | null;
 }) {
@@ -593,9 +598,6 @@ const VoteStatus = memo(function VoteStatus({
           If {leaderLabel} holds the lead for a day, sessions more than three days out move there, and
           everyone gets an email.
         </p>
-      )}
-      {pinned && (
-        <p className="text-white/75 text-sm">The organizers have set {scheduledLabel} for now. The vote keeps counting.</p>
       )}
       {picksSaved && (
         <p className="inline-flex items-center gap-2 text-[#7dd87d] text-sm font-semibold">
@@ -660,6 +662,7 @@ const WeeksSection = memo(function WeeksSection({
   seasonName,
   ready,
   decided,
+  setByHand,
   followsFrom,
   loadFailed,
   upcoming,
@@ -667,6 +670,7 @@ const WeeksSection = memo(function WeeksSection({
   seasonName: string;
   ready: boolean;
   decided: boolean;
+  setByHand: boolean;
   followsFrom: Date;
   loadFailed: boolean;
   upcoming: SeasonSessionView[];
@@ -680,7 +684,7 @@ const WeeksSection = memo(function WeeksSection({
         </div>
         <h2 className="text-2xl md:text-3xl font-bold text-white mb-3">Every session still to come</h2>
         <p className="text-white/75 mb-5">
-          {!ready
+          {!ready || setByHand
             ? "In your own time zone."
             : decided
             ? "In your own time zone. When the vote moves the Season, this list and the calendar feed move with it."
@@ -1056,7 +1060,7 @@ function SeasonScheduleBody() {
   const leader = anyVotes && data?.leader ? offered.find((o) => o.key === data.leader) ?? null : null;
   const leaderShare = leader ? tally.get(leader.key)?.share ?? 0 : 0;
   // A different time leads and is waiting out its day before the Season moves.
-  const movingSoon = decided && !data?.pinned && leader != null && leader.key !== scheduled.key;
+  const movingSoon = decided && leader != null && leader.key !== scheduled.key;
   const hasProject = project.trim().length > 0;
 
   // Where the Season stands (shared/seasonProgress.ts). The opening dates that
@@ -1075,7 +1079,8 @@ function SeasonScheduleBody() {
   );
   const { phase, ran } = progress;
   const live = phase === "running" || phase === "before";
-  const voteOpen = takesTimeVotes(phase);
+  const setByHand = data?.setByHand ?? false;
+  const voteOpen = takesTimeVotes(phase, setByHand);
   // The weeks that ran are known from the rows. That the rest have no dates is
   // known only once the pause has answered too.
   const rest = ran?.length && phase !== "finished" && phase !== "unknown" ? restLine(ran, total) : "";
@@ -1186,7 +1191,9 @@ function SeasonScheduleBody() {
         title="Season Schedule | ReGen Civics"
         description={
           live
-            ? `Sign up for ${config.name} and vote on when it meets each week. Tap every time that works for your project; the time most projects can make becomes the Season's time, and it keeps following the vote.`
+            ? voteOpen
+              ? `Sign up for ${config.name} and vote on when it meets each week. Tap every time that works for your project; the time most projects can make becomes the Season's time, and it keeps following the vote.`
+              : `Sign up for ${config.name}, see when it meets each week, and add every session to your calendar.`
             : `The weeks of ${config.name} so far, with their recordings, and the projects taking part.`
         }
         url="https://regencivics.earth/season-schedule"
@@ -1199,6 +1206,7 @@ function SeasonScheduleBody() {
               seasonName={config.name}
               ready={ready}
               decided={decided}
+              setByHand={setByHand}
               scheduledLabel={scheduled.label}
               nextUp={nextUp}
               followsFrom={followsFrom}
@@ -1215,7 +1223,7 @@ function SeasonScheduleBody() {
           {/* Signing up for the season (Rye, 2026-10-01): applications roll until
               the crowdpooling round opens, and being accepted is the bar for
               crowdpooling. Outside that window this says what /apply says. */}
-          <JoinSeasonSection seasonName={config.name} applyingThisSeason={applyingThisSeason} live={live} />
+          <JoinSeasonSection seasonName={config.name} applyingThisSeason={applyingThisSeason} live={live} voteOpen={voteOpen} />
 
           {/* The vote */}
           {voteOpen && (
@@ -1291,7 +1299,6 @@ function SeasonScheduleBody() {
                 leaderShare={leaderShare}
                 hasProject={hasProject}
                 movingSoon={movingSoon && live}
-                pinned={!!data?.pinned}
                 picksSaved={setSlots.isSuccess && mySlots.length > 0}
                 saveError={setSlots.isError ? setSlots.error.message : null}
               />
@@ -1309,6 +1316,7 @@ function SeasonScheduleBody() {
                 seasonName={config.name}
                 ready={ready}
                 decided={decided}
+                setByHand={setByHand}
                 followsFrom={followsFrom}
                 loadFailed={query.isError}
                 upcoming={upcoming}

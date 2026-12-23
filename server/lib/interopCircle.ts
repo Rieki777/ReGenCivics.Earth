@@ -35,6 +35,7 @@ import { sendEmail, APP_BASE_URL } from "../_core/email";
 import { withJobLock } from "./jobLock";
 import { buildPrefsToken } from "./emailPrefs";
 import { SESSION_TIME_ZONE, zoneName } from "@shared/sessionClock";
+import { parseReturnLetterState, parseSeasonReturn, returnLetterWaiting } from "@shared/seasonReturn";
 import {
   INTEROP_APPLIED_SETTING,
   INTEROP_CIRCLE_DESCRIPTION,
@@ -47,6 +48,8 @@ import {
   INTEROP_PAUSED_SETTING,
   INTEROP_PIN_SETTING,
   INTEROP_REMINDER_OFFSETS,
+  INTEROP_RETURN_LETTER_SETTING,
+  INTEROP_RETURN_SETTING,
   INTEROP_SLOT_KEYS,
   isPausedValue,
 
@@ -365,6 +368,14 @@ export async function reopenCancelledWeeks(database: Db, now: Date = new Date())
   return ids.length;
 }
 
+async function returnUnannounced(): Promise<boolean> {
+  const settings = await getSiteSettings([INTEROP_RETURN_SETTING, INTEROP_RETURN_LETTER_SETTING]);
+  return returnLetterWaiting(
+    parseSeasonReturn(settings.get(INTEROP_RETURN_SETTING)),
+    parseReturnLetterState(settings.get(INTEROP_RETURN_LETTER_SETTING)),
+  );
+}
+
 async function runSync(now: Date): Promise<CircleSyncResult | null> {
   const database = await getDb();
   if (!database) return null;
@@ -472,7 +483,9 @@ async function runSync(now: Date): Promise<CircleSyncResult | null> {
     if (members.length) await addCircleSignups(database, insertedIds, members);
   }
 
-  const notified = movedIds.length ? await notifyMove(database, movedIds, slot.label, now) : 0;
+  // Back from a break and nobody told yet: the letter about it names the time as
+  // it stands when an admin sends it, so a move before that writes to nobody.
+  const notified = movedIds.length && !(await returnUnannounced()) ? await notifyMove(database, movedIds, slot.label, now) : 0;
   return {
     slot: state.slot,
     inserted: insertedIds.length,
@@ -537,9 +550,14 @@ export async function sendCircleWelcome(opts: { email: string; name: string | nu
   await sendEmail({ to: [opts.email], subject: "You are signed up for the Interoperability Circle", html, template: "interop_circle_welcome" });
 }
 
-/** Everyone still signed up for an upcoming week, cancelled weeks included, one row per address. */
+/**
+ * Everyone signed up for the Circle, one row per address. Read from the weeks
+ * still ahead, cancelled ones included, and the last week anyone signed up
+ * for: on a long break that is the only one left, and reading just the weeks
+ * ahead said the Circle had nobody in it.
+ */
 export async function circleMembers(database: Db, now: Date = new Date()) {
-  const ids = (await upcomingCircleRows(database, now)).map((r) => r.id);
+  const ids = await circleRosterIds(database, now);
   if (!ids.length) return [];
   const rows = await database
     .select({ email: eventSignups.email, name: eventSignups.name })

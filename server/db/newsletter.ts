@@ -7,10 +7,11 @@
  * `import { ... } from "./db"` keeps working, and let typecheck prove the
  * move. Follow server/db/tokens.ts for anything that needs transactions.
  */
-import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
-import { InsertNewsletterSubscriber, newsletterSubscribers } from "../../drizzle/schema";
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
+import { InsertNewsletterSubscriber, newsletterSubscribers, sessionDatesSignups } from "../../drizzle/schema";
 import { EMAIL_TOPICS, type EmailTopicKey } from "../../shared/emailPrefs";
 import { getDb } from "../db";
+import { isMissingSchema } from "../lib/schemaTolerance";
 
 type NewsletterSource = NonNullable<InsertNewsletterSubscriber["source"]>;
 
@@ -102,7 +103,56 @@ export async function getSubscribersForTopic(
   return rows.map((row) => ({ email: row.email, name: row.name }));
 }
 
-/** Newsletter emails that must not receive this topic (muted, paused, or unsubscribed). */
+/**
+ * Someone asked on /schedule to hear when the next session dates are set. Kept
+ * beside the newsletter, whose row keeps the first place a person joined from.
+ * Never throws: their newsletter sign-up is already saved.
+ */
+export async function rememberDatesSignup(email: string, source: "quiet_schedule"): Promise<void> {
+  try {
+    const db = await getDb();
+    await db?.insert(sessionDatesSignups).ignore().values({ email: email.trim().toLowerCase(), source });
+  } catch (err) {
+    // Before drizzle/0313 is applied. That migration picks these people up.
+    if (!isMissingSchema(err)) console.error("[newsletter] dates sign-up not saved:", err);
+  }
+}
+
+/**
+ * The people who asked for the dates and may be written to: confirmed, not
+ * paused, Season letters on. `unconfirmed` counts those who never pressed the
+ * link in their confirmation email, whom we may not write to.
+ */
+export async function datesSignupAudience(): Promise<{ people: { email: string; name: string | null }[]; unconfirmed: number }> {
+  const db = await getDb();
+  if (!db) return { people: [], unconfirmed: 0 };
+  const asked = await db.select({ email: sessionDatesSignups.email }).from(sessionDatesSignups).catch((err: unknown) => {
+    if (isMissingSchema(err)) return [];
+    throw err;
+  });
+  if (!asked.length) return { people: [], unconfirmed: 0 };
+  const emails = new Set(asked.map((r) => r.email));
+  const [audience, pending] = await Promise.all([
+    getNewsletterAudience({ topic: "season2" }),
+    db.select({ email: newsletterSubscribers.email }).from(newsletterSubscribers).where(neverConfirmed),
+  ]);
+  const among = <T extends { email: string }>(rows: T[]) => rows.filter((r) => emails.has(r.email.trim().toLowerCase()));
+  return { people: among(audience).map(({ email, name }) => ({ email, name })), unconfirmed: among(pending).length };
+}
+
+/**
+ * A row nobody has touched since it was made with isActive 0: the sign-up is
+ * waiting for its confirmation link. Unsubscribing also writes 0, and moves
+ * updatedAt, which is how the two are told apart.
+ */
+const neverConfirmed = and(eq(newsletterSubscribers.isActive, 0), eq(newsletterSubscribers.updatedAt, newsletterSubscribers.createdAt));
+
+/**
+ * Newsletter emails that must not receive this topic (muted, paused, or
+ * unsubscribed). A sign-up nobody confirmed is none of these. It counted as
+ * one until 2026-12-23, so typing an accepted project's address into the
+ * newsletter form, which anyone can do, stopped that project's reminders.
+ */
 export async function emailsBlockingTopic(topic: EmailTopicKey): Promise<Set<string>> {
   const db = await getDb();
   if (!db) return new Set();
@@ -111,7 +161,7 @@ export async function emailsBlockingTopic(topic: EmailTopicKey): Promise<Set<str
   const rows = await db.select({ email: newsletterSubscribers.email })
     .from(newsletterSubscribers)
     .where(or(
-      eq(newsletterSubscribers.isActive, 0),
+      and(eq(newsletterSubscribers.isActive, 0), gt(newsletterSubscribers.updatedAt, newsletterSubscribers.createdAt)),
       eq(column, 0),
       and(
         isNotNull(newsletterSubscribers.marketingPausedUntil),
@@ -138,6 +188,29 @@ export async function updateNewsletterPrefs(
   await db.update(newsletterSubscribers)
     .set(patch)
     .where(eq(newsletterSubscribers.email, email));
+}
+
+/**
+ * Someone we write to without a newsletter row (an accepted project, a session
+ * sign-up) used the link in our letter to change what they get. Their row keeps
+ * that choice, and joins them to nothing they did not ask for: every topic off
+ * but the Season's, which is what they were getting. createdAt sits a minute
+ * back so that a change in the same second still reads as one (neverConfirmed).
+ */
+export async function ensurePrefsRow(email: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.insert(newsletterSubscribers).ignore().values({
+    email,
+    source: "other",
+    isActive: 1,
+    prefSeasonal: 0,
+    prefOpenAccess: 0,
+    prefEvents: 0,
+    notifyRecordings: 0,
+    prefSeason2: 1,
+    createdAt: new Date(Date.now() - 60_000),
+  });
 }
 
 export async function unsubscribeNewsletter(email: string) {

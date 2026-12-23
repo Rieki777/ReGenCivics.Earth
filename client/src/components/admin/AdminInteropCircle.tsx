@@ -7,6 +7,7 @@
  * actually follow, and a pin that overrides the vote.
  */
 import { Loader2, RefreshCw, Wrench } from "lucide-react";
+import { AdminReturnLetter } from "@/components/admin/AdminReturnLetter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -39,6 +40,7 @@ export function AdminInteropCircle() {
   const refresh = () => {
     void utils.interopSessions.adminState.invalidate();
     void utils.events.adminList.invalidate();
+    void utils.liveReturn.adminLetter.invalidate();
   };
   const pin = trpc.interopSessions.adminPin.useMutation({ onSuccess: refresh });
   const sync = trpc.interopSessions.adminSync.useMutation({ onSuccess: refresh });
@@ -77,7 +79,8 @@ export function AdminInteropCircle() {
         <CardDescription className="text-white/60">
           Weekly sessions follow the time vote on /interop-sessions. A new leader applies after holding the lead
           {` ${INTEROP_LEAD_SETTLE_HOURS}h`}, and sessions inside {INTEROP_FREEZE_HOURS}h never move. When sessions move,
-          everyone signed up gets an email and calendar subscribers update on their own. Editing a Circle session
+          everyone signed up gets an email and calendar subscribers update on their own. Coming back from a break writes to
+          nobody until you send the letter below. Editing a Circle session
           in the list above locks it in place.
         </CardDescription>
       </CardHeader>
@@ -95,6 +98,7 @@ export function AdminInteropCircle() {
                 {data.paused ? "Resume the Circle" : "Pause the Circle"}
               </Button>
             </div>
+            <AdminReturnLetter series="interop_circle" />
             <div className="grid gap-2 sm:grid-cols-3">
               {offered.map((s) => (
                 <div
