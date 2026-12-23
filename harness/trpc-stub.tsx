@@ -81,12 +81,13 @@ function makeProxy(path: string[]): any {
       }
       if (prop === "useMutation") {
         // onSuccess can sit on the hook or on the call; fire both, like tRPC.
-        return (hookOpts?: { onSuccess?: (d: unknown) => void }) => ({
-          mutate: (input?: unknown, opts?: { onSuccess?: (d: unknown) => void }) => {
+        return (hookOpts?: { onSuccess?: (d: unknown, sent?: unknown) => void }) => ({
+          mutate: (input?: unknown, opts?: { onSuccess?: (d: unknown, sent?: unknown) => void }) => {
             mutationLog.push({ path: key, input });
             const result = mockData[`${key}.result`] ?? { ok: true };
-            hookOpts?.onSuccess?.(result);
-            opts?.onSuccess?.(result);
+            // With what was sent, as the real one does.
+            hookOpts?.onSuccess?.(result, input);
+            opts?.onSuccess?.(result, input);
           },
           mutateAsync: async (input?: unknown) => {
             mutationLog.push({ path: key, input });

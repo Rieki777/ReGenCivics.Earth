@@ -43,6 +43,8 @@ const TOKEN = "Abcdefghij_klmnop-1234567890";
 let root: Root;
 let box: HTMLDivElement;
 
+/** The Quest whose page is open. */
+let onQuest = "nutritious-food";
 /** Something that happens while the app is still drawing itself. */
 let whileDrawing: (() => void) | null = null;
 function LastDrawn() {
@@ -57,7 +59,7 @@ function Site() {
       <button id="mission" onClick={() => signIn.open("Pick", "/upgrades/school-meals", { kind: "mission", slug: "school-meals" })}>mission</button>
       <button id="menu" onClick={() => signIn.open()}>menu</button>
       <div id="invite"><UpInvite token={TOKEN} /></div>
-      <div id="quest"><UpJoinQuestView {...useJoinQuest(getUpQuest("nutritious-food"))} /></div>
+      <div id="quest"><UpJoinQuestView {...useJoinQuest(getUpQuest(onQuest))} /></div>
       <div id="quest-mission"><SignalButton slug="school-meals" title="School meals" signalled={false} teamed={false} quest="nutritious-food" /></div>
       <LastDrawn />
     </>
@@ -102,6 +104,7 @@ const signedOut = async () => {
 const done = () => ({ signalled: state.signalled, accepted: state.accepted, ...(state.joined.length > 0 ? { joined: state.joined } : {}) });
 
 beforeEach(async () => {
+  onQuest = "nutritious-food";
   localStorage.clear();
   window.history.replaceState(null, "", "/up");
   state.signedIn = false;
@@ -220,6 +223,24 @@ describe("Join pressed before the app is there", () => {
     await draw();
     page.clear();
     expect(box.querySelector("dialog")!.hasAttribute("open")).toBe(true);
+  });
+
+  it("never joins another Quest that was opened before the press could be answered", async () => {
+    await act(async () => root.unmount());
+    const page = drawn();
+    page.button.click();
+    page.clear();
+    state.signedIn = true;
+    onQuest = "water-security";
+    root = createRoot(box);
+    await draw();
+    expect(done()).toEqual({ signalled: [], accepted: [] });
+    // And it doesn't wait there for them to come back.
+    await act(async () => root.unmount());
+    onQuest = "nutritious-food";
+    root = createRoot(box);
+    await draw();
+    expect(done()).toEqual({ signalled: [], accepted: [] });
   });
 
   it("joins someone signed in, once", async () => {

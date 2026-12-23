@@ -9,6 +9,7 @@ import { useEffect, useRef, type ReactNode } from "react";
  * is there waits for it (shared/upEarlyPress.ts).
  */
 export type JoinQuest = {
+  slug: string;
   joined: boolean;
   /** How many have joined, or null until it is known. Never who. */
   count: number | null;
@@ -32,7 +33,7 @@ function joinLine({ joined, count }: Pick<JoinQuest, "joined" | "count">): strin
   return count === 1 ? "1 person has joined." : `${count} people have joined.`;
 }
 
-export function UpJoinQuestView({ joined, count, busy = false, onJoin, onLeave, children }: JoinQuest & { children?: ReactNode }) {
+export function UpJoinQuestView({ slug, joined, count, busy = false, onJoin, onLeave, children }: JoinQuest & { children?: ReactNode }) {
   const slot = useRef<HTMLSpanElement>(null);
   const pressed = useRef(false);
   // Whichever face takes the pressed one's place takes the keyboard with it.
@@ -57,7 +58,7 @@ export function UpJoinQuestView({ joined, count, busy = false, onJoin, onLeave, 
               {JOINED}
             </span>
           ) : (
-            <button type="button" className="up-btn up-btn-lg" data-up-early="join" aria-busy={busy || undefined} onClick={press(onJoin)}>{JOIN}</button>
+            <button type="button" className="up-btn up-btn-lg" data-up-early={`join:${slug}`} aria-busy={busy || undefined} onClick={press(onJoin)}>{JOIN}</button>
           )}
         </span>
         {children}

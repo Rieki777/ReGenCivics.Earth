@@ -9,6 +9,8 @@
  *   No public call returns any of it.
  * - Only a waiting one can be confirmed, and only as it read when it was
  *   opened: `version` goes up on every change.
+ * - The name is the one its writer gave with it, kept in the row. An account made
+ *   by email has none, and an account's name can change after a confirmation.
  * - A confirmed one can't be edited, because the confirmation is of those
  *   words. It can be removed, because the words are its writer's own.
  * - No Stars, and no field for an amount of anything.
@@ -20,7 +22,7 @@ import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { router, protectedProcedure, rateLimited } from "../_core/trpc";
 import { upContributions, upCouncilMembers, upCouncils, upUpgrades, users } from "../../drizzle/schema";
 import { UP_QUEST_SLUGS } from "@shared/upGame";
-import { isContributionDay, UP_CONTRIBUTION_MAX, UP_CONTRIBUTION_NOTE_MAX, UP_CONTRIBUTIONS_WAITING_MAX } from "@shared/upContribution";
+import { isContributionDay, UP_CONTRIBUTION_MAX, UP_CONTRIBUTION_NAME_MAX, UP_CONTRIBUTION_NOTE_MAX, UP_CONTRIBUTIONS_WAITING_MAX } from "@shared/upContribution";
 import { asStringArray, cleanText, councilAccess, ensurePassport, firstName, isCurator, requireDb, type UpDb, type UpSessionUser } from "../lib/upAccess";
 
 const questSlugSchema = z.string().max(80).refine((s) => UP_QUEST_SLUGS.includes(s), "Unknown Quest");
@@ -47,12 +49,6 @@ async function reviewScope(db: UpDb, user: UpSessionUser): Promise<{ access: "cu
 
 const inScope = (quests: string[] | null) => (quests ? inArray(upContributions.questSlug, quests) : undefined);
 
-/** A name for whoever confirms it, who has to know who did the work. Never an email. */
-function personName(name: string | null | undefined): string {
-  const full = (name ?? "").trim();
-  return full && !full.includes("@") ? full.slice(0, 120) : "A Gaian";
-}
-
 /** The mission a contribution is for, which has to belong to its Quest. */
 async function missionId(db: UpDb, questSlug: string, upgradeSlug: string | null, kept: number | null): Promise<number | null> {
   if (!upgradeSlug) return null;
@@ -77,6 +73,7 @@ export const upContributionsRouter = router({
       .select({
         id: upContributions.id,
         version: upContributions.version,
+        name: upContributions.name,
         questSlug: upContributions.questSlug,
         upgradeSlug: upUpgrades.slug,
         upgradeTitle: upUpgrades.title,
@@ -115,6 +112,7 @@ export const upContributionsRouter = router({
     .use(rateLimited({ windowMs: 60_000, max: 20 }))
     .input(z.object({
       id: idSchema.optional(),
+      name: z.string().trim().min(1).max(UP_CONTRIBUTION_NAME_MAX).refine((n) => !n.includes("@"), "Give your name, not an email address."),
       what: z.string().trim().min(3).max(UP_CONTRIBUTION_MAX),
       doneOn: z.string().refine((d) => isContributionDay(d), "Choose the day you did it, today or earlier."),
       questSlug: questSlugSchema,
@@ -122,6 +120,8 @@ export const upContributionsRouter = router({
     }))
     .mutation(async ({ ctx, input }) => {
       const db = await requireDb();
+      const name = cleanText(input.name, UP_CONTRIBUTION_NAME_MAX);
+      if (!name || name.includes("@")) throw new TRPCError({ code: "BAD_REQUEST", message: "Say who did it, so the Steward can tell." });
       const what = cleanText(input.what, UP_CONTRIBUTION_MAX);
       if (!what || what.length < 3) throw new TRPCError({ code: "BAD_REQUEST", message: "Say what you did, in a sentence or two." });
 
@@ -136,7 +136,7 @@ export const upContributionsRouter = router({
         const result = await db
           .update(upContributions)
           .set({
-            what, doneOn: input.doneOn, questSlug: input.questSlug, upgradeId,
+            name, what, doneOn: input.doneOn, questSlug: input.questSlug, upgradeId,
             status: "waiting", reviewedBy: null, reviewedAt: null, reviewNote: null,
             version: sql`${upContributions.version} + 1`,
           })
@@ -154,7 +154,7 @@ export const upContributionsRouter = router({
         throw new TRPCError({ code: "BAD_REQUEST", message: `You have ${UP_CONTRIBUTIONS_WAITING_MAX} waiting to be confirmed. Add more once some of them are.` });
       }
       await ensurePassport(db, ctx.user.id);
-      const result: any = await db.insert(upContributions).values({ userId: ctx.user.id, questSlug: input.questSlug, upgradeId, what, doneOn: input.doneOn });
+      const result: any = await db.insert(upContributions).values({ userId: ctx.user.id, name, questSlug: input.questSlug, upgradeId, what, doneOn: input.doneOn });
       return { id: Number((Array.isArray(result) ? result[0] : result)?.insertId) };
     }),
 
@@ -184,18 +184,17 @@ export const upContributionsRouter = router({
         what: upContributions.what,
         doneOn: upContributions.doneOn,
         sentAt: upContributions.updatedAt,
-        name: users.name,
+        who: upContributions.name,
       })
       .from(upContributions)
       .leftJoin(upUpgrades, eq(upUpgrades.id, upContributions.upgradeId))
-      .leftJoin(users, eq(users.id, upContributions.userId))
       .where(and(eq(upContributions.status, "waiting"), inScope(scope.quests)))
       .orderBy(asc(upContributions.updatedAt), asc(upContributions.id))
       .limit(200);
     return {
       access: scope.access,
       quests: scope.quests,
-      entries: rows.map(({ userId, name, ...r }) => ({ ...r, who: personName(name), isYours: userId === ctx.user.id })),
+      entries: rows.map(({ userId, ...r }) => ({ ...r, isYours: userId === ctx.user.id })),
     };
   }),
 

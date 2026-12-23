@@ -7220,6 +7220,8 @@ export type UpQuestJoinRow = typeof upQuestJoins.$inferSelect;
 export const upContributions = mysqlTable("up_contributions", {
   id: int("id").autoincrement().primaryKey(),
   userId: int("userId").notNull(),
+  /** The name its writer gave with it, for whoever confirms it. */
+  name: varchar("name", { length: 120 }).notNull(),
   questSlug: varchar("questSlug", { length: 80 }).notNull(),
   /** One of the Quest's missions, or null for the Quest as a whole. */
   upgradeId: int("upgradeId"),

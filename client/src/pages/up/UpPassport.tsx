@@ -136,6 +136,7 @@ function PassportBody({ userName }: { userName: string }) {
       setForm(EMPTY);
       setConfirmDelete(false);
       setLoaded(false);
+      utils.upContributions.mine.invalidate();
       utils.upGame.me.invalidate();
       utils.upGame.overview.invalidate();
     },
@@ -424,7 +425,7 @@ function PassportBody({ userName }: { userName: string }) {
         </div>
       </section>
 
-      <MyContributions joined={(data?.quests ?? []).map((q) => q.slug)} />
+      <MyContributions joined={(data?.quests ?? []).map((q) => q.slug)} name={userName} />
 
       <section className="up-section" aria-labelledby="up-p-invite">
         <div className="up-wrap up-measure">

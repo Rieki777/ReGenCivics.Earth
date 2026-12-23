@@ -21,7 +21,7 @@ afterEach(async () => {
 });
 
 const words = (joined: boolean, count: number | null) => {
-  const html = renderToStaticMarkup(<UpJoinQuestView joined={joined} count={count} />);
+  const html = renderToStaticMarkup(<UpJoinQuestView slug="nutritious-food" joined={joined} count={count} />);
   return new DOMParser().parseFromString(html, "text/html").querySelector(".up-join-line")!.firstElementChild!.textContent;
 };
 
@@ -46,7 +46,7 @@ describe("Join a Quest", () => {
     function Page() {
       const [joined, setJoined] = useState(false);
       flip = setJoined;
-      return <UpJoinQuestView joined={joined} count={3} onJoin={() => setJoined(true)} onLeave={() => setJoined(false)} />;
+      return <UpJoinQuestView slug="nutritious-food" joined={joined} count={3} onJoin={() => setJoined(true)} onLeave={() => setJoined(false)} />;
     }
     await act(async () => root.render(<Page />));
     await act(async () => box.querySelector("button")!.click());
@@ -61,7 +61,7 @@ describe("Join a Quest", () => {
 
   it("takes one press at a time", async () => {
     let presses = 0;
-    await act(async () => root.render(<UpJoinQuestView joined={false} count={0} busy onJoin={() => presses++} />));
+    await act(async () => root.render(<UpJoinQuestView slug="nutritious-food" joined={false} count={0} busy onJoin={() => presses++} />));
     await act(async () => box.querySelector("button")!.click());
     expect(presses).toBe(0);
   });

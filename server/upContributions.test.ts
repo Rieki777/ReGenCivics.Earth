@@ -30,7 +30,7 @@ async function caller(id: number | null) {
   return appRouter.createCaller(ctx);
 }
 const as = async (id: number | null) => (await caller(id)).upContributions;
-const entry = (more: Record<string, unknown> = {}) => ({ what: "I cooked lunch for forty people.", doneOn: DAY, questSlug: QUEST, upgradeSlug: null, ...more }) as { what: string; doneOn: string; questSlug: string; upgradeSlug: string | null; id?: number };
+const entry = (more: Record<string, unknown> = {}) => ({ name: "Ana Test Ribeiro", what: "I cooked lunch for forty people.", doneOn: DAY, questSlug: QUEST, upgradeSlug: null, ...more }) as { name: string; what: string; doneOn: string; questSlug: string; upgradeSlug: string | null; id?: number };
 
 const councilIds: number[] = [];
 async function cleanup(all: boolean) {
@@ -92,7 +92,7 @@ describe.skipIf(skipIfNoDb)("the record of contributions", () => {
   });
 
   it("refuses a day to come, an unknown Quest, a mission from another Quest, and nothing to say", async () => {
-    for (const bad of [{ doneOn: "2099-01-01" }, { doneOn: "2026-02-30" }, { questSlug: "no-such-quest" }, { questSlug: OTHER, upgradeSlug: MISSION }, { upgradeSlug: "no-such-mission" }, { what: "  " }, { what: "x".repeat(601) }, { what: "<b></b>   " }]) {
+    for (const bad of [{ doneOn: "2099-01-01" }, { doneOn: "2026-02-30" }, { questSlug: "no-such-quest" }, { questSlug: OTHER, upgradeSlug: MISSION }, { upgradeSlug: "no-such-mission" }, { what: "  " }, { what: "x".repeat(601) }, { what: "<b></b>   " }, { name: " " }, { name: "ana@example.test" }, { name: "<i></i>" }]) {
       await expect(write(BUSY, bad)).rejects.toMatchObject({ code: "BAD_REQUEST" });
     }
     expect((await (await as(BUSY)).mine()).entries).toEqual([]);
@@ -113,9 +113,10 @@ describe.skipIf(skipIfNoDb)("the record of contributions", () => {
     expect(JSON.stringify([await open.upGame.overview(), await open.upCouncil.council({ questSlug: QUEST })])).not.toContain("cooked lunch");
   });
 
-  it("never shows an email in place of a name", async () => {
-    const id = await write(BEN);
-    expect((await seenBy(STEWARD, id))!.who).toBe("A Gaian");
+  it("shows the name its writer gave, never the account's, which may be an email or change later", async () => {
+    const id = await write(BEN, { name: "Ben Test Okafor" });
+    expect((await seenBy(STEWARD, id))!.who).toBe("Ben Test Okafor");
+    expect(JSON.stringify(await (await as(STEWARD)).waiting())).not.toContain("@");
   });
 
   it("counts what waits for each of them, leaving out their own", async () => {
@@ -188,7 +189,7 @@ describe.skipIf(skipIfNoDb)("the record of contributions", () => {
 
   it("stops at a sensible number waiting", async () => {
     const db = (await getDb())!;
-    await db.insert(upContributions).values(Array.from({ length: UP_CONTRIBUTIONS_WAITING_MAX }, (_, i) => ({ userId: BUSY, questSlug: QUEST, what: `Work ${i}`, doneOn: DAY })));
+    await db.insert(upContributions).values(Array.from({ length: UP_CONTRIBUTIONS_WAITING_MAX }, (_, i) => ({ userId: BUSY, name: "Busy Test", questSlug: QUEST, what: `Work ${i}`, doneOn: DAY })));
     await expect(write(BUSY)).rejects.toMatchObject({ code: "BAD_REQUEST", message: expect.stringContaining("waiting to be confirmed") });
   });
 
@@ -199,8 +200,13 @@ describe.skipIf(skipIfNoDb)("the record of contributions", () => {
     await (await caller(STEWARD)).upGame.deletePassport();
     expect(await status(STEWARD, mine)).toBeUndefined();
     expect(await status(ANA, id)).toMatchObject({ status: "confirmed", reviewedBy: null });
+    // A note is the words of whoever wrote it, so it goes with them too.
+    const sentBack = await write(ANA);
+    await (await as(CURATOR)).decide({ decision: "send_back", id: sentBack, version: 1, note: "Which farm? Cora" });
+    await (await caller(CURATOR)).upGame.deletePassport();
+    expect(await status(ANA, sentBack)).toMatchObject({ status: "sent_back", reviewNote: null, reviewedBy: null });
     // And a confirmed one can still be taken away by the person whose words they are.
     await (await as(ANA)).remove({ id });
-    expect((await (await as(ANA)).mine()).entries).toEqual([]);
+    expect((await (await as(ANA)).mine()).entries.map((e) => e.id)).toEqual([sentBack]);
   });
 });

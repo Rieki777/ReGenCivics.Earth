@@ -4,6 +4,9 @@
  * and works after 6 to 9 (measured 2026-12-23), so the press waits here and the
  * app acts on it as soon as it knows who is looking.
  *
+ * It names what was pressed ("join:nutritious-food"), because someone can move to
+ * another page while the app is still finding out who they are.
+ *
  * This is a press on the page itself, never an address: a link that joined by
  * itself would join whoever opened it (upPending.ts).
  */

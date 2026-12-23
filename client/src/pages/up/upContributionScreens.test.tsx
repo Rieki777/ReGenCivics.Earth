@@ -61,7 +61,7 @@ afterEach(async () => {
 
 describe("writing down what you did", () => {
   it("says what is missing, goes to the first of it, and sends nothing", async () => {
-    await show(<MyContributions joined={[]} />);
+    await show(<MyContributions joined={[]} name="Ana Ribeiro" />);
     await press("Write down something you did");
     expect(document.activeElement?.id).toBe("up-co-what");
     await press("Add it to my record");
@@ -77,19 +77,30 @@ describe("writing down what you did", () => {
   });
 
   it("sends the words, today unless changed, and the Quest, then gives the keyboard back", async () => {
-    await show(<MyContributions joined={["nutritious-food"]} />);
+    await show(<MyContributions joined={["nutritious-food"]} name="Ana Ribeiro" />);
     await press("Write down something you did");
     // Someone in one Quest doesn't have to choose it again.
     expect(box.querySelector<HTMLSelectElement>("#up-co-quest")!.value).toBe("nutritious-food");
     await type("#up-co-what", "  I cooked lunch.  ");
     await type("#up-co-mission", "school-meals");
     await press("Add it to my record");
-    expect(state.sent).toEqual([{ id: undefined, what: "I cooked lunch.", doneOn: upLocalDay(), questSlug: "nutritious-food", upgradeSlug: "school-meals" }]);
+    expect(state.sent).toEqual([{ id: undefined, name: "Ana Ribeiro", what: "I cooked lunch.", doneOn: upLocalDay(), questSlug: "nutritious-food", upgradeSlug: "school-meals" }]);
     expect(document.activeElement?.textContent).toBe("Write down something you did");
   });
 
+  it("asks for a name when the account has none, and never fills in an email", async () => {
+    await show(<MyContributions joined={["nutritious-food"]} name="ana@example.org" />);
+    await press("Write down something you did");
+    expect(box.querySelector<HTMLInputElement>("#up-co-name")!.value).toBe("");
+    await type("#up-co-what", "I cooked lunch.");
+    await press("Add it to my record");
+    expect(alerts()).toEqual(["Say who did it, so the Steward can tell."]);
+    expect(document.activeElement?.id).toBe("up-co-name");
+    expect(state.sent).toEqual([]);
+  });
+
   it("drops the mission when the Quest changes, because it belongs to the other one", async () => {
-    await show(<MyContributions joined={["nutritious-food"]} />);
+    await show(<MyContributions joined={["nutritious-food"]} name="Ana Ribeiro" />);
     await press("Write down something you did");
     await type("#up-co-mission", "school-meals");
     await type("#up-co-quest", "water-security");
@@ -97,16 +108,16 @@ describe("writing down what you did", () => {
   });
 
   it("lets a confirmed one be removed and never changed, and offers no field for an amount", async () => {
-    const row = { version: 1, questSlug: "nutritious-food", upgradeSlug: null, upgradeTitle: null, doneOn: "2026-12-01", reviewNote: null, reviewedAt: null };
+    const row = { version: 1, name: "Ana Ribeiro", questSlug: "nutritious-food", upgradeSlug: null, upgradeTitle: null, doneOn: "2026-12-01", reviewNote: null, reviewedAt: null };
     state.mine = { reviews: false, toConfirm: 0, entries: [{ ...row, id: 1, what: "I cooked.", status: "confirmed", reviewedBy: "Kenji" }, { ...row, id: 2, what: "I planted.", status: "sent_back", reviewedBy: null, reviewNote: "Where?" }] };
-    await show(<MyContributions joined={[]} />);
+    await show(<MyContributions joined={[]} name="Ana Ribeiro" />);
     expect(button("Change it: I cooked.")).toBeUndefined();
     expect(button("Remove: I cooked.")).toBeDefined();
     expect(box.textContent).toContain("Confirmed by Kenji.");
     expect(box.textContent).toContain("A curator wrote: Where?");
     await press("Change it: I planted.");
     expect(box.querySelector<HTMLTextAreaElement>("#up-co-what")!.value).toBe("I planted.");
-    expect([...box.querySelectorAll("form input, form select, form textarea")].map((f) => f.id)).toEqual(["up-co-what", "up-co-when", "up-co-quest", "up-co-mission"]);
+    expect([...box.querySelectorAll("form input, form select, form textarea")].map((f) => f.id)).toEqual(["up-co-what", "up-co-when", "up-co-quest", "up-co-mission", "up-co-name"]);
     expect(box.textContent).not.toMatch(/[£$€]|\bpay|\bpaid|\bvalue|\bworth|\bhours|\breward|\bStars?\b/i);
   });
 });

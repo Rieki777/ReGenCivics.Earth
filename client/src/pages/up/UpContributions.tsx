@@ -14,7 +14,7 @@ import type { AppRouter } from "../../../../server/routers";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { getUpQuest, UP_QUESTS } from "@shared/upGame";
-import { UP_CONTRIBUTION_FIRST_DAY, UP_CONTRIBUTION_MAX, upDayWords, upLocalDay } from "@shared/upContribution";
+import { UP_CONTRIBUTION_FIRST_DAY, UP_CONTRIBUTION_MAX, UP_CONTRIBUTION_NAME_MAX, upDayWords, upLocalDay } from "@shared/upContribution";
 import { TwoStep } from "./UpCouncilTools";
 import { DidNotLoad, didNotLoad } from "./UpDidNotLoad";
 
@@ -41,8 +41,8 @@ export function ContributionStatus({ status }: { status: Contribution["status"] 
   return <span className={`up-badge up-badge-${status === "confirmed" ? "curated" : status === "waiting" ? "proposed" : "sample"}`}>{STATUS_WORDS[status]}</span>;
 }
 
-type Draft = { id?: number; what: string; doneOn: string; questSlug: string; upgradeSlug: string };
-type Wrong = Partial<Record<"what" | "doneOn" | "questSlug", string>>;
+type Draft = { id?: number; name: string; what: string; doneOn: string; questSlug: string; upgradeSlug: string };
+type Wrong = Partial<Record<"what" | "doneOn" | "questSlug" | "name", string>>;
 
 function ContributionForm({ start, joined, onDone, onCancel }: { start: Draft; joined: readonly string[]; onDone: () => void; onCancel: () => void }) {
   const utils = trpc.useUtils();
@@ -77,13 +77,14 @@ function ContributionForm({ start, joined, onDone, onCancel }: { start: Draft; j
     if (draft.what.trim().length < 3) next.what = "Say what you did, in a sentence or two.";
     if (!draft.doneOn || draft.doneOn > today || draft.doneOn < UP_CONTRIBUTION_FIRST_DAY) next.doneOn = "Choose the day you did it, today or earlier.";
     if (!draft.questSlug) next.questSlug = "Choose the Quest it was for.";
+    if (!draft.name.trim() || draft.name.includes("@")) next.name = "Say who did it, so the Steward can tell.";
     setWrong(next);
-    const first = (["what", "doneOn", "questSlug"] as const).find((k) => next[k]);
+    const first = (["what", "doneOn", "questSlug", "name"] as const).find((k) => next[k]);
     if (first) {
       form.current?.querySelector<HTMLElement>(`[data-field="${first}"]`)?.focus();
       return;
     }
-    save.mutate({ id: draft.id, what: draft.what.trim(), doneOn: draft.doneOn, questSlug: draft.questSlug, upgradeSlug: draft.upgradeSlug || null });
+    save.mutate({ id: draft.id, name: draft.name.trim(), what: draft.what.trim(), doneOn: draft.doneOn, questSlug: draft.questSlug, upgradeSlug: draft.upgradeSlug || null });
   };
   const field = (k: keyof Wrong, hint?: string) => ({
     "data-field": k,
@@ -124,6 +125,11 @@ function ContributionForm({ start, joined, onDone, onCancel }: { start: Draft; j
           <option value="">{draft.questSlug ? "The Quest as a whole" : "Choose a Quest first"}</option>
           {missions.map((u) => <option key={u.slug} value={u.slug}>{u.title}</option>)}
         </select>
+      </div>
+      <div className="up-field">
+        <label className="up-label" htmlFor="up-co-name">Your name</label>
+        <input id="up-co-name" className="up-input" autoComplete="name" maxLength={UP_CONTRIBUTION_NAME_MAX} value={draft.name} onChange={(e) => change({ name: e.target.value }, "name")} {...field("name")} />
+        {problem("name")}
       </div>
       <p className="up-small up-muted up-co-who">Only you, that Quest's Steward and United Planet's curators can read it.</p>
       <div className="up-row">
@@ -169,7 +175,7 @@ function ContributionItem({ entry, onChange }: { entry: Contribution; onChange: 
 }
 
 /** The passport's record: everything this person wrote down, and a way to add to it. */
-export function MyContributions({ joined }: { joined: readonly string[] }) {
+export function MyContributions({ joined, name }: { joined: readonly string[]; name: string }) {
   const mine = useMyContributions();
   const [editing, setEditing] = useState<Draft | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -194,6 +200,8 @@ export function MyContributions({ joined }: { joined: readonly string[] }) {
     (opener.current ?? heading.current)?.focus();
   }, [editing]);
   const entries = mine.data?.entries ?? [];
+  // What they called themself last time, or what their account knows. Never an email.
+  const knownAs = entries.find((e) => e.name)?.name ?? (name.includes("@") ? "" : name.trim());
   return (
     <section className="up-section" id="contributions" aria-labelledby="up-p-done">
       <div className="up-wrap up-measure">
@@ -203,7 +211,7 @@ export function MyContributions({ joined }: { joined: readonly string[] }) {
           and nothing else.
         </p>
         {mine.data?.reviews && (
-          <p className="up-p"><Link href="/contributions">{toConfirmWords(mine.data.toConfirm)}</Link></p>
+          <p className="up-p"><Link href="/contributions" className="up-more-link">{toConfirmWords(mine.data.toConfirm)}</Link></p>
         )}
         {editing ? (
           <ContributionForm key={editing.id ?? "new"} start={editing} joined={joined} onDone={close} onCancel={close} />
@@ -212,7 +220,7 @@ export function MyContributions({ joined }: { joined: readonly string[] }) {
             ref={opener}
             type="button"
             className="up-btn"
-            onClick={() => setEditing({ what: "", doneOn: upLocalDay(), questSlug: joined.length === 1 ? joined[0]! : "", upgradeSlug: "" })}
+            onClick={() => setEditing({ name: knownAs, what: "", doneOn: upLocalDay(), questSlug: joined.length === 1 ? joined[0]! : "", upgradeSlug: "" })}
           >
             Write down something you did
           </button>
@@ -227,7 +235,7 @@ export function MyContributions({ joined }: { joined: readonly string[] }) {
               <ContributionItem
                 key={e.id}
                 entry={e}
-                onChange={() => setEditing({ id: e.id, what: e.what, doneOn: e.doneOn, questSlug: e.questSlug, upgradeSlug: e.upgradeSlug ?? "" })}
+                onChange={() => setEditing({ id: e.id, name: e.name, what: e.what, doneOn: e.doneOn, questSlug: e.questSlug, upgradeSlug: e.upgradeSlug ?? "" })}
               />
             ))}
           </ul>
@@ -281,7 +289,7 @@ export function MyQuestsAndRecord({ quests }: { quests: readonly { slug: string 
             <p className="up-p">Write down what you did for a Quest and when. Its Steward or a curator confirms it.</p>
           )}
           <Link href="/passport#contributions" className="up-more-link">{latest.length > 0 ? "Your whole record" : "Write down something you did"}</Link>
-          {mine.data && mine.data.toConfirm > 0 && <p className="up-p"><Link href="/contributions">{toConfirmWords(mine.data.toConfirm)}</Link></p>}
+          {mine.data && mine.data.toConfirm > 0 && <p className="up-p"><Link href="/contributions" className="up-more-link">{toConfirmWords(mine.data.toConfirm)}</Link></p>}
         </div>
       </div>
     </section>

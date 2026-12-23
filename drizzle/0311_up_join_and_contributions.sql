@@ -25,11 +25,13 @@ CREATE TABLE IF NOT EXISTS `up_quest_joins` (
 
 -- What someone did, when, and for which Quest. Read by them, that Quest's
 -- Steward and the curators, and by nobody else. It holds no amount of anything
--- and promises nothing. version goes up on every change, so nobody confirms
+-- and promises nothing. name is the one its writer gave with it: an account made
+-- by email has none, and whoever confirms it has to know who did it. version goes up on every change, so nobody confirms
 -- words that changed after they read them.
 CREATE TABLE IF NOT EXISTS `up_contributions` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `userId` INT NOT NULL,
+  `name` VARCHAR(120) NOT NULL,
   `questSlug` VARCHAR(80) NOT NULL,
   `upgradeId` INT NULL DEFAULT NULL,
   `what` VARCHAR(600) NOT NULL,

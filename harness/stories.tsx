@@ -1281,7 +1281,7 @@ function upCouncilManage(access: "curator" | "steward") {
 
 /** What Ana wrote down: one confirmed, one waiting, one sent back. */
 function upRecord(reviews = false) {
-  const row = { version: 1, upgradeSlug: null, upgradeTitle: null, reviewNote: null, reviewedAt: null, reviewedBy: null };
+  const row = { version: 1, name: "Ana Ribeiro", upgradeSlug: null, upgradeTitle: null, reviewNote: null, reviewedAt: null, reviewedBy: null };
   mockData["upContributions.mine"] = {
     entries: [
       { ...row, id: 3, questSlug: "nutritious-food", what: "I drove the seedlings from the nursery in Beja to three school gardens, and stayed to plant them with the children.", doneOn: "2026-12-19", status: "waiting" },
@@ -3772,13 +3772,13 @@ export const STORIES: Record<string, Story> = {
   },
   "up-contributions": {
     title: "United Planet: writing down what you did, on the passport",
-    setup: () => { upSignedIn(); upOverview(); upRecord(); mockData["bioregions.list"] = UP_BIOREGIONS; },
-    render: () => <UpStory path="/passport"><MyContributions joined={["nutritious-food", "water-security"]} /></UpStory>,
+    setup: () => { upSignedIn(); upOverview(); upRecord(true); mockData["bioregions.list"] = UP_BIOREGIONS; },
+    render: () => <UpStory path="/passport"><MyContributions joined={["nutritious-food", "water-security"]} name="Ana Ribeiro" /></UpStory>,
   },
   "up-contributions-empty": {
     title: "United Planet: a record with nothing in it yet",
     setup: () => { upSignedIn(); upOverview(); mockData["upContributions.mine"] = { entries: [], reviews: false, toConfirm: 0 }; },
-    render: () => <UpStory path="/passport"><MyContributions joined={[]} /></UpStory>,
+    render: () => <UpStory path="/passport"><MyContributions joined={[]} name="" /></UpStory>,
   },
   "up-confirm": {
     title: "United Planet: contributions a Steward can confirm",

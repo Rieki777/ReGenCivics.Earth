@@ -23,23 +23,24 @@ export function useJoinQuest(quest: UpQuest | null | undefined): JoinQuest {
   const mine = isAuthenticated ? (me.data?.quests ?? []) : [];
 
   // Both sides at once, from the answer, so the button and the count agree.
-  const settle = (isIn: boolean, joined: number) => {
-    utils.upGame.overview.setData(undefined, (o) => o && { ...o, questJoins: { ...o.questJoins, [slug]: joined } });
-    utils.upGame.me.setData(undefined, (m) => m && { ...m, quests: [...(isIn ? [{ slug, joinedAt: new Date() }] : []), ...m.quests.filter((q) => q.slug !== slug)] });
+  // For the Quest that was pressed: by the time it comes, another may be open.
+  const settle = (which: string, isIn: boolean, joined: number) => {
+    utils.upGame.overview.setData(undefined, (o) => o && { ...o, questJoins: { ...o.questJoins, [which]: joined } });
+    utils.upGame.me.setData(undefined, (m) => m && { ...m, quests: [...(isIn ? [{ slug: which, joinedAt: new Date() }] : []), ...m.quests.filter((q) => q.slug !== which)] });
     void utils.upGame.me.invalidate();
   };
   const join = trpc.upGame.joinQuest.useMutation({
-    onSuccess: (r) => {
-      settle(true, r.joined);
-      toast.success(joinedQuestWords(slug));
+    onSuccess: (r, sent) => {
+      settle(sent.questSlug, true, r.joined);
+      toast.success(joinedQuestWords(sent.questSlug));
     },
     onError: (e) => toast.error(e.message),
   });
   const leave = trpc.upGame.leaveQuest.useMutation({
-    onSuccess: (r) => {
-      settle(false, r.joined);
-      const kept = (overview.data?.upgrades ?? []).filter((u) => u.questSlugs.includes(slug) && me.data?.signals.some((s) => s.slug === u.slug)).length;
-      toast.success(`You've left the ${quest?.name} Quest.${kept === 0 ? "" : ` You're still in the ${kept === 1 ? "mission" : `${kept} missions`} you joined.`}`);
+    onSuccess: (r, sent) => {
+      settle(sent.questSlug, false, r.joined);
+      const kept = (overview.data?.upgrades ?? []).filter((u) => u.questSlugs.includes(sent.questSlug) && me.data?.signals.some((s) => s.slug === u.slug)).length;
+      toast.success(`You've left the ${getUpQuest(sent.questSlug)?.name} Quest.${kept === 0 ? "" : ` You're still in the ${kept === 1 ? "mission" : `${kept} missions`} you joined.`}`);
     },
     onError: (e) => toast.error(e.message),
   });
@@ -53,11 +54,15 @@ export function useJoinQuest(quest: UpQuest | null | undefined): JoinQuest {
   };
 
   // Pressed on the server's drawing, which had nobody to answer it.
-  const [early, setEarly] = useState(() => hasEarlyPress("join"));
+  const pressedHere = `join:${slug}`;
+  const [early, setEarly] = useState(() => hasEarlyPress(pressedHere));
   // A slow phone takes taps between the steps of the app's first drawing, after
   // the line above has run. This runs as that drawing replaces the server's.
   useLayoutEffect(() => {
-    if (hasEarlyPress("join")) setEarly(true);
+    if (hasEarlyPress(pressedHere)) setEarly(true);
+    // Leaving the page before it could be answered takes it back.
+    return clearEarlyPress;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     if (!early || loading) return;
@@ -70,6 +75,7 @@ export function useJoinQuest(quest: UpQuest | null | undefined): JoinQuest {
   }, [early, loading]);
 
   return {
+    slug,
     joined: mine.some((q) => q.slug === slug),
     count: overview.data ? (overview.data.questJoins?.[slug] ?? 0) : null,
     busy: early || join.isPending || leave.isPending,

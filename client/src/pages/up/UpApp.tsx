@@ -109,7 +109,7 @@ function UpRoutes() {
     <Switch>
       <Route path="/"><Home /></Route>
       <Route path="/quests"><Quests /></Route>
-      <Route path="/quests/:slug">{(p) => <Quest slug={p.slug} />}</Route>
+      <Route path="/quests/:slug">{(p) => <Quest key={p.slug} slug={p.slug} />}</Route>
       <Route path="/quests/:slug/council">{(p) => <Council key={p.slug} slug={p.slug} />}</Route>
       <Route path="/leagues/:league">{(p) => <League league={p.league} />}</Route>
       <Route path="/upgrades/:slug">{(p) => <Upgrade slug={p.slug} />}</Route>

@@ -7,6 +7,7 @@
  */
 export const UP_CONTRIBUTION_MAX = 600;
 export const UP_CONTRIBUTION_NOTE_MAX = 300;
+export const UP_CONTRIBUTION_NAME_MAX = 120;
 /** Enough for anyone's real work, and an end to a runaway script. */
 export const UP_CONTRIBUTIONS_WAITING_MAX = 50;
 /** Catches a mistyped year. Past work counts. */

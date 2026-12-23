@@ -814,8 +814,8 @@ export const upGameRouter = router({
       await db.transaction(async (tx) => {
         await tx.delete(upQuestJoins).where(eq(upQuestJoins.userId, ctx.user.id));
         await tx.delete(upContributions).where(eq(upContributions.userId, ctx.user.id));
-        // What they confirmed for others stays confirmed, without their name.
-        await tx.update(upContributions).set({ reviewedBy: null }).where(eq(upContributions.reviewedBy, ctx.user.id));
+        // What they decided for others stands, without their name or their words.
+        await tx.update(upContributions).set({ reviewedBy: null, reviewNote: null }).where(eq(upContributions.reviewedBy, ctx.user.id));
         await tx.delete(upSignals).where(and(eq(upSignals.userId, ctx.user.id), isNull(upSignals.teamId)));
         await tx.update(upTeamMembers).set({ status: "left" }).where(eq(upTeamMembers.userId, ctx.user.id));
         await tx.delete(upStarLedger).where(eq(upStarLedger.userId, ctx.user.id));

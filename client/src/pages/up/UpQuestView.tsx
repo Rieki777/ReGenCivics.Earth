@@ -21,7 +21,7 @@ import type { MissionData } from "./upOrbit";
  */
 export function UpQuestView({
   quest,
-  join = { joined: false, count: null },
+  join = { slug: quest.slug, joined: false, count: null },
   upgrades,
   failed,
   card,
