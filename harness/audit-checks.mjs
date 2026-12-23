@@ -473,7 +473,10 @@ export function installAuditLib() {
     }
 
     // Field edges and typed text. Miss that taught typed text: input values
-    // are not text nodes, so the contrast walk never saw them.
+    // are not text nodes, so the contrast walk never saw them. An empty field
+    // you can type in is measured too: /community's search box wrote dark green
+    // on dark green (a light card's ink on the dark theme's fill), and passed
+    // here because nobody had typed in it yet (2026-12-22).
     for (const el of root.querySelectorAll("input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=range]):not([type=file]), textarea, select")) {
       if (!visible(el) || opacityOf(el) < 0.05) continue;
       const cs = getComputedStyle(el);
@@ -496,7 +499,8 @@ export function installAuditLib() {
         }
       }
       if (r < 3) failures.push(`field edge ${r.toFixed(2)} < 3: "${label(el)}"`);
-      if (el.value) {
+      const canType = el.tagName !== "SELECT" && !el.disabled && !el.readOnly;
+      if (el.value || canType) {
         const ink = parse(cs.color);
         if (ink) {
           const tr = ratio(blend(ink, fieldFill), fieldFill);
