@@ -1513,7 +1513,9 @@ export const STORIES: Record<string, Story> = {
         </div>
         {/* The same, with an ordinary <img> in the page's flow and the words
             pulled up over it, as Season2 and Opportunity do. */}
-        <div className="rounded-xl bg-[#0d2818] p-4">
+        {/* pb-20: the words are pulled up, so without it the photo hangs
+            out of the box and over whatever comes next. */}
+        <div className="rounded-xl bg-[#0d2818] p-4 pb-20">
           <img src="/images/backgrounds/community-hero.webp" alt="" className="h-48 w-full rounded object-cover" />
           <p className="relative -mt-36 px-2 text-lg text-[#f0ebe3]/70">Bad: faint words pulled over a photo in the flow</p>
           <p className="relative mx-2 mt-8 inline-block rounded bg-black/75 px-2 py-1 text-white">Good: the photo in the flow, words on a scrim</p>

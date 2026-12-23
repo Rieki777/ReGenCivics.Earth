@@ -322,7 +322,7 @@ const BEFORE = {
   "community-delete-thread": async (page) => {
     const del = page.getByRole("button", { name: "Delete post" });
     await del.waitFor({ timeout: 10_000 }).catch(async () => {
-      throw new Error(`no Delete post button; the page reads: ${(await page.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 300)}`);
+      throw new Error(`no Delete post button; the story reads: ${(await page.locator(ROOT).innerText()).replace(/\s+/g, " ").slice(0, 300)}`);
     });
     await del.focus();
     await page.keyboard.press("Enter");
