@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
+import { pressable } from "@/lib/pressable";
 import { 
   Mail, 
   Send, 
@@ -410,10 +411,11 @@ function EmailTemplatePreview() {
                             ? "border-[#4a7c59] bg-[#f0f7f0] shadow-sm"
                             : "border-gray-200 hover:border-[#4a7c59]/50 hover:bg-[#f8faf8]"
                         }`}
-                        onClick={() => {
+                        {...pressable(() => {
                           setSelectedTemplate(t.id);
                           setIsEditing(false);
-                        }}
+                        })}
+                        aria-pressed={selectedTemplate === t.id}
                       >
                         <div className="flex items-center gap-2 mb-1">
                           <Icon className={`w-4 h-4 ${t.color}`} />

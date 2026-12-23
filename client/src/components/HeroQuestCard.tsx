@@ -28,6 +28,7 @@ export function HeroQuestCard({
 }: HeroQuestCardProps) {
   return (
     <div
+      // touch-ok: role, tabIndex and Enter/Space are set whenever it is clickable
       onClick={onClick}
       role={onClick ? "button" : undefined}
       tabIndex={onClick ? 0 : undefined}

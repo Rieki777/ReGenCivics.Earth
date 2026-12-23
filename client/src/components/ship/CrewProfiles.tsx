@@ -219,7 +219,9 @@ function CrewCard({ crew, sponsorEnabled }: { crew: Crew; sponsorEnabled: boolea
         {crew.photoUrl ? (
           <img src={crew.photoUrl} alt={crew.displayName} loading="lazy" className="absolute inset-0 w-full h-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
         ) : (
-          <div className="absolute inset-0 flex items-center justify-center text-white/70 text-4xl" aria-hidden="true">⚓</div>
+          <div
+            // tap-audit-ok: placeholder over the photo box; the Watch link paints above it
+            className="absolute inset-0 flex items-center justify-center text-white/70 text-4xl" aria-hidden="true">⚓</div>
         )}
         {crew.videoUrl && (
           <a href={crew.videoUrl} target="_blank" rel="noopener noreferrer" className="absolute bottom-2 right-2 inline-flex items-center gap-1 bg-black/60 text-white text-xs rounded-full px-2 py-1 hover:bg-black/80">

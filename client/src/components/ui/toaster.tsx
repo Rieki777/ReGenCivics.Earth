@@ -5,6 +5,7 @@ export function Toaster() {
 
   return (
     <div
+      // tap-audit-ok: hugs its toasts; no size when there are none
       className="fixed right-4 z-50 flex flex-col gap-2"
       style={{ bottom: 'max(1rem, env(safe-area-inset-bottom))' }}
     >

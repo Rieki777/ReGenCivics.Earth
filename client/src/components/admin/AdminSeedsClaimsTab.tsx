@@ -39,6 +39,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { trpc } from "@/lib/trpc";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { DebouncedSearchInput, type DebouncedSearchHandle } from "@/components/DebouncedSearchInput";
+import { pressable } from "@/lib/pressable";
 import {
   adminListPageToApiPage,
   formatClaimFiledBy,
@@ -495,7 +496,8 @@ const ClaimListRow = memo(function ClaimListRow({
     <div>
       <div
         className="p-4 hover:bg-[#f0ebe3]/50 cursor-pointer"
-        onClick={() => onToggle(claim.id)}
+        {...pressable(() => onToggle(claim.id))}
+        aria-expanded={expanded}
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-4 text-sm">

@@ -33,7 +33,7 @@ export function ShortcutPill({ onOpen }: ShortcutPillProps) {
   return (
     <button
       onClick={onOpen}
-      className={`tap-44 fixed bottom-6 right-6 z-40 flex items-center gap-2 bg-[#1a472a]/90 backdrop-blur-sm text-[#7dd87d] border border-[#7dd87d]/30 rounded-full shadow-lg hover:bg-[#1a472a] transition-all duration-500 ${expanded ? 'px-4 py-2' : 'p-2'}`}
+      className={`tap-44 no-touch-extend pointer-coarse:min-w-11 justify-center fixed bottom-6 right-6 z-40 flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9f2c9] bg-[#1a472a]/90 backdrop-blur-sm text-[#7dd87d] border border-[#7dd87d]/30 rounded-full shadow-lg hover:bg-[#1a472a] transition-all duration-500 ${expanded ? 'px-4 py-2' : 'p-2'}`}
       aria-label="Open search (⌘K)"
       title="Search (⌘K)"
     >

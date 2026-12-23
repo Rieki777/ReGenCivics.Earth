@@ -684,6 +684,7 @@ export function AdminCampaignApproval() {
               {campaigns.map((campaign) => (
                 <div
                   key={campaign.id}
+                  // touch-ok: the row is a mouse shortcut; its Review button does the same for Tab and screen readers
                   className="flex flex-col md:flex-row md:items-center justify-between bg-[#f8f5f0] rounded-xl p-4 hover:bg-[#f0ede5] transition-colors cursor-pointer border border-transparent hover:border-[#7dd87d]/30"
                   onClick={() => setSelectedCampaignId(campaign.id)}
                 >

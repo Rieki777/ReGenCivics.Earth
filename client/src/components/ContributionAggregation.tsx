@@ -26,6 +26,7 @@ import {
   Star
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { pressable } from "@/lib/pressable";
 
 interface ContributionAggregationProps {
   projectId: number;
@@ -327,9 +328,10 @@ export default function ContributionAggregation({
                 }`}
               >
                 {/* Proposal Header */}
-                <div 
+                <div
                   className="p-4 cursor-pointer hover:bg-[#f0f7f0]/50 transition-colors"
-                  onClick={() => setExpandedProposal(isExpanded ? null : proposal.id)}
+                  {...pressable(() => setExpandedProposal(isExpanded ? null : proposal.id))}
+                  aria-expanded={isExpanded}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">

@@ -135,6 +135,7 @@ export function LivingTreeCard() {
           aria-label="Living Tree detail"
         >
           <div
+            // touch-ok: not a control: the panel stops a click inside it from reaching the backdrop that closes it
             className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto relative shadow-[0_30px_80px_rgba(0,0,0,0.45)]"
             onClick={(e) => e.stopPropagation()}
           >

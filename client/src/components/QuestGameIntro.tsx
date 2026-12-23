@@ -426,6 +426,7 @@ export function QuestGameIntro({ onEnter }: QuestGameIntroProps) {
             />
           </svg>
           <div
+            // tap-audit-ok: the progress ring's number over a drawing; nothing beneath to tap
             className="absolute inset-0 flex items-center justify-center text-white/90 font-bold text-sm"
             style={{ fontFamily: "var(--font-accent, sans-serif)" }}
           >

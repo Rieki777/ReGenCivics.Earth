@@ -262,7 +262,7 @@ export function ShipNavRow({ current }: { current?: string }) {
         })}
       </div>
       {/* Secondary legal/utility links, kept off the image-card grid. */}
-      <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-foreground/85">
         <Link
           href="/ship/terms"
           aria-current={current === "/ship/terms" ? "page" : undefined}

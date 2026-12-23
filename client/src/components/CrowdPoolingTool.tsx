@@ -1809,13 +1809,15 @@ export default function CrowdPoolingTool({
                 {savedContributionsQuery.data?.map((saved) => (
                   <div
                     key={saved.id}
+                    // touch-ok: the row is a mouse shortcut; the name below is its button for Tab, Enter and screen readers
                     className="p-4 border border-[#7dd87d]/30 rounded-xl hover:bg-[#f0f7f0] cursor-pointer transition-colors"
                     onClick={() => loadFromProfile(saved)}
                   >
                     <div className="flex items-center justify-between">
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-medium text-[#1a472a]">{saved.name}</span>
+                          {/* No handler of its own: a press bubbles to the row's onClick. */}
+                          <button type="button" aria-label={`Use ${saved.name}`} className="min-h-6 text-left font-medium text-[#1a472a] hover:underline">{saved.name}</button>
                           {saved.isDefault && (
                             <span className="text-xs bg-[#7dd87d]/20 text-[#4a7c59] px-2 py-0.5 rounded-full flex items-center gap-1">
                               <Star className="w-3 h-3" /> Default

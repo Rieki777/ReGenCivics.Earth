@@ -559,7 +559,7 @@ export default function PlaySubmit() {
                                     [dim.key]: score,
                                   }))
                                 }
-                                className={`flex-1 h-8 rounded-lg text-xs font-bold transition-colors ${
+                                className={`flex-1 h-8 pointer-coarse:min-h-11 rounded-lg text-xs font-bold transition-colors ${
                                   robustness[dim.key] === score
                                     ? "bg-[#7dd87d] text-[#1a472a]"
                                     : score <= robustness[dim.key]

@@ -46,6 +46,7 @@ export function TokenBox({ tokenKey, label, publicBalance, privateBalance }: Tok
             click, so users can read the explanation without opening the
             dialog. */}
         <span
+          // touch-ok: not a control: stops a tap on the help icon from opening the token box
           onClick={(e) => e.stopPropagation()}
           className="absolute top-2 right-2 text-[#1a472a]/80 hover:text-[#1a472a]/80"
         >

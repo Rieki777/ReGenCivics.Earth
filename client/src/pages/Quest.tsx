@@ -354,7 +354,9 @@ const QuestCard = React.memo(function QuestCard({ quest, colorClass, onOpenDetai
           )}
 
           {/* Social proof */}
-          <div className="flex flex-wrap items-center gap-2 mb-3" onClick={(e) => e.stopPropagation()}>
+          <div
+            // touch-ok: not a control: stops a click here from flipping the quest card
+            className="flex flex-wrap items-center gap-2 mb-3" onClick={(e) => e.stopPropagation()}>
             {(activePlayers ?? 0) > 0 && (
               <span className="inline-flex items-center gap-1 text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
                 🌿 {activePlayers} in the field
@@ -469,7 +471,9 @@ function Quest0FlipCard() {
             <span className="px-3 py-1 bg-[#7dd87d] text-[#1a472a] rounded-full font-bold">+1 RGVoice</span>
           </div>
           {/* Mark Complete Button */}
-          <div className="pt-4 border-t border-orange-300/50" onClick={(e) => e.stopPropagation()}>
+          <div
+            // touch-ok: not a control: stops a click here from flipping the quest card
+            className="pt-4 border-t border-orange-300/50" onClick={(e) => e.stopPropagation()}>
             <MarkCompleteButton questId="quest-0" size="md" />
           </div>
           </div>{/* close z-10 wrapper */}

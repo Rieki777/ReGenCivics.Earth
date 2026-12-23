@@ -536,7 +536,9 @@ export default function Game() {
 
       {/* Animated Transition - Gold to Green */}
       <div className="h-16 bg-gradient-to-b from-[#ffd700] via-[#f0f7f0] to-[#f0f7f0] relative overflow-hidden">
-        <div className="absolute inset-0 flex items-center justify-center">
+        <div
+          // tap-audit-ok: a decorative line in a colour band; nothing beneath to tap
+          className="absolute inset-0 flex items-center justify-center">
           <div className="w-px h-full bg-gradient-to-b from-[#1a472a]/20 via-[#7dd87d]/40 to-transparent" />
         </div>
         <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-[#7dd87d] shadow-lg shadow-[#7dd87d]/50" style={{ animation: 'pulse 2s ease-in-out infinite' }} />
