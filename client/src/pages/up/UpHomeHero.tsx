@@ -2,10 +2,10 @@ import { upNowLine } from "@shared/upGame";
 
 /**
  * The home page's hero: the headline over a planet's horizon, and the 2027
- * timeline. The server draws the same markup, with the nav, as the first paint
- * for visitors without a session (server/_core/up-first-paint.ts), so the
- * headline shows before any JavaScript runs. Change one, change both:
- * UpHomeHero.test.tsx checks they match.
+ * timeline. The server renders this component, with the nav, as the first
+ * paint for visitors without a session (server/_core/up-first-paint.tsx), so
+ * the headline shows before any JavaScript has loaded. It may not import
+ * anything that needs a browser: no tRPC, no auth, no upUi.
  */
 export function UpHomeHero({ now = new Date() }: { now?: Date }) {
   return (

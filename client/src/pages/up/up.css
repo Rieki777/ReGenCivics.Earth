@@ -1242,7 +1242,13 @@
   }
 }
 
-/* ── The server's first paint (server/_core/up-first-paint.ts) ────────── */
+/* The line that stands where the rest of a page is still loading. A screen
+   tall, so the footer waits below the fold and isn't pushed out of view. */
+.up-loading-rest {
+  min-height: 100vh;
+}
+
+/* ── The server's first paint (server/_core/up-first-paint.tsx) ───────── */
 
 /* Laid over the top of the page, out of the flow, so #root starts at the top
    and the app renders in place beneath it. In the flow, #root sat below this

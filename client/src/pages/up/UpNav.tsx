@@ -5,9 +5,9 @@ import { upNextGameChip } from "@shared/upGame";
 import { UP_NAV } from "@shared/upRoutes";
 import { upImg, useUpSignIn } from "./upUi";
 
-// The server draws a copy of this nav, signed out and closed, as the home
-// page's first paint (server/_core/up-first-paint.ts). Change one, change both:
-// client/src/pages/up/UpHomeHero.test.tsx checks they match.
+// The server draws a copy of this nav, signed out and closed, in the first
+// paint of the home and Quest pages (server/_core/up-first-paint.tsx). Change
+// one, change both: client/src/pages/up/upFirstPaint.test.tsx checks they match.
 
 export default function UpNav() {
   const [open, setOpen] = useState(false);

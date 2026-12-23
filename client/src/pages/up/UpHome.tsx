@@ -8,8 +8,8 @@ import { MissionCard, PassportCard, QuestRing, SeatLegend } from "./upOrbit";
 import { UpHomeHero } from "./UpHomeHero";
 import { UpHomeSignedIn } from "./UpHomeSignedIn";
 
-/** Whether the server drew the home page's first paint, which it does only without a session. Read once, before the app removes it. */
-const SERVED_SIGNED_OUT = typeof document !== "undefined" && Boolean(document.getElementById("up-first-paint"));
+/** Whether the server drew the first paint for a visitor without a session (server/_core/up-first-paint.tsx). Read once, before the app removes it. */
+const SERVED_SIGNED_OUT = typeof document !== "undefined" && Boolean(document.querySelector("#up-first-paint[data-signed-out]"));
 
 /**
  * The home page: design direction "A · Mission control" with the Quest ring

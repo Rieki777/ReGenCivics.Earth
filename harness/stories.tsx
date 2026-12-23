@@ -66,6 +66,8 @@ import ShipShipwright from "@/pages/ship/ShipShipwright";
 import "@/pages/up/up.css";
 import UpHome from "@/pages/up/UpHome";
 import UpQuest from "@/pages/up/UpQuest";
+import { UpQuestView } from "@/pages/up/UpQuestView";
+import UpQuests from "@/pages/up/UpQuests";
 import UpUpgrade from "@/pages/up/UpUpgrade";
 import UpPassport from "@/pages/up/UpPassport";
 import UpCurate from "@/pages/up/UpCurate";
@@ -74,7 +76,7 @@ import UpInvite from "@/pages/up/UpInvite";
 import UpNav from "@/pages/up/UpNav";
 import UpFooter from "@/pages/up/UpFooter";
 import { UpBaseContext, UpSignInProvider, useUpSignIn } from "@/pages/up/upUi";
-import { UP_SAMPLE_UPGRADES } from "@shared/upGame";
+import { getUpQuest, UP_SAMPLE_UPGRADES } from "@shared/upGame";
 
 export type Story = {
   title: string;
@@ -2578,6 +2580,16 @@ export const STORIES: Record<string, Story> = {
     title: "United Planet: a Quest with no Upgrades yet",
     setup: () => { upSignedOut(); upOverview(); },
     render: () => <UpStory path="/quests/gender-harmony"><UpQuest slug="gender-harmony" /></UpStory>,
+  },
+  "up-quest-loading": {
+    title: "United Planet: a Quest before its Upgrades arrive, as the server draws it",
+    setup: () => { upSignedOut(); },
+    render: () => <UpStory path="/quests/nutritious-food"><UpQuestView quest={getUpQuest("nutritious-food")!} upgrades={null} /></UpStory>,
+  },
+  "up-quests": {
+    title: "United Planet: the 16 Quests",
+    setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/quests"><UpQuests /></UpStory>,
   },
   "up-upgrade": {
     title: "United Planet: one Upgrade, signed in and signalled",

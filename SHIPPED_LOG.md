@@ -13,6 +13,15 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-22 (United Planet): the Quest pages show before the app loads
+
+- **Why**: links from Davos land on the Quest pages, and on a throttled phone (slow 4G, 4x CPU) the live ones stayed blank for 3.5 to 5.1 seconds, until the app had loaded. PageSpeed Insights already scored both pages 100 on mobile after ADR-84 (first paint 1.2 s, an estimate), so this is for slow phones and the score doesn't show it.
+- **The server draws them (ADR-85)**: `/quests` and all 16 Quest pages arrive as finished HTML with their CSS inside, signed in or out. The server renders the app's own components (`UpQuestsView`, `UpQuestView`, and now the home page's `UpHomeHero`), so there is no second copy of the page to keep in step. That needed `jsx: react-jsx` in `tsconfig.json`, so server code can hold React from here on.
+- **Nothing moves under a reader**: with the page drawn early, the Quest Council was pushed 1,141 pixels down a phone when the Upgrades arrived. A Quest page now ends at "Loading the Upgrades." until they are in. Counts still on their way read "…" or "Counting its Upgrades", where they used to claim 0.
+- **Checks**: `upFirstPaint.test.tsx` compares the server's page with the app's first render for all 17 pages at both mounts (it found the logo's link differed under `/up`); `server/upShell.test.ts` limits what those components may import; `pnpm ui:audit:up-hub-css` covers the Quest pages with scripts blocked; stories `up-quest-loading` and `up-quests`.
+
+---
+
 ## 2026-12-17 (site-wide): every page paints sooner on phones; first-load JavaScript from 1.7 MB to 0.76 MB
 
 - **Why**: every regencivics.earth page (hub, CORE, United Planet) loaded 1,738 KB of JavaScript (544 KB gzip) before it could paint. Lighthouse on production's phone preset: first paint about 6 seconds, largest paint 14 to 30 seconds on hub pages (ADR-83).

@@ -48,8 +48,8 @@ function UpPageChange() {
 }
 
 /**
- * The server draws the home page's nav and hero as plain HTML before #root
- * (server/_core/up-first-paint.ts). Remove it in the same frame the app first
+ * The server draws the home and Quest pages as plain HTML before #root
+ * (server/_core/up-first-paint.tsx). Remove it in the same frame the app first
  * paints its own copy, so nothing flashes or moves.
  */
 function useRemoveFirstPaint() {
