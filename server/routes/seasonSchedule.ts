@@ -33,6 +33,7 @@ import {
   type SeasonSlotTime,
 } from "@shared/seasonSchedule";
 import { cleanRepoUrl } from "@shared/interopTools";
+import { eventStatusAt } from "../lib/eventStatusSweep";
 import {
   recordSeasonFeedback,
   resolveSeasonState,
@@ -171,7 +172,8 @@ export const seasonScheduleRouter = router({
             title: r.title,
             startTime: r.startTime,
             endTime: r.endTime,
-            status: r.status,
+            // By the clock, the way the event lists say it.
+            status: eventStatusAt(r, now),
           })),
       };
     }),

@@ -37,6 +37,7 @@ import {
 import { SEASON2_CURRICULUM, episodeTitle } from "@shared/season2Curriculum";
 import { openAccessDescription } from "@shared/openAccess";
 import { applyLivePause } from "./livePause";
+import { withLimit, type Turn } from "./timeLimit";
 
 function sameInstant(a: Date | string | null | undefined, b: Date): boolean {
   if (!a) return false;
@@ -70,16 +71,21 @@ export async function openAccessSessions(database: Db) {
 
 type Result = { updated: number; inserted: number };
 
+/** A run takes a few seconds even from far away. After this, the next one goes ahead without it. */
+const RUN_MS = 30_000;
 let last: Promise<unknown> = Promise.resolve();
 
-/** One run at a time on this server: two side by side would both add a missing date. */
+/**
+ * One run at a time on this server: two side by side would both add a missing
+ * date. Rejects when a run fails or the database has not answered in time.
+ */
 export function syncCatalogEvents(): Promise<Result> {
-  const run = last.then(syncOnce);
+  const run = last.then(() => withLimit(RUN_MS, syncOnce));
   last = run.catch(() => undefined);
   return run;
 }
 
-async function syncOnce(): Promise<Result> {
+async function syncOnce(turn: Turn): Promise<Result> {
   const database = await getDb();
   if (!database) return { updated: 0, inserted: 0 };
 
@@ -106,6 +112,7 @@ async function syncOnce(): Promise<Result> {
   ]);
 
   for (const row of catalogOpenAccessRows()) {
+    if (turn.over) break; // these rows are old by now, and a later run has them
     // Per-date, so a session with a topic set carries it into the invite. A
     // topic change therefore lands as a row update, which bumps updatedAt,
     // which bumps the ICS SEQUENCE, which is what makes subscribers re-read it.
@@ -150,6 +157,7 @@ async function syncOnce(): Promise<Result> {
   }
 
   for (let i = 0; i < SEASON2_EPISODE_DATES.length; i++) {
+    if (turn.over) break;
     const episode = SEASON2_CURRICULUM[i];
     if (!episode) continue;
     const title = episodeTitle(episode);
@@ -171,7 +179,7 @@ async function syncOnce(): Promise<Result> {
 
   // A paused series (Admin > Events, shared/livePause.ts) cancels whatever the
   // loops above just inserted or left upcoming.
-  updated += await applyLivePause();
+  if (!turn.over) updated += await applyLivePause();
 
   return { updated, inserted };
 }

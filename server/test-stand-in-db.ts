@@ -62,9 +62,10 @@ function emptyDatabase(): Sqlite {
 
 let sqlite = emptyDatabase();
 
-/** Start again with every table empty. */
+/** Start again with every table empty, and nothing held back. */
 export function resetStandIn(): void {
   sqlite = emptyDatabase();
+  toHold = null;
 }
 
 const stamp = (at: Date) => at.toISOString().slice(0, 23).replace("T", " ");
@@ -121,6 +122,21 @@ let asked: string[] = [];
 let round = 0;
 let quiet = 0;
 let turning = false;
+let toHold: { pattern: RegExp; hold: (deliver: () => void) => void } | null = null;
+
+/**
+ * The next question that matches gets no answer until you call what this
+ * returns. Then it gets the answer it had when it was asked. For a connection
+ * that goes quiet: every other question is answered as usual.
+ */
+export function holdNextAnswer(pattern: RegExp): () => void {
+  let held: (() => void) | undefined;
+  toHold = { pattern, hold: (deliver) => { held = deliver; } };
+  return () => {
+    if (!held) throw new Error(`no question matched ${pattern}`);
+    held();
+  };
+}
 
 function turn(): void {
   if (++quiet < QUIET_TURNS) return void nextTurn(turn);
@@ -134,6 +150,12 @@ function turn(): void {
 function ask(q: string | { sql: string; rowsAsArray?: boolean; values?: unknown[] }, params?: unknown[]): Promise<[unknown, unknown[]]> {
   const { sql, rowsAsArray = false, values = [] } = typeof q === "string" ? { sql: q } : q;
   asked.push(sql);
+  if (toHold?.pattern.test(sql)) {
+    const { hold } = toHold;
+    toHold = null;
+    const late = answer(sql, params ?? values, rowsAsArray);
+    return new Promise((resolve) => hold(() => resolve([late, []])));
+  }
   quiet = 0;
   return new Promise((resolve, reject) => {
     waiting.push(() => {

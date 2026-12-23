@@ -17,7 +17,7 @@ vi.mock("./_core/email", async (original) => ({ ...(await original<object>()), s
 vi.mock("./_core/googlecal", () => ({ removeSeriesFromGoogleCalendar: async () => undefined, pushEventToGoogleCalendar: async () => undefined }));
 
 import { eq } from "drizzle-orm";
-import { countRounds, resetStandIn, standInDb, untilQuiet } from "./test-stand-in-db";
+import { countRounds, holdNextAnswer, resetStandIn, standInDb, untilQuiet } from "./test-stand-in-db";
 import { eventAutoReminders, eventSignups, events, interopTimeVotes, seasonScheduleVotes, siteSettings } from "../drizzle/schema";
 import { SEASON2_CURRICULUM, episodeTitle } from "@shared/season2Curriculum";
 import { SEASON2_EPISODE_DATES, sessionEndUtc, sessionStartUtc } from "@shared/sessionClock";
@@ -28,6 +28,7 @@ import { interopSessionsRouter } from "./routes/interopSessions";
 import { seasonScheduleRouter } from "./routes/seasonSchedule";
 import { syncCatalogEvents } from "./lib/syncCatalogEvents";
 import { syncInteropCircle } from "./lib/interopCircle";
+import { syncSeasonSchedules } from "./lib/seasonSchedule";
 
 const DAY = 86_400_000;
 const START = Date.parse("2026-10-20T20:00:00Z"); // a Tuesday
@@ -127,6 +128,59 @@ describe("a list never waits", () => {
   });
 });
 
+describe("a question the database never answers", () => {
+  const ended = () => ({ title: "Ended", type: "special", startTime: new Date(now - 7_200_000), endTime: new Date(now - 3_600_000), status: "upcoming" });
+  const stored = async (title: string) => (await standInDb().select().from(events)).filter((e) => e.title === title).map((e) => e.status);
+  const openAccess = async () => (await standInDb().select().from(events)).filter((e) => e.type === "open").length;
+
+  it.each([
+    ["the catalogue", /^select .* from `events` where .* like /],
+    ["the sweep", /^update `events` set `status`/],
+    ["a vote", /from `interopTimeVotes`/],
+  ])("in %s holds up one upkeep, and a later one does its work", async (_where, question) => {
+    await putSeason();
+    const answerAtLast = holdNextAnswer(question);
+    await visitor().list();
+    await untilQuiet();
+    for (let minute = 0; minute < 3; minute += 1) {
+      await vi.advanceTimersByTimeAsync(60_000);
+      await untilQuiet();
+    }
+    await put(events, [ended()]);
+    await visitor().list();
+    await untilQuiet();
+    expect(await stored("Ended")).toEqual(["completed"]);
+    expect(await openAccess()).toBe(12);
+    answerAtLast();
+  });
+
+  it("in the catalogue sync: the next run goes ahead after half a minute, and the late one adds nothing", async () => {
+    await putSeason();
+    const answerAtLast = holdNextAnswer(/^select .* from `events` where .* like /);
+    const stuck = expect(syncCatalogEvents()).rejects.toThrow(/gave up/);
+    await untilQuiet();
+    const next = syncCatalogEvents();
+    await vi.advanceTimersByTimeAsync(30_000);
+    await stuck;
+    expect((await next).inserted).toBe(12);
+    answerAtLast(); // it read a table with no dates in it
+    await untilQuiet();
+    expect(await openAccess()).toBe(12);
+  });
+
+  it("in the seed: the list stops waiting, and a later one fills the table", async () => {
+    const answerAtLast = holdNextAnswer(/^select count\(\*\) from `events`/);
+    const waiting = expect(visitor().list()).rejects.toThrow(/gave up/);
+    await untilQuiet();
+    await vi.advanceTimersByTimeAsync(30_000);
+    await waiting;
+    expect(await visitor().getBySeason({ season: "Season 2" })).toHaveLength(13);
+    answerAtLast(); // it counted no sessions
+    await untilQuiet();
+    expect(await visitor().getBySeason({ season: "Season 2" })).toHaveLength(13);
+  });
+});
+
 describe("what a list says before the upkeep has written it", () => {
   const at = (hours: number) => new Date(now + hours * 3_600_000);
 
@@ -142,6 +196,25 @@ describe("what a list says before the upkeep has written it", () => {
     expect(Object.fromEntries((await admin().adminList()).map((e) => [e.title, e.status]))).toMatchObject({
       Ended: "completed", "Ended while live": "completed", "No end time": "completed", "On now": "live", Tomorrow: "upcoming",
     });
+  });
+
+  it("the event's own page and the Season Schedule say the same", async () => {
+    await put(events, [
+      { id: 1, title: "Week 4", type: "episode", season: "Season 2", episodeNumber: 4, startTime: at(-3), endTime: at(-1), status: "upcoming" },
+      { id: 2, title: "Week 5", type: "episode", season: "Season 2", episodeNumber: 5, startTime: at(-1), endTime: at(1), status: "upcoming" },
+      { id: 3, title: "Week 6", type: "episode", season: "Season 2", episodeNumber: 6, startTime: at(200), endTime: at(202), status: "upcoming" },
+    ]);
+    expect((await season().state()).sessions.map((s) => s.status)).toEqual(["completed", "live", "upcoming"]);
+    const pages = await Promise.all([1, 2, 3].map((id) => visitor().getById({ id })));
+    expect(pages.map((e) => e.status)).toEqual(["completed", "live", "upcoming"]);
+  });
+
+  it("the Circle's own page names no weeks while it is on a break", async () => {
+    await putCircle();
+    expect((await circle().schedule()).sessions).toHaveLength(2);
+    await untilQuiet();
+    await set(INTEROP_PAUSED_SETTING, "1");
+    expect(await circle().schedule()).toMatchObject({ paused: true, sessions: [], members: 0 });
   });
 
   it("a paused series shows none of its sessions, even one just added", async () => {
@@ -237,7 +310,37 @@ describe("a vote that moves a session shows on the next load", () => {
   });
 });
 
+describe("a Season's change made while its sync is going", () => {
+  it("gets a run of its own that has read it", async () => {
+    await putSeason();
+    await set("season_schedule:season-2:applied", JSON.stringify({ key: "sat", hourPT: 11 }));
+    await set("season_schedule:season-2:decided", "2026-10-02T00:00:00.000Z");
+    await set("season_schedule:season-2:pinned", "wed");
+    const answerAtLast = holdNextAnswer(/^update `events` set/);
+    const toWednesday = syncSeasonSchedules({ force: true });
+    await untilQuiet(); // it has read the pin, and is moving the weeks
+    await set("season_schedule:season-2:pinned", "sat");
+    const backToSaturday = syncSeasonSchedules({ force: true });
+    await untilQuiet();
+    answerAtLast();
+    expect(await toWednesday).toMatchObject([{ slot: { key: "wed" } }]);
+    expect(await backToSaturday).toMatchObject([{ slot: { key: "sat" } }]);
+    const week8 = (await standInDb().select().from(events)).find((e) => e.episodeNumber === 8)!;
+    expect(week8.startTime).toEqual(sessionStartUtc(SEASON2_EPISODE_DATES[7]!));
+  });
+});
+
 describe("an admin's change shows on the next load", () => {
+  it("a session added to a paused series is cancelled before the admin hears back", async () => {
+    await putSeason();
+    await set(LIVE_PAUSE_SETTING.open_access, JSON.stringify({ pausedAt: "2026-10-01T00:00:00.000Z", cancelledIds: [] }));
+    const { id } = await admin().create({
+      title: "ReGen Civics Open Access Session", type: "open", season: "Open", startTime: new Date(now + 5 * DAY).toISOString(),
+    });
+    const [row] = await standInDb().select().from(events).where(eq(events.id, id));
+    expect(row!.status).toBe("cancelled");
+  });
+
   it("a row handed back to the schedule is on the catalogue's words and the vote's time", async () => {
     await putSeason();
     await syncCatalogEvents();

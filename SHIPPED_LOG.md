@@ -18,10 +18,11 @@ Add new entries to the top. Format per entry:
 - **Why**: the schedule's list took 5.0 to 5.3 seconds on the live site, every time, and everything asked with it waited too, so /schedule and /season-schedule showed empty boxes. The database is in Amsterdam, and for everyone served from California one question to it takes about 150 ms. The list asked about 30, one after another, before it read a single session.
 - **The event lists answer first** (`server/lib/eventsUpkeep.ts`): one trip to the database. The catalogue, the pauses, the two time votes and the status sweep run beside the answer, once a minute on each server at most. Only a database with no events at all waits, for its first rows.
 - **Still true**: a session that has ended is never listed as upcoming, and a paused series shows none of its sessions, even one added a moment ago. The answer works both out itself. A vote or an admin's change that moves a session waits until the rows are written, so the next page anyone loads shows it. Taking a hand down and voting from an older page never did that before.
+- **A question the database never answers** ends one run after half a minute to a minute, and the next one does its work (`server/lib/timeLimit.ts`). An event's own page and the Season Schedule also say live or completed by the clock now, and the Circle's page asks for its dates again after a vote.
 - **The other slow ones**, questions in a row before and after: campaigns 4 to 2, open needs 5 to 2, the Assembly's forming proposals 7 to 2, the Circle's schedule 7 to 2, the ship's numbers 4 to 1, the Season Schedule 7 to 2, a session board 3 to 2 (6 to 3 for its facilitator), forum threads 4 to 3. Same answers, checked against what the old code said on the same rows.
 - **It stays that way**: `server/page-rounds.test.ts` runs the real queries on a stand-in database (`server/test-stand-in-db.ts`) and fails when a page asks more in a row than it does now.
 - **/health is honest**: it asks the database one small question, with a two-second limit, at most every five seconds, and says `connected` or `not answering` with how long it took (`dbMs`). It used to say connected whenever an address was set. It still always answers 200.
-- Open: these are counts of questions, not times. The times on the live site want measuring after the release.
+- Open: these are counts of questions, not times. The times on the live site want measuring after the release. The two vote syncs still wait without a limit for a question that never gets an answer, as they did before.
 
 ---
 

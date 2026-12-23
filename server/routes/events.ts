@@ -21,6 +21,7 @@ async function unsubscribeUrlFor(eventId: number, email: string): Promise<string
 import { z } from "zod";
 import { getDb } from "../db";
 import { rowsAsOf, seedIfEmpty, seriesOnBreak, settleAfterEdit, startEventsUpkeep } from "../lib/eventsUpkeep";
+import { eventStatusAt } from "../lib/eventStatusSweep";
 import { events, eventSignups, eventAttendance, eventAutoReminders, eventAutoReminderSends, regenTokenLedger, agendaSuggestions, type Event } from "../../drizzle/schema";
 import { recordings, applications, users } from "../../drizzle/schema";
 import { isMissingSchema } from "../lib/schemaTolerance";
@@ -1257,7 +1258,9 @@ export const eventsRouter = router({
 
       // Public projection: the spread here used to carry checkinToken and the
       // reminder drafts onto the event detail page.
-      return { ...toPublicEvent(event, !!ctx.user), signupCount: Number(count), recording };
+      // The status by the clock, the way the lists say it: the row may still say upcoming.
+      const asOfNow = { ...event, status: eventStatusAt(event, new Date()) };
+      return { ...toPublicEvent(asOfNow, !!ctx.user), signupCount: Number(count), recording };
     }),
 
   // ── #16. Public: self-service check-in ───────────────────

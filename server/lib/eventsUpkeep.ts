@@ -29,6 +29,7 @@ import { syncInteropCircle } from "./interopCircle";
 import { syncSeasonSchedules } from "./seasonSchedule";
 import { getSiteSettings } from "./siteSettings";
 import { syncCatalogEvents } from "./syncCatalogEvents";
+import { withLimit, type Turn } from "./timeLimit";
 import { untilRowsMoved } from "./voteSync";
 
 const log = logger("events-upkeep");
@@ -83,12 +84,19 @@ async function upkeep(): Promise<void> {
   await step("votes", () => Promise.all([syncInteropCircle(), syncSeasonSchedules()]));
 }
 
-/** One step failing leaves the others to run. */
+/**
+ * How long a step may hold up the next one, and the next upkeep. The work goes
+ * on by itself after that: the letters a move sends can take minutes, and the
+ * two vote syncs never run twice at once.
+ */
+const STEP_MS = 60_000;
+
+/** One step failing, or getting no answer, leaves the others to run. */
 async function step(name: string, work: () => Promise<unknown>): Promise<void> {
   try {
-    await work();
+    await withLimit(STEP_MS, work);
   } catch (err) {
-    log.warn("step failed", { step: name, err: String(err) });
+    log.warn("step did not finish", { step: name, err: String(err) });
   }
 }
 
@@ -153,19 +161,24 @@ const SEED_EVENTS: (typeof events.$inferInsert)[] = [
   }),
 ];
 
+const SEED_MS = 30_000;
 let seeding: Promise<boolean> | null = null;
 
-/** Fill an empty table. True when it did. The one thing a list waits for. */
+/**
+ * Fill an empty table. True when it did. The one thing a list waits for.
+ * Rejects when the database has not answered in time. The list then fails too,
+ * and starts no upkeep: the catalogue dates would make the table look seeded.
+ */
 export function seedIfEmpty(): Promise<boolean> {
-  return (seeding ??= seed().finally(() => { seeding = null; }));
+  return (seeding ??= withLimit(SEED_MS, seed).finally(() => { seeding = null; }));
 }
 
-async function seed(): Promise<boolean> {
+async function seed(turn: Turn): Promise<boolean> {
   try {
     const database = await getDb();
     if (!database) return false;
     const [row] = await database.select({ count: sql<number>`count(*)` }).from(events);
-    if (Number(row?.count) !== 0) return false;
+    if (Number(row?.count) !== 0 || turn.over) return false;
     await database.insert(events).values(SEED_EVENTS);
     await syncCatalogEvents();
     return true;
