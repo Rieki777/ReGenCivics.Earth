@@ -61,8 +61,10 @@ import {
   Network,
   Unlock as UnlockIcon,
   Heart,
+  CalendarClock,
   Clock,
   CheckCircle2,
+  PauseCircle,
   Sparkles,
   Users,
   Rocket,
@@ -81,6 +83,7 @@ import { ApplicationsNotice } from "@/components/ApplicationsNotice";
 import {
   ACCEPTANCE_LINE,
   APPLICATIONS,
+  APPLICATIONS_BADGE,
   APPLICATIONS_HELD,
   APPLICATIONS_SHORT,
   APPLY_BUTTON_LABEL,
@@ -93,6 +96,8 @@ import { READINESS_HREF } from "@shared/crowdpoolReadiness";
 import { COOP } from "@shared/fund";
 import { VILLAGE_OS_OFFER, VILLAGE_OS_PATH } from "@shared/villageOsOffer";
 import { VoteCallTimesCta } from "@/components/VoteCallTimesCta";
+import { useLivePause } from "@/components/LivePauseNotice";
+import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
 
 const display = { fontFamily: "var(--font-display)" } as const;
 
@@ -104,6 +109,32 @@ function prefersReducedMotion() {
   return (
     typeof window !== "undefined" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+const OUTLINE_CTA =
+  "rounded-xl px-8 border-[#7dd87d]/40 text-[#7dd87d] hover:text-white hover:border-[#7dd87d] bg-transparent";
+
+// ─── Where the season stands today ──────────────────────────────────────
+/**
+ * The pills above the two big titles. They read the applications window and
+ * the live-session pause, so they turn by themselves; the badge they replaced
+ * named an equinox and kept saying it for months after.
+ */
+function SeasonStatus({ paused, className = "" }: { paused: boolean; className?: string }) {
+  return (
+    <div className={`flex flex-wrap items-center justify-center gap-2 ${className}`}>
+      <span className="inline-flex items-center gap-2 bg-[#0d2818]/70 px-4 py-2 rounded-full border border-[#7dd87d]/45 text-white text-sm font-medium">
+        <CalendarClock className="w-4 h-4 shrink-0 text-[#7dd87d]" aria-hidden="true" />
+        {APPLICATIONS_BADGE}
+      </span>
+      {paused && (
+        <span className="inline-flex items-center gap-2 bg-[#0d2818]/70 px-4 py-2 rounded-full border border-[#e3ac4f]/60 text-white text-sm font-medium">
+          <PauseCircle className="w-4 h-4 shrink-0 text-[#e3ac4f]" aria-hidden="true" />
+          {LIVE_PAUSE_NOTICE.heading}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -272,7 +303,9 @@ function readinessMessage(req: number): { headline: string; body: string } {
   if (req === REQUIRED_ITEMS.length)
     return {
       headline: "Your play is ready to go live.",
-      body: "You have everything the season builds on. Get your application in early. Shortlisting is rolling, and applying sooner gives you more time on your pitch video.",
+      body: APPLICATIONS.rolling
+        ? `You have everything the season builds on. Send your application any time until ${APPLICATIONS.closesOn}. We review them as they come in.`
+        : "You have everything the season builds on. Get your application in early. Shortlisting is rolling, and applying sooner gives you more time on your pitch video.",
     };
   if (req >= 3)
     return {
@@ -606,6 +639,11 @@ const SEASON_ONE: { tag: string; name: string; loc: string; img: string }[] = [
 
 export default function Season2() {
   const heroImgRef = useRef<HTMLImageElement>(null);
+  const pause = useLivePause();
+  // Season Two's own sessions. The call button also serves Open Access, so it
+  // stays while either series runs.
+  const paused = pause.season2;
+  const nothingToJoin = pause.season2 && pause.open_access;
 
   // Slow parallax drift on the hero image
   useEffect(() => {
@@ -645,12 +683,7 @@ export default function Season2() {
         <HeroParticles />
 
         <AnimatedSection animation="fade-in" className="relative z-10 max-w-3xl mx-auto">
-          <div className="inline-flex items-center gap-2 bg-[#7dd87d]/15 backdrop-blur-sm px-4 py-2 rounded-full mb-8 border border-[#7dd87d]/30">
-            <span className="w-2 h-2 rounded-full bg-[#7dd87d] animate-pulse" />
-            <span className="text-white/90 text-sm font-medium tracking-wide">
-              Season Two · 13 seats · selected on the Equinox
-            </span>
-          </div>
+          <SeasonStatus paused={paused} className="mb-8" />
 
           <ReadableScrim block className="max-w-3xl mx-auto mb-8">
             <h1
@@ -672,12 +705,14 @@ export default function Season2() {
             </p>
           </ReadableScrim>
 
-          <div className="mb-8">
-            <VoteCallTimesCta />
-          </div>
+          {!paused && !pause.loading && (
+            <div className="mb-8">
+              <VoteCallTimesCta />
+            </div>
+          )}
 
           <div className="flex flex-wrap justify-center gap-4">
-            {APPLICATIONS.followAlong && (
+            {APPLICATIONS.followAlong && !paused && (
               <Link href={FOLLOW_ALONG_HREF}>
                 <Button
                   size="lg"
@@ -688,22 +723,20 @@ export default function Season2() {
                 </Button>
               </Link>
             )}
-            <a href="https://regencivics.earth/join">
-              <Button
-                size="lg"
-                variant="outline"
-                className="rounded-xl px-8 border-[#7dd87d]/40 text-[#7dd87d] hover:text-white hover:border-[#7dd87d] bg-transparent"
-              >
-                Join the call
-              </Button>
-            </a>
+            {!nothingToJoin && !pause.loading && (
+              <a href="https://regencivics.earth/join">
+                <Button size="lg" variant="outline" className={OUTLINE_CTA}>
+                  Join the call
+                </Button>
+              </a>
+            )}
             <Link href="/apply">
               <Button
                 size="lg"
-                variant={APPLICATIONS.followAlong ? "outline" : "default"}
+                variant={APPLICATIONS.followAlong && !paused ? "outline" : "default"}
                 className={
-                  APPLICATIONS.followAlong
-                    ? "rounded-xl px-8 border-[#7dd87d]/40 text-[#7dd87d] hover:text-white hover:border-[#7dd87d] bg-transparent"
+                  APPLICATIONS.followAlong && !paused
+                    ? OUTLINE_CTA
                     : "bg-[#7dd87d] hover:bg-[#9de89d] text-[#1a472a] font-semibold rounded-xl px-8"
                 }
               >
@@ -711,12 +744,15 @@ export default function Season2() {
                 <ArrowRight className="ml-2 w-5 h-5" />
               </Button>
             </Link>
+            {paused && (
+              <Link href={LIVE_PAUSE_NOTICE.recordingsHref}>
+                <Button size="lg" variant="outline" className={OUTLINE_CTA}>
+                  {LIVE_PAUSE_NOTICE.recordingsLabel}
+                </Button>
+              </Link>
+            )}
             <a href="#arc">
-              <Button
-                size="lg"
-                variant="outline"
-                className="rounded-xl px-8 border-[#7dd87d]/40 text-[#7dd87d] hover:text-white hover:border-[#7dd87d] bg-transparent"
-              >
+              <Button size="lg" variant="outline" className={OUTLINE_CTA}>
                 See how the season works
               </Button>
             </a>
@@ -993,7 +1029,7 @@ export default function Season2() {
           <p className="inline-flex items-start gap-2 text-[#7dd87d] text-sm font-medium mb-8">
             <Clock className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
-              Thirteen weekly sessions, September 26 through December 19. Plan for
+              Thirteen weekly sessions{paused ? "" : ", September 26 through December 19"}. Plan for
               one live session a week, plus a few to many more hours of project
               work between sessions depending on how prepared and advanced your
               team and project already are.
@@ -1015,12 +1051,12 @@ export default function Season2() {
           </div>
 
           <div className="mb-10">
-            <Link href="/schedule" className="tap-44">
+            <Link href={paused ? LIVE_PAUSE_NOTICE.recordingsHref : "/schedule"} className="tap-44">
               <Button
                 size="lg"
                 className="bg-[#7dd87d] hover:bg-[#9de89d] text-[#1a472a] font-semibold rounded-xl px-8"
               >
-                See the full season schedule
+                {paused ? LIVE_PAUSE_NOTICE.recordingsLabel : "See the full season schedule"}
                 <ArrowRight className="ml-2 w-5 h-5" />
               </Button>
             </Link>
@@ -1612,7 +1648,12 @@ export default function Season2() {
           </div>
 
           <div className="space-y-0">
-            {SELECTION.map((s, i) => (
+            {/* While paused, the schedule has no dates to show, so its button applies instead. */}
+            {SELECTION.map((step) =>
+              paused && step.cta?.href === "/season-schedule"
+                ? { ...step, cta: { href: "/apply", label: APPLY_BUTTON_LABEL } as typeof step.cta }
+                : step,
+            ).map((s, i) => (
               <div
                 key={s.title}
                 className="flex gap-5 items-start py-6 border-b border-[#7dd87d]/12 last:border-b-0"
@@ -1939,8 +1980,7 @@ export default function Season2() {
               our last free-to-participate season, so this is a good one to be in.
             </FaqItem>
             <FaqItem q="How much time does the season take?">
-              Thirteen weeks. Thirteen live weekly sessions, September 26 through
-              December 19, plus a few to many more hours of project work between
+              Thirteen weeks. Thirteen live weekly sessions{paused ? "" : ", September 26 through December 19"}, plus a few to many more hours of project work between
               sessions depending on how prepared and advanced your team and project
               are. Projects move forward together as a cohort.
             </FaqItem>
@@ -1993,12 +2033,15 @@ export default function Season2() {
               {APPLICATIONS.rolling ? (
                 <>
                   Yes. Season Two began on the Equinox with a selection day held
-                  in public, and its sessions are running now. Applications are
+                  in public, and its {paused ? "live sessions are on pause" : "sessions are running now"}. Applications are
                   open again on a rolling basis until the crowdpooling round opens
                   on {APPLICATIONS.closesOn}, and we review them as they come in.{" "}
                   {ACCEPTANCE_LINE}{" "}
-                  <Link href="/season-schedule" className="tap-44 text-[#7dd87d] hover:text-[#9de89d] underline underline-offset-2">
-                    See the Season Schedule
+                  <Link
+                    href={paused ? LIVE_PAUSE_NOTICE.recordingsHref : "/season-schedule"}
+                    className="tap-44 text-[#7dd87d] hover:text-[#9de89d] underline underline-offset-2"
+                  >
+                    {paused ? LIVE_PAUSE_NOTICE.recordingsLabel : "See the Season Schedule"}
                   </Link>
                   .
                 </>
@@ -2021,10 +2064,25 @@ export default function Season2() {
                   the minimum criteria to take part in crowdpooling. Then{" "}
                 </>
               )}
-              <Link href={FOLLOW_ALONG_HREF} className="tap-44 text-[#7dd87d] hover:text-[#9de89d] underline underline-offset-2">
-                {APPLICATIONS.rolling ? "follow along live" : "Follow along live"}
-              </Link>{" "}
-              through the Design Season. {CROWDPOOL_ROUND_LINE}{" "}
+              {paused ? (
+                <>
+                  <Link
+                    href={LIVE_PAUSE_NOTICE.recordingsHref}
+                    className="tap-44 text-[#7dd87d] hover:text-[#9de89d] underline underline-offset-2"
+                  >
+                    {APPLICATIONS.rolling ? "watch the Season 2 recordings" : LIVE_PAUSE_NOTICE.recordingsLabel}
+                  </Link>{" "}
+                  to catch up.{" "}
+                </>
+              ) : (
+                <>
+                  <Link href={FOLLOW_ALONG_HREF} className="tap-44 text-[#7dd87d] hover:text-[#9de89d] underline underline-offset-2">
+                    {APPLICATIONS.rolling ? "follow along live" : "Follow along live"}
+                  </Link>{" "}
+                  through the Design Season.{" "}
+                </>
+              )}
+              {CROWDPOOL_ROUND_LINE}{" "}
               <Link href={READINESS_HREF} className="text-[#7dd87d] hover:text-[#9de89d] underline underline-offset-2">
                 See what ready means
               </Link>
@@ -2052,10 +2110,8 @@ export default function Season2() {
               className="relative w-40 h-48 object-cover object-top rounded-2xl border border-[#7dd87d]/30 shadow-[0_10px_40px_rgba(0,0,0,0.45)]"
             />
           </div>
-          <div className="inline-flex items-center gap-2 bg-[#7dd87d]/15 px-4 py-2 rounded-full mb-6 border border-[#7dd87d]/30">
-            <span className="w-2 h-2 rounded-full bg-[#7dd87d] animate-pulse" />
-            <span className="text-white/90 text-sm font-medium">Season Two · 13 seats</span>
-          </div>
+          {/* The first card below covers the pause. */}
+          <SeasonStatus paused={false} className="mb-6" />
           <h2 className="text-3xl md:text-5xl font-bold text-white leading-tight mb-5" style={display}>
             Show us your play in the Infinite Game to{" "}
             <span className="italic text-[#a8e6a8]">regenerate our Earth</span>
@@ -2063,20 +2119,18 @@ export default function Season2() {
           <p className="text-white/75 text-lg leading-relaxed mb-8">
             If you're building with other people, on the land, and you want your
             model held to the standard the world will apply when you go out and
-            raise, bring it to the next season. Season One took {SEASON_ONE_FACTS.selected} projects out of{" "}
+            raise, bring it to {APPLICATIONS.rolling ? "Season Two" : "the next season"}. Season One took {SEASON_ONE_FACTS.selected} projects out of{" "}
             {SEASON_ONE_FACTS.applied}.
           </p>
 
           <div className="flex flex-wrap justify-center gap-4">
-            <a href="https://regencivics.earth/join">
-              <Button
-                size="lg"
-                variant="outline"
-                className="rounded-xl px-10 border-[#7dd87d]/40 text-[#7dd87d] hover:text-white hover:border-[#7dd87d] bg-transparent"
-              >
-                Join the call
-              </Button>
-            </a>
+            {!nothingToJoin && !pause.loading && (
+              <a href="https://regencivics.earth/join">
+                <Button size="lg" variant="outline" className={OUTLINE_CTA}>
+                  Join the call
+                </Button>
+              </a>
+            )}
             <Link href="/apply">
               <Button
                 size="lg"
@@ -2091,9 +2145,13 @@ export default function Season2() {
           {/* What happens next */}
           <div className="mt-10 grid sm:grid-cols-3 gap-4 text-left">
             {[
-              { icon: Radio, t: "Follow along live", d: "Every Season Two session streams live for anyone. Add the season to your calendar and tune in each week." },
-              { icon: Sprout, t: "Crowdpool with the cohort", d: "If your project is ready by the end of the Design Season, join the community crowdpooling round. There's room for far more than 13, and the more the better." },
-              { icon: CheckCircle2, t: "Apply for the next season", d: "A short application about your project and team. We hold it for the next season and email you as it gets close." },
+              paused
+                ? { icon: PauseCircle, t: LIVE_PAUSE_NOTICE.heading, d: "Rye is recording how-to videos for each part of what we built, and they will arrive by email." }
+                : { icon: Radio, t: "Follow along live", d: "Every Season Two session streams live for anyone. Add the season to your calendar and tune in each week." },
+              { icon: Sprout, t: "Crowdpool with the cohort", d: CROWDPOOL_ROUND_LINE },
+              APPLICATIONS.rolling
+                ? { icon: CheckCircle2, t: APPLY_BUTTON_LABEL, d: "A short application about your project and team. We review them as they come in and email you as we go." }
+                : { icon: CheckCircle2, t: "Apply for the next season", d: "A short application about your project and team. We hold it for the next season and email you as it gets close." },
             ].map((s) => {
               const Icon = s.icon;
               return (
@@ -2106,9 +2164,12 @@ export default function Season2() {
             })}
           </div>
 
-          <p className="mt-8 text-sm text-[#d4a574]/80 font-medium tracking-wide">
-            {APPLICATIONS_SHORT}
-          </p>
+          {/* While review is open the pill above says exactly this. */}
+          {!APPLICATIONS.reviewing && (
+            <p className="mt-8 text-sm text-[#d4a574]/80 font-medium tracking-wide">
+              {APPLICATIONS_SHORT}
+            </p>
+          )}
 
           {/* Nominate + newsletter fallback */}
           <div className="mt-10 pt-8 border-t border-[#7dd87d]/15 space-y-4">
@@ -2119,12 +2180,16 @@ export default function Season2() {
             </p>
             <p className="text-white/70">
               <Heart className="inline w-4 h-4 text-[#7dd87d] mr-1 -mt-0.5" />
-              <Link href={FOLLOW_ALONG_HREF} className="tap-44 text-[#7dd87d] hover:text-[#9de89d] underline underline-offset-2">
-                Follow along live
-              </Link>{" "}
-              whether or not you're in the cohort, and{" "}
+              {!paused && (
+                <>
+                  <Link href={FOLLOW_ALONG_HREF} className="tap-44 text-[#7dd87d] hover:text-[#9de89d] underline underline-offset-2">
+                    Follow along live
+                  </Link>{" "}
+                  whether or not you're in the cohort, and{" "}
+                </>
+              )}
               <Link href="/newsletter" className="text-[#7dd87d] hover:text-[#9de89d] underline underline-offset-2">
-                get the newsletter
+                {paused ? "Get the newsletter" : "get the newsletter"}
               </Link>{" "}
               to hear when the next cohort opens.
             </p>
