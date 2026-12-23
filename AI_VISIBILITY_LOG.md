@@ -1,8 +1,59 @@
 # AI Visibility Log
 
-Bi-weekly record of whether AI answer engines and search surfaces cite ReGen Civics for its target query space. Written by the `regen-ai-visibility-panel` scheduled task (runs the 1st and 15th of each month, 9am). The query panel and format live in the task prompt; the plan behind it is `docs/planning/LLM_DISCOVERABILITY_PLAN.md` Layer 5.
+Record of whether AI answer engines and search surfaces cite ReGen Civics and describe it correctly. Until 2026-08-15 a scheduled task wrote it. That task no longer exists. Each entry from 2026-12-23 on names the instrument that produced it. The plan behind it is `docs/planning/LLM_DISCOVERABILITY_PLAN.md`, section 8.
 
 Read this newest-first. Each entry: results table (query | cited? | position/notes | who dominates), trend note vs the previous entry, and accuracy problems in how engines describe ReGen Civics.
+
+**Status, 2026-12-23:** the scheduled task no longer exists and nothing was logged between 2026-08-15 and 2026-12-23. Version 2 of the plan (section 8, ADR-96) replaces the instrument with a daily audit of every host and a model panel scored against a facts source. From here on each entry names the instrument that produced it. The fifteen queries below continue on the same instrument as their own series. The new panel starts a separate one.
+
+---
+
+## 2026-12-23: One-off re-run for the plan rewrite. 0 of 15, and the instrument is the outlier
+
+Instrument: the same WebSearch tool as August, one run per query, plus the same brand question put to Bing, DuckDuckGo and Brave directly. The llm-discoverability session ran it by hand while rewriting the plan. No schedule ran it.
+
+**Cited count: 0 of 15, from 1 of 15 on 2026-08-15.** One run per query is a weak measurement, so read this as "no better than August".
+
+**The brand query depends on who you ask.**
+
+| Instrument | "what is ReGen Civics" | What else is on the page |
+|---|---|---|
+| WebSearch tool | regencivics.earth absent from 20 links | A Google Doc litepaper, a Google Slides guide, two Notion sites, then civic-education pages |
+| Bing | 1st and 2nd (home, /game), 7th (a church page) | SEEDS pages, a Hypha page, a 2026 gathering listing, two YouTube playlists, one Odysee upload |
+| DuckDuckGo | same order as Bing | same |
+| Brave | 1st, and 18 of 20 results | Two SEEDS pages |
+
+Bing and Brave are the indexes behind several assistants, so the August "regression" on this query was at least partly the tool. The 2022 layer around our own pages is real on every instrument.
+
+Google was not measured. It needs Search Console or a signed-in browser, and Google's index is the one behind Gemini and AI Overviews.
+
+### Web search results (WebSearch tool)
+
+| Query | Cited? | Who dominates |
+|---|---|---|
+| what is ReGen Civics | No | Litepaper, slide guide, Notion sites, civic education |
+| how to start an ecovillage | No | ic.org, Wikipedia, ecovillage.org |
+| I have land and want to start a community, where do I begin | No | ic.org (13 of 17 links), permies.com |
+| how to fund a regenerative land project | No | Universities, large foundations and NGOs |
+| intentional community funding options | No | ic.org (16 of 19 links) |
+| regenerative finance platforms | No | ethereum.org/refi, trade press, ReFi DAO |
+| what is bioregionalism | No | Wikipedia, Long Now, Cascadia sites |
+| incubator for ecovillages and land projects | No | ecovillage.org (13 of 17 links) |
+| new economic systems for communities | No | Medium, Wikipedia, resilience.org |
+| nine forms of capital regenerative | No | An Open Source Ecology wiki page now ranks first |
+| community governance models for land projects | No | Land commissions and institutes |
+| invest in regenerative agriculture land | No | Consultancies, NGOs, farmland funds |
+| crowd pooling community investment land | No | Planning and urban land sites |
+| what is the regenerative renaissance | No | LinkedIn, Medium, Substack, large institutions |
+| quests for regeneration game earn tokens | No (3rd in August) | Video game guides and blockchain game papers |
+
+### What this run adds
+
+1. **Two sites hold our core questions on this tool.** ic.org and ecovillage.org supply 48 of the 72 links across the four questions about starting, funding and incubating a community, one run each. The same questions have not been put to Bing, Brave or Google. If they agree, a mention has to exist there. That is W6 of the plan.
+2. **The six Learn pages have not entered this tool's results in almost five months.** The "nine forms" query is the sharpest case: in August the tool found no nine-forms page at all. Today it returns one from another site first, and still does not return ours, published 2026-08-01.
+3. **The summary still describes 2022.** The tool's own summary of us: a decentralised alliance whose first cohort began in April 2022, governed by voice tokens. No game, no quests, no Season 2, no cooperative, no Village OS.
+4. **The wrong-entity neighbour changes from run to run.** A renewable energy body in August, a nonprofit with a similar name today. The cause is the name, so the fix is a fixed descriptor beside it everywhere.
+5. **Brave holds stale copies.** It shows the home page's title for 14 of 17 of our other pages. The live site serves 13 of those their own title. The fourteenth is `/profile`, a sign-in page that should not be in an index at all.
 
 ---
 
