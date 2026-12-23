@@ -66,8 +66,8 @@ describe.skipIf(skipIfNoDb)("signals and shared Upgrade links", () => {
 
   it("names a live Upgrade, and never a retired or unknown one", async () => {
     expect(await upUpgradeShare(`/upgrades/${LIVE}`)).toEqual({ title: "A test future", story: "It came true." });
-    expect(await upUpgradeShare(`/upgrades/${GONE}`)).toBeNull();
-    expect(await upUpgradeShare("/upgrades/no-such-upgrade")).toBeNull();
+    expect(await upUpgradeShare(`/upgrades/${GONE}`)).toBe("missing");
+    expect(await upUpgradeShare("/upgrades/no-such-upgrade")).toBe("missing");
   });
 });
 

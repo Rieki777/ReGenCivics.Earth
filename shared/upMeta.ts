@@ -5,6 +5,7 @@
  */
 
 import { getUpLeague, getUpQuest } from "./upGame";
+import { matchesUpRoute } from "./upRoutes";
 
 export const UP_SITE_NAME = "United Planet · UP.Game";
 export const UP_SITE_DESCRIPTION =
@@ -22,6 +23,27 @@ const PAGES: Record<string, [string, string]> = {
 };
 
 export type UpMeta = { heading: string; title: string; description: string };
+
+/**
+ * Is there a page here? A path of the right shape can still name a Quest or a
+ * League that doesn't exist. Only the database knows about an Upgrade
+ * (server/lib/upUpgradeShare.ts).
+ */
+export function isUpPage(appPath: string): boolean {
+  if (!matchesUpRoute(appPath)) return false;
+  const quest = appPath.match(/^\/quests\/([^/]+)(?:\/council)?$/)?.[1];
+  if (quest) return Boolean(getUpQuest(quest));
+  const league = appPath.match(/^\/leagues\/([^/]+)$/)?.[1];
+  return league ? Boolean(getUpLeague(league)) : true;
+}
+
+/**
+ * Pages for one person: their passport, an invitation, a private letter, the
+ * curators' tools. Search engines are asked to leave them out.
+ */
+export function upPageIsPersonal(appPath: string): boolean {
+  return /^\/(?:passport|curate|council-invitation|partner|invite\/[^/]+|join\/[^/]+)$/.test(appPath);
+}
 
 /** A story cut to about a preview's length, at a word, for a share card. */
 function previewLine(story: string): string {

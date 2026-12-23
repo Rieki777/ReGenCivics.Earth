@@ -17,7 +17,8 @@ import { upUpgradeShare } from "../lib/upUpgradeShare";
 import { upFirstPaintHtml } from "./up-first-paint";
 import { hubFirstPaintHeadScript, hubFirstPaintHtml, startAppAfterFirstPaint } from "./hub-first-paint";
 import { COOKIE_NAME } from "@shared/const";
-import { matchesUpRoute, upAppPath, isUpHostname, UP_PATH_BASE } from "@shared/upRoutes";
+import { isUpPage, upPageIsPersonal } from "@shared/upMeta";
+import { upAppPath, isUpHostname, UP_ORIGIN, UP_PATH_BASE } from "@shared/upRoutes";
 import { LEARN_SLUGS } from "@shared/learnContent";
 import { matchesAppRoute } from "@shared/appRoutes";
 
@@ -490,24 +491,27 @@ export function serveStatic(app: Express) {
     // because this code was never touched by the change that caused it.
     const coreRoute = isCoreHost(_req.headers.host) && getCorePageContent(reqPath) !== null;
     // The United Planet app (ADR-81) answers on up.* hosts and under /up, from
-    // its own route table, so its pages are real routes too.
+    // its own route table, so its pages are real routes too. There, only those
+    // are: until 2026-12-23 up.regencivics.earth/fund, or a Quest nobody has,
+    // answered 200 and asked to be indexed as a page of United Planet's.
     const upPath = upAppPath(_req.headers.host, reqPath);
-    const upRoute = upPath !== null && matchesUpRoute(upPath);
-    const unknownRoute = !coreRoute && !upRoute && !matchesAppRoute(reqPath);
+    const upUpgrade = upPath !== null ? await upUpgradeShare(upPath) : null;
+    const unknownRoute = upPath !== null
+      ? !isUpPage(upPath) || upUpgrade === "missing"
+      : !coreRoute && !matchesAppRoute(reqPath);
     const isNotFound = unknownRoute || unknownLearnSlug;
 
     // A page that does not exist must not nominate itself as canonical.
     // Unknown Learn slugs point at the hub, which is the real page for that
     // space; anything else points at the site root.
-    // A UP page on the up. host names that host as its canonical.
-    const upHostOrigin = isUpHostname(_req.headers.host)
-      ? `https://${String(_req.headers.host).split(":")[0]!.toLowerCase()}`
-      : null;
+    // A UP page is the same page on both its addresses, and names the up. one.
+    const siteOrigin = upPath !== null ? UP_ORIGIN : BASE_URL;
+    const sitePath = upPath ?? reqPath;
     const canonical = unknownLearnSlug
       ? `${BASE_URL}/learn`
-      : unknownRoute
-        ? (upHostOrigin ?? BASE_URL)
-        : `${upHostOrigin ?? BASE_URL}${reqPath === "/" ? "" : reqPath}`;
+      : unknownRoute || sitePath === "/"
+        ? siteOrigin
+        : `${siteOrigin}${sitePath}`;
 
     // Dynamic OG images for content pages
     let ogImage = meta.image ?? DEFAULT_META.image;
@@ -542,9 +546,14 @@ export function serveStatic(app: Express) {
     // .earth/` resolved to the same entry by construction. Host is part of the
     // key now, and it has to be checked first or `/` collides immediately.
     const corePage = isCoreHost(_req.headers.host) ? getCorePageContent(reqPath) : null;
-    const upPage = upPath !== null ? getUpPageContent(upPath, await upUpgradeShare(upPath)) : null;
+    const upPage = upPath !== null ? getUpPageContent(upPath, upUpgrade === "missing" ? null : upUpgrade) : null;
     if (upPage) {
-      crawlerContent = { title: upPage.title, description: upPage.description, bodyHtml: wrapForInjection(upPage.bodyHtml) };
+      crawlerContent = {
+        title: upPage.title,
+        description: upPage.description,
+        bodyHtml: wrapForInjection(upPage.bodyHtml),
+        jsonld: upPage.jsonld,
+      };
     } else if (corePage) {
       crawlerContent = {
         title: corePage.title,
@@ -589,7 +598,10 @@ export function serveStatic(app: Express) {
       ? hubFirstPaintHtml(reqPath, { signedIn: hasSession })
       : undefined;
     const shaped = upPath !== null
-      ? applyUpShell(injected, path.resolve(distPath, "assets"), { firstPaint: upFirstPaint })
+      ? applyUpShell(injected, path.resolve(distPath, "assets"), {
+          firstPaint: upFirstPaint,
+          listed: !isNotFound && !upPageIsPersonal(upPath),
+        })
       : hubFirstPaint
         ? withHubFirstPaint(injected, hubFirstPaint)
         : injected;
