@@ -143,9 +143,6 @@ export const analytics = {
   shareClicked: (where: string, method: "web_share" | "copy" | string) =>
     track("share_clicked", { where, method }),
 
-  /** User opened the SiteTour / AI guide */
-  siteTourOpened: () => track("site_tour_opened"),
-
   /** User joined the Custom Land Game waitlist */
   customGameWaitlistJoined: () => track("custom_game_waitlist_joined"),
 

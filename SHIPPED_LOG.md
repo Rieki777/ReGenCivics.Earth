@@ -13,6 +13,15 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-23 (hub): the AI answers again when one provider turns our key away
+
+- **Why**: the first AI provider refused the site's key for hours. Every AI answer failed: the guide on every page, the tutors, translations and drafts. The code asks the second provider when the first is out of credit or overloaded, and stopped at a refused key. The guide showed an empty bubble, and nobody was told.
+- **Now**: a refused key moves on to the next provider (`isRefusedKey` in `server/_core/llm.ts`), and the provider that refused goes last for ten minutes, so nobody waits for the same refusal twice. The owner gets one letter a day until the key works (`server/lib/aiKeyAlert.ts`).
+- **Words**: the guide says it can't answer, or that it was asked too much at once, or that it broke off, with a way to write to us (`client/src/lib/guideAnswer.ts`). A provider's own error stays in the log.
+- **Removed**: the old site tour and its address. Its page went in March.
+
+---
+
 ## 2026-12-23 (hub): a first visit no longer downloads 93 MB of pictures in the background
 
 - **Why**: the service worker precached every picture, font and script in the build, 769 files, and each new visitor's phone fetched them once the page was up. None of it worked offline, and most were pictures nobody had looked at. Roaming data in Davos. ADR-92.
