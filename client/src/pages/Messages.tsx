@@ -170,7 +170,7 @@ function ComposeModal({ onClose, onConversationCreated }: ComposeModalProps) {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="bg-[#f0ebe3] border-[#1a472a]/20 md:max-w-md md:rounded-2xl">
+      <DialogContent className="bg-[#f0ebe3] text-[#1a472a] border-[#1a472a]/20 md:max-w-md md:rounded-2xl">
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold text-[#1a472a]">
             New conversation

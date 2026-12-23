@@ -1443,7 +1443,7 @@ export default function CommunityPost() {
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
-        <DialogContent className="bg-white">
+        <DialogContent className="bg-white text-[#1a472a]">
           <DialogHeader>
             <DialogTitle className="text-[#1a472a]" style={{ fontFamily: 'var(--font-display)' }}>
               Delete {deleteTarget?.type === 'post' ? 'Thread' : 'Reply'}?
@@ -1454,7 +1454,9 @@ export default function CommunityPost() {
                 : 'This will permanently delete this reply. This cannot be undone.'}
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="gap-2">
+          {/* Side by side at every width. Stacked, a wide red Delete was the
+              last button at the foot of a phone, where Cancel used to be. */}
+          <DialogFooter className="flex-row justify-end gap-2">
             <DialogClose asChild>
               <Button variant="outline" className="border-[#e8e4de] text-[#1a472a]">Cancel</Button>
             </DialogClose>

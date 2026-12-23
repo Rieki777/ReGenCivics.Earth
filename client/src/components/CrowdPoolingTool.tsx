@@ -938,7 +938,7 @@ const SaveGiftMapDialog = memo(function SaveGiftMapDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-white md:max-w-md md:rounded-2xl">
+      <DialogContent className="bg-white text-[#1a472a] md:max-w-md md:rounded-2xl">
         <DialogHeader>
           <DialogTitle className="text-lg font-bold text-[#1a472a]">Save Gift Map</DialogTitle>
         </DialogHeader>
