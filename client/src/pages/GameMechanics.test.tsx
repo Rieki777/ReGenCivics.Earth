@@ -3,6 +3,10 @@
  * asked a Co-Creator to invite someone and promised a thread on the map for
  * each. No invite counts toward a tier (server/lib/citizenship.ts and
  * tierDetector.ts), and no map or tree draws one.
+ *
+ * And its settings: three tier settings that no code compares were listed as if
+ * they were asked for, and gratitude read as a number of tokens where the check
+ * counts different people (2026-12-23).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
@@ -43,6 +47,20 @@ describe("/game-mechanics", () => {
     expect(screen.getByRole("heading", { name: "Living Tree" })).toBeInTheDocument();
     expect(screen.getByText("Root 9: Health")).toBeInTheDocument();
     expect(body()).not.toMatch(/invitations|invite at least|trees you invited|mycelium/i);
+  });
+
+  it("says which tier settings are not in use, and that gratitude counts different people", () => {
+    const keys = [
+      "citizenship.co_creator.min_fire_quest", "citizenship.co_creator.min_rites", "citizenship.steward.min_epic_quests",
+      "citizenship.co_creator.min_gratitude_sent", "citizenship.co_creator.min_seasons",
+    ];
+    mockData["game.listVariables"] = keys.map((key, i) => variable(i + 1, "citizenship", key, "1.000000"));
+    render(<GameMechanics />);
+    /** The setting's own column: its name, its key, and the note if it has one. */
+    const said = (key: string) => screen.getAllByText(key).find((el) => el.className.includes("font-mono"))!.parentElement!.textContent;
+    for (const key of keys.slice(0, 3)) expect(said(key)).toContain("Not in use today. No tier asks for it.");
+    expect(said(keys[3])).toContain("Counts different people. Thanking one person twice counts once.");
+    expect(said(keys[4])).not.toMatch(/Not in use|Counts different/);
   });
 
   it("asks of a Co-Creator what the nightly check asks, with the live number", () => {

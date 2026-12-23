@@ -42,6 +42,7 @@ import SessionBoard from "@/pages/SessionBoard";
 import AllianceApply from "@/pages/AllianceApply";
 import Apply from "@/pages/Apply";
 import Season2 from "@/pages/Season2";
+import PlayerProfile from "@/pages/PlayerProfile";
 import SignIn from "@/pages/SignIn";
 import { CommunityFeedTabs } from "@/components/CommunityFeedTabs";
 import { AdminCallTaskBoard } from "@/components/admin/AdminCallTaskBoard";
@@ -1860,6 +1861,12 @@ export const STORIES: Record<string, Story> = {
     render: () => <div className="-m-6"><Season2 /></div>,
   },
 
+  "season2-unknown": {
+    title: "/season2 when neither the pause nor the sessions load",
+    setup: () => setClock("2026-12-23T18:00:00.000Z"),
+    render: () => <div className="-m-6"><Season2 /></div>,
+  },
+
   "community-page-quiet": {
     title: "/community in a week with no posts and no replies",
     setup: () => {
@@ -3182,6 +3189,17 @@ export const STORIES: Record<string, Story> = {
         <SessionSubmissions />
       </ProfileGround>
     ),
+  },
+
+  /** The site could not read the profile. It used to show the form to make one (2026-12-23). */
+  "profile-unread": {
+    title: "/profile when the profile does not load",
+    theme: "dark",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["playerProfiles.me.error"] = true;
+    },
+    render: () => <div className="-m-6"><PlayerProfile /></div>,
   },
 
   /** Signed in on a browser that answered as a guest: the claim question, before anything moves. */

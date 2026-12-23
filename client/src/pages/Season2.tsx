@@ -646,10 +646,10 @@ export default function Season2() {
   const heroImgRef = useRef<HTMLImageElement>(null);
   const pause = useLivePause();
   const calls = useSeasonCalls();
-  // No Season Two session is ahead: a pause, no dates set, or every week has
-  // run. The call button also serves Open Access, so it stays while either
-  // series runs.
-  const quiet = pause.season2 || calls === "between" || calls === "finished";
+  // No Season Two session is known to be ahead: a pause, no dates set, every
+  // week has run, or the site has not answered. The call button also serves
+  // Open Access, so it stays while either series runs.
+  const quiet = pause.season2 || (calls !== "running" && calls !== "before");
   const nothingToJoin = pause.season2 && pause.open_access;
 
   // Slow parallax drift on the hero image
@@ -2040,14 +2040,16 @@ export default function Season2() {
               {APPLICATIONS.rolling ? (
                 <>
                   Yes. Season Two began on the Equinox with a selection day held
-                  in public, and its{" "}
+                  in public
                   {pause.season2
-                    ? "live sessions are on pause"
+                    ? ", and its live sessions are on pause"
                     : calls === "between"
-                      ? "next sessions have no dates yet"
+                      ? ", and its next sessions have no dates yet"
                       : calls === "finished"
-                        ? "weekly sessions are done"
-                        : "sessions are running now"}
+                        ? ", and its weekly sessions are done"
+                        : quiet
+                          ? ""
+                          : ", and its sessions are running now"}
                   . Applications are open again on a rolling basis until the crowdpooling round opens
                   on {APPLICATIONS.closesOn}, and we review them as they come in.{" "}
                   {ACCEPTANCE_LINE}{" "}
@@ -2165,6 +2167,8 @@ export default function Season2() {
                 ? { icon: CalendarClock, t: "Season Two's next sessions have no dates yet", d: DATES_BY_EMAIL }
                 : calls === "finished"
                 ? { icon: CheckCircle2, t: "Season Two's weekly sessions are done", d: "The recordings are free to watch." }
+                : quiet
+                ? { icon: Radio, t: LIVE_PAUSE_NOTICE.recordingsLabel, d: "Recordings of past sessions are free to watch." }
                 : { icon: Radio, t: "Follow along live", d: "Every Season Two session streams live for anyone. Add the season to your calendar and tune in each week." },
               { icon: Sprout, t: "Crowdpool with the cohort", d: CROWDPOOL_ROUND_LINE },
               APPLICATIONS.rolling
