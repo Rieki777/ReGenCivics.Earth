@@ -13,6 +13,20 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-23 (hub): small things that were not true
+
+- **Why**: a review of the site and its letters found eleven. Each was checked in the code first.
+- **Letters**: an approval keeps its status when the schedule cannot be read, and the timeline says the letter did not go. A letter sent while the Season's state is unknown promises no sessions or reminders, and stays due. One address the mail provider refuses no longer holds the weekly letter open, and the ship crew list counts a fortnight only from a letter that went.
+- **Governance**: one renewal thread for each decision that is about to end. Every run used to open another, and the marker showed in the outcome.
+- **Profile**: a read that failed was answered as "no profile yet", which showed a member the form to make one. `/profile` now says it did not load and offers another try.
+- **Cookies**: "Essential Only" stops the analytics at once, and so does opening "Manage Cookies". The tracker used to carry on until a reload.
+- **Keyboards**: the phone menu and the photo viewer were dialogs already; focus now goes into the menu, and back to what opened each. "Your quests are ready" moved to the shared dialog.
+- **Pages**: `/connect`'s first card follows the applications window. `/season2` and `/season-schedule` say nothing about sessions until they know. `/game-mechanics` marks three tier settings no code compares, and says gratitude counts different people.
+- **Checks**: tests beside each, seen failing first. Two new stories, `season2-unknown` and `profile-unread`.
+- Open: the audit has not run on the two stories yet. Most dialogs opened by a button of our own still drop focus to the top of the page when they close (`useGiveFocusBack` is the fix, best made once in the shared dialog).
+
+---
+
 ## 2026-12-23 (hub): pictures arrive at once
 
 - **Why**: every picture was resized while the visitor waited, as AVIF where the browser takes it. One painting took 30 seconds on production, each release started from nothing, and Cloudflare kept none of it. `/fund` didn't finish loading on a phone within 45 seconds after a release. ADR-95.
