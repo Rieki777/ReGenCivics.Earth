@@ -113,9 +113,10 @@ function prefersReducedMotion() {
 }
 
 // Dark glass behind the green words: straight on the hero's painting they
-// read 3.6 to 4.2:1, measured from the screen (2026-12-23).
+// read 3.6 to 4.2:1, measured from the screen (2026-12-23). Said twice because
+// the outline button carries a dark: background of its own, and that one wins.
 const OUTLINE_CTA =
-  "rounded-xl px-8 border-[#7dd87d]/40 text-[#7dd87d] hover:text-white hover:border-[#7dd87d] bg-[#0d2818]/60";
+  "rounded-xl px-8 border-[#7dd87d]/40 text-[#7dd87d] hover:text-white hover:border-[#7dd87d] bg-[#0d2818]/60 dark:bg-[#0d2818]/60";
 
 // ─── Where the season stands today ──────────────────────────────────────
 /**
