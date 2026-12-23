@@ -22,8 +22,8 @@ export function UpQuestsView({ upgradeCount }: { upgradeCount: (questSlug: strin
         <p className="up-eyebrow">The 16 Gaian Quests</p>
         <h1 className="up-h1">Collective missions, held in the commons</h1>
         <p className="up-lead">
-          No organisation owns a Quest. Each one gathers everything 43 UP Games imagined about it, and opens once it has the support it needs. All
-          sixteen take signals now: choose one to see its Upgrades and signal the ones you want to work on.
+          No organisation owns a Quest. Each one gathers everything 43 UP Games imagined about it, and opens once it has the support it needs.
+          Choose one to see its Upgrades and signal the ones you want to work on.
         </p>
         <div className="up-stack" style={{ gap: 28 }}>
           {UP_LEAGUES.map((league) => (
