@@ -45,7 +45,8 @@ export default function UpHowItWorks() {
                 The first meeting falls at the hour most of the team said they can make, and every member sees it in their own time zone.
               </p>
               <p className="up-p" style={{ margin: 0 }}>
-                Circles, United Planet's teams of organisations, open in 2028.
+                Circles are planned for 2028. A Circle is a team, or a team of teams: an organisation, a community, a city or a nation working on
+                Upgrades together, within one Quest or across several.
               </p>
             </div>
             <div className="up-card">
@@ -63,9 +64,12 @@ export default function UpHowItWorks() {
             <div className="up-card">
               <h2 className="up-h2">Councils, twelve plus Gaia</h2>
               <p className="up-p">
-                Each Quest is stewarded by a Council of up to twelve people, with Gaia as the thirteenth member. Councils nest in twelves, all the
-                way to a planetary council. Gaia brings a briefing to every session and can lodge a concern the Council must answer. She never
-                votes.
+                Each Quest opens with a founding Council of up to twelve people, invited by its Steward or by United Planet, with Gaia as the
+                thirteenth member. Councils nest in twelves, all the way to a planetary council. Gaia brings a briefing to every session and can
+                lodge a concern the Council must answer. She never votes.
+              </p>
+              <p className="up-p">
+                You don't need a Council's approval to take part. Anyone with a passport can signal a Quest's Upgrades and be placed in a team.
               </p>
               <ul className="up-list">
                 {UP_COUNCIL_ROLES.map((r) => (

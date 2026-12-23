@@ -13,6 +13,18 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-22 (United Planet): Lucian's answers, on the site
+
+- **Why**: Lucian answered the questions from the December call. The site promised nine Quests at Davos; three are backed to launch in 2027.
+- **The launch list**: each Quest has a stage in `shared/upGame.ts` (launching, next, later), and `upQuestStage()` is the one place the words come from: badges, the Quest ring, the home page's 2027 line and the server-drawn pages. Launching: Nutritious Food, Regenerative Living, Community Abundance. All sixteen take signals.
+- **Names**: "Quest Host" is now **Quest Partner** (an organisation), beside the **Quest Steward** (a person). A test keeps the old words out.
+- **Councils and Circles**: a Quest opens with a founding Council of up to twelve, taking part needs no approval, and Circles (a team, or a team of teams up to a city or nation) are planned for 2028. The "seated by April 2027" promise is gone.
+- **Recorded**: decisions, open questions and a proposed next build in `docs/planning/UNITED_PLANET_GAME_SITE_BRIEF.md`; four terms in `DOMAIN-LANGUAGE.md`.
+- **Checks**: `shared/upQuestStage.test.ts`; `pnpm ui:audit` clean on the six changed stories at both widths; the server's pages still match the app.
+- Open: joining a Quest, the founding Council's real seats and Lucian's editing account are not built. Every money question waits for the legal session.
+
+---
+
 ## 2026-12-22 (United Planet): the Quest pages show before the app loads
 
 - **Why**: links from Davos land on the Quest pages, and on a throttled phone (slow 4G, 4x CPU) the live ones stayed blank for 3.5 to 5.1 seconds, until the app had loaded. PageSpeed Insights already scored both pages 100 on mobile after ADR-84 (first paint 1.2 s, an estimate), so this is for slow phones and the score doesn't show it.

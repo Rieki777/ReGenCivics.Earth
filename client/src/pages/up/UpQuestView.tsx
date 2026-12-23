@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { Link } from "wouter";
-import { getUpGame, getUpLeague, UP_COUNCIL_ROLES, UP_LINKS, type UpQuest } from "@shared/upGame";
+import { getUpGame, getUpLeague, UP_COUNCIL_ROLES, UP_LINKS, upQuestStage, type UpQuest } from "@shared/upGame";
 import { ElementLabel, formatDateRange } from "./upMarks";
 import type { UpgradeCardData } from "./upUi";
 
@@ -30,7 +30,8 @@ export function UpQuestView({
   const named = (upgrades ?? []).filter((u) => u.status === "proposed" || u.status === "curated").length;
   const curated = (upgrades ?? []).filter((u) => u.status === "curated").length;
   const adopted = (upgrades ?? []).filter((u) => u.teams > 0).length;
-  const hostMail = `mailto:${UP_LINKS.email}?subject=${encodeURIComponent(`Co-hosting the ${quest.name} Quest`)}`;
+  const stage = upQuestStage(quest);
+  const partnerMail = `mailto:${UP_LINKS.email}?subject=${encodeURIComponent(`Partnering on the ${quest.name} Quest`)}`;
 
   return (
     <>
@@ -44,11 +45,8 @@ export function UpQuestView({
           <h1 className="up-h1">{quest.name}</h1>
           <p className="up-lead">{quest.line}</p>
           <div className="up-row">
-            {quest.launches2027 ? (
-              <span className="up-badge up-badge-launch">Launches at Davos, January 2027</span>
-            ) : (
-              <span className="up-badge up-badge-later">Opens within two years</span>
-            )}
+            <span className={`up-badge ${stage.key === "launching" ? "up-badge-launch" : "up-badge-later"}`}>{stage.badge}</span>
+            <span className="up-small up-muted">{stage.line}</span>
           </div>
         </div>
       </section>
@@ -117,8 +115,13 @@ export function UpQuestView({
               <div className="up-card">
                 <h2 className="up-h2" id="up-q-council">The Quest Council</h2>
                 <p className="up-p">
-                  Twelve people and Gaia curate this Quest's Upgrades and invite teams to take them on. Gaia brings the voices not in the room and
-                  speaks for the living planet. She never votes: people decide. The first Councils are seated by April 2027.
+                  A Quest opens with a founding Council of up to twelve people, invited by its Steward or by United Planet, with Gaia as the
+                  thirteenth member. The Council curates this Quest's Upgrades and invites teams to take them on. Gaia brings the voices not in the
+                  room and speaks for the living planet. She never votes: people decide.
+                </p>
+                <p className="up-p">
+                  Taking part is open to everyone with a passport: signal an Upgrade and you can be placed in its team, without the Council's
+                  approval. The Council approves roles, such as its own seats.
                 </p>
                 <ul className="up-list">
                   {UP_COUNCIL_ROLES.map((r) => (
@@ -132,12 +135,17 @@ export function UpQuestView({
                 </p>
               </div>
               <div className="up-card">
-                <h2 className="up-h2">Co-host this Quest</h2>
+                <h2 className="up-h2">Steward and Partner</h2>
                 <p className="up-p">
-                  Each Quest has one Quest Host: an organisation that sits on its Council for a year, co-curates its UP Game, and funds the mapping of
-                  everything the archive holds on this Quest, its Quest agent and its documentary episode.
+                  A <strong>Quest Steward</strong> is a person: someone with deep expertise who leads the Quest's launch and its first curation, and
+                  gathers its partners.
                 </p>
-                <a className="up-btn up-btn-ghost" href={hostMail}>Talk to United Planet</a>
+                <p className="up-p">
+                  A <strong>Quest Partner</strong> is an organisation that anchors the Quest for a year, sits on its Council and, ideally, co-hosts
+                  its UP Game. Its support goes into mapping everything the archive holds on this Quest, into its Quest agent and into its
+                  documentary episode.
+                </p>
+                <a className="up-btn up-btn-ghost" href={partnerMail}>Become a Quest Partner</a>
               </div>
             </div>
           </div>

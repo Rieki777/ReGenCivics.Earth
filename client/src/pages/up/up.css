@@ -1632,6 +1632,9 @@
   fill-opacity: 0.72;
   transition: fill-opacity 0.15s;
 }
+.up-ring-next {
+  fill-opacity: 0.46;
+}
 .up-ring-later {
   fill-opacity: 0.26;
 }

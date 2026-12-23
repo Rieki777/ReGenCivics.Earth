@@ -17,6 +17,7 @@ import {
   UP_QUESTS,
   getUpLeague,
   getUpQuest,
+  upQuestStage,
   type UpLeagueKey,
   type UpUpgradeStatus,
 } from "@shared/upGame";
@@ -145,12 +146,12 @@ function todayIso(now: Date = new Date()): string {
   return now.toISOString().slice(0, 10);
 }
 
-/** Start on the Quest whose game comes next, so the ring opens on something live. */
+/** Start on the launching Quest whose game comes next, so the ring opens on something live. */
 function firstQuestIndex(): number {
   const today = todayIso();
-  const game = UP_GAMES_2027.find((g) => g.end >= today && g.questSlug);
+  const game = UP_GAMES_2027.find((g) => g.end >= today && getUpQuest(g.questSlug)?.stage === "launching");
   const i = UP_QUESTS.findIndex((q) => q.slug === game?.questSlug);
-  return i >= 0 ? i : Math.max(0, UP_QUESTS.findIndex((q) => q.launches2027));
+  return i >= 0 ? i : Math.max(0, UP_QUESTS.findIndex((q) => q.stage === "launching"));
 }
 
 export function QuestRing({ missionCount }: { missionCount: (questSlug: string) => number }) {
@@ -202,7 +203,7 @@ export function QuestRing({ missionCount }: { missionCount: (questSlug: string) 
           {UP_QUESTS.map((q, i) => (
             <path
               key={q.slug}
-              className={`up-ring-seg up-ring-${q.league}${q.launches2027 ? "" : " up-ring-later"}${i === sel ? " up-ring-on" : ""}`}
+              className={`up-ring-seg up-ring-${q.league}${q.stage === "launching" ? "" : ` up-ring-${q.stage}`}${i === sel ? " up-ring-on" : ""}`}
               d={segmentPath(i, i === sel)}
               onClick={() => go(i, false)}
             />
@@ -228,7 +229,7 @@ export function QuestRing({ missionCount }: { missionCount: (questSlug: string) 
                 role="radio"
                 aria-checked={i === sel}
                 tabIndex={i === sel ? 0 : -1}
-                aria-label={`${q.name}, ${getUpLeague(q.league)?.name ?? ""}${q.launches2027 ? ", live in 2027" : ""}`}
+                aria-label={`${q.name}, ${getUpLeague(q.league)?.name ?? ""}, ${upQuestStage(q).badge.toLowerCase()}`}
                 className="up-ring-pick no-touch-extend"
                 style={{ left: `${(x / 6).toFixed(3)}%`, top: `${(y / 6).toFixed(3)}%` }}
                 onClick={() => go(i, false)}
@@ -243,11 +244,9 @@ export function QuestRing({ missionCount }: { missionCount: (questSlug: string) 
       <div className="up-ring-panel">
         <div className="up-ring-panel-text" aria-live="polite">
           <div className="up-row">
-            {quest.launches2027 ? (
-              <span className={`up-badge up-ring-live up-ring-live-${quest.league}`}>Live 2027</span>
-            ) : (
-              <span className="up-badge up-badge-later">Later</span>
-            )}
+            <span className={quest.stage === "launching" ? `up-badge up-ring-live up-ring-live-${quest.league}` : "up-badge up-badge-later"}>
+              {upQuestStage(quest).badge}
+            </span>
             <span className="up-small up-muted">
               {game ? `${game.place}, ${formatDateRange(game.start, game.end)}` : "Its game is still to be set."}
             </span>

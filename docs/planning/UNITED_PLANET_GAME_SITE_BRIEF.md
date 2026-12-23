@@ -13,6 +13,35 @@
 5. **Both sets of lenses.** ReGen's character modules (the five archetypes, Human Design, Pull a Card) alongside UP's own (the four elements, the six Council roles).
 6. **A Village OS module next.** UP becomes an "UP Games" module in Village OS for any village that wants to connect in.
 
+## Decisions (Lucian, 2026-12-22)
+
+His answers to the questions from the December call. Most come from United Planet's charter draft, which is under review until the end of the year, so the app and the charter should say the same thing. Where these differ from the whitepaper notes further down, these win.
+
+| Question | Decision | On the site |
+|---|---|---|
+| Quests at launch | Quests open as they find the support they need. Backed to launch in 2027: Nutritious Food, Regenerative Living, Community Abundance. Could follow: Unleashing Potential, Societal Thriving, Nature Stewardship, Systemic Transformation, Planetary Health, Ubiquitous Energy. All sixteen stay open for signals | Done: the "nine launch at Davos" claim is gone, and every badge reads `upQuestStage()` |
+| Names | A **Quest Steward** is a person. A **Quest Partner** is an organisation. "Quest Host" and "patron" go | Done, with a test that keeps them out |
+| Circles | A team or a team of teams, up to a city or a nation, working on Upgrades in one or more Quests. Planned for 2028 | Done. Upgrade teams keep their name |
+| Stars and tokens | The next build has Stars and no tokens. Record every contribution (who, what, when) from day one. Stars may be given for past work | Partly: `up_star_ledger` records who, what and when for five acts (passport, signal, team, invitation, a named Upgrade). Other work has nowhere to go yet |
+| Council seats | Open at the start: a founding Council of up to twelve, invited by the Steward or Lucian, or recommended by Gaians. Gaia is the thirteenth: she speaks and never votes | The words are done. Real seats are not built |
+| Joining a Quest | Open to anyone with a passport. Councils approve roles and never membership | The words are done. There is no "Join" yet, only signals |
+| Where Quest spaces live | One home on unitedplan.et, with one passport, one sign-in and one Stars total. Underneath, each Quest space can run on Village OS as a fork or a module, if identity, Stars and consent are shared | Not built |
+| Lucian's editing account | All UP copy: pages, Quest and League descriptions, Upgrade text, calls to action. Never other people's content, nor the settings for roles, Councils and Stars. A change history with undo, and one or two more editors later | Not built. Curators can edit Upgrades at `/curate` |
+| Video | Archive clips are linked by timecode, never copied. Uploads go to a new video host, with the service and storage region still to agree. Later, "your moments" lets a Gaian claim, share or restrict each moment they appear in | Not built |
+| Money | Every money question goes to the legal session first. No money moves through the app until it has answers | Holds today |
+
+**Still open with United Planet:** the exact test for a Quest to launch (a Steward, a founding Council and funding is the leaning); what to call a person or foundation that funds a Quest; the Council's goal, make-up and way of deciding, which wait for the charter; how later Councils are chosen; how voice works.
+
+### Next build, in order (proposed 2026-12-22, waiting for Rye's go)
+
+Live by 15 January, before the deploy pause for Davos week (17 to 23 January):
+
+1. **Join a Quest, and a record of contributions.** A Join button on every Quest, open to anyone with a passport. One table for work that isn't a Star event: who did it, what it was, when, for which Quest or Upgrade, and who confirmed it. It holds no amounts of money and promises nothing.
+2. **The founding Council on each launching Quest's page.** The Steward, up to twelve seats, and Gaia. The Steward or Lucian invites, and Gaians can recommend someone. A name shows only after that person says yes.
+3. **Lucian's editing account.** Copy only, with every version kept and an undo.
+
+After Davos: Quest spaces on Village OS with one shared passport; "your moments" and video uploads; then Circles in 2028. Treasuries, tokens and part-token pay wait for legal answers.
+
 ## Sources
 
 | Source | Where | Read |
@@ -46,7 +75,7 @@ From the whitepaper. Each layer has one job.
 
 ### The 16 Quests
 
-| League | Quests | Launches at Davos, Jan 2027 |
+| League | Quests | Launches at Davos, Jan 2027 (the whitepaper's plan, replaced on 2026-12-22) |
 |---|---|---|
 | Water | Community Abundance, The Wealthy Commons, Regenerative Living, Water Security | Community Abundance, Regenerative Living |
 | Fire | Peace and Justice, Gender Harmony, Circular Economies, Systemic Transformation | Systemic Transformation |

@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { UP_LEAGUES, upQuestsInLeague } from "@shared/upGame";
+import { UP_LEAGUES, upQuestsInLeague, upQuestStage } from "@shared/upGame";
 import { ElementLabel } from "./upMarks";
 
 /** While the count is on its way the line keeps its height and says so, rather than claiming 0. */
@@ -22,8 +22,8 @@ export function UpQuestsView({ upgradeCount }: { upgradeCount: (questSlug: strin
         <p className="up-eyebrow">The 16 Gaian Quests</p>
         <h1 className="up-h1">Collective missions, held in the commons</h1>
         <p className="up-lead">
-          No organisation owns a Quest. Each one gathers everything 43 UP Games imagined about it, and each now has its own UP Game. Choose a Quest
-          to see its Upgrades and signal the ones you want to work on.
+          No organisation owns a Quest. Each one gathers everything 43 UP Games imagined about it, and opens once it has the support it needs. All
+          sixteen take signals now: choose one to see its Upgrades and signal the ones you want to work on.
         </p>
         <div className="up-stack" style={{ gap: 28 }}>
           {UP_LEAGUES.map((league) => (
@@ -37,15 +37,11 @@ export function UpQuestsView({ upgradeCount }: { upgradeCount: (questSlug: strin
               <div className="up-grid up-grid-2">
                 {upQuestsInLeague(league.key).map((q) => (
                   <div key={q.slug} className={`up-card up-card-${league.key}`}>
-                    <div className="up-row" style={{ justifyContent: "space-between" }}>
+                    <div className="up-row" style={{ justifyContent: "space-between", marginBottom: 8 }}>
                       <h3 className="up-h3">
                         <Link href={`/quests/${q.slug}`} className="up-heading-link">{q.name}</Link>
                       </h3>
-                      {q.launches2027 ? (
-                        <span className="up-badge up-badge-launch">Launches 2027</span>
-                      ) : (
-                        <span className="up-badge up-badge-later">Within two years</span>
-                      )}
+                      <span className={`up-badge ${q.stage === "launching" ? "up-badge-launch" : "up-badge-later"}`}>{upQuestStage(q).badge}</span>
                     </div>
                     <p className="up-muted" style={{ margin: "0 0 6px" }}>{q.line}</p>
                     <p className="up-small" style={{ margin: 0 }}>

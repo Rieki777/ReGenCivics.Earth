@@ -8,7 +8,7 @@ export default function UpEmbassies() {
         <h1 className="up-h1">Places that join as members</h1>
         <p className="up-lead">
           A Planetary Embassy is a place of transformation, in a city or in nature, that represents the interests of all life, including other
-          species and future generations. The place itself joins United Planet. After hosting an UP Game, an Embassy can steward a Quest locally,
+          species and future generations. The place itself joins United Planet. After hosting an UP Game, an Embassy can carry a Quest locally,
           form a Council and host more games.
         </p>
         <div className="up-grid up-grid-3">

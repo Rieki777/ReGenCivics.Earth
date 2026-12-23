@@ -114,10 +114,10 @@ describe("the server's first paint matches the app (ADR-82, ADR-85)", () => {
   it("carries the date-dependent words of the day it is served", () => {
     const html = upFirstPaintHtml("", "/", { now });
     expect(html).toContain("Davos in 31 days");
-    expect(html).toContain("9 launch at Davos on 17 January.");
+    expect(html).toContain("Three are launching, and all sixteen are open to signal.");
     const during = upFirstPaintHtml("", "/", { now: new Date("2027-01-19T12:00:00Z") });
     expect(during).toContain("Live in Davos");
-    expect(during).toContain("9 are launching at Davos this week.");
+    expect(during).toContain("Future Quests is playing in Davos this week.");
   });
 
   it("prefixes its links under /up, and keeps one h1", () => {
