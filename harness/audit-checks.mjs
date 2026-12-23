@@ -1187,9 +1187,14 @@ export function installAuditLib() {
     }
     return null;
   };
+  // A native <dialog> opened as a modal counts too: its backdrop hit-tests
+  // as the dialog itself, which carries no aria-modal and is not full-screen,
+  // so United Planet's oath under its sign-in dialog read as "always under a
+  // pinned bar" (merge of PR 287, 2026-12-23).
+  const modalDialog = (layer) => { try { return !!layer.closest("dialog:modal"); } catch { return false; } };
   const onPurpose = (layer) => {
     const r = layer.getBoundingClientRect();
-    return !!layer.closest("[aria-modal='true'], [data-sonner-toaster]") || (r.width >= innerWidth * 0.95 && r.height >= innerHeight * 0.95);
+    return !!layer.closest("[aria-modal='true'], [data-sonner-toaster]") || modalDialog(layer) || (r.width >= innerWidth * 0.95 && r.height >= innerHeight * 0.95);
   };
   function coveredControls() {
     const failures = [];
