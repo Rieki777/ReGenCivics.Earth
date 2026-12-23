@@ -63,6 +63,20 @@ describe("hub contract version", () => {
     expect(doc).toMatch(/`active`, `funded`, `completed`, `closed` and `cancelled`/);
   });
 
+  it("says which village share document it reads (crowdpoolShare, ADR-87), and reads exactly that version", async () => {
+    const { SHARE_DOC_VERSION } = await import("../shared/villageShare");
+    // A village serves a new document version only once this number says the hub reads it.
+    expect(HUB_CONTRACT.crowdpoolShare).toBe(SHARE_DOC_VERSION);
+    const section = doc.slice(doc.indexOf("## 11. The other direction"));
+    expect(section.length, "docs/CROWDPOOL_HUB_CONTRACT.md must carry section 11").toBeGreaterThan(100);
+    expect(section).toMatch(/share-contract\.md/);
+    expect(section).toMatch(/\*\*crowdpoolShare\*\*/);
+    for (let v = 1; v <= HUB_CONTRACT.crowdpoolShare; v++) {
+      expect(section, `section 11 must carry a row for crowdpoolShare version ${v}`).toMatch(new RegExp(`^\\| ${v} \\|`, "m"));
+    }
+    expect(section).not.toMatch(new RegExp(`^\\| ${HUB_CONTRACT.crowdpoolShare + 1} \\|`, "m"));
+  });
+
   it("serves the constant, with or without an input object", async () => {
     const caller = metaRouter.createCaller({} as never);
     expect(await caller.contract()).toEqual(HUB_CONTRACT);

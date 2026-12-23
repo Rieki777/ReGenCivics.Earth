@@ -1,0 +1,242 @@
+{
+  "note": "Built and signed by Village OS's own buildShareDoc and signDocument (wt/crowdpool-spec 0cbf2af3, contract v1.2.3) with a throwaway test key; public tallies: the default, offered and confirmed",
+  "villageJson": {
+    "protocol": "village-export/1",
+    "kind": "village",
+    "instanceId": "inst-1",
+    "name": "Test Village",
+    "publicKey": {
+      "alg": "ed25519",
+      "kid": "k-test",
+      "publicKeyBase64url": "uuTtS20Z4RXce8V2--HaYvshN9odZOJin5qn_kN6ips",
+      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAuuTtS20Z4RXce8V2++HaYvshN9odZOJin5qn/kN6ips=\n-----END PUBLIC KEY-----\n"
+    },
+    "supports": [
+      "crowdpool-share/1"
+    ],
+    "proof": {
+      "alg": "ed25519",
+      "kid": "k-test",
+      "signedAt": "2027-01-01T00:00:00.000Z",
+      "signature": "F0un8-oJfFw2fVoNiAbZrnfzerHyaBiW4BbAJ0blcqBthEwtJ1IQeOAFiKuMkae2Cmx1o2l34QlDZT69ls2BCA"
+    }
+  },
+  "signed": {
+    "type": "crowdpool-campaign",
+    "v": 1,
+    "contract": 1,
+    "shared": true,
+    "instanceId": "inst-1",
+    "village": {
+      "name": "Test Village",
+      "origin": "https://village.example"
+    },
+    "campaign": {
+      "id": "camp-1",
+      "slug": "founding",
+      "title": "Founding",
+      "summary": "Join us",
+      "status": "open",
+      "currency": "EUR",
+      "mode": "lots",
+      "closesOn": null
+    },
+    "terms": {
+      "valuePerSeatMinor": null,
+      "minCashPerPlaceMinor": 0,
+      "maxYears": 5,
+      "roleRequired": true
+    },
+    "targets": {
+      "valueMinor": 85000000,
+      "cashMinor": 30000000,
+      "places": 8
+    },
+    "tally": {
+      "offered": {
+        "offers": 1,
+        "places": 1,
+        "placesByCategory": {
+          "cat-c": 1
+        },
+        "valueMinor": null,
+        "cashMinor": null
+      },
+      "shortlisted": null,
+      "confirmed": {
+        "offers": 1,
+        "places": 1,
+        "placesByCategory": {
+          "cat-c": 1
+        },
+        "valueMinor": null,
+        "cashMinor": null
+      },
+      "delivered": null,
+      "waitingOnPerson": null,
+      "floor": 3
+    },
+    "cashPerOpenPlace": {
+      "perSeatMinor": null,
+      "openPlaces": 7,
+      "basis": null
+    },
+    "categories": [
+      {
+        "id": "cat-a",
+        "label": "Category A",
+        "minimumMinor": 5000000,
+        "lots": 3,
+        "offered": 0,
+        "shortlisted": null,
+        "confirmed": 0
+      },
+      {
+        "id": "cat-b",
+        "label": "Category B",
+        "minimumMinor": 12000000,
+        "lots": 2,
+        "offered": 0,
+        "shortlisted": null,
+        "confirmed": 0
+      },
+      {
+        "id": "cat-c",
+        "label": "Category C",
+        "minimumMinor": 25000000,
+        "lots": 1,
+        "offered": 1,
+        "shortlisted": null,
+        "confirmed": 1
+      },
+      {
+        "id": "cat-d",
+        "label": "Category D",
+        "minimumMinor": 10000000,
+        "lots": 2,
+        "offered": 0,
+        "shortlisted": null,
+        "confirmed": 0
+      }
+    ],
+    "lots": [
+      {
+        "id": "a1",
+        "label": "A1",
+        "categoryId": "cat-a",
+        "minimumMinor": 5000000,
+        "taken": null,
+        "cashShareMinor": 2500000
+      },
+      {
+        "id": "a2",
+        "label": "A2",
+        "categoryId": "cat-a",
+        "minimumMinor": 5000000,
+        "taken": null,
+        "cashShareMinor": 2500000
+      },
+      {
+        "id": "a3",
+        "label": "A3",
+        "categoryId": "cat-a",
+        "minimumMinor": 6000000,
+        "taken": null,
+        "cashShareMinor": 3000000
+      },
+      {
+        "id": "b1",
+        "label": "B1",
+        "categoryId": "cat-b",
+        "minimumMinor": 12000000,
+        "taken": null,
+        "cashShareMinor": 6000000
+      },
+      {
+        "id": "b2",
+        "label": "B2",
+        "categoryId": "cat-b",
+        "minimumMinor": 12000000,
+        "taken": null,
+        "cashShareMinor": 6000000
+      },
+      {
+        "id": "c1",
+        "label": "C1",
+        "categoryId": "cat-c",
+        "minimumMinor": 25000000,
+        "taken": "confirmed",
+        "cashShareMinor": null
+      },
+      {
+        "id": "d1",
+        "label": "D1",
+        "categoryId": "cat-d",
+        "minimumMinor": 10000000,
+        "taken": null,
+        "cashShareMinor": 5000000
+      },
+      {
+        "id": "d2",
+        "label": "D2",
+        "categoryId": "cat-d",
+        "minimumMinor": 10000000,
+        "taken": null,
+        "cashShareMinor": 5000000
+      }
+    ],
+    "needs": [
+      {
+        "id": "n-role",
+        "kind": "role",
+        "hubResource": "role",
+        "label": "Gardener",
+        "wanted": 2,
+        "offered": 0,
+        "shortlisted": null,
+        "confirmed": 0,
+        "delivered": null
+      }
+    ],
+    "cofounders": {
+      "confirmed": 1,
+      "named": [
+        {
+          "displayName": "Ana",
+          "seatKind": "household"
+        }
+      ]
+    },
+    "disclaimer": {
+      "text": "Crowdpooling is for people joining as co-founders to help make the village happen. Anyone looking to invest goes through the investor route.",
+      "investorUrl": "https://village.example/invest"
+    },
+    "joinUrl": "https://village.example/crowdpool/founding?from=hub",
+    "generatedAt": "2027-01-01T00:00:00.000Z",
+    "refreshSeconds": 900,
+    "proof": {
+      "alg": "ed25519",
+      "kid": "k-test",
+      "signedAt": "2027-01-01T00:00:01.000Z",
+      "signature": "aS3KMyR9Vx8CWYkg-fTuqX-BhXbnfnjL7VAIgJEDpHAUNzTJ5T0uLfvJDitYvU_xNKEd0HGrF5k_PV6VJJpjCw"
+    }
+  },
+  "withdrawn": {
+    "type": "crowdpool-campaign",
+    "v": 1,
+    "contract": 1,
+    "shared": false,
+    "instanceId": "inst-1",
+    "campaign": {
+      "id": "camp-1",
+      "slug": "founding"
+    },
+    "generatedAt": "2027-01-02T00:00:00.000Z",
+    "proof": {
+      "alg": "ed25519",
+      "kid": "k-test",
+      "signedAt": "2027-01-02T00:00:01.000Z",
+      "signature": "v6Q-8jdA2UYyDLKmhqMTS1bQG03dpEPgEfQkb5X4ws2Y7ccfBxUaSUaMbMQiJgds9u1lStgIeFgO4aosIhUUDg"
+    }
+  }
+}

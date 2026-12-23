@@ -44,8 +44,10 @@ const BANNED_HOSTNAMES = new Set([
 function isPrivateIPv4(ip: string): boolean {
   const parts = ip.split('.').map(Number);
   if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
-  const [a, b] = parts;
+  const [a, b, c] = parts;
   if (a === 0) return true; // "this network"
+  if (a === 192 && b === 0 && c === 0) return true; // IETF protocol assignments (192.0.0.0/24), added 2026-12-22
+  if (a === 198 && (b === 18 || b === 19)) return true; // benchmarking (198.18.0.0/15), added 2026-12-22
   if (a === 10) return true; // private
   if (a === 127) return true; // loopback
   if (a === 169 && b === 254) return true; // link-local + cloud metadata
@@ -74,7 +76,69 @@ function isPrivateIPv6(ip: string): boolean {
   // IPv4-compat IPv6 (deprecated but still possible: ::a.b.c.d)
   const v4Compat = lower.match(/^::([0-9.]+)$/);
   if (v4Compat) return isPrivateIPv4(v4Compat[1]);
+  // The same two forms written in hex (::ffff:7f00:1 is 127.0.0.1). Missed
+  // until 2026-12-12: only the dotted form was tested.
+  const v4Hex = lower.match(/^::(?:ffff:)?([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (v4Hex) {
+    const hi = parseInt(v4Hex[1], 16);
+    const lo = parseInt(v4Hex[2], 16);
+    return isPrivateIPv4(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+  }
+  // By value, so no spelling slips past the prefix tests above (security
+  // review, 2026-12-22): all of fe80::/10 (the prefix test saw only fe80: and
+  // fe9 to feb, so fe81:: passed), site-local fec0::/10, and the forms that
+  // carry an IPv4 address: mapped and compatible in long spellings, SIIT
+  // ::ffff:0:0/96, NAT64 64:ff9b::/96 (and the rest of 64:ff9b::/32, refused),
+  // and 6to4 2002::/16.
+  const h = ipv6Hextets(lower);
+  if (!h) return true;
+  const v4 = (hi: number, lo: number) => isPrivateIPv4(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+  if ((h[0] & 0xffc0) === 0xfe80 || (h[0] & 0xffc0) === 0xfec0) return true;
+  if (h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0) {
+    if (h[4] === 0 && (h[5] === 0 || h[5] === 0xffff)) return v4(h[6], h[7]);
+    if (h[4] === 0xffff && h[5] === 0) return v4(h[6], h[7]);
+  }
+  if (h[0] === 0x64 && h[1] === 0xff9b) return h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0 ? v4(h[6], h[7]) : true;
+  if (h[0] === 0x2002) return v4(h[1], h[2]);
   return false;
+}
+
+/**
+ * An IPv6 literal as its eight 16-bit groups, with "::" expanded and a
+ * trailing dotted IPv4 folded into two groups; a zone id is dropped. Null for
+ * anything that does not parse, which callers treat as private.
+ */
+function ipv6Hextets(ip: string): number[] | null {
+  let s = ip.split("%")[0];
+  const dotted = s.match(/(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (dotted) {
+    const b = dotted.slice(1).map(Number);
+    if (b.some((n) => n > 255)) return null;
+    s = `${s.slice(0, s.length - dotted[0].length)}${((b[0] << 8) | b[1]).toString(16)}:${((b[2] << 8) | b[3]).toString(16)}`;
+  }
+  const halves = s.split("::");
+  if (halves.length > 2) return null;
+  const groups = (part: string) => (part === "" ? [] : part.split(":").map((x) => (/^[0-9a-f]{1,4}$/.test(x) ? parseInt(x, 16) : NaN)));
+  const head = groups(halves[0]);
+  const tail = halves.length === 2 ? groups(halves[1]) : [];
+  if ([...head, ...tail].some((n) => Number.isNaN(n))) return null;
+  const fill = 8 - head.length - tail.length;
+  if (halves.length === 2 ? fill < 1 : fill !== 0) return null;
+  return [...head, ...new Array<number>(Math.max(fill, 0)).fill(0), ...tail];
+}
+
+/**
+ * Whether a literal address (v4 or v6) is one the server must never dial:
+ * loopback, private, link-local, CGNAT, multicast, reserved. Anything that is
+ * not a literal address counts as private, so a caller can only get `false`
+ * for something it can actually connect to safely.
+ */
+export function isPrivateAddress(ip: string): boolean {
+  const bare = ip.replace(/^\[|\]$/g, "");
+  const family = net.isIP(bare);
+  if (family === 4) return isPrivateIPv4(bare);
+  if (family === 6) return isPrivateIPv6(bare);
+  return true;
 }
 
 /**

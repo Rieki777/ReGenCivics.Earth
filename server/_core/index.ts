@@ -1847,6 +1847,24 @@ if (process.env.NODE_ENV === "production") {
   }, 19 * 60 * 1000); // first run after 19 minutes
 }
 
+// ─── Village campaign documents (ADR-87) ─────────────────────────────────────
+// Fetches each linked village campaign that is due: at most once per the
+// village's refreshSeconds (900 at least), so a 15-minute sweep never fetches a
+// campaign twice inside its window. Dials only origins a hub admin linked,
+// through the guarded fetcher (server/lib/village-share-fetch.ts). Not gated on
+// NODE_ENV, which production leaves unset; a server with no links fetches
+// nothing. A visitor opening a due campaign also starts its fetch.
+setTimeout(async () => {
+  const run = async () => {
+    const { refreshDueLinks } = await import("../lib/village-share");
+    await refreshDueLinks();
+  };
+  try { await run(); } catch (e) { log.error("VillageShareRefresh error", e); }
+  setInterval(async () => {
+    try { await run(); } catch (e) { log.error("VillageShareRefresh error", e); }
+  }, 15 * 60 * 1000);
+}, 7 * 60 * 1000); // first run after 7 minutes
+
 // ─── Elders' community presence (CORE) ───────────────────────────────────────
 // The elders comment on new community posts (routed to the best-fit elder, or
 // called by an @mention) and reply once to replies to their comments, in their

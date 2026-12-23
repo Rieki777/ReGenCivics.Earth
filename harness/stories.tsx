@@ -42,6 +42,12 @@ import { AdminLivePause } from "@/components/admin/AdminLivePause";
 import { AdminOutboundWrite } from "@/components/admin/AdminOutboundWrite";
 import { Season2Calendar } from "@/components/Season2Calendar";
 import { LivePauseNotice } from "@/components/LivePauseNotice";
+import VillageCampaign from "@/pages/VillageCampaign";
+import CrowdPoolingProjects from "@/pages/CrowdPoolingProjects";
+import { AdminVillageCampaigns } from "@/components/admin/AdminVillageCampaigns";
+import { readShareDoc, type ShareDocShared } from "@shared/villageShare";
+import VILLAGE_SHARE_V1 from "../server/test-fixtures/village-share-v1.2-all-public.json";
+import VILLAGE_SHARE_V12 from "../server/test-fixtures/village-share-v1.2.json";
 import { Router, Route } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { defaultBoardState } from "@shared/sessionBoard";
@@ -1031,6 +1037,65 @@ function upSignedOut() {
   mockData["auth.me"] = null;
   mockData["upGame.me"] = undefined;
 }
+
+/**
+ * Village campaigns (ADR-87). The documents are the ones Village OS's own
+ * buildShareDoc and signDocument made (server/test-fixtures), read through the
+ * hub's reader exactly as the server reads them, then shaped like
+ * villageCampaigns.get. Neutral test figures, never a real campaign.
+ */
+function villageView(source: { signed: Record<string, any> }, mutate?: (d: Record<string, any>) => void, over: { stale?: boolean; asOf?: string } = {}) {
+  const { proof, ...raw } = JSON.parse(JSON.stringify(source.signed));
+  mutate?.(raw);
+  const read = readShareDoc(raw, { origin: "https://village.example", instanceId: "inst-1", slug: "founding" });
+  if (!read.ok || !read.doc.shared) throw new Error(`village fixture refused: ${JSON.stringify(read)}`);
+  const { cofounders, ...rest } = read.doc as ShareDocShared;
+  return {
+    id: 7,
+    doc: { ...rest, cofounders: { confirmed: cofounders.confirmed, namedCount: cofounders.named.length } },
+    asOf: over.asOf ?? new Date(Date.now() - 12 * 60 * 1000).toISOString(),
+    stale: over.stale ?? false,
+  };
+}
+/** A busier campaign by lots, all four tallies public: totals above the floor on three, one below it. */
+const villageLotsBusy = (d: Record<string, any>) => {
+  d.tally.offered = { offers: 9, places: 8, placesByCategory: { "cat-a": 3, "cat-b": 3, "cat-c": 2 }, valueMinor: 88_000_000, cashMinor: 26_000_000 };
+  d.tally.shortlisted = { offers: 5, places: 5, placesByCategory: { "cat-a": 2, "cat-b": 2, "cat-c": 1 }, valueMinor: 61_000_000, cashMinor: 18_000_000 };
+  d.tally.confirmed = { offers: 4, places: 4, placesByCategory: { "cat-a": 2, "cat-b": 1, "cat-c": 1 }, valueMinor: 49_000_000, cashMinor: 14_000_000 };
+  d.tally.delivered = { offers: 1, valueMinor: null, cashMinor: null };
+  d.tally.waitingOnPerson = 1;
+  d.cofounders = { confirmed: 4, named: [{ displayName: "Ana Ribeiro", seatKind: "household" }, { displayName: "Kai Moreno", seatKind: "person" }, { displayName: "Seed Commons", seatKind: "organisation" }] };
+  d.needs.push({ id: "n-tools", kind: "equipment", hubResource: "equipment", label: "A small tractor for the first season", wanted: 1, shortlisted: 1, confirmed: 0, delivered: 0 });
+  d.needs.push({ id: "n-know", kind: "knowledge", hubResource: "knowledge", label: "Water system design", wanted: 1, shortlisted: 0, confirmed: 0, delivered: 0 });
+  d.campaign.title = "Founding the village";
+  d.campaign.summary = "Eight lots on a hillside, one shared kitchen and a food forest. Every co-founder takes a role in making it happen.";
+  d.campaign.closesOn = "2027-06-30";
+};
+const villageSeats = (d: Record<string, any>) => {
+  d.campaign.mode = "seats";
+  d.categories = [];
+  d.lots = [];
+  d.terms.valuePerSeatMinor = 20_000_000;
+  d.terms.minCashPerPlaceMinor = 2_500_000;
+  d.cashPerOpenPlace = { perSeatMinor: 4_285_715, openPlaces: 7, basis: "confirmed" };
+  for (const t of ["shortlisted", "confirmed"]) d.tally[t].placesByCategory = {};
+};
+const VILLAGE_CARD = (over: Record<string, unknown> = {}) => ({
+  id: 7, villageName: "Test Village", originHost: "village.example", title: "Founding the village",
+  summary: "Eight lots on a hillside, one shared kitchen and a food forest.", mode: "lots", status: "open",
+  closesOn: "2027-06-30", tiers: [{ tier: "offered", offers: 9, places: 8 }, { tier: "confirmed", offers: 4, places: 4 }],
+  places: 8, asOf: new Date(Date.now() - 12 * 60 * 1000).toISOString(), stale: false, ...over,
+});
+const renderVillagePage = () => {
+  const { hook } = memoryLocation({ path: "/campaigns/village/7", static: true });
+  return (
+    <div className="-m-6">
+      <Router hook={hook}>
+        <Route path="/campaigns/village/:id"><VillageCampaign /></Route>
+      </Router>
+    </div>
+  );
+};
 
 export const STORIES: Record<string, Story> = {
   /**
@@ -2660,5 +2725,68 @@ export const STORIES: Record<string, Story> = {
     title: "United Planet: the sign-in dialog, open (renders in a portal)",
     setup: () => { upSignedOut(); upOverview(); },
     render: () => <UpStory path="/"><UpOpenSignIn /><UpHome /></UpStory>,
+  },
+
+  /** A village's own campaign by lots (ADR-87): the numbers first, the join button beside the village's disclaimer. */
+  "village-campaign-lots": {
+    title: "A village's own campaign by lots, shown from its signed document",
+    setup: () => {
+      mockData["villageCampaigns.get"] = villageView(VILLAGE_SHARE_V1, villageLotsBusy);
+    },
+    render: renderVillagePage,
+  },
+
+  /** Contract v1.2's default: the village keeps shortlisted and delivered in admin, so only offered and confirmed show. */
+  "village-campaign-private-tallies": {
+    title: "A village campaign with two tallies kept private (R29 item 7)",
+    setup: () => {
+      mockData["villageCampaigns.get"] = villageView(VILLAGE_SHARE_V12);
+    },
+    render: renderVillagePage,
+  },
+
+  /** By places (mode `seats`), with a stale copy, after the visitor tapped to see the named co-founders. */
+  "village-campaign-seats-stale": {
+    title: "A village campaign by places, an old copy, names shown on tap",
+    setup: () => {
+      mockData["villageCampaigns.get"] = villageView(VILLAGE_SHARE_V1, (d) => { villageLotsBusy(d); villageSeats(d); }, { stale: true, asOf: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString() });
+      mockData["villageCampaigns.names"] = [{ displayName: "Ana Ribeiro", seatKind: "household" }, { displayName: "Kai Moreno", seatKind: "person" }, { displayName: "Seed Commons", seatKind: "organisation" }];
+    },
+    render: renderVillagePage,
+  },
+
+  /** The gallery with no hub campaigns open and two villages' own campaigns in their own section. */
+  "village-campaigns-gallery": {
+    title: "The campaign gallery with villages' own campaigns",
+    setup: () => {
+      mockData["campaigns.list"] = [];
+      mockData["campaigns.listOpenNeeds"] = { needs: [], examples: [], realCampaignCount: 0 };
+      mockData["villageCampaigns.list"] = [
+        VILLAGE_CARD(),
+        VILLAGE_CARD({ id: 8, villageName: "River Bend", originHost: "riverbend.example", title: "Twelve places for the first winter", mode: "seats", status: "accepting", closesOn: null, tiers: [{ tier: "confirmed", offers: 2, places: 2 }], stale: true }),
+      ];
+    },
+    render: () => (
+      <div className="-m-6">
+        <CrowdPoolingProjects />
+      </div>
+    ),
+  },
+
+  /** Admin, Crowdpooling: the linked village campaigns, one in each state an admin acts on. */
+  "admin-village-campaigns": {
+    title: "Admin: village campaigns, linked and pinned",
+    setup: () => {
+      const at = (min: number) => new Date(Date.now() - min * 60 * 1000).toISOString();
+      const base = { origin: "https://village.example", slug: "founding", title: "Founding the village", villageName: "Test Village", kid: "k1", pendingKid: null, lastProblem: null, linkedAt: at(5000), stale: false };
+      mockData["villageCampaigns.adminList"] = [
+        { ...base, id: 1, state: "ok", docFetchedAt: at(12), lastAttemptAt: at(12) },
+        { ...base, id: 2, slug: "winter", title: "Twelve places for the first winter", origin: "https://riverbend.example", villageName: "River Bend", state: "paused-key-changed", lastProblem: "KEY_CHANGED", pendingKid: "k2", docFetchedAt: at(400), lastAttemptAt: at(20), stale: true },
+        { ...base, id: 3, slug: "orchard", title: "The orchard lots", state: "refused", lastProblem: "TOTAL_BELOW_FLOOR", docFetchedAt: at(180), lastAttemptAt: at(3), stale: true },
+        { ...base, id: 4, slug: "old", title: null, villageName: null, state: "withdrawn", docFetchedAt: null, lastAttemptAt: at(30) },
+        { ...base, id: 5, slug: "spring", title: null, villageName: null, state: "not-found", lastProblem: "HTTP_404", docFetchedAt: null, lastAttemptAt: at(8) },
+      ];
+    },
+    render: () => <AdminVillageCampaigns />,
   },
 };

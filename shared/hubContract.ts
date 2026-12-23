@@ -32,12 +32,20 @@
  * landed at its close date moves to 'completed' on its own; getById and
  * list gain closedAt and closeOutcome (server/lib/campaign-close.ts).
  *
+ * crowdpoolShare (2026-12-12, ADR-87): the OTHER direction. The version of a
+ * village's signed crowdpool campaign document (share-contract.md, Village OS
+ * shared/crowdpool/share.ts) that this hub reads, so a village serves a new
+ * version only once the hub says it reads it. A village reads a missing key as
+ * 1. The reader is shared/villageShare.ts; `SHARE_DOC_VERSION` there must
+ * equal this number, and server/hub-contract.test.ts fails if they drift.
+ *
  * A map rather than one number, so a later surface (the feedback relay, say)
  * can version itself without bumping crowdpool. Served by `meta.contract`.
  * A hub that predates this file is, by definition, version 1 of everything.
  */
 export const HUB_CONTRACT = {
   crowdpool: 5,
+  crowdpoolShare: 1,
 } as const;
 
 export type HubContract = { [K in keyof typeof HUB_CONTRACT]: number };

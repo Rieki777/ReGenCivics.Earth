@@ -85,11 +85,13 @@
         // photo is the largest thing on screen. Start it beside the scripts
         // instead of after them. Same conditions as App.tsx: not on the bare
         // admin and session-board routes, not where skipsIntroGate() says so,
-        // and not on United Planet's /up.
+        // and not on United Planet's /up. A village's shared campaign keeps its
+        // first screen for its ask (client/src/lib/firstScreen.ts, ADR-87);
+        // client/src/pages/VillageCampaign.test.tsx runs this line to keep it so.
         var seen = false;
         try { seen = !!localStorage.getItem('regen-intro-seen'); } catch (e) { seen = false; }
         var bare = p === '/admin' || p.indexOf('/admin/') === 0 || p === '/admin-create' || p.indexOf('/season2/week/') === 0;
-        var skips = p === '/offer' || p === '/apply' || p.indexOf('/apply/') === 0 || p === '/tools/submit';
+        var skips = p === '/offer' || p === '/apply' || p.indexOf('/apply/') === 0 || p === '/tools/submit' || /^\/campaigns\/village\/[^/]+\/?$/.test(p);
         var up = p === '/up' || p.indexOf('/up/') === 0;
         if (!seen && !bare && !skips && !up) {
           preloadImage(window.matchMedia('(max-width: 640px)').matches

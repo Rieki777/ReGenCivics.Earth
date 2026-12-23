@@ -511,6 +511,10 @@ The hub-side pipeline (ADR-46, matching amended by ADR-47) that carries on-chain
 
 ---
 
+**Village campaign** (ADR-87). A crowdpool campaign a village runs on its own Village OS, where people co-found the village by taking a lot or a place and committing a role plus whatever else they bring. A campaign run by seats (its mode value) reads "a place in the village" on the hub, as in Village OS. The village is the record. When its steward shares it, the hub shows it from the village's signed document in its own gallery section, marked as the village's own, and the join button opens the village's page. The hub records nothing for it. Not a hub campaign (`campaigns`, `/project/:key`), which the hub records itself. Code: `shared/villageShare.ts`, `server/lib/village-share.ts`, `/campaigns/village/:id`.
+
+**The four tallies** (Village OS R29 item 7). Offered, shortlisted, confirmed and delivered: how many offers have reached each step. They nest, so they are never added together, and cash is part of value, so the two are never added either. Offered and confirmed are public by default; shortlisted and delivered stay in the village's admin unless it publishes them.
+
 ## Funding engine (added 2026-09-27)
 
 **G5** (gate 5). The upside-language gate from the funding engine plan. Public copy never promises or prices upside: no returns, ROI, IRR, yield, appreciation, exchange listings, secondary markets, "index fund", "direct investment", "invest in land projects through us", accredited-investor gates, fund terms (carry, preferred return, management fee, LP, NAV, tender offers) or distributions to holders. Enforced on every public surface by `scripts/check-fund-claims.mjs` in CI; drafts that touch these topics route to Rye and are logged for counsel.

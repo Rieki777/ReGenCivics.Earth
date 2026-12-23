@@ -39,6 +39,7 @@ import { gratitudeRouter } from "./routes/gratitude";
 import { hyphaBridgeRouter } from "./routes/hyphaBridge";
 import { governanceForksRouter } from "./routes/governanceForks";
 import { modulePoolRouter } from "./routes/modulePool";
+import { villageCampaignsRouter } from "./routes/villageCampaigns";
 import { governanceRouter } from "./routes/governance";
 import { assemblyRouter } from "./routes/assembly";
 import { walletRouter } from "./routes/wallet";
@@ -127,6 +128,9 @@ export const appRouter = router({
   crowdPoolingProjects: crowdPoolingProjectsRouter,
   crowdPoolingProposals: crowdPoolingProposalsRouter,
   savedContributions: savedContributionsRouter,
+  // A village's own crowdpool campaign, shown from its signed document; the
+  // hub records none of its offers (ADR-87, share-contract.md).
+  villageCampaigns: villageCampaignsRouter,
   // The public project page (/project/:key) and its steward tools.
   projects: projectsRouter,
   // The private offer status link (/offer#<token>) for people who offered

@@ -7194,3 +7194,35 @@ export const upCurators = mysqlTable("up_curators", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 export type UpCuratorRow = typeof upCurators.$inferSelect;
+
+/**
+ * Village campaigns the hub shows (ADR-87, migration 0306). One row per linked
+ * campaign: the pinned identity and key, the link's state, and the last
+ * document that verified under the pin. The rows are the fetch allow-list.
+ * server/lib/village-share.ts is the only writer.
+ */
+export const villageCampaignLinks = mysqlTable("village_campaign_links", {
+  id: int("id").autoincrement().primaryKey(),
+  origin: varchar("origin", { length: 200 }).notNull(),
+  slug: varchar("slug", { length: 120 }).notNull(),
+  instanceId: varchar("instanceId", { length: 120 }).notNull(),
+  kid: varchar("kid", { length: 120 }).notNull(),
+  publicKeyB64: varchar("publicKeyB64", { length: 64 }).notNull(),
+  pendingKid: varchar("pendingKid", { length: 120 }),
+  pendingPublicKeyB64: varchar("pendingPublicKeyB64", { length: 64 }),
+  state: mysqlEnum("state", ["ok", "paused-key-changed", "unreachable", "refused", "withdrawn", "not-found"]).default("ok").notNull(),
+  lastProblem: varchar("lastProblem", { length: 64 }),
+  doc: mediumtext("doc"),
+  docFetchedAt: timestamp("docFetchedAt"),
+  /** proof.signedAt of the newest document accepted; an older one is refused. */
+  lastSignedAt: varchar("lastSignedAt", { length: 40 }),
+  refreshSeconds: int("refreshSeconds").default(900).notNull(),
+  lastAttemptAt: timestamp("lastAttemptAt"),
+  notFoundCount: int("notFoundCount").default(0).notNull(),
+  firstNotFoundAt: timestamp("firstNotFoundAt"),
+  linkedBy: int("linkedBy").notNull(),
+  linkedAt: timestamp("linkedAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => ([
+  uniqueIndex("village_campaign_links_origin_slug_idx").on(table.origin, table.slug),
+]));

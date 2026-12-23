@@ -96,6 +96,12 @@ export const GUARDED_FILES = [
   "shared/stewardQueue.ts",
   "server/lib/campaign-notify.ts",
   "server/routes/embed.ts",
+  // A village's own campaign shown on the hub (ADR-87). The village's words
+  // are shown as sent; these are the hub's words around them.
+  "client/src/pages/VillageCampaign.tsx",
+  "client/src/components/crowdpool/VillageCampaignCard.tsx",
+  "client/src/components/admin/AdminVillageCampaigns.tsx",
+  "shared/villageShareCopy.ts",
 ];
 
 /** Directories whose every source file is scanned, tests excepted. */

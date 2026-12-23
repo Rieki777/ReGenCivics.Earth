@@ -5,11 +5,13 @@ import { AdminImageStudio } from "@/components/AdminImageStudio";
 import { AdminBannerEditor } from "@/components/AdminBannerEditor";
 import { CrowdPoolingProjectsManager } from "@/components/CrowdPoolingProjectsManager";
 import { AdminCampaignApproval } from "@/components/AdminCampaignApproval";
+import { AdminVillageCampaigns } from "@/components/admin/AdminVillageCampaigns";
 
 export function AdminCrowdpoolingTab() {
   return (
     <div className="space-y-6">
       <AdminCampaignApproval />
+      <AdminVillageCampaigns />
       <CrowdPoolingProjectsManager />
     </div>
   );
