@@ -158,13 +158,21 @@ const ACCENT_STYLE = { fontFamily: "var(--font-accent)" } as const;
  *
  * It is even behind the words and gone before the section ends, so no edge of
  * it shows across the painting. The words are at most 56rem wide: past them it
- * fades out toward the sides, and on a phone it runs to the screen's own edge.
+ * fades out over 16rem toward the sides, and on a narrower screen it runs to
+ * the screen's own edge.
  */
-const HERO_SHADE_STYLE = {
+const SHADE_FADE = "linear-gradient(to bottom, transparent, #000 5rem, #000 calc(100% - 5rem), transparent)";
+const SHADE_STYLE = {
   background:
-    "linear-gradient(to right, rgba(8, 26, 30, 0), rgba(8, 26, 30, 0.66) calc(50% - 28rem), rgba(8, 26, 30, 0.66) calc(50% + 28rem), rgba(8, 26, 30, 0))",
-  maskImage: "linear-gradient(to bottom, transparent, #000 5rem, #000 calc(100% - 5rem), transparent)",
+    "linear-gradient(to right, rgba(8, 26, 30, 0) calc(50% - 44rem), rgba(8, 26, 30, 0.66) calc(50% - 28rem), rgba(8, 26, 30, 0.66) calc(50% + 28rem), rgba(8, 26, 30, 0) calc(50% + 44rem))",
+  maskImage: SHADE_FADE,
+  // Chromium before 120 knows only this name.
+  WebkitMaskImage: SHADE_FADE,
 } as const;
+
+function Shade({ className }: { className: string }) {
+  return <div aria-hidden="true" className={`pointer-events-none absolute -z-10 ${className}`} style={SHADE_STYLE} />;
+}
 
 const PRIMARY_CTA_CLASS =
   "bg-amber-400 text-[#1a472a] hover:bg-amber-300 font-bold px-8 py-4 text-lg w-full sm:w-auto h-auto min-h-[48px] shadow-[0_0_20px_rgba(251,191,36,0.5),0_0_40px_rgba(251,191,36,0.25)] hover:shadow-[0_0_30px_rgba(251,191,36,0.7),0_0_60px_rgba(251,191,36,0.35)] transition-shadow";
@@ -247,7 +255,7 @@ export default function Fund() {
 
       {/* Hero */}
       <section className="relative isolate min-h-[70vh] flex flex-col items-center justify-center px-4 py-16 md:py-24">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10" style={HERO_SHADE_STYLE} />
+        <Shade className="inset-0" />
         <div className="max-w-4xl mx-auto text-center">
           <AnimatedSection animation="fade-in">
             <div
@@ -304,7 +312,10 @@ export default function Fund() {
 
       {/* Design principles */}
       <section id="coop-principles" className="py-12 md:py-20 px-4">
-        <div className="max-w-5xl mx-auto">
+        {/* These words sit straight on the painting's pale mist: 2.3:1 on a
+            phone without the shade, which spans the section's full width. */}
+        <div className="relative isolate">
+          <Shade className="-inset-x-4 -inset-y-20" />
           <AnimatedSection animation="slide-up">
             <h2
               className="story-grow text-3xl md:text-5xl font-bold text-white mb-4 text-center text-shadow-strong"
@@ -319,7 +330,9 @@ export default function Fund() {
               {COOP.designPrinciplesNote}
             </p>
           </AnimatedSection>
+        </div>
 
+        <div className="max-w-5xl mx-auto">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {COOP.designPrinciples.map((principle, i) => {
               const Icon = PRINCIPLE_ICONS[principle.title] ?? Leaf;

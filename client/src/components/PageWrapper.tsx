@@ -78,8 +78,11 @@ export function PageWrapper({ children, className }: PageWrapperProps) {
   useEffect(() => {
     setMounted(true);
     // Restore high-contrast mode from localStorage
-    const mode = localStorage.getItem("rc-contrast-mode");
-    if (mode === "high") document.documentElement.dataset.contrast = "high";
+    try {
+      if (localStorage.getItem("rc-contrast-mode") === "high") document.documentElement.dataset.contrast = "high";
+    } catch {
+      /* storage blocked: the page draws in the usual contrast */
+    }
     // Seasonal confetti on transition days
     if (shouldShowConfetti()) {
       setConfetti(true);

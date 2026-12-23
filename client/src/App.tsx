@@ -74,7 +74,7 @@ import { useReferralAttribute } from "./hooks/useReferralAttribute";
 import { useFocusOnNavigation } from "./hooks/useFocusOnNavigation";
 import { useAuth } from "./_core/hooks/useAuth";
 import { useUserStream } from "./hooks/useUserStream";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useLocation as useWouterLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 const OnboardingWizard = lazy(() => import("./components/OnboardingWizard").then(m => ({ default: m.OnboardingWizard })));
@@ -607,7 +607,12 @@ function MainApp() {
   useReferralAttribute();
 
   // Maintenance mode, toggle VITE_MAINTENANCE_MODE=true in Railway env vars before risky deploys
-  if (import.meta.env.VITE_MAINTENANCE_MODE === "true") {
+  const closed = import.meta.env.VITE_MAINTENANCE_MODE === "true";
+  // The server still draws its pages then (ADR-89), over the notice.
+  useLayoutEffect(() => {
+    if (closed) removeHubFirstPaint();
+  }, [closed]);
+  if (closed) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#0d2818]">
         <TaoSpinner size={72} showQuote={false} fullPage={false} className="mb-6" />

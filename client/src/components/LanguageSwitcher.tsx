@@ -3,12 +3,19 @@ import { Globe } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { getLanguageInfo } from '@/lib/i18n';
 import { triggerGoogleTranslate, resetGoogleTranslate, loadGoogleTranslate } from '@/components/GoogleTranslate';
+import { tappedEarly } from '@/lib/firstPaint';
 
 export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
   const { language, setLanguage, languages } = useLanguage();
-  const [isOpen, setIsOpen] = useState(false);
+  // Tapped on the server's copy of the page before the app loaded (ADR-89).
+  const [wasTapped] = useState(() => tappedEarly('language'));
+  const [isOpen, setIsOpen] = useState(wasTapped);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const currentLang = getLanguageInfo(language);
+
+  useEffect(() => {
+    if (wasTapped) void loadGoogleTranslate();
+  }, [wasTapped]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -34,6 +41,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
             ? 'p-1.5 text-sm' 
             : 'px-3 py-1.5 text-sm border border-white/20'
         }`}
+        data-fp-tap="language"
         aria-label="Change language"
         title="Change language"
       >

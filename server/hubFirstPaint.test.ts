@@ -6,10 +6,17 @@
  * render throws here instead of in production (where the page would quietly
  * lose its first paint, or the server would fail to start).
  */
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { hubFirstPaintHeadScript, hubFirstPaintHtml, startAppAfterFirstPaint } from "./_core/hub-first-paint";
 import { COOP } from "@shared/fund";
 import { SITE_TAGLINE } from "@shared/siteCopy";
+
+// The real one, counted.
+vi.mock("react-dom/server", async (original) => {
+  const real = await original<typeof import("react-dom/server")>();
+  return { ...real, renderToStaticMarkup: vi.fn(real.renderToStaticMarkup) };
+});
 
 /** Visible text, roughly: tags and the inline script and style dropped. */
 function text(html: string): string {
@@ -84,8 +91,16 @@ describe("the hub's first paint (ADR-89)", () => {
   it("carries its script with the request's nonce placeholder, and keeps taps", () => {
     const html = hubFirstPaintHtml("/")!;
     expect(html).toContain('<script nonce="{{NONCE}}">');
-    for (const tap of ["menu", "search", "intro-close", "intro-video", "full-page", "more:fund"]) {
+    const header = ["menu", "search", "nav:paths", "nav:play", "nav:seasons", "nav:explore", "language"];
+    for (const tap of [...header, "intro-close", "intro-video", "full-page", "more:fund"]) {
       expect(html).toContain(`data-fp-tap="${tap}"`);
+    }
+    // Every button on the drawn pages: without a name of its own a tap that
+    // comes before the app does nothing, and nothing says so.
+    for (const path of ["/", "/fund"]) {
+      const buttons = hubFirstPaintHtml(path)!.match(/<button\b[^>]*>/g) ?? [];
+      expect(buttons.length).toBeGreaterThan(5);
+      expect(buttons.filter((b) => !b.includes("data-fp-tap="))).toEqual([]);
     }
   });
 
@@ -128,21 +143,40 @@ describe("the hub's first paint (ADR-89)", () => {
 
   it("draws a page once a minute, however many people arrive at once", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
+    const drawings = vi.mocked(renderToStaticMarkup).mock.calls;
     try {
-      // The painting's fireflies land somewhere new in every drawing.
+      vi.advanceTimersByTime(60_001); // past what the tests above drew
+      drawings.length = 0;
       const first = hubFirstPaintHtml("/");
-      expect(hubFirstPaintHtml("/")).toBe(first);
+      for (let i = 0; i < 50; i++) expect(hubFirstPaintHtml("/")).toBe(first);
+      expect(drawings).toHaveLength(1);
       expect(hubFirstPaintHtml("/fund")).not.toBe(first);
+      expect(drawings).toHaveLength(2);
       vi.advanceTimersByTime(60_001);
-      expect(hubFirstPaintHtml("/")).not.toBe(first);
+      // The same page again, star for star: the app draws over it, and nothing may jump.
+      expect(hubFirstPaintHtml("/")).toBe(first);
+      expect(drawings).toHaveLength(3);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("draws nothing for signed-in visitors or other pages", () => {
+  it("puts the veil over the painting as the app does: by section on a computer, none on a phone", () => {
+    for (const path of ["/", "/fund"]) {
+      const html = hubFirstPaintHtml(path)!;
+      expect(html).toContain('class="absolute inset-0 z-[3] pb-fp-veil"');
+      expect(html).toMatch(/@media \(min-width:768px\)\{\.pb-fp-veil\{background:linear-gradient\(to bottom, rgba\([\d, .]+\) 0%, [^}]+ 100%\)\}\}/);
+    }
+    // /fund's first screen, a little lighter at the very top: 0.35 over the hero.
+    expect(hubFirstPaintHtml("/fund")).toMatch(/\.pb-fp-veil\{background:linear-gradient\(to bottom, rgba\([^)]+, 0\.2975\) 0%/);
+  });
+
+  it("draws nothing for signed-in visitors, other pages or in maintenance mode", () => {
     expect(hubFirstPaintHtml("/", { signedIn: true })).toBeUndefined();
     expect(hubFirstPaintHtml("/fund", { signedIn: true })).toBeUndefined();
     expect(hubFirstPaintHtml("/tools")).toBeUndefined();
+    vi.stubEnv("VITE_MAINTENANCE_MODE", "true");
+    expect(hubFirstPaintHtml("/")).toBeUndefined();
+    vi.unstubAllEnvs();
   });
 });

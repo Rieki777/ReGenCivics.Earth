@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { introSeen, takeFirstPaintTap, useFirstPaint, useServerFirstPaint } from "@/lib/firstPaint";
+import { introSeen, tappedEarly, useFirstPaint, useServerFirstPaint } from "@/lib/firstPaint";
 
 const STORAGE_KEY = "regen-intro-seen";
 const VIDEO_ID = "GMLyhJw4Bps";
@@ -22,7 +22,7 @@ export function RegenIntroGate() {
   const serverDraw = useServerFirstPaint();
   const [open, setOpen] = useState(() => serverDraw || (firstPaint && !introSeen()));
   // "What is Regeneration?" tapped on the drawn copy before the app loaded.
-  const [showVideo, setShowVideo] = useState(() => !serverDraw && open && takeFirstPaintTap("intro-video") !== null);
+  const [showVideo, setShowVideo] = useState(() => !serverDraw && open && tappedEarly("intro-video"));
 
   useEffect(() => {
     if (typeof window === "undefined" || open) return;
@@ -43,6 +43,8 @@ export function RegenIntroGate() {
     } catch {
       /* ignore */
     }
+    // The server's copy of the page draws the same dialog under this one (ADR-89).
+    document.documentElement.removeAttribute("data-fp-intro");
     setOpen(false);
     setShowVideo(false);
   };

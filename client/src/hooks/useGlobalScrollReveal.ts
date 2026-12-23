@@ -26,22 +26,25 @@ export function useGlobalScrollReveal() {
     }
 
     const style = document.createElement("style");
+    // Only in #root: the server's copy of a page (ADR-89) sits before it, is
+    // already being read, and must not fade out as the app starts. (:where
+    // adds no weight, so a card's own hover styles still win as they did.)
     style.textContent = `
-      [data-reveal] {
+      :where(#root) [data-reveal] {
         opacity: 0;
         transform: translateY(32px);
         transition: opacity 0.6s ease, transform 0.6s ease;
       }
-      [data-reveal="left"] {
+      :where(#root) [data-reveal="left"] {
         transform: translateX(-32px);
       }
-      [data-reveal="right"] {
+      :where(#root) [data-reveal="right"] {
         transform: translateX(32px);
       }
-      [data-reveal="scale"] {
+      :where(#root) [data-reveal="scale"] {
         transform: scale(0.92);
       }
-      [data-reveal].is-revealed {
+      :where(#root) [data-reveal].is-revealed {
         opacity: 1;
         transform: none;
       }

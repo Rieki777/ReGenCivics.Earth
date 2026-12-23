@@ -19,9 +19,11 @@
  * what only the browser knows: whether this visitor has seen the welcome
  * dialog (data-fp-intro on <html>) and whether they have been here before
  * (data-fp-return, which picks "Welcome" or "Welcome Back"). It also keeps
- * taps: Skip and close work at once; the menu, search, a card's More and the
- * full landing page are stored, and the component that owns each button
- * honours it when it mounts (takeFirstPaintTap).
+ * taps: Skip and close work at once; every other button that needs the app
+ * (data-fp-tap) is remembered, and the component that owns it honours the tap
+ * as it mounts (tappedEarly and earlyTaps in client/src/lib/firstPaint.ts).
+ * A button added to these pages needs its own data-fp-tap, or an early tap on
+ * it does nothing.
  *
  * Anything rendered here must load and render without a browser.
  * server/hubFirstPaint.test.tsx renders both pages in Node to hold that.
@@ -67,7 +69,7 @@ function pageFor(path: string): ReactElement | null {
 const HEAD_SCRIPT = `(function(){
 var d=document.documentElement,ls;
 d.classList.add("fp-wait");
-window.__hubFpApp=function(){var u=window.__hubFpEntry;if(!u||window.__hubFpStarted)return;window.__hubFpStarted=1;var e=document.createElement("script");e.type="module";e.crossOrigin="";e.src=u;document.head.appendChild(e)};
+window.__hubFpApp=function(){var u=window.__hubFpEntry;if(!u||window.__hubFpStarted)return;if(!document.getElementById("root")){document.addEventListener("DOMContentLoaded",window.__hubFpApp);return}window.__hubFpStarted=1;var e=document.createElement("script");e.type="module";e.crossOrigin="";e.src=u;document.head.appendChild(e)};
 setTimeout(window.__hubFpApp,4000);
 window.addEventListener("load",function(){setTimeout(window.__hubFpApp,0)});
 try{ls=window.localStorage}catch(e){}
@@ -78,7 +80,7 @@ var t=e.target&&e.target.closest&&e.target.closest("#${HUB_FIRST_PAINT_ID} [data
 if(!t)return;
 var n=t.getAttribute("data-fp-tap");
 if(n==="intro-close"){try{ls.setItem("regen-intro-seen","true")}catch(x){}d.removeAttribute("data-fp-intro");return}
-try{var a=JSON.parse(sessionStorage.getItem("hub-fp-taps")||"[]");if(a.indexOf(n)<0)a.push(n);sessionStorage.setItem("hub-fp-taps",JSON.stringify(a))}catch(x){}
+var a=window.__hubFpTaps=window.__hubFpTaps||[],i=a.indexOf(n);if(i>=0)a.splice(i,1);a.push(n);
 t.setAttribute("aria-busy","true");
 },true);
 })();`;
@@ -106,7 +108,9 @@ const FONT_PRELOADS = ["nunito-latin.woff2", "righteous-latin.woff2"]
   .join("");
 
 const BLOCK_CSS =
-  `#${HUB_FIRST_PAINT_ID}{position:absolute;top:0;left:0;right:0;z-index:45}` +
+  // The page's own green: without it the app's dark loading screen showed
+  // through beside /fund's breadcrumb while the app took over.
+  `#${HUB_FIRST_PAINT_ID}{position:absolute;top:0;left:0;right:0;z-index:45;background:#1a472a}` +
   // Laid out while it waits (hidden, not display:none), so showing it is a
   // repaint and not a first layout of the whole page on a slow phone's CPU.
   `html.fp-wait #${HUB_FIRST_PAINT_ID}{visibility:hidden}` +
@@ -129,10 +133,11 @@ const kept = new Map<string, { html: string | undefined; until: number }>();
 /**
  * The first paint for this path, or undefined where the server draws none:
  * other paths, signed-in visitors (their header and home differ, and a swap
- * would jump), and any render that throws (the app draws the page anyway).
+ * would jump), maintenance mode (App.tsx shows a notice and no page), and any
+ * render that throws (the app draws the page anyway).
  */
 export function hubFirstPaintHtml(path: string, { signedIn = false }: { signedIn?: boolean } = {}): string | undefined {
-  if (signedIn) return undefined;
+  if (signedIn || process.env.VITE_MAINTENANCE_MODE === "true") return undefined;
   const page = pageFor(path);
   if (!page) return undefined;
   const last = kept.get(path);
@@ -208,6 +213,11 @@ export function hubFirstPaintHeadScript(entry: string | null): string {
  * behind it so the app always starts. Its modulepreloads keep downloading
  * meanwhile, so nothing waits on the network. A page without the entry tag
  * is returned unchanged.
+ *
+ * The app never starts before its own #root is there: on a connection that
+ * stalled half way through the page the 4 s timer started a cached app with
+ * nowhere to draw, which it took for a broken build, so it threw its caches
+ * away and reloaded.
  */
 export function startAppAfterFirstPaint(html: string): { html: string; entry: string | null } {
   const m = html.match(/<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"[^>]*><\/script>/);

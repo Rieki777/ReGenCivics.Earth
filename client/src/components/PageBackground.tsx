@@ -8,10 +8,20 @@
  * - No more "image shorter than content" issues
  */
 
-import { useEffect, useRef, useState, useMemo } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
 import { useFirstPaint, useServerFirstPaint } from "@/lib/firstPaint";
+import { scatter } from "@/lib/scatter";
 
 const particleScale = typeof window !== "undefined" && window.innerWidth < 768 ? 1 / 3 : 1;
+
+/**
+ * A phone gets the first third of a layer's pieces (particleScale). The server
+ * can't see the screen and draws them all, so its copy hides the rest there.
+ */
+function useWideOnly(count: number): (id: number) => string {
+  const serverDraw = useServerFirstPaint();
+  return (id) => (serverDraw && id >= Math.round(count / 3) ? " pb-fp-wide" : "");
+}
 
 // ─── Theme Animation Types ───────────────────────────────────────────────
 export type PageTheme =
@@ -155,19 +165,20 @@ function ForestParticles() {
 // canopy through community + orchard). Same falling-leaf visual as the leaf
 // half of ForestParticles, no fireflies.
 function LeavesOnlyParticles() {
-  const [particles] = useState(() =>
-    Array.from({ length: 20 }, (_, i) => ({
+  const [particles] = useState(() => {
+    const random = scatter(2);
+    return Array.from({ length: 20 }, (_, i) => ({
       id: i,
-      left: Math.random() * 100,
-      top: Math.random() * 100,
-      delay: Math.random() * 15,
-      duration: 10 + Math.random() * 18,
-      size: 8 + Math.random() * 12,
-      opacity: 0.2 + Math.random() * 0.45,
-      drift: -30 + Math.random() * 60,
+      left: random() * 100,
+      top: random() * 100,
+      delay: random() * 15,
+      duration: 10 + random() * 18,
+      size: 8 + random() * 12,
+      opacity: 0.2 + random() * 0.45,
+      drift: -30 + random() * 60,
       colorIdx: i % 3,
-    }))
-  );
+    }));
+  });
 
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none z-10">
@@ -198,18 +209,24 @@ function LeavesOnlyParticles() {
 }
 
 function OceanParticles() {
-  const [particles] = useState(() =>
-    Array.from({ length: Math.round(25 * particleScale) }, (_, i) => ({
+  const [particles] = useState(() => {
+    const random = scatter(3);
+    return Array.from({ length: Math.round(25 * particleScale) }, (_, i) => ({
       id: i,
       type: i < 10 ? "lightray" : i < 18 ? "fish" : "bubble-tiny",
-      left: Math.random() * 100,
-      top: Math.random() * 100,
-      delay: Math.random() * 12,
-      duration: 10 + Math.random() * 20,
-      size: i < 10 ? 2 + Math.random() * 3 : i < 18 ? 6 + Math.random() * 8 : 3 + Math.random() * 5,
-      opacity: 0.1 + Math.random() * 0.3,
-    }))
-  );
+      left: random() * 100,
+      top: random() * 100,
+      delay: random() * 12,
+      duration: 10 + random() * 20,
+      size: i < 10 ? 2 + random() * 3 : i < 18 ? 6 + random() * 8 : 3 + random() * 5,
+      opacity: 0.1 + random() * 0.3,
+      // A light beam's width and lean. Picked while drawing, they changed every
+      // time the page drew again.
+      width: 40 + random() * 80,
+      lean: -5 + random() * 10,
+    }));
+  });
+  const wideOnly = useWideOnly(25);
   const lightrays = useMemo(() => particles.filter(p => p.type === "lightray"), [particles]);
   const fish = useMemo(() => particles.filter(p => p.type === "fish"), [particles]);
   const bubbles = useMemo(() => particles.filter(p => p.type === "bubble-tiny"), [particles]);
@@ -219,14 +236,14 @@ function OceanParticles() {
       {lightrays.map((p) => (
         <div
           key={p.id}
-          className="absolute animate-light-ray"
+          className={`absolute animate-light-ray${wideOnly(p.id)}`}
           style={{
             left: `${p.left}%`,
             top: 0,
-            width: `${40 + Math.random() * 80}px`,
+            width: `${p.width}px`,
             height: "40%",
             background: `linear-gradient(to bottom, rgba(200, 230, 255, ${p.opacity}) 0%, transparent 100%)`,
-            transform: `rotate(${-5 + Math.random() * 10}deg)`,
+            transform: `rotate(${p.lean}deg)`,
             animationDelay: `${p.delay}s`,
             animationDuration: `${p.duration}s`,
           }}
@@ -235,7 +252,7 @@ function OceanParticles() {
       {fish.map((p) => (
         <div
           key={p.id}
-          className="absolute animate-swimming-fish"
+          className={`absolute animate-swimming-fish${wideOnly(p.id)}`}
           style={{
             left: `-${p.size * 2}px`,
             top: `${p.top}%`,
@@ -252,7 +269,7 @@ function OceanParticles() {
       {bubbles.map((p) => (
         <div
           key={p.id}
-          className="absolute rounded-full animate-tiny-rise"
+          className={`absolute rounded-full animate-tiny-rise${wideOnly(p.id)}`}
           style={{
             left: `${p.left}%`,
             bottom: 0,
@@ -445,33 +462,36 @@ function MagicParticles() {
 // Mix of slow-drifting twinkles (ambient starlight) and fast diagonal
 // shooting-star streaks (rare, bright moments).
 function CosmosParticles() {
-  const [particles] = useState(() =>
-    Array.from({ length: Math.round(26 * particleScale) }, (_, i) => ({
+  const [particles] = useState(() => {
+    const random = scatter(1);
+    return Array.from({ length: Math.round(26 * particleScale) }, (_, i) => ({
       id: i,
       // 20 twinkles (ambient), 6 shooting stars (moments). Comet count cut
       // roughly in half so the sky mostly twinkles with occasional streaks.
       type: i < 20 ? "twinkle" : "shooting",
-      left: Math.random() * 100,
+      left: random() * 100,
       // Shooting stars start in the upper ~27% of the cosmos container so
       // they visibly originate from the sky, not from the rooftops of the
       // village panel below. Twinkles can be anywhere.
-      top: i < 20 ? Math.random() * 100 : Math.random() * 27,
+      top: i < 20 ? random() * 100 : random() * 27,
       // Delay window widened so fewer comets are spread across more time,
       // which doubles the average gap between visible streaks.
-      delay: Math.random() * 30,
+      delay: random() * 30,
       // Shooters: 6-11s total animation so the brief visible portion
       // (~20% of the keyframe) maps to ~1.2-2.2s of on-screen comet,
       // with long dead time between flashes so the sky mostly twinkles.
-      duration: i < 20 ? 3 + Math.random() * 5 : 6 + Math.random() * 5,
-      size: i < 20 ? 1.5 + Math.random() * 2.5 : 2 + Math.random() * 2,
-      opacity: i < 20 ? 0.3 + Math.random() * 0.5 : 0.7 + Math.random() * 0.3,
+      duration: i < 20 ? 3 + random() * 5 : 6 + random() * 5,
+      size: i < 20 ? 1.5 + random() * 2.5 : 2 + random() * 2,
+      opacity: i < 20 ? 0.3 + random() * 0.5 : 0.7 + random() * 0.3,
       // shooting-star angle: mostly top-left to bottom-right, with variation
-      angle: 15 + Math.random() * 25,
+      angle: 15 + random() * 25,
       // shooting-star travel distance, shorter so streaks feel like
       // brief flashes rather than full-screen sweeps
-      travel: 22 + Math.random() * 24,
-    }))
-  );
+      travel: 22 + random() * 24,
+      length: 90 + random() * 80,
+    }));
+  });
+  const wideOnly = useWideOnly(26);
   const twinkles = useMemo(() => particles.filter(p => p.type === "twinkle"), [particles]);
   const shooters = useMemo(() => particles.filter(p => p.type === "shooting"), [particles]);
 
@@ -480,7 +500,7 @@ function CosmosParticles() {
       {twinkles.map((p) => (
         <div
           key={p.id}
-          className="absolute rounded-full animate-star-twinkle"
+          className={`absolute rounded-full animate-star-twinkle${wideOnly(p.id)}`}
           style={{
             left: `${p.left}%`,
             top: `${p.top}%`,
@@ -497,11 +517,11 @@ function CosmosParticles() {
       {shooters.map((p) => (
         <div
           key={p.id}
-          className="absolute animate-shooting-star"
+          className={`absolute animate-shooting-star${wideOnly(p.id)}`}
           style={{
             left: `${p.left}%`,
             top: `${p.top}%`,
-            width: `${90 + Math.random() * 80}px`,
+            width: `${p.length}px`,
             height: `${p.size}px`,
             background: "linear-gradient(90deg, transparent 0%, rgba(200, 220, 255, 0.25) 30%, rgba(255, 255, 255, 0.95) 85%, rgba(255, 255, 255, 1) 100%)",
             borderRadius: "999px",
@@ -614,39 +634,70 @@ function cssUrl(url: string): string {
 
 // ─── Per-Section Overlay with Gradient Transitions ─────────────────────
 
+/** Where a section sits on the page, in percent of its height, and how strong the veil is over it. */
+type VeilSpan = { start: number; mid: number; end: number; opacity: number };
+
+/** The veil over the painting: each section's strength at its middle, easing from one to the next. */
+function veil(color: string, spans: VeilSpan[]): string {
+  // A slightly lighter start at the very top
+  const stops = [`rgba(${color}, ${spans[0].opacity * 0.85}) 0%`];
+  spans.forEach((span, i) => {
+    stops.push(`rgba(${color}, ${span.opacity}) ${span.mid.toFixed(1)}%`);
+    // A smooth transition in the gap before the next section
+    const next = spans[i + 1];
+    if (next) stops.push(`rgba(${color}, ${(span.opacity + next.opacity) / 2}) ${((span.end + next.start) / 2).toFixed(1)}%`);
+  });
+  // A strong end, for blending into the footer
+  stops.push(`rgba(${color}, ${Math.min(spans[spans.length - 1].opacity * 1.2, 0.92)}) 95%`);
+  stops.push(`rgba(${color}, 0.92) 100%`);
+  return `linear-gradient(to bottom, ${stops.join(", ")})`;
+}
+
+/**
+ * The veil in the server's copy of a page (ADR-89). The server can't measure
+ * sections, so each gets an equal share of the page. The first screen comes
+ * out right, and the app puts in the measured one as it takes over.
+ */
+function unmeasuredVeil(color: string, sections: SectionOverlay[]): string {
+  const share = 100 / sections.length;
+  return veil(color, sections.map(({ opacity }, i) => ({ start: i * share, mid: (i + 0.5) * share, end: (i + 1) * share, opacity })));
+}
+
 function SectionOverlayLayer({
   overlayColor,
   overlayOpacity,
   sectionOverlays,
-  containerRef,
 }: {
   overlayColor: string;
   overlayOpacity: number;
   sectionOverlays?: SectionOverlay[];
-  containerRef: React.RefObject<HTMLDivElement | null>;
 }) {
   const overlayRef = useRef<HTMLDivElement>(null);
+  const serverDraw = useServerFirstPaint();
+  // A page the server drew already shows its veil, so the app's copy needs
+  // its own in the frame that replaces it. Other pages fade in, and measure
+  // themselves a moment later.
+  const [drawnByServer] = useState(useFirstPaint());
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     // On mobile: skip the per-scroll DOM query entirely, use a static gradient instead.
     // The getBoundingClientRect() loop on every scroll frame causes layout thrashing on mobile.
     const isMobileDevice = window.innerWidth < 768;
-    if (!sectionOverlays || sectionOverlays.length === 0 || !containerRef.current || !overlayRef.current) return;
+    if (!sectionOverlays || sectionOverlays.length === 0 || !overlayRef.current?.parentElement) return;
     if (isMobileDevice) return;
 
     let ticking = false;
     const updateOverlay = () => {
-      if (!containerRef.current || !overlayRef.current) return;
+      // The layer sits straight inside the page's box, whose own ref is not
+      // set yet when this first runs, in the frame the page is put in.
+      const container = overlayRef.current?.parentElement;
+      if (!container || !overlayRef.current) return;
 
-      const container = containerRef.current;
       const containerHeight = container.scrollHeight;
       if (containerHeight === 0) return;
 
       // Find all <section> elements inside the content layer
       const sections = container.querySelectorAll(".page-bg-content > section, .page-bg-content > div > section, .page-bg-content > * > section");
-      
-      // Build gradient stops based on section positions and their overlay values
-      const stops: string[] = [];
       
       if (sections.length === 0 || sectionOverlays.length === 0) {
         // Fallback: use the default gradient
@@ -656,46 +707,14 @@ function SectionOverlayLayer({
 
       // Map each section to its position percentage and overlay value
       const containerRect = container.getBoundingClientRect();
-      const sectionPositions: { pctStart: number; pctMid: number; pctEnd: number; opacity: number }[] = [];
-
-      sections.forEach((section, i) => {
+      const spans = [...sections].map((section, i): VeilSpan => {
         const rect = section.getBoundingClientRect();
-        const relTop = rect.top - containerRect.top;
-        const relBottom = relTop + rect.height;
-        const pctStart = (relTop / containerHeight) * 100;
-        const pctMid = ((relTop + rect.height / 2) / containerHeight) * 100;
-        const pctEnd = (relBottom / containerHeight) * 100;
-        
+        const top = rect.top - containerRect.top;
+        const pct = (y: number) => (y / containerHeight) * 100;
         // Use the matching sectionOverlay or fall back to default
-        const overlayConfig = sectionOverlays[i];
-        const opacity = overlayConfig ? overlayConfig.opacity : overlayOpacity;
-        
-        sectionPositions.push({ pctStart, pctMid, pctEnd, opacity });
+        return { start: pct(top), mid: pct(top + rect.height / 2), end: pct(top + rect.height), opacity: sectionOverlays[i]?.opacity ?? overlayOpacity };
       });
-
-      // Build smooth gradient with transition zones between sections
-      // Start with a slightly stronger overlay at the very top
-      stops.push(`rgba(${overlayColor}, ${(sectionPositions[0]?.opacity ?? overlayOpacity) * 0.85}) 0%`);
-
-      sectionPositions.forEach((pos, i) => {
-        // Main section opacity at its midpoint
-        stops.push(`rgba(${overlayColor}, ${pos.opacity}) ${pos.pctMid.toFixed(1)}%`);
-        
-        // If there's a next section, create a smooth transition in the gap
-        if (i < sectionPositions.length - 1) {
-          const next = sectionPositions[i + 1];
-          const transitionPct = (pos.pctEnd + next.pctStart) / 2;
-          const transitionOpacity = (pos.opacity + next.opacity) / 2;
-          stops.push(`rgba(${overlayColor}, ${transitionOpacity}) ${transitionPct.toFixed(1)}%`);
-        }
-      });
-
-      // End with a strong overlay at the bottom for footer blending
-      const lastOpacity = sectionPositions[sectionPositions.length - 1]?.opacity ?? overlayOpacity;
-      stops.push(`rgba(${overlayColor}, ${Math.min(lastOpacity * 1.2, 0.92)}) 95%`);
-      stops.push(`rgba(${overlayColor}, 0.92) 100%`);
-
-      overlayRef.current.style.background = `linear-gradient(to bottom, ${stops.join(", ")})`;
+      overlayRef.current.style.background = veil(overlayColor, spans);
     };
 
     const scheduleUpdate = () => {
@@ -712,15 +731,16 @@ function SectionOverlayLayer({
     // never changes them; only the container's size does (sections loading,
     // a resize). Watch that instead of every scroll frame, which read every
     // section's position and rewrote the page-long gradient as people scrolled.
+    if (drawnByServer) updateOverlay();
     const timer = setTimeout(updateOverlay, 100);
     const resizeObserver = new ResizeObserver(scheduleUpdate);
-    resizeObserver.observe(containerRef.current);
+    resizeObserver.observe(overlayRef.current.parentElement);
 
     return () => {
       clearTimeout(timer);
       resizeObserver.disconnect();
     };
-  }, [sectionOverlays, overlayColor, overlayOpacity, containerRef]);
+  }, [sectionOverlays, overlayColor, overlayOpacity, drawnByServer]);
 
   // If no per-section overlays, use the classic static gradient
   if (!sectionOverlays || sectionOverlays.length === 0) {
@@ -743,7 +763,7 @@ function SectionOverlayLayer({
     );
   }
 
-  return <div ref={overlayRef} className="absolute inset-0 z-[3]" />;
+  return <div ref={overlayRef} className={`absolute inset-0 z-[3]${serverDraw ? " pb-fp-veil" : ""}`} />;
 }
 
 // ─── Main Component ──────────────────────────────────────────────────────
@@ -771,7 +791,6 @@ export default function PageBackground({
   topImageShare,
   mobileTopImageShare,
 }: PageBackgroundProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
   const bgRef = useRef<HTMLDivElement>(null);
   // A page the server drew (ADR-89) shows its picture from the first frame,
   // as the drawn copy does: no shimmer and no fade, or the swap would flash.
@@ -877,7 +896,6 @@ export default function PageBackground({
 
   return (
     <div
-      ref={containerRef}
       className={`relative overflow-hidden ${className}`}
       style={{ backgroundColor: `rgb(${effectiveBlendColor})` }}
     >
@@ -934,7 +952,10 @@ export default function PageBackground({
                     coverTop ? `;height:${topShareCss(mobileTopImageShare)}` : ""
                   }}}`
                 : ""
-            }`,
+            }${
+              // As the app does it: the veil by section from 768px up, none on phones.
+              sectionOverlays?.length ? `@media (min-width:768px){.pb-fp-veil{background:${unmeasuredVeil(overlayColor, sectionOverlays)}}}` : ""
+            }@media (max-width:767px){.pb-fp-wide{display:none}}`,
           }}
         />
       )}
@@ -1022,7 +1043,6 @@ export default function PageBackground({
         overlayColor={overlayColor}
         overlayOpacity={overlayOpacity}
         sectionOverlays={sectionOverlays}
-        containerRef={containerRef}
       />
 
       {/* Theme-specific particles. Previously disabled on mobile to avoid

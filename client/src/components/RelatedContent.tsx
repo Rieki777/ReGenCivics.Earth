@@ -6,6 +6,7 @@ import { Link } from "wouter";
 import { ArrowRight, BookOpen } from "lucide-react";
 import { COOP } from "@shared/fund";
 import { APPLICATIONS, APPLICATIONS_SHORT, APPLY_BUTTON_LABEL } from "@shared/applicationWindow";
+import { useFirstPaint } from "@/lib/firstPaint";
 
 // The first sentence of the crowdpool lane's binding wording (Phase 0 spec),
 // short enough for a two-line card.
@@ -32,6 +33,8 @@ interface RelatedContentProps {
 }
 
 export function RelatedContent({ pages, blog, className = "" }: RelatedContentProps) {
+  // On a page the server drew (ADR-89) the cards are already showing.
+  const shown = useFirstPaint() ? "is-revealed" : undefined;
   return (
     <section className={`py-12 md:py-16 px-4 ${className}`}>
       <div className="max-w-4xl mx-auto bg-[#0d2614] rounded-3xl border border-white/5 p-6 md:p-10 shadow-lg shadow-black/30">
@@ -48,6 +51,7 @@ export function RelatedContent({ pages, blog, className = "" }: RelatedContentPr
               key={page.href}
               data-reveal="up"
               data-reveal-delay={String(i * 100)}
+              className={shown}
             >
               <Link href={page.href}>
                 <div className="group p-5 rounded-xl bg-white/5 border border-white/10 hover:border-[#7dd87d]/30 hover:bg-white/8 transition-all cursor-pointer h-full">
@@ -76,6 +80,7 @@ export function RelatedContent({ pages, blog, className = "" }: RelatedContentPr
             <div
               data-reveal="up"
               data-reveal-delay={String(pages.length * 100)}
+              className={shown}
             >
               <Link href={`/blog/${blog.slug}`}>
                 <div className="group p-5 rounded-xl bg-[#7dd87d]/5 border border-[#7dd87d]/20 hover:border-[#7dd87d]/40 hover:bg-[#7dd87d]/10 transition-all cursor-pointer h-full">

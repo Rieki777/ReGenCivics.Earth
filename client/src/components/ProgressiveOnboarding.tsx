@@ -15,7 +15,7 @@ import { useAuth } from '@/_core/hooks/useAuth';
 import { cdnImg } from "@/lib/utils";
 import { COOP } from "@shared/fund";
 import { SITE_TAGLINE } from "@shared/siteCopy";
-import { takeFirstPaintTap, useFirstPaint, useServerFirstPaint } from "@/lib/firstPaint";
+import { earlyTaps, useFirstPaint, useServerFirstPaint } from "@/lib/firstPaint";
 
 const VISIT_KEY = 'regen_civics_visit_count';
 const ONBOARDING_DISMISSED_KEY = 'regen_civics_onboarding_dismissed';
@@ -257,7 +257,7 @@ export function ProgressiveOnboarding({ onShowFullPage }: { onShowFullPage: () =
   // the card's image to its activated variant via PathCardImage.forceActivated.
   // A card's More tapped on the server's copy before the app loaded opens here.
   const [expandedCard, setExpandedCard] = useState<string | null>(
-    () => takeFirstPaintTap((t) => t.startsWith('more:'))?.slice(5) ?? null,
+    () => earlyTaps('more:').at(-1) ?? null,
   );
   // The server can't see localStorage, so its copy carries both greetings and
   // its inline script shows one (ADR-89).

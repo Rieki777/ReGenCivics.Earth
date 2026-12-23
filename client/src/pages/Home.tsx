@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 import { useState, useEffect, useLayoutEffect } from "react";
 import { HomeFrame, HomeWelcome } from "./homeFirstView";
-import { removeHubFirstPaint, takeFirstPaintTap } from "@/lib/firstPaint";
+import { removeHubFirstPaint, tappedEarly } from "@/lib/firstPaint";
 import { afterPageIdle } from "@/lib/pageIdle";
 import {
   ArrowRight,
@@ -215,7 +215,7 @@ export default function Home() {
   const [expandedPathCard, setExpandedPathCard] = useState<string | null>(null);
   const isReturnVisitor = useIsReturnVisitor();
   // "View Full Landing Page" tapped on the server's copy before the app loaded.
-  const [showFullPage, setShowFullPage] = useState(() => takeFirstPaintTap("full-page") !== null);
+  const [showFullPage, setShowFullPage] = useState(() => tappedEarly("full-page"));
 
   // The server drew this page before the app loaded (ADR-89); this frame
   // paints the same thing, so take its copy away now, before the paint.

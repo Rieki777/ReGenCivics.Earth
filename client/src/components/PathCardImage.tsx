@@ -10,6 +10,12 @@
 import { useState, useCallback, useMemo } from "react";
 import { cdnImg } from "@/lib/utils";
 import { useServerFirstPaint } from "@/lib/firstPaint";
+import { places } from "@/lib/scatter";
+
+// Where each card's sparks sit.
+const LAND_SPARKS = places(11, 6);
+const ALLY_PARTICLES = places(12, 8);
+const PLAY_SPARKLES = places(13, 6);
 
 type CardType = "fund" | "land" | "ally" | "play";
 
@@ -132,11 +138,11 @@ export function PathCardImage({ cardId, image, activatedImage, title, accentColo
         <div className="path-fx path-fx-land">
           <div className="land-grow" />
           <div className="land-sparkles">
-            {[...Array(6)].map((_, i) => (
+            {LAND_SPARKS.map(({ x, y }, i) => (
               <span key={i} className="land-spark" style={{ 
                 '--spark-delay': `${i * 0.15}s`,
-                '--spark-x': `${30 + Math.random() * 40}%`,
-                '--spark-y': `${15 + Math.random() * 50}%`,
+                '--spark-x': `${30 + x * 40}%`,
+                '--spark-y': `${15 + y * 50}%`,
               } as React.CSSProperties} />
             ))}
           </div>
@@ -149,10 +155,10 @@ export function PathCardImage({ cardId, image, activatedImage, title, accentColo
           <div className="ally-beam" />
           <div className="ally-beam-wide" />
           <div className="ally-particles">
-            {[...Array(8)].map((_, i) => (
+            {ALLY_PARTICLES.map(({ x }, i) => (
               <span key={i} className="ally-particle" style={{
                 '--particle-delay': `${i * 0.1}s`,
-                '--particle-x': `${30 + Math.random() * 40}%`,
+                '--particle-x': `${30 + x * 40}%`,
               } as React.CSSProperties} />
             ))}
           </div>
@@ -162,11 +168,11 @@ export function PathCardImage({ cardId, image, activatedImage, title, accentColo
       {cardId === "play" && (
         <div className="path-fx path-fx-play">
           <div className="play-trail">
-            {[...Array(6)].map((_, i) => (
+            {PLAY_SPARKLES.map(({ x, y }, i) => (
               <span key={i} className="play-sparkle" style={{
                 '--sparkle-delay': `${i * 0.15}s`,
-                '--sparkle-y': `${30 + Math.random() * 40}%`,
-                '--sparkle-x': `${40 + Math.random() * 35}%`,
+                '--sparkle-y': `${30 + y * 40}%`,
+                '--sparkle-x': `${40 + x * 35}%`,
               } as React.CSSProperties} />
             ))}
           </div>

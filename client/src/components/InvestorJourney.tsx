@@ -19,6 +19,7 @@ import {
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { AnimatedSection } from "@/components/AnimatedSection";
+import { earlyTaps } from "@/lib/firstPaint";
 
 type JourneyStep = {
   id: string;
@@ -86,7 +87,12 @@ function saveCompletedSteps(steps: Set<string>) {
 }
 
 export default function TakePartJourney() {
-  const [completed, setCompleted] = useState<Set<string>>(() => getCompletedSteps());
+  const [completed, setCompleted] = useState<Set<string>>(() => {
+    const steps = getCompletedSteps();
+    // Ticked on the server's copy of the page before the app loaded (ADR-89).
+    for (const id of earlyTaps("tick:")) if (!steps.delete(id)) steps.add(id);
+    return steps;
+  });
 
   useEffect(() => {
     saveCompletedSteps(completed);
@@ -167,6 +173,7 @@ export default function TakePartJourney() {
                     <button
                       type="button"
                       onClick={() => toggleStep(step.id)}
+                      data-fp-tap={`tick:${step.id}`}
                       className="flex-shrink-0 group min-w-[44px] min-h-[44px] flex items-center justify-center"
                       aria-pressed={isCompleted}
                       aria-label={isCompleted ? `Mark ${step.title} as not done` : `Mark ${step.title} as done`}
