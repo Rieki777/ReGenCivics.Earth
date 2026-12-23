@@ -41,7 +41,7 @@ const rateLimitFallback = new Map<string, { count: number; resetTime: number }>(
 export function rateLimited(opts: { windowMs: number; max: number }) {
   return t.middleware(async ({ ctx, path, next }) => {
     const userId = ctx.user?.id;
-    // The visitor, not req.ip: behind Cloudflare, req.ip is one of a few shared
+    // The visitor, not req.ip: in production req.ip is one of a few shared
     // proxy addresses, which put every anonymous visitor on one counter per
     // procedure (see client-ip.ts). Found 2026-09-28 while building the Season
     // Schedule vote, where a handful of projects voting in the same minute

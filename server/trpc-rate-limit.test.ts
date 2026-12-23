@@ -19,7 +19,7 @@ function ctxFrom(visitor: string): TrpcContext {
   return {
     req: {
       ip: "84.17.44.226",
-      headers: { "cf-connecting-ip": visitor },
+      headers: { "x-real-ip": visitor },
       cookies: {},
       socket: { remoteAddress: "84.17.44.226" },
     },

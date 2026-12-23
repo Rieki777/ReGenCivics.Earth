@@ -14,6 +14,7 @@ describe("the address check", () => {
   it("answers with the caller's own address headers and nothing else", () => {
     const { body, headers } = call({
       "cf-connecting-ip": "203.0.113.5",
+      "x-real-ip": "203.0.113.5",
       "x-forwarded-for": "203.0.113.5, 198.51.100.7",
       cookie: "session=secret",
       authorization: "Bearer secret",
@@ -22,7 +23,7 @@ describe("the address check", () => {
       countedAs: "203.0.113.5",
       received: {
         "cf-connecting-ip": "203.0.113.5",
-        "x-real-ip": null,
+        "x-real-ip": "203.0.113.5",
         "x-forwarded-for": "203.0.113.5, 198.51.100.7",
         "x-envoy-external-address": null,
         "x-railway-edge": null,
