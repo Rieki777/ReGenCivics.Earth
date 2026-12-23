@@ -126,6 +126,7 @@ export function SiteTour() {
       {/* Backdrop (mobile only) */}
       {open && (
         <div
+          // touch-ok: the dim backdrop: a tap outside closes; the Close button does the same for keyboards
           className="fixed inset-0 z-40 bg-black/50 sm:hidden"
           onClick={() => setOpen(false)}
         />

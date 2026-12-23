@@ -45,7 +45,7 @@ function makeCtx(user: TrpcContext["user"] | null, ip = "127.0.0.1"): TrpcContex
     req: {
       protocol: "https",
       method: "POST",
-      headers: { origin: "https://regencivics.earth", host: "regencivics.earth", "cf-connecting-ip": ip },
+      headers: { origin: "https://regencivics.earth", host: "regencivics.earth", "x-real-ip": ip },
       cookies: {},
       socket: { remoteAddress: ip },
       ip,

@@ -168,7 +168,7 @@ export function PriceTag({ className }: { className?: string }) {
       <span className="text-3xl font-bold text-[#2f5d3a] dark:text-[#9de89d]">${TRIAL_VOYAGE.toLocaleString()}</span>
       <span className="inline-flex items-center rounded-full bg-[#2f5d3a] text-white text-xs font-bold px-2 py-0.5">{pct}% off</span>
       <span className="text-muted-foreground">per voyage week, trial year</span>
-      <span className="text-xs text-muted-foreground/80 w-full">Her full rate is ${ANCHOR_NIGHTLY} a night, {pct}% off through early April 2027, so ${trialNightly} a night now. After that she reverts to ${ANCHOR_NIGHTLY} a night. Plus applicable taxes.</span>
+      <span className="text-xs text-foreground/80 w-full">Her full rate is ${ANCHOR_NIGHTLY} a night, {pct}% off through early April 2027, so ${trialNightly} a night now. After that she reverts to ${ANCHOR_NIGHTLY} a night. Plus applicable taxes.</span>
       <span className="text-xs font-semibold text-[#2f5d3a] dark:text-[#7dd87d] w-full">Book more weeks and it stacks on the ${trialNightly} a night: 2 weeks 5% off, 3 weeks 10% off, a month 15% off.</span>
     </div>
   );
@@ -262,7 +262,7 @@ export function ShipNavRow({ current }: { current?: string }) {
         })}
       </div>
       {/* Secondary legal/utility links, kept off the image-card grid. */}
-      <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-foreground/85">
         <Link
           href="/ship/terms"
           aria-current={current === "/ship/terms" ? "page" : undefined}

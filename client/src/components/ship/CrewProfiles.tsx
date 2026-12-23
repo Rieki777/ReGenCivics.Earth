@@ -77,7 +77,7 @@ export function CrewProfileEditor({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="bg-[#2f5d3a] hover:bg-[#264a2f]">
+        <Button className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]">
           {hasProfile ? "Edit your crew profile" : "Make your crew profile"}
         </Button>
       </DialogTrigger>
@@ -121,7 +121,7 @@ export function CrewProfileEditor({
           </div>
         </div>
         <div className="flex flex-col sm:flex-row flex-wrap gap-2 mt-2">
-          <Button onClick={() => save(true)} disabled={upsert.isPending} className="bg-[#2f5d3a] hover:bg-[#264a2f] min-h-11 w-full sm:w-auto">
+          <Button onClick={() => save(true)} disabled={upsert.isPending} className="bg-[#2f5d3a] text-white hover:bg-[#264a2f] min-h-11 w-full sm:w-auto">
             Publish my crew card
           </Button>
           <Button onClick={() => save(false)} disabled={upsert.isPending} variant="outline" className="min-h-11 w-full sm:w-auto">
@@ -188,7 +188,7 @@ function SponsorButton({ crew, sponsorEnabled }: { crew: { id: number; displayNa
             onChange={(e) => setAmount(Math.round(Math.max(5, Math.min(2100, Number(e.target.value) || 0)) * 100))}
           />
         </div>
-        <Button onClick={go} disabled={sponsor.isPending} className="bg-[#2f5d3a] hover:bg-[#264a2f] mt-1">
+        <Button onClick={go} disabled={sponsor.isPending} className="bg-[#2f5d3a] text-white hover:bg-[#264a2f] mt-1">
           Continue to secure checkout
         </Button>
         <p className="text-xs text-muted-foreground">A gift to the Church of the Regenerative Earth. Card handled by Stripe; we never see it.</p>
@@ -219,7 +219,9 @@ function CrewCard({ crew, sponsorEnabled }: { crew: Crew; sponsorEnabled: boolea
         {crew.photoUrl ? (
           <img src={crew.photoUrl} alt={crew.displayName} loading="lazy" className="absolute inset-0 w-full h-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
         ) : (
-          <div className="absolute inset-0 flex items-center justify-center text-white/70 text-4xl" aria-hidden="true">⚓</div>
+          <div
+            // tap-audit-ok: placeholder over the photo box; the Watch link paints above it
+            className="absolute inset-0 flex items-center justify-center text-white/70 text-4xl" aria-hidden="true">⚓</div>
         )}
         {crew.videoUrl && (
           <a href={crew.videoUrl} target="_blank" rel="noopener noreferrer" className="absolute bottom-2 right-2 inline-flex items-center gap-1 bg-black/60 text-white text-xs rounded-full px-2 py-1 hover:bg-black/80">

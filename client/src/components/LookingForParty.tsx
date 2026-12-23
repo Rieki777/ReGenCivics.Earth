@@ -40,7 +40,9 @@ export function LookingForParty({ questId, isActive }: LookingForPartyProps) {
     // Before starting, just show how many are partying up.
     if (members.length === 0) return null;
     return (
-      <div className="mb-3 flex items-center gap-2 text-xs text-[#4a7c59]" onClick={(e) => e.stopPropagation()}>
+      <div
+        // touch-ok: not a control: stops a click here from opening the quest card around it
+        className="mb-3 flex items-center gap-2 text-xs text-[#4a7c59]" onClick={(e) => e.stopPropagation()}>
         <Users className="w-3.5 h-3.5" />
         <span>
           <strong>{members.length}</strong> looking for party on this quest
@@ -50,7 +52,9 @@ export function LookingForParty({ questId, isActive }: LookingForPartyProps) {
   }
 
   return (
-    <div className="mb-3 space-y-2" onClick={(e) => e.stopPropagation()}>
+    <div
+      // touch-ok: not a control: stops a click here from opening the quest card around it
+      className="mb-3 space-y-2" onClick={(e) => e.stopPropagation()}>
       {isAuthenticated && (
         <button
           onClick={(e) => {
@@ -67,12 +71,14 @@ export function LookingForParty({ questId, isActive }: LookingForPartyProps) {
       {members.length > 0 && (
         <div className="space-y-1.5">
           <div className="flex items-center gap-2 text-xs text-[#1a472a]/75">
-            <div className="flex -space-x-2">
+            {/* Overlapping 28px faces for a mouse; on touch, 44px faces side by side so each is its own target. */}
+            <div className="flex -space-x-2 pointer-coarse:space-x-1">
               {members.slice(0, 5).map((m) => (
                 <Link
                   key={m.userId}
                   href={`/messages?userId=${m.userId}`}
-                  className="w-7 h-7 rounded-full border-2 border-white bg-[#4a7c59] text-white flex items-center justify-center text-[10px] font-bold overflow-hidden hover:scale-110 hover:z-10 transition-transform relative"
+                  aria-label={`Message ${m.displayName ?? "player"}`}
+                  className="w-7 h-7 pointer-coarse:w-11 pointer-coarse:h-11 rounded-full border-2 border-white bg-[#4a7c59] text-white flex items-center justify-center text-[10px] font-bold overflow-hidden hover:scale-110 hover:z-10 transition-transform relative"
                   title={`Message ${m.displayName ?? "player"}`}
                   onClick={(e) => e.stopPropagation()}
                 >

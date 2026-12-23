@@ -1186,7 +1186,7 @@ export default function Connect() {
                       <p className="text-white/70 text-sm leading-relaxed mt-3">
                         {path.description}
                       </p>
-                      <div className="mt-4 flex items-center text-[#7dd87d] font-medium text-sm group-hover:text-[#9de89d] transition-colors" style={{ fontFamily: 'var(--font-accent)' }}>
+                      <div className="mt-4 flex items-center text-[#c9f2c9] font-medium text-sm group-hover:text-white transition-colors" style={{ fontFamily: 'var(--font-accent)' }}>
                         <span>Get Started</span>
                         <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
                       </div>

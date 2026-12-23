@@ -172,7 +172,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 // Original quest IDs (0–12) get gold shimmer; future quests get green shimmer
 const ORIGINAL_QUEST_IDS = new Set([0,1,2,3,4,5,6,7,8,9,10,11,12]);
 
-const QuestCard = React.memo(function QuestCard({ quest, colorClass, onOpenDetails, isGreatNow, activePlayers, isActive, onToggleActive, isAuthenticated, endorsements, isLocked, isExpanded, onExpand, onCollapse }: { quest: typeof questData.spring[0] & { slug?: string }, colorClass: string, onOpenDetails?: (questId: string) => void, isGreatNow?: boolean, activePlayers?: number, isActive?: boolean, onToggleActive?: () => void, isAuthenticated?: boolean, endorsements?: Array<{ orgId: string; endorsementType: "recommended" | "required" }>, isLocked?: boolean, isExpanded?: boolean, onExpand?: () => void, onCollapse?: () => void }) {
+export const QuestCard = React.memo(function QuestCard({ quest, colorClass, onOpenDetails, isGreatNow, activePlayers, isActive, onToggleActive, isAuthenticated, endorsements, isLocked, isExpanded, onExpand, onCollapse }: { quest: typeof questData.spring[0] & { slug?: string }, colorClass: string, onOpenDetails?: (questId: string) => void, isGreatNow?: boolean, activePlayers?: number, isActive?: boolean, onToggleActive?: () => void, isAuthenticated?: boolean, endorsements?: Array<{ orgId: string; endorsementType: "recommended" | "required" }>, isLocked?: boolean, isExpanded?: boolean, onExpand?: () => void, onCollapse?: () => void }) {
   // Locked state: show greyed card with lock icon
   if (isLocked) {
     return (
@@ -230,7 +230,8 @@ const QuestCard = React.memo(function QuestCard({ quest, colorClass, onOpenDetai
       }`}
       onClick={handleCardClick}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleCardClick(); }
+        // Enter or Space on a button inside the card belongs to that button.
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); handleCardClick(); }
         if (e.key === 'Escape' && isExpanded) { e.preventDefault(); onCollapse?.(); }
       }}
     >
@@ -354,7 +355,9 @@ const QuestCard = React.memo(function QuestCard({ quest, colorClass, onOpenDetai
           )}
 
           {/* Social proof */}
-          <div className="flex flex-wrap items-center gap-2 mb-3" onClick={(e) => e.stopPropagation()}>
+          <div
+            // touch-ok: not a control: stops a click here from flipping the quest card
+            className="flex flex-wrap items-center gap-2 mb-3" onClick={(e) => e.stopPropagation()}>
             {(activePlayers ?? 0) > 0 && (
               <span className="inline-flex items-center gap-1 text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
                 🌿 {activePlayers} in the field
@@ -398,7 +401,7 @@ const QuestCard = React.memo(function QuestCard({ quest, colorClass, onOpenDetai
 });
 
 // Quest 0 Flip Card Component
-function Quest0FlipCard() {
+export function Quest0FlipCard() {
   const [isFlipped, setIsFlipped] = useState(false);
   
   return (
@@ -410,7 +413,7 @@ function Quest0FlipCard() {
       aria-pressed={isFlipped}
       aria-label="Flip card for quest details"
       onClick={() => setIsFlipped(!isFlipped)}
-      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setIsFlipped(!isFlipped); } }}
+      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setIsFlipped(!isFlipped); } }}
     >
       <div 
         className="relative transition-transform duration-700 w-full"
@@ -469,7 +472,9 @@ function Quest0FlipCard() {
             <span className="px-3 py-1 bg-[#7dd87d] text-[#1a472a] rounded-full font-bold">+1 RGVoice</span>
           </div>
           {/* Mark Complete Button */}
-          <div className="pt-4 border-t border-orange-300/50" onClick={(e) => e.stopPropagation()}>
+          <div
+            // touch-ok: not a control: stops a click here from flipping the quest card
+            className="pt-4 border-t border-orange-300/50" onClick={(e) => e.stopPropagation()}>
             <MarkCompleteButton questId="quest-0" size="md" />
           </div>
           </div>{/* close z-10 wrapper */}

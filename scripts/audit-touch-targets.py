@@ -37,10 +37,14 @@ aria-hidden literals (a control that never enables has no target to size),
 *.test.tsx, comments, and anything carrying a `touch-ok` marker.
 
 Suppress a reviewed finding with a {/* touch-ok: <why> */} comment on the
-same line, up to 2 lines above, or inside the opening tag. Reserve it for a
-<button>/[role="button"] whose small visual is intentional: the ::after
-expander in index.css still gives those a 44x44 hit area. A role-less div
-gets no expander, so fix those instead of suppressing.
+same line, up to 2 lines above, or inside the opening tag. It is for:
+  - a <button>/[role="button"] whose small visual is intentional: the ::after
+    expander in index.css still gives those a 44x44 hit area.
+  - an element that is not a control: a dim backdrop whose panel also has a
+    Close button, a wrapper that only stops a click from going further, or a
+    row that holds its own button for the same action. Say which one it is.
+Anything else built from a role-less div gets no expander and no Tab stop, so
+make it a button, or use pressable() in client/src/lib/pressable.ts.
 
 Usage: py scripts/audit-touch-targets.py [--warn-only]
 Scans client/src/**/*.tsx relative to the repo root (cwd).

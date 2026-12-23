@@ -73,7 +73,7 @@ export function GearManifest() {
         ))}
       </div>
 
-      <Button onClick={send} disabled={submit.isPending || !allAnswered} className="mt-4 min-h-11 bg-[#2f5d3a] hover:bg-[#264a2f]">
+      <Button onClick={send} disabled={submit.isPending || !allAnswered} className="mt-4 min-h-11 bg-[#2f5d3a] text-white hover:bg-[#264a2f]">
         {submit.isPending ? "Logging…" : `Log the ${phase} check`}
       </Button>
 

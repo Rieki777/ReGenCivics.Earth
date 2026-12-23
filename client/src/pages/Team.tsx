@@ -260,6 +260,7 @@ function RoleModal({ role, onClose }: { role: typeof openRoles[0], onClose: () =
       onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}
     >
       <div
+        // touch-ok: not a control: the panel stops a click inside it from reaching the backdrop that closes it
         className="bg-gradient-to-br from-[#1a472a] to-[#0d2818] rounded-2xl p-8 max-w-lg w-full border border-[#7dd87d]/30 shadow-2xl"
         onClick={e => e.stopPropagation()}
       >
@@ -305,48 +306,6 @@ function RoleModal({ role, onClose }: { role: typeof openRoles[0], onClose: () =
             Apply for This Role
             <ArrowRight className="w-4 h-4" />
           </Link>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// Interactive Ikigai Circle Component
-function IkigaiCircle({ 
-  color, 
-  position, 
-  label, 
-  sublabel, 
-  emoji,
-  isActive,
-  onClick 
-}: { 
-  color: string, 
-  position: { top?: string, bottom?: string, left?: string, right?: string, width: string, height: string },
-  label: string,
-  sublabel: string,
-  emoji: string,
-  isActive: boolean,
-  onClick: () => void
-}) {
-  return (
-    <div 
-      className={`absolute rounded-full backdrop-blur-sm transition-all duration-500 cursor-pointer
-        ${isActive ? 'z-20 scale-110' : 'z-10 hover:scale-105'}
-      `}
-      style={{ 
-        ...position,
-        background: `linear-gradient(135deg, ${color}40 0%, ${color}15 100%)`,
-        border: `2px solid ${isActive ? color : color + '60'}`,
-        boxShadow: isActive ? `0 0 30px ${color}50` : 'none'
-      }}
-      onClick={onClick}
-    >
-      <div className="absolute inset-0 flex items-center justify-center">
-        <div className="text-center p-4">
-          <span className="text-3xl block mb-2">{emoji}</span>
-          <span className="font-bold text-base uppercase tracking-wide drop-shadow-lg" style={{ color }}>{label}</span>
-          <span className="block text-white text-sm mt-1 drop-shadow-md">{sublabel}</span>
         </div>
       </div>
     </div>

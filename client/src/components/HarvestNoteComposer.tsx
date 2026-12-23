@@ -290,7 +290,7 @@ export function HarvestNoteComposer({ voiceEnabled }: { voiceEnabled: boolean })
           onClick={() => void saveNote()}
           disabled={!body.trim() || transcribing}
           data-testid="harvest-save"
-          className="h-10 rounded-xl bg-[#1a472a] hover:bg-[#2d5a3d] px-5 font-semibold shadow-sm"
+          className="h-10 rounded-xl bg-[#1a472a] text-white hover:bg-[#2d5a3d] px-5 font-semibold shadow-sm"
         >
           Save note
         </Button>

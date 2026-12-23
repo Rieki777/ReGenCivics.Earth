@@ -440,7 +440,9 @@ const PostCard = memo(function PostCard({
                 </button>
                 {showFlagMenu && (
                   <>
-                    <div className="fixed inset-0 z-10" onClick={() => setShowFlagMenu(false)} />
+                    <div
+                      // touch-ok: click-catcher behind the open flag menu: a tap anywhere else closes it
+                      className="fixed inset-0 z-10" onClick={() => setShowFlagMenu(false)} />
                     <div className="absolute right-0 bottom-full mb-1 z-20 bg-[#1a472a] border border-white/20 rounded-xl shadow-xl w-52 py-1 overflow-hidden">
                       <p className="text-white/60 text-xs px-3 py-2 border-b border-white/10">Flag this content</p>
                       <button
@@ -812,7 +814,9 @@ const ReplyItem = memo(function ReplyItem({
                   </button>
                   {flagMenuOpen && (
                     <>
-                      <div className="fixed inset-0 z-10" onClick={onCloseFlagMenu} />
+                      <div
+                        // touch-ok: click-catcher behind the open flag menu: a tap anywhere else closes it
+                        className="fixed inset-0 z-10" onClick={onCloseFlagMenu} />
                       <div className="absolute right-0 bottom-full mb-1 z-20 bg-[#1a472a] border border-white/20 rounded-xl shadow-xl w-52 py-1 overflow-hidden">
                         <p className="text-white/60 text-xs px-3 py-2 border-b border-white/10">Flag this reply</p>
                         <button

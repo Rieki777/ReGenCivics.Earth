@@ -316,6 +316,7 @@ export default function CommunityCategory() {
                 <div className="relative">
                 {isAdmin && sortMode === 'numerical' && (
                   <div
+                    // touch-ok: not a control: the admin's order bar stops a click from following the post link under it
                     className="absolute top-2 right-2 z-10 flex items-center gap-1 bg-white/95 rounded-lg border border-[#e8e4de] shadow-sm px-1.5 py-1"
                     onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
                   >

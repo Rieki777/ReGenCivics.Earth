@@ -74,6 +74,7 @@ export function WeekOneCard() {
         onClick={dismiss}
         aria-label="Dismiss the week one protocol"
         data-testid="brain-week-one-dismiss"
+        // tap-audit-ok: this is the 44px Dismiss button itself
         className="absolute right-1 top-1 flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#1a472a]"
       >
         <X className="h-5 w-5" aria-hidden="true" />

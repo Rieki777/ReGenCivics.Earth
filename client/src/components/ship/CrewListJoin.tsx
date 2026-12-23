@@ -67,7 +67,7 @@ export function CrewListJoin({ source = "week_card" }: { source?: string }) {
       <Label htmlFor="crewlist-email" className="text-xs">Your email</Label>
       <div className="flex flex-col sm:flex-row gap-2 mt-1">
         <Input id="crewlist-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="text-base" inputMode="email" />
-        <Button type="submit" disabled={join.isPending} className="min-h-11 bg-[#2f5d3a] hover:bg-[#264a2f] shrink-0">{join.isPending ? "Joining…" : "Join the crew list"}</Button>
+        <Button type="submit" disabled={join.isPending} className="min-h-11 bg-[#2f5d3a] text-white hover:bg-[#264a2f] shrink-0">{join.isPending ? "Joining…" : "Join the crew list"}</Button>
       </div>
     </form>
   );

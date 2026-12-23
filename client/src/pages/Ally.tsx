@@ -224,7 +224,7 @@ export default function Ally() {
               <Button
                 asChild
                 variant="outline"
-                className="border-cyan-400/40 text-cyan-400 hover:bg-cyan-400/10 font-bold px-8 py-4 text-lg w-full sm:w-auto h-auto"
+                className="border-cyan-400/60 dark:border-cyan-400/60 bg-[#0d2818]/85 dark:bg-[#0d2818]/85 text-cyan-300 hover:bg-[#0d2818] dark:hover:bg-[#0d2818] hover:text-cyan-200 font-bold px-8 py-4 text-lg w-full sm:w-auto h-auto"
                 style={{ fontFamily: "var(--font-accent)" }}
               >
                 <Link href="/tools">
@@ -477,7 +477,7 @@ export default function Ally() {
                 <Button
                   asChild
                   variant="outline"
-                  className="border-cyan-400/40 text-cyan-400 hover:bg-cyan-400/10 font-bold px-8 py-4 text-lg h-auto"
+                  className="border-cyan-400/60 dark:border-cyan-400/60 bg-[#0d2818]/85 dark:bg-[#0d2818]/85 text-cyan-300 hover:bg-[#0d2818] dark:hover:bg-[#0d2818] hover:text-cyan-200 font-bold px-8 py-4 text-lg h-auto"
                   style={{ fontFamily: "var(--font-accent)" }}
                 >
                   <Link href="/tools">

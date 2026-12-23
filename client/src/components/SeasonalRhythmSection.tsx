@@ -326,6 +326,8 @@ export default function SeasonalRhythmSection() {
                     height: "2.5rem",
                     borderRadius: "50%",
                     background: "linear-gradient(135deg, #3d7a4a, #1a472a)",
+                    // The ring keeps the step marker bright on the card now the fill is dark enough for white numbers.
+                    border: "2px solid #7dd87d",
                     color: "#ffffff",
                     display: "inline-flex",
                     alignItems: "center",

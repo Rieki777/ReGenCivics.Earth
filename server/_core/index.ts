@@ -106,6 +106,7 @@ import * as db from "../db";
 import { msUntilStartupEmailGuardEnds, sendEmail } from "./email";
 import { scheduledEmailNextStatus } from "../lib/emailAttempt";
 import { emailDocumentFromMarkdown } from "../lib/emailHtml";
+import { addressCheck } from "./address-check";
 import { cspMiddleware, cspNonceMiddleware, securityHeadersMiddleware, rateLimitMiddleware, generateCSRFToken } from "./security";
 import { cronAuthOk } from "./cronAuth";
 import { isCacheAvailable } from "../cache";
@@ -408,6 +409,10 @@ async function startServer() {
       ts: new Date().toISOString()
     });
   });
+
+  // Shows a caller the address headers their own request arrived with, and
+  // nobody else's (server/_core/address-check.ts).
+  app.get('/api/address-check', rateLimitMiddleware(60 * 1000, 30), addressCheck);
 
   // ── R2 storage proxy ────────────────────────────────────────────────
   // Serves objects from Cloudflare R2 through our own server, bypassing

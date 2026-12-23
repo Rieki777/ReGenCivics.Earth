@@ -258,7 +258,9 @@ export default function AutoplayVideo({
             <div className={`absolute inset-0 ${comingSoon ? "bg-black/40" : "bg-black/20 group-hover:bg-black/30"} transition-colors`} />
 
             {/* Play button or Coming Soon badge */}
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <div
+              // tap-audit-ok: inside the Play button; a tap here plays the video
+              className="absolute inset-0 flex flex-col items-center justify-center">
               {comingSoon ? (
                 // Solid amber bg (not /90) so the dark-green text reads
                 // at full WCAG contrast regardless of what's behind the

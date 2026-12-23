@@ -299,6 +299,7 @@ export function BrainList({
             type="button"
             onClick={() => setTyped("")}
             aria-label="Clear search"
+            // tap-audit-ok: this is the 44px Clear search button itself
             className="absolute right-1 top-1/2 flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center text-[#2d5a3d]"
           >
             <X className="h-4 w-4" aria-hidden="true" />

@@ -363,7 +363,7 @@ export default function Galley() {
             <p className="text-sm text-foreground/80">A printable map of the foods to find and gather at the Ashland market and co-op, keyed to both tracks.</p>
           </div>
           {TREASURE_MAP_READY ? (
-            <Button asChild className="bg-[#8a5a2b] hover:bg-[#754a22] min-h-11 shrink-0">
+            <Button asChild className="bg-[#8a5a2b] text-white hover:bg-[#754a22] min-h-11 shrink-0">
               <a href={TREASURE_MAP_URL} download>
                 <Download className="w-4 h-4 mr-1.5" aria-hidden="true" /> Download the Food Treasure Map
               </a>

@@ -61,7 +61,6 @@ import { GameHookBanner } from "./components/GameHookBanner";
 import { ScrollToTop } from "./components/ScrollToTop";
 const ExitIntentCapture = lazy(() => import("./components/ExitIntentCapture").then(m => ({ default: m.ExitIntentCapture })));
 const CommandPalette = lazy(() => import("./components/CommandPalette"));
-const ShortcutPill = lazy(() => import("./components/ShortcutPill").then(m => ({ default: m.ShortcutPill })));
 import { AudioProvider } from "./contexts/AudioContext";
 import { ReGenGuideProvider } from "./contexts/ReGenGuideContext";
 
@@ -678,7 +677,6 @@ function MainApp() {
           <StripStaleAuthErrorParams />
           {!bareMode && <AfterPageIdle><ExitIntentCapture /></AfterPageIdle>}
           {!bareMode && <AfterPageIdle replay={PALETTE_EVENTS}><CommandPalette /></AfterPageIdle>}
-          {!bareMode && <AfterPageIdle><ShortcutPill onOpen={() => window.dispatchEvent(new CustomEvent("open-command-palette"))} /></AfterPageIdle>}
           {!bareMode && <AfterPageIdle><WizardRadialMenu /></AfterPageIdle>}
           {!bareMode && <AfterPageIdle replay={HARVEST_EVENTS}><HarvestCaptureModal /></AfterPageIdle>}
           {!bareMode && <AfterPageIdle replay={MORE_MENU_EVENTS}><MobileMoreMenu /></AfterPageIdle>}

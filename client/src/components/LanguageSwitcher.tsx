@@ -29,7 +29,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
           if (!isOpen) void loadGoogleTranslate();
           setIsOpen(!isOpen);
         }}
-        className={`flex items-center gap-1.5 rounded-full transition-all duration-200 hover:bg-white/10 ${
+        className={`flex items-center gap-1.5 rounded-full transition-colors duration-200 hover:bg-white/10 ${
           compact 
             ? 'p-1.5 text-sm' 
             : 'px-3 py-1.5 text-sm border border-white/20'

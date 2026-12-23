@@ -416,7 +416,9 @@ export default function Home() {
                       filter: "drop-shadow(0 8px 24px rgba(0,0,0,0.35))",
                     }}
                   />
-                  <div className="absolute inset-0 flex items-center justify-center px-8 lg:px-12">
+                  <div
+                    // tap-audit-ok: the band's words over its map picture; nothing beneath to tap
+                    className="absolute inset-0 flex items-center justify-center px-8 lg:px-12">
                     <ReadableScrim block className="max-w-2xl text-center space-y-4 py-5">
                       <p
                         className="text-white text-lg leading-relaxed"
@@ -479,7 +481,9 @@ export default function Home() {
                       filter: "drop-shadow(0 8px 24px rgba(0,0,0,0.35))",
                     }}
                   />
-                  <div className="absolute inset-0 flex items-center justify-center px-4">
+                  <div
+                    // tap-audit-ok: the band's words over its map picture; nothing beneath to tap
+                    className="absolute inset-0 flex items-center justify-center px-4">
                     <ReadableScrim block className="w-full text-center space-y-3 py-4">
                       <p
                         className="text-white text-sm leading-relaxed"

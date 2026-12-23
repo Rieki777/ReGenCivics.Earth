@@ -70,7 +70,7 @@ export function ComposeBox({ onComposed }: { onComposed: (publicationId: number)
           {composePreview.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}
           What would it draw from?
         </Button>
-        <Button size="sm" className="h-9 rounded-lg bg-[#1a472a] hover:bg-[#2d5a3d]"
+        <Button size="sm" className="h-9 rounded-lg bg-[#1a472a] text-white hover:bg-[#2d5a3d]"
           disabled={text.trim().length < 10 || compose.isPending}
           onClick={async () => {
             const result = await compose.mutateAsync({ text: text.trim() });
@@ -194,7 +194,7 @@ function TargetRow({ publicationId, target, item, onChanged }: {
           </Button>
         )}
         {target.status === "approved" && target.surface === "site" && (
-          <Button size="sm" className="h-7 rounded-lg text-xs bg-[#1a472a] hover:bg-[#2d5a3d]" disabled={publish.isPending}
+          <Button size="sm" className="h-7 rounded-lg text-xs bg-[#1a472a] text-white hover:bg-[#2d5a3d]" disabled={publish.isPending}
             onClick={async () => {
               const result = await publish.mutateAsync({
                 publicationId,

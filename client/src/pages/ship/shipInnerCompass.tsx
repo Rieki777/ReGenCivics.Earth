@@ -280,7 +280,7 @@ export function InnerCompassSection({ pins, activeTypes, onClose }: {
           </select>
           <span className="text-sm text-muted-foreground">{inRangeCount} tokens on your board</span>
         </div>
-        <Button onClick={generate} disabled={busy} className="bg-[#8a5fc9] hover:brightness-95">
+        <Button onClick={generate} disabled={busy} className="bg-[#8a5fc9] text-white hover:brightness-95">
           {busy ? "Drawing your map…" : "Download your printable map"}
         </Button>
       </div>

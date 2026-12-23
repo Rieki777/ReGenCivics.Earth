@@ -76,6 +76,11 @@ const BEFORE = {
     await page.getByText("ana@example.org").first().click();
     await page.getByText("Submitted answers").waitFor();
   },
+  "share-panel": async (page) => {
+    await page.getByRole("button", { name: "Share this quest" }).click();
+    await page.getByRole("dialog", { name: /^Share / }).waitFor();
+    await page.waitForTimeout(400);
+  },
   // The letter of intent (ADR-78), filled in: typed text in every kind of
   // field, a chosen signer and accreditation answer, and a ticked capital.
   "loi-letter": async (page) => {

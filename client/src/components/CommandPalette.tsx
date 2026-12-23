@@ -133,6 +133,7 @@ export function CommandPalette() {
 
   return (
     <div
+      // tap-audit-ok: modal layer, mounted only while open; a tap outside the panel closes it
       className="fixed inset-0 z-[200] flex items-start justify-center pt-[12vh] px-4"
       role="presentation"
       onClick={() => { setOpen(false); setQuery(''); setDebouncedQ(''); }}

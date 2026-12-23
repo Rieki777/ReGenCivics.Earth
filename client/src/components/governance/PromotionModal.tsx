@@ -138,6 +138,7 @@ export function PromotionModal({ threadId, open, onClose, onSubmitted }: Props) 
   if (submitState === "success") {
     return (
       <div
+        // tap-audit-ok: modal layer, mounted only while open; a tap outside the panel closes it
         className="fixed inset-0 z-[100] flex items-center justify-center px-4"
         onClick={handleClose}
         role="dialog"
@@ -147,6 +148,7 @@ export function PromotionModal({ threadId, open, onClose, onSubmitted }: Props) 
       >
         <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
         <div
+          // touch-ok: not a control: the panel stops a click inside it from reaching the backdrop that closes it
           className="relative bg-[#0d2818] border border-[#7dd87d]/40 rounded-2xl shadow-2xl w-full max-w-md p-8 text-center"
           onClick={(e) => e.stopPropagation()}
         >
@@ -174,6 +176,7 @@ export function PromotionModal({ threadId, open, onClose, onSubmitted }: Props) 
 
   return (
     <div
+      // tap-audit-ok: modal layer, mounted only while open; a tap outside the panel closes it
       className="fixed inset-0 z-[100] flex items-start justify-center pt-6 md:pt-10 px-4 overflow-hidden"
       onClick={handleClose}
       role="dialog"
@@ -188,6 +191,7 @@ export function PromotionModal({ threadId, open, onClose, onSubmitted }: Props) 
           never relies on the outer page to provide scroll (which would
           stack a second scrollbar alongside the panel's own). */}
       <div
+        // touch-ok: not a control: the panel stops a click inside it from reaching the backdrop that closes it
         className="relative bg-[#0d2818] border border-[#7dd87d]/40 rounded-2xl shadow-2xl w-full max-w-5xl mb-6 flex flex-col md:flex-row max-h-[calc(100dvh-3rem)] md:max-h-[85vh] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >

@@ -125,9 +125,8 @@ function memoryRateLimit(
 
 // ── IP extraction ─────────────────────────────────────────────────────────────
 /**
- * The caller's address: Cloudflare's CF-Connecting-IP when the request came
- * through Cloudflare, otherwise req.ip (server/_core/client-ip.ts explains
- * why req.ip alone is a shared proxy address in production).
+ * The caller's address as Railway reports it (server/_core/client-ip.ts
+ * explains why req.ip is a shared proxy address in production).
  *
  * This used to read the FIRST X-Forwarded-For entry, which is whatever the
  * client sent, so changing it on each request gave a fresh counter every

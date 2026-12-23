@@ -152,6 +152,7 @@ export function LOIManager() {
               {lois.map((loi: any) => (
                 <div
                   key={loi.id}
+                  // touch-ok: the row is a mouse shortcut; its Open button does the same for Tab and screen readers
                   className="p-4 border-2 border-[#1a472a]/10 rounded-lg hover:border-[#7dd87d]/50 transition-colors cursor-pointer"
                   onClick={() => {
                     setSelectedLOI(loi);
@@ -193,6 +194,7 @@ export function LOIManager() {
                       variant="outline"
                       size="sm"
                       className="flex-shrink-0"
+                      aria-label={`Open ${loi.fullName}'s letter`}
                       onClick={(e) => {
                         e.stopPropagation();
                         setSelectedLOI(loi);

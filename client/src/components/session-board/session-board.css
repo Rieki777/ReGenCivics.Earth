@@ -426,6 +426,10 @@ button.sb-mic[data-listening="true"] { background: var(--sb-spring) !important; 
   .sb-rail li { flex: 0 0 44px; }
   .sb-rail li::before { top: 50%; }
   .sb-status { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; min-width: 0; row-gap: 2px; }
+  /* A facilitator's status holds Start or End session. Above the rail it came
+     after all the rail's buttons in Tab order, so on a phone it sits below the
+     rail, where Tab reaches it (reading-order check, 2026-12-22). */
+  .sb-status:has(.sb-btn) { order: 4; }
   .sb-sp-two, .sb-canvas, .sb-modules, .sb-vos-cards { grid-template-columns: minmax(0, 1fr); }
   .sb-ready-grid { grid-template-columns: minmax(0, 1fr); }
   .sb-foot { flex-wrap: wrap; }
