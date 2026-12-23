@@ -96,7 +96,7 @@ import { runScheduledEmails } from "../jobs/scheduledEmails";
 import { addressCheck } from "./address-check";
 import { cspMiddleware, cspNonceMiddleware, securityHeadersMiddleware, rateLimitMiddleware, generateCSRFToken } from "./security";
 import { cronAuthOk } from "./cronAuth";
-import { isCacheAvailable } from "../cache";
+import { healthCheck } from "./health";
 import { initCacheOnStartup, setupCacheShutdownHandlers } from "../cacheInit";
 import path from "path";
 
@@ -334,14 +334,7 @@ async function startServer() {
     res.json({ csrfToken });
   });
   // Health check endpoint (for UptimeRobot / uptime monitoring)
-  app.get('/health', (_req, res) => {
-    res.json({
-      status: 'ok',
-      db: process.env.DATABASE_URL ? 'connected' : 'disconnected',
-      cache: isCacheAvailable() ? 'connected' : 'disconnected',
-      ts: new Date().toISOString()
-    });
-  });
+  app.get('/health', healthCheck);
 
   // Shows a caller the address headers their own request arrived with, and
   // nobody else's (server/_core/address-check.ts).
