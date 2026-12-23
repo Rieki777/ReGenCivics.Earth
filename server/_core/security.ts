@@ -1,13 +1,14 @@
 /**
  * Security Middleware & Utilities
- * Handles CSP, CSRF protection, rate limiting, and input sanitization
+ * Handles CSP, rate limiting, and input sanitization. Where a change may come
+ * from is in ./our-pages.ts.
  */
 
 import crypto from 'node:crypto';
 import { TOO_MANY_REQUESTS } from '@shared/const';
 import sanitizeHtml from 'sanitize-html';
 import { Request, Response, NextFunction } from 'express';
-import { cacheGet, cacheSet, cacheDel, isCacheAvailable } from '../cache';
+import { cacheGet, cacheSet, isCacheAvailable } from '../cache';
 import { generateNonce } from './nonce';
 import { clientIp } from "./client-ip";
 
@@ -247,20 +248,6 @@ export function rateLimitMiddleware(
 }
 
 /**
- * CSRF Token Generation & Validation
- */
-const csrfTokens = new Map<string, { token: string; createdAt: number }>();
-const CSRF_TTL = 15 * 60 * 1000; // 15 minutes
-
-// Periodic cleanup: remove expired tokens every 30 minutes to prevent memory leak
-setInterval(() => {
-  const cutoff = Date.now() - CSRF_TTL;
-  for (const [key, val] of Array.from(csrfTokens.entries())) {
-    if (val.createdAt < cutoff) csrfTokens.delete(key);
-  }
-}, 30 * 60 * 1000);
-
-/**
  * Per-IP rate limiter for webhook signature failures. An attacker can spam
  * unsigned/forged-signature requests to probe a webhook endpoint; this caps
  * each source IP to N failures per minute before returning 429. Use it
@@ -328,44 +315,6 @@ export function timingSafeEqualStr(a: string | undefined | null, b: string): boo
   const bBuf = Buffer.from(b);
   if (aBuf.length !== bBuf.length) return false;
   return crypto.timingSafeEqual(aBuf, bBuf);
-}
-
-const CSRF_TTL_SEC = Math.ceil(CSRF_TTL / 1000);
-const csrfKey = (sessionId: string) => `csrf:${sessionId}`;
-
-export async function generateCSRFToken(sessionId: string): Promise<string> {
-  const token = crypto.randomBytes(32).toString('hex');
-  const record = { token, createdAt: Date.now() };
-  // Redis-backed when available so the token is shared across instances/replicas
-  // (a token minted on one Railway replica validates on another). Falls back to
-  // the in-memory map (single-instance) when Redis is unavailable.
-  if (isCacheAvailable()) {
-    await cacheSet(csrfKey(sessionId), record, CSRF_TTL_SEC);
-  } else {
-    csrfTokens.set(sessionId, record);
-  }
-  return token;
-}
-
-export async function validateCSRFToken(sessionId: string, token: string): Promise<boolean> {
-  if (isCacheAvailable()) {
-    const record = await cacheGet<{ token: string; createdAt: number }>(csrfKey(sessionId));
-    if (!record) return false;
-    // Redis TTL already expires the key; this is a defensive second check.
-    if (Date.now() - record.createdAt > CSRF_TTL) {
-      await cacheDel(csrfKey(sessionId));
-      return false;
-    }
-    return timingSafeEqualStr(token, record.token);
-  }
-
-  const record = csrfTokens.get(sessionId);
-  if (!record) return false;
-  if (Date.now() - record.createdAt > CSRF_TTL) {
-    csrfTokens.delete(sessionId);
-    return false;
-  }
-  return timingSafeEqualStr(token, record.token);
 }
 
 /**

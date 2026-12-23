@@ -2,6 +2,7 @@ import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { getUpLeague, upQuestsInLeague } from "@shared/upGame";
 import { ElementLabel, UpgradeCard, useMySignals } from "./upUi";
+import { DidNotLoad, didNotLoad } from "./UpDidNotLoad";
 import UpNotFound from "./UpNotFound";
 
 export default function UpLeague({ league: key }: { league: string }) {
@@ -11,7 +12,7 @@ export default function UpLeague({ league: key }: { league: string }) {
   if (!league) return <UpNotFound />;
   const quests = upQuestsInLeague(league.key);
   const slugs = new Set(quests.map((q) => q.slug));
-  const upgrades = (overview.data?.upgrades ?? []).filter((u) => u.questSlugs.some((s) => slugs.has(s)));
+  const upgrades = overview.data?.upgrades.filter((u) => u.questSlugs.some((s) => slugs.has(s)));
 
   return (
     <>
@@ -33,7 +34,11 @@ export default function UpLeague({ league: key }: { league: string }) {
       <section className="up-section" aria-labelledby="up-l-upgrades">
         <div className="up-wrap">
           <h2 className="up-h2" id="up-l-upgrades">Upgrades in the {league.name}</h2>
-          {upgrades.length === 0 ? (
+          {didNotLoad(overview) ? (
+            <DidNotLoad query={overview} focusId="up-l-upgrades">These Upgrades didn't load.</DidNotLoad>
+          ) : !upgrades ? (
+            <p className="up-muted up-loading-rest">Loading the Upgrades.</p>
+          ) : upgrades.length === 0 ? (
             <p className="up-muted">No Upgrades here yet.</p>
           ) : (
             <div className="up-grid up-grid-2">

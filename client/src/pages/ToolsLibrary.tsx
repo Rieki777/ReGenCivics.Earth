@@ -16,7 +16,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { BackButton } from "@/components/BackButton";
 import { Link } from "wouter";
 import { TaoSpinner } from "@/components/TaoSpinner";
-import { EXTERNAL_TOOLS } from "@/config/externalTools";
+import { EXTERNAL_TOOLS, type ExternalTool } from "@/config/externalTools";
 
 const CATEGORIES = [
   "All",
@@ -49,6 +49,33 @@ const SORT_OPTIONS = [
   { value: "newest", label: "Newest" },
   { value: "name", label: "A to Z" },
 ];
+
+/**
+ * A tool's logo, or its first letter when it has none or the picture fails.
+ * The letter used to be swapped in by hand after the picture 404'd, behind
+ * React's back.
+ */
+function ToolLogo({ tool }: { tool: ExternalTool }) {
+  const [failed, setFailed] = useState(false);
+  if (!tool.logo || failed) {
+    return (
+      <div aria-hidden="true" className="w-12 h-12 rounded-lg flex-shrink-0 bg-[#7dd87d]/20 text-[#c9f2c9] font-bold text-lg flex items-center justify-center">
+        {(tool.name[0] || "?").toUpperCase()}
+      </div>
+    );
+  }
+  return (
+    <img
+      src={tool.logo}
+      alt={`${tool.name} logo`}
+      width={48}
+      height={48}
+      className="w-12 h-12 rounded-lg object-cover flex-shrink-0 bg-white/10"
+      loading="lazy"
+      onError={() => setFailed(true)}
+    />
+  );
+}
 
 export default function ToolsLibrary() {
   const { isAuthenticated } = useAuth();
@@ -179,21 +206,7 @@ export default function ToolsLibrary() {
                   rel="noopener noreferrer"
                   className="group bg-white/5 hover:bg-white/8 border border-white/10 hover:border-[#7dd87d]/40 rounded-2xl p-5 text-left transition-colors flex gap-4"
                 >
-                  <img
-                    src={tool.logo}
-                    alt={`${tool.name} logo`}
-                    width={48}
-                    height={48}
-                    className="w-12 h-12 rounded-lg object-cover flex-shrink-0 bg-white/10"
-                    loading="lazy"
-                    onError={(e) => {
-                      const img = e.currentTarget as HTMLImageElement;
-                      const fallback = document.createElement('div');
-                      fallback.className = 'w-12 h-12 rounded-lg flex-shrink-0 bg-[#7dd87d]/20 text-[#c9f2c9] font-bold text-lg flex items-center justify-center';
-                      fallback.textContent = (tool.name[0] || '?').toUpperCase();
-                      img.replaceWith(fallback);
-                    }}
-                  />
+                  <ToolLogo tool={tool} />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       <h3 className="text-white font-bold text-base group-hover:text-[#7dd87d] transition-colors">{tool.name}</h3>

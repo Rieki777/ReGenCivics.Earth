@@ -37,6 +37,7 @@ const ANSWERS = {
     text: "GitHub isn't linked, because we couldn't see that you were signed in. Nothing on your profile changed.",
   },
   already_linked: { mood: "problem", text: "That GitHub account is already linked to another profile." },
+  no_profile: { mood: "problem", text: "GitHub isn't linked, because you don't have a player profile yet. Make one first." },
   /** Everything else, and any code this map doesn't know. */
   failed: { mood: "problem", text: "Something went wrong on our side, and GitHub isn't linked." },
 } as const satisfies Record<string, { mood: Mood; text: string }>;

@@ -3,21 +3,6 @@ import crypto from "node:crypto";
 import { logger } from "./logger";
 
 const log = logger("server");
-/** Inline cookie parser, replaces the `cookie` npm package to avoid CJS/ESM
- *  interop issues in the esbuild ESM bundle (Sentry: "Dynamic require of cookie"). */
-function parseCookieHeader(str: string): Record<string, string> {
-  const result: Record<string, string> = {};
-  if (!str) return result;
-  for (const pair of str.split(";")) {
-    const idx = pair.indexOf("=");
-    if (idx < 0) continue;
-    const key = pair.substring(0, idx).trim();
-    let val = pair.substring(idx + 1).trim();
-    if (val.startsWith('"') && val.endsWith('"')) val = val.slice(1, -1);
-    try { result[key] = decodeURIComponent(val); } catch { result[key] = val; }
-  }
-  return result;
-}
 import * as Sentry from "@sentry/node";
 import { scrubServerEvent } from "../lib/sentryServerScrub";
 import { startWeeklyDigest } from "../jobs/digestJob";
@@ -70,7 +55,6 @@ import { publicProjectPaths } from "../lib/project-page";
 import { registerTrackingRoutes } from "../trackingRoutes";
 import { registerResendWebhookRoutes } from "../webhooks/resend";
 import { registerRiversideWebhookRoutes } from "../webhooks/riverside";
-import { registerPresenceRoutes } from "../routes/presence";
 import { registerShipCalendarRoutes } from "../routes/shipCalendarFeed";
 import { registerCalendarFeedRoutes } from "../routes/calendarFeed";
 import { registerAnalyticsRoutes } from "../routes/analytics";
@@ -94,7 +78,7 @@ import { registerOidcRoutes } from "../routes/oidc";
 import * as db from "../db";
 import { runScheduledEmails } from "../jobs/scheduledEmails";
 import { addressCheck } from "./address-check";
-import { cspMiddleware, cspNonceMiddleware, securityHeadersMiddleware, rateLimitMiddleware, generateCSRFToken } from "./security";
+import { cspMiddleware, cspNonceMiddleware, securityHeadersMiddleware, rateLimitMiddleware } from "./security";
 import { cronAuthOk } from "./cronAuth";
 import { isCacheAvailable } from "../cache";
 import { initCacheOnStartup, setupCacheShutdownHandlers } from "../cacheInit";
@@ -259,14 +243,13 @@ async function startServer() {
   app.use(securityHeadersMiddleware);
   app.set('trust proxy', 1);
 
-  // CORS: allow gov.regencivics.earth (and localhost in dev) to call our API.
-  // This covers the OIDC discovery/JWKS endpoints fetched by the gov app's
-  // backend, and any tRPC calls the gov frontend makes cross-origin.
+  // CORS: whose pages may read our answers with a person's sign-in. Our own, and
+  // a local page while developing. The ReGen Gov app had a place here until it
+  // was retired. It asks from its server, which needs none; give it one again
+  // when it has pages of its own that call us.
   const CORS_ALLOWED_ORIGINS = new Set([
-    "https://gov.regencivics.earth",
     "https://regencivics.earth",
-    "http://localhost:3000",
-    "http://localhost:5173",
+    ...(process.env.NODE_ENV === "production" ? [] : ["http://localhost:3000", "http://localhost:5173"]),
   ]);
   app.use("/api", (req, res, next) => {
     const origin = req.headers.origin;
@@ -274,7 +257,7 @@ async function startServer() {
       res.setHeader("Access-Control-Allow-Origin", origin);
       res.setHeader("Access-Control-Allow-Credentials", "true");
       res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
-      res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization,X-CSRF-Token");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
       res.setHeader("Vary", "Origin");
     }
     if (req.method === "OPTIONS") {
@@ -312,27 +295,6 @@ async function startServer() {
   }));
   app.use(express.urlencoded({ limit: "2mb", extended: true }));
 
-  // CSRF token endpoint, issues a CSRF token tied to the session cookie.
-  // The tRPC CSRF middleware validates this token on mutations.
-  app.get("/api/csrf-token", async (req, res) => {
-    const cookies = parseCookieHeader(req.headers.cookie || "");
-    let sessionId = cookies["session_id"];
-    if (!sessionId) {
-      sessionId = crypto.randomUUID();
-      res.cookie("session_id", sessionId, {
-        httpOnly: true,
-        sameSite: "strict",
-        secure: process.env.NODE_ENV === "production",
-      });
-    }
-    const csrfToken = await generateCSRFToken(sessionId);
-    res.cookie("csrf_token", csrfToken, {
-      httpOnly: true,
-      sameSite: "strict",
-      secure: process.env.NODE_ENV === "production",
-    });
-    res.json({ csrfToken });
-  });
   // Health check endpoint (for UptimeRobot / uptime monitoring)
   app.get('/health', (_req, res) => {
     res.json({
@@ -645,7 +607,9 @@ async function startServer() {
       const llmMessages = [
         { role: 'system' as const, content: systemPrompt },
         ...messages
-          .filter((m) => m.role === 'user' || m.role === 'assistant')
+          // An answer that never came leaves an empty bubble in the talk, and
+          // the AI refuses a talk with an empty message in it.
+          .filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
           .slice(-20)
           .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content })),
       ];
@@ -693,7 +657,6 @@ async function startServer() {
   // OIDC provider for shared auth with the ReGen Gov app at gov.regencivics.earth
   registerOidcRoutes(app);
   // Presence heartbeat and count
-  registerPresenceRoutes(app);
   // Outbound availability feed the rental channels subscribe to
   // (GET /api/ship/calendar/:token/regen-ship.ics, guarded by SHIP_ICAL_TOKEN).
   // Our calendar is the source of truth; Outdoorsy re-reads this every 2h.
@@ -1586,8 +1549,8 @@ async function startServer() {
   }
 
   // Connect Redis (if REDIS_URL is set) before accepting traffic. This was
-  // previously defined in cacheInit.ts but never invoked, so CSRF tokens,
-  // webhook-failure buckets, and rate limits silently ran on the in-memory
+  // previously defined in cacheInit.ts but never invoked, so webhook-failure
+  // buckets and rate limits silently ran on the in-memory
   // fallback in production even after REDIS_URL was configured. isCacheAvailable()
   // gates all of those call sites, so this is safe to no-op when unset.
   await initCacheOnStartup();

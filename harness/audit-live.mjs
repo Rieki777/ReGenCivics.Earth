@@ -24,7 +24,7 @@ import { chromium } from "playwright";
 import { fileURLToPath } from "url";
 import path from "path";
 import fs from "fs";
-import { revealAll, runFocusChecks, runKeyChecks, runPageChecks } from "./audit-checks.mjs";
+import { missingPictures, revealAll, runFocusChecks, runKeyChecks, runPageChecks, watchPictures } from "./audit-checks.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = Object.fromEntries(
@@ -111,6 +111,7 @@ async function auditRoute(browser, route) {
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e).split("\n")[0]));
+    watchPictures(page);
     let failures = [];
     try {
       await page.goto(BASE + route, { waitUntil: "networkidle", timeout: 30_000 }).catch(() => page.waitForLoadState("load"));
@@ -131,6 +132,7 @@ async function auditRoute(browser, route) {
       }
       // Last, since a control that takes another's key also acts on it.
       failures.push(...(await runKeyChecks(page, "body")));
+      failures.push(...missingPictures(page));
     } catch (err) {
       failures.push(`could not run: ${String(err).split("\n")[0]}`);
     }

@@ -1,170 +1,161 @@
 import { Fragment, type ReactNode } from "react";
 import { Link } from "wouter";
-import { getUpGame, getUpLeague, UP_COUNCIL_ROLES, UP_LINKS, upQuestStage, type UpQuest } from "@shared/upGame";
-import { ElementLabel, formatDateRange } from "./upMarks";
-import type { UpgradeCardData } from "./upUi";
+import { getUpGame, getUpLeague, upQuestStage, type UpQuest } from "@shared/upGame";
+import { upQuestIsTold, upQuestTelling } from "@shared/upQuestFuture";
+import { ElementLabel } from "./upMarks";
+import { QuestRingStill } from "./upRing";
+import type { MissionData } from "./upOrbit";
 
 /**
- * One Quest's page, as drawn from what it is given. The server renders it
- * before any JavaScript has loaded, as the page's first paint
- * (server/_core/up-first-paint.tsx), and UpQuest.tsx renders it again with the
- * Upgrades. So it may not import anything that needs a browser: no tRPC, no
- * auth, no upUi. `upgrades` is null until they have loaded, which is all the
- * server ever draws; `card` draws one Upgrade. Until then the page ends at the
- * Upgrades, so nothing below them moves when they arrive.
+ * The top of one Quest's page: the future it holds, then its missions, as
+ * drawn from what it is given. The server renders it before any JavaScript has
+ * loaded, as the page's first paint (server/_core/up-first-paint.tsx), and
+ * UpQuest.tsx renders it again with the missions. So it may not import
+ * anything that needs a browser: no tRPC, no auth, no upUi. `upgrades` is null
+ * until they have loaded, which is all the server ever draws; `card` draws one
+ * mission. `failed` stands in their place when they didn't load, which is not
+ * the same as having none. `children` is the rest of the page
+ * (UpQuestRest.tsx): it waits for the missions, so nothing below them moves
+ * when they arrive.
  */
 export function UpQuestView({
   quest,
   upgrades,
+  failed,
   card,
+  legend,
+  children,
 }: {
   quest: UpQuest;
-  upgrades: UpgradeCardData[] | null;
-  card?: (upgrade: UpgradeCardData) => ReactNode;
+  upgrades: MissionData[] | null;
+  failed?: ReactNode;
+  card?: (mission: MissionData) => ReactNode;
+  /** The key to the five characters on the cards. */
+  legend?: ReactNode;
+  children?: ReactNode;
 }) {
   const league = getUpLeague(quest.league)!;
-  const game = quest.gameSlug ? getUpGame(quest.gameSlug) : undefined;
+  const told = upQuestIsTold(quest.slug);
+  const telling = upQuestTelling(quest.slug);
+  const stage = upQuestStage(quest);
   const named = (upgrades ?? []).filter((u) => u.status === "proposed" || u.status === "curated").length;
   const curated = (upgrades ?? []).filter((u) => u.status === "curated").length;
   const adopted = (upgrades ?? []).filter((u) => u.teams > 0).length;
-  const scored = named + curated + adopted > 0;
+  // The score opened the page until 2026-12-22 and read 0 five times, so the
+  // first thing a visitor saw was that nobody was here. Only counts above 0
+  // show. Backed and Verified join them when they begin, in 2028.
+  const score = [
+    { n: named, label: named === 1 ? "Upgrade named" : "Upgrades named" },
+    { n: curated, label: "Curated" },
+    { n: adopted, label: "Taken on by a team" },
+  ].filter((s) => s.n > 0);
+  // A Quest nobody has told yet has no missions either, so the page never
+  // offers any, even in the first paint, before the count is known.
+  const none = upgrades ? upgrades.length === 0 : !told;
+  const game = getUpGame(quest.gameSlug);
+  const heading = failed
+    ? "Its missions"
+    : !none
+      ? "Join one of its missions"
+      : game
+        ? "Its missions are still to come"
+        : "Its missions and its game are still to come";
   const examples = (upgrades ?? []).length > 0 && (upgrades ?? []).every((u) => u.status === "sample");
-  const stage = upQuestStage(quest);
-  const partnerMail = `mailto:${UP_LINKS.email}?subject=${encodeURIComponent(`Partnering on the ${quest.name} Quest`)}`;
 
   return (
     <>
-      <section className="up-hero">
-        <div className="up-wrap">
-          <p className="up-eyebrow">
-            <Link href={`/leagues/${league.key}`} className="up-heading-link">
-              <ElementLabel league={league.key}>{league.name}</ElementLabel>
-            </Link>
-          </p>
-          <h1 className="up-h1">{quest.name}</h1>
-          <p className="up-lead">{quest.line}</p>
-          <div className="up-row">
-            <span className={`up-badge ${stage.key === "launching" ? "up-badge-launch" : "up-badge-later"}`}>{stage.badge}</span>
-            <span className="up-small up-muted">{stage.line}</span>
+      <section className={`up-hero up-quest-hero up-quest-${quest.league}`}>
+        <div className="up-wrap up-quest-top">
+          <div>
+            <p className="up-eyebrow">
+              <Link href={`/leagues/${league.key}`} className="up-heading-link">
+                <ElementLabel league={league.key}>{league.name}</ElementLabel>
+              </Link>
+            </p>
+            <h1 className="up-h1">{quest.name}</h1>
+            <p className="up-quest-line">{quest.line}</p>
+            {telling && (
+              <>
+                <p className="up-small up-quest-label">An example of its achieved future</p>
+                <p className="up-lead up-quest-telling">{telling}</p>
+              </>
+            )}
+            {!told && (
+              <p className="up-lead up-quest-telling">
+                Nobody has told this future yet. Its first stories arrive with the Quest's launch, and one of them could be yours.
+              </p>
+            )}
+            {/* The button comes before the launch line: with that above it, the
+                button fell below what an iPhone shows with Safari's bars open. */}
+            {told ? (
+              <a href="#up-q-upgrades" className="up-btn up-btn-lg">See its missions</a>
+            ) : (
+              <Link href="/games" className="up-btn up-btn-lg">Find a game to tell it in</Link>
+            )}
+            <div className="up-row up-quest-stage">
+              <span className={`up-badge ${stage.key === "launching" ? "up-badge-launch" : "up-badge-later"}`}>{stage.badge}</span>
+              <span className="up-small up-muted">{stage.line}</span>
+            </div>
           </div>
-          <div className="up-row" style={{ marginTop: 22 }}>
-            <a href="#up-q-upgrades" className="up-btn up-btn-lg">See its Upgrades</a>
-          </div>
+          <QuestRingStill quest={quest} />
         </div>
       </section>
 
-      {game && (
-        <section className="up-section" aria-labelledby="up-q-game">
-          <div className="up-wrap">
-            <div className="up-callout">
-              <div>
-                <p className="up-eyebrow" id="up-q-game">This Quest's UP Game</p>
-                <p className="up-p" style={{ margin: 0 }}>
-                  <strong>{game.place}</strong>, {formatDateRange(game.start, game.end)}. Six days to design this future and live inside it.
-                </p>
-              </div>
-              <a className="up-btn up-btn-ghost" href={UP_LINKS.apply}>Apply to play</a>
-            </div>
-          </div>
-        </section>
-      )}
-
-      <section className="up-section" aria-labelledby="up-q-upgrades">
+      <section className="up-band up-quest-missions" aria-labelledby="up-q-upgrades">
         <div className="up-wrap">
-          <h2 className="up-h2" id="up-q-upgrades">Upgrades</h2>
+          <p className="up-eyebrow">Start here</p>
+          <h2 className="up-display" id="up-q-upgrades">{heading}</h2>
           <p className="up-p up-muted">
-            An Upgrade is a story of an achieved future, told in a game and credited to the people who said it. Signal the ones you want to work on.
-            When enough people signal the same Upgrade, a curator forms them into a team and gives it a first meeting time.
+            Each mission is an Upgrade: a story of an achieved future, told in a game. Join one and you're a Mission Player: a curator forms
+            teams from each mission's players, mixing the five characters and the elements.
           </p>
-          {!upgrades ? (
-            <p className="up-muted up-loading-rest">Loading the Upgrades.</p>
+          {failed ? (
+            failed
+          ) : !upgrades ? (
+            <div className="up-loading-rest">
+              <p className="sr-only">Loading the missions.</p>
+              <div className="up-missions" aria-hidden="true">
+                <div className="up-mission-ghost" />
+                <div className="up-mission-ghost" />
+                <div className="up-mission-ghost" />
+              </div>
+            </div>
           ) : upgrades.length === 0 ? (
-            <div className="up-card">
-              <p className="up-p" style={{ margin: 0 }}>
-                No Upgrades here yet. The first ones arrive with the Quest's launch. Spoke one in a game? Write to{" "}
-                <a href={`mailto:${UP_LINKS.email}`}>{UP_LINKS.email}</a>.
+            <div className="up-callout up-quest-block">
+              <p className="up-p">
+                The first missions arrive with this Quest's launch. Until then, the other Quests' missions are open to you
+                {game ? "." : ", and any of the twelve games in 2027 can name an Upgrade for this one."}
               </p>
+              <div className="up-row">
+                <Link href="/quests" className="up-btn up-btn-ghost">See every Quest</Link>
+                {!game && <Link href="/games" className="up-btn up-btn-ghost">See the 2027 games</Link>}
+              </div>
             </div>
           ) : (
             <>
-              {examples && (
-                <p className="up-p">These are examples, until this Quest's first Upgrades come out of a game.</p>
-              )}
-              <div className="up-grid up-grid-2">
+              {examples && <p className="up-p">These are examples, until this Quest's first Upgrades come out of a game.</p>}
+              <div className="up-missions">
                 {upgrades.map((u) => (
                   <Fragment key={u.slug}>{card?.(u)}</Fragment>
                 ))}
               </div>
+              {legend && <div className="up-quest-legend">{legend}</div>}
+              {score.length > 0 && (
+                <div className="up-quest-score">
+                  <h3 className="up-h3" id="up-q-score">This Quest's score</h3>
+                  <div className="up-score">
+                    {score.map((s) => (
+                      <div key={s.label} className="up-stat"><span className="up-stat-value">{s.n}</span><span className="up-stat-label">{s.label}</span></div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </>
           )}
         </div>
       </section>
 
-      {/* The score opened the page until 2026-12-22, and on every Quest it read
-          0 five times, so the first thing a visitor saw was that nobody was
-          here. It shows once a count is above 0, and follows the Upgrades, so
-          its arrival moves nothing. */}
-      {scored && (
-        <section className="up-section" aria-labelledby="up-q-score">
-          <div className="up-wrap">
-            <h2 className="up-h2" id="up-q-score">This Quest's score</h2>
-            <div className="up-score">
-              <div className="up-stat"><span className="up-stat-value">{named}</span><span className="up-stat-label">Upgrades named</span></div>
-              <div className="up-stat"><span className="up-stat-value">{curated}</span><span className="up-stat-label">Curated</span></div>
-              <div className="up-stat"><span className="up-stat-value">{adopted}</span><span className="up-stat-label">Taken on by a team</span></div>
-              <div className="up-stat"><span className="up-stat-value">0</span><span className="up-stat-label">Backed, from 2028</span></div>
-              <div className="up-stat"><span className="up-stat-value">0</span><span className="up-stat-label">Verified, from 2028</span></div>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Only once the Upgrades are in. Drawn before them, the Council was pushed
-          1,100 pixels down a phone while someone was reading it (2026-12-22). */}
-      {upgrades && (
-        <section className="up-section" aria-labelledby="up-q-council">
-          <div className="up-wrap">
-            <div className="up-grid up-grid-2">
-              <div className="up-card">
-                <h2 className="up-h2" id="up-q-council">The Quest Council</h2>
-                <p className="up-p">
-                  A Quest opens with a founding Council of up to twelve people, invited by its Steward or by United Planet, with Gaia as the
-                  thirteenth member. The Council curates this Quest's Upgrades and invites teams to take them on. Gaia brings the voices not in the
-                  room and speaks for the living planet. She never votes: people decide.
-                </p>
-                <p className="up-p">
-                  Taking part is open to everyone with a passport: signal an Upgrade and you're a Mission Player who can be placed in its team,
-                  without the Council's approval. The Council approves roles, such as its own members.
-                </p>
-                <ul className="up-list">
-                  {UP_COUNCIL_ROLES.map((r) => (
-                    <li key={r.key}>
-                      <strong>{r.name}.</strong> <span className="up-muted">{r.line}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="up-small up-muted" style={{ marginTop: 12 }}>
-                  Say which roles call you on <Link href="/passport">your passport</Link>.
-                </p>
-                <Link href={`/quests/${quest.slug}/council`} className="up-btn up-btn-ghost">Meet this Council</Link>
-              </div>
-              <div className="up-card">
-                <h2 className="up-h2">Steward and Partner</h2>
-                <p className="up-p">
-                  A <strong>Quest Steward</strong> is a person: someone with deep expertise who leads the Quest's launch and its first curation, and
-                  gathers its partners.
-                </p>
-                <p className="up-p">
-                  A <strong>Quest Partner</strong> is an organisation that anchors the Quest for a year, sits on its Council and, ideally, co-hosts
-                  its UP Game. Its support goes into mapping everything the archive holds on this Quest, into its Quest agent and into its
-                  documentary episode.
-                </p>
-                <a className="up-btn up-btn-ghost" href={partnerMail}>Become a Quest Partner</a>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
+      {(upgrades || failed) && children}
     </>
   );
 }

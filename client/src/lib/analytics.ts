@@ -15,7 +15,6 @@
  * POST simply 404s and is ignored. Nothing here ever throws into the UI.
  */
 
-import { getCsrfToken } from "@/hooks/useCsrfToken";
 
 type EventProperties = Record<string, string | number | boolean | undefined>;
 
@@ -67,14 +66,10 @@ export function track(eventName: string, props?: EventProperties): void {
   };
 
   try {
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
-    const csrf = getCsrfToken();
-    if (csrf) headers["x-csrf-token"] = csrf;
-
     // keepalive lets the request survive a navigation (CTA click -> new page).
     void fetch(ENDPOINT, {
       method: "POST",
-      headers,
+      headers: { "Content-Type": "application/json" },
       credentials: "include",
       keepalive: true,
       body: JSON.stringify(payload),
@@ -142,9 +137,6 @@ export const analytics = {
   /** Generic share action (Web Share or copy link) */
   shareClicked: (where: string, method: "web_share" | "copy" | string) =>
     track("share_clicked", { where, method }),
-
-  /** User opened the SiteTour / AI guide */
-  siteTourOpened: () => track("site_tour_opened"),
 
   /** User joined the Custom Land Game waitlist */
   customGameWaitlistJoined: () => track("custom_game_waitlist_joined"),

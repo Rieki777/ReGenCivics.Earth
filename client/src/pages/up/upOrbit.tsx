@@ -23,6 +23,7 @@ import {
 } from "@shared/upGame";
 import { UP_SEAT_KEYS, upSeatCountLabel, upSeatName, upSeatNeedLine, type UpSeat } from "@shared/upSeats";
 import { ElementMark, SignalButton, formatDateRange, upImg } from "./upUi";
+import { RING_STEP, RingMoon, RingSky, ringPoint, ringSegment, ringSegmentClass } from "./upRing";
 
 // ── Characters ───────────────────────────────────────────────────────────
 
@@ -92,13 +93,15 @@ export type MissionData = {
   seats: UpSeat[];
 };
 
-export function MissionCard({ mission, mine }: { mission: MissionData; mine?: { teamId: number | null } }) {
-  const quest = getUpQuest(mission.questSlugs[0]);
+/** `here`: the Quest whose page the card is on. The card then names the other Quests the mission sits in. */
+export function MissionCard({ mission, mine, here }: { mission: MissionData; mine?: { teamId: number | null }; here?: string }) {
+  const quest = getUpQuest(here ?? mission.questSlugs[0]);
   const league: UpLeagueKey = quest?.league ?? "water";
+  const others = here ? mission.questSlugs.filter((q) => q !== here).map((q) => getUpQuest(q)?.name).filter(Boolean) : [];
   return (
     <article className={`up-mission up-mission-${league}`}>
       <div className="up-mission-top">
-        <span className="up-mission-quest">{quest?.name ?? "A Quest"}</span>
+        <span className={`up-mission-quest${others.length > 0 ? " up-mission-also" : ""}`}>{others.length > 0 ? `Also in ${others.join(" and ")}` : (quest?.name ?? "A Quest")}</span>
         <span className="up-mission-left">{upSeatCountLabel(mission.seats)}</span>
       </div>
       <h3 className="up-mission-title">
@@ -119,27 +122,6 @@ export function MissionCard({ mission, mine }: { mission: MissionData; mine?: { 
 }
 
 // ── The Quest ring ───────────────────────────────────────────────────────
-
-const C = 300;
-const SEG = 360 / 16;
-
-function point(r: number, deg: number): [number, number] {
-  const a = (deg * Math.PI) / 180;
-  return [C + r * Math.cos(a), C + r * Math.sin(a)];
-}
-const f = (n: number) => n.toFixed(2);
-
-function segmentPath(i: number, on: boolean): string {
-  const a0 = -90 + i * SEG + 1.2;
-  const a1 = -90 + (i + 1) * SEG - 1.2;
-  const outer = on ? 262 : 250;
-  const inner = on ? 204 : 212;
-  const [x0, y0] = point(outer, a0);
-  const [x1, y1] = point(outer, a1);
-  const [x2, y2] = point(inner, a1);
-  const [x3, y3] = point(inner, a0);
-  return `M${f(x0)} ${f(y0)} A${outer} ${outer} 0 0 1 ${f(x1)} ${f(y1)} L${f(x2)} ${f(y2)} A${inner} ${inner} 0 0 0 ${f(x3)} ${f(y3)} Z`;
-}
 
 function todayIso(now: Date = new Date()): string {
   return now.toISOString().slice(0, 10);
@@ -175,40 +157,21 @@ export function QuestRing({ missionCount }: { missionCount: (questSlug: string) 
   const league = getUpLeague(quest.league);
   const game = UP_GAMES_2027.find((g) => g.questSlug === quest.slug);
   const count = missionCount(quest.slug);
-  const [moonX, moonY] = point(284, -90 + (sel + 0.5) * SEG);
 
   return (
     <div className="up-ring-block">
       <div className="up-ring">
         <svg className="up-ring-svg" viewBox="0 0 600 600" aria-hidden="true">
-          <defs>
-            <radialGradient id="up-ring-planet" cx="38%" cy="30%" r="75%">
-              <stop offset="0" stopColor="#3a2390" />
-              <stop offset="0.55" stopColor="#1d0e52" />
-              <stop offset="1" stopColor="#0e0530" />
-            </radialGradient>
-            <radialGradient id="up-ring-halo" cx="50%" cy="50%" r="50%">
-              <stop offset="0.55" stopColor="#45bde5" stopOpacity="0.34" />
-              <stop offset="0.78" stopColor="#66c4ab" stopOpacity="0.1" />
-              <stop offset="1" stopColor="#66c4ab" stopOpacity="0" />
-            </radialGradient>
-          </defs>
-          <circle cx={C} cy={C} r={300} fill="url(#up-ring-halo)" />
-          <circle cx={C} cy={C} r={166} fill="url(#up-ring-planet)" />
-          <circle cx={C} cy={C} r={166} fill="none" stroke="rgba(175,255,255,0.7)" strokeWidth={2} />
-          <path d="M150 252 Q300 214 450 252" fill="none" stroke="rgba(180,230,255,0.12)" strokeWidth={10} />
-          <path d="M140 320 Q300 360 460 320" fill="none" stroke="rgba(215,255,205,0.08)" strokeWidth={14} />
-          <circle cx={C} cy={C} r={270} fill="none" stroke="rgba(214,208,242,0.22)" strokeWidth={1} strokeDasharray="2 8" />
+          <RingSky />
           {UP_QUESTS.map((q, i) => (
             <path
               key={q.slug}
-              className={`up-ring-seg up-ring-${q.league}${q.stage === "launching" ? "" : ` up-ring-${q.stage}`}${i === sel ? " up-ring-on" : ""}`}
-              d={segmentPath(i, i === sel)}
+              className={ringSegmentClass(q, i === sel)}
+              d={ringSegment(i, i === sel)}
               onClick={() => go(i, false)}
             />
           ))}
-          <circle cx={f(moonX)} cy={f(moonY)} r={9} fill="#ffffff" />
-          <circle cx={f(moonX)} cy={f(moonY)} r={16} fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth={2} />
+          <RingMoon index={sel} />
         </svg>
         <div className={`up-ring-centre up-element-${quest.league}`} aria-hidden="true">
           <ElementMark league={quest.league} />
@@ -217,7 +180,7 @@ export function QuestRing({ missionCount }: { missionCount: (questSlug: string) 
         </div>
         <div className="up-ring-picks" role="radiogroup" aria-label="The sixteen Quests" onKeyDown={onKey}>
           {UP_QUESTS.map((q, i) => {
-            const [x, y] = point(231, -90 + (i + 0.5) * SEG);
+            const [x, y] = ringPoint(231, -90 + (i + 0.5) * RING_STEP);
             return (
               <button
                 key={q.slug}

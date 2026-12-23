@@ -8,6 +8,10 @@ name: UI audit
 #   gh workflow run ui-audit.yml --ref <branch> -f stories="a b c"    only these
 #   git push origin HEAD:audit/<name>                                 every story
 #
+# A push to audit/** runs only the stories named on a "Stories:" line of its
+# last commit's message, when there is one ("Stories: audit-selftest
+# dialog-footer"). The audit-selftest story only runs when named.
+#
 # Read the findings on the run's summary page. It needs no secrets, and it is
 # not part of CI: a story that fails today fails for every change until it is
 # fixed, and a check that is always red teaches people to ignore red.
@@ -35,11 +39,15 @@ jobs:
     timeout-minutes: 2
     outputs:
       parts: ${{ steps.parts.outputs.parts }}
+      stories: ${{ steps.parts.outputs.stories }}
     steps:
       - id: parts
         env:
           STORIES: ${{ inputs.stories }}
+          MESSAGE: ${{ github.event.head_commit.message }}
         run: |
+          if [ -z "$STORIES" ]; then STORIES=$(printf '%s\n' "$MESSAGE" | sed -n 's/^Stories: *//p' | head -n 1 | tr -cd 'a-z0-9 -'); fi
+          echo "stories=$STORIES" >> "$GITHUB_OUTPUT"
           if [ -n "$STORIES" ]; then echo 'parts=["1/1"]'; else echo 'parts=["1/8","2/8","3/8","4/8","5/8","6/8","7/8","8/8"]'; fi >> "$GITHUB_OUTPUT"
 
   audit:
@@ -70,7 +78,7 @@ jobs:
 
       - name: Audit
         env:
-          STORIES: ${{ inputs.stories }}
+          STORIES: ${{ needs.plan.outputs.stories }}
           AUDIT_PART: ${{ matrix.part }}
         run: |
           set -o pipefail
@@ -79,12 +87,22 @@ jobs:
 
       - name: Findings on the summary page
         if: always()
+        # A part that stopped early (an install that failed, a crash) has no
+        # closing line, and its stories were never checked: it used to read
+        # "No findings." here all the same.
         run: |
           {
             echo "### Stories ${{ matrix.part }}"
-            echo '```'
-            grep -vE '^✓' audit.log || echo "No findings."
-            echo '```'
+            if [ -s audit.log ] && tail -n 1 audit.log | grep -qE '^(No findings|[0-9]+ finding\(s\)) \([0-9]+ stor(y|ies)\)\.$'; then
+              echo '```'
+              grep -vE '^✓' audit.log
+              echo '```'
+            else
+              echo "**This part did not finish, so its stories were not checked.** The end of its log:"
+              echo '```'
+              tail -n 30 audit.log 2>/dev/null || echo "(no log: the audit never started)"
+              echo '```'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the screenshots

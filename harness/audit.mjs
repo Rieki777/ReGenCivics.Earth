@@ -17,7 +17,7 @@ import { chromium } from "playwright";
 import { fileURLToPath } from "url";
 import path from "path";
 import fs from "fs";
-import { revealAll, runFocusChecks, runFocusReturnChecks, runKeyChecks, runPageChecks } from "./audit-checks.mjs";
+import { missingPictures, revealAll, runFocusChecks, runFocusReturnChecks, runKeyChecks, runPageChecks, watchPictures } from "./audit-checks.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SHOTS = path.join(here, "shots");
@@ -36,6 +36,12 @@ const storySrc = fs.readFileSync(path.join(here, "stories.tsx"), "utf8");
 const block = storySrc.split("export const STORIES")[1] ?? "";
 const keys = [...block.matchAll(/^\s{2}"([^"]+)":\s*\{/gm)].map((m) => m[1]);
 const wanted = process.argv.slice(2);
+// A name that matches no story used to run nothing and say "No findings".
+const unknown = wanted.filter((w) => !keys.includes(w));
+if (unknown.length) {
+  console.error(`No story called ${unknown.map((n) => `"${n}"`).join(", ")}. The stories are in harness/stories.tsx.`);
+  process.exit(2);
+}
 // AUDIT_PART=3/8 takes every eighth story from the third, so eight machines share a full run.
 const [part, parts] = (process.env.AUDIT_PART || "1/1").split("/").map(Number);
 const stories = keys
@@ -330,6 +336,28 @@ const BEFORE = {
     await page.getByRole("combobox", { name: "Search bioregions" }).waitFor({ timeout: 5_000 });
     await page.waitForTimeout(200);
   },
+  // Windows measured open (review of PR 283, 2026-12-23).
+  "site-search-open": async (page) => {
+    await page.evaluate(() => window.dispatchEvent(new Event("open-command-palette")));
+    await page.getByRole("dialog", { name: "Site search" }).waitFor({ timeout: 5_000 });
+    await page.getByPlaceholder(/Search pages/).fill("land");
+    await page.waitForTimeout(600);
+  },
+  "calculator-weights-open": async (page) => {
+    await page.getByRole("button", { name: /View Current Weights/ }).click();
+    await page.getByRole("dialog").waitFor({ timeout: 5_000 });
+    await page.waitForTimeout(600);
+  },
+  "community-delete-thread": async (page) => {
+    const del = page.getByRole("button", { name: "Delete post" });
+    await del.waitFor({ timeout: 10_000 }).catch(async () => {
+      throw new Error(`no Delete post button; the story reads: ${(await page.locator(ROOT).innerText()).replace(/\s+/g, " ").slice(0, 300)}`);
+    });
+    await del.focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("dialog", { name: /Delete Thread\?/ }).waitFor({ timeout: 5_000 });
+    await page.waitForTimeout(400);
+  },
   // Sign-in (2026-12-23): what follows "Send login link", in the dialog and on
   // the page behind it.
   "sign-in-sent": async (page) => {
@@ -394,6 +422,7 @@ for (const story of stories) {
     try {
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
+    watchPictures(page);
     await page.goto(`http://localhost:${port}/?story=${story}`, { waitUntil: "networkidle", timeout: LOAD_MS });
     await page.waitForSelector(`[data-harness-story="${story}"]`, { timeout: LOAD_MS, state: "attached" });
     await useStoryTheme(page);
@@ -416,12 +445,15 @@ for (const story of stories) {
     }
     // Last, since a control that takes another's key also acts on it.
     failures.push(...(await runKeyChecks(page, ROOT)));
+    failures.push(...missingPictures(page));
     const unique = [...new Set(failures)];
     console.log(`${unique.length ? "✗" : "✓"} ${story} (${vp.name})${unique.length ? `: ${unique.length}` : ""}`);
     for (const f of unique) console.log(`    ${f}`);
     total += unique.length;
     } catch (err) {
-      console.log(`✗ ${story} (${vp.name}): could not run: ${String(err).split("\n")[0]}`);
+      // Playwright says why it waited on the lines after the first.
+      const why = String(err).split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 5).join(" | ");
+      console.log(`✗ ${story} (${vp.name}): could not run: ${why}`);
       total += 1;
     }
     await page.close();
@@ -430,5 +462,7 @@ for (const story of stories) {
 
 await browser.close();
 await server.close();
-console.log(total ? `\n${total} finding(s).` : "\nNo findings.");
+// The last line says the run finished: the GitHub workflow looks for it.
+const counted = `(${stories.length} ${stories.length === 1 ? "story" : "stories"})`;
+console.log(total ? `\n${total} finding(s) ${counted}.` : `\nNo findings ${counted}.`);
 process.exit(total ? 1 : 0);

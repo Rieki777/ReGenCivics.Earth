@@ -17,7 +17,7 @@ For every new procedure:
 - [ ] One number per procedure. A procedure that calls `checkRateLimit(ctx, <action>)` or carries `rateLimited({ windowMs, max })` already counts its callers: leave it out of the table, or its callers get two waits. Counting is the same everywhere: per account, or per connection when signed out, and a refused call does not count.
 - [ ] The page shows the refusal. When the error's code is `TOO_MANY_REQUESTS`, show its message, which says how long to wait (`waitOr` in `client/src/lib/requestErrors.ts`).
 - [ ] Renaming or removing a procedure takes its line in that table with it. `server/procedure-limits-names.test.ts` checks.
-- [ ] A new procedure kind is built from `baseProcedure` in `server/_core/trpc.ts`, so the table and the CSRF check come with it.
+- [ ] A new procedure kind is built from `baseProcedure` in `server/_core/trpc.ts`, so the table and the check that a change comes from our own pages come with it. An Express route that changes something with the sign-in cookie calls `fromAnotherSite(req.headers)` itself.
 - [ ] If it touches tokens, does it use `db.creditPrivateTokens` (writes) and `playerProfiles.getMyTokens` (reads)? Never write public balances.
 - [ ] If it touches another user's resource, does it verify ownership / admin status?
 

@@ -6,7 +6,7 @@ import UpFooter from "./UpFooter";
 import { UpBaseContext, UpSignInProvider, upImg } from "./upUi";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
-import { UP_JOIN_KEY } from "./upJoinKey";
+import { takeJoinCode } from "./upJoinKey";
 import { usePendingAfterSignIn } from "./usePendingAfterSignIn";
 import { upPageMeta } from "@shared/upMeta";
 
@@ -93,22 +93,12 @@ function useRecordJoinCode() {
   const utils = trpc.useUtils();
   const record = trpc.upGame.recordJoinCode.useMutation({
     onSettled: () => {
-      try {
-        localStorage.removeItem(UP_JOIN_KEY);
-      } catch {
-        /* storage blocked */
-      }
       utils.upGame.me.invalidate();
     },
   });
   useEffect(() => {
     if (!isAuthenticated || record.isPending || record.isSuccess) return;
-    let code: string | null = null;
-    try {
-      code = localStorage.getItem(UP_JOIN_KEY);
-    } catch {
-      code = null;
-    }
+    const code = takeJoinCode();
     if (code) record.mutate({ code });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated]);

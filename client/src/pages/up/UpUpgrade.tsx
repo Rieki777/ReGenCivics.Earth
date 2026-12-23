@@ -8,6 +8,7 @@ import { UP_SITE_NAME } from "@shared/upMeta";
 import { CopyField, StatusBadge, useUpSignIn, useUpUrl } from "./upUi";
 import UpNotFound from "./UpNotFound";
 import { formatTimecode } from "@shared/upTranscript";
+import { DidNotLoad, didNotLoad } from "./UpDidNotLoad";
 
 export default function UpUpgrade({ slug }: { slug: string }) {
   const query = trpc.upGame.upgrade.useQuery({ slug }, { staleTime: 15_000 });
@@ -41,7 +42,17 @@ export default function UpUpgrade({ slug }: { slug: string }) {
   });
   const unsignal = trpc.upGame.unsignal.useMutation({ onSuccess: refresh, onError: (e) => toast.error(e.message) });
 
-  if (query.isLoading) {
+  if (didNotLoad(query)) {
+    return (
+      <section className="up-hero">
+        <div className="up-wrap">
+          <h1 className="up-h1">This Upgrade didn't load</h1>
+          <DidNotLoad query={query}>It may be the connection. Try again in a moment.</DidNotLoad>
+        </div>
+      </section>
+    );
+  }
+  if (query.data === undefined) {
     return (
       <section className="up-hero">
         <div className="up-wrap"><p className="up-muted">Loading the Upgrade.</p></div>

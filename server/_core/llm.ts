@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { reportRefusedKey } from "../lib/aiKeyAlert";
 import { ENV } from "./env";
 
 export type Role = "system" | "user" | "assistant";
@@ -104,6 +105,14 @@ export class LLMBudgetExceededError extends Error {
         `Resets at midnight UTC. Raise LLM_DAILY_${which === "calls" ? "CALL" : "TOKEN"}_BUDGET if intentional.`
     );
     this.name = "LLMBudgetExceededError";
+  }
+}
+
+/** No provider answered. The provider's own error is the cause, for the log. */
+export class LLMUnavailableError extends Error {
+  constructor(cause: unknown) {
+    super("The AI can't answer right now. Please try again in a little while.", { cause });
+    this.name = "LLMUnavailableError";
   }
 }
 
@@ -469,6 +478,50 @@ function providerChain(task: LLMTask): ProviderEntry[] {
   return chain;
 }
 
+/**
+ * A provider that refused our key goes last for a while, so that nobody waits
+ * for the same refusal on every question. A new key means a new server, which
+ * starts without this.
+ */
+const REFUSED_FOR_MS = 10 * 60 * 1000;
+const refusedUntil = new Map<ProviderEntry["provider"], number>();
+
+/** The chain in the order to ask it now. */
+function askingOrder(task: LLMTask): ProviderEntry[] {
+  const refused = (e: ProviderEntry) => (refusedUntil.get(e.provider) ?? 0) > Date.now();
+  const chain = providerChain(task);
+  return [...chain.filter((e) => !refused(e)), ...chain.filter(refused)];
+}
+
+/** Test-only reset. */
+export function _forgetRefusedKeysForTests(): void {
+  refusedUntil.clear();
+}
+
+/**
+ * What to do with an error from `chain[i]`: "next" to ask the next provider, or
+ * the error to throw. A refused key is remembered and the owner is told.
+ */
+function afterError(err: unknown, chain: ProviderEntry[], i: number): "next" | { error: unknown } {
+  const { provider } = chain[i];
+  const next = chain[i + 1];
+  if (isRefusedKey(err)) {
+    refusedUntil.set(provider, Date.now() + REFUSED_FOR_MS);
+    const standIn = chain.find((e) => e.provider !== provider && (refusedUntil.get(e.provider) ?? 0) <= Date.now());
+    void reportRefusedKey(provider, standIn?.provider ?? null);
+  }
+  const said = `${(err as any)?.status ?? "no answer"}: ${providerMessage(err)}`;
+  if (next && isFailoverError(err)) {
+    console.warn(`[llm] ${provider} did not answer (${said}). Asking ${next.provider}.`);
+    return "next";
+  }
+  // A provider's own error names the provider and what it refused. That is for
+  // our log, and the visitor gets plain words.
+  if (typeof (err as any)?.status !== "number" && !isUnreachable(err)) return { error: err };
+  console.error(`[llm] no AI answer. ${provider} said ${said}`);
+  return { error: new LLMUnavailableError(err) };
+}
+
 /** Test-only view of the resolved chain (provider + model per hop). */
 export function _providerChainForTests(task: LLMTask): Array<{ provider: string; model: string }> {
   return providerChain(task).map((e) => ({ provider: e.provider, model: e.model }));
@@ -483,22 +536,52 @@ export function _providerChainForTests(task: LLMTask): Array<{ provider: string;
  * model-routing failures (a deprecated slug 404, or OpenRouter's "No allowed
  * providers are available for the selected model") also fail over: they took
  * every AI feature down at once on 2026-07-14, and the direct Anthropic path
- * still works when they happen. A retired model arrives as "No endpoints found
+ * still works when they happen. So does a refused key (isRefusedKey), which
+ * did the same on 2026-12-23, and a provider that is down or can't be
+ * reached. A retired model arrives as "No endpoints found
  * for openai/gpt-4o-mini", which says neither "model" nor "provider", so that
- * wording is matched by name. Other ordinary errors (bad request, 401) do
- * NOT fail over, so real bugs still surface. Exported for testing.
+ * wording is matched by name. Other ordinary errors (a bad request) do NOT
+ * fail over, so real bugs still surface. Exported for testing.
  */
 export function isFailoverError(err: any): boolean {
   const status = err?.status ?? err?.statusCode;
-  if (status === 402 || status === 410 || status === 429 || status === 529) return true;
-  const msg = String(err?.error?.message ?? err?.message ?? "").toLowerCase();
+  if (status === 402 || status === 408 || status === 410 || status === 429 || isRefusedKey(err)) return true;
+  if (status >= 500 || isUnreachable(err)) return true;
+  const msg = providerMessage(err).toLowerCase();
   if (status === 404) return /model|provider|no endpoints/.test(msg);
   if (/no allowed providers|no endpoints found|no available model provider|not a valid model/.test(msg)) return true;
   // "The model X has been retired", in whichever word the maker chose. "model"
   // has to come first, so "`temperature` is deprecated for this model" stays an
   // ordinary bad request.
   if (/\bmodel\b.*\b(deprecated|retired|decommissioned|discontinued|no longer (available|supported))\b/.test(msg)) return true;
-  return /credit|billing|quota|insufficient|balance|payment required|rate limit|over.?loaded/.test(msg);
+  return /credit|billing|quota|budget|insufficient|balance|payment required|rate limit|over.?loaded/.test(msg);
+}
+
+/**
+ * What the provider said. The SDK's own message is the whole answer as text,
+ * the question it repeats included, so the provider's sentence comes first.
+ */
+function providerMessage(err: any): string {
+  return String(err?.error?.error?.message ?? err?.error?.message ?? err?.message ?? "");
+}
+
+/** The question never got there: the SDK's connection errors carry no status, and its timeouts say so. */
+function isUnreachable(err: any): boolean {
+  return err != null && err.status === undefined && /^(connection error|request timed out)/i.test(String(err.message ?? ""));
+}
+
+/**
+ * The provider turned our key away: revoked, deleted, or mistyped in the
+ * settings. A 403 counts only when it is about the key, because OpenRouter also
+ * answers 403 to a message its moderation flagged, and another provider is no
+ * way around that.
+ */
+export function isRefusedKey(err: any): boolean {
+  const status = err?.status ?? err?.statusCode;
+  if (status === 401) return true;
+  if (status !== 403) return false;
+  const msg = providerMessage(err).toLowerCase();
+  return /\bkey\b|credential|permission|disabled/.test(msg) && !/moderation|flagged/.test(msg);
 }
 
 async function withRetry<T>(fn: () => Promise<T>, retries = 3): Promise<T> {
@@ -522,21 +605,15 @@ async function withRetry<T>(fn: () => Promise<T>, retries = 3): Promise<T> {
  * next provider when the current one signals credit/quota/rate limits.
  */
 async function withProviderFailover<T>(task: LLMTask, run: (entry: ProviderEntry) => Promise<T>): Promise<T> {
-  const chain = providerChain(task);
-  let lastErr: unknown;
-  for (let i = 0; i < chain.length; i++) {
+  const chain = askingOrder(task);
+  for (let i = 0; ; i++) {
     try {
       return await withRetry(() => run(chain[i]));
     } catch (err) {
-      lastErr = err;
-      if (i < chain.length - 1 && isFailoverError(err)) {
-        console.warn(`[llm] ${chain[i].provider} unavailable (${(err as any)?.status ?? "err"}); failing over to ${chain[i + 1].provider}`);
-        continue;
-      }
-      throw err;
+      const then = afterError(err, chain, i);
+      if (then !== "next") throw then.error;
     }
   }
-  throw lastErr;
 }
 
 export async function streamLLM(
@@ -553,9 +630,8 @@ export async function streamLLM(
     .filter((m) => m.role !== "system")
     .map(toAnthropicMessage);
 
-  const chain = providerChain(params.task ?? "standard");
-  let lastErr: unknown;
-  for (let i = 0; i < chain.length; i++) {
+  const chain = askingOrder(params.task ?? "standard");
+  for (let i = 0; ; i++) {
     const { provider, client, model } = chain[i];
     const reasoning = provider === "openrouter" && isReasoningModel(model);
     let emitted = false;
@@ -577,18 +653,14 @@ export async function streamLLM(
       recordLLMUsage(inputChars, outputChars);
       return;
     } catch (err) {
-      lastErr = err;
       // Only fail over before any text reached the client. Credit/quota errors
       // happen at request time (before the first chunk), so the case we care
       // about still fails over; failing over mid-stream would double the answer.
-      if (!emitted && i < chain.length - 1 && isFailoverError(err)) {
-        console.warn(`[llm] stream ${provider} unavailable; failing over to ${chain[i + 1].provider}`);
-        continue;
-      }
-      throw err;
+      if (emitted) throw err;
+      const then = afterError(err, chain, i);
+      if (then !== "next") throw then.error;
     }
   }
-  throw lastErr;
 }
 
 export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {

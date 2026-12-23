@@ -96,7 +96,7 @@ describe("applyUpShell (ADR-81)", () => {
     const fp = upFirstPaintHtml("", "/quests/nutritious-food");
     const out = applyUpShell(SHELL, assetsDir(["UpApp-E1.js", "UpApp-E2.css"], { "UpApp-E2.css": ".up-root{}" }), { firstPaint: fp });
     expect(out).toContain('<h1 class="up-h1">Nutritious Food</h1>');
-    expect(out).toContain("Loading the Upgrades.");
+    expect(out).toContain("Loading the missions.");
     expect(out).toContain("<style data-up-css>");
     expect(out.indexOf("Nutritious Food</h1>")).toBeLessThan(out.indexOf('<div id="root">'));
   });
@@ -119,7 +119,7 @@ describe("applyUpShell (ADR-81)", () => {
       expect([file, /^import\s+"/m.test(src)]).toEqual([file, false]);
     };
     ["UpHomeHero.tsx", "UpQuestsView.tsx", "UpQuestView.tsx"].forEach(visit);
-    expect([...seen].sort()).toEqual(["UpHomeHero.tsx", "UpQuestView.tsx", "UpQuestsView.tsx", "upMarks.tsx"]);
+    expect([...seen].sort()).toEqual(["UpHomeHero.tsx", "UpQuestView.tsx", "UpQuestsView.tsx", "upMarks.tsx", "upRing.tsx"]);
   });
 
   it("takes every word about the hub out of the real page's head", () => {
