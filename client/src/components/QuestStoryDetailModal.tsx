@@ -86,6 +86,7 @@ export function QuestStoryDetailModal({ story, onClose }: QuestStoryDetailModalP
       aria-label="Quest story"
     >
       <div
+        // touch-ok: not a control: the panel stops a click inside it from reaching the backdrop that closes it
         className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >

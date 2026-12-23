@@ -108,7 +108,9 @@ function FeedCard({ entry, onOpen }: { entry: any; onOpen: (entry: any) => void 
                 decoding="async"
               />
             ) : (
-              <div className="absolute inset-0 flex items-center justify-center text-white/60">
+              <div
+                // tap-audit-ok: inside the story card's button; a tap here opens the story
+                className="absolute inset-0 flex items-center justify-center text-white/60">
                 <VideoIcon className="w-12 h-12" />
               </div>
             )}

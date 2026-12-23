@@ -671,7 +671,9 @@ function FirstMateDrawer({ conciergeAboard, onItinerary, onClose }: {
 }) {
   return (
     <div className="fixed inset-0 z-[1200]" role="dialog" aria-modal="true" aria-label="Plan your voyage with the First Mate">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div
+        // touch-ok: the dim backdrop: a tap outside closes; the Close button or Escape does the same for keyboards
+        className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="absolute inset-y-0 right-0 w-full sm:w-[440px] max-w-full bg-background shadow-2xl overflow-y-auto pb-[env(safe-area-inset-bottom)]">
         <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b bg-background px-5 py-4">
           <div>
@@ -720,8 +722,12 @@ function DatasetOfferDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[1200] flex items-start sm:items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-label="Add your database to the map">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+    <div
+      // tap-audit-ok: modal layer, mounted only while open; a tap outside the panel closes it
+      className="fixed inset-0 z-[1200] flex items-start sm:items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-label="Add your database to the map">
+      <div
+        // touch-ok: the dim backdrop: a tap outside closes; the Close button or Escape does the same for keyboards
+        className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="relative bg-background rounded-2xl shadow-2xl w-full max-w-lg my-8 p-6">
         <div className="flex items-start justify-between gap-3 mb-3">
           <div>

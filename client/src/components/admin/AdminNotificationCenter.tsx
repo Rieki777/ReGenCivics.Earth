@@ -100,6 +100,7 @@ export function AdminNotificationCenter({ open, onClose }: Props) {
 
   return (
     <div
+      // tap-audit-ok: drawer layer, mounted only while open; a tap outside the drawer closes it
       className="fixed inset-0 z-50 flex justify-end"
       onClick={onClose}
       role="dialog"
@@ -108,6 +109,7 @@ export function AdminNotificationCenter({ open, onClose }: Props) {
       onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}
     >
       <div
+        // touch-ok: not a control: the panel stops a click inside it from reaching the backdrop that closes it
         className="w-full max-w-sm h-full bg-[#f8f5f0] border-l border-[#1a472a]/10 shadow-2xl flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >

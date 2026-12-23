@@ -139,6 +139,7 @@ export function SeasonalHarvestReview({ seasonData, onClose }: Props) {
 
   return (
     <div
+      // tap-audit-ok: modal layer with its own dim backdrop (inline style); it covers the page on purpose
       className="fixed inset-0 z-50 flex items-center justify-center"
       style={{ backgroundColor: "rgba(0,0,0,0.6)", backdropFilter: "blur(6px)" }}
     >

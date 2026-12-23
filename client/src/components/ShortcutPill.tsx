@@ -1,6 +1,10 @@
 /**
  * ShortcutPill, subtle ⌘K prompt that appears briefly for first-time visitors,
  * then stays as a small hint in the corner. Clicking it opens the CommandPalette.
+ *
+ * Desktop only, above the 65px bottom navigation: at bottom-6 it sat behind
+ * that bar, so nobody saw it, and on phones, where ⌘K means nothing, the
+ * hub's touch rule dropped it into the page flow (live audit, 2026-12-22).
  */
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
@@ -33,7 +37,7 @@ export function ShortcutPill({ onOpen }: ShortcutPillProps) {
   return (
     <button
       onClick={onOpen}
-      className={`tap-44 fixed bottom-6 right-6 z-40 flex items-center gap-2 bg-[#1a472a]/90 backdrop-blur-sm text-[#7dd87d] border border-[#7dd87d]/30 rounded-full shadow-lg hover:bg-[#1a472a] transition-all duration-500 ${expanded ? 'px-4 py-2' : 'p-2'}`}
+      className={`no-touch-extend hidden md:flex fixed bottom-[84px] right-6 z-40 items-center gap-2 bg-[#1a472a]/90 backdrop-blur-sm text-[#7dd87d] border border-[#7dd87d]/30 rounded-full shadow-lg hover:bg-[#1a472a] transition-[padding,background-color] duration-500 ${expanded ? 'px-4 py-2' : 'p-2'}`}
       aria-label="Open search (⌘K)"
       title="Search (⌘K)"
     >

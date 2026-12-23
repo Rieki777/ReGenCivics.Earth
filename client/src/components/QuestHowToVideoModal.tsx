@@ -74,6 +74,7 @@ export function QuestHowToVideoModal() {
       aria-label="How to play the quests"
     >
       <div
+        // touch-ok: not a control: the panel stops a click inside it from reaching the backdrop that closes it
         className="relative w-full max-w-2xl max-h-[85vh] overflow-hidden rounded-2xl bg-[#0d2818] border border-[#7dd87d]/30 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
@@ -95,7 +96,9 @@ export function QuestHowToVideoModal() {
             // hard drive. Replace the source by uploading the MP4 to
             // /public/videos/quest-how-to.mp4 and the modal will play it
             // automatically next time it opens.
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6 text-white">
+            <div
+              // tap-audit-ok: placeholder filling the empty video box; nothing beneath to tap
+              className="absolute inset-0 flex flex-col items-center justify-center text-center px-6 text-white">
               <div className="w-16 h-16 rounded-full bg-[#7dd87d]/20 border border-[#7dd87d]/40 flex items-center justify-center mb-3">
                 <Play className="w-7 h-7 text-[#7dd87d]" />
               </div>

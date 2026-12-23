@@ -105,6 +105,7 @@ export function MobileTableOfContents({ sections, fallbackTitle = 'Sections', ac
         <div className="fixed inset-0 z-50 md:hidden">
           {/* Backdrop */}
           <div
+            // touch-ok: the dim backdrop: a tap outside closes; the Close button or Escape does the same for keyboards
             className="absolute inset-0 bg-black/50 backdrop-blur-sm"
             onClick={() => setIsOpen(false)}
           />

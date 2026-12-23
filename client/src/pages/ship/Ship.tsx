@@ -132,7 +132,7 @@ export default function Ship() {
           <p>You do not just rent her. You take her on a voyage. Your voyage is charted for you by the ship herself, from the Sea Chart: land projects to serve, springs to drink from, waterfalls and food forests. You sail Cascadia visiting the most beautiful places on earth in reverence and regeneration.</p>
         </div>
         <div className="mt-5">
-          <a href="/blog/the-regen-ship" className="inline-flex items-center gap-1 text-[#2f5d3a] dark:text-[#ffd700] font-semibold underline decoration-2 underline-offset-4 hover:text-[#1a472a] dark:hover:text-[#ffe14d] transition-colors">Read her full story <span aria-hidden="true">→</span></a>
+          <a href="/blog/the-regen-ship" className="inline-flex min-h-6 pointer-coarse:min-h-11 items-center gap-1 text-[#2f5d3a] dark:text-[#ffd700] font-semibold underline decoration-2 underline-offset-4 hover:text-[#1a472a] dark:hover:text-[#ffe14d] transition-colors">Read her full story <span aria-hidden="true">→</span></a>
         </div>
       </ShipSection>
 
@@ -264,7 +264,7 @@ export default function Ship() {
           {/* The quest, as a glowing gold callout */}
           <div data-reveal className="quest-card-gold flex flex-col rounded-2xl p-6 bg-gradient-to-br from-[#ffd700]/20 to-[#d4a574]/10 border border-[#ffd700]/50">
             <Map className="w-10 h-10 text-[#ffd700] mb-3 animate-float" aria-hidden="true" />
-            <p className="uppercase tracking-widest text-xs font-semibold text-[#ffd700] mb-1">The quest</p>
+            <p className="uppercase tracking-widest text-xs font-semibold text-[#ffe680] mb-1">The quest</p>
             <h2 className="text-2xl font-bold mb-2 text-[#ffd700]">Grow the movement and climb the board.</h2>
             <p className="text-white/90 mb-4 flex-1">Share the story, plant a seed, cook in the Galley, refer a land project. Every action scores on a public board, and your crew card lets friends gift you your rented week aboard.</p>
             <Button asChild className="bg-[#ffd700] text-[#1a472a] font-bold hover:bg-[#ffe14d] shadow-[0_0_20px_rgba(255,215,0,0.5)] self-start"><Link href="/ship/quest">Play the quest</Link></Button>

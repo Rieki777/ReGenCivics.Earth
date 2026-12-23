@@ -164,7 +164,9 @@ function VillageSeal() {
         <circle cx="122" cy="100" r="46" fill="none" stroke="#d4a574" strokeWidth="2" />
         <circle cx="100" cy="78" r="28" fill="none" stroke="#f0ebe3" strokeWidth="1.5" opacity="0.7" />
       </svg>
-      <p className="absolute inset-0 grid place-items-center text-center font-bold text-white" style={display}>
+      <p
+        // tap-audit-ok: the diagram's label over a drawing; nothing beneath to tap
+        className="absolute inset-0 grid place-items-center text-center font-bold text-white" style={display}>
         <span className="rounded-full bg-[#0d2818]/90 px-3 py-2 text-sm">Your village</span>
       </p>
     </div>

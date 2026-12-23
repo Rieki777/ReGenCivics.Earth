@@ -47,8 +47,12 @@ export function QuestArtifactsGallery() {
 
       {/* Modal */}
       {open && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
-          <div className="absolute inset-0 bg-black/60" onClick={() => setOpen(false)} />
+        <div
+          // tap-audit-ok: modal layer, mounted only while open; a tap outside the panel closes it
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+          <div
+            // touch-ok: the dim backdrop: a tap outside closes; the Close button or Escape does the same for keyboards
+            className="absolute inset-0 bg-black/60" onClick={() => setOpen(false)} />
           <div className="relative w-full sm:max-w-md max-h-[85vh] bg-[#0d2818] rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
             {/* Header */}
             <div className="flex items-center justify-between p-5 border-b border-white/10">
@@ -58,7 +62,7 @@ export function QuestArtifactsGallery() {
                 </h2>
                 <p className="text-white/70 text-xs mt-0.5">What players are doing right now</p>
               </div>
-              <button onClick={() => setOpen(false)} className="text-white/70 hover:text-white">
+              <button onClick={() => setOpen(false)} aria-label="Close" className="text-white/70 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>

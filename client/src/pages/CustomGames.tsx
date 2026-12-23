@@ -86,7 +86,9 @@ function AmoraShot({
           className="pointer-events-none absolute -top-10 -right-10 w-48 h-48 rounded-full"
           style={{ background: "radial-gradient(circle, rgba(125,216,125,0.18), transparent 70%)" }}
         />
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
+        <div
+          // tap-audit-ok: placeholder words in the empty screenshot box; nothing beneath to tap
+          className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
           <Monitor className="w-8 h-8 text-[#7dd87d]/70" />
           <p className="text-white/85 text-sm md:text-base font-medium leading-snug max-w-xs">
             {caption}
