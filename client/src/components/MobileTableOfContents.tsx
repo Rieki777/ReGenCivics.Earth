@@ -1,3 +1,4 @@
+import { PanelLayer } from "@/components/PanelLayer";
 import { usePanel } from "@/hooks/usePanel";
 import { useState, useCallback } from 'react';
 import { ChevronUp, Compass, X } from 'lucide-react';
@@ -104,7 +105,7 @@ export function MobileTableOfContents({ sections, fallbackTitle = 'Sections', ac
 
       {/* Navigation Drawer - Mobile Only */}
       {isOpen && (
-        <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Jump to section" className="fixed inset-0 z-50 md:hidden">
+        <PanelLayer ref={panelRef} role="dialog" aria-modal="true" aria-label="Jump to section" className="md:hidden">
           {/* Backdrop */}
           <div
             // touch-ok: the dim backdrop: a tap outside closes; the Close button or Escape does the same for keyboards
@@ -167,7 +168,7 @@ export function MobileTableOfContents({ sections, fallbackTitle = 'Sections', ac
               ))}
             </div>
           </div>
-        </div>
+        </PanelLayer>
       )}
     </>
   );

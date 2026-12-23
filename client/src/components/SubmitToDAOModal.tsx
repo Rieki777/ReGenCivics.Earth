@@ -9,6 +9,7 @@
  * If they don't have a URL yet, we show an encouraging message and close.
  */
 import { useState, useEffect } from "react";
+import { PanelLayer } from "@/components/PanelLayer";
 import { usePanel } from "@/hooks/usePanel";
 import { useLocation } from "wouter";
 import { X, ExternalLink, Link2, Leaf, AlertCircle, LogIn, Video, FileText } from "lucide-react";
@@ -122,9 +123,9 @@ export function SubmitToDAOModal({
   }
 
   return (
-    <div
+    <PanelLayer
       // touch-ok: the dim backdrop: a tap outside closes; the Close button or Escape does the same for keyboards
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+      className="flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="submit-to-dao" className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md apply-form-dark light-form-island">
@@ -293,6 +294,6 @@ export function SubmitToDAOModal({
           )}
         </div>
       </div>
-    </div>
+    </PanelLayer>
   );
 }

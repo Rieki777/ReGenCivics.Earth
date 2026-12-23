@@ -3,9 +3,9 @@
  * Flips the card to reveal share options with a 3D CSS transform.
  */
 import { useState } from "react";
-import { createPortal } from "react-dom";
 import { copyToClipboard } from "@/lib/clipboard";
 import { X, Copy, Check, Share2 } from "lucide-react";
+import { PanelLayer } from "@/components/PanelLayer";
 import { usePanel } from "@/hooks/usePanel";
 import {
   XShareButton,
@@ -56,13 +56,12 @@ export function SharePanel({ questTitle, questTagline, forumUrl }: SharePanelPro
         <Share2 className="w-3.5 h-3.5" />
       </button>
 
-      {/* Flip overlay, on <body>: a perspective or transform on anything around
-          it would shrink "the whole screen" down to that element. */}
-      {flipped && createPortal(
-        <div
+      {/* Flip overlay */}
+      {flipped && (
+        <PanelLayer
           style={{ perspective: "1000px" }}
           // touch-ok: the dim backdrop: a tap outside closes; the Close button or Escape does the same for keyboards
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          className="flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
           onClick={(e) => { if (e.target === e.currentTarget) setFlipped(false); }}
         >
           <div
@@ -167,8 +166,7 @@ export function SharePanel({ questTitle, questTagline, forumUrl }: SharePanelPro
               {copied ? "Link copied!" : "Copy link"}
             </button>
           </div>
-        </div>,
-        document.body,
+        </PanelLayer>
       )}
 
       <style>{`

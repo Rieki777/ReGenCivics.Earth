@@ -3,6 +3,7 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MobileTableOfContents } from "@/components/MobileTableOfContents";
 import { SharePanel } from "@/components/SharePanel";
+import { isModalOpen } from "./useModalOpen";
 import { usePanel } from "./usePanel";
 
 afterEach(cleanup);
@@ -42,15 +43,19 @@ describe("the panels that say Escape closes them", () => {
     window.matchMedia ??= vi.fn().mockReturnValue({ matches: false, addEventListener() {}, removeEventListener() {} });
     render(<MobileTableOfContents sections={[{ id: "a", title: "Where it stands" }]} fallbackTitle="Cooperative" />);
     press(/cooperative/i);
-    expect(screen.getByRole("dialog", { name: "Jump to section" })).toBeTruthy();
+    // Over the tab bar and the scroll button, and the other floating buttons know to hide.
+    expect(screen.getByRole("dialog", { name: "Jump to section" }).parentElement).toBe(document.body);
+    expect(isModalOpen()).toBe(true);
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(isModalOpen()).toBe(false);
   });
   it("the share panel", () => {
     render(<SharePanel questTitle="Fire" questTagline="Tend a fire." forumUrl="/community" />);
     press("Share this quest");
     // On <body>, so nothing around the icon can shrink the full-screen layer.
     expect(screen.getByRole("dialog", { name: "Share Fire" }).parentElement?.parentElement).toBe(document.body);
+    expect(isModalOpen()).toBe(true);
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
   });

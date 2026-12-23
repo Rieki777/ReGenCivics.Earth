@@ -100,4 +100,21 @@ describe('QuestDetailModal', () => {
     render(<QuestDetailModal quest={sampleQuest} isOpen={true} onClose={onClose} />);
     expect(screen.getByText('+111')).toBeDefined();
   });
+
+  it('Escape closes the submit window first and leaves the quest open', async () => {
+    const user = userEvent.setup();
+    render(<QuestDetailModal quest={sampleQuest} isOpen={true} onClose={onClose} />);
+    const finish = screen.getByRole('button', { name: /finish this quest/i });
+    await user.click(finish);
+    // On top of everything, and still pressable from the keyboard.
+    const submit = screen.getAllByRole('dialog')[1];
+    expect(submit.parentElement?.parentElement).toBe(document.body);
+    expect(submit.contains(document.activeElement)).toBe(true);
+    await user.keyboard('{Escape}');
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(finish);
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

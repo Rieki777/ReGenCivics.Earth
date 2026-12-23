@@ -499,7 +499,8 @@ export function QuestDetailModal({ quest, isOpen, onClose }: QuestDetailModalPro
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
       onClick={onClose}
-      onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+      // With the submit window open on top, Escape is that window's.
+      onKeyDown={(e) => { if (e.key === 'Escape' && !submitModalOpen) onClose(); }}
       role="presentation"
     >
       <div

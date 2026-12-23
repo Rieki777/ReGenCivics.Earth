@@ -5,6 +5,7 @@
  */
 import { useState, useEffect } from "react";
 import { Users, X, ExternalLink, Leaf } from "lucide-react";
+import { PanelLayer } from "@/components/PanelLayer";
 import { usePanel } from "@/hooks/usePanel";
 import { trpc } from "@/lib/trpc";
 
@@ -49,10 +50,9 @@ export function QuestArtifactsGallery() {
 
       {/* Modal */}
       {open && (
-        <div
+        <PanelLayer
           ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="from-the-field"
-          // tap-audit-ok: modal layer, mounted only while open; a tap outside the panel closes it
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+          className="flex items-end sm:items-center justify-center">
           <div
             // touch-ok: the dim backdrop: a tap outside closes; the Close button or Escape does the same for keyboards
             className="absolute inset-0 bg-black/60" onClick={() => setOpen(false)} />
@@ -135,7 +135,7 @@ export function QuestArtifactsGallery() {
               </section>
             </div>
           </div>
-        </div>
+        </PanelLayer>
       )}
     </>
   );
