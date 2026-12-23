@@ -164,17 +164,25 @@ async function main() {
 
   for (const route of PUBLIC_ROUTES) {
     const url = BASE_URL.replace(/\/$/, '') + route;
-    try {
-      await page.goto(url, { waitUntil: 'networkidle', timeout: 30_000 });
-      await new Promise(r => setTimeout(r, 800));
-      const result = await page.evaluate(CHECKER_SRC);
-      allFindings[route] = result.items;
-      totalFailures += result.failures;
-      console.log(`  ${route}: ${result.failures} failures`);
-    } catch (e) {
-      console.error(`  ${route}: failed to load (${e.message})`);
-      allFindings[route] = { error: e.message };
+    // Three tries: a busy runner can leave a page one request short of "networkidle"
+    // for 30 seconds, and a page that was not measured must not read as clean.
+    let lastError;
+    for (const waitUntil of ['networkidle', 'networkidle', 'load']) {
+      try {
+        await page.goto(url, { waitUntil, timeout: 30_000 });
+        await new Promise(r => setTimeout(r, waitUntil === 'load' ? 5_000 : 800));
+        const result = await page.evaluate(CHECKER_SRC);
+        allFindings[route] = result.items;
+        totalFailures += result.failures;
+        console.log(`  ${route}: ${result.failures} failures`);
+        lastError = undefined;
+        break;
+      } catch (e) {
+        lastError = e;
+        console.error(`  ${route}: failed to load (${e.message.split('\n')[0]})`);
+      }
     }
+    if (lastError) allFindings[route] = { error: lastError.message };
   }
 
   await browser.close();
