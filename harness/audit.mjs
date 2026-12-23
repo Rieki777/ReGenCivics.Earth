@@ -70,6 +70,15 @@ const BEFORE = {
     await page.getByLabel("First date").fill("");
     await page.getByText("Pick the first date.").waitFor();
   },
+  // The letter sits in a sandboxed frame, which no check looks into and which
+  // Chrome draws only once it is on screen: the first pictures showed an empty
+  // white box. So read the words in it, on a page tall enough to show it whole.
+  "admin-return-letter": async (page) => {
+    await page.frameLocator('iframe[title="The letter as people will read it"]').getByText("Wednesday, March 17 at 10:00 AM PDT").waitFor();
+    const { width } = page.viewportSize();
+    await page.setViewportSize({ width, height: await page.evaluate(() => document.documentElement.scrollHeight) });
+    await page.waitForTimeout(500);
+  },
   "admin-return-letter-asking": async (page) => {
     await page.getByRole("button", { name: "See who gets it" }).click();
     await page.getByRole("button", { name: "Send to 5 people" }).click();

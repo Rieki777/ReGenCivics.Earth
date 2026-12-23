@@ -171,6 +171,8 @@ describe.skipIf(skipIfNoDb)("live pause", () => {
     expect(await applying).toBe(0);
     expect(await statusOf(back)).toBe("upcoming");
     expect(await isSeriesPaused("season2")).toBe(false);
+    // A real return dates them itself; here the next test wants them back.
+    await db.update(events).set({ status: "upcoming" }).where(inArray(events.id, [ids.s2a, ids.s2b]));
   });
 
   it("pauses Open Access on its own switch", async () => {

@@ -51,7 +51,7 @@ const P = `class="rc-text" style="color:${EMAIL_BODY_TEXT};font-size:16px;line-h
 const button = (href: string, label: string) =>
   `<a class="rc-button" href="${esc(href)}" style="display:inline-block;background-color:${EMAIL_BANNER_BG};color:${EMAIL_HEADER_TEXT};padding:14px 28px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:16px;line-height:20px;">${esc(label)}</a>`;
 const link = (href: string, label: string) =>
-  `<a href="${esc(href)}" style="color:${EMAIL_BODY_TEXT};font-weight:700;">${esc(label)}</a>`;
+  `<a href="${esc(href)}" style="color:${EMAIL_BODY_TEXT};font-weight:700;text-decoration:underline;">${esc(label)}</a>`;
 
 function letter(opts: {
   subject: string;

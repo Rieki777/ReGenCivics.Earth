@@ -84,7 +84,7 @@ export function AdminSeasonReturn({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <section aria-labelledby={`${ids}-title`} className="rounded-xl border border-[#e3ac4f]/50 p-4">
+    <section aria-labelledby={`${ids}-title`} className="-mx-3 rounded-xl border border-[#e3ac4f]/50 p-3 sm:mx-0 sm:p-4">
       <h3 id={`${ids}-title`} className="flex items-center gap-2 text-base font-semibold text-white">
         <CalendarCheck className="h-4 w-4 text-[#e3ac4f]" aria-hidden="true" />
         Bring the sessions back
@@ -95,13 +95,13 @@ export function AdminSeasonReturn({ onBack }: { onBack: () => void }) {
       </p>
 
       <div className="mt-4 flex flex-wrap gap-4">
-        <div>
+        <div className="min-w-0 max-w-full">
           <label className={LABEL} htmlFor={`${ids}-time`}>Weekly time</label>
           <select
             id={`${ids}-time`}
             value={byHand ? "hand" : "vote"}
             onChange={(e) => setByHand(e.target.value === "hand")}
-            className={`${FIELD} max-w-full`}
+            className={`${FIELD} w-full`}
           >
             <option value="vote">{voted.label}, {VOTED_BY[data.votedBy]}</option>
             <option value="hand">A time I set</option>
@@ -152,7 +152,12 @@ export function AdminSeasonReturn({ onBack }: { onBack: () => void }) {
                   </p>
                   <p className="tabular-nums text-white/75">
                     {pacific(d.start)}
-                    {!viewerIsPacific(d.start) && ` · for you ${formatLocalDateShort(d.start)}, ${formatLocalTime(d.start)}`}
+                    {!viewerIsPacific(d.start) && (
+                      <>
+                        <span className="hidden sm:inline"> · </span>
+                        <span className="block sm:inline">For you: {formatLocalDateShort(d.start)}, {formatLocalTime(d.start)}</span>
+                      </>
+                    )}
                   </p>
                   {other && <p className="text-amber-300">Same time as {other.title}</p>}
                 </div>
@@ -181,7 +186,7 @@ export function AdminSeasonReturn({ onBack }: { onBack: () => void }) {
         {problem && <p id={`${ids}-problem`} className="text-amber-300">{problem}</p>}
         <Button
           type="button"
-          className="min-h-11 bg-[#e3ac4f] font-semibold text-[#0a1f14] hover:bg-[#f0c070] aria-disabled:opacity-70"
+          className="h-auto min-h-11 max-w-full whitespace-normal bg-[#e3ac4f] font-semibold text-[#0a1f14] hover:bg-[#f0c070] aria-disabled:opacity-70"
           aria-disabled={problem != null || bringBack.isPending}
           aria-describedby={problem ? `${ids}-problem` : undefined}
           onClick={() => {

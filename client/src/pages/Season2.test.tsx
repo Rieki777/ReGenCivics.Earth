@@ -39,7 +39,7 @@ vi.mock("@/components/SEO", () => ({ SEO: () => null }));
 vi.mock("@/components/LivePauseNotice", () => ({
   useLivePause: () => ({ season2: false, open_access: false, any: false, loading: false }),
 }));
-vi.mock("@/components/CallTimeVoteNudge", () => ({ useSeasonStanding: () => ({ phase: "running", voteOpen: true, setByHand: false, span: null }) }));
+vi.mock("@/components/CallTimeVoteNudge", () => ({ useSeasonStanding: () => ({ phase: "running", voteOpen: true, setByHand: false, span: "September 26 through December 19, 2026" }) }));
 vi.mock("@/components/Season2Calendar", () => ({ Season2Calendar: () => null }));
 
 vi.mock("wouter", () => ({
@@ -90,7 +90,7 @@ describe("Season2 page", () => {
   });
 
   it("states the thirteen weeks and that not every project graduates", () => {
-    expect(body()).toMatch(/Thirteen weekly sessions, September 26 through December 19/i);
+    expect(body()).toMatch(/Thirteen weekly sessions, September 26 through December 19, 2026/i);
     expect(screen.getByRole("heading", { name: /Not every project graduates/i })).toBeTruthy();
   });
 

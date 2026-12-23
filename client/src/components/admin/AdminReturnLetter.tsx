@@ -60,7 +60,7 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
     .filter((c) => c.n > 0);
 
   return (
-    <section aria-labelledby={`${ids}-title`} className="rounded-xl border border-[#7dd87d]/50 p-4">
+    <section aria-labelledby={`${ids}-title`} className="-mx-3 rounded-xl border border-[#7dd87d]/50 p-3 sm:mx-0 sm:p-4">
       <h3 ref={heading} tabIndex={-1} id={`${ids}-title`} className="flex items-center gap-2 text-base font-semibold text-white focus:outline-none">
         <Mail className="h-4 w-4 text-[#7dd87d]" aria-hidden="true" />
         Tell people the dates are set

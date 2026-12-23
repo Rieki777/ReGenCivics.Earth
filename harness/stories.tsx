@@ -449,7 +449,8 @@ const CIRCLE_READER: ReturnLetterPerson = {
 /** Season 2 back, with its letter as far as the story says. */
 function setReturnLetter(over: Record<string, unknown> = {}) {
   setClock(BACK_NOW);
-  mockData["events.adminLivePause"] = { paused: false, sessions: LETTER_SESSIONS.map((s) => ({ id: s.week, title: s.title, startTime: s.start, status: "upcoming" })) };
+  const sessions = LETTER_SESSIONS.map((s) => ({ id: s.week, title: s.title, startTime: s.start, status: "upcoming" }));
+  mockData["events.adminLivePause"] = ({ series }: { series: string }) => (series === "season2" ? { paused: false, sessions } : { paused: true, sessions: [] });
   mockData["liveReturn.adminState"] = { ...RETURN_STATE, canReturn: false, paused: false, weeks: [] };
   mockData["liveReturn.adminLetter"] = {
     ready: true, returnId: 1, subject: SEASON_LETTER.subject, html: SEASON_LETTER.html({ ...SEASON_READER, name: "(their name)" }),

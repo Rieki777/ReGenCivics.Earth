@@ -22,7 +22,7 @@ vi.mock("@/components/JsonLD", async (orig) => ({
 }));
 
 import { mockData, mutationLog } from "../../../harness/trpc-stub";
-import { PAUSED_EVENTS, RUNNING_EVENTS, RUNNING_NOW, SEASON2_LIBRARY } from "../../../harness/seasonFixtures";
+import { PAUSED_EVENTS, RUNNING_EVENTS, RUNNING_NOW, RUNNING_SEASON_STATE, SEASON2_LIBRARY } from "../../../harness/seasonFixtures";
 import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
 import Schedule from "./Schedule";
 
@@ -102,7 +102,7 @@ describe("/schedule", () => {
     render(<Schedule />);
     fireEvent.change(screen.getByRole("textbox", { name: "Your email" }), { target: { value: "ana@example.org" } });
     fireEvent.click(screen.getByRole("button", { name: "Email me" }));
-    expect(mutationLog).toContainEqual({ path: "newsletter.subscribe", input: { email: "ana@example.org", source: "other" } });
+    expect(mutationLog).toContainEqual({ path: "newsletter.subscribe", input: { email: "ana@example.org", source: "quiet_schedule" } });
     // The form is gone, so focus goes to the line that took its place.
     expect(document.activeElement).toHaveTextContent("Check your email for a link to confirm.");
   });
@@ -181,6 +181,7 @@ describe("/schedule", () => {
     vi.setSystemTime(new Date(RUNNING_NOW));
     setPause(false, false);
     mockData["events.list"] = RUNNING_EVENTS;
+    mockData["seasonSchedule.state"] = RUNNING_SEASON_STATE;
     render(<Schedule />);
     expect(h1()).toHaveTextContent("Upcoming Episodes");
     expect(screen.getByRole("link", { name: "Vote on call times" })).toHaveAttribute("href", "/season-schedule");
@@ -189,5 +190,15 @@ describe("/schedule", () => {
     expect(screen.queryByText("Hear when dates return")).toBeNull();
     expect(body()).not.toContain(LIVE_PAUSE_NOTICE.heading);
     expect(JSON.stringify(jsonLd)).toMatch(/startDate/);
+  });
+
+  it("running on a time the organizers set: the sessions, and no vote on it", () => {
+    vi.setSystemTime(new Date(RUNNING_NOW));
+    setPause(false, false);
+    mockData["events.list"] = RUNNING_EVENTS;
+    mockData["seasonSchedule.state"] = { ...RUNNING_SEASON_STATE, setByHand: true };
+    render(<Schedule />);
+    expect(h1()).toHaveTextContent("Upcoming Episodes");
+    expect(screen.queryByRole("link", { name: "Vote on call times" })).toBeNull();
   });
 });

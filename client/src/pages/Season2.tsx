@@ -1623,7 +1623,7 @@ export default function Season2() {
           loading="lazy"
           className="w-full h-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#0d2818] via-transparent to-[#0d2818]/95" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0d2818] via-[#0d2818]/25 via-40% to-[#0d2818] to-85%" />
         <figcaption className="absolute inset-x-0 bottom-0 p-6 md:p-10 text-center">
           <p className="text-white text-lg md:text-2xl font-medium max-w-2xl mx-auto drop-shadow-[0_2px_10px_rgba(0,0,0,0.7)]" style={display}>
             Thirteen projects. One season. One shared launch.
