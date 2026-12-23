@@ -84,7 +84,9 @@ export default function ReGenGuide() {
       try {
         const response = await fetch("/api/chat/stream", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          // Asked for as a stream, or the server's compression holds the words
+          // back until the last one.
+          headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
           body: JSON.stringify({
             messages: withUser.map((m) => ({ role: m.role, content: m.content })),
             userPath,
