@@ -111,7 +111,7 @@ describe("one provider refuses our key", () => {
     await vi.waitFor(() => expect(settings.size).toBe(1));
     expect(owner.letters).toHaveLength(1);
     expect(owner.letters[0]!.title).toBe("The site's OpenRouter key is refused");
-    expect(owner.letters[0]!.content).toContain("Anthropic is answering instead");
+    expect(owner.letters[0]!.content).toContain("The site asks Anthropic instead.");
     // The other server, which remembers nothing of this one.
     _resetAiKeyAlertForTests();
     await reportRefusedKey("openrouter", "anthropic", new Date(NOON.getTime() + 60 * 60_000));
@@ -149,6 +149,29 @@ describe("both refuse", () => {
   });
 });
 
+describe("a provider that is down", () => {
+  it.each([
+    ["answers 502", Object.assign(new Error("Bad gateway"), { status: 502 })],
+    ["takes too long", Object.assign(new Error("Request timeout"), { status: 408 })],
+    ["can't be reached", Object.assign(new Error("Connection error."), { status: undefined, cause: new Error("ECONNREFUSED") })],
+    ["is out of budget", Object.assign(new Error("403"), { status: 403, error: { error: { message: "Budget limit exceeded (weekly limit)" } } })],
+  ])("%s: the other one answers, and the owner gets no letter about a key", async (_name, trouble) => {
+    sdk.refuse = { openrouter: trouble };
+    expect(await invoke()).toBe("hello from anthropic");
+    expect(await stream()).toBe("hello from anthropic");
+    expect(sdk.asked).toEqual(["openrouter", "anthropic", "openrouter", "anthropic"]);
+    expect(owner.letters).toEqual([]);
+  });
+
+  it("the log says what each one answered", async () => {
+    sdk.refuse = { openrouter: REFUSED, anthropic: Object.assign(new Error("400"), { status: 400, error: { error: { message: "Your credit balance is too low" } } }) };
+    await invoke().catch(() => {});
+    const log = [...vi.mocked(console.warn).mock.calls, ...vi.mocked(console.error).mock.calls].flat().map(String).join("\n");
+    expect(log).toContain("User not found.");
+    expect(log).toContain("Your credit balance is too low");
+  });
+});
+
 describe("what counts as a refused key", () => {
   it("a 401, and a 403 about the key", () => {
     expect(isRefusedKey({ status: 401, message: "User not found." })).toBe(true);
@@ -162,6 +185,10 @@ describe("what counts as a refused key", () => {
     sdk.refuse = { openrouter: flagged };
     await expect(invoke()).rejects.toBeInstanceOf(LLMUnavailableError);
     expect(sdk.asked).toEqual(["openrouter"]);
+  });
+
+  it("not a refusal that only repeats the word key from the question", () => {
+    expect(isRefusedKey({ status: 403, message: '403 {"error":{"message":"Blocked by a guardrail"},"input":"what is the key to a good soil?"}', error: { error: { message: "Blocked by a guardrail" } } })).toBe(false);
   });
 
   it("not a mistake of ours", () => {

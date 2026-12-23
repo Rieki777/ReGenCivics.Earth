@@ -178,29 +178,27 @@ export async function getUserByEmail(email: string) {
  * already holds this githubId, the call returns false without updating.
  */
 export async function linkGithubToProfile(
-  openId: string,
+  userId: number,
   github: { githubId: number; githubHandle: string; githubLinkedAt: Date },
-): Promise<boolean> {
+): Promise<"linked" | "already_linked" | "no_profile" | "failed"> {
   const db = await getDb();
-  if (!db) return false;
+  if (!db) return "failed";
   const { playerProfiles } = await import("../drizzle/schema");
   const { eq, and } = await import("drizzle-orm");
-  // Find the user
-  const [user] = await db.select({ id: users.id }).from(users).where(eq(users.openId, openId)).limit(1);
-  if (!user) return false;
   // De-dup: reject if another profile already holds this githubId
   const [existing] = await db
     .select({ userId: playerProfiles.userId })
     .from(playerProfiles)
     .where(and(eq(playerProfiles.githubId, github.githubId)))
     .limit(1);
-  if (existing && existing.userId !== user.id) return false;
-  await db.update(playerProfiles).set({
+  if (existing && existing.userId !== userId) return "already_linked";
+  const [result] = await db.update(playerProfiles).set({
     githubId: github.githubId,
     githubHandle: github.githubHandle,
     githubLinkedAt: github.githubLinkedAt,
-  }).where(eq(playerProfiles.userId, user.id));
-  return true;
+  }).where(eq(playerProfiles.userId, userId));
+  // Nothing to write on: said out loud, or the page would say "linked".
+  return result.affectedRows ? "linked" : "no_profile";
 }
 
 export async function getUsersByIds(ids: number[]): Promise<Record<number, typeof users.$inferSelect>> {

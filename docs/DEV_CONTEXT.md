@@ -46,7 +46,8 @@ server/
     procedure-limits.ts # How often one person can call each limited procedure
     context.ts       # tRPC context (req, res, user from JWT)
     oauth.ts         # Google/Apple OAuth + email magic link flows
-    security.ts      # CSP, CSRF, sanitization, rate limiting
+    security.ts      # CSP, sanitization, rate limiting
+    our-pages.ts     # a change made with a sign-in comes from our own pages
     email.ts         # Resend email sending
     notification.ts  # Push/email notification dispatch
     env.ts           # Typed environment variable access

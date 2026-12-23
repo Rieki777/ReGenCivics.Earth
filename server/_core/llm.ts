@@ -510,13 +510,16 @@ function afterError(err: unknown, chain: ProviderEntry[], i: number): "next" | {
     const standIn = chain.find((e) => e.provider !== provider && (refusedUntil.get(e.provider) ?? 0) <= Date.now());
     void reportRefusedKey(provider, standIn?.provider ?? null);
   }
+  const said = `${(err as any)?.status ?? "no answer"}: ${providerMessage(err)}`;
   if (next && isFailoverError(err)) {
-    console.warn(`[llm] ${provider} unavailable (${(err as any)?.status ?? "err"}); failing over to ${next.provider}`);
+    console.warn(`[llm] ${provider} did not answer (${said}). Asking ${next.provider}.`);
     return "next";
   }
   // A provider's own error names the provider and what it refused. That is for
   // our log, and the visitor gets plain words.
-  return { error: typeof (err as any)?.status === "number" ? new LLMUnavailableError(err) : err };
+  if (typeof (err as any)?.status !== "number" && !isUnreachable(err)) return { error: err };
+  console.error(`[llm] no AI answer. ${provider} said ${said}`);
+  return { error: new LLMUnavailableError(err) };
 }
 
 /** Test-only view of the resolved chain (provider + model per hop). */
@@ -534,22 +537,37 @@ export function _providerChainForTests(task: LLMTask): Array<{ provider: string;
  * providers are available for the selected model") also fail over: they took
  * every AI feature down at once on 2026-07-14, and the direct Anthropic path
  * still works when they happen. So does a refused key (isRefusedKey), which
- * did the same on 2026-12-23. A retired model arrives as "No endpoints found
+ * did the same on 2026-12-23, and a provider that is down or can't be
+ * reached. A retired model arrives as "No endpoints found
  * for openai/gpt-4o-mini", which says neither "model" nor "provider", so that
  * wording is matched by name. Other ordinary errors (a bad request) do NOT
  * fail over, so real bugs still surface. Exported for testing.
  */
 export function isFailoverError(err: any): boolean {
   const status = err?.status ?? err?.statusCode;
-  if (status === 402 || status === 410 || status === 429 || status === 529 || isRefusedKey(err)) return true;
-  const msg = String(err?.error?.message ?? err?.message ?? "").toLowerCase();
+  if (status === 402 || status === 408 || status === 410 || status === 429 || isRefusedKey(err)) return true;
+  if (status >= 500 || isUnreachable(err)) return true;
+  const msg = providerMessage(err).toLowerCase();
   if (status === 404) return /model|provider|no endpoints/.test(msg);
   if (/no allowed providers|no endpoints found|no available model provider|not a valid model/.test(msg)) return true;
   // "The model X has been retired", in whichever word the maker chose. "model"
   // has to come first, so "`temperature` is deprecated for this model" stays an
   // ordinary bad request.
   if (/\bmodel\b.*\b(deprecated|retired|decommissioned|discontinued|no longer (available|supported))\b/.test(msg)) return true;
-  return /credit|billing|quota|insufficient|balance|payment required|rate limit|over.?loaded/.test(msg);
+  return /credit|billing|quota|budget|insufficient|balance|payment required|rate limit|over.?loaded/.test(msg);
+}
+
+/**
+ * What the provider said. The SDK's own message is the whole answer as text,
+ * the question it repeats included, so the provider's sentence comes first.
+ */
+function providerMessage(err: any): string {
+  return String(err?.error?.error?.message ?? err?.error?.message ?? err?.message ?? "");
+}
+
+/** The question never got there: the SDK's connection errors carry no status, and its timeouts say so. */
+function isUnreachable(err: any): boolean {
+  return err != null && err.status === undefined && /^(connection error|request timed out)/i.test(String(err.message ?? ""));
 }
 
 /**
@@ -562,7 +580,7 @@ export function isRefusedKey(err: any): boolean {
   const status = err?.status ?? err?.statusCode;
   if (status === 401) return true;
   if (status !== 403) return false;
-  const msg = String(err?.error?.message ?? err?.message ?? "").toLowerCase();
+  const msg = providerMessage(err).toLowerCase();
   return /\bkey\b|credential|permission|disabled/.test(msg) && !/moderation|flagged/.test(msg);
 }
 

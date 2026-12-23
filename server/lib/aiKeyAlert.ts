@@ -29,7 +29,7 @@ export function refusedKeyLetter(provider: AIProvider, standIn: AIProvider | nul
     content: [
       `${label} turns away the key the site sends it.`,
       standIn
-        ? `${NAMES[standIn].label} is answering instead, so visitors notice nothing.`
+        ? `The site asks ${NAMES[standIn].label} instead. Ask the guide a question to see that it answers.`
         : "No other provider can stand in, so the guide, the tutors, the translations and every AI draft are down.",
       "",
       `To fix it: make a new key at ${site}, put it in Railway as ${variable} on the ReGenCivics.Earth service, and delete the old one.`,

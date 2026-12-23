@@ -20,7 +20,6 @@
  * POST simply 404s and is ignored. Nothing here ever throws into the UI.
  */
 
-import { getCsrfToken } from "@/hooks/useCsrfToken";
 
 import { readCookieChoice } from "./cookieChoice";
 
@@ -81,14 +80,10 @@ export function track(eventName: string, props?: EventProperties): void {
   };
 
   try {
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
-    const csrf = getCsrfToken();
-    if (csrf) headers["x-csrf-token"] = csrf;
-
     // keepalive lets the request survive a navigation (CTA click -> new page).
     void fetch(ENDPOINT, {
       method: "POST",
-      headers,
+      headers: { "Content-Type": "application/json" },
       credentials: "include",
       keepalive: true,
       body: JSON.stringify(payload),

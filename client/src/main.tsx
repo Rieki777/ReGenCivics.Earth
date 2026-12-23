@@ -71,7 +71,6 @@ import "./index.css";
 // the server draws those cards before the app loads (ADR-89), and only the
 // main stylesheet is there by then. About 2.4 KB compressed.
 import "@/components/PathCardImage.css";
-import { getCsrfToken } from "@/hooks/useCsrfToken";
 
 
 const queryClient = new QueryClient({
@@ -144,16 +143,7 @@ queryClient.getMutationCache().subscribe(event => {
 });
 
 function trpcFetch(input: RequestInfo | URL, init?: RequestInit) {
-  const csrfToken = getCsrfToken();
-  const headers = new Headers(init?.headers as HeadersInit | undefined);
-  if (csrfToken) {
-    headers.set("x-csrf-token", csrfToken);
-  }
-  return globalThis.fetch(input, {
-    ...(init ?? {}),
-    credentials: "include",
-    headers,
-  });
+  return globalThis.fetch(input, { ...(init ?? {}), credentials: "include" });
 }
 
 // A query that passes `trpc: { context: { skipBatch: true } }` goes on its
