@@ -169,7 +169,7 @@ export function CommandPalette() {
               // The list around it opens the highlighted result on Enter.
               onKeyDown={(e) => { if (e.key === "Enter") e.stopPropagation(); }}
               aria-label="Close search"
-              className="-my-1 -mr-2 inline-flex h-8 w-8 items-center justify-center text-white/70 hover:text-white transition-colors"
+              className="-my-1 -mr-2 inline-flex h-8 w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11 items-center justify-center text-white/70 hover:text-white transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
