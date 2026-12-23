@@ -59,7 +59,7 @@ export function ContactNotesPanel({ contactType, contactId }: { contactType: str
           size="sm"
           onClick={() => createNote.mutate({ contactType, contactId, note: newNote })}
           disabled={!newNote.trim() || createNote.isPending}
-          className="self-end bg-[#1a472a] hover:bg-[#2d5a3d]"
+          className="self-end bg-[#1a472a] text-white hover:bg-[#2d5a3d]"
         >
           {createNote.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Plus className="w-3 h-3" />}
         </Button>
@@ -131,7 +131,7 @@ export function ReminderPanel({ contactType, contactId }: { contactType: string;
           size="sm"
           onClick={handleSet}
           disabled={!date || createNote.isPending}
-          className="h-7 bg-[#1a472a] hover:bg-[#2d5a3d]"
+          className="h-7 bg-[#1a472a] text-white hover:bg-[#2d5a3d]"
         >
           <Plus className="w-3 h-3" />
         </Button>
@@ -249,7 +249,7 @@ export function ContactTagsPanel({ contactType, contactId }: { contactType: stri
           size="sm"
           onClick={() => handleAdd(input)}
           disabled={!input.trim() || addTag.isPending}
-          className="h-7 bg-[#1a472a] hover:bg-[#2d5a3d]"
+          className="h-7 bg-[#1a472a] text-white hover:bg-[#2d5a3d]"
         >
           <Plus className="w-3 h-3" />
         </Button>

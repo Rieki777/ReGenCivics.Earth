@@ -9,6 +9,7 @@
  * If they don't have a URL yet, we show an encouraging message and close.
  */
 import { useState, useEffect } from "react";
+import { usePanel } from "@/hooks/usePanel";
 import { useLocation } from "wouter";
 import { X, ExternalLink, Link2, Leaf, AlertCircle, LogIn, Video, FileText } from "lucide-react";
 import { trpc } from "@/lib/trpc";
@@ -63,6 +64,7 @@ export function SubmitToDAOModal({
   const [touched, setTouched] = useState(false);
   const [noUrlYet, setNoUrlYet] = useState(false);
   const [artifactType, setArtifactType] = useState<ArtifactType>("link");
+  const panelRef = usePanel(isOpen, onClose);
 
   const logCompletion = trpc.quest.logCompletion.useMutation();
 
@@ -121,15 +123,16 @@ export function SubmitToDAOModal({
 
   return (
     <div
+      // touch-ok: the dim backdrop: a tap outside closes; the Close button or Escape does the same for keyboards
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md apply-form-dark light-form-island">
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="submit-to-dao" className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md apply-form-dark light-form-island">
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-gray-100">
           <div className="flex items-center gap-2">
             <Leaf className="w-5 h-5 text-[#4a7c59]" />
-            <h2 className="font-bold text-[#1a472a] text-lg">Submit to the DAO</h2>
+            <h2 id="submit-to-dao" className="font-bold text-[#1a472a] text-lg">Submit to the DAO</h2>
           </div>
           <button
             onClick={onClose}

@@ -53,7 +53,7 @@ export function GalleyTryItLocal() {
           Give it a try right here. To save your haul, cook with the Ship's Cook, and earn quest points, sign in with
           your ReGen Civics account.
         </p>
-        <Button asChild className="bg-[#2f5d3a] hover:bg-[#264a2f] min-h-11 shrink-0">
+        <Button asChild className="bg-[#2f5d3a] text-white hover:bg-[#264a2f] min-h-11 shrink-0">
           <a href={getLoginUrl()}><ChefHat className="w-4 h-4 mr-1.5" aria-hidden="true" /> Sign in to save + cook</a>
         </Button>
       </div>
@@ -82,7 +82,7 @@ export function GalleyTryItLocal() {
             {(text) => (
               <>
                 <Input value={text} onChange={(e) => itemName.set(e.target.value)} maxLength={200} placeholder="What did you gather? (watermelon, kale, avocado…)" className="text-base" />
-                <Button type="submit" disabled={!text.trim()} className="min-h-11 bg-[#2f5d3a] hover:bg-[#264a2f]"><Plus className="w-4 h-4 mr-1" aria-hidden="true" /> Add</Button>
+                <Button type="submit" disabled={!text.trim()} className="min-h-11 bg-[#2f5d3a] text-white hover:bg-[#264a2f]"><Plus className="w-4 h-4 mr-1" aria-hidden="true" /> Add</Button>
               </>
             )}
           </LiveText>

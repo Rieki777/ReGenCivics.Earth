@@ -43,7 +43,9 @@ function VideoCard({
             loading="lazy"
             className="w-full h-40 sm:h-full object-cover"
           />
-          <div className="absolute inset-0 flex items-center justify-center">
+          <div
+            // tap-audit-ok: inside the video link; a tap here opens the video
+            className="absolute inset-0 flex items-center justify-center">
             <div className="w-12 h-12 rounded-full bg-[#1a472a]/80 border border-[#7dd87d]/60 flex items-center justify-center group-hover:scale-110 transition-transform">
               <Play className="w-5 h-5 text-[#7dd87d] fill-current ml-0.5" />
             </div>

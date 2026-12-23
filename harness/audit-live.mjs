@@ -98,6 +98,12 @@ async function auditRoute(browser, route) {
         localStorage.setItem("regen-intro-seen", "true");
         localStorage.setItem("rc_cookie_consent", `${Date.now()}:essential`);
         localStorage.setItem("regen_game_entered", "true");
+        // A fresh signed-in user also meets the onboarding wizard and the
+        // "your quests are ready" prompt; both are modal and hide the page
+        // from the checks, so a signed-in run measured them on every route
+        // (noted 2026-10-21, added 2026-12-22).
+        localStorage.setItem("onboarding_complete", "true");
+        localStorage.setItem("hasSeenQuestPrompt", "true");
       } catch { /* storage blocked */ }
     });
     const page = await context.newPage();

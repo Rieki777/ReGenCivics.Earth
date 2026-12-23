@@ -54,14 +54,16 @@ export function AdminCustomGameWaitlist() {
             className="bg-white border border-[#1a472a]/15 rounded-xl overflow-hidden"
           >
             <div
+              // touch-ok: the row is a mouse shortcut; the name below is its button for Tab, Enter and screen readers
               className="p-4 cursor-pointer hover:bg-[#f0ebe3]/60 transition-colors"
               onClick={() => setExpanded(expanded === inq.id ? null : inq.id)}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="font-semibold text-[#1a472a] text-sm">{inq.fullName}</p>
-                  <a href={`mailto:${inq.email}`} className="text-[#1a472a] text-xs underline">{inq.email}</a>
-                  <p className="text-[#1a472a]/80 text-sm mt-0.5">{inq.projectName}{inq.websiteOrSocial && <a href={inq.websiteOrSocial} target="_blank" rel="noopener noreferrer" className="ml-2 text-[#1a472a] underline text-xs">↗ site</a>}</p>
+                  {/* No handler of its own: a press bubbles to the row's onClick. */}
+                  <p><button type="button" aria-expanded={expanded === inq.id} className="min-h-6 text-left font-semibold text-[#1a472a] text-sm hover:underline">{inq.fullName}</button></p>
+                  <a href={`mailto:${inq.email}`} onClick={(e) => e.stopPropagation()} className="text-[#1a472a] text-xs underline">{inq.email}</a>
+                  <p className="text-[#1a472a]/80 text-sm mt-0.5">{inq.projectName}{inq.websiteOrSocial && <a href={inq.websiteOrSocial} onClick={(e) => e.stopPropagation()} target="_blank" rel="noopener noreferrer" className="ml-2 text-[#1a472a] underline text-xs">↗ site</a>}</p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className={`text-xs px-2 py-0.5 rounded-full border ${STATUS_COLORS[inq.status] ?? "bg-white/10 text-white/60 border-white/10"}`}>
@@ -206,12 +208,14 @@ export function AdminCustomGameApplications() {
             className="bg-white border border-[#1a472a]/15 rounded-xl overflow-hidden"
           >
             <div
+              // touch-ok: the row is a mouse shortcut; the name below is its button for Tab, Enter and screen readers
               className="p-4 cursor-pointer hover:bg-[#f0ebe3]/60 transition-colors"
               onClick={() => setExpanded(expanded === app.id ? null : app.id)}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="font-semibold text-[#1a472a] text-sm">{app.applicantName} <span className="text-[#1a472a]/70 font-normal">({app.applicantRole})</span></p>
+                  {/* No handler of its own: a press bubbles to the row's onClick. */}
+                  <p className="font-semibold text-[#1a472a] text-sm"><button type="button" aria-expanded={expanded === app.id} className="min-h-6 text-left font-semibold hover:underline">{app.applicantName}</button> <span className="text-[#1a472a]/70 font-normal">({app.applicantRole})</span></p>
                   <a href={`mailto:${app.applicantEmail}`} onClick={(e) => e.stopPropagation()} className="text-[#1a472a] text-xs underline">{app.applicantEmail}</a>
                   <p className="text-[#1a472a]/80 text-sm mt-0.5">{app.projectName}</p>
                 </div>
@@ -225,7 +229,9 @@ export function AdminCustomGameApplications() {
               </div>
 
               {expanded === app.id && (
-                <div className="mt-4 space-y-4 border-t border-[#1a472a]/10 pt-3" onClick={(e) => e.stopPropagation()}>
+                <div
+                  // touch-ok: not a control: stops a click inside the open details from closing the row
+                  className="mt-4 space-y-4 border-t border-[#1a472a]/10 pt-3" onClick={(e) => e.stopPropagation()}>
                   <CustomGameBlueprintAnswersPanel blueprint={app.blueprintDraft} />
 
                   <div>

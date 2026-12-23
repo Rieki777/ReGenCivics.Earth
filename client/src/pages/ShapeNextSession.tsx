@@ -245,7 +245,7 @@ export default function ShapeNextSession() {
               rows={4}
               className="bg-[#0d2a0d] border-[#7dd87d]/60 text-white placeholder:text-[#4a7c59] focus:border-[#7dd87d]/60 focus:ring-0 resize-none"
             />
-            <p className="text-[#4a7c59] text-xs">
+            <p className="text-[#a8e6a8]/80 text-xs">
               Be as specific or as open as you like. We read everything.
             </p>
           </div>

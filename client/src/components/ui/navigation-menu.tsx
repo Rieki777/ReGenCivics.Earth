@@ -105,6 +105,7 @@ function NavigationMenuViewport({
 }: React.ComponentProps<typeof NavigationMenuPrimitive.Viewport>) {
   return (
     <div
+      // tap-audit-ok: hugs the menu's own viewport (Radix); no wider than what it shows
       className={cn(
         "absolute top-full left-0 isolate z-50 flex justify-center"
       )}

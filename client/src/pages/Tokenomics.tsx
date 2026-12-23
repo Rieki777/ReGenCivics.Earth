@@ -129,6 +129,7 @@ function AnimatedTokenFlow() {
             key={s.id}
             onClick={() => { setIsPlaying(false); setStep(i); }}
             aria-label={`Step ${i + 1}: ${s.label}`}
+            aria-current={i === step ? "step" : undefined}
             className={`focus-ring flex-1 flex flex-col items-center gap-1 p-2 min-h-[44px] rounded-xl transition-all ${
               i === step
                 ? 'bg-white/15 scale-105'
@@ -224,8 +225,9 @@ function AnimatedTokenFlow() {
         {steps.map((s, i) => (
           <div
             key={s.id}
+            // touch-ok: a pointer shortcut; the numbered step buttons above do the same by keyboard
             className={`rounded-lg p-2 sm:p-3 text-center border transition-all cursor-pointer min-h-[68px] flex flex-col items-center justify-center ${
-              i === step ? 'border-white/40 bg-white/10' : 'border-white/10 bg-white/5 hover:bg-white/8'
+              i === step ? 'border-white/40 bg-white/10 font-bold' : 'border-white/10 bg-white/5 hover:bg-white/8'
             }`}
             onClick={() => { setIsPlaying(false); setStep(i); }}
           >

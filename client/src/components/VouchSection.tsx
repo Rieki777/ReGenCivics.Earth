@@ -100,6 +100,7 @@ export default function VouchSection({ playerId, isOwnProfile }: VouchSectionPro
           aria-label="Vouch for this player"
         >
           <div
+            // touch-ok: not a control: the panel stops a click inside it from reaching the backdrop that closes it
             className="bg-[#0d2818] border border-white/10 rounded-2xl max-w-md w-full p-6"
             onClick={(e) => e.stopPropagation()}
           >

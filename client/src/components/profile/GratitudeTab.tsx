@@ -124,7 +124,9 @@ function ProgressRing({ value, max, size = 104 }: { value: number; max: number; 
           style={complete ? { filter: "drop-shadow(0 0 6px rgba(255,215,0,0.6))" } : undefined}
         />
       </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
+      <div
+        // tap-audit-ok: the ring's number over a drawing; nothing beneath to tap
+        className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-xl font-bold" style={{ fontFamily: "var(--font-display)", color: complete ? "#ffd700" : "#fff" }}>
           {Math.round(value)}
         </span>

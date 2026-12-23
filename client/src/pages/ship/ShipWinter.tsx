@@ -111,7 +111,7 @@ function WinterHostForm() {
         variant="dark"
       />
 
-      <Button type="submit" disabled={m.isPending} className="bg-[#2f5d3a] hover:bg-[#264a2f]">
+      <Button type="submit" disabled={m.isPending} className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]">
         {m.isPending ? "Sending..." : "Apply to host"}
       </Button>
     </form>

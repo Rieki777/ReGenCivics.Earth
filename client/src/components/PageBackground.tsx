@@ -557,6 +557,7 @@ function ThemedLoadingShimmer({ theme, overlayColor }: { theme: PageTheme; overl
 
   return (
     <div
+      // tap-audit-ok: loading layer inside the page background, painted under the page content
       className="absolute inset-0 z-[1] flex items-center justify-center overflow-hidden"
       style={{ backgroundColor: `rgb(${overlayColor})` }}
     >

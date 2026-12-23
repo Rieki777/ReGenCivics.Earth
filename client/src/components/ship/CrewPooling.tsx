@@ -122,7 +122,7 @@ export function CrewPooling() {
           <Checkbox checked={seeking} onCheckedChange={(v) => setSeeking(Boolean(v))} />
           <span>Match me into a crew automatically</span>
         </label>
-        <Button size="sm" onClick={saveAvailability} disabled={setAvail.isPending} className="bg-[#2f5d3a] hover:bg-[#264a2f]">Save availability</Button>
+        <Button size="sm" onClick={saveAvailability} disabled={setAvail.isPending} className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]">Save availability</Button>
       </div>
 
       {s.crew ? (
@@ -154,14 +154,14 @@ export function CrewPooling() {
               <h3 className="font-semibold">Find me a crew</h3>
             </div>
             <p className="text-sm text-muted-foreground mb-3">Solo and want company? We will match you into a crew of four with mates whose open weeks overlap yours.</p>
-            <Button size="sm" onClick={doMatch} disabled={matchMe.isPending} className="bg-[#2f5d3a] hover:bg-[#264a2f]">Match me into a crew</Button>
+            <Button size="sm" onClick={doMatch} disabled={matchMe.isPending} className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]">Match me into a crew</Button>
           </div>
 
           <div className="rounded-2xl border bg-card p-5">
             <h3 className="font-semibold mb-2">Or start your own crew</h3>
             <div className="flex flex-col sm:flex-row gap-2 mb-2">
               <Input value={crewName} onChange={(e) => setCrewName(e.target.value)} placeholder="Crew name" maxLength={120} className="text-sm" />
-              <Button size="sm" onClick={doCreate} disabled={createCrew.isPending} className="bg-[#2f5d3a] hover:bg-[#264a2f] shrink-0">Create crew</Button>
+              <Button size="sm" onClick={doCreate} disabled={createCrew.isPending} className="bg-[#2f5d3a] text-white hover:bg-[#264a2f] shrink-0">Create crew</Button>
             </div>
             <label className="flex items-center gap-2 text-sm cursor-pointer">
               <Checkbox checked={isFamily} onCheckedChange={(v) => setIsFamily(Boolean(v))} />

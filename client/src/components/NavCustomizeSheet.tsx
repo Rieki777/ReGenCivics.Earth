@@ -45,7 +45,9 @@ export function NavCustomizeSheet({ slotKey, onSelect, onClose, onReset }: NavCu
       onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}
     >
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+      <div
+        // touch-ok: the dim backdrop: a tap outside closes; the Close button or Escape does the same for keyboards
+        className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
 
       {/* Sheet */}
       <div className="absolute bottom-0 left-0 right-0 bg-[#1a472a] rounded-t-3xl shadow-2xl max-h-[70vh] overflow-y-auto animate-in slide-in-from-bottom">

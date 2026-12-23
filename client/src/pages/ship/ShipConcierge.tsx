@@ -82,7 +82,7 @@ function SeedLogMode() {
             {(text) => <Textarea id="pnotes" value={text} onChange={(e) => notes.set(e.target.value)} rows={2} maxLength={1000} />}
           </LiveText>
         </div>
-        <Button type="submit" disabled={log.isPending} className="bg-[#2f5d3a] hover:bg-[#264a2f]">{log.isPending ? "Logging…" : "Log this planting"}</Button>
+        <Button type="submit" disabled={log.isPending} className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]">{log.isPending ? "Logging…" : "Log this planting"}</Button>
       </form>
     </ShipSection>
   );

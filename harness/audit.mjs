@@ -38,6 +38,11 @@ const stories = wanted.length ? keys.filter((k) => wanted.includes(k)) : keys.fi
 
 /** Story-specific steps before measuring (e.g. try to send so the errors show). */
 const BEFORE = {
+  "share-panel": async (page) => {
+    await page.getByRole("button", { name: "Share this quest" }).click();
+    await page.getByRole("dialog", { name: /^Share / }).waitFor();
+    await page.waitForTimeout(400);
+  },
   // The letter of intent (ADR-78), filled in: typed text in every kind of
   // field, a chosen signer and accreditation answer, and a ticked capital.
   "loi-letter": async (page) => {

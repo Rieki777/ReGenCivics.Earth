@@ -826,7 +826,7 @@ export function InquirySection({
                     />
                   </div>
                   <Button
-                    className="bg-[#1a472a] hover:bg-[#2d5a3d] flex-1"
+                    className="bg-[#1a472a] text-white hover:bg-[#2d5a3d] flex-1"
                     disabled={updateStatusMutation.isPending}
                     onClick={() => {
                       const prevStatus = inquiry.status;

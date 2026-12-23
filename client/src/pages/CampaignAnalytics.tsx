@@ -71,7 +71,7 @@ export default function CampaignAnalytics() {
           </CardHeader>
           <CardContent>
             <Link href="/campaigns">
-              <Button className="w-full bg-[#4a7c59] hover:bg-[#1a472a]">
+              <Button className="w-full bg-[#4a7c59] text-white hover:bg-[#1a472a]">
                 Browse campaigns
               </Button>
             </Link>

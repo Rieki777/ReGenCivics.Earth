@@ -15,7 +15,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'wouter';
 import { ArrowLeft, Plus, X, MapPin, Users, DollarSign, Calendar, Target, Scale } from 'lucide-react';
-import { progressLines, type CampaignProgressSummary } from '@shared/campaignProgress';
+import { formatCloseDate, progressLines, type CampaignProgressSummary } from '@shared/campaignProgress';
+import { defaultCrowdpoolOpening } from '@shared/crowdpoolCalendar';
 import { campaignRedirectTarget } from '@shared/projectKey';
 import { decodeBasicEntities } from '@shared/htmlText';
 import { makeCurrencyFormatter } from '@/lib/needDisplay';
@@ -65,6 +66,7 @@ function linesFor(p: CompareCampaign) {
 }
 
 export default function ProjectComparison() {
+  const opening = defaultCrowdpoolOpening();
   const [selectedProjects, setSelectedProjects] = useState<number[]>([]);
   const [showProjectSelector, setShowProjectSelector] = useState(false);
 
@@ -194,17 +196,15 @@ export default function ProjectComparison() {
 
         {/* Empty state: no campaigns in the database yet */}
         {!isLoading && campaigns.length === 0 && (
-          <Card className="p-12 text-center border-[#7dd87d]/30">
+          <Card className="p-12 text-center bg-white border-[#7dd87d]/30">
             <Scale className="w-16 h-16 mx-auto text-[#7dd87d]/75 mb-4" />
             <h2 className="text-xl font-bold text-[#1a472a] mb-2">No campaigns yet.</h2>
             <p className="text-[#4a7c59] mb-4">
-              The first season opens late 2026 / early 2027.
+              Crowdpooling {opening.state === "open" ? "opened" : "opens"} together on {formatCloseDate(opening.date)}.
             </p>
-            <Link href="/campaigns">
-              <Button className="bg-[#7dd87d] text-[#1a472a] hover:bg-[#9de89d]">
-                Back to Campaigns
-              </Button>
-            </Link>
+            <Button asChild className="self-center bg-[#7dd87d] text-[#1a472a] hover:bg-[#9de89d]">
+              <Link href="/campaigns">Back to Campaigns</Link>
+            </Button>
           </Card>
         )}
 
@@ -270,7 +270,7 @@ export default function ProjectComparison() {
             {/* Campaign Selector Modal */}
             {showProjectSelector && (
               <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-                <Card className="w-full max-w-2xl max-h-[80vh] overflow-hidden">
+                <Card className="w-full max-w-2xl max-h-[80vh] overflow-hidden bg-white text-[#1a472a]">
                   <CardHeader className="border-b border-[#7dd87d]/20">
                     <div className="flex items-center justify-between">
                       <CardTitle className="text-[#1a472a]">Select a Campaign</CardTitle>
@@ -325,7 +325,7 @@ export default function ProjectComparison() {
 
             {/* Comparison Table */}
             {projects.length > 0 ? (
-              <Card className="overflow-hidden border-[#7dd87d]/30">
+              <Card className="overflow-hidden bg-white text-[#1a472a] border-[#7dd87d]/30">
                 <div className="overflow-x-auto">
                   <table className="w-full">
                     <thead>
@@ -462,7 +462,7 @@ export default function ProjectComparison() {
                 </div>
               </Card>
             ) : (
-              <Card className="p-12 text-center border-[#7dd87d]/30">
+              <Card className="p-12 text-center bg-white border-[#7dd87d]/30">
                 <Scale className="w-16 h-16 mx-auto text-[#7dd87d]/75 mb-4" />
                 <h2 className="text-xl font-bold text-[#1a472a] mb-2">No Campaigns Selected</h2>
                 <p className="text-[#4a7c59] mb-4">
@@ -470,7 +470,7 @@ export default function ProjectComparison() {
                 </p>
                 <Button
                   onClick={() => setShowProjectSelector(true)}
-                  className="bg-[#7dd87d] text-[#1a472a] hover:bg-[#9de89d]"
+                  className="self-center bg-[#7dd87d] text-[#1a472a] hover:bg-[#9de89d]"
                 >
                   <Plus className="w-4 h-4 mr-2" />
                   Add Campaign

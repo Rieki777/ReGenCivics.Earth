@@ -18,6 +18,11 @@ import { AdminBroadcastPanel } from "@/components/AdminBroadcastPanel";
 import { EmailDraftAgent } from "@/components/admin/EmailDraftAgent";
 import { DictationButton } from "@/components/admin/dictation";
 import Seasons from "@/pages/Seasons";
+import MyApplications from "@/pages/MyApplications";
+import ProjectComparison from "@/pages/ProjectComparison";
+import Blog from "@/pages/Blog";
+import Ally from "@/pages/Ally";
+import ShipCrewListAction from "@/pages/ship/ShipCrewListAction";
 import VillageOs from "@/pages/VillageOs";
 import { SeasonWheel } from "@/components/SeasonWheel";
 import { LivingTreeV2 } from "@/components/LivingTreeV2";
@@ -66,6 +71,10 @@ import Opportunity from "@/pages/Opportunity";
 import LOI from "@/pages/LOI";
 import Fund from "@/pages/Fund";
 import ShipCrew from "@/pages/ship/ShipCrew";
+import Ship from "@/pages/ship/Ship";
+import FormCompanion from "@/components/companion/FormCompanion";
+import { SharePanel } from "@/components/SharePanel";
+import { Card } from "@/components/ui/card";
 import ShipShipwright from "@/pages/ship/ShipShipwright";
 import "@/pages/up/up.css";
 import UpHome from "@/pages/up/UpHome";
@@ -1191,6 +1200,8 @@ export const STORIES: Record<string, Story> = {
         <button type="button" className="audit-no-focus min-h-11 rounded border border-[#1a472a] px-4">Bad: no focus style</button>
         <button type="button" className="audit-faint-focus min-h-11 rounded border border-[#1a472a] px-4">Bad: faint focus ring</button>
         <button type="button" className="min-h-11 rounded border border-[#1a472a] px-4 focus-visible:ring-2 focus-visible:ring-[#1a472a]">Good: clear focus ring</button>
+        {/* The site's own ring, faded in by transition-all: judged once it rests. */}
+        <button type="button" className="min-h-11 rounded border border-[#1a472a] px-4 transition-all duration-500">Good: a ring that fades in</button>
         <p>
           Read <a href="#a" className="text-[#2d5a3d] no-underline">the colour-only link</a> in this sentence, and{" "}
           <a href="#b" className="underline">the underlined link</a> too.
@@ -1239,6 +1250,14 @@ export const STORIES: Record<string, Story> = {
           <input id="audit-save-good" className="min-h-11 w-full rounded border border-[#1a472a] px-3" defaultValue="Seed saver" />
           <button type="submit" aria-disabled="true" className="min-h-11 rounded border border-[#1a472a] px-4 focus-visible:ring-2 focus-visible:ring-[#1a472a]">Good: Save, says why</button>
         </form>
+        {/* A read-only form (a board closed to writing) shows saved words with
+            every field and its Save disabled: nothing can be typed, so there
+            is nothing for Save to explain. */}
+        <form onSubmit={(e) => e.preventDefault()}>
+          <label htmlFor="audit-save-readonly">Good: a saved note on a closed board</label>
+          <input id="audit-save-readonly" disabled className="min-h-11 w-full rounded border border-[#1a472a] px-3 text-[#1a472a]" defaultValue="Seed saver" />
+          <button type="submit" disabled className="min-h-11 rounded border border-[#1a472a] px-4">Save</button>
+        </form>
         <SelfTestGoesAway />
         {/* Rows in a list are tap targets like any button. */}
         <div role="listbox" aria-label="Rows">
@@ -1278,6 +1297,36 @@ export const STORIES: Record<string, Story> = {
           <p>Good: clear words in it</p>
         </AnimatedSection>
         <div style={{ opacity: 0 }}><p>Bad: words that never fade in</p></div>
+        {/* Reading order on a phone: the reversed box shows its second line
+            first, while a screen reader reads the first line first. */}
+        <div className="flex flex-col-reverse gap-1">
+          <p>Bad: read first, shown second</p>
+          <p>Bad: shown first, read second</p>
+        </div>
+        {/* Two controls swapped: Tab reaches the left one second. */}
+        <div className="flex flex-row-reverse justify-end gap-2">
+          <button type="button" className="min-h-11 rounded border border-[#1a472a] px-3">Bad: Tab 1st</button>
+          <button type="button" className="min-h-11 rounded border border-[#1a472a] px-3">Bad: Tab 2nd</button>
+        </div>
+        <div className="flex flex-col gap-1">
+          <p>Good: read first, shown first</p>
+          <p>Good: read second, shown second</p>
+        </div>
+        {/* A two-row carousel that fills column by column: Tab goes down,
+            then up and right, which is the order it is laid out in. */}
+        <div className="grid grid-rows-2 grid-flow-col auto-cols-max gap-2">
+          <button type="button" className="min-h-11 rounded border border-[#1a472a] px-3">Good: column 1, top</button>
+          <button type="button" className="min-h-11 rounded border border-[#1a472a] px-3">Good: column 1, below</button>
+          <button type="button" className="min-h-11 rounded border border-[#1a472a] px-3">Good: column 2</button>
+        </div>
+        {/* A stat tile shows its number above its label; a screen reader reads
+            "Seeds planted, 7", which is the right way round. */}
+        <dl>
+          <div className="flex flex-col-reverse">
+            <dt>Good: seeds planted</dt>
+            <dd className="text-2xl font-bold">7</dd>
+          </div>
+        </dl>
       </div>
       {/* Words with no fill of their own sit on the page the app paints
           (main.tsx PAGE): dark green, as the body is in the dark theme. On
@@ -2630,6 +2679,86 @@ export const STORIES: Record<string, Story> = {
         <ShipShipwright />
       </div>
     ),
+  },
+  /**
+   * /ship, the ReGen Ship's home: its green buttons ("Enter the Sanctuary of
+   * Love", "Enter the Galley") are shadcn Buttons on #2f5d3a. Without their
+   * own text colour they took the theme's dark primary-foreground, 2.57:1,
+   * on /ship and four more ship pages (live audit, 2026-12-22).
+   */
+  "ship-home": {
+    title: "/ship: the ReGen Ship, with its green buttons",
+    setup: () => {
+      mockData["ship.featureFlags"] = { concierge: true, offering: false, offeringUrl: null, gift: false, giftUrl: null, platformListing: false, platformListingUrl: null, tracker: false, sponsor: false, entryThreshold: 150, sponsorGoalCents: 210000, crewDoorUrl: null };
+    },
+    render: () => (
+      <div className="-m-6">
+        <Ship />
+      </div>
+    ),
+  },
+
+  /**
+   * /custom-games/apply: Sylva's invitation on the white application card.
+   * The card is the dark theme's bg-card, and the white form around it
+   * (.apply-form-dark) turns every text-muted-foreground dark green, so two
+   * of its lines sat at 1.8:1 (2026-12-22).
+   */
+  "sylva-invitation": {
+    title: "/custom-games/apply: Sylva's invitation on the white form",
+    setup: () => {
+      mockData["companion.flags"] = { companion: true };
+    },
+    render: () => (
+      <div className="-m-6 min-h-screen bg-[#f0ebe3] p-6">
+        <Card className="mx-auto max-w-3xl bg-white p-6 apply-form-dark">
+          <FormCompanion formId="custom-game-application" onField={() => undefined} />
+        </Card>
+      </div>
+    ),
+  },
+
+
+  // Five pages that had never been measured, each with words nobody could read
+  // (2026-12-23): a card that went black with the site while its words stayed
+  // dark green, buttons with a dark fill and no text colour of their own, and
+  // words straight on a picture.
+  "my-applications-signed-out": {
+    title: "/my-applications before signing in",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><MyApplications /></div>,
+  },
+  "compare-projects-empty": {
+    title: "/compare-projects with no campaigns yet",
+    setup: () => { mockData["campaigns.list"] = []; },
+    render: () => <div className="-m-6"><ProjectComparison /></div>,
+  },
+  "ship-crew-list-expired": {
+    title: "/ship/crew-list/confirm with a link that no longer works",
+    render: () => <div className="-m-6"><ShipCrewListAction mode="confirm" /></div>,
+  },
+  /**
+   * Welcome Aboard's share icon with its panel open. The panel is full-screen,
+   * and the icon's own wrapper used to shrink it to the size of the icon
+   * (2026-12-23), so the icon sits in a row here, as it does on the page.
+   */
+  "share-panel": {
+    title: "Welcome Aboard: share a quest",
+    render: () => (
+      <div className="flex items-center gap-3 p-6">
+        <span className="text-sm text-white">Join the discussion</span>
+        <SharePanel questTitle="Introduce yourself" questTagline="Say hello to the community." forumUrl="/community" />
+      </div>
+    ),
+  },
+  "blog-page": {
+    title: "/blog: the banner and the first posts",
+    setup: () => { mockData["blog.listPublished"] = []; mockData["videoSuggestions.list"] = []; },
+    render: () => <div className="-m-6"><Blog /></div>,
+  },
+  "ally-page": {
+    title: "/ally: the alliance path",
+    render: () => <div className="-m-6"><Ally /></div>,
   },
   "up-home": {
     title: "United Planet: home, signed out",

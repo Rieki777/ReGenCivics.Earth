@@ -1415,7 +1415,7 @@ export default function Opportunity() {
                   <ol className="flex flex-wrap items-center gap-2 text-xs">
                     {THEORY_OF_CHANGE.map((step, i) => (
                       <li key={step} className="flex items-center gap-2">
-                        <span className="bg-[#7dd87d]/20 text-[#9de89d] px-2.5 py-1 rounded-full font-semibold">{step}</span>
+                        <span className="bg-[#7dd87d]/20 text-[#c9f2c9] px-2.5 py-1 rounded-full font-semibold">{step}</span>
                         {i < THEORY_OF_CHANGE.length - 1 && (
                           <ArrowRight className="w-3 h-3 text-[#7dd87d]" aria-hidden="true" />
                         )}

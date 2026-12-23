@@ -20,6 +20,7 @@ import { PageWrapper } from "@/components/PageWrapper";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { usePanel } from "@/hooks/usePanel";
 import { getLoginUrl } from "@/const";
 import { ShipSection, ShipEyebrow, ShipNavRow, useShipFlags } from "./shipShared";
 import {
@@ -389,7 +390,7 @@ export default function ShipMap() {
             <h2 className="text-2xl font-bold mb-1">Plan your voyage with the First Mate</h2>
             <p className="text-foreground/80">{FIRST_MATE_GREETING} She draws it live on the map, only from the real places here, and the plan becomes your voyage.</p>
           </div>
-          <Button onClick={() => setFirstMateOpen(true)} className="bg-[#2f5d3a] hover:bg-[#264a2f] shrink-0">⛵ Chart with the First Mate</Button>
+          <Button onClick={() => setFirstMateOpen(true)} className="bg-[#2f5d3a] text-white hover:bg-[#264a2f] shrink-0">⛵ Chart with the First Mate</Button>
         </div>
       </ShipSection>
 
@@ -549,7 +550,7 @@ function AddPinForm({ show, pinAt, onClearPin, onAdded, onCancel }: {
           rows={2}
         />
         <div className="sm:col-span-2 flex gap-2">
-          <Button type="submit" disabled={suggest.isPending} className="bg-[#2f5d3a] hover:bg-[#264a2f]">{suggest.isPending ? "Sending…" : "Add this pin"}</Button>
+          <Button type="submit" disabled={suggest.isPending} className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]">{suggest.isPending ? "Sending…" : "Add this pin"}</Button>
           <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
         </div>
       </form>
@@ -598,7 +599,7 @@ function DetailDrawer({ detail, onClose, inVoyage, onToggleVoyage, isAuthenticat
         </dl>
 
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button size="sm" onClick={onToggleVoyage} className={inVoyage ? "bg-[#b5762f] hover:brightness-95" : "bg-[#2f5d3a] hover:bg-[#264a2f]"}>{inVoyage ? "In your voyage ✓" : "Add to my voyage"}</Button>
+          <Button size="sm" onClick={onToggleVoyage} className={inVoyage ? "bg-[#b5762f] hover:brightness-95" : "bg-[#2f5d3a] text-white hover:bg-[#264a2f]"}>{inVoyage ? "In your voyage ✓" : "Add to my voyage"}</Button>
           <a
             href={`https://www.google.com/maps/dir/?api=1&destination=${detail.lat},${detail.lng}`}
             target="_blank" rel="noreferrer"
@@ -651,7 +652,7 @@ function VoyagePanel({ voyage, onRemove, onClear, onClose }: { voyage: VoyagePin
               ))}
             </ol>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" className="bg-[#2f5d3a] hover:bg-[#264a2f]" onClick={() => downloadVoyageGpx(voyage)}>Export GPX</Button>
+              <Button size="sm" className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]" onClick={() => downloadVoyageGpx(voyage)}>Export GPX</Button>
               <a href={voyageToGoogleMapsUrl(voyage)} target="_blank" rel="noreferrer"><Button size="sm" variant="outline">Open in Google Maps</Button></a>
               <Button size="sm" variant="outline" onClick={onClear}>Clear</Button>
             </div>
@@ -669,9 +670,12 @@ function VoyagePanel({ voyage, onRemove, onClear, onClose }: { voyage: VoyagePin
 function FirstMateDrawer({ conciergeAboard, onItinerary, onClose }: {
   conciergeAboard: boolean; onItinerary: (itinerary: Itinerary) => void; onClose: () => void;
 }) {
+  const panelRef = usePanel(true, onClose);
   return (
-    <div className="fixed inset-0 z-[1200]" role="dialog" aria-modal="true" aria-label="Plan your voyage with the First Mate">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+    <div ref={panelRef} className="fixed inset-0 z-[1200]" role="dialog" aria-modal="true" aria-label="Plan your voyage with the First Mate">
+      <div
+        // touch-ok: the dim backdrop: a tap outside closes; the Close button or Escape does the same for keyboards
+        className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="absolute inset-y-0 right-0 w-full sm:w-[440px] max-w-full bg-background shadow-2xl overflow-y-auto pb-[env(safe-area-inset-bottom)]">
         <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b bg-background px-5 py-4">
           <div>
@@ -696,6 +700,7 @@ function FirstMateDrawer({ conciergeAboard, onItinerary, onClose }: {
 // places; accepted offers flow through the source-stamped importer and are
 // credited on the pins.
 function DatasetOfferDialog({ onClose }: { onClose: () => void }) {
+  const panelRef = usePanel(true, onClose);
   const submit = trpc.ship.datasetOffer.submit.useMutation();
   const [f, setF] = useState({ orgName: "", contactName: "", email: "", description: "", approxCount: "", dataUrl: "", license: false });
 
@@ -720,8 +725,13 @@ function DatasetOfferDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[1200] flex items-start sm:items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-label="Add your database to the map">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+    <div
+      ref={panelRef}
+      // tap-audit-ok: modal layer, mounted only while open; a tap outside the panel closes it
+      className="fixed inset-0 z-[1200] flex items-start sm:items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-label="Add your database to the map">
+      <div
+        // touch-ok: the dim backdrop: a tap outside closes; the Close button or Escape does the same for keyboards
+        className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="relative bg-background rounded-2xl shadow-2xl w-full max-w-lg my-8 p-6">
         <div className="flex items-start justify-between gap-3 mb-3">
           <div>

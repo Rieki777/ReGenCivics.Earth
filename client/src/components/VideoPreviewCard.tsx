@@ -81,6 +81,7 @@ export default function VideoPreviewCard({
       <button
         onClick={handleClick}
         disabled={!isClickable && !comingSoon}
+        // tap-audit-ok: this is the Play button itself, over its own thumbnail
         className={`absolute inset-0 flex flex-col items-center justify-center gap-4 w-full h-full ${
           isClickable ? "cursor-pointer group" : "cursor-default"
         }`}

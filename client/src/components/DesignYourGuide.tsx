@@ -147,7 +147,7 @@ export function DesignYourGuide({
           )}
         </div>
 
-        <Button onClick={submit} disabled={save.isPending} className="bg-[#2f5d3a] hover:bg-[#264a2f] mt-1">
+        <Button onClick={submit} disabled={save.isPending} className="bg-[#2f5d3a] text-white hover:bg-[#264a2f] mt-1">
           {save.isPending ? "Saving…" : existing?.guideName ? "Save changes" : "Meet your Guide"}
         </Button>
       </DialogContent>

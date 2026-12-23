@@ -478,7 +478,7 @@ export function AdminAIAssistant({ context, onAction }: AdminAIAssistantProps) {
               onClick={() => sendMessage()}
               disabled={!input.trim() || isLoading}
               size="icon"
-              className="h-10 w-10 rounded-xl bg-[#1a472a] hover:bg-[#2d5a3d] flex-shrink-0"
+              className="h-10 w-10 rounded-xl bg-[#1a472a] text-white hover:bg-[#2d5a3d] flex-shrink-0"
               aria-label="Send message"
             >
               {isLoading ? (

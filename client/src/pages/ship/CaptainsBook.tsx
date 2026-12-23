@@ -96,7 +96,7 @@ function CrewRoles({ existingRoles, draftRef, onSaved }: {
   return (
     <div className="max-w-2xl space-y-3">
       {ROLES.map((r) => <RoleField key={r.key} role={r} value={roleValue(r.key)} onValue={setRole} />)}
-      <Button onClick={saveRoles} disabled={setRoles.isPending} className="min-h-11 bg-[#2f5d3a] hover:bg-[#264a2f]">{setRoles.isPending ? "Saving…" : "Set the crew roles"}</Button>
+      <Button onClick={saveRoles} disabled={setRoles.isPending} className="min-h-11 bg-[#2f5d3a] text-white hover:bg-[#264a2f]">{setRoles.isPending ? "Saving…" : "Set the crew roles"}</Button>
     </div>
   );
 }
