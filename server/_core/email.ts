@@ -6,6 +6,7 @@
 
 import { Resend } from 'resend';
 import { logger } from './logger';
+import { addressRefused } from '../lib/emailAttempt';
 import { signTrackedUrl, writeEmailAttempt, type EmailAttemptStatus } from '../emailTracking';
 import { COOP } from '../../shared/fund';
 import { decodeBasicEntities, textForEmail, textForSubject } from '../../shared/htmlText';
@@ -400,8 +401,9 @@ function logAttempt(status: EmailSendStatus, template: string | undefined, recip
  * Always returns a status. id is null unless Resend accepted the letter.
  * Hold, rate limit, and provider errors do not throw, and they do not count
  * against the hourly cap. Every attempt is written to email_logs.
+ * addressRefused is set when the provider will never take the address itself.
  */
-export async function sendEmail(params: SendEmailParams): Promise<{ id: string | null; status: EmailSendStatus; trackingData?: any }> {
+export async function sendEmail(params: SendEmailParams): Promise<{ id: string | null; status: EmailSendStatus; addressRefused?: boolean; trackingData?: any }> {
   const recipients = attemptRecipients(params);
   const recipientCount = recipients.length;
   const existingIds = params.emailLogId ? [params.emailLogId] : [];
@@ -500,7 +502,7 @@ export async function sendEmail(params: SendEmailParams): Promise<{ id: string |
       }
       await record("failed", detail);
       logAttempt("provider_error", template, recipientCount, params.budget);
-      return { id: null, status: "provider_error" };
+      return { id: null, status: "provider_error", ...(addressRefused(response.error) ? { addressRefused: true } : {}) };
     }
 
     recordSend(recipientCount, params.budget);
