@@ -1,5 +1,5 @@
 /**
- * The guarded fetcher for village documents (ADR-86, share-contract section 7,
+ * The guarded fetcher for village documents (ADR-87, share-contract section 7,
  * OWASP A10). Every rule is checked here: the allow-listed origin, https only,
  * no IP literal, private addresses refused at connect time, every redirect
  * re-checked, one deadline, a body cap, and a non-200 answer never read.
@@ -76,6 +76,23 @@ describe("private addresses", () => {
       expect(isPrivateAddress(ip), ip).toBe(true);
     }
     for (const ip of ["93.184.216.34", "2606:2800:220:1:248:1893:25c8:1946", "::ffff:5db8:d822"]) {
+      expect(isPrivateAddress(ip), ip).toBe(false);
+    }
+  });
+
+  it("refuses every spelling of the ranges the prefix tests missed (security review, 2026-12-22)", () => {
+    for (const ip of [
+      "fe81::1", "febf::1", "fec0::1", "feff::1", // all of link-local fe80::/10, and site-local fec0::/10
+      "0:0:0:0:0:ffff:7f00:1", "0:0:0:0:0:ffff:127.0.0.1", "::ffff:0:7f00:1", "::ffff:0:10.0.0.1", // mapped in long form, SIIT
+      "64:ff9b::7f00:1", "64:ff9b::169.254.169.254", "64:ff9b:1::1", // NAT64 to private, and local-use NAT64
+      "2002:7f00:1::", "2002:a9fe:a9fe::1", // 6to4 of loopback and the metadata address
+      "192.0.0.1", "198.18.0.1", "198.19.255.255", // IETF assignments, benchmarking
+      "1::2::3", "12345::", // not addresses at all
+    ]) {
+      expect(isPrivateAddress(ip), ip).toBe(true);
+    }
+    // Control: the same forms carrying a public address stay dialable.
+    for (const ip of ["64:ff9b::5db8:d822", "2002:5db8:d822::1", "0:0:0:0:0:ffff:5db8:d822", "198.20.0.1", "192.0.1.1"]) {
       expect(isPrivateAddress(ip), ip).toBe(false);
     }
   });

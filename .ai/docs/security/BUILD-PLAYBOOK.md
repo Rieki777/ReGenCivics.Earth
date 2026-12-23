@@ -59,7 +59,7 @@ Someone who offers without an account gets a private link to that one offer: its
 
 ### Village campaign documents (worked example, 2026-12-12)
 
-A village on Village OS shares its own crowdpool campaign as a signed document, and the hub shows it (ADR-86). An admin pastes an address; the server then fetches it on a schedule and when a visitor opens a due page. That is a user-supplied origin in a server fetch (section 6), plus a trust question: whose words are these? The pattern (`server/lib/village-share.ts`, `server/lib/village-share-fetch.ts`, `shared/villageShare.ts`, `server/routes/villageCampaigns.ts`):
+A village on Village OS shares its own crowdpool campaign as a signed document, and the hub shows it (ADR-87). An admin pastes an address; the server then fetches it on a schedule and when a visitor opens a due page. That is a user-supplied origin in a server fetch (section 6), plus a trust question: whose words are these? The pattern (`server/lib/village-share.ts`, `server/lib/village-share-fetch.ts`, `shared/villageShare.ts`, `server/routes/villageCampaigns.ts`):
 
 - [ ] **The links are the allow-list.** Only an `adminProcedure` adds one; the fetcher dials no origin that is not a linked one, and the address is parsed to an origin and a slug (`parseCampaignAddress`: https, default port, no credentials, a named host).
 - [ ] **The fetcher trusts nothing.** Private addresses are refused inside the socket's own lookup (`guardedLookup`), never in a separate pre-check; redirects by hand and re-checked; one deadline; a streamed byte cap; a non-200 body never read. Section 6 below, done all the way.
@@ -67,7 +67,7 @@ A village on Village OS shares its own crowdpool campaign as a signed document, 
 - [ ] **Verified is not enough.** A document signed by the right key is still read through `readShareDoc`, which refuses privacy breaks (an amount beside a name, totals below the floor, a cash need, a join link off the village, no disclaimer), type-checks and caps every field the page shows, and keeps only known fields. A refused document never replaces the last good one.
 - [ ] **The hub's own floor, and visible text.** Totals show from 3 offers up whatever floor the document claims, and a text field counts as present only with visible characters once every Unicode default-ignorable code point, every control and format character, the Braille blank and white space are stripped (zero-width characters, Hangul fillers, variation selectors, U+0001, U+FFF9), the same set as the village's own `visibleText`. Both were broken by the program's adversary lane before they existed (K11): a document setting its floor to 1, and a disclaimer of zero-width characters.
 - [ ] **Public reads take an id and nothing else**, and return an explicit shape: the gallery list carries counts and no money or names; the page carries a count of the named; the names come from a separate read a visitor triggers by tapping.
-- [ ] **Logs and alerts carry the link id, origin and slug**, never a name or the document.
+- [ ] **Logs and alerts carry the link id, origin and slug**, never a name or the document. A failed database write is rethrown as `storeFailure` (the driver's code only), because drizzle's query error carries the query's values, and a link's values hold the stored document with its names (security review, 2026-12-22).
 - [ ] Pinned by `shared/villageShare.test.ts`, `server/village-share.test.ts` (signed by Village OS's own signer), `server/village-share-fetch.test.ts` and `client/src/pages/VillageCampaign.test.tsx`.
 
 ## 2. Webhooks

@@ -1,5 +1,5 @@
 /**
- * Village campaigns on the hub: link, pin, verify, refresh, show (ADR-86).
+ * Village campaigns on the hub: link, pin, verify, refresh, show (ADR-87).
  *
  * A village on Village OS is the record for its own crowdpool campaign. When
  * its steward shares a campaign, the village publishes a signed document; this
@@ -247,6 +247,19 @@ async function loadLink(id: number): Promise<LinkRow | null> {
 const inFlight = new Map<number, Promise<RefreshEvent | null>>();
 
 /**
+ * A database error with nothing of the document in it. drizzle's query error
+ * carries the query's values in its message, and a link's values include the
+ * stored document with its co-founders' names, so one logged as is would put
+ * those names in the logs (security review, 2026-12-22). Only the driver's
+ * error code survives.
+ */
+export function storeFailure(what: string, e: unknown): Error {
+  const err = e as { code?: unknown; cause?: { code?: unknown } } | null;
+  const code = err?.cause?.code ?? err?.code;
+  return new Error(`${what}: the database refused the write (${typeof code === "string" ? code : "no code"})`);
+}
+
+/**
  * Refresh one link now and store the outcome. One refresh per link at a time:
  * a second caller waits for the first. Alerts an admin when a link newly needs
  * one (a changed key, a refused document, a campaign gone for a day).
@@ -260,7 +273,11 @@ export function refreshLink(id: number, deps: VillageFetchDeps = {}, now: Date =
     const { update, event } = await decideRefresh(link, now, (url) => fetchVillageJson(url, link.origin, deps));
     const db = await getDb();
     if (!db) return null;
-    await db.update(villageCampaignLinks).set(update).where(eq(villageCampaignLinks.id, id));
+    try {
+      await db.update(villageCampaignLinks).set(update).where(eq(villageCampaignLinks.id, id));
+    } catch (e) {
+      throw storeFailure(`link ${id}`, e);
+    }
     if (event !== "verified") log.info(`link ${id}: ${event} (${update.lastProblem ?? "no problem"})`);
     // Alert once per new problem: a link already hidden for a 404 still alerts when it has been gone a day.
     if (ALERT_EVENTS.includes(event) && (link.state !== update.state || link.lastProblem !== update.lastProblem)) {
@@ -350,7 +367,7 @@ export async function linkVillageCampaign(address: string, linkedBy: number, dep
     return { ok: true, id: Number((res as any).insertId) };
   } catch (e: any) {
     if (e?.code === "ER_DUP_ENTRY" || e?.cause?.code === "ER_DUP_ENTRY") return { ok: false, refusal: "already-linked" };
-    throw e;
+    throw storeFailure(`linking ${origin} ${slug}`, e);
   }
 }
 
