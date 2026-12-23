@@ -463,6 +463,8 @@ button.sb-mic[data-listening="true"] { background: var(--sb-spring) !important; 
 /* The class outranks the hub's 44px touch floor for buttons, so it sets its own. */
 @media (pointer: coarse) { .sb-course-toggle button { min-height: 44px; } }
 .sb-course-side, .sb-course-range { font-variant-numeric: tabular-nums; font-weight: 800; color: var(--sb-muted); font-size: 14px; }
+/* The clip's times sit over the board's painting: 3.5:1 in the muted colour. */
+.sb-course-range { color: var(--sb-ink); }
 .sb-course-coming { font-size: 13px; font-weight: 700; color: var(--sb-muted); }
 .sb-course-resume { margin-left: auto; }
 .sb-course-card { position: relative; display: block; width: min(100%, calc(42vh * 16 / 9)); aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: 12px; overflow: hidden; cursor: pointer; background: #04140c; color: #f4fff6; text-align: left; }

@@ -112,8 +112,10 @@ function prefersReducedMotion() {
   );
 }
 
+// Dark glass behind the green words: straight on the hero's painting they
+// read 3.6 to 4.2:1, measured from the screen (2026-12-23).
 const OUTLINE_CTA =
-  "rounded-xl px-8 border-[#7dd87d]/40 text-[#7dd87d] hover:text-white hover:border-[#7dd87d] bg-transparent";
+  "rounded-xl px-8 border-[#7dd87d]/40 text-[#7dd87d] hover:text-white hover:border-[#7dd87d] bg-[#0d2818]/60";
 
 // ─── Where the season stands today ──────────────────────────────────────
 /**
@@ -1240,7 +1242,7 @@ export default function Season2() {
                   loading="lazy"
                   className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0d2818] via-[#0d2818]/75 to-[#0d2818]/15" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0d2818] via-[#0d2818]/85 to-[#0d2818]/15" />
                 <div className="absolute inset-x-0 bottom-0 p-5">
                   <h3 className="text-white font-semibold text-lg leading-snug mb-1.5" style={display}>
                     {w.name}
