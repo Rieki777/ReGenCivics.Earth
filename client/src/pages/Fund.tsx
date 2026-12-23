@@ -148,6 +148,19 @@ const AUDIENCES: {
 const HEADING_STYLE = { fontFamily: "var(--font-display)" } as const;
 const BODY_STYLE = { fontFamily: "var(--font-body)" } as const;
 const ACCENT_STYLE = { fontFamily: "var(--font-accent)" } as const;
+/**
+ * A soft shade in the page's own blend colour behind the hero's words. The
+ * hero's veil is light so the painting shows, and its words sat on the bright
+ * cloud bank: the statement measured 1.2 to 2.6:1 on phones and 2.3:1 on a
+ * computer, the heading 2.5:1 on a computer. With the shade and white words
+ * every line is 5.8:1 or more, measured against the painting's own pixels at
+ * 360 to 1920 wide (2026-12-23). The audit can't see this: it measures words
+ * against colours and skips a picture.
+ */
+const HERO_SHADE_STYLE = {
+  background:
+    "radial-gradient(ellipse 85% 70% at 50% 60%, rgba(8, 26, 30, 0.72) 0%, rgba(8, 26, 30, 0.58) 55%, rgba(8, 26, 30, 0) 100%)",
+} as const;
 
 const PRIMARY_CTA_CLASS =
   "bg-amber-400 text-[#1a472a] hover:bg-amber-300 font-bold px-8 py-4 text-lg w-full sm:w-auto h-auto min-h-[48px] shadow-[0_0_20px_rgba(251,191,36,0.5),0_0_40px_rgba(251,191,36,0.25)] hover:shadow-[0_0_30px_rgba(251,191,36,0.7),0_0_60px_rgba(251,191,36,0.35)] transition-shadow";
@@ -230,7 +243,12 @@ export default function Fund() {
 
       {/* Hero */}
       <section className="min-h-[70vh] flex flex-col items-center justify-center px-4 py-16 md:py-24">
-        <div className="max-w-4xl mx-auto text-center">
+        <div className="relative isolate max-w-4xl mx-auto text-center">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-x-3 -inset-y-6 -z-10 rounded-[2rem]"
+            style={HERO_SHADE_STYLE}
+          />
           <AnimatedSection animation="fade-in">
             <div
               className="inline-flex items-center gap-2 px-4 py-2 mb-6 rounded-full glass-panel-light text-amber-400 text-base"
@@ -258,7 +276,7 @@ export default function Fund() {
 
           <AnimatedSection animation="slide-up" delay={400}>
             <p
-              className="text-lg md:text-xl text-white/85 mb-8 leading-relaxed max-w-3xl mx-auto text-shadow-subtle safe-prose"
+              className="text-lg md:text-xl text-white mb-8 leading-relaxed max-w-3xl mx-auto text-shadow-subtle safe-prose"
               style={BODY_STYLE}
             >
               {COOP.statement}
