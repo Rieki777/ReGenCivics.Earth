@@ -236,6 +236,26 @@ describe.skipIf(skipIfNoDb)("a SEEDS claim, start to finish", () => {
     expect(await onProfile(CLAIMANT)).toBe(0);
   });
 
+  it("tells two versions sent in the same second apart", async () => {
+    await claimant().submit(custom);
+    const opened = (await admin().adminList({ search: ACCOUNT })).claims[0];
+    await claimant().submit({ ...custom, claimedUsdAmount: 900_000 });
+    await expect(
+      admin().adminReview({ claimId: opened.id, status: "approved", expectedUpdatedAt: opened.updatedAt }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(await onProfile(CLAIMANT)).toBe(0);
+  });
+
+  it("takes a credit back when it lands just after a denial", async () => {
+    const { settleSeedsClaim } = await import("./lib/seedsClaimLedger");
+    await claimant().submit(custom);
+    const { id } = await storedClaim();
+    await admin().adminReview({ claimId: id, status: "denied" });
+    const late = await settleSeedsClaim({ claimId: id, userId: CLAIMANT, targetRegen: 500, description: "late" });
+    expect(late.moved).toBe(0);
+    expect(await onProfile(CLAIMANT)).toBe(0);
+  });
+
   it("pays once when two reviewers approve at the same moment", async () => {
     await claimant().submit(custom);
     const { id } = await storedClaim();

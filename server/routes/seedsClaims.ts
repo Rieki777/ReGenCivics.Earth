@@ -10,7 +10,7 @@ import { getGameVariable } from "../game";
 import { SEEDS_REGEN_PER_USD as SEEDS_REGEN_PER_USD_FALLBACK } from "@shared/gameMechanics";
 import { SEEDS_EVIDENCE_MAX_FILES, SEEDS_EVIDENCE_MAX_LINKS, parseEvidenceUrls } from "@shared/seedsClaims";
 import { deriveSeedsClaimAmounts } from "../lib/seedsClaimAmounts";
-import { appendClaimNote, canAutoApprove, claimAccess } from "../lib/seedsClaimRules";
+import { appendClaimNote, canAutoApprove, claimAccess, nextVersionAt } from "../lib/seedsClaimRules";
 import {
   SeedsClaimCreditedToOther,
   getSeedsClaimCredits,
@@ -341,7 +341,7 @@ export const seedsClaimsRouter = router({
         reviewedAt: canAutoCredit ? now : null,
         reviewedBy: null,
         userId: currentUserId,
-        updatedAt: now,
+        updatedAt: nextVersionAt(existing?.updatedAt ?? null, now),
       };
 
       let claimId: number;
@@ -589,6 +589,7 @@ export const seedsClaimsRouter = router({
       }
 
       const now = new Date();
+      const decidedAt = nextVersionAt(claim.updatedAt, now);
       const claimantMessage = input.claimantMessage?.trim() || null;
       const noteLine = [
         `Admin #${ctx.user.id}: ${claim.status} to ${input.status}.`,
@@ -605,7 +606,7 @@ export const seedsClaimsRouter = router({
           adminNotes: appendClaimNote(claim.adminNotes, noteLine, now),
           reviewedAt: now,
           reviewedBy: ctx.user.id,
-          updatedAt: now,
+          updatedAt: decidedAt,
         })
         .where(
           and(
@@ -634,7 +635,8 @@ export const seedsClaimsRouter = router({
           }));
         }
       } catch (err) {
-        // The decision and the tokens stand or fall together.
+        // The decision and the tokens stand or fall together. Only this
+        // decision is undone, never one somebody else made meanwhile.
         await db
           .update(seedsClaims)
           .set({
@@ -642,9 +644,15 @@ export const seedsClaimsRouter = router({
             adminNotes: claim.adminNotes,
             reviewedAt: claim.reviewedAt,
             reviewedBy: claim.reviewedBy,
-            updatedAt: claim.updatedAt,
+            updatedAt: nextVersionAt(decidedAt, now),
           })
-          .where(eq(seedsClaims.id, claim.id));
+          .where(
+            and(
+              eq(seedsClaims.id, claim.id),
+              eq(seedsClaims.status, input.status),
+              eq(seedsClaims.updatedAt, decidedAt),
+            ),
+          );
         if (err instanceof SeedsClaimCreditedToOther) {
           throw new TRPCError({
             code: "CONFLICT",
@@ -714,7 +722,7 @@ export const seedsClaimsRouter = router({
             `Admin #${ctx.user.id} opened this account to a new claim. The denied claim came from ${filer}.`,
             now,
           ),
-          updatedAt: now,
+          updatedAt: nextVersionAt(claim.updatedAt, now),
         })
         .where(and(eq(seedsClaims.id, claim.id), eq(seedsClaims.status, "denied")));
       return { ok: true };

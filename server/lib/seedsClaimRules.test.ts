@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   appendClaimNote,
   canAutoApprove,
+  nextVersionAt,
   claimAccess,
   isReleased,
   type ExistingClaim,
@@ -60,6 +61,18 @@ describe("claimAccess", () => {
 
   it("keeps a claim open to its owner while more proof is asked for", () => {
     expect(claimAccess(claim({ status: "flagged" }), owner)).toEqual({ ok: true });
+  });
+});
+
+describe("nextVersionAt", () => {
+  const at = (iso: string) => new Date(iso);
+  it("keeps whole seconds, as the column does", () => {
+    expect(nextVersionAt(null, at("2026-12-22T10:00:00.900Z"))).toEqual(at("2026-12-22T10:00:00Z"));
+    expect(nextVersionAt(at("2026-12-22T09:00:00Z"), at("2026-12-22T10:00:00.900Z"))).toEqual(at("2026-12-22T10:00:00Z"));
+  });
+  it("moves on when two versions land in one second, or the clock went back", () => {
+    expect(nextVersionAt(at("2026-12-22T10:00:00Z"), at("2026-12-22T10:00:00.900Z"))).toEqual(at("2026-12-22T10:00:01Z"));
+    expect(nextVersionAt(at("2026-12-22T10:00:05Z"), at("2026-12-22T10:00:00Z"))).toEqual(at("2026-12-22T10:00:06Z"));
   });
 });
 

@@ -9,7 +9,7 @@
  * second one breaks the unique index and rolls back.
  */
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { userTokenLedger } from "../../drizzle/schema";
+import { seedsClaims, userTokenLedger } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { creditPrivateTokens } from "../db/tokens";
 
@@ -52,7 +52,12 @@ const creditsFor = async (claimId: number) => (await getSeedsClaimCredits([claim
 /** Thrown when another member already holds this claim's credit. */
 export class SeedsClaimCreditedToOther extends Error {}
 
-/** Bring this member's credit for the claim to `targetRegen`. Returns what moved. */
+/**
+ * Bring this member's credit for the claim to `targetRegen`. Returns what moved.
+ * Mark the claim approved first: a denial marks its claim, then reads the
+ * credits, so one that lands while this runs either finds this credit or is
+ * found here, and the credit goes back.
+ */
 export async function settleSeedsClaim(input: {
   claimId: number;
   userId: number;
@@ -75,6 +80,18 @@ export async function settleSeedsClaim(input: {
     description: input.description,
     idempotencyKey: `seeds_claim:${input.claimId}:${input.userId}:${mine?.rows ?? 0}`,
   });
+  const db = await getDb();
+  const [claim] = db
+    ? await db
+        .select({ status: seedsClaims.status, seedsAccount: seedsClaims.seedsAccount })
+        .from(seedsClaims)
+        .where(eq(seedsClaims.id, input.claimId))
+        .limit(1)
+    : [];
+  if (claim?.status === "denied") {
+    const { lowestBalance } = await reverseSeedsClaim({ claimId: input.claimId, seedsAccount: claim.seedsAccount });
+    return { moved: 0, balanceAfter: lowestBalance };
+  }
   return { moved: delta, balanceAfter };
 }
 

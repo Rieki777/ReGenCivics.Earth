@@ -88,6 +88,17 @@ export function canAutoApprove(input: {
   return !prior.isDispute && (prior.status === "pending" || prior.status === "approved");
 }
 
+/**
+ * The time to stamp on a claim's next version. Every write to a claim checks it
+ * is over the version it read, by status and updatedAt, and the column keeps
+ * whole seconds. Two versions in one second would look the same, so each one is
+ * at least a second later than the one before.
+ */
+export function nextVersionAt(previous: Date | null, now: Date): Date {
+  const second = Math.floor(now.getTime() / 1000) * 1000;
+  return new Date(previous && previous.getTime() >= second ? previous.getTime() + 1000 : second);
+}
+
 const MAX_NOTES = 12_000;
 
 /** Add a dated line to a claim's notes. The newest lines are the ones kept. */
