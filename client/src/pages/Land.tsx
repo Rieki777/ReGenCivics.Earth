@@ -19,6 +19,7 @@ import {
   APPLY_BUTTON_LABEL,
   FOLLOW_ALONG_HREF,
   FOLLOW_ALONG_LABEL,
+  APPLICATION_TIME_LINE,
 } from "@shared/applicationWindow";
 import { READINESS_HREF } from "@shared/crowdpoolReadiness";
 import { MONEY_ROUTE_LINE } from "@shared/crowdpoolCopy";
@@ -1090,7 +1091,7 @@ export default function Land() {
                 Ready to <span className="text-[#7dd87d]">Begin?</span>
               </h2>
               <p className="text-white/60 text-base md:text-lg mb-6 max-w-xl mx-auto">
-                {APPLICATIONS_STATUS} Applications take around 15 minutes.
+                {APPLICATIONS_STATUS} {APPLICATION_TIME_LINE}
               </p>
               <div className="flex flex-col sm:flex-row gap-3 justify-center">
                 <Link href="/apply">

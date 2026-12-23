@@ -20,7 +20,8 @@ import { DataProtectionBadge } from "@/components/DataProtectionBadge";
 import { BackButton } from "@/components/BackButton";
 import { BannerDisplay } from "@/components/BannerDisplay";
 import { ApplicationsNotice } from "@/components/ApplicationsNotice";
-import { APPLICATIONS_STATUS } from "@shared/applicationWindow";
+import { ApplySignedOut, type ApplyStep } from "@/components/apply/ApplySignedOut";
+import { APPLICATIONS, APPLICATIONS_STATUS, APPLICATION_TIME_LINE } from "@shared/applicationWindow";
 import { NeedsOffersFields } from "@/components/NeedsOffersFields";
 import { PageWrapper } from "@/components/PageWrapper";
 import { analytics } from "@/lib/analytics";
@@ -204,6 +205,38 @@ const GARDENER_REQUIRED: Array<{ key: keyof FormData; label: string }> = [
   { key: "timeCommitment", label: "Time commitment" },
   { key: "fundingNeeds", label: "Funding needs" },
 ];
+
+/**
+ * The form's steps, and what each asks for in plain words. The titles head the
+ * form; the signed-out page lists both, so keep `asks` true to the fields below.
+ */
+const APPLY_STEPS: readonly ApplyStep[] = [
+  { title: "Basic Information", asks: "Your project's name, type, location and vision." },
+  { title: "Land & Team", asks: "Where you stand with the land, and who is on your core team." },
+  { title: "Values & Alignment", asks: "Your regenerative practices, how you make decisions, and how you work with the wider community." },
+  { title: "Commitment & Resources", asks: "Your team's time, at least one day a week during a season, and what funding or resources you need." },
+  { title: "Additional Information", asks: "All optional: your website, a video, documents and the tools you use." },
+];
+
+/** Search tags for /apply. On the signed-out page too, which is the one crawlers and newcomers get. */
+function ApplyHead() {
+  return (
+    <>
+      <SEO {...pageSEO.apply} breadcrumbs={[{ name: "Home", url: "/" }, { name: "Apply", url: "/apply" }]} />
+      <JsonLD data={schemas.faqPage([
+        { question: "Who can apply to ReGen Civics?", answer: "Any regenerative land project (ecovillages, food forests, intentional communities, regenerative farms) can apply. Projects at any stage are welcome." },
+        { question: "When do applications open?", answer: APPLICATIONS_STATUS },
+        { question: "Is there a fee to apply?", answer: "No. There is no fee to apply to the ReGen Civics program." },
+        {
+          question: "How long does the application process take?",
+          answer: APPLICATIONS.reviewing
+            ? `${APPLICATION_TIME_LINE} We review them as they come in and email you as we go.`
+            : APPLICATION_TIME_LINE,
+        },
+      ])} />
+    </>
+  );
+}
 
 /** Every field the Gardener conversation can fill (strings shown to the model). */
 const GARDENER_FIELD_KEYS: Array<keyof FormData> = [
@@ -787,14 +820,7 @@ export default function Apply() {
   const updateMutation = trpc.applications.update.useMutation();
   const submitMutation = trpc.applications.submit.useMutation();
 
-  const totalSteps = 5;
-  const stepTitles = [
-    "Basic Information",
-    "Land & Team",
-    "Values & Alignment",
-    "Commitment & Resources",
-    "Additional Information",
-  ];
+  const totalSteps = APPLY_STEPS.length;
 
   const updateField: UpdateField = useCallback((field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -1009,53 +1035,29 @@ export default function Apply() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#f0ebe3]">
-      <SEO {...pageSEO.apply} breadcrumbs={[{ name: "Home", url: "/" }, { name: "Apply", url: "/apply" }]} />
-      <JsonLD data={schemas.faqPage([
-        { question: "Who can apply to ReGen Civics?", answer: "Any regenerative land project (ecovillages, food forests, intentional communities, regenerative farms) can apply. Projects at any stage are welcome." },
-        { question: "When do applications open?", answer: APPLICATIONS_STATUS },
-        { question: "Is there a fee to apply?", answer: "No. There is no fee to apply to the ReGen Civics program." },
-        { question: "How long does the application process take?", answer: "The review process typically takes 4–8 weeks after submission. You will be notified by email of the decision." },
-      ])} />
-      <BackButton />
-        <Loader2 className="w-8 h-8 animate-spin text-[#4a7c59]" />
+      <div className="min-h-screen flex items-center justify-center bg-[#0d2818]">
+        <ApplyHead />
+        <BackButton />
+        <Loader2 className="w-8 h-8 animate-spin text-[#7dd87d]" />
       </div>
     );
   }
 
   if (!user) {
-    // Login gate for the Apply flow. Styled to match the forest theme
-    // the rest of the site uses so it doesn't feel like a different
-    // app pasted in. "Sign in or create account" routes straight into
-    // the OAuth flow, which handles both new and returning users.
     return (
-      <div className="min-h-screen flex items-center justify-center px-4 bg-gradient-to-b from-[#0a1f12] via-[#0d2818] to-[#122e1c]">
-        <div className="max-w-md w-full p-8 text-center bg-[#0d2818]/80 border border-[#7dd87d]/30 rounded-2xl shadow-2xl">
-          <h2 className="text-2xl font-bold text-white mb-3" style={{ fontFamily: "var(--font-display)" }}>
-            Sign in to apply
-          </h2>
-          <p className="text-white/70 mb-6 text-sm leading-relaxed">
-            Applying for a season uses a ReGen Civics account so we can follow
-            up with you. Takes about 10 seconds.
-          </p>
-          <Button
-            onClick={() => {
-              const returnTo = window.location.pathname + window.location.search;
-              sessionStorage.setItem("returnTo", returnTo);
-              window.location.href = getLoginUrl(returnTo);
-            }}
-            className="bg-[#7dd87d] hover:bg-[#9de89d] text-[#1a472a] font-bold w-full py-6 text-base"
-          >
-            Sign in or create account
-          </Button>
-          <button
-            onClick={() => { window.location.href = '/'; }}
-            className="mt-3 text-white/70 text-xs hover:text-white transition-colors"
-          >
-            Back to home
-          </button>
-        </div>
-      </div>
+      <>
+        <ApplyHead />
+        <ApplySignedOut
+          steps={APPLY_STEPS}
+          requiredCount={GARDENER_REQUIRED.length}
+          // Straight into the OAuth flow, which handles both new and returning users.
+          onSignIn={() => {
+            const returnTo = window.location.pathname + window.location.search;
+            sessionStorage.setItem("returnTo", returnTo);
+            window.location.href = getLoginUrl(returnTo);
+          }}
+        />
+      </>
     );
   }
 
@@ -1185,7 +1187,7 @@ export default function Apply() {
         <div className="mb-8">
           <div className="flex items-center justify-between mb-2">
             <span className="text-sm text-[#1a472a]/80">Step {currentStep} of {totalSteps}</span>
-            <span className="text-sm font-medium text-[#1a472a]">{stepTitles[currentStep - 1]}</span>
+            <span className="text-sm font-medium text-[#1a472a]">{APPLY_STEPS[currentStep - 1].title}</span>
           </div>
           <div className="w-full bg-[#e8e4de] rounded-full h-1.5">
             <div

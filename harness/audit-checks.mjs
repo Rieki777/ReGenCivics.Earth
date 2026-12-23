@@ -32,6 +32,10 @@
  *   main thread   no endless animation the compositor cannot run (typing lag)
  *   placement     a control its CSS places absolutely, knocked into the flow
  *                 on phones by the hub's touch rule (.no-touch-extend fixes it)
+ *   covered       a pinned control (fixed, or sticky while stuck) with another
+ *                 pinned element on top of its middle, so a tap never lands
+ *   not shown     words in a section that never faded in, so nothing above
+ *                 measured them
  */
 
 /** Installs window.__audit in the page: colour maths and the page-side checks. */
@@ -504,7 +508,10 @@ export function installAuditLib() {
     }
 
     // Field edges and typed text. Miss that taught typed text: input values
-    // are not text nodes, so the contrast walk never saw them.
+    // are not text nodes, so the contrast walk never saw them. An empty field
+    // you can type in is measured too: /community's search box wrote dark green
+    // on dark green (a light card's ink on the dark theme's fill), and passed
+    // here because nobody had typed in it yet (2026-12-22).
     for (const el of root.querySelectorAll("input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=range]):not([type=file]), textarea, select")) {
       if (!visible(el) || opacityOf(el) < 0.05) continue;
       const cs = getComputedStyle(el);
@@ -527,7 +534,8 @@ export function installAuditLib() {
         }
       }
       if (r < 3) failures.push(`field edge ${r.toFixed(2)} < 3: "${label(el)}"`);
-      if (el.value) {
+      const canType = el.tagName !== "SELECT" && !el.disabled && !el.readOnly;
+      if (el.value || canType) {
         const ink = parse(cs.color);
         if (ink) {
           const tr = ratio(blend(ink, fieldFill), fieldFill);
@@ -621,6 +629,19 @@ export function installAuditLib() {
           if (sel && matchesAny(el, clobbers)) failures.push(`placement: "${label(el)}" is placed by ${sel.slice(0, 60)} (absolute) but the touch rule makes it relative, so it sits in the flow: add .no-touch-extend`);
         }
       }
+    }
+
+    // Not shown: a section still at opacity 0 after the walk down the page.
+    // Every check here skips what can't be seen, so without this a section
+    // that never faded in passed all of them. Miss that taught this: see
+    // revealAll below (2026-12-22).
+    for (const el of root.querySelectorAll("[style*='opacity']")) {
+      if (el.style.opacity === "" || Number(el.style.opacity) !== 0 || opacityOf(el) >= 0.05) continue;
+      const cs = getComputedStyle(el);
+      if (!visible(el) || cs.pointerEvents === "none" || !(el.innerText ?? "").trim()) continue; // SVG shapes have no innerText
+      if (el.closest("[aria-hidden='true'], [inert]") || el.parentElement?.closest("[data-audit-unshown]")) continue;
+      el.setAttribute("data-audit-unshown", "");
+      failures.push(`not shown: "${label(el)}" never faded in, so nothing in it was measured`);
     }
 
     // Colour only (WCAG 1.4.1), part 1: a link inside a sentence needs a cue
@@ -892,17 +913,80 @@ export function installAuditLib() {
     return { idx };
   }
 
-  window.__audit = { auditPage, snapFocusables, checkActiveFocus };
+  /**
+   * Covered: a pinned control whose middle belongs to another pinned element,
+   * at this scroll position. In-flow controls are left alone, since they can
+   * be scrolled clear of a bar; a pinned one stays under it. Layers that cover
+   * the page on purpose (a modal, its backdrop) and toasts, which leave by
+   * themselves, don't count. Miss that taught this: on phones StickyThumbCta
+   * (774 to 832px, z-40) sat behind the bottom navigation (from 779px, z-50),
+   * so nobody could tap the main button on five pages, and every check passed
+   * because each one looks at an element by itself (2026-12-22).
+   */
+  const PRESSABLE = "a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=link], [role=checkbox], [role=radio], [role=switch], [role=tab]";
+  const isStuck = (cs, r) => {
+    const near = (gap, offset) => offset !== "auto" && Math.abs(gap - parseFloat(offset)) <= 1;
+    return near(r.top, cs.top) || near(innerHeight - r.bottom, cs.bottom);
+  };
+  const pinnedBy = (el) => {
+    for (let n = el; n && n !== document.body; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (cs.position === "fixed" || (cs.position === "sticky" && isStuck(cs, n.getBoundingClientRect()))) return n;
+    }
+    return null;
+  };
+  const onPurpose = (layer) => {
+    const r = layer.getBoundingClientRect();
+    return !!layer.closest("[aria-modal='true'], [data-sonner-toaster]") || (r.width >= innerWidth * 0.95 && r.height >= innerHeight * 0.95);
+  };
+  function coveredControls() {
+    const failures = [];
+    for (const el of document.querySelectorAll(PRESSABLE)) {
+      if (!visible(el) || el.matches(":disabled, [aria-disabled='true']") || el.closest("[aria-hidden='true'], [inert]")) continue;
+      const own = pinnedBy(el);
+      if (!own || opacityOf(el) < 0.05) continue;
+      const r = el.getBoundingClientRect();
+      const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+      if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+      // Scrolled out of its own panel: nobody sees it there, so nothing covers it.
+      let clipped = false;
+      for (let n = el.parentElement; n && own.contains(n) && !clipped; n = n.parentElement) {
+        const cs = getComputedStyle(n);
+        const b = n.getBoundingClientRect();
+        clipped = (cs.overflowY !== "visible" && (y < b.top || y > b.bottom)) || (cs.overflowX !== "visible" && (x < b.left || x > b.right));
+      }
+      if (clipped) continue;
+      const hit = document.elementFromPoint(x, y);
+      if (!hit || el.contains(hit) || hit.contains(el) || hit.closest("label")?.control === el) continue;
+      const over = pinnedBy(hit);
+      if (!over || over === own || over.contains(el) || onPurpose(over)) continue;
+      failures.push(`covered: "${label(el)}" sits behind "${label(over)}", so a tap on it lands there instead`);
+    }
+    return failures;
+  }
+
+  window.__audit = { auditPage, snapFocusables, checkActiveFocus, coveredControls };
 }
 
-/** Walk the page so scroll-reveal sections reveal, then return to the top. */
+/**
+ * Walk the page so scroll-reveal sections reveal, then return to the top.
+ * Each step jumps (behavior: "instant") and waits for the browser to draw
+ * twice, because sections reveal as it draws. Miss that taught this: the hub
+ * scrolls smoothly, so scrollTo(0, y) every 50ms kept restarting the same
+ * glide and reached 76px of an 8,549px page. Sections further down stayed at
+ * opacity 0, the checks skipped them, and the story passed; a blank
+ * screenshot gave it away (2026-12-22). The walk stops at 40,000px so an
+ * endless feed can't hold it; the "not shown" check names what it missed.
+ */
 export async function revealAll(page) {
   await page.evaluate(async () => {
-    for (let y = 0; y <= document.documentElement.scrollHeight; y += 300) {
-      window.scrollTo(0, y);
+    const drawn = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    for (let y = 0; y <= Math.min(document.documentElement.scrollHeight, 40_000); y += 300) {
+      window.scrollTo({ top: y, behavior: "instant" });
+      await drawn();
       await new Promise((r) => setTimeout(r, 50));
     }
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: "instant" });
   });
   await page.waitForTimeout(800);
   // Let fades still running finish, so text is measured as it rests. Endless
@@ -959,7 +1043,17 @@ export async function runFocusReturnChecks(page, rootSel, reset) {
 /** Page-side checks. */
 export async function runPageChecks(page, rootSel) {
   await page.evaluate(installAuditLib);
-  return page.evaluate((sel) => window.__audit.auditPage(sel), rootSel);
+  const failures = await page.evaluate((sel) => window.__audit.auditPage(sel), rootSel);
+  // Pinned controls come and go with scrolling (the sticky main button shows
+  // after 400px), so look for covered ones at the top, middle and foot.
+  for (const at of [0, 0.5, 1]) {
+    await page.evaluate((f) => window.scrollTo({ top: f * (document.documentElement.scrollHeight - innerHeight), behavior: "instant" }), at);
+    await page.waitForTimeout(500);
+    failures.push(...(await page.evaluate(() => window.__audit.coveredControls())));
+  }
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await page.waitForTimeout(100);
+  return [...new Set(failures)];
 }
 
 /**

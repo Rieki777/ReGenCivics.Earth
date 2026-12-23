@@ -31,6 +31,7 @@ import {
 import { cleanDraftTools, draftToolsMissing, type DraftTool } from "@shared/toolLibrary";
 import { DraftToolsEditor } from "@/components/DraftToolsEditor";
 import { TickBox } from "@/components/TickBox";
+import { AllianceSignedOut } from "@/components/apply/AllianceSignedOut";
 import { usePersistFn } from "@/hooks/usePersistFn";
 
 export const ALLIANCE_APPLY_SIGN_IN_HREF = `/sign-in?returnTo=${encodeURIComponent(ALLIANCE_APPLY_PATH)}`;
@@ -308,19 +309,10 @@ export default function AllianceApply() {
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-[#f0ebe3] flex items-center justify-center p-4">
+      <>
         <SEO title={ALLIANCE_SHARE.title} description={ALLIANCE_SHARE.description} image={ALLIANCE_SHARE.image} url={ALLIANCE_APPLY_PATH} />
-        <div className="max-w-md text-center">
-          <h1 className="text-2xl font-bold text-[#1a472a] mb-3" style={{ fontFamily: "var(--font-display)" }}>Become an Alliance Partner</h1>
-          <p className="text-[#1a472a]/80 mb-5">Sign in to start your application. It saves as you go, so you can come back to it.</p>
-          <a
-            href={ALLIANCE_APPLY_SIGN_IN_HREF}
-            className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#7dd87d] px-6 py-2 font-semibold text-[#1a472a] transition-colors hover:bg-[#9de89d]"
-          >
-            Sign in to apply
-          </a>
-        </div>
-      </div>
+        <AllianceSignedOut signInHref={ALLIANCE_APPLY_SIGN_IN_HREF} />
+      </>
     );
   }
 

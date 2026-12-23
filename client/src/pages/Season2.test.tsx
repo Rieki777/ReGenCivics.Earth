@@ -35,6 +35,10 @@ vi.mock("@/components/ViewportTriggeredVideo", () => ({
   ),
 }));
 vi.mock("@/components/SEO", () => ({ SEO: () => null }));
+// Live sessions running; the paused page has its own tests (Season2Status.test.tsx).
+vi.mock("@/components/LivePauseNotice", () => ({
+  useLivePause: () => ({ season2: false, open_access: false, any: false, loading: false }),
+}));
 vi.mock("@/components/Season2Calendar", () => ({ Season2Calendar: () => null }));
 
 vi.mock("wouter", () => ({

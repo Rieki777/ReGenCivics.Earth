@@ -119,6 +119,9 @@ export function intakeStatus(now: Date = new Date()): IntakeStatus {
   };
 }
 
+/** How long the land project application takes to fill in. */
+export const APPLICATION_TIME_LINE = "Applications take around 15 minutes.";
+
 /** How many projects each Season's incubator cohort takes. */
 export const COHORT_SIZE = 13;
 
@@ -145,7 +148,7 @@ export const APPLY_ANYTIME_LINE =
  * 2026-10-01).
  */
 export const ACCEPTANCE_LINE =
-  "Being accepted means your project meets the minimum criteria to take part in crowdpooling. From there it's up to each village and project to follow along, join the sessions, watch any you missed, and do the parts your project needs to join the crowdpooling round.";
+  "Being accepted means your project meets the minimum criteria to take part in crowdpooling. From there it's up to each village and project to follow along, watch the sessions, and do the parts your project needs to join the crowdpooling round.";
 
 /** Every line the site shows about applying, for a given status. */
 export function applicationCopy(s: IntakeStatus) {
@@ -177,6 +180,10 @@ export function applicationCopy(s: IntakeStatus) {
       : s.followAlong
         ? `Season ${s.closedSeason} applications are closed; follow along live, and crowdpool with us if you're ready`
         : `Season ${s.closedSeason} applications are closed; apply anytime for the next season`,
+    /** The same in one short clause, for the pill above a page's title. */
+    badge: s.reviewing
+      ? `Season ${s.openSeason} applications are open until ${s.closesOn}`
+      : `Season ${s.closedSeason} applications are closed`,
     /** The label for apply buttons. */
     buttonLabel: s.reviewing ? `Apply for Season ${s.openSeason}` : "Apply for the next season",
   };
@@ -197,5 +204,7 @@ export const APPLICATIONS_HELD = COPY.held;
 export const APPLICATIONS_STATUS = COPY.status;
 /** One clause, no end stop: banners and meta descriptions. */
 export const APPLICATIONS_SHORT = COPY.short;
+/** One short clause, no end stop: the pill above a page's title. */
+export const APPLICATIONS_BADGE = COPY.badge;
 /** The label for apply buttons. */
 export const APPLY_BUTTON_LABEL = COPY.buttonLabel;
