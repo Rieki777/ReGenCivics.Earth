@@ -281,14 +281,19 @@ export async function runReturnLetter(series: ReturnSeries, opts: { delayMs?: nu
     const now = new Date();
     const [state, loaded] = await Promise.all([readState(series), load(database, now)]);
     if (!state || state.closedAt) return { notRun: "not sent off" };
-    if (!loaded.ready || loaded.returnId !== state.returnId) return { notRun: "no longer the letter that was sent off" };
+    const close = () => saveSetting(database, stateKey, JSON.stringify({ ...state, closedAt: new Date().toISOString() }));
+    if (!loaded.ready || loaded.returnId !== state.returnId) {
+      // Paused again, or back once more: ending a pause always makes a new
+      // return, with a letter of its own, so this one is over.
+      await close();
+      return { notRun: "no longer the letter that was sent off" };
+    }
 
     // Every "queued" row is from a run that died: only one can hold the lock.
     const toWrite = async () => {
       const had = await fates(database, series, loaded.returnId, now);
       return loaded.people.filter((p) => !had.has(p.email.toLowerCase()));
     };
-    const close = () => saveSetting(database, stateKey, JSON.stringify({ ...state, closedAt: new Date().toISOString() }));
 
     const waiting = await toWrite();
     if (now.getTime() - Date.parse(state.pressedAt) > KEEP_TRYING_MS) {

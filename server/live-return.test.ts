@@ -411,6 +411,8 @@ describe("the letter", () => {
     await pressAndSend();
     await letItSend(finishReturnLetters());
     expect(letters()).toHaveLength(2);
+    // And it is over: the timer has nothing left to look at.
+    expect(JSON.parse((await setting("season_schedule:season-2:return_letter"))!)).toMatchObject({ closedAt: expect.any(String) });
   });
 
   it("the next return has a letter of its own", async () => {
