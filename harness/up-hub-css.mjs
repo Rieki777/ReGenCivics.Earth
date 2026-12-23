@@ -12,8 +12,8 @@
  * hub rule that reaches UP's elements. This loads each UP route twice, at a
  * phone width with touch and at desktop, once with the hub file on and once
  * with it blocked, and compares every element's computed style and box. The
- * home page is also checked with scripts blocked (the server-drawn first
- * paint on its own) and with the sign-in dialog open.
+ * home and Quest pages are also checked with scripts blocked (the server-drawn
+ * first paint on its own), and the home page with the sign-in dialog open.
  *
  * It fails on any difference inside UP (.up-root, .up-dialog, the first
  * paint), and on any change to the box, overflow, scrollbar or colour scheme
@@ -96,8 +96,8 @@ async function open(browser, route, vp, { hub, scripts = true, dialog = false })
   const page = await context.newPage();
   await page.goto(BASE + route, { waitUntil: "networkidle", timeout: 90000 });
   await page.evaluate(() => document.fonts.ready);
-  // Signed in, the server draws no first paint, so with scripts blocked there
-  // is no UP on the page to compare.
+  // Signed in, the server draws no first paint for the home page, so with
+  // scripts blocked there is no UP on it to compare.
   if (!scripts && !(await page.$("#up-first-paint"))) {
     await context.close();
     return null;
@@ -197,10 +197,8 @@ const browser = await chromium.launch();
 const rules = new Map();
 const cases = [];
 for (const route of ROUTES) for (const vp of VIEWPORTS) cases.push({ route, vp, label: "page" });
-if (HOME) for (const vp of VIEWPORTS) {
-  cases.push({ route: HOME, vp, label: "first paint", scripts: false });
-  cases.push({ route: HOME, vp, label: "dialog open", dialog: true });
-}
+for (const route of ROUTES.filter((r) => r === HOME || /\/quests(\/|$)/.test(r))) for (const vp of VIEWPORTS) cases.push({ route, vp, label: "first paint", scripts: false });
+if (HOME) for (const vp of VIEWPORTS) cases.push({ route: HOME, vp, label: "dialog open", dialog: true });
 
 let failing = 0;
 let compared = 0;

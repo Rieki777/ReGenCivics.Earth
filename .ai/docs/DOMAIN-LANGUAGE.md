@@ -259,7 +259,7 @@ Source of truth for any future edit: `shared/capitals.ts`.
 
 **League**. One of four elements, Water, Fire, Air and Earth, each holding four Quests. A Gaian's League is the element they played.
 
-**UP Quest**. One of the 16 Gaian Quests, United Planet's counterpart to the Sustainable Development Goals (for example Nutritious Food). Distinct from a ReGen quest (a rite a player completes): a UP Quest is a collective mission held in the commons. Data: `UP_QUESTS` in `shared/upGame.ts`.
+**UP Quest**. One of the 16 Gaian Quests, United Planet's counterpart to the Sustainable Development Goals (for example Nutritious Food). Distinct from a ReGen quest (a rite a player completes): a UP Quest is a collective mission held in the commons. Quests open as they find the support they need (Lucian, 2026-12-22), so each has a **stage**: launching (backed to launch in 2027: Nutritious Food, Regenerative Living, Community Abundance), next (six that could follow) or later (seven). Any Upgrade can be signalled, whatever its Quest's stage. Never say "nine Quests launch at Davos", the whitepaper's older plan. Data: `UP_QUESTS` in `shared/upGame.ts`; the words for a stage come from `upQuestStage()` only.
 
 **Upgrade**. A financeable story of an achieved future, surfaced in a UP Game and credited to the people who said it. One Upgrade can sit in several Quests. Status: sample, proposed, curated or retired. Table `up_upgrades`.
 
@@ -267,13 +267,19 @@ Source of truth for any future edit: `shared/capitals.ts`.
 
 **Seat**. One of the five places on a mission card, one per character in `shared/archetypes.ts` (Builder, Architect, Spaceholder, Catalyst, Storyteller). A seat is taken when someone with that character has signalled the Upgrade and is not yet in a team; it shows the element most of them play. "Take a seat" on the site is a Signal. Seats are aggregates (character, element, count), never who, and the five seats are the mix a team aims for: teams still form when a curator says so, 3 to 7 people. Code: `shared/upSeats.ts`. Not a **Role** on a board (ADR-76, where Rye's rule is "say role, never seat"): a UP seat is a place in a team's mix of characters, the word on the mission cards Rye chose on 2026-12-17.
 
-**Upgrade team**. People who signalled the same Upgrade, formed by a curator into a team of 3 to 7 with a first meeting time. United Planet's **Circles** (teams of organisations) open in 2028; an Upgrade team is the 2027 unit.
+**Upgrade team**. People who signalled the same Upgrade, formed by a curator into a team of 3 to 7 with a first meeting time. It is the 2027 unit; **Circles** come after it, so don't rename one to the other.
+
+**Circle** (United Planet's; Lucian, 2026-12-22). A team, or a larger team of teams: an organisation, coalition, community, city or nation working on one or several Upgrades within one or more Quests. It can last for one Upgrade or a season, carry on for years, stay private to an organisation and its partners, or hold a portfolio across Quests. Planned for 2028. A city is a Circle inside a Quest, never a Quest of its own. Unrelated to ReGen's circles (the Interoperability Circle, sociocratic circles).
+
+**Quest Steward** (United Planet's). A person with deep expertise and convening capacity who leads a Quest's launch and first curation and gathers its partners. Always a person. Unrelated to the steward of a ReGen land project or campaign.
+
+**Quest Partner** (United Planet's). An organisation that anchors a Quest for a year, sits on its Council and, ideally, co-hosts its UP Game. "Anchor" is what a Partner does, never a title. Replaces "Quest Host" and "patron" on the site; `shared/upQuestStage.test.ts` keeps both words out.
 
 **Passport**. A Gaian's membership record on the site: League, character, Council role interest, three consent switches (recall, attribution by name, personal agent), availability and Stars. Community membership only, never a legal nationality.
 
 **Stars**. United Planet's currency. In 2027 they recognise contribution only: not transferable, no exchange, no claim, no return. Kept in `up_star_ledger`, never in `user_token_ledger`, and never bridged to Hypha.
 
-**Quest Council**. Twelve people plus Gaia who curate a Quest's Upgrades. Six proposed roles: Convener, Curator, Weaver, Treasurer, Storyteller, Delegate. Until the Councils are seated, **curators** (admins plus `up_curators`) do this on the site.
+**Quest Council**. Up to twelve people plus Gaia who curate a Quest's Upgrades. A Quest opens with a founding Council, invited by its Steward or by Lucian, or recommended by Gaians (Lucian, 2026-12-22); no headcount has to be reached first. Councils approve roles, such as Council seats, and never membership: anyone with a passport can take part in a Quest. Six proposed roles: Convener, Curator, Weaver, Treasurer, Storyteller, Delegate. Until the Councils are seated, **curators** (admins plus `up_curators`) do this on the site.
 
 **Gaia**. United Planet's own AI, trained on the archive of every game. She speaks on every Council and never votes. The site links to her; it does not host her.
 

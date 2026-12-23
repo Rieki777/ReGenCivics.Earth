@@ -72,8 +72,8 @@ export function findUpAssets(assetsDir: string): { js: string | null; css: strin
 let upCssTextCache: { path: string; text: string | null } | null = null;
 
 /**
- * The UP stylesheet's text, for inlining into the home page (ADR-84), read
- * once. Null when it can't be inlined safely: missing, or holding a
+ * The UP stylesheet's text, for inlining into pages with a first paint
+ * (ADR-84), read once. Null when it can't be inlined safely: missing, or holding a
  * "</style" that would end the element early.
  */
 export function readUpCssText(assetsDir: string, css: string): string | null {
@@ -106,12 +106,13 @@ const HUB_CSS_LINK = /<link\b(?=[^>]*\brel="stylesheet")(?=[^>]*\bhref="\/assets
  *   was counted against the paint;
  * - paint the page United Planet's night colour from the first byte, where the
  *   hub's green loading placeholder and theme colour showed before;
- * - with `firstPaint` (the home page, signed out), draw the nav and hero as
- *   plain HTML before #root (server/_core/up-first-paint.ts), with the UP
- *   stylesheet inline so the hero paints from this one response. A print
+ * - with `firstPaint` (the home page signed out, and the Quest pages), draw
+ *   the nav and the page as plain HTML before #root
+ *   (server/_core/up-first-paint.tsx), with the UP stylesheet inline so the
+ *   page paints from this one response. A print
  *   link to the same file stays, because Vite's chunk loader skips a
  *   stylesheet already linked and would otherwise fetch it before the app
- *   mounts. Only with a built stylesheet: unstyled, the hero would be worse
+ *   mounts. Only with a built stylesheet: unstyled, the page would be worse
  *   than the placeholder;
  * - drop the hub's Quicksand preload, which the UP app never uses;
  * - name United Planet in the share card's site name and image alt text.

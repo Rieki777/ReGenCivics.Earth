@@ -107,6 +107,11 @@ async function auditRoute(browser, route) {
     try {
       await page.goto(BASE + route, { waitUntil: "networkidle", timeout: 30_000 }).catch(() => page.waitForLoadState("load"));
       await page.waitForTimeout(1200);
+      // A public page that asks for private data throws a signed-out visitor to
+      // the sign-in page. /quest did for weeks: --as anon was never pointed at
+      // the hub, and nothing here looked at where the page ended up (2026-12-22).
+      const landed = new URL(page.url());
+      if (landed.origin !== new URL(BASE).origin || landed.pathname.startsWith("/api/oauth/")) failures.push(`left the site: sent to ${landed.origin}${landed.pathname}`);
       const crashed = await page.evaluate(() => /Something went wrong/.test(document.body.innerText));
       if (crashed) failures.push("page crashed: the error screen showed");
       await revealAll(page);

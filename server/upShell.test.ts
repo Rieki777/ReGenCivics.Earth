@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { upFirstPaintHtml } from "./_core/up-first-paint";
 import { applyUpShell, findUpAssets, getUpPageContent, UP_FONTS, UP_OG_IMAGE } from "./_core/up-crawler";
 import { UP_FONT_FILES } from "./routes/upFonts";
 
@@ -85,6 +86,38 @@ describe("applyUpShell (ADR-81)", () => {
     const asked = [...css.matchAll(/url\("\/api\/up\/fonts\/([^"]+)"\)/g)].map((m) => m[1]);
     expect([...asked].sort()).toEqual([...UP_FONTS].sort());
     for (const f of UP_FONTS) expect(UP_FONT_FILES.has(f)).toBe(true);
+  });
+
+  it("puts a Quest page in the response, with nothing a browser is needed for", () => {
+    // This file runs in Node: importing the page fails here if it reaches for window.
+    expect(typeof window).toBe("undefined");
+    const fp = upFirstPaintHtml("", "/quests/nutritious-food");
+    const out = applyUpShell(SHELL, assetsDir(["UpApp-E1.js", "UpApp-E2.css"], { "UpApp-E2.css": ".up-root{}" }), { firstPaint: fp });
+    expect(out).toContain('<h1 class="up-h1">Nutritious Food</h1>');
+    expect(out).toContain("Loading the Upgrades.");
+    expect(out).toContain("<style data-up-css>");
+    expect(out.indexOf("Nutritious Food</h1>")).toBeLessThan(out.indexOf('<div id="root">'));
+  });
+
+  it("draws the first paint only from components that need no browser", () => {
+    // The server bundle holds these files. One import of upUi, the tRPC client
+    // or the auth hook would pull the browser app into it and could stop the
+    // server from starting. Type imports are gone by then, so they are fine.
+    const dir = path.join(__dirname, "../client/src/pages/up");
+    const seen = new Set<string>();
+    const visit = (file: string) => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      const src = fs.readFileSync(path.join(dir, file), "utf8");
+      for (const [, clause, from] of src.matchAll(/^(?:import|export)\s+([^;]*?)\s*from\s+"([^"]+)";/gm)) {
+        if (clause.startsWith("type ")) continue;
+        if (from.startsWith("./")) visit(`${from.slice(2)}.tsx`);
+        else expect([file, from]).toEqual([file, expect.stringMatching(/^(react|wouter|@shared\/up[A-Za-z]+)$/)]);
+      }
+      expect([file, /^import\s+"/m.test(src)]).toEqual([file, false]);
+    };
+    ["UpHomeHero.tsx", "UpQuestsView.tsx", "UpQuestView.tsx"].forEach(visit);
+    expect([...seen].sort()).toEqual(["UpHomeHero.tsx", "UpQuestView.tsx", "UpQuestsView.tsx", "upMarks.tsx"]);
   });
 
   it("finds the chunk once per folder", () => {

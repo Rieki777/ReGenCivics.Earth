@@ -1,15 +1,15 @@
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { UP_GAIAN_OATH, UP_LINKS, UP_QUESTS, UP_STAR_AWARDS, getUpQuest, upNextGame } from "@shared/upGame";
+import { UP_GAIAN_OATH, UP_LINKS, UP_STAR_AWARDS, getUpQuest, upNextGame } from "@shared/upGame";
 import { upFeaturedMissions } from "@shared/upSeats";
 import { formatDateRange, upImg, useMySignals, useUpSignIn } from "./upUi";
 import { MissionCard, PassportCard, QuestRing, SeatLegend } from "./upOrbit";
 import { UpHomeHero } from "./UpHomeHero";
 import { UpHomeSignedIn } from "./UpHomeSignedIn";
 
-/** Whether the server drew the home page's first paint, which it does only without a session. Read once, before the app removes it. */
-const SERVED_SIGNED_OUT = typeof document !== "undefined" && Boolean(document.getElementById("up-first-paint"));
+/** Whether the server drew the first paint for a visitor without a session (server/_core/up-first-paint.tsx). Read once, before the app removes it. */
+const SERVED_SIGNED_OUT = typeof document !== "undefined" && Boolean(document.querySelector("#up-first-paint[data-signed-out]"));
 
 /**
  * The home page: design direction "A · Mission control" with the Quest ring
@@ -28,7 +28,6 @@ export default function UpHome() {
   const upgrades = overview.data?.upgrades ?? [];
   const featured = upFeaturedMissions(upgrades, 3);
   const missionCount = (questSlug: string) => upgrades.filter((u) => u.questSlugs.includes(questSlug)).length;
-  const launching = UP_QUESTS.filter((q) => q.launches2027).length;
   const totalSignals = upgrades.reduce((n, u) => n + u.signals, 0);
 
   const now = new Date();
@@ -76,7 +75,7 @@ export default function UpHome() {
             <p className="up-ticket-note">{next.game.note ?? nextQuest?.line ?? "The next UP Game."}</p>
             <dl className="up-ticket-meta">
               <div><dt>Dates</dt><dd>{formatDateRange(next.game.start, next.game.end)}</dd></div>
-              <div><dt>{isDavos ? "Quests" : "Quest"}</dt><dd>{nextQuest?.name ?? (isDavos ? `${launching} launch here` : "Every Quest")}</dd></div>
+              {!isDavos && <div><dt>Quest</dt><dd>{nextQuest?.name ?? "Every Quest"}</dd></div>}
             </dl>
             <div className="up-row up-ticket-cta">
               <a className="up-btn" href={isDavos ? UP_LINKS.futureQuests : UP_LINKS.apply}>

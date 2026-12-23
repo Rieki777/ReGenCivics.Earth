@@ -69,12 +69,20 @@ export function getUpLeague(key: string | null | undefined): UpLeague | undefine
   return UP_LEAGUES.find((l) => l.key === key);
 }
 
+/**
+ * Where a Quest stands (Lucian, 2026-12-22): Quests open as they find the
+ * support they need, so the site promises a launch year for the backed ones
+ * only. launching: backed to launch in 2027. next: could follow once it has
+ * its support. later: the rest. Any Upgrade can be signalled, whatever its Quest's stage. This replaced
+ * "nine Quests launch at Davos", from the whitepaper.
+ */
+export type UpQuestStageKey = "launching" | "next" | "later";
+
 export interface UpQuest {
   slug: string;
   name: string;
   league: UpLeagueKey;
-  /** One of the nine Quests launching at Future Quests, Davos, January 2027. */
-  launches2027: boolean;
+  stage: UpQuestStageKey;
   /** One line about the achieved future the Quest holds. Draft copy for United Planet to replace. */
   line: string;
   /** Slug of this Quest's own 2027 UP Game, when it has one. */
@@ -83,29 +91,49 @@ export interface UpQuest {
 
 export const UP_QUESTS: readonly UpQuest[] = [
   // Water
-  { slug: "community-abundance", name: "Community Abundance", league: "water", launches2027: true, gameSlug: "community-abundance-borneo", line: "Communities that hold enough for everyone in them, and share it." },
-  { slug: "wealthy-commons", name: "The Wealthy Commons", league: "water", launches2027: false, line: "Land, water, knowledge and tools held in common, and growing richer with use." },
-  { slug: "regenerative-living", name: "Regenerative Living", league: "water", launches2027: true, gameSlug: "regenerative-living-japan", line: "Homes, villages and cities that give back more than they take." },
-  { slug: "water-security", name: "Water Security", league: "water", launches2027: false, line: "Clean water for every being, with every watershed cared for." },
+  { slug: "community-abundance", name: "Community Abundance", league: "water", stage: "launching", gameSlug: "community-abundance-borneo", line: "Communities that hold enough for everyone in them, and share it." },
+  { slug: "wealthy-commons", name: "The Wealthy Commons", league: "water", stage: "later", line: "Land, water, knowledge and tools held in common, and growing richer with use." },
+  { slug: "regenerative-living", name: "Regenerative Living", league: "water", stage: "launching", gameSlug: "regenerative-living-japan", line: "Homes, villages and cities that give back more than they take." },
+  { slug: "water-security", name: "Water Security", league: "water", stage: "later", line: "Clean water for every being, with every watershed cared for." },
   // Fire
-  { slug: "peace-and-justice", name: "Peace and Justice", league: "fire", launches2027: false, line: "Planetary peace, held by justice that repairs." },
-  { slug: "gender-harmony", name: "Gender Harmony", league: "fire", launches2027: false, line: "The masculine and feminine in balance, in every person and every institution." },
-  { slug: "circular-economies", name: "Circular Economies", league: "fire", launches2027: false, line: "Economies where every material comes back around and nothing is wasted." },
-  { slug: "systemic-transformation", name: "Systemic Transformation", league: "fire", launches2027: true, gameSlug: "systemic-transformation-new-york", line: "Institutions redesigned as whole systems, from the future backwards." },
+  { slug: "peace-and-justice", name: "Peace and Justice", league: "fire", stage: "later", line: "Planetary peace, held by justice that repairs." },
+  { slug: "gender-harmony", name: "Gender Harmony", league: "fire", stage: "later", line: "The masculine and feminine in balance, in every person and every institution." },
+  { slug: "circular-economies", name: "Circular Economies", league: "fire", stage: "later", line: "Economies where every material comes back around and nothing is wasted." },
+  { slug: "systemic-transformation", name: "Systemic Transformation", league: "fire", stage: "next", gameSlug: "systemic-transformation-new-york", line: "Institutions redesigned as whole systems, from the future backwards." },
   // Air
-  { slug: "health-and-wellbeing", name: "Health and Wellbeing", league: "air", launches2027: false, line: "Health as the ordinary state of people and places." },
-  { slug: "nutritious-food", name: "Nutritious Food", league: "air", launches2027: true, gameSlug: "nutritious-food-ibiza", line: "Food that nourishes people, soil and the whole web of life." },
-  { slug: "unleashing-potential", name: "Unleashing Potential", league: "air", launches2027: true, gameSlug: "unleashing-potential-india-bhutan", line: "Every person finding and living what is theirs to do." },
-  { slug: "societal-thriving", name: "Societal Thriving", league: "air", launches2027: true, gameSlug: "societal-thriving-bhutan", line: "Societies that measure their success by the wellbeing of all life." },
+  { slug: "health-and-wellbeing", name: "Health and Wellbeing", league: "air", stage: "later", line: "Health as the ordinary state of people and places." },
+  { slug: "nutritious-food", name: "Nutritious Food", league: "air", stage: "launching", gameSlug: "nutritious-food-ibiza", line: "Food that nourishes people, soil and the whole web of life." },
+  { slug: "unleashing-potential", name: "Unleashing Potential", league: "air", stage: "next", gameSlug: "unleashing-potential-india-bhutan", line: "Every person finding and living what is theirs to do." },
+  { slug: "societal-thriving", name: "Societal Thriving", league: "air", stage: "next", gameSlug: "societal-thriving-bhutan", line: "Societies that measure their success by the wellbeing of all life." },
   // Earth
-  { slug: "nature-stewardship", name: "Nature Stewardship", league: "earth", launches2027: true, gameSlug: "nature-stewardship-costa-rica", line: "People living as stewards of the living world they belong to." },
-  { slug: "ocean-stewardship", name: "Ocean Stewardship", league: "earth", launches2027: false, line: "Oceans full of life again, from the reefs to the deep." },
-  { slug: "planetary-health", name: "Planetary Health", league: "earth", launches2027: true, gameSlug: "planetary-health-nusa-penida", line: "A planet back within the boundaries that keep it stable." },
-  { slug: "ubiquitous-energy", name: "Ubiquitous Energy", league: "earth", launches2027: true, gameSlug: "ubiquitous-energy-ethiopia", line: "Clean energy for everyone, everywhere, owned close to home." },
+  { slug: "nature-stewardship", name: "Nature Stewardship", league: "earth", stage: "next", gameSlug: "nature-stewardship-costa-rica", line: "People living as stewards of the living world they belong to." },
+  { slug: "ocean-stewardship", name: "Ocean Stewardship", league: "earth", stage: "later", line: "Oceans full of life again, from the reefs to the deep." },
+  { slug: "planetary-health", name: "Planetary Health", league: "earth", stage: "next", gameSlug: "planetary-health-nusa-penida", line: "A planet back within the boundaries that keep it stable." },
+  { slug: "ubiquitous-energy", name: "Ubiquitous Energy", league: "earth", stage: "next", gameSlug: "ubiquitous-energy-ethiopia", line: "Clean energy for everyone, everywhere, owned close to home." },
 ] as const;
 
 export function getUpQuest(slug: string | null | undefined): UpQuest | undefined {
   return UP_QUESTS.find((q) => q.slug === slug);
+}
+
+const WAITING_LINE = "This Quest opens once it has the support it needs.";
+const UP_QUEST_STAGES: Record<UpQuestStageKey, { badge: string; line: string }> = {
+  launching: { badge: "Launching in 2027", line: "This Quest is preparing to launch in 2027." },
+  next: { badge: "Next to launch", line: WAITING_LINE },
+  later: { badge: "Launching later", line: WAITING_LINE },
+};
+
+/** The one place a Quest's launch words live: every badge, label and server-drawn page reads them here. */
+export function upQuestStage(quest: Pick<UpQuest, "stage">): { key: UpQuestStageKey; badge: string; line: string } {
+  return { key: quest.stage, ...UP_QUEST_STAGES[quest.stage] };
+}
+
+const COUNT_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"] as const;
+
+/** "Three", for a sentence that opens with how many Quests are launching. */
+function launchingCountWord(): string {
+  const n = UP_QUESTS.filter((q) => q.stage === "launching").length;
+  return COUNT_WORDS[n] ?? String(n);
 }
 
 export function upQuestsInLeague(league: UpLeagueKey): UpQuest[] {
@@ -128,7 +156,7 @@ export interface UpGame {
 
 /** The 2027 UP Games. Target dates from the whitepaper; each Quest game aims to be backed before it runs. */
 export const UP_GAMES_2027: readonly UpGame[] = [
-  { slug: "future-quests-davos", title: "Future Quests", place: "Davos, Switzerland", start: "2027-01-17", end: "2027-01-23", note: "The 44th UP Game. Nine Quests launch during the World Economic Forum week." },
+  { slug: "future-quests-davos", title: "Future Quests", place: "Davos, Switzerland", start: "2027-01-17", end: "2027-01-23", note: "The 44th UP Game, played during the World Economic Forum week." },
   { slug: "unleashing-potential-india-bhutan", title: "Unleashing Potential", place: "Jaipur, India, then Bhutan", start: "2027-03-19", end: "2027-03-25", questSlug: "unleashing-potential" },
   { slug: "societal-thriving-bhutan", title: "Societal Thriving", place: "Paro, Thimphu and Punakha, Bhutan", start: "2027-03-25", end: "2027-03-31", questSlug: "societal-thriving" },
   { slug: "nature-stewardship-costa-rica", title: "Nature Stewardship", place: "Costa Rica", start: "2027-04-18", end: "2027-04-24", questSlug: "nature-stewardship" },
@@ -161,10 +189,9 @@ export function upNextGame(now: Date = new Date()): { game: UpGame; days: number
 /** The home page's "2027 · You are here" line, which changes with Davos. */
 export function upNowLine(now: Date = new Date()): string {
   const today = now.toISOString().slice(0, 10);
-  const launching = UP_QUESTS.filter((q) => q.launches2027).length;
-  if (today < "2027-01-17") return `The year of Quests. ${launching} launch at Davos on 17 January.`;
-  if (today <= "2027-01-23") return `The year of Quests. ${launching} are launching at Davos this week.`;
-  return `The year of Quests. ${launching} launched at Davos in January.`;
+  const davos = getUpGame("future-quests-davos")!;
+  if (today >= davos.start && today <= davos.end) return "The year of Quests. Future Quests is playing in Davos this week.";
+  return `The year of Quests. ${launchingCountWord()} are launching, and all sixteen are open to explore.`;
 }
 
 /** The nav chip's words for the next game: "Davos in 31 days", or "Live in Davos". */
@@ -192,9 +219,9 @@ export const UP_MOVES: readonly UpMove[] = [
   { key: "imagine", name: "Imagine", line: "Play an UP Game or join a Quest.", status: "live", here: "Make your passport and choose the Upgrades you want to work on." },
   { key: "name", name: "Name", line: "An Upgrade is recognised from what was said, and credited to its sources.", status: "curators", here: "Curators add Upgrades and credit who said them." },
   { key: "curate", name: "Curate", line: "The Quest's Council validates it, splits it or rescopes it.", status: "curators", here: "Until the Councils are seated, curators mark Upgrades as curated." },
-  { key: "adopt", name: "Adopt", line: "One or more Circles take it on.", status: "live", here: "People who signal the same Upgrade form an Upgrade team. Circles of organisations open in 2028." },
+  { key: "adopt", name: "Adopt", line: "One or more Circles take it on.", status: "live", here: "People who signal the same Upgrade form an Upgrade team. Circles are planned for 2028." },
   { key: "back", name: "Back", line: "Stars go into its treasury as a Star Bond.", status: "later", here: "Opens after legal advice. No money moves on this site." },
-  { key: "deliver", name: "Deliver", line: "Circles do the work, milestone by milestone.", status: "later", here: "Opens with the Circles in 2028." },
+  { key: "deliver", name: "Deliver", line: "Circles do the work, milestone by milestone.", status: "later", here: "Opens with the Circles, planned for 2028." },
   { key: "tell", name: "Tell", line: "The verified outcome becomes a story, which invites the next Gaians.", status: "later", here: "Opens as the first outcomes are verified." },
 ] as const;
 
@@ -268,7 +295,7 @@ const SAMPLE_NOTE = "A sample for United Planet to replace with an Upgrade spoke
 const WHITEPAPER_NOTE = "A sample drawn from an example in the United Planet whitepaper.";
 
 /**
- * Sample Upgrades for the nine launch Quests, loaded with status "sample" by
+ * Sample Upgrades for the nine Quests launching or next to launch, loaded with status "sample" by
  * scripts/seed-up-upgrades.ts so the site works before the real ones arrive.
  * Curators edit, curate or retire them at /curate.
  */

@@ -19,7 +19,7 @@ import {
 } from "@shared/shipVoyages";
 import {
   SHIP_PROGRAM_TAG, SHIP_GIFT_PROGRAM_TAG,
-  CREW_SPONSOR_GOAL_CENTS, isValidCrewSize,
+  CREW_SPONSOR_GOAL_CENTS, isValidCrewSize, YEAR2_PRICE_MULTIPLIER,
 } from "./lib/ship-config";
 import { detectEscalation, makeSafeMessage } from "./lib/ship-shipwright";
 
@@ -296,6 +296,15 @@ describe("ship-logic: pricing", () => {
     expect(p.offeringTotal).toBe(150 * 7);
     expect(p.total).toBe(300 * 7);
     expect(p.anchorTotal).toBe(600 * 7);
+  });
+  it("keeps the crossed-out price at $600 a night when the full rate starts", () => {
+    const month = computeVoyagePrice(28, YEAR2_PRICE_MULTIPLIER);
+    expect(month.total).toBe(600 * 28);
+    expect(month.anchorTotal).toBe(600 * 28);
+  });
+  it("never crosses out less than the ask, so no week can show a negative saving", () => {
+    const peak = computeVoyagePrice(7, YEAR2_PRICE_MULTIPLIER * 1.25);
+    expect(peak.anchorTotal).toBe(peak.total);
   });
   it("applies a seasonal multiplier", () => {
     const p = computeVoyagePrice(7, 1.25);

@@ -13,6 +13,30 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-22 (United Planet): Lucian's answers, on the site
+
+- **Why**: Lucian answered the questions from the December call. The site promised nine Quests at Davos; three are backed to launch in 2027.
+- **The launch list**: each Quest has a stage in `shared/upGame.ts` (launching, next, later), and `upQuestStage()` is the one place the words come from: badges, the Quest ring, the home page's 2027 line and the server-drawn pages. Launching: Nutritious Food, Regenerative Living, Community Abundance. Any Upgrade can be signalled; Gender Harmony has none yet.
+- **Quest pages lead with their purpose**: every page opened on "This Quest's score" and five zeros. It now opens on the purpose, the stage and a button to its Upgrades. The score shows once a count is above zero, after the Upgrades; until then an invitation to the first team stands there.
+- **Names**: "Quest Host" is now **Quest Partner** (an organisation), beside the **Quest Steward** (a person). A test keeps the old words out.
+- **Councils and Circles**: a Quest opens with a founding Council of up to twelve, taking part needs no approval, and Circles (a team, or a team of teams up to a city or nation) are planned for 2028. The "seated by April 2027" promise is gone.
+- **Recorded**: decisions, open questions and a proposed next build in `docs/planning/UNITED_PLANET_GAME_SITE_BRIEF.md`; four terms in `DOMAIN-LANGUAGE.md`.
+- **Checks**: `shared/upQuestStage.test.ts`; `pnpm ui:audit` clean on the six changed stories at both widths; the server's pages still match the app.
+- Open: joining a Quest, the founding Council's real seats and Lucian's editing account are not built. Every money question waits for the legal session.
+
+---
+
+## 2026-12-22 (United Planet): the Quest pages show before the app loads
+
+- **Why**: links from Davos land on the Quest pages, and on a throttled phone (slow 4G, 4x CPU) the live ones stayed blank for 3.5 to 5.1 seconds, until the app had loaded. PageSpeed Insights already scored both pages 100 on mobile after ADR-84 (first paint 1.2 s, an estimate), so this is for slow phones.
+- **The server draws them (ADR-85)**: `/quests` and all 16 Quest pages arrive as finished HTML with their CSS inside, signed in or out. The server renders the app's own components (`UpQuestsView`, `UpQuestView`, and now the home page's `UpHomeHero`), so there is no second copy of the page to keep in step. That needed `jsx: react-jsx` in `tsconfig.json`, so server code can hold React from here on.
+- **Nothing moves under a reader**: with the page drawn early, the Quest Council was pushed 1,141 pixels down a phone when the Upgrades arrived. A Quest page now ends at "Loading the Upgrades." until they are in. Counts still on their way read "…" or "Counting its Upgrades", where they used to claim 0.
+- **Checks**: `upFirstPaint.test.tsx` compares the server's page with the app's first render for all 17 pages at both mounts (it found the logo's link differed under `/up`); `server/upShell.test.ts` limits what those components may import; `pnpm ui:audit:up-hub-css` covers the Quest pages with scripts blocked; stories `up-quest-loading` and `up-quests`.
+- **On production**: the first words show at 1.1 to 2.1 seconds on the same throttled phone, with no layout shift, and PageSpeed Insights reads the first paint at 0.9 s.
+- **Open: PageSpeed Insights went from 100 to 91 on mobile for both pages** (desktop is 100, and the home page is still 100 on mobile). Its largest paint reads 3.5 s. The server's words show in a backup font, and when the app replaces them in Averta the same paragraph covers slightly more of the screen, which counts as a new largest paint. Resizing the backup font to Averta's widths did not settle it (at best, Averta was still larger on 86 of 162 page and width pairs). Sending Averta inside the page did, in a test browser on 4 pages. That waits for Rye's word on the font licence.
+
+---
+
 ## 2026-12-17 (site-wide): every page paints sooner on phones; first-load JavaScript from 1.7 MB to 0.76 MB
 
 - **Why**: every regencivics.earth page (hub, CORE, United Planet) loaded 1,738 KB of JavaScript (544 KB gzip) before it could paint. Lighthouse on production's phone preset: first paint about 6 seconds, largest paint 14 to 30 seconds on hub pages (ADR-83).
