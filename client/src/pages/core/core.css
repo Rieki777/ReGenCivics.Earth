@@ -113,7 +113,7 @@
 .core-root .hero.hero-image { color: var(--parchment-warm); }
 /* Photo heroes: the base dark-green heading/lead colors sit green-on-green over
    the foliage imagery, so force light, high-contrast text with a soft shadow. */
-.core-root .hero.hero-image .eyebrow { color: var(--spring-base); }
+.core-root .hero.hero-image .eyebrow { color: var(--spring-soft); }
 .core-root .hero.hero-image h1,
 .core-root .hero.hero-image .kicker,
 .core-root .hero.hero-image .tagline,
@@ -124,10 +124,15 @@
 .core-root .hero.hero-image .btn-ghost { color: var(--parchment-warm); border-color: rgba(248, 245, 240, .75); background: rgba(9, 28, 17, .28); }
 .core-root .hero.hero-image .btn-ghost:hover { background: var(--parchment-warm); color: var(--forest-deep); border-color: var(--parchment-warm); }
 .core-root .hero-media { position: absolute; inset: 0; z-index: 0; }
-.core-root .hero-media img { width: 100%; height: 100%; object-fit: cover; }
-/* Darken the photo enough that light hero text reads cleanly across the upper
-   ~70%, then melt through a warm amber wash into the page's parchment at the very
-   bottom. Two layers: a warm radial rising from the base (background colour +
+/* A wide picture is shorter than a phone's hero, where the words run to several
+   lines: without the min-height it stopped halfway and white words ran on over
+   the pale page. Desktop heroes are shorter than the picture and look the same. */
+.core-root .hero-media .lqip { position: relative; min-height: 100%; }
+.core-root .hero-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* Darken the photo so light hero text can be read, then melt through a warm amber
+   wash into the page's parchment in the last strip. The melt is set in pixels up
+   from the base, below the last line of words, because a share of the height let
+   it start under them (the paragraph measured 2:1). Two layers: a warm radial rising from the base (background colour +
    life under the seed) over a vertical veil that eases from forest to the exact
    page background, so the hero dissolves into the section below with no hard band. */
 .core-root .hero-media::after { content: ""; position: absolute; inset: 0;
@@ -135,12 +140,13 @@
     radial-gradient(130% 62% at 50% 108%, rgba(247,206,120,.26), rgba(125,216,125,.08) 46%, transparent 64%),
     linear-gradient(180deg,
       rgba(8,24,15,.64) 0%,
-      rgba(8,24,15,.44) 28%,
-      rgba(10,26,16,.36) 50%,
-      rgba(24,40,26,.40) 70%,
-      rgba(150,128,74,.40) 86%,
+      rgba(8,24,15,.48) calc(100% - 180px),
+      rgba(16,32,20,.46) calc(100% - 84px),
+      rgba(150,128,74,.40) calc(100% - 34px),
       var(--parchment-warm) 100%); }
 .core-root .hero .wrap { position: relative; z-index: 1; }
+/* A soft shade behind the words only, so the picture stays bright at its edges. */
+.core-root .hero.hero-image .wrap::before { content: ""; position: absolute; z-index: -1; inset: -34px 0 -14px; margin: 0 auto; max-width: 880px; border-radius: 120px; background: rgba(6,20,12,.5); filter: blur(30px); }
 
 /* Cards */
 .core-root .grid { display: grid; gap: 24px; }
@@ -201,7 +207,8 @@
 .core-root .band-forest .attrib { color: var(--spring-base); }
 
 /* Elder profile */
-.core-root .elder { display: grid; grid-template-columns: 220px 1fr; gap: 34px; align-items: start; }
+/* minmax(0, ...): a plain 1fr column won't go narrower than the question field inside it. */
+.core-root .elder { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 34px; align-items: start; }
 .core-root .elder .portrait { aspect-ratio: 3/4; border-radius: var(--core-radius); background: linear-gradient(160deg, var(--forest-sage), var(--forest-moss)); display: grid; place-items: center; color: var(--parchment-warm); font-family: var(--font-accent); font-size: 3.4rem; box-shadow: 0 10px 30px rgba(26,71,42,.18); overflow: hidden; }
 .core-root .elder .portrait img { width: 100%; height: 100%; object-fit: cover; }
 .core-root .pill { display: inline-block; background: var(--spring-soft); color: var(--forest-deep); font-family: var(--font-display); font-weight: 700; font-size: .8rem; padding: 5px 14px; border-radius: 999px; text-transform: uppercase; letter-spacing: 1.2px; }
@@ -213,7 +220,7 @@
 .core-root .chatbox { background: #fff; border: 2px dashed var(--forest-sage); border-radius: var(--core-radius); padding: 28px; }
 .core-root .chat-threshold { width: 72px !important; height: 72px; border-radius: 50%; overflow: hidden; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(26,71,42,.16); }
 .core-root .chat-input { display: flex; gap: 10px; margin-top: 16px; }
-.core-root .chat-input input { flex: 1; border: 1px solid var(--parchment-soft); border-radius: 999px; padding: 12px 18px; font-family: var(--font-body); font-size: 1rem; background: var(--parchment-warm); color: var(--forest-base); }
+.core-root .chat-input input { flex: 1; min-width: 0; border: 1px solid var(--parchment-soft); border-radius: 999px; padding: 12px 18px; font-family: var(--font-body); font-size: 1rem; background: var(--parchment-warm); color: var(--forest-base); }
 .core-root .chat-input input:focus { outline: 2px solid var(--spring-base); }
 .core-root .coming { display: inline-block; background: var(--amber-tan); color: var(--forest-deep); font-family: var(--font-display); font-weight: 700; font-size: .72rem; letter-spacing: 1.5px; text-transform: uppercase; padding: 4px 12px; border-radius: 999px; margin-bottom: 12px; }
 .core-root .chat-log { display: grid; gap: 14px; margin: 4px 0 8px; max-height: 420px; overflow-y: auto; }
@@ -279,7 +286,7 @@
 /* Responsive */
 @media (max-width: 860px) {
   .core-root .grid-2, .core-root .grid-3 { grid-template-columns: 1fr; }
-  .core-root .elder { grid-template-columns: 1fr; }
+  .core-root .elder { grid-template-columns: minmax(0, 1fr); }
   .core-root .elder .portrait { max-width: 200px; }
   .core-root .canon-list { columns: 1; }
   .core-root .core-footer .cols { grid-template-columns: 1fr; }
@@ -297,6 +304,21 @@
 @media (max-width: 560px) {
   .core-root .facts .row { flex-direction: column; gap: 3px; }
   .core-root .facts .v { text-align: left; }
+  /* The words reach lower on a phone, so the veil stays dark to the last line and
+     the melt into the page keeps to the final strip, which holds no words. */
+  .core-root .hero.hero-image .wrap { padding-bottom: 56px; }
+  .core-root .hero.hero-image .wrap::before { content: none; }
+  .core-root .hero-media::after { background:
+    linear-gradient(180deg,
+      rgba(8,24,15,.7) 0%,
+      rgba(8,24,15,.65) calc(100% - 150px),
+      rgba(24,40,26,.58) calc(100% - 104px),
+      rgba(150,128,74,.42) calc(100% - 44px),
+      var(--parchment-warm) 100%); }
+  /* The question gets the whole row; the button sits under it. */
+  .core-root .chat-input { flex-direction: column; }
+  .core-root .chat-input input { flex: none; width: 100%; }
+  .core-root .chatbox { padding: 22px 18px; }
 }
 
 /* Comfortable tap size for inline step links without changing the text look. */
