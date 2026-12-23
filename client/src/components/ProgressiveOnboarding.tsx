@@ -99,7 +99,7 @@ function readReturnVisitor(): boolean {
 }
 
 export function useIsReturnVisitor(): boolean {
-  // On a page the server drew (ADR-86) the greeting is already on screen, as
+  // On a page the server drew (ADR-89) the greeting is already on screen, as
   // its inline script chose it (data-fp-return on <html>, same test), so read
   // it now rather than switch "Welcome" to "Welcome Back" a frame later.
   const firstPaint = useFirstPaint();
@@ -260,7 +260,7 @@ export function ProgressiveOnboarding({ onShowFullPage }: { onShowFullPage: () =
     () => takeFirstPaintTap((t) => t.startsWith('more:'))?.slice(5) ?? null,
   );
   // The server can't see localStorage, so its copy carries both greetings and
-  // its inline script shows one (ADR-86).
+  // its inline script shows one (ADR-89).
   const serverDraw = useServerFirstPaint();
 
   const userPaths = {

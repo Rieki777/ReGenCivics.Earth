@@ -64,7 +64,7 @@ const SEGMENT_LABELS: Record<string, string> = {
 };
 
 export function PageWrapper({ children, className }: PageWrapperProps) {
-  // A page the server drew (ADR-86) starts visible, as it was drawn.
+  // A page the server drew (ADR-89) starts visible, as it was drawn.
   const firstPaint = useFirstPaint();
   const [mounted, setMounted] = useState(firstPaint);
   const [location] = useLocation();

@@ -585,7 +585,7 @@ function StripStaleAuthErrorParams() {
 
 function MainApp() {
   const [location] = useLocation();
-  // The server drew the first page (ADR-86); the first move to another page
+  // The server drew the first page (ADR-89); the first move to another page
   // ends that, so later pages fade in as before, and takes the copy away if
   // the drawn page never mounted to do it itself.
   const [firstLocation] = useState(location);

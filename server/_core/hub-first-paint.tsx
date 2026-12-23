@@ -1,5 +1,5 @@
 /**
- * The hub's first paint (ADR-86): "/" and "/fund" drawn as HTML before #root
+ * The hub's first paint (ADR-89): "/" and "/fund" drawn as HTML before #root
  * for a visitor without a session, so a phone shows the page's words and its
  * painting before the app's JavaScript (about 240 KB compressed) arrives.
  *
@@ -84,16 +84,20 @@ t.setAttribute("aria-busy","true");
 })();`;
 
 /**
- * Shows the block once it is all parsed and its fonts are in, or 1.2 s after
- * the parse at the latest. Shown earlier, a phone painted it in stages, as
- * the HTML streamed in and each font swapped, and its words moved several
- * times in the first second (measured, throttled phone). Without JavaScript
- * the head script never hides it.
+ * Shows the block once it is all parsed and its fonts are in, or 2.5 s after
+ * the parse at the latest. Normally the fonts (preloaded, 80 KB) are in before
+ * the stylesheet. Fonts held back past the cap re-wrap the words when they
+ * land (layout shift 0.06 on home, 0.14 on /fund with Verdana as the
+ * fallback, in a test that delayed them 4 s); 2.5 s keeps that rare. Shown
+ * earlier, a phone painted it in stages, as the HTML streamed in and each
+ * font swapped, and its words moved several times in the first second
+ * (measured, throttled phone). Without JavaScript the head script never
+ * hides it.
  */
 const SHOW_SCRIPT = `(function(){
 var d=document.documentElement;function show(){d.classList.remove("fp-wait");if(window.__hubFpApp)requestAnimationFrame(function(){requestAnimationFrame(function(){setTimeout(window.__hubFpApp,0)})})}
 var f=document.fonts;if(!f||!f.load){show();return}
-var t=setTimeout(show,1200);
+var t=setTimeout(show,2500);
 Promise.all(["1em Quicksand","1em Nunito","1em Righteous"].map(function(x){return f.load(x)})).then(function(){clearTimeout(t);show()},function(){clearTimeout(t);show()});
 })();`;
 

@@ -1,5 +1,5 @@
 /**
- * The hub's server-drawn first view (ADR-86).
+ * The hub's server-drawn first view (ADR-89).
  *
  * For a visitor without a session, the server draws "/" and "/fund" as HTML
  * before #root (server/_core/hub-first-paint.tsx), rendered from the app's

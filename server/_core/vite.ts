@@ -164,12 +164,12 @@ export async function setupVite(app: Express, server: Server) {
 }
 
 /**
- * A page the server draws (ADR-86) needs no JavaScript to paint, only its
+ * A page the server draws (ADR-89) needs no JavaScript to paint, only its
  * HTML, stylesheet and fonts; the app's scripts asked for at high priority
  * shared a slow phone's link with those and held the first paint back. They
  * follow at low priority.
  */
-/** The hub page with its first paint (ADR-86): head script, block, deferred app. */
+/** The hub page with its first paint (ADR-89): head script, block, deferred app. */
 function withHubFirstPaint(html: string, block: string): string {
   const { html: deferred, entry } = startAppAfterFirstPaint(lowPriorityScripts(html));
   return deferred
@@ -580,7 +580,7 @@ export function serveStatic(app: Express) {
       ? upFirstPaintHtml(isUpHostname(_req.headers.host) ? "" : UP_PATH_BASE, upPath, { signedIn: hasSession })
       : undefined;
     // The hub's home and cooperative pages get the same, for visitors without
-    // a session (ADR-86, server/_core/hub-first-paint.tsx). Not on CORE's
+    // a session (ADR-89, server/_core/hub-first-paint.tsx). Not on CORE's
     // host, whose "/" is the church, nor on a 404.
     const hubFirstPaint = upPath === null && !isCoreHost(_req.headers.host) && !isNotFound
       ? hubFirstPaintHtml(reqPath, { signedIn: hasSession })

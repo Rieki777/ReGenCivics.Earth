@@ -66,17 +66,19 @@
         if (!hub) return;
         if (p === '/' || p === '') {
           var wide = window.matchMedia('(min-width: 768px)').matches;
-          // The top of the painting, the part the first screen shows (92 KB on
-          // a phone against 747 KB for the whole); the rest follows.
+          // The top of the painting, the part the first screen shows (64 KB on
+          // a phone, the whole is 197 KB); the rest follows. Same address as
+          // HOME_BG_MOBILE_TOP in client/src/pages/homeFirstView.tsx.
           href = wide
             ? '/images/backgrounds/home-desktop-top.webp'
-            : '/images/backgrounds/home-mobile-top.webp';
+            : '/images/backgrounds/home-mobile-top.webp?v=15';
         } else if (p === '/fund') {
-          // The cooperative's painting, drawn by the server's first paint
-          // (ADR-86); the same /api/img addresses as Fund.tsx's cdnImg calls.
+          // The top of the cooperative's painting, drawn by the server's
+          // first paint (ADR-89): FUND_BG_TOP and FUND_BG_MOBILE_TOP in
+          // client/src/pages/Fund.tsx. The whole painting follows.
           href = window.matchMedia('(min-width: 768px)').matches
-            ? '/api/img?url=https%3A%2F%2Fassets.regencivics.earth%2FOfqiIKxSsWfMhFwN.webp&w=1920&q=85'
-            : '/api/img?url=https%3A%2F%2Fassets.regencivics.earth%2FAxJkbpktjcGvTnJs.webp&w=900&q=85';
+            ? '/images/backgrounds/fund-desktop-top.webp'
+            : '/images/backgrounds/fund-mobile-top.webp';
         } else if (p === '/bionomics' || p === '/economy' || p === '/local-food-economy') {
           href = '/blog-hero-bridging-worlds.webp';
         }

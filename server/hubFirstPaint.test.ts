@@ -1,5 +1,5 @@
 /**
- * The hub's first paint (ADR-86, server/_core/hub-first-paint.tsx).
+ * The hub's first paint (ADR-89, server/_core/hub-first-paint.tsx).
  *
  * Runs in Node with no browser: if a component the server draws, or anything
  * it imports, reaches for window, document or storage outside an effect, the
@@ -23,7 +23,7 @@ function text(html: string): string {
     .replace(/\s+/g, " ");
 }
 
-describe("the hub's first paint (ADR-86)", () => {
+describe("the hub's first paint (ADR-89)", () => {
   it("draws the home page's path cards, nav and welcome dialog without a browser", () => {
     const errors = vi.spyOn(console, "error");
     const html = hubFirstPaintHtml("/");
@@ -69,7 +69,16 @@ describe("the hub's first paint (ADR-86)", () => {
       // The painting is picked by a media query, never the desktop file inline.
       expect(html).toContain("pb-fp-bg");
       expect(html).toContain("@media (max-width:767px){.pb-fp-bg");
+      // The top of the painting paints first, under the whole one.
+      expect(html).toContain('class="absolute z-[2] pointer-events-none pb-fp-top"');
     }
+    // /fund's painting is sized by cover, so its cuts sit in a layer holding
+    // the cut's share of the box: 1,000 of 4,939 rows, and 960 of 6,425.
+    const fund = hubFirstPaintHtml("/fund")!;
+    expect(fund).toContain('.pb-fp-top{background-image:url("/images/backgrounds/fund-desktop-top.webp");height:20.247%}');
+    expect(fund).toContain(
+      '@media (max-width:767px){.pb-fp-top{background-image:url("/images/backgrounds/fund-mobile-top.webp");height:14.9416%}}',
+    );
   });
 
   it("carries its script with the request's nonce placeholder, and keeps taps", () => {
@@ -93,6 +102,24 @@ describe("the hub's first paint (ADR-86)", () => {
     expect(head).toContain("setTimeout(window.__hubFpApp,4000)");
     // A page without an entry tag is left alone.
     expect(startAppAfterFirstPaint("<body></body>")).toEqual({ html: "<body></body>", entry: null });
+  });
+
+  it("serves the plain page when the drawing throws", async () => {
+    vi.resetModules();
+    vi.doMock("../client/src/pages/Fund", () => ({
+      default: () => {
+        throw new Error("boom");
+      },
+    }));
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { hubFirstPaintHtml: fresh } = await import("./_core/hub-first-paint");
+    expect(fresh("/fund")).toBeUndefined();
+    expect(errors).toHaveBeenCalledWith(expect.stringContaining("first paint failed for /fund"), expect.anything());
+    // The home page, which doesn't use Fund, still draws.
+    expect(fresh("/")).toContain('id="hub-first-paint"');
+    errors.mockRestore();
+    vi.doUnmock("../client/src/pages/Fund");
+    vi.resetModules();
   });
 
   it("draws nothing for signed-in visitors or other pages", () => {

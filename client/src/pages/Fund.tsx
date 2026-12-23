@@ -57,6 +57,18 @@ import { RelatedContent, relatedContentMap } from "@/components/RelatedContent";
 import { PageWrapper } from "@/components/PageWrapper";
 import { cdnImg } from "@/lib/utils";
 
+/**
+ * The top of each painting, cut from it as /api/img serves it (ADR-89): the
+ * first screen's part, which paints well before the whole one arrives (43 KB
+ * against 537 KB on a phone, 176 KB against 989 KB on a computer). The share
+ * is rows cut over the painting's rows. Re-cut both if a painting changes;
+ * client/index.html preloads the same addresses.
+ */
+const FUND_BG_TOP = "/images/backgrounds/fund-desktop-top.webp";
+const FUND_BG_TOP_SHARE = 1000 / 4939;
+const FUND_BG_MOBILE_TOP = "/images/backgrounds/fund-mobile-top.webp";
+const FUND_BG_MOBILE_TOP_SHARE = 960 / 6425;
+
 const COOP_SECTIONS: TocSection[] = [
   { id: "coop-principles", title: "Design principles" },
   { id: "coop-capital", title: "Nine forms of capital" },
@@ -146,7 +158,7 @@ const SECONDARY_CTA_CLASS =
   "border-2 border-amber-400/70 bg-transparent text-amber-300 hover:bg-amber-400/10 hover:text-amber-200 font-bold px-8 py-4 text-lg w-full sm:w-auto h-auto min-h-[48px]";
 
 export default function Fund() {
-  // The server drew this page before the app loaded (ADR-86): its heading is
+  // The server drew this page before the app loaded (ADR-89): its heading is
   // already inked in, and this frame paints the same page, so the server's
   // copy goes now, before the paint.
   const firstPaint = useFirstPaint();
@@ -167,6 +179,10 @@ export default function Fund() {
       mobileBackgroundImage={cdnImg("https://assets.regencivics.earth/AxJkbpktjcGvTnJs.webp", 900)}
       blurPlaceholder={cdnImg("https://assets.regencivics.earth/mCYNtInTzAALMYmI.webp")}
       mobileBlurPlaceholder={cdnImg("https://assets.regencivics.earth/CPfORGmZXXuBnUvg.webp")}
+      topImage={FUND_BG_TOP}
+      topImageShare={FUND_BG_TOP_SHARE}
+      mobileTopImage={FUND_BG_MOBILE_TOP}
+      mobileTopImageShare={FUND_BG_MOBILE_TOP_SHARE}
       overlayOpacity={0.65}
       theme="ocean"
       blendColor="12, 42, 48"

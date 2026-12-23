@@ -14,7 +14,7 @@ const STORAGE_KEY = "regen-intro-seen";
 const VIDEO_ID = "GMLyhJw4Bps";
 
 export function RegenIntroGate() {
-  // On a page the server drew (ADR-86) the dialog is already on screen for a
+  // On a page the server drew (ADR-89) the dialog is already on screen for a
   // first visit, so it opens on the first render, not in an effect a frame
   // later. The server draws it open, and its inline script hides it from
   // anyone who has seen it (data-fp-intro on <html>).
@@ -108,7 +108,7 @@ export function RegenIntroGate() {
                   className="absolute inset-0 w-full h-full object-cover"
                   fetchPriority="high"
                   // The server's copy is hidden from returning visitors; lazy
-                  // keeps a hidden image from downloading (ADR-86).
+                  // keeps a hidden image from downloading (ADR-89).
                   loading={serverDraw ? "lazy" : undefined}
                 />
               </picture>

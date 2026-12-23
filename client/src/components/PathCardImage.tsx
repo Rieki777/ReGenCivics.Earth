@@ -97,7 +97,7 @@ export function PathCardImage({ cardId, image, activatedImage, title, accentColo
         height="237"
         loading="eager"
         decoding="async"
-        // In the server's first paint (ADR-86) the fonts and the painting go
+        // In the server's first paint (ADR-89) the fonts and the painting go
         // first; these follow. The app's own render keeps them high.
         fetchPriority={serverDraw ? "low" : "high"}
         draggable={false}

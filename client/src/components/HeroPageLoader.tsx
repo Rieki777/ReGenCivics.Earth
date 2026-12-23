@@ -32,7 +32,7 @@ function markQuoteSeen() {
 
 export function HeroPageLoader(props: HeroPageLoaderProps) {
   // Read once per mount: a page that started with the quote keeps it until it reveals.
-  // A page the server drew (ADR-86) is already showing its words, so the
+  // A page the server drew (ADR-89) is already showing its words, so the
   // quote would cover them; it greets the next hero page instead.
   const firstPaint = useFirstPaint();
   const [skipQuote] = useState(() => firstPaint || quoteSeenThisVisit());

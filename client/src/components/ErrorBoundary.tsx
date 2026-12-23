@@ -66,7 +66,7 @@ class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, errorInfo: { componentStack?: string | null }) {
-    // The server's first paint (ADR-86) sits over the page; it must not hide
+    // The server's first paint (ADR-89) sits over the page; it must not hide
     // the error screen.
     removeHubFirstPaint();
     // Log to console so we can diagnose production crashes

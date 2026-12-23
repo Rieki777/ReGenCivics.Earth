@@ -17,7 +17,7 @@ let ready: Promise<void> | null = null;
 
 export function afterPageIdle(): Promise<void> {
   if (ready) return ready;
-  // Also after the server's first paint (ADR-86) has handed over to the page.
+  // Also after the server's first paint (ADR-89) has handed over to the page.
   ready = Promise.all([idleOrTap(), firstPaintGone()]).then(() => undefined);
   return ready;
 }

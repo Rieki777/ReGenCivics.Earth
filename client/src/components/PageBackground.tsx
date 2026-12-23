@@ -55,13 +55,23 @@ interface PageBackgroundProps {
   /**
    * The top of the full picture, cut from it at the same width, for a tall
    * painting that would otherwise show nothing until all of it arrived
-   * (home-mobile.webp is 768 x 11,549 and 747 KB; its top is 92 KB). It
+   * (home-mobile.webp was 768 x 11,549 and 747 KB; its top cut is 64 KB). It
    * sits under the full picture at the same scale, so when the full one
-   * lands on top nothing visibly changes. Only for "tile-vertical" and
-   * "contain-width", which scale by width.
+   * lands on top nothing visibly changes. "tile-vertical" and
+   * "contain-width" scale by width, so the cut needs nothing else. "cover"
+   * scales by the box, so it also needs the cut's share of the painting's
+   * height (rows cut / rows in the painting, the `TopShare` props).
    */
   topImage?: string;
   mobileTopImage?: string;
+  /**
+   * With "cover": the top cut sits in a layer holding this share of the box's
+   * height, where cover scales it by exactly the factor it scales the full
+   * painting (the box's height over the painting's, or its width over the
+   * painting's, whichever is larger). Only for a picture placed at the top.
+   */
+  topImageShare?: number;
+  mobileTopImageShare?: number;
   /** Vertical background position offset to hide creases (e.g., "-20%") */
   backgroundPositionY?: string;
   /** When true, background scrolls WITH page content instead of being viewport-fixed.
@@ -757,10 +767,12 @@ export default function PageBackground({
   glassOverlay,
   topImage,
   mobileTopImage,
+  topImageShare,
+  mobileTopImageShare,
 }: PageBackgroundProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const bgRef = useRef<HTMLDivElement>(null);
-  // A page the server drew (ADR-86) shows its picture from the first frame,
+  // A page the server drew (ADR-89) shows its picture from the first frame,
   // as the drawn copy does: no shimmer and no fade, or the swap would flash.
   const firstPaint = useFirstPaint();
   const serverDraw = useServerFirstPaint();
@@ -850,6 +862,17 @@ export default function PageBackground({
   const activeImage = isMobile && mobileBackgroundImage ? mobileBackgroundImage : backgroundImage;
   const activePlaceholder = isMobile && mobileBlurPlaceholder ? mobileBlurPlaceholder : blurPlaceholder;
   const activeTop = isMobile && mobileTopImage ? mobileTopImage : topImage;
+  const activeTopShare = isMobile && mobileTopImage ? mobileTopImageShare : topImageShare;
+  // "cover" needs each cut's share and a picture placed at the top; without
+  // them the cut could not land on the full painting's pixels, so it is left out.
+  const coverTop = backgroundFit === "cover";
+  const topShareCss = (share?: number) => (share ? `${+(share * 100).toFixed(4)}%` : "");
+  const showTop =
+    !!activeTop &&
+    (!coverTop ||
+      (backgroundPositionY === "top" &&
+        !!topImageShare &&
+        (!mobileTopImage || !!mobileTopImageShare)));
 
   return (
     <div
@@ -898,23 +921,33 @@ export default function PageBackground({
               mobileBackgroundImage
                 ? `@media (max-width:767px){.pb-fp-bg{background-image:url("${cssUrl(mobileBackgroundImage)}")}}`
                 : ""
-            }${topImage ? `.pb-fp-top{background-image:url("${cssUrl(topImage)}")}` : ""}${
-              mobileTopImage
-                ? `@media (max-width:767px){.pb-fp-top{background-image:url("${cssUrl(mobileTopImage)}")}}`
+            }${
+              showTop && topImage
+                ? `.pb-fp-top{background-image:url("${cssUrl(topImage)}")${
+                    coverTop ? `;height:${topShareCss(topImageShare)}` : ""
+                  }}`
+                : ""
+            }${
+              showTop && mobileTopImage
+                ? `@media (max-width:767px){.pb-fp-top{background-image:url("${cssUrl(mobileTopImage)}")${
+                    coverTop ? `;height:${topShareCss(mobileTopImageShare)}` : ""
+                  }}}`
                 : ""
             }`,
           }}
         />
       )}
-      {activeTop && backgroundFit !== "cover" && (
+      {showTop && (
         <div
           aria-hidden="true"
           // tap-audit-ok: decorative background layer behind all content (z-2)
           className={`absolute z-[2] pointer-events-none${serverDraw ? " pb-fp-top" : ""}`}
           style={{
-            inset: "0",
+            ...(coverTop
+              ? { top: 0, left: 0, right: 0, height: serverDraw ? undefined : topShareCss(activeTopShare) }
+              : { inset: "0" }),
             backgroundImage: serverDraw ? undefined : `url(${activeTop})`,
-            backgroundSize: "100% auto",
+            backgroundSize: coverTop ? "cover" : "100% auto",
             backgroundPosition: "center top",
             backgroundRepeat: "no-repeat",
             backgroundAttachment: "scroll",

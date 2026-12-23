@@ -36,7 +36,7 @@ export function AnimatedSection({
   staggerChildren = false,
   staggerDelay = 100,
 }: AnimatedSectionProps) {
-  // A page the server drew (ADR-86) is already on screen: fading it in again
+  // A page the server drew (ADR-89) is already on screen: fading it in again
   // would flash it out and back when the app takes over.
   const firstPaint = useFirstPaint();
   const [drawnByServer] = useState(firstPaint);

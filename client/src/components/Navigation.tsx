@@ -78,7 +78,7 @@ function BellSlot() {
 }
 
 /**
- * `firstPaint`: the server's copy of the header (ADR-86,
+ * `firstPaint`: the server's copy of the header (ADR-89,
  * server/_core/hub-first-paint.tsx). It leaves out the bottom bars: the phone
  * tab bar renders through a portal, which a server cannot, and both are fixed
  * to the screen's foot, so they arrive with the app without moving anything.

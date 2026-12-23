@@ -217,7 +217,7 @@ export default function Home() {
   // "View Full Landing Page" tapped on the server's copy before the app loaded.
   const [showFullPage, setShowFullPage] = useState(() => takeFirstPaintTap("full-page") !== null);
 
-  // The server drew this page before the app loaded (ADR-86); this frame
+  // The server drew this page before the app loaded (ADR-89); this frame
   // paints the same thing, so take its copy away now, before the paint.
   useLayoutEffect(() => {
     removeHubFirstPaint();
@@ -231,7 +231,7 @@ export default function Home() {
   // Fix 109 Step 7: preload the most likely next routes once the page is up.
   // Not on a slow or data-saving connection: the Quest page alone is about
   // 80 KB compressed, and on a phone it took the link from the painting and
-  // the card images the visitor is looking at (ADR-86).
+  // the card images the visitor is looking at (ADR-89).
   useEffect(() => {
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (conn?.saveData || (conn?.effectiveType && conn.effectiveType !== "4g")) return;

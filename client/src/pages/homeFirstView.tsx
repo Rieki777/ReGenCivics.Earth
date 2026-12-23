@@ -1,6 +1,6 @@
 /**
  * The home page's frame and its signed-out first screen, shared by Home.tsx
- * and the server's first paint (server/_core/hub-first-paint.tsx, ADR-86).
+ * and the server's first paint (server/_core/hub-first-paint.tsx, ADR-89).
  *
  * The server renders these same components for a visitor without a session,
  * so its copy and the app's first frame cannot drift apart. Anything this
@@ -19,11 +19,14 @@ import { ImagePreloader } from "@/components/ImagePreloader";
 import { ProgressiveOnboarding } from "@/components/ProgressiveOnboarding";
 
 export const HOME_BG = "/images/backgrounds/home-desktop.webp?v=14";
-export const HOME_BG_MOBILE = "/images/backgrounds/home-mobile.webp?v=14";
-// The top of each painting (92 KB and 206 KB, against 747 KB and 1.77 MB),
-// shown until the whole one arrives. Re-cut them if the paintings change.
+// v15 (2026-12-22): 480 x 7,218 and 197 KB, from 768 px and 747 KB. It shows
+// at a phone's width under the glass overlay, where the difference is not visible.
+export const HOME_BG_MOBILE = "/images/backgrounds/home-mobile.webp?v=15";
+// The top of each painting (64 KB and 206 KB, against 197 KB and 1.77 MB),
+// shown until the whole one arrives. Cut from the painting as served, so the
+// whole one lands on the same pixels: re-cut them if a painting changes.
 export const HOME_BG_TOP = "/images/backgrounds/home-desktop-top.webp";
-export const HOME_BG_MOBILE_TOP = "/images/backgrounds/home-mobile-top.webp";
+export const HOME_BG_MOBILE_TOP = "/images/backgrounds/home-mobile-top.webp?v=15";
 const HERO_IMAGES = [HOME_BG, HOME_BG_MOBILE];
 
 /** Everything around the home page's content: quote screen, wrapper, painting, SEO, banner. */
