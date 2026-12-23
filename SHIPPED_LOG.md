@@ -13,12 +13,14 @@ Add new entries to the top. Format per entry:
 
 ---
 
-## 2026-12-23 (hub): a new version of the site no longer reloads away half-written words
+## 2026-12-23 (hub): a new version of the site no longer reloads away typed words
 
 - **Why**: after a deploy, every page but the week board reloaded the moment someone came back to the tab, a half-written forum post included. People lost their words several times a week.
-- **Now**: no reload while a field has the focus, dictation is listening, or a field or editor holds words the person typed and hasn't sent (`client/src/lib/unsentWords.ts`). The page offers "New version ready, refresh", now at the top of the screen, clear of the phone's tab bar and the cookie strip, and takes the update by itself on the next page, or when the tab is hidden with nothing unsent. A hidden tab with unsent words waits. A piece of a page that fails to load after a deploy shows the same offer instead of reloading when someone is writing.
-- **The week board**: its half-written cards live in the page's memory only, on purpose, so they count as unsent words, and the board never reloads while one is kept.
-- **Checks**: unit tests for the rule and the word tracking; a story for the button; `scripts/check-sw-upgrade.mjs` step 5 types half a forum post as a member, hides the tab, deploys the next build, comes back, hides it again and moves to another page, in Chromium on GitHub.
+- **Now**: no reload while a field has the focus, dictation is listening, a save or upload is on its way, or the page holds work the person hasn't sent: typed, pasted or dropped words, a picture in the editor, a choice in a select, box, date or file, a file picker that is open (`client/src/lib/unsentWords.ts`). A field that leaves the page and comes back (a step, a tab, Preview) still counts. Step forms (CreateCampaign, PlaySubmit, ToolSubmit, Connect, the offer sheet), the forum editor, dictation and the voice companion say themselves what they hold (`useUnsentWork`), and the campaign builder keeps a draft in the browser, like Apply's.
+- **The offer**: at the top of the screen, clear of the phone's tab bar and the cookie strip, announced to screen readers, and held back while a dialog is open. With nothing to lose it is one tap. With unsent work it says "A new version is ready. Finish and send first, and it updates when you leave this page.", with Later and "Refresh now and lose my words". The update comes by itself on the next page, or when the tab is hidden with nothing unsent.
+- **After a deploy**: a piece of a page that is gone fails on its own (`PieceBoundary`, around the admin tabs) instead of reloading under someone's words, and an error on one page no longer follows the person to the next. A tab opened on a first visit now takes later updates.
+- **The week board**: its half-written cards live in the page's memory only, on purpose, so they hold it, on the week board only.
+- **Checks**: unit tests for the rule, the tracker, the draft and the boundaries; stories for both offers; `scripts/check-sw-upgrade.mjs` step 5 in Chromium on GitHub: a pasted forum post through a deploy, a hidden tab, Later and Preview; a step form; a missing piece answering 404 while someone types; a first-visit tab.
 
 ---
 

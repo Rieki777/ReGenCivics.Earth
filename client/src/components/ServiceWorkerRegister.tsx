@@ -23,14 +23,18 @@
  * and the production build cannot resolve it.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { afterPageIdle } from "@/lib/pageIdle";
 import { dictationListening, hasUnsentWords, writingFieldFocused } from "@/lib/unsentWords";
 import {
   controllerReloadAction,
+  offerCanLoseWork,
   quietMomentReload,
+  SW_LATER_LABEL,
+  SW_LOSE_LABEL,
   SW_REFRESH_LABEL,
+  SW_UNSENT_LINE,
   UPDATE_READY_EVENT,
   type Holding,
 } from "./serviceWorkerReload";
@@ -41,6 +45,10 @@ const holding = (): Holding => ({
   unsentWords: hasUnsentWords(),
 });
 
+/** A dialog is open: the offer waits until it closes. */
+const dialogOpen = () =>
+  document.querySelector('[data-slot="dialog-content"], [data-slot="alert-dialog-content"], [role="alertdialog"], [aria-modal="true"]') !== null;
+
 let refreshing = false;
 function reload() {
   if (refreshing) return;
@@ -49,30 +57,76 @@ function reload() {
 }
 
 /**
- * The offer of the new version. It sits at the top, under the header, clear
- * of the phone's tab bar and the cookie strip at the bottom. The wrapper is
- * fixed, not the button: the hub's touch rule makes every button relative.
+ * Where the offer appears: at the top, under the header, clear of the
+ * phone's tab bar and the cookie strip at the bottom. It is always in the
+ * page, empty until there is something to say, so screen readers announce
+ * the sentence when it arrives. The wrapper is fixed, not the buttons: the
+ * hub's touch rule makes every button relative.
  */
-export function UpdateReadyButton({ onRefresh }: { onRefresh: () => void }) {
+export function UpdateOfferRegion({ children }: { children?: ReactNode }) {
   return (
     <div
       role="status"
+      aria-live="polite"
       className="fixed inset-x-0 z-[100001] flex justify-center px-4 pointer-events-none top-[calc(env(safe-area-inset-top,0px)+4.5rem)]"
     >
+      {children}
+    </div>
+  );
+}
+
+const FOCUS = "outline-none focus-visible:ring-4 focus-visible:ring-[#ffd700] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a1f14]";
+
+/**
+ * The offer of the new version. With nothing to lose it is one tap. When
+ * something is unsent it says so and takes two steps: Later folds it away
+ * (the update then comes on the next page), and the refresh says what it
+ * costs.
+ */
+export function UpdateOffer({ canLoseWork, onRefresh, onLater }: { canLoseWork: boolean; onRefresh: () => void; onLater: () => void }) {
+  if (!canLoseWork) {
+    return (
       <button
         type="button"
         onClick={onRefresh}
-        className="pointer-events-auto min-h-11 rounded-xl border-2 border-[#7dd87d] bg-[#0a1f14] px-4 py-2 text-[15px] font-extrabold leading-snug text-[#f0ebe3] shadow-lg outline-none focus-visible:ring-4 focus-visible:ring-[#ffd700] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a1f14]"
+        className={`pointer-events-auto min-h-11 rounded-xl border-2 border-[#7dd87d] bg-[#0a1f14] px-4 py-2 text-[15px] font-extrabold leading-snug text-[#f0ebe3] shadow-lg ${FOCUS}`}
         style={{ fontFamily: "Nunito, system-ui, sans-serif" }}
       >
         {SW_REFRESH_LABEL}
       </button>
+    );
+  }
+  return (
+    <div
+      className="pointer-events-auto max-w-md rounded-xl border-2 border-[#7dd87d] bg-[#0a1f14] px-4 py-3 text-[#f0ebe3] shadow-lg"
+      style={{ fontFamily: "Nunito, system-ui, sans-serif" }}
+    >
+      <p className="text-[15px] font-bold leading-snug">{SW_UNSENT_LINE}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={onLater}
+          className={`min-h-11 rounded-lg bg-[#7dd87d] px-4 py-2 text-[15px] font-extrabold text-[#0a1f14] ${FOCUS}`}
+        >
+          {SW_LATER_LABEL}
+        </button>
+        <button
+          type="button"
+          onClick={onRefresh}
+          className={`min-h-11 rounded-lg border-2 border-[#f0ebe3] px-4 py-2 text-[15px] font-bold text-[#f0ebe3] ${FOCUS}`}
+        >
+          {SW_LOSE_LABEL}
+        </button>
+      </div>
     </div>
   );
 }
 
 export function ServiceWorkerRegister() {
   const [updateReady, setUpdateReady] = useState(false);
+  const [folded, setFolded] = useState(false);
+  const [canLoseWork, setCanLoseWork] = useState(false);
+  const [waitingOnDialog, setWaitingOnDialog] = useState(false);
   const [location] = useLocation();
   const firstLocation = useRef(location);
 
@@ -92,7 +146,9 @@ export function ServiceWorkerRegister() {
       return () => window.removeEventListener(UPDATE_READY_EVENT, onReady);
     }
 
-    const hadController = !!navigator.serviceWorker.controller;
+    // A tab opened on someone's first visit, or after a hard refresh, has no
+    // controller at first. The first claim is no update; every later one is.
+    let hadController = !!navigator.serviceWorker.controller;
     let held = false;
     let timer = 0;
     let cancelled = false;
@@ -101,6 +157,7 @@ export function ServiceWorkerRegister() {
     const onChange = () => {
       const now = holding();
       const action = controllerReloadAction({ hadController, refreshing: refreshing || held, ...now });
+      hadController = true;
       if (action === "skip") return;
       // An update that lands while the tab is hidden: a field left focused
       // there costs nothing, its words do.
@@ -143,14 +200,25 @@ export function ServiceWorkerRegister() {
     };
   }, []);
 
-  // While an update waits: a hidden tab with nothing unsent takes it.
+  // While an update waits: keep the offer true to the page (is anything
+  // unsent now, is a dialog open), and a hidden tab with nothing unsent takes
+  // the update.
   useEffect(() => {
     if (!updateReady) return;
+    const look = () => {
+      setCanLoseWork(offerCanLoseWork(holding()));
+      setWaitingOnDialog(dialogOpen());
+    };
+    look();
+    const timer = window.setInterval(look, 1000);
     const onHide = () => {
       if (document.visibilityState === "hidden" && quietMomentReload("hidden", holding())) reload();
     };
     document.addEventListener("visibilitychange", onHide);
-    return () => document.removeEventListener("visibilitychange", onHide);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onHide);
+    };
   }, [updateReady]);
 
   // While an update waits: so does the next page, once it is up and nothing
@@ -171,10 +239,13 @@ export function ServiceWorkerRegister() {
     if (!updateReady) firstLocation.current = location;
   }, [updateReady, location]);
 
-  if (!updateReady) return null;
-  return <UpdateReadyButton onRefresh={reload} />;
+  const show = updateReady && !folded && !waitingOnDialog;
+  return (
+    <UpdateOfferRegion>
+      {show && <UpdateOffer canLoseWork={canLoseWork} onRefresh={reload} onLater={() => setFolded(true)} />}
+    </UpdateOfferRegion>
+  );
 }
-
 
 /**
  * Force update service worker

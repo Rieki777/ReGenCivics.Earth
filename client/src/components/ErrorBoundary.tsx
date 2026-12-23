@@ -62,7 +62,18 @@ class ErrorBoundary extends Component<Props, State> {
   }
 
   static getDerivedStateFromError(error: Error): Partial<State> {
-    return { hasError: true, error };
+    return { hasError: true, error, prevPath: window.location.pathname };
+  }
+
+  /**
+   * A new page starts clean. The routes share one boundary position in the
+   * Switch, so without this an error on one page (a piece that failed to load
+   * after a deploy, say) kept showing on every page after it.
+   */
+  static getDerivedStateFromProps(_props: Props, state: State): Partial<State> | null {
+    const path = window.location.pathname;
+    if (path === state.prevPath) return null;
+    return { hasError: false, error: null, prevPath: path };
   }
 
   componentDidCatch(error: Error, errorInfo: { componentStack?: string | null }) {

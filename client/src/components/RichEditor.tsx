@@ -5,6 +5,7 @@ import Image from '@tiptap/extension-image'
 import React, { useEffect, forwardRef, useImperativeHandle, useState, useRef, useCallback, memo } from 'react'
 import { trpc } from '@/lib/trpc'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { useUnsentWork } from '@/hooks/useUnsentWork'
 import { ForumMarkdown } from '@/components/ForumMarkdown'
 import {
   Bold, Italic, Heading2, Heading3, Link2, Code, List,
@@ -410,6 +411,16 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
   // The first value only, for the same options check as EXTENSIONS. Later
   // values reach the doc through the syncing effect below.
   const [initialContent] = useState(value)
+  // The document is unsent work while it holds something the person put
+  // there: typed, pasted, dropped, or a picture alone. ProseMirror handles
+  // paste and drop itself, so no input event says so (lib/unsentWords.ts).
+  // The start is the document as first drawn, and whatever the page sets
+  // later (a template, or empty after sending).
+  const startMarkdownRef = useRef<string | null>(null)
+  useUnsentWork(() => {
+    const md = lastMarkdownRef.current
+    return md !== null && md.trim() !== '' && md !== startMarkdownRef.current
+  })
 
   const editor = useEditor({
     extensions: EXTENSIONS,
@@ -491,9 +502,14 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
     if (!editor) return
     // onUpdate keeps lastMarkdownRef equal to the serialized doc (it fires on
     // every doc change), so only the very first run has to serialize.
-    if (lastMarkdownRef.current === null) lastMarkdownRef.current = serializeToMarkdown(editor)
+    if (lastMarkdownRef.current === null) {
+      lastMarkdownRef.current = serializeToMarkdown(editor)
+      startMarkdownRef.current = lastMarkdownRef.current
+    }
     if (value !== lastMarkdownRef.current) {
       editor.commands.setContent(value)
+      lastMarkdownRef.current = value
+      startMarkdownRef.current = value
     }
   }, [value, editor])
 

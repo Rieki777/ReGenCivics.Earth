@@ -12,7 +12,7 @@ import { joinLandingHtml } from "../server/lib/joinRedirect";
 import { PublicationReview, ComposeBox } from "@/components/HarvestCompose";
 import { QuestGameIntro } from "@/components/QuestGameIntro";
 import { RegenIntroGate } from "@/components/RegenIntroGate";
-import { UpdateReadyButton } from "@/components/ServiceWorkerRegister";
+import { UpdateOffer, UpdateOfferRegion } from "@/components/ServiceWorkerRegister";
 import { AdminAllianceTab } from "@/components/admin/AdminAllianceTab";
 import { InquirySection } from "@/components/admin/AdminInquirySection";
 import { AdminEventAnalytics } from "@/components/AdminEventAnalytics";
@@ -2265,18 +2265,36 @@ export const STORIES: Record<string, Story> = {
   },
 
   /**
-   * The offer of a new version while someone is writing (ServiceWorkerRegister).
-   * It sits at the top, under the header, so the phone's tab bar and the
-   * cookie strip at the bottom never cover it.
+   * The offer of a new version (ServiceWorkerRegister). It sits at the top,
+   * under the header, so the phone's tab bar and the cookie strip at the
+   * bottom never cover it. With nothing to lose it is one tap.
    */
   "update-ready-button": {
-    title: "A new version waits while someone writes",
+    title: "A new version is ready, nothing to lose",
     render: () => (
       <>
         <div className="min-h-[70vh] px-6 pt-40 text-foreground">
-          <p className="max-w-prose text-lg">A forum post, half written, stays as it is until its writer refreshes or moves on.</p>
+          <p className="max-w-prose text-lg">The cursor is in an empty field, so the page waits for the next page or a tap.</p>
         </div>
-        <UpdateReadyButton onRefresh={() => {}} />
+        <UpdateOfferRegion>
+          <UpdateOffer canLoseWork={false} onRefresh={() => {}} onLater={() => {}} />
+        </UpdateOfferRegion>
+        <BottomNavStandIn />
+      </>
+    ),
+  },
+
+  /** The same offer while someone's words are unsent: it says so, and takes two steps. */
+  "update-ready-unsent": {
+    title: "A new version is ready while a forum post is half written",
+    render: () => (
+      <>
+        <div className="min-h-[70vh] px-6 pt-48 text-foreground">
+          <p className="max-w-prose text-lg">A forum post, half written, stays as it is until its writer sends it or chooses to refresh.</p>
+        </div>
+        <UpdateOfferRegion>
+          <UpdateOffer canLoseWork onRefresh={() => {}} onLater={() => {}} />
+        </UpdateOfferRegion>
         <BottomNavStandIn />
       </>
     ),

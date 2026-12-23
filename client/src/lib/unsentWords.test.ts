@@ -35,16 +35,60 @@ afterEach(() => {
 });
 
 describe("hasUnsentWords", () => {
-  it("counts a field the person typed in, until it is empty or gone", () => {
+  it("counts a field the person typed in, until it is empty", () => {
     const post = add(document.createElement("textarea"));
     expect(hasUnsentWords()).toBe(false);
     typeInto(post, "Half a forum post");
     expect(hasUnsentWords()).toBe(true);
     post.value = ""; // sent: the form clears it
     expect(hasUnsentWords()).toBe(false);
-    typeInto(post, "Another");
-    post.remove(); // sent: the composer closes
+  });
+
+  // A step, a tab or a preview takes a field off the page and brings it back.
+  it("leaves a field out while it is off the page, and counts it again when it is back", () => {
+    const step = add(document.createElement("div"));
+    const answer = step.appendChild(document.createElement("textarea"));
+    typeInto(answer, "Our first season");
+    step.remove();
     expect(hasUnsentWords()).toBe(false);
+    document.body.append(step);
+    expect(hasUnsentWords()).toBe(true);
+  });
+
+  it("counts a choice the person made: a select, a box, a date, a chosen file", () => {
+    for (const make of [
+      () => document.createElement("select"),
+      () => Object.assign(document.createElement("input"), { type: "checkbox" }),
+      () => Object.assign(document.createElement("input"), { type: "date" }),
+    ]) {
+      resetUnsentWordsForTests();
+      watchTypedWords();
+      const field = add(make());
+      expect(hasUnsentWords()).toBe(false);
+      noteTyping(field);
+      expect(hasUnsentWords(), field.outerHTML).toBe(true);
+      field.remove();
+    }
+    const file = add(Object.assign(document.createElement("input"), { type: "file" }));
+    noteTyping(file);
+    expect(hasUnsentWords()).toBe(false); // nothing chosen yet
+  });
+
+  // On a phone the photo picker hides the tab while it is open.
+  it("holds while a file picker is open, until a file is chosen", () => {
+    const file = add(Object.assign(document.createElement("input"), { type: "file" }));
+    file.click();
+    expect(hasUnsentWords()).toBe(true);
+    file.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(hasUnsentWords()).toBe(false);
+  });
+
+  it("counts a picture alone in an editor", () => {
+    const host = add(document.createElement("div"));
+    Object.defineProperty(host, "isContentEditable", { value: true });
+    host.append(Object.assign(document.createElement("img"), { src: "/a.webp" }));
+    noteTyping(host);
+    expect(hasUnsentWords()).toBe(true);
   });
 
   it("ignores words the app put there", () => {

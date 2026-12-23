@@ -47,7 +47,18 @@ export function quietMomentReload(moment: "page" | "hidden", h: Holding): boolea
   return !reloadWouldCost(h);
 }
 
+/**
+ * Whether the offer has to warn. Focus alone loses nothing; unsent work and
+ * a live microphone do, so the offer then takes two steps.
+ */
+export function offerCanLoseWork(h: Holding): boolean {
+  return h.unsentWords || h.dictationListening;
+}
+
 export const SW_REFRESH_LABEL = "New version ready, refresh";
+export const SW_UNSENT_LINE = "A new version is ready. Finish and send first, and it updates when you leave this page.";
+export const SW_LATER_LABEL = "Later";
+export const SW_LOSE_LABEL = "Refresh now and lose my words";
 
 /**
  * Dispatched on window to show the refresh button without reloading: main.tsx

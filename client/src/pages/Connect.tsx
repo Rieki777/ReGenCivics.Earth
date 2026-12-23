@@ -26,6 +26,7 @@ import { markNewsletterSubscribed } from "@/utils/newsletter";
 import { cdnImg } from "@/lib/utils";
 import { waitOr } from "@/lib/requestErrors";
 import { COOP } from "@shared/fund";
+import { useUnsentWork } from "@/hooks/useUnsentWork";
 
 // Path types matching the database enum
 type PathType = "land_partner" | "create_with_regens" | "alliance" | "finance" | "live" | "role" | "something_else";
@@ -246,6 +247,19 @@ export default function Connect() {
   const [orgLongitude, setOrgLongitude] = useState<number | null>(null);
   const [orgCountry, setOrgCountry] = useState("");
   
+  // The form's answers live in this page's state, the voice companion's
+  // included, so the page says itself that it holds unsent work until it is
+  // sent (lib/unsentWords.ts).
+  useUnsentWork(
+    () =>
+      [email, fullName, projectUrl, projectInspiration, otherOrganization, organizationUrl, partnershipDescription, otherProject,
+        roleInterest, whyIdeal, seasonDeliverables, videoPitchUrl, cvWebsite, uniqueContribution, additionalNotes,
+        otherAllianceSupport, allianceSupportDescription, valueContribution, whyIdealFit, orgCountry].some((v) => v.trim() !== "") ||
+      [projectProgress, selectedOrganizations, selectedProjects, selectedRoles, selectedCapitalTypes, allianceSupportCategories,
+        organizationalCapital, selectedOrgRoles].some((list) => list.length > 0),
+    step === "form",
+  );
+
   // Pre-filled role data from Team page
   const [prefilledRole, setPrefilledRole] = useState<{ title: string; circle: string; purpose: string } | null>(null);
   

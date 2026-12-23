@@ -132,6 +132,8 @@ import { CASH_SHARE } from '@shared/crowdpoolModel';
 import { isListableValue } from '@shared/needRules';
 import { MAX_WINDOW_DAYS } from '@shared/campaignClose';
 import { rememberCreatedCampaign } from '@/lib/createdNotice';
+import { campaignDraftHasWork, clearCampaignDraft, loadCampaignDraft, saveCampaignDraft, type CampaignDraft } from '@/lib/campaignDraft';
+import { useUnsentWork } from '@/hooks/useUnsentWork';
 // The server's own route check (pure, no server dependencies), run here so a
 // mistyped link is caught before the campaign is sent. The server runs it again.
 import { validateRouteUrl, type RoutePartner } from '../../../server/lib/partner-links';
@@ -672,12 +674,20 @@ export default function CreateCampaign() {
   // (detailsRef), whether the three required fields are filled, and the name,
   // place and vision the design companion reads, once typing pauses.
   const detailsRef = useRef<CampaignDetailsValues>(EMPTY_DETAILS);
+  /** The details as the project gave them, before anyone typed: what the draft is measured against. */
+  const startDetailsRef = useRef<CampaignDetailsValues>(EMPTY_DETAILS);
+  /** Set once the campaign is created: nothing is unsent after that. */
+  const createdRef = useRef(false);
   const [detailsComplete, setDetailsComplete] = useState(false);
   const [companionText, setCompanionText] = useState<CompanionText>(EMPTY_COMPANION_TEXT);
-  const initialDetails = useMemo(
-    () => (selectedApplication ? detailsFromApplication(selectedApplication) : EMPTY_DETAILS),
-    [selectedApplication],
-  );
+  // A draft kept in this browser (lib/campaignDraft.ts) brings back the
+  // details as they were typed.
+  const initialDetails = useMemo<CampaignDetailsValues>(() => {
+    if (!selectedApplication) return EMPTY_DETAILS;
+    const start = detailsFromApplication(selectedApplication);
+    const kept = loadCampaignDraft(selectedApplication.id);
+    return kept ? { ...start, ...(kept.details as unknown as Partial<CampaignDetailsValues>) } : start;
+  }, [selectedApplication]);
   const [currency, setCurrency] = useState('USD');
   const [companionOpen, setCompanionOpen] = useState(false);
   const currencySymbol = currencies.find(c => c.code === currency)?.symbol || '$';
@@ -729,6 +739,8 @@ export default function CreateCampaign() {
       // confirmation travels with it and StewardTools shows it there (a toast
       // here would be lost).
       rememberCreatedCampaign(data.id);
+      createdRef.current = true;
+      if (selectedApplication) clearCampaignDraft(selectedApplication.id);
       window.location.href = `${data.path}#campaign-status`;
     },
     onError: (error) => {
@@ -1095,11 +1107,29 @@ export default function CreateCampaign() {
   // what the application says (initialDetails), and the page holds the same
   // until the card reports.
   const handleSelectApplication = useCallback((app: any) => {
-    const details = detailsFromApplication(app);
+    const start = detailsFromApplication(app);
+    startDetailsRef.current = start;
+    const kept = loadCampaignDraft(app.id);
+    const details = kept ? { ...start, ...(kept.details as unknown as Partial<CampaignDetailsValues>) } : start;
     detailsRef.current = details;
     setCompanionText(companionTextFrom(details));
+    if (kept) {
+      setLandRequirements(kept.landRequirements as LandRequirement[]);
+      setEquipment(kept.equipment as EquipmentItem[]);
+      setRoles(kept.roles as RoleRequirement[]);
+      setOtherNeeds(kept.otherNeeds as OtherNeed[]);
+      setMoneyChoice((kept.moneyChoice as MoneyChoice | null) ?? null);
+      setFinancialTarget(kept.financialTarget);
+      setMaEarthUrl(kept.maEarthUrl);
+      setStewardUrl(kept.stewardUrl);
+      setDurationDays(kept.durationDays);
+      setCurrency(kept.currency);
+      setCurrentStep(kept.currentStep);
+    }
     setSelectedApplication(app);
-    toast.success(`Project "${app.projectName}" loaded! Review and customize your campaign details.`);
+    toast.success(kept
+      ? `Your campaign for "${app.projectName}" is back where you left it.`
+      : `Project "${app.projectName}" loaded! Review and customize your campaign details.`);
   }, []);
 
   // ?application=<id>: open the wizard on that project once, as soon as the
@@ -1116,6 +1146,51 @@ export default function CreateCampaign() {
       handleSelectApplication(app);
     }
   }, [wantedId, selectedApplication, campaignReadyApps, allApplicants, applicants, handleSelectApplication]);
+
+  // The builder is the most work anyone can lose here. It is kept in this
+  // browser as it changes (lib/campaignDraft.ts), the details card's typing
+  // every few seconds and when the tab is hidden, and the page holds back a
+  // new version of the site while it has work in it (lib/unsentWords.ts).
+  const currentDraft = useCallback((): CampaignDraft => ({
+    currentStep,
+    details: { ...detailsRef.current } as unknown as Record<string, unknown>,
+    landRequirements,
+    equipment,
+    roles,
+    otherNeeds,
+    moneyChoice,
+    financialTarget,
+    maEarthUrl,
+    stewardUrl,
+    durationDays,
+    currency,
+  }), [currentStep, landRequirements, equipment, roles, otherNeeds, moneyChoice, financialTarget, maEarthUrl, stewardUrl, durationDays, currency]);
+  const lastSavedRef = useRef('');
+  useEffect(() => {
+    if (!selectedApplication) return;
+    const save = () => {
+      if (createdRef.current) return;
+      const draft = currentDraft();
+      if (!campaignDraftHasWork(draft, startDetailsRef.current as unknown as Record<string, unknown>)) return;
+      const text = JSON.stringify(draft);
+      if (text === lastSavedRef.current) return;
+      if (saveCampaignDraft(selectedApplication.id, draft)) lastSavedRef.current = text;
+    };
+    save();
+    const timer = window.setInterval(save, 3000);
+    const onHide = () => { if (document.visibilityState === 'hidden') save(); };
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', save);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', save);
+    };
+  }, [selectedApplication, currentDraft]);
+  useUnsentWork(
+    () => !!selectedApplication && campaignDraftHasWork(currentDraft(), startDetailsRef.current as unknown as Record<string, unknown>),
+    !createdRef.current,
+  );
 
   // Every hook above runs on every render. The sign-in gate sits here, after
   // the last hook: returning before the hooks (as this page used to, twice)

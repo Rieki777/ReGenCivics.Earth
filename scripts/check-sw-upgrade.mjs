@@ -13,21 +13,24 @@
  * 3. The new build at the same address, as a deploy does, and the visitor
  *    comes back to the home tab.
  * 4. A first visit to the new build.
- * 5. The deploy after this one, under the new build's own reload rule: a
- *    member halfway through a forum post hides the tab, the next deploy
- *    lands (the same build, its worker changed by a comment), and they come
- *    back, hide it again, then go to another page.
+ * 5. The deploys after this one, under the new build's own reload rule
+ *    (each is the same build with its worker changed by a comment): a member
+ *    pastes half a forum post, hides the tab, comes back, hides it again,
+ *    folds the offer with Later, previews the post, then goes to another
+ *    page; a step form holds words on an earlier step; a visitor types while
+ *    an old piece of the page answers 404; a tab opened on a first visit
+ *    takes a later deploy.
  *
  * It fails unless the home tab reloads exactly once and the week board holds
  * its reload and offers the refresh button with the words still in the field;
  * nothing that isn't an /api call answers 404 or 5xx; no page throws or shows
  * the error screen; the precache then holds exactly the new worker's list and
  * no picture; a push message still shows a notification; the new build's
- * first visit downloads no picture the page didn't ask for; and in step 5 the
- * post keeps its words through the deploy and a hidden tab, the button shows
- * at the top of the screen, and the next page takes the update. Steps 2 and 3
- * run the old build's rule, since the open page decides: what /apply does
- * there is reported, not judged.
+ * first visit downloads no picture the page didn't ask for; and in step 5
+ * every piece of work survives its deploy with no reload, the offer warns at
+ * the top of the screen, and the next page, or the first-visit tab, takes
+ * the update. Steps 2 and 3 run the old build's rule, since the open page
+ * decides: what /apply does there is reported, not judged.
  *
  * No database: the pages draw without one, and /api calls fail quietly, as in
  * CI's other browser check. Step 5 needs a member for the forum's composer, so
@@ -71,6 +74,8 @@ const REFRESH_LABEL = "New version ready, refresh";
 const BOARD = "/season2/week/4";
 const WORDS = "Words typed before the update";
 const POST_WORDS = "Half a forum post, still being written";
+const STEP_WORDS = "Seasonal circles and a shared kitchen";
+const SW_UNSENT = "A new version is ready. Finish and send first, and it updates when you leave this page.";
 
 const failures = [];
 const notes = [];
@@ -87,8 +92,10 @@ const requests = [];
 let phase = "start";
 /** Step 5: answer the sign-in call with a member, so the forum composer opens without a database. */
 let signedIn = false;
-/** Step 5: serve the same build's worker changed by a comment, as the next deploy. */
-let nextDeploy = false;
+/** Step 5: how many deploys after this build have landed; each changes the worker by a comment. */
+let deploys = 0;
+/** Step 5: a piece of the page the server no longer has, as after a deploy: answered 404 once `answer` settles. */
+let missingPiece = null;
 const MEMBER = { id: 9901, openId: "sw-upgrade-check", name: "Upgrade Check", email: "check@example.org", role: "user", loginMethod: "email" };
 
 /**
@@ -163,8 +170,16 @@ const proxy = http.createServer((req, res) => {
     done(200);
     return answerSignIn(req, res);
   }
-  if (nextDeploy && (req.url ?? "").split("?")[0] === "/sw.js") {
-    const text = `${fs.readFileSync(path.join(NEW, "dist", "public", "sw.js"), "utf8")}\n// the next deploy\n`;
+  if (missingPiece && missingPiece.path.test((req.url ?? "").split("?")[0])) {
+    missingPiece.answer.then(() => {
+      res.writeHead(404, { "content-type": "text/plain", "cache-control": "no-store" });
+      res.end("gone since the deploy");
+      done(404);
+    });
+    return;
+  }
+  if (deploys > 0 && (req.url ?? "").split("?")[0] === "/sw.js") {
+    const text = `${fs.readFileSync(path.join(NEW, "dist", "public", "sw.js"), "utf8")}\n// deploy ${deploys} after this build\n`;
     res.writeHead(200, { "content-type": "text/javascript", "content-length": Buffer.byteLength(text), "cache-control": "no-cache" });
     res.end(text);
     row.bytes = Buffer.byteLength(text);
@@ -446,17 +461,33 @@ async function firstVisit(label) {
   return result;
 }
 
-// ── 5. The deploy after this one ────────────────────────────────────────────
+// ── 5. The deploys after this one ───────────────────────────────────────────
 // The open page decides whether an update reloads it, so steps 2 and 3 ran
-// the old build's rule. Here the new build is the open page, a member is
-// halfway through a forum post, and the next deploy is the same build with
-// its worker changed by a comment.
-async function nextDeployStep() {
-  phase = "the next deploy";
-  signedIn = true;
-  const later2 = await launch({ returning: true });
-  await later2.addInitScript(() => localStorage.setItem("onboarding_complete", "true"));
-  const post = later2.pages()[0] ?? (await later2.newPage());
+// the old build's rule. Here the new build is the open page, and each later
+// deploy is the same build with its worker changed by a comment. A member
+// pastes half a forum post, previews it, fills a step of a step form, and a
+// visitor types while an old piece of the page is gone; a tab opened on a
+// first visit takes a later update too.
+
+/** Lands the next deploy and comes back to the tab, as a person does. */
+async function deployWhileAway(page, other) {
+  const how = await hide(page, other);
+  deploys++;
+  await sleep(1500);
+  await show(page, how);
+  return how;
+}
+
+/** Whether the page was reloaded since the marker was set. */
+const reloadedSince = (page) =>
+  page.evaluate(() => performance.getEntriesByType("navigation")[0]?.type === "reload" || !window.__swCheckPage).catch(() => true);
+const markPage = (page) => page.evaluate(() => { window.__swCheckPage = true; });
+const offerShows = (page, text, ms) => shows(page, text, ms);
+
+async function forumPostStep(context) {
+  const post = context.pages()[0] ?? (await context.newPage());
+  const other = await context.newPage();
+  await post.bringToFront();
   await post.goto(BASE + "/", { waitUntil: "load" });
   await workerReady(post, 120_000);
   await post.goto(BASE + "/community/new", { waitUntil: "load" });
@@ -464,48 +495,171 @@ async function nextDeployStep() {
   if (!(await editor.waitFor({ state: "visible", timeout: 30_000 }).then(() => true, () => false))) {
     fail(`the forum's composer did not open for a member (${post.url()})`);
     await post.screenshot({ path: "sw-upgrade-step5.png" }).catch(() => {});
-  } else {
-    await sleep(8000); // the app adds its update listeners once the page is idle
-    await editor.click();
-    await post.keyboard.type(POST_WORDS, { delay: 15 });
-    // Leave the editor: from here the unsent words hold the page, not the focus.
-    await post.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
-    const kept = () => editor.evaluate((el, w) => ("value" in el ? el.value : el.innerText).includes(w), POST_WORDS).catch(() => false);
-    const postTab = watch(post, "the forum post");
-    const reloads = () => post.evaluate(() => performance.getEntriesByType("navigation")[0]?.type === "reload" || !window.__swCheckPage).catch(() => true);
-    await post.evaluate(() => { window.__swCheckPage = true; });
-
-    const other = await later2.newPage();
-    const how = await hide(post, other);
-    nextDeploy = true;
-    await sleep(2000);
-    await show(post, how);
-    const offered = await shows(post, REFRESH_LABEL, 60_000);
-    if (offered && (await kept()) && !(await reloads())) pass(`a half-written forum post, tab ${how === "emulated" ? "hidden (emulated)" : "hidden behind another"}, then shown after a deploy: words kept, "${REFRESH_LABEL}" offered`);
-    else fail(`a half-written forum post after a deploy: button ${offered ? "offered" : "missing"}, words ${(await kept()) ? "kept" : "lost"}, ${(await reloads()) ? "reloaded" : "not reloaded"}`);
-
-    await hide(post, other);
-    await sleep(4000);
-    await show(post, how);
-    if ((await kept()) && !(await reloads())) pass("hidden again with the words unsent, it did not reload");
-    else fail("hidden again with the words unsent, the tab reloaded or lost its words");
-    const box = await post.locator("[role=status]").filter({ hasText: REFRESH_LABEL }).boundingBox();
-    if (box && box.y < 200) pass(`the button sits at the top (y ${Math.round(box.y)}), clear of the tab bar and the cookie strip`);
-    else fail(`the button is not at the top of the screen (${box ? `y ${Math.round(box.y)}` : "not found"})`);
-
-    // The next page of the site takes the update.
-    const reloaded = post.waitForEvent("load", { timeout: 20_000 }).then(() => true, () => false);
-    const link = post.locator("a[href='/community']:visible, a[href='/']:visible").first();
-    if (await link.count()) await link.click();
-    else await post.evaluate(() => history.pushState(null, "", "/community"));
-    if ((await reloaded) && (await reloads())) pass("the update arrived on the next page");
-    else fail("going to another page did not take the update");
-    for (const e of postTab.errors) fail(`the forum post tab threw: ${e}`);
-    await other.close();
+    return;
   }
-  await later2.close();
-  signedIn = false;
-  nextDeploy = false;
+  await sleep(8000); // the app adds its update listeners once the page is idle
+  const postTab = watch(post, "the forum post");
+  const kept = () => editor.evaluate((el, w) => ("value" in el ? el.value : el.innerText).includes(w), POST_WORDS).catch(() => false);
+
+  // Pasted, not typed: ProseMirror handles a paste itself, with no input event.
+  await editor.click();
+  await post.evaluate((w) => navigator.clipboard.writeText(w), POST_WORDS).catch(() => {});
+  await post.keyboard.press("ControlOrMeta+V");
+  await sleep(500);
+  let pasted = await kept();
+  if (!pasted) {
+    note("the browser would not paste here, so the post was typed");
+    await post.keyboard.type(POST_WORDS, { delay: 10 });
+  }
+  await post.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
+  await markPage(post);
+
+  const how = await deployWhileAway(post, other);
+  const warned = await offerShows(post, SW_UNSENT, 60_000);
+  if (warned && (await kept()) && !(await reloadedSince(post))) {
+    pass(`a ${pasted ? "pasted" : "typed"} forum post, tab ${how === "emulated" ? "hidden (emulated)" : "hidden behind another"}, then a deploy: words kept, and the offer says what refreshing costs`);
+  } else {
+    fail(`a ${pasted ? "pasted" : "typed"} forum post after a deploy: warning ${warned ? "shown" : "missing"}, words ${(await kept()) ? "kept" : "lost"}, ${(await reloadedSince(post)) ? "reloaded" : "not reloaded"}`);
+  }
+  const box = await post.getByRole("status").filter({ hasText: SW_UNSENT }).boundingBox();
+  if (box && box.y < 200) pass(`the offer sits at the top (y ${Math.round(box.y)}), clear of the tab bar and the cookie strip`);
+  else fail(`the offer is not at the top of the screen (${box ? `y ${Math.round(box.y)}` : "not found"})`);
+
+  await hide(post, other);
+  await sleep(4000);
+  await show(post, how);
+  if ((await kept()) && !(await reloadedSince(post))) pass("hidden again with the words unsent, it did not reload");
+  else fail("hidden again with the words unsent, the tab reloaded or lost its words");
+
+  await post.getByRole("button", { name: "Later", exact: true }).click();
+  await sleep(500);
+  if (!(await offerShows(post, SW_UNSENT, 500)) && !(await reloadedSince(post))) pass('"Later" folds the offer away and keeps the page');
+  else fail('"Later" did not fold the offer away');
+
+  // Preview takes the editor off the page; the post must still hold the page.
+  await post.locator("button:text-is('Preview')").first().click();
+  await sleep(1500);
+  await hide(post, other);
+  await sleep(3000);
+  await show(post, how);
+  await post.locator("button:text-is('Edit')").first().click();
+  const back = post.locator("main .ProseMirror[contenteditable='true']:visible").first();
+  const backWords = await back.evaluate((el, w) => el.innerText.includes(w), POST_WORDS).catch(() => false);
+  if (!(await reloadedSince(post)) && backWords) pass("in Preview, with the editor off the page, the tab kept the post");
+  else fail(`in Preview: ${(await reloadedSince(post)) ? "the tab reloaded" : "the words were not back in the editor"}`);
+
+  // The next page of the site takes the update.
+  const reloaded = post.waitForEvent("load", { timeout: 20_000 }).then(() => true, () => false);
+  const link = post.locator("a[href='/community']:visible, a[href='/']:visible").first();
+  if (await link.count()) await link.click();
+  else await post.evaluate(() => history.pushState(null, "", "/community"));
+  if ((await reloaded) && (await reloadedSince(post))) pass("the update arrived on the next page");
+  else fail("going to another page did not take the update");
+  for (const e of postTab.errors) fail(`the forum post tab threw: ${e}`);
+  await other.close();
+}
+
+/** PlaySubmit keeps its steps in React state: the words leave the screen at the next step. */
+async function stepFormStep(context) {
+  const page = context.pages()[0] ?? (await context.newPage());
+  const other = await context.newPage();
+  await page.bringToFront();
+  await page.goto(BASE + "/plays/submit", { waitUntil: "load" });
+  const start = page.getByRole("button", { name: /Envisioned/ }).first();
+  if (!(await start.waitFor({ state: "visible", timeout: 30_000 }).then(() => true, () => false))) {
+    fail(`the step form did not open for a member (${page.url()})`);
+    await page.screenshot({ path: "sw-upgrade-step-form.png" }).catch(() => {});
+    return;
+  }
+  await sleep(8000);
+  await start.click();
+  const answer = page.locator("main textarea:visible").first();
+  await answer.waitFor({ state: "visible", timeout: 15_000 });
+  await answer.click();
+  await page.keyboard.type(STEP_WORDS, { delay: 10 });
+  await page.getByRole("button", { name: /Next: Metadata/ }).click();
+  await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
+  const onScreen = await page.evaluate((w) => [...document.querySelectorAll("textarea, input")].some((f) => f.value.includes(w)), STEP_WORDS);
+  await markPage(page);
+  await deployWhileAway(page, other);
+  const warned = await offerShows(page, SW_UNSENT, 60_000);
+  await page.getByRole("button", { name: "Back", exact: true }).first().click();
+  const kept = await page.evaluate((w) => [...document.querySelectorAll("textarea")].some((f) => f.value.includes(w)), STEP_WORDS);
+  if (warned && kept && !onScreen && !(await reloadedSince(page))) pass("a step form whose words were on an earlier step, no field holding them on screen: held, and the words are there on going back");
+  else fail(`a step form with its words on an earlier step: warning ${warned ? "shown" : "missing"}, words ${kept ? "kept" : "lost"}${onScreen ? ", but the words were still on screen" : ""}`);
+  await other.close();
+}
+
+/**
+ * A visitor is typing on a page whose old footer piece the server no longer
+ * has. The proxy holds the footer's request until the words are in, then
+ * answers 404 (a 404 before anyone types would reload the page, as it
+ * should). No reload, no error screen, the words stay, and the page offers
+ * the update. A fresh profile, so no cache answers for the piece.
+ */
+async function stalePieceStep() {
+  const assets = fs.readdirSync(path.join(NEW, "dist", "public", "assets"));
+  const footer = assets.find((f) => /^SiteFooter-[\w-]+\.js$/.test(f));
+  if (!footer) {
+    fail("could not find the footer's file to take away");
+    return;
+  }
+  let release;
+  missingPiece = { path: new RegExp(`/assets/${footer.replace(/[.]/g, "\\.")}$`), answer: new Promise((r) => { release = r; }) };
+  const context = await launch({ returning: true });
+  await context.addInitScript(() => localStorage.setItem("onboarding_complete", "true"));
+  const page = context.pages()[0] ?? (await context.newPage());
+  const tab = watch(page, "the page with a missing piece");
+  await page.goto(BASE + "/community/new", { waitUntil: "load" });
+  const editor = page.locator("main .ProseMirror[contenteditable='true']:visible, main textarea:visible").first();
+  await editor.waitFor({ state: "visible", timeout: 30_000 });
+  await markPage(page);
+  await editor.click();
+  await page.keyboard.type(POST_WORDS, { delay: 10 });
+  release();
+  await sleep(7000);
+  const asked = requests.some((r) => r.status === 404 && missingPiece.path.test(r.path));
+  const kept = await editor.evaluate((el, w) => ("value" in el ? el.value : el.innerText).includes(w), POST_WORDS).catch(() => false);
+  const errorScreen = await shows(page, ERROR_SCREEN, 300);
+  if (!asked) note("the footer's file was not asked for while typing, so the missing piece was not tested");
+  else if (kept && !errorScreen && !(await reloadedSince(page))) pass("an old piece answered 404 while someone typed: no reload, no error screen, the words stayed");
+  else fail(`an old piece answered 404 while someone typed: ${(await reloadedSince(page)) ? "reloaded" : errorScreen ? "the error screen showed" : "the words were lost"}`);
+  for (const e of tab.errors) if (!/dynamically imported module|SiteFooter/.test(e)) fail(`the page with a missing piece threw: ${e}`);
+  missingPiece = null;
+  await context.close();
+}
+
+/** A tab opened on someone's first visit has no controller at first; a later deploy must still reach it. */
+async function firstVisitTabStep() {
+  const context = await launch({ returning: true });
+  const page = context.pages()[0] ?? (await context.newPage());
+  await page.goto(BASE + "/", { waitUntil: "load" });
+  await workerReady(page, 120_000);
+  await sleep(3000); // the first claim comes and goes
+  await markPage(page);
+  const reloaded = page.waitForEvent("load", { timeout: 60_000 }).then(() => true, () => false);
+  deploys++;
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  if ((await reloaded) && (await reloadedSince(page))) pass("a tab opened on a first visit took the next deploy");
+  else fail("a tab opened on a first visit never took the next deploy");
+  await context.close();
+}
+
+async function nextDeploysStep() {
+  phase = "the next deploys";
+  signedIn = true;
+  try {
+    const context = await launch({ returning: true });
+    await context.addInitScript(() => localStorage.setItem("onboarding_complete", "true"));
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE }).catch(() => {});
+    await forumPostStep(context);
+    await stepFormStep(context);
+    await context.close();
+    await stalePieceStep();
+  } finally {
+    signedIn = false;
+  }
+  await firstVisitTabStep();
 }
 
 const summary = [];
@@ -559,7 +713,7 @@ try {
 
   if (!board) {
     // --live: only the home tab.
-  } else if (boardTab.navigations === 0 && (await shows(board, REFRESH_LABEL)) && (await focusedWords(board)) === WORDS) {
+  } else if (boardTab.navigations === 0 && ((await shows(board, REFRESH_LABEL)) || (await shows(board, SW_UNSENT, 500))) && (await focusedWords(board)) === WORDS) {
     pass(`the week board, someone typing, kept its words and offered "${REFRESH_LABEL}"${boardField.added ? " (the check added the field: the board has none without a database)" : ""}`);
   } else {
     fail(`the week board, someone typing: loaded ${boardTab.navigations} times, refresh button ${(await shows(board, REFRESH_LABEL, 500)) ? "shown" : "missing"}, words ${(await focusedWords(board)) === WORDS ? "kept" : "lost"}`);
@@ -660,7 +814,7 @@ try {
     `Upgrade: the origin's storage went from ${mb(old.usage)} to ${mb(after.usage)}.`,
   );
 
-  if (!LIVE) await nextDeployStep();
+  if (!LIVE) await nextDeploysStep();
 } catch (err) {
   fail(`the check stopped: ${String(err?.stack ?? err).split("\n").slice(0, 14).join(" ")}`);
   for (const ctx of openContexts) for (const page of ctx.pages()) await page.screenshot({ path: `sw-upgrade-stopped-${openContexts.indexOf(ctx)}-${ctx.pages().indexOf(page)}.png` }).catch(() => {});

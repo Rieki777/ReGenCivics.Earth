@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   controllerReloadAction,
+  offerCanLoseWork,
   quietMomentReload,
   reloadWouldCost,
   shouldReloadOnControllerChange,
@@ -26,6 +27,15 @@ describe("service worker controllerchange guard", () => {
       expect(controllerReloadAction({ ...idle, ...held, hadController: true, refreshing: false }), JSON.stringify(held)).toBe("hold");
       expect(reloadWouldCost({ ...idle, ...held })).toBe(true);
     }
+  });
+});
+
+describe("the offer", () => {
+  it("is one tap when nothing can be lost, and warns when work or a microphone can", () => {
+    expect(offerCanLoseWork(idle)).toBe(false);
+    expect(offerCanLoseWork({ ...idle, fieldFocused: true })).toBe(false);
+    expect(offerCanLoseWork({ ...idle, unsentWords: true })).toBe(true);
+    expect(offerCanLoseWork({ ...idle, dictationListening: true })).toBe(true);
   });
 });
 

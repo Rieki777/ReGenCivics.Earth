@@ -13,6 +13,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { insertTranscript } from "./insertTranscript";
 import { queryMicrophonePermission, requestMicrophoneAccess } from "./micPermission";
 import { isSensitiveField } from "./sensitiveField";
+import { noteTyping } from "@/lib/unsentWords";
+import { useUnsentWork } from "@/hooks/useUnsentWork";
 
 type AnyWindow = Window & {
   SpeechRecognition?: new () => BrowserSpeechRecognition;
@@ -263,13 +265,20 @@ export function useDictation(opts: UseDictationOptions): UseDictationResult {
     });
   }, [targetRef]);
 
+  // Dictated words reach the field through onChange, with no input event, so
+  // they are counted here as typed (lib/unsentWords.ts): by the field when
+  // the hook knows it, else by this hook while the value holds words.
+  const dictatedRef = useRef(false);
+  useUnsentWork(() => dictatedRef.current && valueRef.current.trim() !== "");
   const publish = useCallback((next: string, caret: number) => {
     emittedRef.current = next;
     renderedRef.current = next;
     caretRef.current = { start: caret, end: caret };
     onChangeRef.current(next);
+    if (targetRef?.current) noteTyping(targetRef.current);
+    else dictatedRef.current = true;
     placeCaret(caret);
-  }, [placeCaret]);
+  }, [placeCaret, targetRef]);
 
   const shownValue = useCallback(() => {
     if (valueRef.current === renderedRef.current) return valueRef.current;
