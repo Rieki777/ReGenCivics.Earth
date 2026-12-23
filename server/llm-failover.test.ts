@@ -8,7 +8,7 @@
  * exactly which errors trigger it (and which do not, so a real bug is
  * surfaced instead of silently retried on a second provider).
  */
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { isFailoverError, pickOpenRouterModel, _providerChainForTests, isReasoningModel, extractJsonObject } from "./_core/llm";
 import { ENV } from "./_core/env";
 
@@ -63,6 +63,46 @@ describe("pickOpenRouterModel", () => {
   });
 });
 
+describe("the tier variables", () => {
+  const VARS = ["LLM_MODEL_LIGHT", "LLM_MODEL_STANDARD", "LLM_MODEL_COMPLEX", "LLM_MODEL_LIGHT_FREE", "OPENROUTER_MODEL"] as const;
+  type Vars = Partial<Record<(typeof VARS)[number], string>>;
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  /** What a server uses when it starts with these variables and no other of them. */
+  async function startedWith(vars: Vars) {
+    vi.resetModules();
+    for (const name of VARS) vi.stubEnv(name, vars[name]);
+    vi.stubEnv("OPENROUTER_API_KEY", "test-key");
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-key-2");
+    const { ENV: env } = await import("./_core/env");
+    const llm = await import("./_core/llm");
+    return {
+      models: { light: env.llmModelLight, standard: env.llmModelStandard, complex: env.llmModelComplex, free: env.llmModelLightFree },
+      firstProvider: (["light", "standard", "complex"] as const).map((task) => llm._providerChainForTests(task)[0]?.provider),
+    };
+  }
+
+  it("count as not set when they are empty or blank, so no tier goes straight to the failover", async () => {
+    const unset = await startedWith({});
+    expect(unset.firstProvider).toEqual(["openrouter", "openrouter", "openrouter"]);
+    expect(unset.models.free).toBe("");
+    for (const nothing of ["", "  "]) {
+      expect(await startedWith(Object.fromEntries(VARS.map((name) => [name, nothing])))).toEqual(unset);
+    }
+  });
+
+  it("are read without the spaces a paste leaves around them", async () => {
+    const { models } = await startedWith({
+      LLM_MODEL_LIGHT: " a/light ", LLM_MODEL_STANDARD: "a/standard\n", LLM_MODEL_COMPLEX: "\ta/complex", LLM_MODEL_LIGHT_FREE: " a/light:free",
+    });
+    expect(models).toEqual({ light: "a/light", standard: "a/standard", complex: "a/complex", free: "a/light:free" });
+  });
+
+  it("leave the standard tier to OPENROUTER_MODEL when their own is empty", async () => {
+    expect((await startedWith({ LLM_MODEL_STANDARD: "", OPENROUTER_MODEL: "a/older" })).models.standard).toBe("a/older");
+  });
+});
+
 describe("reasoning-model detection (ADR-45 part 3)", () => {
   it("flags reasoning families", () => {
     for (const m of [
@@ -72,6 +112,7 @@ describe("reasoning-model detection (ADR-45 part 3)", () => {
       "google/gemini-2.5-pro",
       "google/gemini-3.5-flash",
       "openai/gpt-5.6-sol",
+      "openai/gpt-6-luna",
       "openai/o3",
       "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
     ]) {

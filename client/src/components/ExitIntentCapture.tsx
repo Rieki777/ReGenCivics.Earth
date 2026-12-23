@@ -14,8 +14,10 @@ import { SeedOfLifeIcon } from "@/components/SeedOfLifeIcon";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
+import { isAnyDialogOpen } from "@/components/CookieConsent";
 import { isNewsletterSubscribed, markNewsletterSubscribed } from "@/utils/newsletter";
 import { analytics } from "@/lib/analytics";
+import { waitOr } from "@/lib/requestErrors";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { COOP } from "@shared/fund";
 
@@ -24,10 +26,11 @@ type PageContext = "investor" | "land" | "alliance" | "game" | "community" | "de
 /**
  * Pages where the popup never shows: the cooperative interest form (/loi),
  * which is where the cooperative popup's button leads, and /investor, which
- * redirects there.
+ * redirects there. And /sign-in (in any letter case, as the router reads it):
+ * people leave that page to fetch the link we emailed them.
  */
 function isSuppressedPage(pathname: string): boolean {
-  return pathname === "/investor" || pathname === "/loi";
+  return pathname === "/investor" || pathname === "/loi" || /^\/sign-in\/?$/i.test(pathname);
 }
 
 function getPageContext(pathname: string): PageContext {
@@ -169,6 +172,12 @@ export function ExitIntentCapture() {
     }
   }, [subscribedData?.subscribed]);
 
+  // Left open on the way to a page where it never shows, it closes, so the
+  // scroll lock and the focus trap go with it.
+  useEffect(() => {
+    if (isSuppressedPage(location)) setShow(false);
+  }, [location]);
+
   // Two-step show: mount first, then trigger CSS transition
   useEffect(() => {
     if (show) {
@@ -186,6 +195,8 @@ export function ExitIntentCapture() {
   const triggerModal = useCallback(() => {
     if (dismissed || show || submitted) return;
     if (isSuppressedPage(location)) return;
+    // One window at a time: whatever they have open comes first.
+    if (isAnyDialogOpen()) return;
     // Engagement gates: enough time on the page and enough of it read.
     if (Date.now() - mountTimeRef.current < MIN_DWELL_MS) return;
     if (maxScrollFractionRef.current < MIN_SCROLL_FRACTION) return;
@@ -255,8 +266,8 @@ export function ExitIntentCapture() {
       setSubmitted(true);
       toast.success(config.successMessage);
     },
-    onError: () => {
-      toast.error("Something went wrong. Please try again.");
+    onError: (error) => {
+      toast.error(waitOr(error, "Something went wrong. Please try again."));
     },
   });
 

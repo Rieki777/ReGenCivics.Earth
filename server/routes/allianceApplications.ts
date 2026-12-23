@@ -37,6 +37,7 @@ import {
   setAllianceApplicationStatus,
 } from "../lib/allianceApproval";
 import { voteInviteOutcomeLabel } from "../lib/approvalHandoff";
+import { isCirclePaused } from "../lib/interopCircle";
 import { applicationTools, syncApplicationTools, type ApplicationToolRow } from "../lib/toolLibrary";
 import { cleanDraftTools, draftToolsMissing, MAX_DRAFT_TOOLS } from "@shared/toolLibrary";
 
@@ -233,22 +234,30 @@ export const allianceApplicationsRouter = router({
         console.warn("[allianceApplications] owner notification failed:", err);
       }
       const org = textForEmail(app.organizationName);
-      await sendEmail({
-        to: [app.contactEmail],
-        subject: `Application received: ${textForSubject(app.organizationName)}`,
-        html: `
+      try {
+        // An approval sends the vote and the calls only while the Circle runs.
+        const approval = (await isCirclePaused())
+          ? "When it is approved, we email you. Until then you can change anything in your application. The Interoperability Circle's calls are paused for now."
+          : "When it is approved, we email you how to vote for the Interoperability Circle's weekly call time and how to join the calls. Until then you can change anything in your application.";
+        await sendEmail({
+          to: [app.contactEmail],
+          subject: `Application received: ${textForSubject(app.organizationName)}`,
+          html: `
           <h2 style="color:#1a472a;margin-top:0;">We have your application</h2>
           ${app.contactName ? `<p style="color:#333;line-height:1.6;">Hi ${textForEmail(app.contactName)},</p>` : ""}
           <p style="color:#333;line-height:1.6;">Thank you for applying to be an Alliance Partner. We have the application for <strong>${org}</strong>, and the team reads each one as it comes in.</p>
-          <p style="color:#333;line-height:1.6;">When it is approved, we email you how to vote for the Interoperability Circle's weekly call time and how to join the calls. Until then you can change anything in your application.</p>
+          <p style="color:#333;line-height:1.6;">${approval}</p>
           <p style="color:#333;line-height:1.6;"><a href="${textForEmail(toAbsoluteUrl(ALLIANCE_STATUS_PATH))}" style="color:#1a472a;font-weight:bold;">See where your application stands</a></p>
           <p style="color:#4a7c59;font-weight:bold;margin-top:25px;">The ReGen Civics Team</p>
         `,
-        template: "alliance_application_received",
-        inquiryType: "alliance_application",
-        inquiryId: app.id,
-        recipientName: app.contactName ?? undefined,
-      }).catch((err) => console.warn("[allianceApplications] confirmation email failed:", err));
+          template: "alliance_application_received",
+          inquiryType: "alliance_application",
+          inquiryId: app.id,
+          recipientName: app.contactName ?? undefined,
+        });
+      } catch (err) {
+        console.warn("[allianceApplications] confirmation email failed:", err);
+      }
       return { ok: true as const, alreadySent: false, status: "submitted" as const };
     }),
 

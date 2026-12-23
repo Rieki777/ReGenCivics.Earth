@@ -6,7 +6,8 @@
  * and, if so, sends one short note in the ship's voice and stamps lastNotifiedAt.
  * A signup is emailed at most once per fortnight, so a standing opening never
  * turns into a nag. Deterministic-first: the availability is a plain enumeration,
- * no LLM. Idempotent via lastNotifiedAt. Bounded by MAX_PER_RUN.
+ * no LLM. lastNotifiedAt keeps a later run quiet; one server at a time does the
+ * work, because the stamp follows the send. Bounded by MAX_PER_RUN.
  */
 import { getDb } from "../db";
 import { and, eq, isNotNull, isNull, or, lt, inArray } from "drizzle-orm";
@@ -17,6 +18,7 @@ import {
   SHIP_BOOKING_HORIZON_WEEKS, SHIP_SEASONAL_BANDS,
 } from "../lib/ship-config";
 import { ENV } from "../_core/env";
+import { withJobLock, type JobLock, type JobNotRun } from "../lib/jobLock";
 
 const BLOCKING_STATUSES = ["approved", "platform_pending", "confirmed", "active", "completed"] as const;
 const THROTTLE_MS = 14 * 24 * 60 * 60 * 1000; // once a fortnight
@@ -40,7 +42,12 @@ function matchingWeeks(weeks: VoyageWeek[], interests: Interest[], todayYmd: str
   });
 }
 
-export async function runShipCrewListJob(): Promise<{ notified: number; scanned: number }> {
+export async function runShipCrewListJob(): Promise<{ notified: number; scanned: number; notRun?: JobNotRun }> {
+  const run = await withJobLock("ship-crew-list", notifyCrewList);
+  return run.ran ? run.value : { notified: 0, scanned: 0, notRun: run.reason };
+}
+
+async function notifyCrewList(lock: JobLock): Promise<{ notified: number; scanned: number }> {
   const d = await getDb();
   if (!d) return { notified: 0, scanned: 0 };
 
@@ -85,6 +92,7 @@ export async function runShipCrewListJob(): Promise<{ notified: number; scanned:
     if (matches.length === 0) continue;
     const list = matches.slice(0, 3).map((w) => `Board ${fmt(w.startDate)} in ${w.bioregion}`).join("; ");
     const unsubUrl = `${ENV.appUrl}/ship/crew-list/unsubscribe?token=${encodeURIComponent(s.unsubscribeToken)}`;
+    if (!(await lock.stillHeld())) break;
     try {
       await sendEmail({
         to: s.email,

@@ -44,15 +44,15 @@ if (!DATABASE_URL) {
  * write the migration instead.
  *
  * These are not cosmetic. Every entry is referenced by mounted server code, so
- * each one is a live ER_NO_SUCH_TABLE / unknown-column error in production:
- *   - referrals, share_events  -> server/routes/sharing.ts (routers.ts:185)
+ * each one is a live unknown-column error in production:
  *   - organisations.regenerativeScore -> server/routes/orgRatings.ts (routers.ts:194)
  * Tracked for repair under separate commits; they are listed here to make the
  * gate honest about what it is knowingly ignoring, not to bless them.
+ *
+ * `referrals` and `share_events` left the list with drizzle/0308_referrals_restore.sql.
+ * A database without 0308 fails here, and that is right: apply it.
  */
 const KNOWN_DRIFT = new Set([
-  "referrals",
-  "share_events",
   "organisations.communityRatingsCount",
   "organisations.regenerativeScore",
   "organisations.regenerativeTier",

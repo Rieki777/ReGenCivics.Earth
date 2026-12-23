@@ -1,44 +1,29 @@
 /**
- * useReferralAttribute - Ties a stored referral to the signed-in user.
+ * useReferralAttribute - Tells the server whose invite a signed-in visitor
+ * came through, so a new member shows up on the inviter's profile.
  *
- * Reads the same ref off sessionStorage that useReferralCapture writes
- * and posts it to sharing.attributeSignup once auth completes. The
- * server stamps referredUserId + signedUpAt on the most recent
- * matching open referral row so "people you've brought in" lights up
- * on the referrer's profile. Marks the attempt in sessionStorage so we
- * never re-fire on subsequent renders within the same session.
+ * It runs for anyone who signs in holding an invite. The server decides whether
+ * they count: a member who was already here does not (sharing.attributeSignup).
+ * Once it has answered, the invite is used up. Asked to wait, or without an
+ * answer, it asks again while the page is open (askAgainLater). An error keeps
+ * the invite for the next visit.
  */
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { askAgainLater } from "@/lib/requestErrors";
 import { trpc } from "@/lib/trpc";
-
-const ATTEMPTED_KEY = "regen_ref_attributed";
+import { forgetInvite, recallInvite } from "./useReferralCapture";
 
 export function useReferralAttribute() {
   const { user } = useAuth();
-  const attribute = trpc.sharing.attributeSignup.useMutation();
+  const attribute = trpc.sharing.attributeSignup.useMutation({ ...askAgainLater, onSuccess: forgetInvite, onError: () => {} });
+  const asked = useRef(false);
 
   useEffect(() => {
-    if (!user) return;
-    if (sessionStorage.getItem(ATTEMPTED_KEY)) return;
-
-    let ref: string | null = null;
-    try {
-      const raw = sessionStorage.getItem("regen-referral");
-      if (raw) {
-        const parsed = JSON.parse(raw) as { ref?: string };
-        ref = parsed?.ref ?? null;
-      }
-      if (!ref) {
-        const params = new URLSearchParams(window.location.search);
-        ref = params.get("ref");
-      }
-    } catch {
-      // sessionStorage parse error: nothing to attribute.
-    }
+    if (!user || asked.current) return;
+    const ref = recallInvite();
     if (!ref) return;
-
-    sessionStorage.setItem(ATTEMPTED_KEY, "1");
+    asked.current = true;
     attribute.mutate({ ref });
     // attribute is a stable mutation reference; including it in deps
     // would re-fire on every render.

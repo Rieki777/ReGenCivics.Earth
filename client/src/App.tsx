@@ -94,7 +94,7 @@ const PALETTE_EVENTS = ["open-command-palette"] as const;
 
 /** Pages where the first-visit welcome stays closed: a private offer, and the forms people are sent to fill in. */
 export function skipsIntroGate(path: string): boolean {
-  return path === "/offer" || path === "/apply" || path.startsWith("/apply/") || path === "/tools/submit";
+  return path === "/offer" || path === "/apply" || path.startsWith("/apply/") || path === "/tools/submit" || path === "/sign-in";
 }
 
 // Routes that bypass site chrome (nav, footer, background effects)

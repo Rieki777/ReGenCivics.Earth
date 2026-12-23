@@ -157,7 +157,18 @@ This is the most common operational ask. Run through this checklist:
 1. Verify the bug is real: ask for browser + device + steps. Have them open DevTools → Application → Cookies → check for `app_session_id`.
 2. Try the obvious recovery path: clear cookies for `regencivics.earth` (Settings → Site Settings → all data) → retry sign-in.
 3. If still broken: have them screenshot DevTools Network panel during the sign-in click. Look for:
-   - The redirect URL to Google: state param decode. Check for poisoning (`error=auth_failed`).
+   - The request to `/api/oauth/google`: `returnTo` is the page they were going to. On `/sign-in` with nowhere to go it reads `/sign-in`, and they land on `/profile`.
+   - Where they end up. A sign-in that doesn't finish comes back to `/sign-in?problem=<code>`, and the page says why in words. The page takes the code out of the address at once, so read it in the Network panel (the redirect's `Location` header) or go by the sentence:
+
+     | Code | What stopped it |
+     |---|---|
+     | `cancelled` | They pressed Cancel at Google or Apple. |
+     | `expired` | More than 15 minutes passed between setting off and coming back. |
+     | `link` | The emailed link was used, ran out, was replaced by a newer one, or arrived cut short. |
+     | `busy` | Many sign-ins from one connection within a minute. Waiting a minute clears it. |
+     | `trouble` | Anything else, on our side. The cause is in the Railway logs under `[OAuth]` or `[Auth]`; for Google go to Procedure 11. |
+
+     The words are in `shared/signInProblem.ts`. Linking GitHub answers the same way on the profile, `/profile?tab=tasks&github=<code>` (`shared/githubLink.ts`).
    - The callback response: `Set-Cookie` header (httpOnly so DevTools shows it server-side; check Application → Cookies after).
    - Auth.me request after callback: should return user, not null.
 4. Common known bugs (now fixed):
@@ -171,13 +182,13 @@ This is the most common operational ask. Run through this checklist:
 
 ## Procedure 11: OAuth callback returns 401 from Google
 
-When: Railway logs show `[OAuth] Google callback failed Error: Google token exchange failed: status=401 ...`. Users see `/?error=auth_failed&reason=google_401`. Sign-in succeeds at Google's account chooser but fails on the round-trip back to us.
+When: Railway logs show `[OAuth] Google callback failed: Google token exchange failed: status=401 ...`. Sign-in succeeds at Google's account chooser but fails on the round-trip back to us: people land on `/sign-in?problem=trouble`, which says "Something went wrong on our side, and that sign-in didn't finish" and offers both ways in again. The email link still works meanwhile. The address never names the cause; only the logs do.
 
 This means Google's token endpoint rejected our `client_id` + `client_secret` pair. Code is correct; environment is wrong.
 
 Steps (5 minutes):
 
-1. **Check the captured Google response body.** Railway logs after commit (TBD) include the full Google error. Look for:
+1. **Check the captured Google response body.** The Railway log line carries the full Google error. Look for:
    - `"error": "invalid_client"` → secret is wrong or expired.
    - `"error": "unauthorized_client"` → grant type not allowed; consent screen issue.
    - `"error": "redirect_uri_mismatch"` → APP_URL on Railway doesn't match a registered URI.
@@ -208,7 +219,7 @@ Steps (5 minutes):
 5. **Verify on production after env var update:**
    - Hard refresh the live site, click Sign In, complete Google flow.
    - Railway logs should show `[inf] ... GET /api/oauth/google/callback 302` (success), not `[OAuth] Google callback failed`.
-   - User lands on `/` with their avatar visible top-right.
+   - User lands back on the page they signed in from (`/` when that was the home page), with their avatar visible top-right.
 
 6. **Document in OPS-PLAYBOOK incident log** (template below).
 

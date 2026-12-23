@@ -21,7 +21,16 @@ import { BackButton } from "@/components/BackButton";
 import { BannerDisplay } from "@/components/BannerDisplay";
 import { ApplicationsNotice } from "@/components/ApplicationsNotice";
 import { ApplySignedOut, type ApplyStep } from "@/components/apply/ApplySignedOut";
-import { APPLICATIONS, APPLICATIONS_STATUS, APPLICATION_TIME_LINE } from "@shared/applicationWindow";
+import { useLivePause } from "@/components/LivePauseNotice";
+import {
+  APPLICATIONS,
+  APPLICATIONS_STATUS,
+  APPLICATION_TIME_LINE,
+  APPLY_BUTTON_LABEL,
+  applicationCopy,
+  type IntakeStatus,
+} from "@shared/applicationWindow";
+import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
 import { NeedsOffersFields } from "@/components/NeedsOffersFields";
 import { PageWrapper } from "@/components/PageWrapper";
 import { analytics } from "@/lib/analytics";
@@ -246,15 +255,23 @@ const GARDENER_FIELD_KEYS: Array<keyof FormData> = [
   "currentFunding", "fundingNeeds", "additionalNotes",
 ];
 
-/** Trusted grounding for the Gardener so she can answer program questions. */
-const GARDENER_CONTEXT = [
-  "This is the ReGen Civics land project application for the next incubator season.",
-  `Facts you can share if asked: applying is free. ${APPLICATIONS_STATUS}`,
-  "Season 2 began with Selection Day on September 26, 2026. Applications made now are held for the next season, and review happens closer to its start.",
-  "If a project is picked, the team commits about one day a week during the season.",
-  "Projects at any stage are welcome: ecovillages, food forests, intentional communities, regenerative farms.",
-  "After the talk, the review screen also lets them pin the land on the map, add website and video links, and attach documents.",
-].join(" ");
+/**
+ * Trusted grounding for the Gardener so she can answer program questions. It
+ * follows the intake window and the live-session pause, like the page around her.
+ */
+export function gardenerContext(intake: IntakeStatus, callsPaused: boolean): string {
+  return [
+    `This is the ReGen Civics land project application for ${intake.reviewing ? `Season ${intake.openSeason}` : "the next incubator season"}.`,
+    `Facts you can share if asked: applying is free. ${applicationCopy(intake).status}`,
+    ...(intake.rolling ? ["Season 2 began with Selection Day on September 26, 2026, and projects can still join it."] : []),
+    ...(callsPaused
+      ? [`${LIVE_PAUSE_NOTICE.heading} and no dates are set, so never give a date or time for a live call. ${LIVE_PAUSE_NOTICE.ifAccepted} The Season 2 recordings are at regencivics.earth${LIVE_PAUSE_NOTICE.recordingsHref}.`]
+      : []),
+    "If a project is picked, the team commits about one day a week during the season.",
+    "Projects at any stage are welcome: ecovillages, food forests, intentional communities, regenerative farms.",
+    "After the talk, the review screen also lets them pin the land on the map, add website and video links, and attach documents.",
+  ].join(" ");
+}
 
 type UpdateField = (field: keyof FormData, value: any) => void;
 
@@ -723,13 +740,14 @@ const FormNav = memo(function FormNav({
           </Button>
         )}
       </div>
-      <DataProtectionBadge compact className="mt-3 justify-center" />
+      <DataProtectionBadge compact className="mt-3 justify-center text-[#1a472a]/80" />
     </div>
   );
 });
 
 export default function Apply() {
   const { user, loading: authLoading } = useAuth();
+  const callsPaused = useLivePause().season2;
   const [, navigate] = useLocation();
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState<FormData>(() => {
@@ -1071,7 +1089,7 @@ export default function Apply() {
         {/* Header */}
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold text-[#1a472a] mb-2">
-            Apply for Next Season
+            {APPLY_BUTTON_LABEL}
           </h1>
           <p className="text-[#1a472a]">
             Join the ReGen Civics Alliance
@@ -1109,7 +1127,7 @@ export default function Apply() {
 
             <FormCompanion
               formId="land-application"
-              context={GARDENER_CONTEXT}
+              context={gardenerContext(APPLICATIONS, callsPaused)}
               collected={companionCollected}
               onField={handleGardenerField}
               onTranscript={setTranscript}

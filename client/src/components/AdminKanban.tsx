@@ -231,12 +231,12 @@ function ApplicationBoard({ applications }: { applications: any[] }) {
     const app = applications.find((a) => String(a.id) === itemId);
     if (!app || app.status === newStatus) return;
     const prevStatus = app.status;
-    // Approving emails the applicant the call time vote invite, which no Undo
-    // can take back, so a drop that approves asks first.
+    // Approving emails the applicant the approval letter, which no Undo can
+    // take back, so a drop that approves asks first.
     const approving = APPROVED_STATUSES.has(newStatus) && !APPROVED_STATUSES.has(prevStatus);
-    if (approving && !window.confirm(`Approve ${app.projectName || 'this project'}? This emails them the call time vote invite.`)) return;
+    if (approving && !window.confirm(`Approve ${app.projectName || 'this project'}? This emails them the approval letter.`)) return;
     updateMutation.mutate({ id: app.id, status: newStatus as any });
-    toast(approving ? `Approved. The vote invite is on its way.` : `Moved to ${newStatus.replace(/_/g, ' ')}`, {
+    toast(approving ? `Approved. The approval letter is on its way.` : `Moved to ${newStatus.replace(/_/g, ' ')}`, {
       // Undo puts the status back. It cannot unsend an email, and approving
       // again later sends nothing twice (server/lib/approvalHandoff.ts).
       action: { label: 'Undo', onClick: () => updateMutation.mutate({ id: app.id, status: prevStatus }) },

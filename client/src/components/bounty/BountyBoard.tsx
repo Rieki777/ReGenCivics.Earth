@@ -1,44 +1,34 @@
 /**
- * The reusable bounty board: filters + sort + a responsive card grid.
- * Refactored out of the old OpenToCircleCallTasks so it can headline the
- * /bounties page. Claiming, loading, and the empty state are handled here;
- * the page supplies the surrounding hero/stats/strips.
+ * The bounties on /bounties: filters, sort and a card grid, with work someone
+ * has already claimed listed apart. The page fetches the board and says what to
+ * show when it is empty or didn't load.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { toast } from "sonner";
-import { Sparkles } from "lucide-react";
-import { TaoSpinner } from "@/components/TaoSpinner";
+import { Button } from "@/components/ui/button";
 import { BountyCard } from "./BountyCard";
-import type { BoardBounty } from "./types";
+import { BOUNTY_FIELD, type BoardBounty } from "./types";
 
-type SortKey = "newest" | "reward" | "closing";
+export type BountySort = "newest" | "reward" | "closing";
+
+const NO_FILTERS = { sourceType: "", tier: "", circle: "" };
+const GRID = "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3";
 
 interface Props {
-  emptyState?: React.ReactNode;
-  onCounts?: (counts: { count: number; totalReward: number; circles: number }) => void;
+  open: BoardBounty[];
+  claimed: BoardBounty[];
+  sort: BountySort;
+  onSort: (sort: BountySort) => void;
 }
 
-export function BountyBoard({ emptyState, onCounts }: Props) {
+export function BountyBoard({ open, claimed, sort, onSort }: Props) {
   const { isAuthenticated } = useAuth();
   const utils = trpc.useUtils();
-  const [sourceType, setSourceType] = useState<"" | "call_task" | "contribution">("");
-  const [tier, setTier] = useState<"" | "trivial" | "small" | "medium" | "large">("");
-  const [circle, setCircle] = useState<string>("");
-  const [sort, setSort] = useState<SortKey>("newest");
+  const [filters, setFilters] = useState(NO_FILTERS);
   const [claimingRoleId, setClaimingRoleId] = useState<number | null>(null);
 
-  const query = trpc.bounties.listBoard.useQuery(
-    {
-      sort,
-      limit: 100,
-      ...(sourceType ? { sourceType } : {}),
-      ...(tier ? { tier } : {}),
-      ...(circle ? { circle } : {}),
-    },
-    { staleTime: 30_000 },
-  );
   const myRoles = trpc.bounties.myRoles.useQuery(undefined, { enabled: isAuthenticated, staleTime: 60_000 });
   const mySlugs = useMemo(() => new Set(myRoles.data ?? []), [myRoles.data]);
 
@@ -52,77 +42,76 @@ export function BountyBoard({ emptyState, onCounts }: Props) {
     onSettled: () => setClaimingRoleId(null),
   });
 
-  const rows = (query.data ?? []) as unknown as BoardBounty[];
+  // The board is one small page, so it is filtered here: every circle stays on
+  // the list, and choosing a filter never waits on the server.
+  const circles = useMemo(() => [...new Set(open.map((b) => b.roleCircle).filter((c): c is string => !!c))].sort(), [open]);
+  const shown = open.filter((b) =>
+    (!filters.sourceType || b.sourceType === filters.sourceType)
+    && (!filters.tier || b.tier === filters.tier)
+    && (!filters.circle || b.roleCircle === filters.circle));
 
-  // Circle options from the current rows, for the circle filter.
-  const circleOptions = useMemo(() => {
-    const set = new Set<string>();
-    for (const b of rows) if (b.roleCircle) set.add(b.roleCircle);
-    return [...set].sort();
-  }, [rows]);
-
-  // Surface live counts to the page's stats strip.
-  useEffect(() => {
-    if (!onCounts) return;
-    const totalReward = rows.reduce((sum, b) => sum + (b.valuationBreakdown?.amount ?? b.openRoles[0]?.amount ?? 0), 0);
-    onCounts({ count: rows.length, totalReward, circles: new Set(rows.map((b) => b.roleCircle).filter(Boolean)).size });
-  }, [rows, onCounts]);
-
-  const selectCls =
-    "rounded-md bg-[#0f2417] border border-white/15 text-white text-sm px-2 py-1.5 focus:outline-none focus:border-[#7dd87d]/50";
+  const card = (b: BoardBounty) => (
+    <li key={b.id} className="grid">
+      <BountyCard
+        bounty={b}
+        isAuthenticated={isAuthenticated}
+        mine={b.roleSlug ? mySlugs.has(b.roleSlug) : false}
+        claimingRoleId={claimingRoleId}
+        onClaim={(roleId) => claim.mutate({ roleId })}
+      />
+    </li>
+  );
+  const filter = (key: keyof typeof NO_FILTERS) => ({
+    value: filters[key],
+    onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setFilters((f) => ({ ...f, [key]: e.target.value })),
+    className: `${BOUNTY_FIELD} min-w-0`,
+  });
 
   return (
     <div>
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-2 mb-6">
-        <select aria-label="Type" value={sourceType} onChange={(e) => setSourceType(e.target.value as typeof sourceType)} className={selectCls}>
-          <option value="">All types</option>
-          <option value="call_task">Session task</option>
-          <option value="contribution">Code contribution</option>
-        </select>
-        <select aria-label="Size" value={tier} onChange={(e) => setTier(e.target.value as typeof tier)} className={selectCls}>
-          <option value="">All sizes</option>
-          <option value="trivial">Trivial</option>
-          <option value="small">Small</option>
-          <option value="medium">Medium</option>
-          <option value="large">Large</option>
-        </select>
-        {circleOptions.length > 0 && (
-          <select aria-label="Circle" value={circle} onChange={(e) => setCircle(e.target.value)} className={selectCls}>
-            <option value="">All circles</option>
-            {circleOptions.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-        )}
-        <select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={`${selectCls} ml-auto`}>
-          <option value="newest">Newest</option>
-          <option value="reward">Highest reward</option>
-          <option value="closing">Closing soon</option>
-        </select>
-      </div>
-
-      {query.isLoading ? (
-        <div className="flex justify-center py-20"><TaoSpinner size={48} /></div>
-      ) : rows.length === 0 ? (
-        (emptyState ?? (
-          <div className="text-center py-16 border border-white/8 rounded-2xl bg-white/[0.02]">
-            <Sparkles className="w-10 h-10 text-[#7dd87d] mx-auto mb-3" />
-            <p className="text-white/70 text-lg mb-1">No open bounties right now</p>
-            <p className="text-white/60 text-sm">New bounties are born from community sessions. Check back soon.</p>
+      {open.length > 0 && (
+        <section aria-label="Open bounties">
+          <div className="mb-6 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <select aria-label="Type" {...filter("sourceType")}>
+              <option value="">All types</option>
+              <option value="call_task">Session task</option>
+              <option value="contribution">Code contribution</option>
+            </select>
+            <select aria-label="Size" {...filter("tier")}>
+              <option value="">All sizes</option>
+              <option value="trivial">Trivial</option>
+              <option value="small">Small</option>
+              <option value="medium">Medium</option>
+              <option value="large">Large</option>
+            </select>
+            {circles.length > 1 && (
+              <select aria-label="Circle" {...filter("circle")}>
+                <option value="">All circles</option>
+                {circles.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            )}
+            <select aria-label="Sort" value={sort} onChange={(e) => onSort(e.target.value as BountySort)} className={`${BOUNTY_FIELD} min-w-0 sm:ml-auto`}>
+              <option value="newest">Newest</option>
+              <option value="reward">Highest reward</option>
+              <option value="closing">Closing soon</option>
+            </select>
           </div>
-        ))
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {rows.map((b) => (
-            <BountyCard
-              key={b.id}
-              bounty={b}
-              isAuthenticated={isAuthenticated}
-              mine={b.roleSlug ? mySlugs.has(b.roleSlug) : false}
-              claimingRoleId={claimingRoleId}
-              onClaim={(roleId) => claim.mutate({ roleId })}
-            />
-          ))}
-        </div>
+          {shown.length > 0 ? (
+            <ul className={GRID}>{shown.map(card)}</ul>
+          ) : (
+            <div className="rounded-2xl border border-white/20 bg-[#0d2818] px-4 py-10 text-center">
+              <p role="status" className="text-white">No bounty matches these filters.</p>
+              <Button type="button" onClick={() => setFilters(NO_FILTERS)} className="mt-4 bg-[#7dd87d] text-[#1a472a] hover:bg-[#9de89d]">Clear filters</Button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {claimed.length > 0 && (
+        <section aria-labelledby="claimed-bounties" className="mt-12">
+          <h2 id="claimed-bounties" className="mb-4 text-xl font-bold text-white" style={{ fontFamily: "var(--font-display)" }}>Already claimed</h2>
+          <ul className={GRID}>{claimed.map(card)}</ul>
+        </section>
       )}
     </div>
   );

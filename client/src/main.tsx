@@ -91,7 +91,7 @@ const queryClient = new QueryClient({
     },
     mutations: {
       onError: (error: any) => {
-        if (error?.data?.code === 'TOO_MANY_REQUESTS' || error?.message?.includes('maximum number of submissions')) {
+        if (error?.data?.code === 'TOO_MANY_REQUESTS') {
           // Extract time remaining from error message if possible
           const match = error?.message?.match(/(\d+) minute/);
           const minutes = match ? match[1] : 'a few';

@@ -48,6 +48,7 @@ import { linkRecordingToMatchingEvent } from "../lib/recordingEventLink";
 import { fetchYouTubeOembedTitle, fetchYouTubeOwnerSnippet, fetchYouTubeWatchMeta } from "../lib/youtubeWatchMeta";
 import { replacementVideoTitle, usableVideoTitle } from "../../shared/youtubeWatchMeta";
 import { createSingleFlight } from "../lib/singleFlight";
+import { withJobLock, type JobLock, type JobNotRun } from "../lib/jobLock";
 import { EMPTY_OWNER_CAPTION_LIST_ERROR, FALSE_NOT_ENDED_ERROR, MAX_PROCESS_ATTEMPTS, captionRetryDespiteWatch, compareRetryQueue, effectiveRetryAttempts, nextProcessRetry, recordingNeedsAutoRetry } from "../../shared/recordingRetry";
 import type { YoutubeWatchMeta } from "../../shared/youtubeWatchMeta";
 import { isMissingSchema } from "../lib/schemaTolerance";
@@ -461,6 +462,7 @@ export interface PipelineReport {
   tasksProposed: number;
   llmCallsToday: number;
   errors: string[];
+  notRun?: JobNotRun;
 }
 
 /**
@@ -514,20 +516,29 @@ export async function runCoordinationPipeline(opts: {
     report.errors.push("No YOUTUBE_CHANNEL_ID configured.");
     return report;
   }
-  const db = await getDb();
-  if (!db) {
-    report.errors.push("Database unavailable.");
-    return report;
+  // This keeps working after the cron call returns, so the old server can still
+  // be on a recording when the next call reaches the new one. Nothing unique
+  // stops two passes from both filing it and proposing its tasks.
+  const run = await withJobLock("coordination-pipeline", async (lock) => {
+    const db = await getDb();
+    if (!db) {
+      report.errors.push("Database unavailable.");
+      return;
+    }
+    beginRecordingMailRun();
+    beginYoutubeQuotaRun();
+    try {
+      await runCoordinationPass(db, report, channelId, opts, lock);
+    } finally {
+      endYoutubeQuotaRun();
+      endRecordingMailRun();
+    }
+  });
+  if (!run.ran) {
+    report.notRun = run.reason;
+    if (run.reason === "unavailable") report.errors.push("Database unavailable.");
   }
-
-  beginRecordingMailRun();
-  beginYoutubeQuotaRun();
-  try {
-    return await runCoordinationPass(db, report, channelId, opts);
-  } finally {
-    endYoutubeQuotaRun();
-    endRecordingMailRun();
-  }
+  return report;
 }
 
 async function runCoordinationPass(
@@ -535,6 +546,7 @@ async function runCoordinationPass(
   report: PipelineReport,
   channelId: string,
   opts: { maxNew?: number },
+  lock: JobLock,
 ): Promise<PipelineReport> {
   const entries = await fetchYouTubeRss(channelId);
   report.pollFetched = entries.length;
@@ -557,6 +569,7 @@ async function runCoordinationPass(
 
   for (const entry of entries) {
     if (processed >= maxNew) break;
+    if (!(await lock.stillHeld())) return report;
 
     const [existing] = await db
       .select({ id: recordings.id })
@@ -674,7 +687,7 @@ async function runCoordinationPass(
   }
 
   try {
-    await sweepRecordingRetries(db, report, holders, holderByRole);
+    await sweepRecordingRetries(db, report, holders, holderByRole, lock);
   } catch (e) {
     if (!isMissingSchema(e)) throw e;
     report.errors.push("recording retry columns are not migrated yet");
@@ -928,6 +941,7 @@ async function sweepRecordingRetries(
   report: PipelineReport,
   holders: HolderRow[],
   holderByRole: Map<string, HolderRow>,
+  lock: JobLock,
 ): Promise<void> {
   const now = new Date();
   const due = await db
@@ -966,6 +980,7 @@ async function sweepRecordingRetries(
     .slice(0, MAX_RETRIES_PER_RUN);
 
   for (const row of queued) {
+    if (!(await lock.stillHeld())) return;
     try {
     if (!row.youtubeVideoId) continue;
     report.retried += 1;

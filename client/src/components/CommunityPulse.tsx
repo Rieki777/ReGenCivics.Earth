@@ -3,24 +3,17 @@
  *
  * A quiet week used to read "0 posts this week, 0 replies, Live community
  * activity" (found 2026-12-22), which told a new visitor nobody is here. Now a
- * quiet week offers a thread to join, and with nothing true to say the strip
- * isn't there. It never calls that thread the latest: the forum lists pinned
- * threads first, so the first page can't prove which one is.
+ * quiet week offers the thread people were in last, and with nothing true to
+ * say the strip isn't there.
  */
 import { memo } from "react";
 import { Link } from "wouter";
 import { ArrowRight, MessageCircle } from "lucide-react";
+import { decodeEntities } from "@/utils/sanitize";
 
-type Thread = { id: number; title: string; createdAt: Date | string; lastReplyAt?: Date | string | null };
+type Thread = { id: number; title: string };
 
 const STRIP = "flex items-center px-4 bg-[#7dd87d]/25 border-y border-[#7dd87d]/30 text-sm text-white";
-
-const lastActive = (t: Thread) => new Date(t.lastReplyAt ?? t.createdAt).getTime() || 0;
-
-/** The thread with the most recent activity, wherever pinning put it. */
-export function freshestThread<T extends Thread>(threads: readonly T[]): T | null {
-  return threads.reduce<T | null>((best, t) => (!best || lastActive(t) > lastActive(best) ? t : best), null);
-}
 
 export const CommunityPulse = memo(function CommunityPulse({
   posts,
@@ -59,7 +52,7 @@ export const CommunityPulse = memo(function CommunityPulse({
         <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>
           Pick up a conversation:{" "}
-          <span className="font-semibold underline underline-offset-4 decoration-white/50 group-hover:decoration-white">{thread.title}</span>
+          <span className="font-semibold underline underline-offset-4 decoration-white/50 group-hover:decoration-white">{decodeEntities(thread.title)}</span>
         </span>
         <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
       </Link>

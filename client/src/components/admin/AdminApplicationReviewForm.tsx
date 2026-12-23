@@ -36,16 +36,16 @@ export function AdminApplicationReviewForm({
       setComments("");
       setInternalNotes("");
       setDecision("pending");
-      // An approval emails the applicant the call time vote invite
+      // An approval emails the applicant the approval letter
       // (server/lib/approvalHandoff.ts). Other decisions still reach only the
       // site owner, who forwards them by hand (bundle 1, section 15, question 11).
       const invite = res.handoff?.invite;
       toast({
         title: "Review saved.",
         description: invite === "sent"
-          ? "The applicant got the call time vote invite."
+          ? "The approval letter went to the applicant."
           : invite && invite !== "already_sent"
-            ? "The vote invite did not go out. Send it from the invite panel above."
+            ? "The approval letter did not go out. Open the project on the Applications list to send it."
             : undefined,
       });
       onSaved?.();

@@ -25,6 +25,7 @@ import {
   characterLabel,
   guessLandFromTimeZone,
   type LandKey,
+  type PlayMove,
   type RegenSeasonKey,
 } from "@shared/regenYear";
 import { SEASON_THEMES } from "@/lib/seasons";
@@ -206,7 +207,17 @@ function SeasonParticles({ season }: { season: RegenSeasonKey }) {
 
 const dateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
-export function SeasonWheel({ now }: { now?: Date }) {
+export function SeasonWheel({
+  now,
+  designMove,
+}: {
+  now?: Date;
+  /**
+   * What land projects can do in the Design Season, for when its live sessions
+   * are not running: the year's own copy says to follow along live.
+   */
+  designMove?: PlayMove;
+}) {
   const span = useMemo(() => regenSeasonSpan(now ?? new Date()), [now]);
   const current = span.season;
   const reduceMotion = useReducedMotion();
@@ -884,7 +895,7 @@ export function SeasonWheel({ now }: { now?: Date }) {
               </h2>
             </div>
             <div className="grid gap-4 md:grid-cols-3">
-              {season.play.map((move) => (
+              {(designMove && selected === "winter" ? [designMove, ...season.play.slice(1)] : season.play).map((move) => (
                 <Link
                   key={move.href + move.who}
                   href={move.href}

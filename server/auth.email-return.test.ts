@@ -108,7 +108,18 @@ describe.skipIf(skipIfNoDb)("email sign-in link returns to where the person star
     expect((await verify(token)).location).toBe("/profile?tab=tasks");
     const again = await verify(token);
     expect(again.status).toBe(302);
-    expect(again.location).toBe("/?error=expired_token");
+    // It still knows where it was going, so signing in again gets there.
+    expect(again.location).toBe("/sign-in?problem=link&returnTo=%2Fprofile%3Ftab%3Dtasks");
+  });
+
+  it("a link that ran out, or that a newer one replaced, opens the sign-in page", async () => {
+    const old = await requestLink(addr("ranout"), "/project/hill-farm#needs");
+    const database = await db.getDb();
+    await database!.update(emailTokens).set({ expiresAt: new Date(Date.now() - 60_000) }).where(eq(emailTokens.token, old));
+    expect((await verify(old)).location).toBe("/sign-in?problem=link&returnTo=%2Fproject%2Fhill-farm%23needs");
+    const first = await requestLink(addr("replaced"), "/project/hill-farm");
+    await requestLink(addr("replaced"), "/project/hill-farm");
+    expect((await verify(first)).location).toBe("/sign-in?problem=link");
   });
 
   it.each([

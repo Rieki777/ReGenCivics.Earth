@@ -86,7 +86,8 @@ export const elderChatRouter = router({
       }
       const elder = elderObj.id;
 
-      // Rate limit: per IP (shared helper) and per session (in-process).
+      // Rate limit: per account, or per connection when signed out (shared
+      // helper), and per session (in-process).
       await checkRateLimit(ctx, "elder_chat");
       if (!sessionRateOk(sessionId)) {
         throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "You have asked a great deal in a short time. Please rest a moment and return." });

@@ -1,4 +1,5 @@
 import { ALLIANCE_SHARE } from "../../shared/allianceApplication";
+import { BOUNTIES_META } from "../../shared/bountyCopy";
 import express, { type Express } from "express";
 import { COOP } from "../../shared/fund";
 import { SITE_DESCRIPTION } from "../../shared/siteCopy";
@@ -325,7 +326,9 @@ export function serveStatic(app: Express) {
     "/fund":        { title: `${COOP.name}: ${COOP.statusLabel}`, description: COOP.statementShort, image: `${BASE_URL}/og/fund.jpg` },
     "/game":        { title: "The Infinite Game: ReGen Civics", description: "A real-world game for the ReGenerative Renaissance. Complete quests, earn $ReGen tokens, and help build the world we all want to live in.", image: `${BASE_URL}/og/game.jpg` },
     "/quest":       { title: "Quests: ReGen Civics", description: "Rites of passage, seasonal practices, and community challenges. Complete quests, earn tokens, and deepen your regenerative path.", image: `${BASE_URL}/og/quest.jpg` },
-    "/schedule":    { title: "Events & Sessions: ReGen Civics", description: "Live community sessions, open calls, and events. Connect with fellow regenerators and participate in the Infinite Game.", image: `${BASE_URL}/og/schedule.jpg` },
+    // Also what /bounties/:id shows, by prefix.
+    "/bounties":    BOUNTIES_META,
+    "/schedule":    { title: "Events & Sessions: ReGen Civics", description: "ReGen Civics community sessions: the dates of any ahead, and recordings of past ones, free to watch.", image: `${BASE_URL}/og/schedule.jpg` },
     "/community":   { title: "Community: ReGen Civics", description: "A growing network of regenerators, land projects, and organizations building the ReGenerative Renaissance together.", image: `${BASE_URL}/og/community.jpg` },
     "/governance":  { title: "Governance: ReGen Civics", description: "Voice-based governance rooted in land and contribution. How ReGen Civics makes decisions, and who has a say.", image: `${BASE_URL}/og/governance.jpg` },
     "/map":         { title: "Regenerative Land Map: ReGen Civics", description: "Explore a living map of regenerative land projects and organizations across the globe.", image: `${BASE_URL}/og/map.jpg` },

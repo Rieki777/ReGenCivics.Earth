@@ -7,7 +7,7 @@
  * applies is decided in shared/seasonSchedule.ts; this file reads the vote and
  * the settings, applies those rules, and writes the moves.
  *
- * What the sync does, idempotently, for every Season still running (ADR-65):
+ * What the sync does, idempotently, for every Season with a session ahead (ADR-65):
  *   1. Works out the Season's time: the admin pin; else, once the vote is
  *      steering, the leader after it has held the lead for a day; else the
  *      time last applied; else the opening time.
@@ -37,9 +37,13 @@ import {
 } from "../../drizzle/schema";
 import { getDb, getSiteSetting, setSiteSetting } from "../db";
 import { APP_BASE_URL, sendEmail } from "../_core/email";
+import { withJobLock } from "./jobLock";
 import { communityTopicForAudience, resolveAutoReminderRecipients } from "../jobs/eventReminders";
 import { managePreferencesUrl } from "./emailPrefs";
 import { SESSION_TIME_ZONE, zoneName } from "@shared/sessionClock";
+import { liveSeriesOf } from "@shared/livePause";
+import { seasonProgress, type SeasonPhase } from "@shared/seasonProgress";
+import { isSeriesPaused } from "./livePause";
 import { isAlwaysIncluded } from "./reminderAlwaysInclude";
 import {
   ALWAYS_INCLUDED_FOOTER_TEXT,
@@ -48,7 +52,9 @@ import {
 } from "@shared/eventAutoReminders";
 import { newsletterLegalFooterHtml } from "@shared/letterHtml";
 import {
+  ACTIVE_SEASON,
   SEASON_FACILITATION_MAX,
+  SEASON_SCHEDULES,
   SEASON_TOPIC_MAX,
   cleanNoteText,
   isSeasonSlotKey,
@@ -65,7 +71,6 @@ import {
   seasonLeader,
   seasonNames,
   SEASON_FREEZE_HOURS,
-  seasonEnds,
   seasonSettingKey,
   seasonSlot,
   serializeSlotTime,
@@ -125,8 +130,6 @@ export type SeasonState = {
   scheduled: SeasonSlot;
   /** Whether the page asks projects who missed Selection Day for their video. */
   selectionVideos: boolean;
-  /** Whether any of the Season's sessions can still be ahead. */
-  running: boolean;
 };
 
 /**
@@ -200,7 +203,6 @@ export async function resolveSeasonState(
     decidedAt,
     scheduled: seasonSlot(slot.key, slot.hourPT),
     selectionVideos: parseToggle(videosRaw, config.selectionVideos),
-    running: stillRunning(config, now),
   };
 }
 
@@ -213,8 +215,8 @@ function note(raw: string | null | undefined, max: number): string | null {
 
 /**
  * File a note for the organizers against the next session that has not
- * started. Returns the week it was filed under, or null when the Season is
- * over (the note is still kept, with no week).
+ * started. Returns the week it was filed under, or null when no session is
+ * ahead (the note is still kept, with no week).
  */
 export async function recordSeasonFeedback(
   database: Db,
@@ -320,6 +322,47 @@ export async function seasonEpisodeRows(database: Db, season: string) {
     .from(events)
     .where(and(eq(events.season, season), eq(events.type, "episode")))
     .orderBy(asc(events.episodeNumber));
+}
+
+/**
+ * Where a Season stands, from its session rows and the pause switch
+ * (shared/seasonProgress.ts). The planned dates have no say: they go by
+ * whether or not the weeks meet.
+ */
+export async function seasonStanding(database: Db, config: SeasonScheduleConfig, now: Date) {
+  const series = liveSeriesOf({ season: config.season, type: "episode" });
+  const [rows, paused] = await Promise.all([
+    seasonEpisodeRows(database, config.season),
+    series ? isSeriesPaused(series) : false,
+  ]);
+  const progress = seasonProgress({
+    rows: rows.map((r) => ({
+      week: r.week,
+      start: new Date(r.startTime),
+      end: r.endTime ? new Date(r.endTime) : null,
+      status: r.status,
+    })),
+    paused,
+    now,
+    total: config.weeks.length,
+  });
+  const { next } = progress;
+  const title = rows.find((r) => new Date(r.startTime).getTime() === next?.start.getTime())?.title ?? "";
+  return { ...progress, next: next && { ...next, title } };
+}
+
+/**
+ * The active Season's phase, for a letter that has other things to say too.
+ * "unknown" when it cannot be read: the letter still goes, and says less.
+ */
+export async function activeSeasonPhase(now: Date = new Date()): Promise<SeasonPhase> {
+  try {
+    const database = await getDb();
+    return database ? (await seasonStanding(database, SEASON_SCHEDULES[ACTIVE_SEASON], now)).phase : "unknown";
+  } catch (err) {
+    console.warn("[seasonSchedule] could not read where the Season stands:", err);
+    return "unknown";
+  }
 }
 
 /** Mark the offsets already due at a session's new start as handled. Returns how many. */
@@ -482,6 +525,13 @@ async function notifySeason(
 export async function syncSeason(database: Db, config: SeasonScheduleConfig, now: Date): Promise<SeasonSyncResult> {
   const state = await resolveSeasonState(database, config, now);
   const slot: SeasonSlotTime = { key: state.scheduled.key, hourPT: state.scheduled.hourPT };
+  const rows = await seasonEpisodeRows(database, config.season);
+  // During a pause and between dates there is nothing to move. The time is not
+  // recorded as applied, so a new one is still a change once sessions have
+  // dates, and everyone is told.
+  if (!rows.some((r) => r.status === "upcoming" && new Date(r.startTime).getTime() > now.getTime())) {
+    return { season: config.season, slot, moved: 0, claimedReminders: 0, notified: 0, decided: false };
+  }
   // Email only when the Season's time really changed from one it already had.
   // A first run (nothing applied yet) or a row being put back on the time it
   // should have had is housekeeping, and the cohort hears nothing about it.
@@ -497,7 +547,6 @@ export async function syncSeason(database: Db, config: SeasonScheduleConfig, now
   const firstDecision = state.following && state.decidedAt == null;
   if (firstDecision) await setSiteSetting(seasonSettingKey(config.season, "decided"), now.toISOString());
 
-  const rows = await seasonEpisodeRows(database, config.season);
   const moves = planSeasonMoves(
     config,
     rows.map((r) => ({
@@ -542,27 +591,28 @@ export async function syncSeason(database: Db, config: SeasonScheduleConfig, now
   return { season: config.season, slot, moved: moves.length, claimedReminders, notified, decided: firstDecision };
 }
 
-/** Whether any of a Season's sessions can still be ahead. A finished Season has nothing to move. */
-export function stillRunning(config: SeasonScheduleConfig, now: Date): boolean {
-  const ends = seasonEnds(config);
-  return ends != null && ends.getTime() > now.getTime();
-}
-
 let running: Promise<SeasonSyncResult[]> | null = null;
 let lastRunMs = 0;
 const MIN_INTERVAL_MS = 60_000;
 
 /**
- * Run the sync for every Season still running. Hot paths (events.list, the
- * page) pass nothing and get at most one run a minute per process; the
- * reminder sweep and admin actions pass force.
+ * Run the sync for every Season. Hot paths (events.list, the page) pass
+ * nothing and get at most one run a minute per process; the reminder sweep
+ * passes force.
+ *
+ * One server at a time: a new time emails the whole Season, and two servers
+ * reading the old one would both write. A forced run waits its turn and then
+ * reads the new state. A page load waits for nobody else's run: with one going
+ * here, or on another server, it reads the rows as they are. Null means no run
+ * was started for this caller.
  */
-export function syncSeasonSchedules(opts: { force?: boolean; now?: Date; season?: string } = {}): Promise<SeasonSyncResult[]> {
+export function syncSeasonSchedules(opts: { force?: boolean; now?: Date; season?: string } = {}): Promise<SeasonSyncResult[] | null> {
   const now = opts.now ?? new Date();
+  if (!opts.force && (running || now.getTime() - lastRunMs < MIN_INTERVAL_MS)) return Promise.resolve(null);
   if (running) return running;
-  if (!opts.force && now.getTime() - lastRunMs < MIN_INTERVAL_MS) return Promise.resolve([]);
   lastRunMs = now.getTime();
-  running = runAll(now, opts.season)
+  running = withJobLock("season-schedules", () => runAll(now, opts.season), { waitSeconds: opts.force ? 10 : 0 })
+    .then((run) => (run.ran ? run.value : []))
     .catch((err) => {
       console.error("[seasonSchedule] sync failed:", err);
       return [] as SeasonSyncResult[];
@@ -580,7 +630,7 @@ async function runAll(now: Date, only?: string): Promise<SeasonSyncResult[]> {
   for (const name of seasonNames()) {
     if (only && name !== only) continue;
     const config = seasonConfig(name);
-    if (!config || !stillRunning(config, now)) continue;
+    if (!config) continue;
     results.push(await syncSeason(database, config, now));
   }
   return results;

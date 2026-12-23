@@ -34,7 +34,7 @@ describe("rateLimited", () => {
     const b = limited.createCaller(ctxFrom("203.0.113.20"));
     await a.ping();
     await a.ping();
-    await expect(a.ping()).rejects.toThrow(/Too many requests/);
+    await expect(a.ping()).rejects.toThrow(/from your connection just now\. Please try again in about 1 minute\./);
     // Same proxy address, different visitor: not locked out by the first one.
     await expect(b.ping()).resolves.toBe("pong");
   });

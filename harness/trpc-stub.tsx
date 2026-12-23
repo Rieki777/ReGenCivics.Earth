@@ -9,7 +9,10 @@
  * fill `mockData` with canned responses keyed by the dotted procedure path
  * ("harvest.publicationReview"); anything a story does not stub returns
  * undefined, which is the same thing a component sees before its first fetch
- * resolves. Mutations are no-ops that fire onSuccess so optimistic UI still
+ * resolves. A function is called with the query's input, for a page that asks
+ * one procedure two questions. Flags beside the key set the other moments:
+ * ".loading" and ".error" for a query, ".hasNextPage", ".loadingMore" and
+ * ".errorMore" for an infinite one. Mutations are no-ops that fire onSuccess so optimistic UI still
  * settles.
  */
 
@@ -18,8 +21,14 @@ type AnyRec = Record<string, unknown>;
 /** Canned query responses, keyed by dotted procedure path. Stories write here. */
 export const mockData: AnyRec = {};
 
-/** Mutation calls recorded during a render, so a story can assert on them. */
+/** Mutation calls (and requests for a next page) recorded during a render, so a story can assert on them. */
 export const mutationLog: Array<{ path: string; input: unknown }> = [];
+
+/** What a query for `key` answers: the canned value, or the story's own function of the input. */
+function canned(key: string, input?: unknown): unknown {
+  const value = mockData[key];
+  return typeof value === "function" ? value(input) : value;
+}
 
 function makeProxy(path: string[]): any {
   // The target is callable so `trpc.foo.bar()` never throws, even unstubbed.
@@ -30,28 +39,42 @@ function makeProxy(path: string[]): any {
       const key = path.join(".");
 
       if (prop === "useQuery") {
-        return () => ({
-          data: mockData[key],
-          // React Query stamps every result. The session board reads it to set
-          // its clock offset; without it the running clock read NaN:NaN.
-          dataUpdatedAt: mockData[key] === undefined ? 0 : Date.now(),
-          isLoading: false,
-          isPending: false,
-          isError: false,
-          error: null,
-          refetch: () => Promise.resolve(),
-        });
+        return (input?: unknown) => {
+          const failed = mockData[`${key}.error`] === true;
+          const data = failed ? undefined : canned(key, input);
+          return {
+            data,
+            // React Query stamps every result. The session board reads it to set
+            // its clock offset; without it the running clock read NaN:NaN.
+            dataUpdatedAt: data === undefined ? 0 : Date.now(),
+            // `mockData["events.list.loading"] = true` holds a query on its first fetch.
+            isLoading: mockData[`${key}.loading`] === true,
+            isPending: mockData[`${key}.loading`] === true,
+            isFetching: false,
+            isError: failed,
+            error: failed ? new Error("The harness was told to fail this one.") : null,
+            refetch: () => Promise.resolve(),
+          };
+        };
       }
       if (prop === "useInfiniteQuery") {
-        // One page, and no more after it: stub the page itself, `{ posts: [...] }`.
-        return () => ({
-          data: mockData[key] === undefined ? undefined : { pages: [mockData[key]], pageParams: [undefined] },
-          isLoading: false,
-          isError: false,
-          hasNextPage: false,
-          isFetchingNextPage: false,
-          fetchNextPage: () => Promise.resolve(),
-        });
+        // One page: stub the page itself, `{ posts: [...] }`.
+        return (input?: unknown) => {
+          const failed = mockData[`${key}.error`] === true;
+          const failedMore = mockData[`${key}.errorMore`] === true;
+          const loadingMore = mockData[`${key}.loadingMore`] === true;
+          const page = failed ? undefined : canned(key, input);
+          return {
+            data: page === undefined ? undefined : { pages: [page], pageParams: [undefined] },
+            isLoading: false,
+            isError: failed || failedMore,
+            isFetching: loadingMore,
+            isFetchingNextPage: loadingMore,
+            hasNextPage: mockData[`${key}.hasNextPage`] === true,
+            fetchNextPage: () => { mutationLog.push({ path: `${key}.fetchNextPage`, input }); return Promise.resolve(); },
+            refetch: () => Promise.resolve(),
+          };
+        };
       }
       if (prop === "useMutation") {
         // onSuccess can sit on the hook or on the call; fire both, like tRPC.
@@ -86,7 +109,7 @@ function makeProxy(path: string[]): any {
       // named "query" (`trpc.globalSearch.query.useQuery`) still resolves.
       const last = path[path.length - 1];
       if (last === "query" || last === "fetch") {
-        return Promise.resolve(mockData[path.slice(0, -1).join(".").replace(/^client\./, "")]);
+        return Promise.resolve(canned(path.slice(0, -1).join(".").replace(/^client\./, "")));
       }
       return undefined;
     },

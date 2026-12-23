@@ -14,6 +14,7 @@ import { Mail, ArrowRight, CheckCircle, Loader2 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { isNewsletterSubscribed, markNewsletterSubscribed } from "@/utils/newsletter";
 import { analytics } from "@/lib/analytics";
+import { waitOr } from "@/lib/requestErrors";
 
 export default function NewsletterSignup() {
   return (
@@ -45,18 +46,14 @@ export default function NewsletterSignup() {
 export function NewsletterSignupInline({ className = "" }: { className?: string }) {
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(() => isNewsletterSubscribed());
-  const [error, setError] = useState(false);
 
   const subscribeMutation = trpc.newsletter.subscribe.useMutation({
     onSuccess: () => {
       markNewsletterSubscribed();
       analytics.newsletterSignup();
       setSubscribed(true);
-      setError(false);
     },
-    onError: () => {
-      setError(true);
-    },
+    onError: () => {}, // said under the form, so main.tsx shows no toast as well
   });
 
   function handleSubmit(e: React.FormEvent) {
@@ -103,8 +100,8 @@ export function NewsletterSignupInline({ className = "" }: { className?: string 
           "Subscribe"
         )}
       </Button>
-      {error && (
-        <p className="text-red-400 text-xs mt-1 absolute -bottom-5 left-0">Something went wrong. Try again.</p>
+      {subscribeMutation.isError && (
+        <p role="alert" className="w-full text-red-200 text-xs">{waitOr(subscribeMutation.error, "Something went wrong. Try again.")}</p>
       )}
     </form>
   );

@@ -1,12 +1,14 @@
 // Runs weekly: pulls top forum threads by engagement, sends the digest, then saves the week.
 // The letter is built from forum excerpts or the rotating blog list. The archive
 // row stores a fixed note. It does not call a model.
+// One server at a time: see runDigestJob.
 import * as db from "../db";
 import { sendEmail, getAppBaseUrl, msUntilStartupEmailGuardEnds } from "../_core/email";
 import { providerAccepted } from "../lib/emailAttempt";
 import { emailsAcceptedSince } from "../emailTracking";
 import { rewriteLegacySiteUrls } from "../../shared/siteContext";
 import { audienceForTopic, managePreferencesUrl } from "../lib/emailPrefs";
+import { withJobLock, type JobLock } from "../lib/jobLock";
 import { emailDocumentHtml } from "../../shared/emailChrome";
 import { newsletterLegalFooterHtml } from "../../shared/letterHtml";
 import {
@@ -20,30 +22,50 @@ import { ENV } from "../_core/env";
 import { COOP } from "../../shared/fund";
 
 const DIGEST_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+/**
+ * When the next week is due, counted from the save of the last one. The extra
+ * minute keeps the two apart: who already has this week's letter is read as
+ * "accepted in the last seven days", and the last letters of a week go out in
+ * the second before it is saved.
+ */
+const DIGEST_DUE_MS = DIGEST_INTERVAL_MS + 60_000;
 export const DIGEST_PARTIAL_RETRY_MS = 10 * 60 * 1000;
 export const DIGEST_HELD_RETRY_MS = 60 * 60 * 1000;
 export const WEEKLY_DIGEST_TEMPLATE = "weekly_digest";
 /** Stored on digests.contentMd. The email does not render this string. */
 export const DIGEST_ARCHIVE_NOTE = "(Blog edition. See the email for featured reading.)";
 
+type DigestShortReason = "held" | "rate_limited" | "provider_error" | "lock_lost";
+
 export type DigestJobResult =
   | { status: "skipped_running" }
-  | { status: "skipped_recent" }
+  /** Another server is sending this week's letter. This one read and sent nothing. */
+  | { status: "skipped_elsewhere" }
+  | { status: "skipped_no_database" }
+  | { status: "skipped_recent"; dueInMs: number }
   | { status: "skipped_startup"; retryInMs: number }
   | { status: "sent" }
-  | { status: "partial"; reason: "held" | "rate_limited" | "provider_error" };
+  | { status: "partial"; reason: DigestShortReason };
 
 let digestJobActive = false;
 
-/** When the scheduler should try again. Null means the weekly interval is enough. */
-export function digestFollowUpDelayMs(result: DigestJobResult): number | null {
-  if (result.status === "skipped_startup") return result.retryInMs;
-  if (result.status !== "partial") return null;
-  return result.reason === "held" ? DIGEST_HELD_RETRY_MS : DIGEST_PARTIAL_RETRY_MS;
+/**
+ * How long until the scheduler looks again. Every answer has one.
+ *
+ * A server that found another one sending looks again in minutes. The other
+ * server is usually the old one, about to be stopped by the deploy, and a week
+ * it leaves half sent would otherwise wait a week more. Looking is safe: once
+ * the week is saved the answer is skipped_recent, with the time left.
+ */
+export function digestFollowUpDelayMs(result: DigestJobResult): number {
+  switch (result.status) {
+    case "sent": return DIGEST_DUE_MS;
+    case "skipped_recent": return result.dueInMs;
+    case "skipped_startup": return result.retryInMs;
+    case "partial": return result.reason === "held" ? DIGEST_HELD_RETRY_MS : DIGEST_PARTIAL_RETRY_MS;
+    default: return DIGEST_PARTIAL_RETRY_MS;
+  }
 }
-// Extra guard: if a digest was sent within the last 2 hours, treat it as a duplicate
-// (covers Railway redeploy race conditions where two instances both start up)
-const DUPLICATE_GUARD_MS = 2 * 60 * 60 * 1000; // 2 hours
 
 // Curated blog posts for fallback sections, rotated by week so each digest
 // surfaces different content. Keep this list in sync with blogPosts.ts.
@@ -104,6 +126,13 @@ function isoWeekNumber(date: Date): number {
   return Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
 }
 
+/**
+ * Send the week's letter if it is due.
+ *
+ * Whether it is due is read under a lock only one server can hold
+ * (server/lib/jobLock.ts). Until 23 December 2026 it was read first, and two
+ * servers overlapping during a deploy both found the week unsent.
+ */
 export async function runDigestJob(): Promise<DigestJobResult> {
   if (digestJobActive) return { status: "skipped_running" };
   const startupLeft = msUntilStartupEmailGuardEnds();
@@ -113,61 +142,9 @@ export async function runDigestJob(): Promise<DigestJobResult> {
   }
   digestJobActive = true;
   try {
-    const latest = await db.getLatestDigest();
-    if (latest) {
-      const age = Date.now() - new Date(latest.generatedAt).getTime();
-      // Hard duplicate guard: skip if sent in the last 2 hours (Railway restart protection)
-      if (age < DUPLICATE_GUARD_MS) {
-        const minsAgo = Math.round(age / 60000);
-        console.log(`[DigestJob] Skipping: last digest was ${minsAgo}m ago (duplicate guard).`);
-        return { status: "skipped_recent" };
-      }
-      // Weekly interval guard
-      if (age < DIGEST_INTERVAL_MS) {
-        const hoursAgo = Math.round(age / (60 * 60 * 1000));
-        console.log(`[DigestJob] Skipping: last digest was ${hoursAgo}h ago (< 7 days).`);
-        return { status: "skipped_recent" };
-      }
-    }
-
-    const threads = await db.getRecentForumPostsForDigest();
-    const weekNum = isoWeekNumber(new Date());
-
-    const now = new Date();
-    const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-
-    const outcome = await sendDigestEmails(threads.slice(0, 5), weekNum);
-    if (outcome.dropped > 0) {
-      console.log(`[DigestJob] Partial send: ${outcome.accepted} accepted, ${outcome.dropped} not sent. Week stays due.`);
-      return { status: "partial", reason: outcome.reason };
-    }
-
-    await db.saveDigest({
-      periodStart: weekAgo.toISOString().split("T")[0],
-      periodEnd: now.toISOString().split("T")[0],
-      contentMd: DIGEST_ARCHIVE_NOTE,
-    });
-
-    console.log("[DigestJob] Digest generated and saved.");
-
-    // Steward weekly digest: per active campaign, nudge the steward on open
-    // needs, claims to deliver, new followers, and pending reviews. Piggybacks
-    // this weekly slot so it fires at most once a week. Its own try/catch keeps
-    // a failure here from touching the community digest above.
-    try {
-      const { getDb } = await import("../db");
-      const { sendStewardWeeklyDigest } = await import("./stewardDigestJob");
-      const dbc = await getDb();
-      if (dbc) {
-        const r = await sendStewardWeeklyDigest(dbc);
-        console.log(
-          `[DigestJob] Steward digests: ${r.sent} sent, ${r.skippedQuiet} quiet, ${r.skippedFrequency} opted out (of ${r.campaigns} active).`,
-        );
-      }
-    } catch (err) {
-      console.error("[DigestJob] steward digest failed", err);
-    }
-    return { status: "sent" };
+    const run = await withJobLock("weekly-digest", sendWeekIfDue);
+    if (run.ran) return run.value;
+    return { status: run.reason === "busy" ? "skipped_elsewhere" : "skipped_no_database" };
   } catch (e) {
     console.error("[DigestJob] Error:", e);
     try { const Sentry = await import("@sentry/node"); Sentry.captureException(e, { tags: { job: "digest" } }); } catch {}
@@ -175,6 +152,74 @@ export async function runDigestJob(): Promise<DigestJobResult> {
   } finally {
     digestJobActive = false;
   }
+}
+
+/**
+ * Look for a week that is due, for as long as this server lives. Each look says
+ * when the next one is, so the letter stays weekly on a server that is never
+ * restarted and on one that restarts an hour before the week is up. A fixed
+ * seven-day interval cannot do that: a week is saved once its letters are out,
+ * so seven days after the last look it is still minutes short of due.
+ */
+export function startWeeklyDigest(): void {
+  const lookIn = (ms: number) => {
+    setTimeout(async () => { lookIn(digestFollowUpDelayMs(await runDigestJob())); }, ms);
+  };
+  lookIn(msUntilStartupEmailGuardEnds() + 5000);
+}
+
+/** The whole week's work, due check first. Runs only while this server holds the lock. */
+async function sendWeekIfDue(lock: JobLock): Promise<DigestJobResult> {
+  const latest = await db.getLatestDigest();
+  if (latest) {
+    const dueInMs = new Date(latest.generatedAt).getTime() + DIGEST_DUE_MS - Date.now();
+    if (dueInMs > 0) {
+      console.log(`[DigestJob] Skipping: the next digest is due in ${(dueInMs / (60 * 60 * 1000)).toFixed(1)}h.`);
+      return { status: "skipped_recent", dueInMs };
+    }
+  }
+
+  const threads = await db.getRecentForumPostsForDigest();
+  const weekNum = isoWeekNumber(new Date());
+
+  const now = new Date();
+  const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+  const outcome = await sendDigestEmails(threads.slice(0, 5), weekNum, lock);
+  if (outcome.dropped > 0) {
+    console.log(`[DigestJob] Partial send: ${outcome.accepted} accepted, ${outcome.dropped} not sent. Week stays due.`);
+    return { status: "partial", reason: outcome.reason };
+  }
+  // Everyone has it, but if the lock went with the last letter another server
+  // may be closing this week too, and the steward letters follow the save.
+  if (!(await lock.stillHeld())) return { status: "partial", reason: "lock_lost" };
+
+  await db.saveDigest({
+    periodStart: weekAgo.toISOString().split("T")[0],
+    periodEnd: now.toISOString().split("T")[0],
+    contentMd: DIGEST_ARCHIVE_NOTE,
+  });
+
+  console.log("[DigestJob] Digest generated and saved.");
+
+  // Steward weekly digest: per active campaign, nudge the steward on open
+  // needs, claims to deliver, new followers, and pending reviews. Piggybacks
+  // this weekly slot so it fires at most once a week. Its own try/catch keeps
+  // a failure here from touching the community digest above.
+  try {
+    const { getDb } = await import("../db");
+    const { sendStewardWeeklyDigest } = await import("./stewardDigestJob");
+    const dbc = await getDb();
+    if (dbc) {
+      const r = await sendStewardWeeklyDigest(dbc);
+      console.log(
+        `[DigestJob] Steward digests: ${r.sent} sent, ${r.skippedQuiet} quiet, ${r.skippedFrequency} opted out (of ${r.campaigns} active).`,
+      );
+    }
+  } catch (err) {
+    console.error("[DigestJob] steward digest failed", err);
+  }
+  return { status: "sent" };
 }
 
 export function buildCommunityDigestHtml(input: {
@@ -289,18 +334,17 @@ export function buildCommunityDigestHtml(input: {
 
 async function sendDigestEmails(
   posts: { title: string; content: string; replyCount: number; id?: number }[],
-  weekNum: number
-): Promise<{ accepted: number; dropped: number; reason: "held" | "rate_limited" | "provider_error" }> {
+  weekNum: number,
+  lock: JobLock,
+): Promise<{ accepted: number; dropped: number; reason: DigestShortReason }> {
   try {
     const subscribers = await audienceForTopic("seasonal");
     if (subscribers.length === 0) return { accepted: 0, dropped: 0, reason: "provider_error" };
     const since = new Date(Date.now() - DIGEST_INTERVAL_MS);
-    let already = new Set<string>();
-    try {
-      already = await emailsAcceptedSince(WEEKLY_DIGEST_TEMPLATE, since);
-    } catch (err) {
-      console.error("[DigestJob] could not read prior sends", err);
-    }
+    // Who already has this week's letter, from an earlier part-finished run. If
+    // this cannot be read the send stops here (the catch below): guessing
+    // "nobody" would write to all of them again.
+    const already = await emailsAcceptedSince(WEEKLY_DIGEST_TEMPLATE, since);
     const pending = subscribers.filter((sub) => !already.has(sub.email.trim().toLowerCase()));
 
     const weekLabel = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
@@ -349,9 +393,13 @@ async function sendDigestEmails(
 
     let accepted = subscribers.length - pending.length;
     let dropped = 0;
-    let reason: "held" | "rate_limited" | "provider_error" = "provider_error";
+    let reason: DigestShortReason = "provider_error";
     let stop = false;
     for (const sub of pending) {
+      if (!stop && !(await lock.stillHeld())) {
+        reason = "lock_lost";
+        stop = true;
+      }
       if (stop) {
         dropped += 1;
         continue;

@@ -6,9 +6,17 @@ import userEvent from '@testing-library/user-event';
 const myApps = vi.hoisted(() => ({ data: [] as any[] }));
 const updateSpy = vi.hoisted(() => ({ fn: null as any }));
 
+// The Season 2 pause switch (Admin > Events).
+const live = vi.hoisted(() => ({ season2: true }));
+
 // Mock all external dependencies
 vi.mock('@/lib/trpc', () => ({
   trpc: {
+    events: {
+      livePause: {
+        useQuery: () => ({ data: { season2: live.season2, open_access: live.season2 }, isLoading: false }),
+      },
+    },
     applications: {
       myApplications: {
         useQuery: () => ({ data: myApps.data, isSuccess: true, isError: false }),
@@ -91,7 +99,8 @@ vi.mock('@/components/PageWrapper', () => ({
   PageWrapper: ({ children }: any) => <div>{children}</div>,
 }));
 
-import Apply, { formDataFromApplication, mergeDrafts } from './Apply';
+import Apply, { formDataFromApplication, gardenerContext, mergeDrafts } from './Apply';
+import { APPLY_BUTTON_LABEL, applicationCopy, intakeStatus } from '@shared/applicationWindow';
 
 const savedDraft = {
   id: 42,
@@ -155,6 +164,38 @@ describe('mergeDrafts', () => {
   });
 });
 
+describe('gardenerContext', () => {
+  const rolling = intakeStatus(new Date('2026-12-23T18:00:00Z'));
+  const held = intakeStatus(new Date('2027-04-10T18:00:00Z'));
+
+  it('tells the Gardener Season 2 is open and rolling, and never that applications are held', () => {
+    const said = gardenerContext(rolling, false);
+    expect(said).toContain('land project application for Season 2');
+    expect(said).toContain(applicationCopy(rolling).status);
+    expect(said).not.toMatch(/held for the next season|next incubator season/);
+    expect(said).not.toMatch(/on pause/);
+  });
+
+  it('tells her about the pause while it is on, so she promises nobody a call', () => {
+    const said = gardenerContext(rolling, true);
+    expect(said).toContain('Live sessions are on pause');
+    expect(said).toMatch(/never give a date or time for a live call/i);
+    expect(said).toContain('/recordings');
+  });
+
+  it('stays well inside the 2000 characters companion.turn accepts', () => {
+    for (const intake of [rolling, held]) {
+      for (const paused of [true, false]) expect(gardenerContext(intake, paused).length).toBeLessThan(1600);
+    }
+  });
+
+  it('says applications are held once they are', () => {
+    const said = gardenerContext(held, false);
+    expect(said).toContain('land project application for the next incubator season');
+    expect(said).toContain("We'll hold your application");
+  });
+});
+
 describe('Apply form', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -203,7 +244,8 @@ describe('Apply form', () => {
   it('renders the application form', async () => {
     render(<Apply />);
     await waitFor(() => {
-      expect(screen.getByText('Apply for Next Season')).toBeDefined();
+      // "Apply for Season 2" while it takes applications, by the shared window.
+      expect(screen.getByRole('heading', { level: 1, name: APPLY_BUTTON_LABEL })).toBeDefined();
     });
   });
 
