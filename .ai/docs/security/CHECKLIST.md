@@ -20,7 +20,7 @@ Format: each item has a status (`ok` / `open` / `n/a`) and a date of last check.
 - [x] `auth.me` is publicProcedure (intentional). `auth.logout` is publicProcedure (allows recovery). (2026-04-25: ok)
 - [x] Magic-link rate limit: 3 links per email per 15 minutes, keyed by a SHA-256 of the address, 429 with Retry-After, on top of 100 in ten minutes per IP (5 a minute until 2026-12-23: a room on one Wi-Fi is one IP). (2026-09-27: DONE, `server/auth.email-limit.test.ts`. See OWASP-TOP10 A07, which also records the per-IP limiter key fix.)
 - [ ] Session revocation: only via cookie expiry today. No global "log out everywhere" flow. (2026-04-25: open, not blocking)
-- [x] Redis-backed CSRF token store + webhook-failure rate-limit buckets. (2026-07-01: DONE — confirmed live, `/health` shows `cache:connected`. Required both the missing `initCacheOnStartup()` wiring and a Redis container redeploy on Railway. See OWASP-TOP10 A07.)
+- [x] Changes made with a sign-in come from our own pages (2026-12-23, `server/_core/our-pages.ts`), and webhook-failure rate-limit buckets are Redis-backed (2026-07-01). See OWASP-TOP10 A07.
 
 ## Webhooks
 
