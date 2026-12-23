@@ -1108,6 +1108,16 @@ export async function runFocusChecks(page, rootSel, maxTabs = 90) {
   for (let i = 0; i < Math.min(maxTabs, count + 15); i++) {
     await page.keyboard.press("Tab");
     await page.waitForTimeout(160);
+    // Let the control's own transitions finish, so its ring is judged as it
+    // rests. Miss that taught this: buttons with transition-all fade the
+    // site's focus ring in over 200 to 500ms, and the live audit read them
+    // mid-fade at 1.6 to 3.0:1 (the search pill, the language switcher,
+    // Scroll to top), rings that rest at 8:1 (2026-12-22).
+    await page.evaluate(() => {
+      const el = document.activeElement;
+      const running = el && el.getAnimations ? el.getAnimations().filter((a) => a.playState === "running") : [];
+      return Promise.race([Promise.all(running.map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 800))]);
+    });
     const r = await page.evaluate((sel) => window.__audit.checkActiveFocus(sel), rootSel);
     if (!r) { if (++outside > 25) break; continue; }
     if (r.idx != null) {

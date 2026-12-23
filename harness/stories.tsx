@@ -1191,6 +1191,8 @@ export const STORIES: Record<string, Story> = {
         <button type="button" className="audit-no-focus min-h-11 rounded border border-[#1a472a] px-4">Bad: no focus style</button>
         <button type="button" className="audit-faint-focus min-h-11 rounded border border-[#1a472a] px-4">Bad: faint focus ring</button>
         <button type="button" className="min-h-11 rounded border border-[#1a472a] px-4 focus-visible:ring-2 focus-visible:ring-[#1a472a]">Good: clear focus ring</button>
+        {/* The site's own ring, faded in by transition-all: judged once it rests. */}
+        <button type="button" className="min-h-11 rounded border border-[#1a472a] px-4 transition-all duration-500">Good: a ring that fades in</button>
         <p>
           Read <a href="#a" className="text-[#2d5a3d] no-underline">the colour-only link</a> in this sentence, and{" "}
           <a href="#b" className="underline">the underlined link</a> too.
