@@ -1248,7 +1248,8 @@ export function installAuditLib() {
    * and the back-to-top arrow covered filters and card text at the left, on
    * /ally and /tools, and nothing measured either (2026-12-23).
    */
-  function floatingOverWords() {
+  function floatingOverWords(rootSel) {
+    const root = document.querySelector(rootSel) || document.body;
     const out = [];
     const pinned = [];
     for (const el of document.body.querySelectorAll("*")) {
@@ -1272,7 +1273,7 @@ export function installAuditLib() {
         for (const fy of [0.2, 0.5, 0.8]) {
           const [x, y] = [r.left + r.width * fx, r.top + r.height * fy];
           if (words || x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
-          words = document.elementsFromPoint(x, y).find((under) => !el.contains(under) && !pinnedBy(under) && wordsAt(under, x, y)) ?? null;
+          words = document.elementsFromPoint(x, y).find((under) => root.contains(under) && !el.contains(under) && !pinnedBy(under) && wordsAt(under, x, y)) ?? null;
         }
       }
       if (words) out.push(`floating over words: "${label(el)}" lies over "${label(words)}" while someone reads down; show it only when it's wanted, or move it clear`);
@@ -1708,16 +1709,20 @@ export async function runPageChecks(page, rootSel) {
     await page.waitForTimeout(500);
     failures.push(...(await page.evaluate(() => window.__audit.coveredControls())));
   }
-  // On a phone, read down the page: a quarter, half and three quarters of the
-  // way, each reached by scrolling down, and look for small pinned things
-  // over the words at each (floatingOverWords).
+  // On a phone, read down the page (the story, in the harness): a quarter,
+  // half and three quarters of the way, each reached by scrolling down, and
+  // look for small pinned things over its words at each (floatingOverWords).
   if ((page.viewportSize()?.width ?? 1280) < 768) {
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    const [top, height] = await page.evaluate((sel) => {
+      const r = (document.querySelector(sel) || document.body).getBoundingClientRect();
+      return [r.top + scrollY, r.height];
+    }, rootSel);
+    await page.evaluate((y) => window.scrollTo({ top: Math.max(0, y), behavior: "instant" }), top - 400);
     await page.waitForTimeout(300);
     for (const at of [0.25, 0.5, 0.75]) {
-      await page.evaluate((f) => window.scrollTo({ top: f * (document.documentElement.scrollHeight - innerHeight), behavior: "instant" }), at);
+      await page.evaluate((y) => window.scrollTo({ top: Math.max(0, y), behavior: "instant" }), top + at * Math.max(0, height - 400));
       await page.waitForTimeout(600);
-      failures.push(...(await page.evaluate(() => window.__audit.floatingOverWords())));
+      failures.push(...(await page.evaluate((sel) => window.__audit.floatingOverWords(sel), rootSel)));
     }
   }
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
