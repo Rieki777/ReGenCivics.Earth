@@ -265,11 +265,15 @@ function initialSimState(): SimState {
  * nightly check (server/lib/citizenship.ts) loads the first three and compares
  * none of them, and it counts gratitude in different people.
  */
-const NOT_IN_USE = "Not in use today. No tier asks for it.";
-const VARIABLE_NOTES: Record<string, { note: string; help?: string }> = {
-  "citizenship.co_creator.min_fire_quest": { note: NOT_IN_USE },
-  "citizenship.co_creator.min_rites": { note: NOT_IN_USE },
-  "citizenship.steward.min_epic_quests": { note: NOT_IN_USE },
+type VariableNote = { note: string; help: string };
+const NOT_IN_USE: VariableNote = {
+  note: "Not in use today. No tier asks for it.",
+  help: "Kept from an earlier design. The nightly check for tiers does not use it.",
+};
+const VARIABLE_NOTES: Record<string, VariableNote> = {
+  "citizenship.co_creator.min_fire_quest": NOT_IN_USE,
+  "citizenship.co_creator.min_rites": NOT_IN_USE,
+  "citizenship.steward.min_epic_quests": NOT_IN_USE,
   "citizenship.co_creator.min_gratitude_sent": {
     note: "Counts different people. Thanking one person twice counts once.",
     help: "How many different people you need to have sent gratitude to, to reach Co-Creator.",
@@ -280,11 +284,13 @@ const VARIABLE_NOTES: Record<string, { note: string; help?: string }> = {
   },
 };
 
-/** The line under a setting's name, for the ones that need it. */
-function variableNote(key: string): string | undefined {
+/** The line under a setting's name and the tip beside it, for the ones that need them. */
+function variableNote(key: string): VariableNote | undefined {
   // The invite rates are seeded, and no server code reads one.
-  if (/referral/.test(key)) return "Not in use today. No invite earns this.";
-  return VARIABLE_NOTES[key]?.note;
+  if (/referral/.test(key)) {
+    return { note: "Not in use today. No invite earns this.", help: "Kept from an earlier design. Nothing on the site uses it." };
+  }
+  return VARIABLE_NOTES[key];
 }
 
 /* ─── Section A: Live Variables Dashboard ──────────────────────────────
@@ -444,8 +450,9 @@ function LiveVariablesDashboard() {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   {vars.map((v) => {
-                    const helpText = VARIABLE_NOTES[v.key]?.help ?? v.description ?? "";
                     const note = variableNote(v.key);
+                    // Never the database's description beside a note: it says what the note corrects.
+                    const helpText = note?.help ?? v.description ?? "";
                     const isEditing = editingId === v.id;
                     return (
                       <div
@@ -463,7 +470,7 @@ function LiveVariablesDashboard() {
                             <p className="text-[10px] text-white/65 font-mono truncate mt-0.5">
                               {v.key}
                             </p>
-                            {note && <p className="text-xs text-white/75 mt-0.5">{note}</p>}
+                            {note && <p className="text-xs text-white/75 mt-0.5">{note.note}</p>}
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
                             {!isEditing && (
