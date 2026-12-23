@@ -870,7 +870,7 @@ Generate a professional PDF summary that you can:
 
 Next tool: Imagine you are launching a land project and seeking funding. You might think "I only have $10,000 to contribute, that is not enough."
 
-But when you fill out the [crowd pool calculator](https://www.regencivics.earth/crowd-pooling), you discover:
+But when you fill out the [crowd pool calculator](https://regencivics.earth/crowd-pooling), you discover:
 
 - **Financial**: $10,000 cash
 - **Material**: A tractor worth $15,000 you can bring
@@ -908,7 +908,7 @@ Ready to discover your full contribution potential?
 
 You might be wealthier than you think.
 
-Learn more about the [Crowd Pooling Tool](https://www.regencivics.earth/crowd-pooling) for launching land projects.`,
+Learn more about the [Crowd Pooling Tool](https://regencivics.earth/crowd-pooling) for launching land projects.`,
     author: 'ReGen Civics Team',
     date: 'Feb 2, 2026',
     readTime: '10 min read',

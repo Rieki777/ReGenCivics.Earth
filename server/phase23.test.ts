@@ -171,6 +171,8 @@ describe('robots.txt', () => {
       'utf-8'
     );
     
-    expect(robots).toContain('Sitemap: https://www.regencivics.earth/sitemap.xml');
+    expect(robots).toContain('Sitemap: https://regencivics.earth/sitemap.xml');
+    // One site, one address: the pages all name the bare domain as canonical.
+    expect(robots).not.toContain('www.');
   });
 });
