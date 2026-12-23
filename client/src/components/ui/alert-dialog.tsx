@@ -82,7 +82,9 @@ function AlertDialogFooter({
     <div
       data-slot="alert-dialog-footer"
       className={cn(
-        "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+        // Page order on phones too: flex-col-reverse showed the main action
+        // first while Tab reached Cancel first (reading-order check, 2026-12-23).
+        "flex flex-col gap-2 sm:flex-row sm:justify-end",
         className
       )}
       {...props}

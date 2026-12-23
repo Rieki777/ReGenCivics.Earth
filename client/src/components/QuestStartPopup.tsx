@@ -36,7 +36,7 @@ export function QuestStartPopup({ onNavigateToQuests }: QuestStartPopupProps) {
         <button
           type="button"
           onClick={dismiss}
-          className="absolute top-3 right-3 w-11 h-11 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-white/85 hover:text-white flex items-center justify-center transition-colors"
+          className="no-touch-extend absolute top-3 right-3 w-11 h-11 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-white/85 hover:text-white flex items-center justify-center transition-colors"
           aria-label="Dismiss"
         >
           <X className="w-5 h-5" />
@@ -65,7 +65,7 @@ export function QuestStartPopup({ onNavigateToQuests }: QuestStartPopupProps) {
               <span className="leading-snug">{q}</span>
             </li>
           ))}
-          <li className="text-xs text-white/60 pl-4">+ 6 more quests</li>
+          <li className="text-xs text-white/75 pl-4">+ 6 more quests</li>
         </ul>
 
         <div className="flex gap-3">

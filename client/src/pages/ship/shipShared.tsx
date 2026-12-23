@@ -251,9 +251,13 @@ export function ShipNavRow({ current }: { current?: string }) {
                 </span>
               )}
               <span className={cn(
-                "absolute inset-x-0 bottom-0 z-[3] p-1.5 sm:p-2 text-center text-white font-semibold leading-tight text-[11px] sm:text-sm",
+                // A dark shadow under every label; "Book Now" read 2.3 to 2.8:1 over its
+                // photo on phones, measured from the screen (2026-12-23).
+                "absolute inset-x-0 bottom-0 z-[3] p-1.5 sm:p-2 text-center text-white font-semibold leading-tight text-[11px] sm:text-sm [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]",
                 active && "text-[#ffd700]",
-                c.primary && !active && "text-[#7dffa8] font-bold",
+                // Its own dark band: the tile's green shimmer sweeps behind the
+                // label, and light green on light green vanished mid-sweep.
+                c.primary && !active && "text-[#7dffa8] font-bold bg-black/65",
               )}>
                 {c.label}
               </span>
