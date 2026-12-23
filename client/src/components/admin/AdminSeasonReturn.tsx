@@ -29,7 +29,8 @@ const pacific = (d: Date) =>
     hour: "numeric", minute: "2-digit", timeZoneName: "short",
   });
 
-const VOTED_BY = { vote: "the vote's time", pin: "the pinned time", season: "the Season's time so far" } as const;
+/** Short, because a phone cuts the rest off; the day and hour are said below the fields. */
+const VOTED_BY = { vote: "The vote's time", pin: "The pinned time", season: "The Season's time so far" } as const;
 
 const keyOf = (day: string) => SEASON_SLOT_KEYS.find((k) => seasonSlot(k, 0).weekday === weekdayOfYmd(day))!;
 
@@ -103,7 +104,7 @@ export function AdminSeasonReturn({ onBack }: { onBack: () => void }) {
             onChange={(e) => setByHand(e.target.value === "hand")}
             className={`${FIELD} w-full`}
           >
-            <option value="vote">{voted.label}, {VOTED_BY[data.votedBy]}</option>
+            <option value="vote">{VOTED_BY[data.votedBy]}</option>
             <option value="hand">A time I set</option>
           </select>
         </div>
@@ -137,7 +138,7 @@ export function AdminSeasonReturn({ onBack }: { onBack: () => void }) {
       <p className="mt-2 text-white/75">
         {byHand
           ? `The day of the week comes from the first date${usable ? `: ${seasonSlot(slot.key, slot.hourPT).label}` : ""}. While you set the time, the pages ask for no votes. To hand it back, choose Follow the vote under Season Schedule.`
-          : "The vote keeps moving these weeks, counted from the dates below."}
+          : `${voted.label}. The vote keeps moving these weeks, counted from the dates below.`}
       </p>
 
       {dates.length > 0 && (

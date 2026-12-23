@@ -23,7 +23,8 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
   const heading = useRef<HTMLHeadingElement>(null);
   const wanted = useRef(false);
   const [asking, setAsking] = useState(false);
-  const [open, setOpen] = useState<"letter" | "people" | null>("letter");
+  /** What is unfolded. Until someone chooses: the letter, while there is still a letter to decide on. */
+  const [chosen, setOpen] = useState<"letter" | "people" | null | undefined>(undefined);
   /** The tick beside the people who may have asked; until it is touched, whatever was sent off last. */
   const [ticked, setTicked] = useState<boolean | null>(null);
   const letter = trpc.liveReturn.adminLetter.useQuery(
@@ -57,6 +58,7 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
   if (!data) return null;
 
   const pressed = data.pressedAt != null;
+  const open = chosen === undefined ? (pressed ? null : "letter") : chosen;
   // While it goes out the tick is what was sent off, not what is on screen.
   const maybe = data.sending ? data.maybeIncluded : ticked ?? data.maybeIncluded;
   const list = maybe ? [...data.people, ...data.maybe] : data.people;
@@ -115,7 +117,7 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
           <span>
             Also send it to {data.maybe.length === 1 ? "one person who" : `${data.maybe.length} people who`} may have asked.{" "}
             <span className="text-white/75">
-              They joined the newsletter after December 23, 2026, and the site did not note whether it was on the schedule page.
+              They joined the newsletter since December 23, 2026, and the site did not note whether it was on the schedule page.
             </span>
           </span>
         </label>

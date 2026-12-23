@@ -288,9 +288,7 @@ export function AdminSeasonSchedule({ season = ACTIVE_SEASON }: { season?: strin
                 </SelectTrigger>
                 <SelectContent>
                   {data.held && (
-                    <SelectItem value="held" disabled>
-                      {seasonSlot(data.held.key, data.held.hourPT).label}, set by hand
-                    </SelectItem>
+                    <SelectItem value="held" disabled>A time set by hand</SelectItem>
                   )}
                   <SelectItem value="vote">Follow the vote</SelectItem>
                   {offered.map((s) => (

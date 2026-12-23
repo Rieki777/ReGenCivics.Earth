@@ -45,7 +45,8 @@ describe("bringing the sessions back", () => {
 
   it("lists seven weeks at the vote's time, and one press sends exactly what it lists", () => {
     render(<AdminLivePause />);
-    expect(back().getByRole("combobox", { name: "Weekly time" })).toHaveDisplayValue("Wednesdays at 10am Pacific, the vote's time");
+    expect(back().getByRole("combobox", { name: "Weekly time" })).toHaveDisplayValue("The vote's time");
+    expect(text()).toContain("Wednesdays at 10am Pacific. The vote keeps moving these weeks, counted from the dates below.");
     // Eight days on, on the vote's weekday: every reminder can still go out.
     expect(back().getByLabelText("First date")).toHaveValue("2027-01-06");
     expect(back().getAllByRole("listitem")).toHaveLength(7);
@@ -175,6 +176,8 @@ describe("the letter", () => {
     show({ pressedAt: "2026-12-23T17:59:00Z", sending: true, sent: 1, left: 2 });
     expect(text()).toContain("Sending. 1 of 3 people has it. The site carries on if you leave this page. Pausing the sessions stops it.");
     expect(letter().queryByRole("button", { name: /Send to|Yes, send it/ })).toBeNull();
+    // The decision is made, so the letter folds away. It is one press from here.
+    expect(letter().getByRole("button", { name: "Read the letter" })).toHaveAttribute("aria-expanded", "false");
   });
 
   it("afterwards it says who has it, who may not, and offers the ones who are new", () => {
