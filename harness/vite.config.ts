@@ -17,6 +17,11 @@ const here = import.meta.dirname;
  * through it (/fund's, /ally's) was missing, the words on it were measured
  * against a flat colour, and they passed (review of PR 283, 2026-12-23). The
  * live site's proxy returns the same picture visitors get.
+ *
+ * So these pictures need the network. Offline, each one is reported as a
+ * missing picture (audit-checks.mjs, watchPictures) with the browser's
+ * network error, which is the cue: the redirect and that report came
+ * together, so an offline run says why instead of passing on flat colour.
  */
 const livePictures: Plugin = {
   name: "harness-live-pictures",

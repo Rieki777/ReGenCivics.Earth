@@ -1523,7 +1523,9 @@ async function sampleOverPictures(page) {
  * words passed on a flat colour (review of PR 283, 2026-12-23).
  *
  * Call watchPictures(page) before the page loads, and missingPictures(page)
- * once it is measured.
+ * once it is measured. /api/img pictures come from the live site (harness/
+ * vite.config.ts), so a run without the network reports each of them here,
+ * with the browser's network error.
  */
 const watched = new WeakMap();
 const pictureName = (url) => {
