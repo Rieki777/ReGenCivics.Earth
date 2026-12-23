@@ -332,7 +332,6 @@ export const CONSUMERS = [
   "server/_core/email.ts",
   "server/_core/oauth.ts",
   "server/_core/vite.ts",
-  "server/routes/players.ts",
 ];
 
 function importsFundModule(src) {

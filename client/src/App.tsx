@@ -699,7 +699,6 @@ function MainApp() {
           {!bareMode && <AfterPageIdle><WizardRadialMenu /></AfterPageIdle>}
           {!bareMode && <AfterPageIdle replay={HARVEST_EVENTS}><HarvestCaptureModal /></AfterPageIdle>}
           {!bareMode && <AfterPageIdle replay={MORE_MENU_EVENTS}><MobileMoreMenu /></AfterPageIdle>}
-          {/* SiteTour removed -- Fix 82; ReGenGuide is now the single help entry point */}
           {!bareMode && <OnboardingController />}
           {/* Not on the private offer page: someone opening their offer from an
               email sees it first, not a first-visit welcome over it. Nor on the
