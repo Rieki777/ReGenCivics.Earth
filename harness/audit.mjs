@@ -348,6 +348,11 @@ const BEFORE = {
     await page.getByRole("dialog").waitFor({ timeout: 5_000 });
     await page.waitForTimeout(600);
   },
+  "suggest-upgrades-open": async (page) => {
+    await page.getByRole("button", { name: /Suggest Upgrades to the Tool/ }).click();
+    await page.getByRole("dialog").waitFor({ timeout: 5_000 });
+    await page.waitForTimeout(600);
+  },
   "community-delete-thread": async (page) => {
     const del = page.getByRole("button", { name: "Delete post" });
     await del.waitFor({ timeout: 10_000 }).catch(async () => {

@@ -151,7 +151,15 @@ function Landmark({
           filter={filterId}
         />
       ) : (
-        <circle cx={node.x} cy={node.y} r={half - 10} fill={color} opacity={state === "locked" ? 0.45 : 0.9} filter={filterId} />
+        <g opacity={state === "locked" ? 0.45 : 1} filter={filterId}>
+          <circle cx={node.x} cy={node.y} r={half - 10} fill={color} opacity={0.9} />
+          {/* A notice board on two legs, two notes on it: plain, so the disc
+              reads as a place and not as something still loading. */}
+          <g fill="none" stroke="#0d2818" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+            <rect x={node.x - 12} y={node.y - 11} width={24} height={17} rx={2} />
+            <path d={`M${node.x - 7} ${node.y - 5}h14M${node.x - 7} ${node.y}h9M${node.x - 8} ${node.y + 6}v7M${node.x + 8} ${node.y + 6}v7`} />
+          </g>
+        </g>
       )}
 
       {/* Locked dashed ring */}

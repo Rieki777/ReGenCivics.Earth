@@ -97,6 +97,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from "@/components/ui/button";
 import { CommandPalette } from "@/components/CommandPalette";
 import { CalculatorWeightsSheet } from "@/components/CalculatorWeightsSheet";
+import SuggestUpgradesSheet from "@/components/SuggestUpgradesSheet";
 import CommunityPost from "@/pages/CommunityPost";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import FormCompanion from "@/components/companion/FormCompanion";
@@ -1402,6 +1403,20 @@ function setBountyData() {
   };
 }
 
+/**
+ * A picture whose request never answers (harness/vite.config.ts holds it
+ * open). It starts 4s after the story, once the page has loaded, so the
+ * audit's wait for a quiet network isn't held up by it.
+ */
+function SelfTestNeverAnswers() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setOn(true), 4000);
+    return () => clearTimeout(t);
+  }, []);
+  return on ? <img src="/__audit/never-answers.webp" alt="Bad: a picture that never answers" className="h-11 w-11" /> : null;
+}
+
 export const STORIES: Record<string, Story> = {
   /**
    * Meant to fail: one deliberately broken example per check, beside a good
@@ -1689,6 +1704,17 @@ export const STORIES: Record<string, Story> = {
           <p className="relative -mt-36 px-2 text-lg text-[#f0ebe3]/70">Bad: faint words pulled over a photo in the flow</p>
           <p className="relative mx-2 mt-8 inline-block rounded bg-black/75 px-2 py-1 text-white">Good: the photo in the flow, words on a scrim</p>
         </div>
+        {/* Two passages on a photo, each wider than any screen, more than a
+            screen apart: neither can be measured, and each has to be said.
+            Asked once at the end, only the one on the screen then was
+            (review of PR 289, 2026-12-23). */}
+        <div className="overflow-x-auto rounded bg-[#0d2818] bg-cover bg-center p-3" style={{ backgroundImage: "url(/images/backgrounds/community-hero.webp)" }}>
+          <p className="whitespace-nowrap text-lg text-white">Bad: the first of two passages on a photo that are wider than any screen, so no screenshot ever holds a whole line of them and their contrast stays unknown, which the audit has to say out loud</p>
+        </div>
+        <div className="h-[120vh]" aria-hidden="true" />
+        <div className="overflow-x-auto rounded bg-[#0d2818] bg-cover bg-center p-3" style={{ backgroundImage: "url(/images/backgrounds/community-hero.webp)" }}>
+          <p className="whitespace-nowrap text-lg text-white">Bad: the second of two passages on a photo that are wider than any screen, so no screenshot ever holds a whole line of them and their contrast stays unknown, which the audit has to say out loud</p>
+        </div>
         {/* A control whose only label is its icon: cream on white can't be
             seen, dark green can. The bad one has a screen-reader name, as
             the windows' close crosses did. */}
@@ -1706,6 +1732,7 @@ export const STORIES: Record<string, Story> = {
             the live site, at the new address and the old one. */}
         <div className="flex gap-3">
           <img src="/images/audit-selftest-missing.webp" alt="Bad: a picture that never arrives" className="h-11 w-11" />
+          <SelfTestNeverAnswers />
           <img src="/api/img?url=https%3A%2F%2Fassets.regencivics.earth%2Fcore%2Fcore-crest-128.webp&w=128" alt="Good: a picture through the image proxy" className="h-11 w-11" />
           <img src="/img/128/core/core-crest-128.webp" alt="Good: a picture at its own address" className="h-11 w-11" />
         </div>
@@ -3714,6 +3741,11 @@ export const STORIES: Record<string, Story> = {
     render: () => <div className="p-6"><CalculatorWeightsSheet /></div>,
   },
   /** The same thread with nothing open: its actions, replies and words, measured with no dialog over them. */
+  /** Crowd pooling's "Suggest Upgrades" sheet, open: the same white-sheet tabs as the weights sheet. */
+  "suggest-upgrades-open": {
+    title: "Crowd pooling: the suggest-upgrades sheet, open",
+    render: () => <div className="p-6"><SuggestUpgradesSheet onSelectRole={() => undefined} /></div>,
+  },
   "community-thread": {
     title: "/community/post/7: a thread of Ana's, with two replies",
     setup: () => {
