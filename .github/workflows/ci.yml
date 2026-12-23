@@ -128,6 +128,11 @@ jobs:
       - name: First-load JavaScript budget
         run: node scripts/check-first-load-js.mjs
 
+      # What the service worker downloads ahead of time stays code only, and
+      # under a budget (ADR-90): it was every picture in the build, 93 MB.
+      - name: Service worker precache
+        run: node scripts/check-precache.mjs
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
         with:

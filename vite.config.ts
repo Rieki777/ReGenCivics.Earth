@@ -4,11 +4,16 @@ import path from "node:path";
 import { defineConfig, type UserConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { manualChunk } from "./scripts/vendorChunks";
+import { precacheList } from "./scripts/precacheList";
+
+// What the service worker downloads ahead of time: read scripts/precacheList.ts.
+const precache = precacheList();
 
 export default defineConfig(({ mode }): UserConfig => ({
   plugins: [
     react(),
     tailwindcss(),
+    precache.plugin,
     // VitePWA generates sw.js at build time — do not create a manual public/sw.js
     VitePWA({
       registerType: "autoUpdate",
@@ -28,19 +33,25 @@ export default defineConfig(({ mode }): UserConfig => ({
         importScripts: ["push-sw-v1.js"],
         // 5 MB limit to accommodate large vendor JS chunks
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-        // Exclude OG images — social crawlers always fetch fresh, no offline value.
-        // Exclude HTML from precache so navigations always hit the network and
+        // Code only, and only what makes the next page quicker: the entry and
+        // the pages listed in scripts/precacheList.ts (ADR-90). Pictures and
+        // fonts are kept by the runtime caches below once a page has shown
+        // them; precaching all of them cost every new visitor 93 MB.
+        // HTML is never precached, so navigations always hit the network and
         // pick up the per-request CSP nonce. Caching HTML in the SW would
         // serve a stale body whose embedded nonce no longer matches the live
         // CSP header, and every inline script would be blocked.
-        globPatterns: ["**/*.{js,css,ico,webp,svg,woff2,png}"],
-        globIgnores: ["og/**", "og-default.*", "**/*.html"],
+        globPatterns: ["assets/**/*.{js,css}"],
+        manifestTransforms: [precache.manifestTransform],
         // HTML is excluded from precache, so navigateFallback MUST be false.
         // Without this, Workbox generates a NavigationRoute that tries to
         // serve index.html from precache — which doesn't exist — causing
         // stale asset cache poisoning when old SW precache entries linger.
         navigateFallback: null,
-        // Clean up precache entries from older SW versions on activation
+        // Deletes precache caches left by older Workbox versions. Files that an
+        // older worker of this Workbox version precached and this one doesn't
+        // list are deleted by Workbox itself when this worker activates: that
+        // is how a returning visitor gets the old 93 MB back.
         cleanupOutdatedCaches: true,
         // skipWaiting + clientsClaim: new SW activates immediately on install.
         // ServiceWorkerRegister owns the reload and skips the first claim, so

@@ -78,9 +78,10 @@ export function ServiceWorkerRegister() {
     navigator.serviceWorker.addEventListener("controllerchange", onChange);
     cleanups.push(() => navigator.serviceWorker.removeEventListener("controllerchange", onChange));
 
-    // Register once the page is up. Installing the worker downloads its whole
-    // precache list (about 750 files), and on a phone that competed with the
-    // page's own first load (2026-12-17, ADR-83).
+    // Register once the page is up. Installing the worker downloads its
+    // precache list, and on a phone that competed with the page's own first
+    // load (2026-12-17, ADR-83). The list was then about 750 files; it is now
+    // the code for the next few pages (scripts/precacheList.ts, ADR-90).
     afterPageIdle().then(() => {
       if (cancelled) return;
       navigator.serviceWorker.register("/sw.js", { scope: "/" }).then((registration) => {
