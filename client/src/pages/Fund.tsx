@@ -151,7 +151,7 @@ const ACCENT_STYLE = { fontFamily: "var(--font-accent)" } as const;
 /**
  * A soft shade in the page's own blend colour behind the hero's words. The
  * hero's veil is light so the painting shows, and its words sat on the bright
- * cloud bank: the statement measured 1.2 to 2.6:1 on phones and 2.3:1 on a
+ * cloud bank: the statement measured 1.2 to 2.2:1 on phones and 2.3:1 on a
  * computer, the heading 2.5:1 on a computer. With the shade and white words
  * every line is 5.8:1 or more, measured against the painting's own pixels at
  * 360 to 1920 wide (2026-12-23). The audit can't see this: it measures words
