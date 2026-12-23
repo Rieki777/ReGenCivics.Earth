@@ -503,7 +503,9 @@ export default function BlogPost() {
           <AnimatedSection animation="fade-in">
             <article className="prose prose-lg prose-invert max-w-[70ch] mx-auto">
               <div
-                className="drop-cap text-white/80 leading-relaxed space-y-6"
+                // A post that opens with a designed block has no first paragraph for
+                // the drop cap: it took the C off "Claim your $ReGen" instead.
+                className={`${/^\[[A-Z_]+\]/.test(activeContent.trimStart()) ? "" : "drop-cap "}text-white/80 leading-relaxed space-y-6`}
                 style={{ fontFamily: 'var(--font-body)' }}
               >
                 <ArticleBody content={activeContent} />

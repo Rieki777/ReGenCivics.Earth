@@ -734,7 +734,7 @@ export const userTokenLedger = mysqlTable("user_token_ledger", {
   // Signed amount. Positive = credit to private ledger, negative = debit
   // (e.g., when tokens are claimed on Hypha and move on-chain).
   amount: int("amount").notNull(),
-  // Source tag. Known values: 'seeds_claim', 'gratitude_received',
+  // Source tag. Known values: 'seeds_claim', 'seeds_claim_denied', 'gratitude_received',
   // 'quest_completion', 'harvest', 'grant', 'expense', 'adjustment',
   // 'claimed_to_base', 'manual', 'migrated_from_*'. Left as varchar so
   // new sources can be added without an ALTER.
@@ -4035,7 +4035,8 @@ export type InsertSeedsContribution = typeof seedsContributions.$inferInsert;
 
 /**
  * User-submitted claims for SEEDS -> $ReGen token conversion.
- * One claim per SEEDS account. Editable until September equinox 2026.
+ * One claim per SEEDS account, changed only by the account that filed it
+ * (userId, ADR-86) and closed once it is denied.
  */
 export const seedsClaims = mysqlTable("seeds_claims", {
   id: int("id").autoincrement().primaryKey(),
@@ -4046,17 +4047,19 @@ export const seedsClaims = mysqlTable("seeds_claims", {
   claimedUsdAmount: double("claimedUsdAmount").notNull(), // Final USD claim (original - spent, or custom)
   regenAmount: double("regenAmount").notNull(), // $ReGen = claimedUsdAmount * SEEDS_REGEN_PER_USD (server-derived)
   baseWalletAddress: varchar("baseWalletAddress", { length: 42 }).notNull(), // 0x + 40 hex chars
-  isDispute: boolean("isDispute").default(false).notNull(), // True if claiming different amount
-  disputeReason: text("disputeReason"), // Why their claim differs (dispute only)
-  evidenceUrls: text("evidenceUrls"), // JSON array of uploaded file URLs (dispute only)
+  isDispute: boolean("isDispute").default(false).notNull(), // A custom claim: their own total, with evidence
+  disputeReason: text("disputeReason"), // Why their total differs (custom claims only)
+  evidenceUrls: text("evidenceUrls"), // JSON array of file and page links (custom claims only)
   status: mysqlEnum("status", ["pending", "approved", "denied", "flagged"]).default("pending").notNull(),
   adminNotes: text("adminNotes"),
   reviewedAt: timestamp("reviewedAt"),
   reviewedBy: int("reviewedBy"), // Admin user ID
+  userId: int("userId"), // Who filed it. Null when it was filed signed out.
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, (table) => [
   index("seeds_claims_status_idx").on(table.status),
+  index("seeds_claims_user_idx").on(table.userId),
 ]);
 export type SeedsClaim = typeof seedsClaims.$inferSelect;
 export type InsertSeedsClaim = typeof seedsClaims.$inferInsert;
@@ -7097,6 +7100,12 @@ export const upPassports = mysqlTable("up_passports", {
   inviteCode: varchar("inviteCode", { length: 24 }).notNull(),
   /** Who brought this Gaian in, through their personal link. */
   invitedBy: int("invitedBy"),
+  /** The hub's bioregions.id for where this Gaian lives (0309). */
+  bioregionId: int("bioregionId"),
+  /** JSON array of up_past_games ids this Gaian says they played (0309). */
+  pastGameIds: json("pastGameIds").$type<number[]>(),
+  /** "I've played every one" (0309). */
+  playedEveryGame: boolean("playedEveryGame").default(false).notNull(),
   /** Set once the passport has a League and a character, when its Stars are credited. */
   completedAt: timestamp("completedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
@@ -7194,3 +7203,214 @@ export const upCurators = mysqlTable("up_curators", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 export type UpCuratorRow = typeof upCurators.$inferSelect;
+
+// ── United Planet: Councils, Partner letters, past games (0309) ─────────────
+
+/** One Council per Quest, plus one per bioregion once a curator opens it. */
+export const upCouncils = mysqlTable("up_councils", {
+  id: int("id").autoincrement().primaryKey(),
+  /** The Quest's slug, or "slug:bioregionId" (councilScopeKey in shared/upCouncil.ts). */
+  scopeKey: varchar("scopeKey", { length: 140 }).notNull(),
+  questSlug: varchar("questSlug", { length: 80 }).notNull(),
+  bioregionId: int("bioregionId"),
+  openedBy: int("openedBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => ([
+  uniqueIndex("up_councils_scopeKey_idx").on(t.scopeKey),
+  index("up_councils_questSlug_idx").on(t.questSlug),
+]));
+export type UpCouncilRow = typeof upCouncils.$inferSelect;
+
+/** Council Members and the invitations that make them. A name is public only while accepted. */
+export const upCouncilMembers = mysqlTable("up_council_members", {
+  id: int("id").autoincrement().primaryKey(),
+  councilId: int("councilId").notNull(),
+  userId: int("userId"),
+  name: varchar("name", { length: 200 }).notNull(),
+  kind: mysqlEnum("kind", ["member", "steward", "partner"]).default("member").notNull(),
+  /** One of UP_COUNCIL_ROLES' keys, or null. */
+  councilRole: varchar("councilRole", { length: 40 }),
+  /** One public line: what this person brings. */
+  line: varchar("line", { length: 240 }),
+  organisation: varchar("organisation", { length: 200 }),
+  personalNote: varchar("personalNote", { length: 1000 }),
+  /** Self-declared on accepting (UP_COUNCIL_PERSPECTIVES). Read by curators and the Steward only. */
+  perspectives: json("perspectives").$type<string[]>(),
+  isFounding: boolean("isFounding").default(true).notNull(),
+  status: mysqlEnum("status", ["invited", "accepted", "declined", "withdrawn", "stepped_down"]).default("invited").notNull(),
+  /** SHA-256 of the private link's token. The token itself is shown once and never stored. */
+  tokenHash: char("tokenHash", { length: 64 }),
+  tokenExpiresAt: timestamp("tokenExpiresAt"),
+  invitedBy: int("invitedBy").notNull(),
+  standingId: int("standingId"),
+  respondedAt: timestamp("respondedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (t) => ([
+  uniqueIndex("up_council_members_tokenHash_idx").on(t.tokenHash),
+  index("up_council_members_council_idx").on(t.councilId, t.status),
+  index("up_council_members_userId_idx").on(t.userId),
+]));
+export type UpCouncilMemberRow = typeof upCouncilMembers.$inferSelect;
+
+/** A Gaian who puts themself forward for a Council. Public only while listed. */
+export const upCouncilStanding = mysqlTable("up_council_standing", {
+  id: int("id").autoincrement().primaryKey(),
+  questSlug: varchar("questSlug", { length: 80 }).notNull(),
+  userId: int("userId").notNull(),
+  name: varchar("name", { length: 200 }).notNull(),
+  line: varchar("line", { length: 400 }).notNull(),
+  status: mysqlEnum("status", ["waiting", "listed", "invited", "set_aside"]).default("waiting").notNull(),
+  reviewedBy: int("reviewedBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (t) => ([
+  uniqueIndex("up_council_standing_quest_user_idx").on(t.questSlug, t.userId),
+  index("up_council_standing_status_idx").on(t.questSlug, t.status),
+]));
+export type UpCouncilStandingRow = typeof upCouncilStanding.$inferSelect;
+
+/** "I stand behind this person": one per Gaian per Quest. */
+export const upCouncilBacking = mysqlTable("up_council_backing", {
+  id: int("id").autoincrement().primaryKey(),
+  questSlug: varchar("questSlug", { length: 80 }).notNull(),
+  userId: int("userId").notNull(),
+  standingId: int("standingId").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => ([
+  uniqueIndex("up_council_backing_quest_user_idx").on(t.questSlug, t.userId),
+  index("up_council_backing_standing_idx").on(t.standingId),
+]));
+export type UpCouncilBackingRow = typeof upCouncilBacking.$inferSelect;
+
+/** "You should invite this person." Private to curators and the Quest's Steward. */
+export const upCouncilRecommendations = mysqlTable("up_council_recommendations", {
+  id: int("id").autoincrement().primaryKey(),
+  questSlug: varchar("questSlug", { length: 80 }).notNull(),
+  name: varchar("name", { length: 200 }).notNull(),
+  why: varchar("why", { length: 1000 }).notNull(),
+  contact: varchar("contact", { length: 320 }),
+  recommendedBy: int("recommendedBy").notNull(),
+  status: mysqlEnum("status", ["new", "invited", "set_aside"]).default("new").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => ([
+  index("up_council_recommendations_quest_idx").on(t.questSlug, t.status),
+  index("up_council_recommendations_by_idx").on(t.recommendedBy),
+]));
+export type UpCouncilRecommendationRow = typeof upCouncilRecommendations.$inferSelect;
+
+export type UpPartnerLine = { label: string; amount: number; note: string | null };
+
+/** What an organisation sees before it writes a letter of intent. Amounts live here, never in the repo. */
+export const upPartnerPacks = mysqlTable("up_partner_packs", {
+  id: int("id").autoincrement().primaryKey(),
+  questSlug: varchar("questSlug", { length: 80 }).notNull(),
+  organisation: varchar("organisation", { length: 200 }).notNull(),
+  intro: varchar("intro", { length: 2000 }),
+  currency: char("currency", { length: 3 }).default("USD").notNull(),
+  lines: json("lines").$type<UpPartnerLine[]>().notNull(),
+  status: mysqlEnum("status", ["draft", "open", "closed"]).default("draft").notNull(),
+  tokenHash: char("tokenHash", { length: 64 }),
+  tokenExpiresAt: timestamp("tokenExpiresAt"),
+  lettersOnLink: int("lettersOnLink").default(0).notNull(),
+  createdBy: int("createdBy").notNull(),
+  openedBy: int("openedBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (t) => ([
+  uniqueIndex("up_partner_packs_tokenHash_idx").on(t.tokenHash),
+  index("up_partner_packs_quest_idx").on(t.questSlug),
+]));
+export type UpPartnerPackRow = typeof upPartnerPacks.$inferSelect;
+
+/** An organisation's letter of intent: interest only, no money moves and nothing is owed. */
+export const upPartnerLetters = mysqlTable("up_partner_letters", {
+  id: int("id").autoincrement().primaryKey(),
+  packId: int("packId").notNull(),
+  signerName: varchar("signerName", { length: 200 }).notNull(),
+  signerRole: varchar("signerRole", { length: 200 }),
+  signerEmail: varchar("signerEmail", { length: 320 }).notNull(),
+  interests: json("interests").$type<string[]>().notNull(),
+  message: varchar("message", { length: 2000 }),
+  /** The pack exactly as the person saw it. */
+  packSnapshot: json("packSnapshot").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => ([
+  index("up_partner_letters_packId_idx").on(t.packId),
+]));
+export type UpPartnerLetterRow = typeof upPartnerLetters.$inferSelect;
+
+/** Past UP Games, for the passport's picker and the archive. */
+export const upPastGames = mysqlTable("up_past_games", {
+  id: int("id").autoincrement().primaryKey(),
+  title: varchar("title", { length: 160 }).notNull(),
+  place: varchar("place", { length: 160 }).notNull(),
+  startsOn: date("startsOn", { mode: "string" }).notNull(),
+  createdBy: int("createdBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => ([
+  uniqueIndex("up_past_games_title_start_idx").on(t.title, t.startsOn),
+]));
+export type UpPastGameRow = typeof upPastGames.$inferSelect;
+
+// ── United Planet: the archive to Upgrades (0310) ───────────────────────────
+
+/** One game recording's transcript, private. Left-out passages are removed before it is stored. */
+export const upArchiveTranscripts = mysqlTable("up_archive_transcripts", {
+  id: int("id").autoincrement().primaryKey(),
+  title: varchar("title", { length: 200 }).notNull(),
+  pastGameId: int("pastGameId"),
+  recordingUrl: varchar("recordingUrl", { length: 500 }),
+  /** TranscriptSegment[] from shared/upTranscript.ts. */
+  segments: json("segments").$type<{ start: number; speaker: string | null; text: string }[]>().notNull(),
+  partCount: int("partCount").notNull(),
+  nextPart: int("nextPart").default(0).notNull(),
+  /** Parts started and not finished. `since` is 0 when the reading failed. */
+  openParts: json("openParts").$type<{ part: number; since: number }[]>().notNull(),
+  consentConfirmedBy: int("consentConfirmedBy").notNull(),
+  createdBy: int("createdBy").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type UpArchiveTranscriptRow = typeof upArchiveTranscripts.$inferSelect;
+
+/** An Upgrade the reader found in a transcript, waiting for a curator. */
+export const upUpgradeCandidates = mysqlTable("up_upgrade_candidates", {
+  id: int("id").autoincrement().primaryKey(),
+  transcriptId: int("transcriptId").notNull(),
+  part: int("part").notNull(),
+  title: varchar("title", { length: 200 }).notNull(),
+  story: varchar("story", { length: 2000 }).notNull(),
+  questSlugs: json("questSlugs").$type<string[]>().notNull(),
+  /** Copied from the transcript by code, never written by the model. */
+  quote: varchar("quote", { length: 1200 }).notNull(),
+  speaker: varchar("speaker", { length: 120 }),
+  startSec: int("startSec").notNull(),
+  status: mysqlEnum("status", ["new", "approved", "set_aside"]).default("new").notNull(),
+  upgradeId: int("upgradeId"),
+  reviewedBy: int("reviewedBy"),
+  reviewedAt: timestamp("reviewedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => ([
+  index("up_upgrade_candidates_transcript_idx").on(t.transcriptId, t.status),
+]));
+export type UpUpgradeCandidateRow = typeof upUpgradeCandidates.$inferSelect;
+
+/** Where an Upgrade was said. Speaker, words and clip each stay private until a curator shows them. */
+export const upUpgradeSources = mysqlTable("up_upgrade_sources", {
+  id: int("id").autoincrement().primaryKey(),
+  upgradeId: int("upgradeId").notNull(),
+  candidateId: int("candidateId"),
+  pastGameId: int("pastGameId"),
+  quote: varchar("quote", { length: 1200 }).notNull(),
+  speaker: varchar("speaker", { length: 120 }),
+  startSec: int("startSec").notNull(),
+  clipUrl: varchar("clipUrl", { length: 500 }),
+  showSpeaker: boolean("showSpeaker").default(false).notNull(),
+  showQuote: boolean("showQuote").default(false).notNull(),
+  createdBy: int("createdBy").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => ([
+  uniqueIndex("up_upgrade_sources_candidate_idx").on(t.candidateId),
+  index("up_upgrade_sources_upgradeId_idx").on(t.upgradeId),
+]));
+export type UpUpgradeSourceRow = typeof upUpgradeSources.$inferSelect;

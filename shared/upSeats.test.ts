@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { summariseSeats, upFeaturedMissions, upOpenSeats, upSeatName, upSeatNeedLine, UP_SEAT_KEYS } from "./upSeats";
+import { summariseSeats, upFeaturedMissions, upOpenSeats, upSeatCountLabel, upSeatName, upSeatNeedLine, UP_SEAT_KEYS } from "./upSeats";
 
 describe("upSeatName", () => {
   it("drops the article", () => {
@@ -49,10 +49,13 @@ describe("summariseSeats", () => {
 describe("upSeatNeedLine", () => {
   const seat = (key: string) => ({ key, league: "water" as const, count: 1 });
   it("says every state in plain words", () => {
-    expect(upSeatNeedLine([])).toBe("All five seats are open.");
-    expect(upSeatNeedLine(UP_SEAT_KEYS.map(seat))).toBe("Every seat has someone. A curator forms the team next.");
-    expect(upSeatNeedLine(UP_SEAT_KEYS.filter((k) => k !== "researching").map(seat))).toBe("One Architect and every seat is filled.");
-    expect(upSeatNeedLine([seat("building"), seat("researching"), seat("facilitating")])).toBe("Open: Catalyst, Storyteller.");
+    expect(upSeatNeedLine([])).toBe("All five characters are still needed.");
+    expect(upSeatNeedLine(UP_SEAT_KEYS.map(seat))).toBe("All five characters are here. A curator forms the team next.");
+    expect(upSeatNeedLine(UP_SEAT_KEYS.filter((k) => k !== "researching").map(seat))).toBe("One Architect completes the mix.");
+    expect(upSeatNeedLine([seat("building"), seat("researching"), seat("facilitating")])).toBe("Still needed: Catalyst, Storyteller.");
+    expect(upSeatCountLabel([])).toBe("5 characters needed");
+    expect(upSeatCountLabel(UP_SEAT_KEYS.slice(1).map(seat))).toBe("1 character needed");
+    expect(upSeatCountLabel(UP_SEAT_KEYS.map(seat))).toBe("All five characters here");
     expect(upOpenSeats([seat("storytelling")])).toEqual(["building", "researching", "facilitating", "catalyzing"]);
   });
 });

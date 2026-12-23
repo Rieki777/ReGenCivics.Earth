@@ -1,7 +1,7 @@
 /**
  * The home page for someone with a passport (design direction "C · Your
  * orbit", 2026-12-17): their next team call in their own time zone, their
- * missions with their own seat marked, the missions waiting for their
+ * missions with their own character marked, the missions waiting for their
  * character, and their Stars.
  *
  * Seats are aggregates (shared/upSeats.ts). A formed team shows its members'
@@ -13,7 +13,7 @@ import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../../server/routers";
 import { ARCHETYPES } from "@shared/archetypes";
 import { UP_STAR_AWARDS, getUpQuest, upNextGame, type UpLeagueKey } from "@shared/upGame";
-import { UP_SEAT_KEYS, upOpenSeats, upSeatName, upSeatNeedLine } from "@shared/upSeats";
+import { UP_SEAT_KEYS, upOpenSeats, upSeatCountLabel, upSeatName, upSeatNeedLine } from "@shared/upSeats";
 import { SignalButton, formatLocalMeeting, useUpUrl } from "./upUi";
 import { CharacterMark, PassportCard, SeatRow } from "./upOrbit";
 
@@ -24,7 +24,7 @@ type UpUpgrade = Outputs["upGame"]["overview"]["upgrades"][number];
 
 const STAR_WAYS: { what: string; n: number }[] = [
   { what: "Make your passport", n: UP_STAR_AWARDS.passport },
-  { what: "Take a seat on a mission", n: UP_STAR_AWARDS.signal },
+  { what: "Join a mission", n: UP_STAR_AWARDS.signal },
   { what: "Join a team", n: UP_STAR_AWARDS.team },
   { what: "Someone joins with your link", n: UP_STAR_AWARDS.invitationAccepted },
   { what: "Name an Upgrade, as a curator", n: UP_STAR_AWARDS.upgradeNamed },
@@ -64,7 +64,7 @@ function CopyInviteButton({ url }: { url: string }) {
 
 function TeamSeats({ team }: { team: UpTeam }) {
   return (
-    <ul className="up-seats" aria-label={`Your team: ${team.members.length} people`}>
+    <ul className="up-seats" aria-label={`Your team: ${team.members.length} Mission Players`}>
       {team.members.map((m) => {
         const said = `${m.isYou ? "You" : m.name}, ${m.archetypeKey ? upSeatName(m.archetypeKey) : "character not chosen"}`;
         return (
@@ -80,13 +80,12 @@ function TeamSeats({ team }: { team: UpTeam }) {
 
 function MyMission({ upgrade, team, signalled, mine, inviteUrl }: { upgrade: UpUpgrade; team: UpTeam | null; signalled: boolean; mine: string | null; inviteUrl: string }) {
   const { name, league } = questLeague(upgrade);
-  const open = upOpenSeats(upgrade.seats).length;
   return (
     <article className={`up-mission up-mission-${league}`}>
       <div className="up-mission-top">
         <span className="up-mission-quest">{name}</span>
         <span className={team ? "up-mission-left up-mission-formed" : "up-mission-left"}>
-          {team ? "Team formed" : open === 0 ? "Every seat filled" : open === 1 ? "1 seat open" : `${open} seats open`}
+          {team ? "Team formed" : upSeatCountLabel(upgrade.seats)}
         </span>
       </div>
       <h3 className="up-mission-title">
@@ -102,7 +101,7 @@ function MyMission({ upgrade, team, signalled, mine, inviteUrl }: { upgrade: UpU
         ) : (
           <>
             <CopyInviteButton url={inviteUrl} />
-            <SignalButton slug={upgrade.slug} title={upgrade.title} signalled={signalled} teamed={false} idleLabel="Take a seat" />
+            <SignalButton slug={upgrade.slug} title={upgrade.title} signalled={signalled} teamed={false} idleLabel="Join this mission" onLabel="Joined" />
           </>
         )}
       </div>
@@ -118,13 +117,13 @@ function WaitingMission({ upgrade, mine }: { upgrade: UpUpgrade; mine: string })
     <li className={`up-need up-mission-${league}`}>
       <span className="up-mission-quest">{name}</span>
       <Link href={`/upgrades/${upgrade.slug}`} className="up-need-title">{upgrade.title}</Link>
-      <span className="up-need-dots" role="img" aria-label={`${upgrade.seats.length} of 5 seats taken, the ${seat} seat open`}>
+      <span className="up-need-dots" role="img" aria-label={`${upgrade.seats.length} of 5 characters here, a ${seat} still needed`}>
         {UP_SEAT_KEYS.map((k) => {
           const s = byKey.get(k);
           return <span key={k} className={s ? `up-need-dot up-seat-${s.league ?? "none"}` : k === mine ? "up-need-dot up-need-dot-yours" : "up-need-dot"} />;
         })}
       </span>
-      <SignalButton slug={upgrade.slug} title={upgrade.title} signalled={false} teamed={false} idleLabel={`Take the ${seat} seat`} />
+      <SignalButton slug={upgrade.slug} title={upgrade.title} signalled={false} teamed={false} idleLabel={`Join as ${/^[AEIOU]/.test(seat) ? "an" : "a"} ${seat}`} onLabel="Joined" />
     </li>
   );
 }
@@ -164,8 +163,8 @@ export function UpHomeSignedIn({ me, upgrades, firstName }: { me: UpMe; upgrades
     : me.teams.length > 0
       ? "Your team is set."
       : missions.length > 0
-        ? "Your seats are waiting for their teams."
-        : "Take a seat on your first mission.";
+        ? "Your missions are gathering their players."
+        : "Join your first mission.";
   const elements = nextCall ? new Set(nextCall.members.map((m) => m.league).filter(Boolean)).size : 0;
   const character = ARCHETYPES.find((a) => a.key === mine);
 
@@ -203,12 +202,12 @@ export function UpHomeSignedIn({ me, upgrades, firstName }: { me: UpMe; upgrades
               )}
               {oneSeat ? (
                 <a href="#up-mine" className="up-me-tile up-me-tile-link">
-                  <span className="up-me-tile-label">One seat from complete</span>
+                  <span className="up-me-tile-label">One player from complete</span>
                   <span className="up-me-tile-value">{oneSeat.upgrade.title}</span>
                 </a>
               ) : (
                 <a href="#up-waiting" className="up-me-tile up-me-tile-link">
-                  <span className="up-me-tile-label">{missions.length === 1 ? "Your seat" : "Your seats"}</span>
+                  <span className="up-me-tile-label">Your missions</span>
                   <span className="up-me-tile-value">{missions.length === 0 ? "Find your first" : `${missions.length} ${missions.length === 1 ? "mission" : "missions"}`}</span>
                 </a>
               )}
@@ -229,7 +228,7 @@ export function UpHomeSignedIn({ me, upgrades, firstName }: { me: UpMe; upgrades
             <div>
               <h2 className="up-display" id="up-mine-h">Your missions</h2>
               <p className="up-p up-muted">
-                Your seat has the white ring. Share your link with someone who could fill an open seat: when they join with it,{" "}
+                Your character has the white ring. Share your link with someone your mission still needs: when they join with it,{" "}
                 {UP_STAR_AWARDS.invitationAccepted} Stars come to you.
               </p>
             </div>
@@ -242,7 +241,7 @@ export function UpHomeSignedIn({ me, upgrades, firstName }: { me: UpMe; upgrades
             </div>
           ) : (
             <p className="up-p">
-              You haven't taken a seat yet. The missions below are waiting for you, or <Link href="/quests">browse every Quest</Link>.
+              You haven't joined a mission yet. The missions below are waiting for you, or <Link href="/quests">browse every Quest</Link>.
             </p>
           )}
         </div>
@@ -260,7 +259,7 @@ export function UpHomeSignedIn({ me, upgrades, firstName }: { me: UpMe; upgrades
               <h2 className="up-display" id="up-waiting-h">{mineName ? `Missions waiting for a ${mineName}` : "Missions waiting for you"}</h2>
               <p className="up-p up-muted">
                 {mineName
-                  ? `Teams already forming, with the ${mineName} seat still open.`
+                  ? `These missions have players already, and no ${mineName} yet.`
                   : "Choose your character on your passport to see which teams are waiting for you."}
               </p>
             </div>

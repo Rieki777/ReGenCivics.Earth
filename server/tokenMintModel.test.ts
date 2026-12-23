@@ -32,12 +32,12 @@ const LEDGER_WRITERS = [
   "server/db/bounties.ts",
   "server/lib/gratitude-cycles.ts",
   "server/lib/hypha-bridge/webhook-receiver.ts",
+  "server/lib/seedsClaimLedger.ts",
   "server/lib/tierDetector.ts",
   "server/routes/batchJobs.ts",
   "server/routes/players.ts",
   "server/routes/plays.ts",
   "server/routes/questCrews.ts",
-  "server/routes/seedsClaims.ts",
   "server/routes/ship.ts",
 ] as const;
 
@@ -119,11 +119,12 @@ describe("every debit is a claim, a reconcile or a reversal", () => {
    * A debit whose counterparty is somebody else's credit would be a transfer
    * out of a balance, which is the supply model. So the debits are enumerated
    * by their source tag, and a new one has to be argued for here before it can
-   * land. The three that exist all destroy a private token rather than move
+   * land. The four that exist all destroy a private token rather than move
    * it: the claim sends it on chain, the reconcile un-does a refund the chain
-   * contradicted, and the reversal un-does a bounty credit.
+   * contradicted, the reversal un-does a bounty credit, and a denied SEEDS
+   * claim un-does the credit that claim made (ADR-86).
    */
-  const ALLOWED_DEBIT_SOURCES = ["claim_pending", "claim_reconciled_debit", "bounty_reversed"];
+  const ALLOWED_DEBIT_SOURCES = ["claim_pending", "claim_reconciled_debit", "bounty_reversed", "seeds_claim_denied"];
 
   it("finds every debit site and every one carries an allowed source", () => {
     const found: string[] = [];

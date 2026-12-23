@@ -15,7 +15,7 @@ export function usePendingAfterSignIn() {
   const utils = trpc.useUtils();
   const signal = trpc.upGame.signal.useMutation({
     onSuccess: () => {
-      toast.success("Signalled. A curator forms teams from everyone who signals.");
+      toast.success("You're a Mission Player now. A curator forms teams from each mission's players.");
       utils.upGame.overview.invalidate();
       utils.upGame.me.invalidate();
       utils.upGame.upgrade.invalidate();

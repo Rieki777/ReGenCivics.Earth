@@ -57,6 +57,12 @@ Someone who offers without an account gets a private link to that one offer: its
 - [ ] **Examples write nothing.** The practice receipt returns before a token is issued, and withdraw and reply refuse example campaigns.
 - [ ] Pinned by `server/offer-status.test.ts` (hash-only storage and expiry, the key set, one NOT_FOUND for every bad token on every procedure, withdraw and reply rules, the daily cap, both rate limits, fresh links in the emails, the tracking exclusion, the owner check on `withdrawContribution`), `server/arrival-notes.test.ts` (the note never reaches a public read) and `client/src/pages/OfferStatus.test.tsx` (the fragment is gone before the first call).
 
+United Planet's Council invitations and Partner pages (ADR-88) follow the same pattern: `server/lib/upAccess.ts` (hash, expiry, one NOT_FOUND), `client/src/lib/upPrivateLink.ts` (the fragment leaves the address bar before anything records it), 60 days, POST only. An invitation is opened without an account and answered with one, inside a transaction that locks the Council, so one link gives one place even when two people press yes at once.
+
+- [ ] **A link waiting for a sign-in lapses.** Keep it in the tab. Copy it to localStorage only as someone goes to sign in, take that copy once, and drop it after an hour (`carryUpPrivateLink`). Without that, the next person to use a shared device finds it (2026-12-22).
+- [ ] **Error reports don't carry it either.** Sentry's Node SDK attaches request bodies, and a Drizzle error's message holds the failed query's values. `server/lib/sentryServerScrub.ts` drops both (2026-12-22; until then an error during a private link's request would have sent the live token). A new private router gets added to `PRIVATE_ROUTES` there.
+- [ ] **Every action on an invitation repeats the rule its creation had.** Renewing a Steward's invitation is the curators' alone, as making one is: a fresh link is a new invitation.
+
 ## 2. Webhooks
 
 For any new inbound webhook:

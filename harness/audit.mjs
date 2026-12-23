@@ -44,6 +44,44 @@ const stories = keys
 
 /** Story-specific steps before measuring (e.g. try to send so the errors show). */
 const BEFORE = {
+  // The SEEDS claim page (ADR-86): what people see after pressing the button.
+  "claim-seeds-start": async (page) => {
+    await page.getByRole("textbox", { name: "SEEDS Account Name" }).fill("anaribeiro12");
+    await page.getByRole("button", { name: "Look Up My Account" }).click();
+    await page.getByRole("alert").waitFor();
+  },
+  "claim-seeds-less": async (page) => {
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.waitForTimeout(200);
+  },
+  "claim-seeds-wallet": async (page) => {
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.waitForTimeout(200);
+  },
+  "claim-seeds-custom-errors": async (page) => {
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.waitForTimeout(200);
+  },
+  "claim-seeds-sent": async (page) => {
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: "Send for review" }).click();
+    await page.getByText("We have your claim").waitFor();
+  },
+  "admin-seeds-claim": async (page) => {
+    await page.getByText("ana@example.org").first().click();
+    await page.getByText("Submitted answers").waitFor();
+  },
+  "admin-seeds-claim-deny": async (page) => {
+    await page.getByText("ana@example.org").first().click();
+    await page.getByRole("button", { name: "Deny" }).click();
+    await page.getByRole("alertdialog").waitFor();
+    await page.getByLabel("Message to the claimant (optional)").fill("The balance in your screenshot does not match the account.");
+    await page.waitForTimeout(300);
+  },
+  "admin-seeds-claim-denied": async (page) => {
+    await page.getByText("ana@example.org").first().click();
+    await page.getByText("Submitted answers").waitFor();
+  },
   "share-panel": async (page) => {
     await page.getByRole("button", { name: "Share this quest" }).click();
     await page.getByRole("dialog", { name: /^Share / }).waitFor();
@@ -56,6 +94,47 @@ const BEFORE = {
     await page.getByRole("button", { name: "Cooperative" }).click();
     await page.getByRole("dialog", { name: "Jump to section" }).waitFor();
     await page.waitForTimeout(300);
+  },
+  // United Planet's Councils (2026-12-22): the forms people open, with a try
+  // to send so the errors show, a private link shown once, and a filled-in
+  // Partner letter.
+  "up-council-standing": async (page) => {
+    await page.getByRole("button", { name: "Change what I wrote" }).click();
+    await page.getByRole("textbox", { name: "What you'd bring" }).fill("Short");
+    await page.getByRole("button", { name: "Send it" }).click();
+    await page.waitForTimeout(200);
+  },
+  "up-council-recommend": async (page) => {
+    await page.getByRole("button", { name: "Recommend someone" }).click();
+    await page.getByRole("textbox", { name: "Their name" }).fill("Dr Elif Kaya");
+    await page.getByRole("button", { name: "Send it" }).click();
+    await page.waitForTimeout(200);
+  },
+  "up-council-tools": async (page) => {
+    await page.getByRole("button", { name: "New link for Mira Nair" }).click();
+    await page.getByRole("textbox", { name: "Mira Nair's private link" }).waitFor();
+    await page.getByRole("button", { name: "Make their private link" }).click();
+    await page.waitForTimeout(200);
+  },
+  "up-council-invitation": async (page) => {
+    await page.getByRole("checkbox", { name: "I am under 30" }).check();
+    await page.waitForTimeout(200);
+  },
+  "up-partner": async (page) => {
+    await page.getByRole("button", { name: "Co-hosting its UP Game" }).click();
+    await page.getByRole("textbox", { name: "Your name" }).fill("Lena Vogel");
+    await page.getByRole("button", { name: "Send the letter" }).click();
+    await page.waitForTimeout(200);
+  },
+  "up-curate-partners": async (page) => {
+    await page.getByRole("button", { name: "Change Example Homes's page" }).click();
+    await page.getByRole("button", { name: "Add a line" }).click();
+    await page.waitForTimeout(200);
+  },
+  "up-curate-archive": async (page) => {
+    await page.getByRole("button", { name: "Look at Earth Day, afternoon" }).click();
+    await page.getByRole("button", { name: "Add the transcript" }).click();
+    await page.waitForTimeout(200);
   },
   // The letter of intent (ADR-78), filled in: typed text in every kind of
   // field, a chosen signer and accreditation answer, and a ticked capital.

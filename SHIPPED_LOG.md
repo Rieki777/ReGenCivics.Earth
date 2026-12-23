@@ -23,6 +23,21 @@ Add new entries to the top. Format per entry:
 - **The cooperative page's opening words read over the clouds**: its statement sat on the painting's bright cloud bank at 1.2 to 2.2:1 on phones and 2.3:1 on a computer, found by the coordinator on the live site. A soft shade in the page's blend colour behind the hero's words, and white words, bring every line to 5.8:1 or more from 360 to 1920 wide, measured against the painting's own pixels. ui:audit's story passed it, because the audit measures words against colours and skips pictures.
 - **Left for later**: the service worker's 100 MB precache, in its own pull request.
 
+---
+
+## 2026-12-22 (United Planet): founding Councils, Partner pages, and Upgrades from the archive
+
+- **Why**: Rye asked for all the ways to push the site further, after the December call with Lucian. ADR-88 has the decisions.
+- **Founding Councils**: `/quests/<quest>/council` for every Quest. Up to twelve Council Members around Gaia, invited by private link, with a name showing only after a yes. Gaians can stand, stand behind one person per Quest, and recommend someone. Stewards run their own Quest's Council from the same page.
+- **Bioregions**: one on the passport, where a Quest's Mission Players live, and Councils for one bioregion.
+- **Partner pages**: a private page per organisation with a letter of intent. Amounts live only in the database.
+- **Archive to Upgrades**: curators add a transcript, the reader proposes Upgrades with the exact words and moment, and an approved Upgrade says where it was first heard.
+- **Words**: Council Members and Mission Players across the site, and a test that keeps "seat" out.
+- **Data**: migrations 0309 and 0310. The passport can now hold past games and a bioregion.
+- Open: the archive reader has not read a real transcript yet; 39 past games still need dates; "money buys no voice" and a Council's make-up wait for the charter.
+
+---
+
 ## 2026-12-23 (United Planet): sign-in remembers your mission, and speaks in United Planet's name
 
 - **Why**: the coordinator's review of the live site. Each point was measured before it was changed.
@@ -32,6 +47,17 @@ Add new entries to the top. Format per entry:
 - **Shared Upgrade links** preview with the Upgrade's own title and story (`server/lib/upUpgradeShare.ts`). They all said "Upgrade" before.
 - **A loss found on the way**: signalling an Upgrade again wiped the note you had left on it. It stays now, unless you clear it yourself.
 - **Checks**: 24 steps through the real sign-in on a local server with the scratch database; unit and database tests, and the shared-device ones fail on the code they replace; three security review passes; readability audit clean on the four screens involved.
+
+## 2026-12-22: SEEDS claims take a custom total with proof, from the form to the decision
+
+- **Why**: a claimant could not change their total or upload evidence on `/claim-seeds`. The custom form only showed for accounts we had no records for, the server cut a higher total back to the records, and any file over about 1.5 MB failed while the form promised 10 MB (ADR-86).
+- **The claim page**: after the lookup it asks whether the total is right. "My total is different" opens a total in USD that reads back what it understood, how they got to it, up to 6 files and 10 links, and what counts as proof with a link to their own account on the Telos explorer. A signed-out person signs in and comes back to what they typed (the old draft reopened on an empty page). Every blocked step says what is missing.
+- **True claims only**: the page, the confirm box, the article and the denial email all say that false proof denies the whole claim, the purchases in the sales contract included, and closes the SEEDS account to new claims.
+- **Deciding a claim** (Admin, SEEDS Claims): every claim can be approved, denied or sent back for more proof, with a message that goes in the claimant's email and notice. Approving credits the difference, denying takes back all of it, and the dialog says the number first. A denied account can be opened to its real owner. The owner gets a notice when a custom claim arrives.
+- **Who owns a claim**: `seeds_claims.userId` (migration 0304). Nobody else can replace the wallet or amount on it.
+- **Proven** on the scratch database: `server/seeds-claims.test.ts` (in `test:integration`), and a browser run on desktop and phone from the plain claim through a 6 MB screenshot, approval, denial, release, sign-in halfway and a second round of proof.
+- **The audit learned** to catch a button's words running past its own sides, and stopped calling a strong focus ring faint on a field the page focuses itself.
+- **Claims are open until December 31, 2028** (Rye, 2026-12-23). The page used to say September 22, 2026, and nothing enforced it. The date lives in `shared/seedsClaims.ts`; the page, the article and the server read it, and new claims stop once that day has ended everywhere. A claim we sent back for more proof can still be answered after that.
 
 ## 2026-12-22 (United Planet): Lucian's answers, on the site
 

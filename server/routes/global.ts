@@ -1,5 +1,5 @@
 // server/routes/global.ts
-import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
+import { protectedProcedure, publicProcedure, rateLimited, router } from "../_core/trpc";
 import { z } from "zod";
 import * as db from "../db";
 import { getDb } from "../db";
@@ -76,6 +76,7 @@ function validateMimeVsContent(base64Data: string, claimedType: string): boolean
 
 export const filesRouter = router({
   upload: protectedProcedure
+    .use(rateLimited({ windowMs: 60 * 1000, max: 30 }))
     .input(z.object({
       fileName: z.string(),
       fileData: z.string(), // Base64 encoded

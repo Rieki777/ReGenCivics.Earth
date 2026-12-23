@@ -7,6 +7,7 @@ import { getUpQuest } from "@shared/upGame";
 import { UP_SITE_NAME } from "@shared/upMeta";
 import { CopyField, StatusBadge, useUpSignIn, useUpUrl } from "./upUi";
 import UpNotFound from "./UpNotFound";
+import { formatTimecode } from "@shared/upTranscript";
 
 export default function UpUpgrade({ slug }: { slug: string }) {
   const query = trpc.upGame.upgrade.useQuery({ slug }, { staleTime: 15_000 });
@@ -33,7 +34,7 @@ export default function UpUpgrade({ slug }: { slug: string }) {
   };
   const signal = trpc.upGame.signal.useMutation({
     onSuccess: () => {
-      toast.success(mine ? "Saved." : "Signalled. A curator forms teams from everyone who signals.");
+      toast.success(mine ? "Saved." : "You're a Mission Player now. A curator forms teams from each mission's players.");
       refresh();
     },
     onError: (e) => toast.error(e.message),
@@ -64,12 +65,13 @@ export default function UpUpgrade({ slug }: { slug: string }) {
           })}
         </div>
         {u.sourceNote && <p className="up-p up-muted up-small">{u.sourceNote}</p>}
+        <WhereSaid sources={query.data.sources} />
 
         <div className="up-grid up-grid-2" style={{ marginTop: 20 }}>
           <div className="up-card">
             <h2 className="up-h2">Who's in</h2>
             <div className="up-score">
-              <div className="up-stat"><span className="up-stat-value">{u.signals}</span><span className="up-stat-label">want to work on this</span></div>
+              <div className="up-stat"><span className="up-stat-value">{u.signals}</span><span className="up-stat-label">{u.signals === 1 ? "Mission Player" : "Mission Players"}</span></div>
               <div className="up-stat"><span className="up-stat-value">{u.waiting}</span><span className="up-stat-label">waiting for a team</span></div>
               <div className="up-stat"><span className="up-stat-value">{u.teams}</span><span className="up-stat-label">{u.teams === 1 ? "team" : "teams"}</span></div>
             </div>
@@ -137,5 +139,31 @@ export default function UpUpgrade({ slug }: { slug: string }) {
         </div>
       </div>
     </section>
+  );
+}
+
+/** The moment in a game this Upgrade was said, as far as a curator has opened it up. */
+function WhereSaid({ sources }: { sources: { id: number; game: { title: string; place: string } | null; speaker: string | null; quote: string | null; startSec: number | null; clipUrl: string | null }[] }) {
+  const shown = sources.filter((s) => s.game || s.quote || s.clipUrl);
+  if (shown.length === 0) return null;
+  return (
+    <div className="up-stack up-where-said">
+      {shown.map((s) => (
+        <blockquote key={s.id} className="up-said">
+          {s.quote && <p className="up-p">{s.quote}</p>}
+          <footer className="up-small up-muted">
+            {[s.speaker, s.game ? `${s.speaker || s.quote ? "in" : "Said in"} ${s.game.title}, ${s.game.place}` : null].filter(Boolean).join(", ") || "Said in an UP Game"}
+            {s.clipUrl && (
+              <>
+                {". "}
+                <a href={s.clipUrl} target="_blank" rel="noopener noreferrer">
+                  Hear it{s.startSec !== null ? ` at ${formatTimecode(s.startSec)}` : ""}
+                </a>
+              </>
+            )}
+          </footer>
+        </blockquote>
+      ))}
+    </div>
   );
 }

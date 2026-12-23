@@ -59,6 +59,7 @@ const SAMPLES = {
  */
 const UP_SAMPLES = {
   "/quests/:slug": "/quests/nutritious-food",
+  "/quests/:slug/council": "/quests/nutritious-food/council",
   "/leagues/:league": "/leagues/fire",
   "/upgrades/:slug": "/upgrades/school-meals-from-nearby-farms",
   "/invite/:token": "/invite/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",

@@ -173,8 +173,8 @@
 .core-root .disclosure { max-width: 760px; margin: 0 auto; background: #fff; border: 1px solid var(--parchment-soft); border-radius: var(--core-radius); box-shadow: 0 4px 20px rgba(26, 71, 42, .06); overflow: hidden; }
 .core-root .disclosure > summary { list-style: none; cursor: pointer; padding: 24px 28px; font-family: var(--font-accent); font-size: clamp(1.3rem, 1.1rem + .8vw, 1.6rem); color: var(--forest-deep); display: flex; align-items: center; justify-content: space-between; gap: 18px; }
 .core-root .disclosure > summary::-webkit-details-marker { display: none; }
-.core-root .disclosure > summary::after { content: "+"; flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; background: var(--spring-soft); color: var(--forest-deep); display: grid; place-items: center; font-family: var(--font-body); font-size: 1.5rem; line-height: 1; transition: background .2s ease; }
-.core-root .disclosure[open] > summary::after { content: "\2212"; }
+.core-root .disclosure > summary::after { content: "+"; content: "+" / ""; flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; background: var(--spring-soft); color: var(--forest-deep); display: grid; place-items: center; font-family: var(--font-body); font-size: 1.5rem; line-height: 1; transition: background .2s ease; }
+.core-root .disclosure[open] > summary::after { content: "\2212"; content: "\2212" / ""; }
 .core-root .disclosure > summary:hover::after { background: var(--spring-base); }
 .core-root .disclosure .disclosure-body { padding: 0 28px 26px; }
 .core-root .disclosure .disclosure-body p { color: var(--forest-moss); }

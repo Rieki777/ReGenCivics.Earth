@@ -322,13 +322,16 @@ export function SignalButton({
   signalled,
   teamed,
   idleLabel = "I want to work on this",
+  onLabel = "Signalled",
 }: {
   slug: string;
   title: string;
   signalled: boolean;
   teamed: boolean;
-  /** The words on the button before signalling: the home page's seats say "Take a seat". */
+  /** The words on the button before signalling: the home page's missions say "Join this mission". */
   idleLabel?: string;
+  /** And after it: a mission says "Joined". */
+  onLabel?: string;
 }) {
   const { isAuthenticated } = useAuth();
   const signIn = useUpSignIn();
@@ -341,7 +344,7 @@ export function SignalButton({
   const signal = trpc.upGame.signal.useMutation({
     onSuccess: () => {
       toast.success(
-        "Signalled. A curator forms teams from everyone who signals."
+        "You're a Mission Player now. A curator forms teams from each mission's players."
       );
       refresh();
     },
@@ -365,11 +368,11 @@ export function SignalButton({
         type="button"
         className="up-btn up-btn-small up-signal-on"
         aria-pressed="true"
-        aria-label={`Signalled: ${title}. Press to take your signal back.`}
+        aria-label={`${onLabel}: ${title}. Press to take your signal back.`}
         disabled={unsignal.isPending}
         onClick={() => unsignal.mutate({ upgradeSlug: slug })}
       >
-        Signalled
+        {onLabel}
       </button>
     );
   }
@@ -430,8 +433,8 @@ export function UpgradeCard({
           {upgrade.signals === 0
             ? "Be the first to signal this"
             : upgrade.signals === 1
-              ? "1 Gaian wants to work on this"
-              : `${upgrade.signals} Gaians want to work on this`}
+              ? "1 Mission Player"
+              : `${upgrade.signals} Mission Players`}
           {upgrade.teams > 0
             ? `, ${upgrade.teams} ${upgrade.teams === 1 ? "team" : "teams"}`
             : ""}

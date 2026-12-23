@@ -4,9 +4,11 @@ import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { ARCHETYPES } from "@shared/archetypes";
-import { UP_COUNCIL_ROLES, UP_LEAGUES, type UpLeagueKey } from "@shared/upGame";
+import { getUpQuest, UP_COUNCIL_ROLES, UP_LEAGUES, type UpLeagueKey } from "@shared/upGame";
+import { UP_COUNCIL_KIND_LABEL } from "@shared/upCouncil";
 import { blocksToUtcHours, UP_DAY_PARTS, UP_WEEKDAYS, UP_WEEKDAYS_SHORT, utcHoursToBlocks, type UpBlock } from "@shared/upAvailability";
 import { CopyField, ElementLabel, ElementMark, formatLocalMeeting, useUpSignIn, useUpUrl } from "./upUi";
+import { UpBioregionField } from "./UpBioregionField";
 
 type Form = {
   league: UpLeagueKey | null;
@@ -14,6 +16,9 @@ type Form = {
   councilRoles: string[];
   homePlace: string;
   gamesPlayed: string;
+  bioregionId: number | null;
+  pastGameIds: number[];
+  playedEveryGame: boolean;
   consentRecall: boolean;
   consentAttribution: boolean;
   consentAgent: boolean;
@@ -26,6 +31,9 @@ const EMPTY: Form = {
   councilRoles: [],
   homePlace: "",
   gamesPlayed: "",
+  bioregionId: null,
+  pastGameIds: [],
+  playedEveryGame: false,
   consentRecall: false,
   consentAttribution: false,
   consentAgent: false,
@@ -93,6 +101,9 @@ function PassportBody({ userName }: { userName: string }) {
         councilRoles: p.councilRoles,
         homePlace: p.homePlace ?? "",
         gamesPlayed: p.gamesPlayed ?? "",
+        bioregionId: p.bioregionId,
+        pastGameIds: p.pastGameIds,
+        playedEveryGame: p.playedEveryGame,
         consentRecall: p.consentRecall,
         consentAttribution: p.consentAttribution,
         consentAgent: p.consentAgent,
@@ -146,6 +157,9 @@ function PassportBody({ userName }: { userName: string }) {
       councilRoles: form.councilRoles,
       homePlace: form.homePlace.trim() || null,
       gamesPlayed: form.gamesPlayed.trim() || null,
+      bioregionId: form.bioregionId,
+      pastGameIds: form.pastGameIds,
+      playedEveryGame: form.playedEveryGame,
       consentRecall: form.consentRecall,
       consentAttribution: form.consentAttribution,
       consentAgent: form.consentAgent,
@@ -186,6 +200,17 @@ function PassportBody({ userName }: { userName: string }) {
           )}
         </div>
       </section>
+
+      {data && data.councils.length > 0 && (
+        <section className="up-section" aria-labelledby="up-p-councils">
+          <div className="up-wrap">
+            <h2 className="up-h2" id="up-p-councils">Your Councils</h2>
+            <ul className="up-member-list">
+              {data.councils.map((c) => <CouncilPlace key={c.memberId} place={c} />)}
+            </ul>
+          </div>
+        </section>
+      )}
 
       {data && data.teams.length > 0 && (
         <section className="up-section" id="teams" aria-labelledby="up-p-teams">
@@ -250,7 +275,7 @@ function PassportBody({ userName }: { userName: string }) {
             <fieldset className="up-field" style={{ border: 0, padding: 0, margin: "0 0 18px" }}>
               <legend className="up-label">Council roles that call you</legend>
               <span className="up-hint" style={{ display: "block", marginBottom: 6 }}>
-                Optional. Each Quest Council seats twelve people. Choose any that fit.
+                Optional. Each Quest Council is up to twelve people. Choose any that fit.
               </span>
               <div className="up-choices">
                 {UP_COUNCIL_ROLES.map((r) => (
@@ -275,11 +300,21 @@ function PassportBody({ userName }: { userName: string }) {
                 <label className="up-label" htmlFor="up-home">Where you live</label>
                 <input id="up-home" className="up-input" maxLength={120} value={form.homePlace} onChange={(e) => setForm((f) => ({ ...f, homePlace: e.target.value }))} placeholder="Town and country" />
               </div>
-              <div className="up-field">
-                <label className="up-label" htmlFor="up-games">UP Games you've played</label>
-                <input id="up-games" className="up-input" maxLength={500} value={form.gamesPlayed} onChange={(e) => setForm((f) => ({ ...f, gamesPlayed: e.target.value }))} placeholder="Bhutan 2025, Costa Rica 2024" />
-              </div>
+              <UpBioregionField
+                id="up-bioregion"
+                label="Your bioregion"
+                hint="A Quest names a bioregion once at least three of its people live there. It never says who."
+                value={form.bioregionId}
+                onChange={(bioregionId) => setForm((f) => ({ ...f, bioregionId }))}
+              />
             </div>
+
+            <GamesPlayed
+              ids={form.pastGameIds}
+              every={form.playedEveryGame}
+              other={form.gamesPlayed}
+              onChange={(next) => setForm((f) => ({ ...f, ...next }))}
+            />
 
             <fieldset className="up-field" style={{ border: 0, padding: 0, margin: "0 0 18px" }}>
               <legend className="up-label">When you can meet</legend>
@@ -513,5 +548,86 @@ function TeamCard({ team, onLeave, leaving }: { team: Team; onLeave: () => void;
         </div>
       )}
     </article>
+  );
+}
+
+type Place = { memberId: number; questSlug: string; bioregionName: string | null; kind: "member" | "steward" | "partner"; councilRole: string | null; isFounding: boolean };
+
+/** One Council this person sits on, with the badge of having founded it. */
+function CouncilPlace({ place }: { place: Place }) {
+  const utils = trpc.useUtils();
+  const [sure, setSure] = useState(false);
+  const quest = getUpQuest(place.questSlug);
+  const stepDown = trpc.upCouncil.stepDown.useMutation({
+    onSuccess: () => {
+      toast.success("You've stepped down. Your name is off the Council's page.");
+      utils.upGame.me.invalidate();
+      utils.upCouncil.council.invalidate();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const role = UP_COUNCIL_ROLES.find((r) => r.key === place.councilRole);
+  return (
+    <li className="up-card up-member up-member-lead">
+      <p className="up-member-what">{place.isFounding ? "Founding " : ""}{UP_COUNCIL_KIND_LABEL[place.kind]}</p>
+      <h3 className="up-h3">
+        <Link href={`/quests/${place.questSlug}/council`} className="up-heading-link">
+          {quest?.name ?? "Quest"}{place.bioregionName ? `, ${place.bioregionName}` : ""}
+        </Link>
+      </h3>
+      {role && <p className="up-p up-muted">{role.name}. {role.line}</p>}
+      <button
+        type="button"
+        className={`up-btn up-btn-small ${sure ? "up-btn-danger" : "up-btn-ghost"}`}
+        disabled={stepDown.isPending}
+        onBlur={() => setSure(false)}
+        onClick={() => (sure ? stepDown.mutate({ memberId: place.memberId }) : setSure(true))}
+      >
+        {sure ? "Press again to step down" : "Step down"}
+      </button>
+    </li>
+  );
+}
+
+/** The games already played, as a list to choose from, with room for any it lacks. */
+function GamesPlayed({
+  ids,
+  every,
+  other,
+  onChange,
+}: {
+  ids: number[];
+  every: boolean;
+  other: string;
+  onChange: (next: { pastGameIds?: number[]; playedEveryGame?: boolean; gamesPlayed?: string }) => void;
+}) {
+  const games = trpc.upCouncil.games.list.useQuery(undefined, { staleTime: 5 * 60_000 });
+  return (
+    <fieldset className="up-field up-fieldset">
+      <legend className="up-label">UP Games you've played</legend>
+      <div className="up-choices">
+        <button type="button" className="up-choice" aria-pressed={every} onClick={() => onChange({ playedEveryGame: !every })}>
+          Every single one
+        </button>
+        {!every &&
+          (games.data ?? []).map((g) => {
+            const on = ids.includes(g.id);
+            return (
+              <button key={g.id} type="button" className="up-choice" aria-pressed={on} onClick={() => onChange({ pastGameIds: on ? ids.filter((n) => n !== g.id) : [...ids, g.id] })}>
+                <span>
+                  {g.title}
+                  <span className="up-choice-sub">{g.place}, {g.startsOn.slice(0, 4)}</span>
+                </span>
+              </button>
+            );
+          })}
+      </div>
+      {!every && (
+        <>
+          <label className="up-label up-games-other" htmlFor="up-games">Any others</label>
+          <input id="up-games" className="up-input" maxLength={500} value={other} onChange={(e) => onChange({ gamesPlayed: e.target.value })} placeholder="Where and when" />
+        </>
+      )}
+    </fieldset>
   );
 }

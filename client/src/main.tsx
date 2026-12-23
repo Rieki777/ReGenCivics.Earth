@@ -160,10 +160,14 @@ function trpcFetch(input: RequestInfo | URL, init?: RequestInit) {
 // own. A batch answers when its slowest member does, and events.list (which
 // runs the catalog sync) takes seconds; the live-pause flag riding with it
 // left /schedule showing calendar buttons for a paused series until then.
+//
+// Uploads always go alone: the server reads a body over 2mb only on the exact
+// path /api/trpc/files.upload (server/_core/upload-body.ts), and a batch would
+// put a second procedure's name in the URL.
 const trpcClient = trpc.createClient({
   links: [
     splitLink({
-      condition: (op) => op.context.skipBatch === true,
+      condition: (op) => op.context.skipBatch === true || op.path === "files.upload",
       true: httpLink({ url: "/api/trpc", transformer: superjson, fetch: trpcFetch }),
       false: httpBatchLink({ url: "/api/trpc", transformer: superjson, fetch: trpcFetch }),
     }),

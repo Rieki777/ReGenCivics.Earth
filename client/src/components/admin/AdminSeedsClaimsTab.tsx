@@ -30,6 +30,7 @@ import {
   Check,
   X,
   Flag,
+  Unlock,
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
@@ -46,8 +47,11 @@ import {
   formatClaimStatus,
   formatClaimTokens,
   formatClaimUsd,
+  isEvidenceImage,
   parseEvidenceUrls,
 } from "@/lib/seedsClaimsUi";
+import { cdnImg } from "@/lib/utils";
+import { telosAccountUrl } from "@shared/seedsClaims";
 
 export type SeedsClaimRow = {
   id: number;
@@ -69,7 +73,18 @@ export type SeedsClaimRow = {
   reviewedBy: number | null;
   createdAt: string | Date;
   updatedAt: string | Date;
+  /** Who filed it. Null when it was sent signed out. */
+  userId?: number | null;
+  /** $ReGen this claim has on a profile right now. */
+  creditedRegen?: number;
 };
+
+type ClaimAction = "approve" | "deny" | "flag" | "release";
+
+/** An upload of ours, so its picture can load without telling another site who is reviewing. */
+function isOwnImage(url: string): boolean {
+  return isEvidenceImage(url) && /^https:\/\/assets\.regencivics\.earth\//.test(url);
+}
 
 function DetailField({
   label,
@@ -108,10 +123,13 @@ export function SeedsClaimDetail({
   onAction,
 }: {
   claim: SeedsClaimRow;
-  onAction: (claim: SeedsClaimRow, action: "approve" | "deny" | "flag") => void;
+  onAction: (claim: SeedsClaimRow, action: ClaimAction) => void;
 }) {
   const evidence = parseEvidenceUrls(claim.evidenceUrls);
-  const hasVariance = claim.claimedUsdAmount !== claim.originalUsdTotal;
+  const difference = claim.claimedUsdAmount - claim.originalUsdTotal;
+  const credited = claim.creditedRegen ?? 0;
+  // Denied, and already opened to a new claim (adminRelease clears both).
+  const released = claim.status === "denied" && claim.userId == null && !claim.email;
 
   return (
     <div className="p-6 bg-[#f0ebe3]/20 border-t border-[#1a472a]/10 space-y-6">
@@ -137,10 +155,10 @@ export function SeedsClaimDetail({
                 ${formatClaimUsd(claim.claimedUsdAmount)}
               </div>
             </div>
-            {hasVariance && (
-              <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">
+            {Math.abs(difference) >= 0.01 && (
+              <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1">
                 <AlertTriangle className="w-3 h-3 inline mr-1" />
-                Variance detected
+                ${formatClaimUsd(Math.abs(difference))} {difference > 0 ? "more" : "less"} than our records
               </div>
             )}
           </div>
@@ -172,12 +190,18 @@ export function SeedsClaimDetail({
           <DetailField label="$ReGen tokens">
             {formatClaimTokens(claim.regenAmount)}
           </DetailField>
-          <DetailField label="Dispute">
+          <DetailField label="On their profile from this claim">
+            {formatClaimTokens(credited)} $ReGen
+          </DetailField>
+          <DetailField label="Signed in when they sent it">
+            {claim.userId != null ? `Yes, user #${claim.userId}` : "No, so there is no profile to credit"}
+          </DetailField>
+          <DetailField label="Custom claim">
             {claim.isDispute ? "Yes" : "No"}
           </DetailField>
           <DetailField label="Sold, spent, or transferred any SEEDS?">
             {claim.isDispute
-              ? "Dispute path"
+              ? "They sent their own total"
               : Number(claim.spentUsdAmount) > 0
                 ? "Yes"
                 : "No, still holds all SEEDS"}
@@ -194,20 +218,36 @@ export function SeedsClaimDetail({
 
         <DetailField label="Supporting Evidence">
           {evidence.length > 0 ? (
-            <ul className="space-y-1">
-              {evidence.map((url, i) => (
-                <li key={`${url}-${i}`}>
-                  <a
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[#4a7c59] hover:underline inline-flex items-center gap-1 break-all"
-                  >
-                    {evidence.length === 1 ? "View evidence" : `Evidence ${i + 1}`}
-                    <ExternalLink className="w-3 h-3 flex-shrink-0" />
-                  </a>
-                </li>
-              ))}
+            <ul className="mt-1 flex flex-wrap items-start gap-3">
+              {evidence.map((url, i) => {
+                const name = evidence.length === 1 ? "View evidence" : `Evidence ${i + 1}`;
+                return (
+                  <li key={`${url}-${i}`} className="max-w-full">
+                    <a
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 max-w-full flex-col justify-center gap-1 text-[#1a472a] underline"
+                    >
+                      {isOwnImage(url) && (
+                        <img
+                          src={cdnImg(url)}
+                          alt=""
+                          loading="lazy"
+                          className="h-40 w-40 rounded-lg border border-[#1a472a]/20 bg-white object-cover object-top"
+                        />
+                      )}
+                      <span className="inline-flex items-center gap-1 break-all">
+                        {name}
+                        <ExternalLink className="w-3 h-3 flex-shrink-0" aria-hidden="true" />
+                      </span>
+                      {!url.startsWith("https://assets.regencivics.earth/") && (
+                        <span className="break-all text-xs text-[#1a472a]/80">{url}</span>
+                      )}
+                    </a>
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <span className="text-[#1a472a]/60">None</span>
@@ -219,31 +259,35 @@ export function SeedsClaimDetail({
         <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg">
           <div className="flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 text-amber-700 mt-0.5 flex-shrink-0" />
-            <h4 className="font-medium text-amber-900 text-sm">This claim is a dispute</h4>
+            <div className="min-w-0 space-y-1 text-sm text-amber-900">
+              <h4 className="font-medium">This is a custom claim</h4>
+              <p>
+                They entered their own total, and nothing is credited until you approve it. Check the account
+                on the explorer against the evidence. If any of it is false, deny the claim: that covers the
+                whole claim, the purchases on record included.
+              </p>
+            </div>
           </div>
         </div>
       )}
 
       <div>
         <a
-          href={`https://eosauthority.com/account/${claim.seedsAccount}?network=telos`}
+          href={telosAccountUrl(claim.seedsAccount)}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-sm text-[#4a7c59] hover:underline inline-flex items-center gap-1"
+          className="text-sm text-[#1a472a] underline inline-flex min-h-11 items-center gap-1"
         >
-          View on Telos Blockchain
+          Check {claim.seedsAccount} on the Telos explorer
           <ExternalLink className="w-3 h-3" />
         </a>
       </div>
 
       <div className="space-y-2">
-        <label className="text-sm font-medium text-[#1a472a]">Admin Notes</label>
-        <textarea
-          defaultValue={claim.adminNotes || ""}
-          readOnly
-          rows={3}
-          className="w-full p-3 text-sm border border-[#1a472a]/60 rounded-lg bg-white text-[#1a472a] resize-none"
-        />
+        <h4 className="text-sm font-medium text-[#1a472a]">Team notes and history</h4>
+        <p className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-[#1a472a]/20 bg-white p-3 text-sm text-[#1a472a]">
+          {claim.adminNotes || "Nothing yet."}
+        </p>
       </div>
 
       <div className="text-xs text-[#1a472a]/75 space-y-1">
@@ -257,34 +301,54 @@ export function SeedsClaimDetail({
         )}
       </div>
 
-      {claim.status === "pending" && (
-        <div className="flex gap-2 pt-4 border-t border-[#1a472a]/10">
-          <Button
-            size="sm"
-            className="bg-green-600 hover:bg-green-700 text-white"
-            onClick={() => onAction(claim, "approve")}
-          >
-            <Check className="w-4 h-4 mr-2" />
-            Approve
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            className="border-red-200 text-red-700 hover:bg-red-50"
-            onClick={() => onAction(claim, "deny")}
-          >
-            <X className="w-4 h-4 mr-2" />
-            Deny
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            className="border-amber-200 text-amber-700 hover:bg-amber-50"
-            onClick={() => onAction(claim, "flag")}
-          >
-            <Flag className="w-4 h-4 mr-2" />
-            Flag
-          </Button>
+      {released ? (
+        <p className="border-t border-[#1a472a]/10 pt-4 text-sm text-[#1a472a]">
+          This SEEDS account is open. The next person to claim it gets reviewed here.
+        </p>
+      ) : (
+        // Every decision but the one it already has. Until ADR-86 only pending
+        // claims had buttons, so a flagged claim could never be decided and an
+        // approved one that turned out false could not be denied.
+        <div className="flex flex-wrap gap-2 pt-4 border-t border-[#1a472a]/10">
+          {claim.status !== "approved" && (
+            <Button
+              className="min-h-11 bg-green-700 hover:bg-green-800 text-white"
+              onClick={() => onAction(claim, "approve")}
+            >
+              <Check className="w-4 h-4 mr-2" />
+              Approve
+            </Button>
+          )}
+          {claim.status !== "denied" && (
+            <Button
+              variant="outline"
+              className="min-h-11 border-red-700 bg-white text-red-700 hover:bg-red-50 hover:text-red-800"
+              onClick={() => onAction(claim, "deny")}
+            >
+              <X className="w-4 h-4 mr-2" />
+              Deny
+            </Button>
+          )}
+          {claim.status !== "flagged" && (
+            <Button
+              variant="outline"
+              className="min-h-11 border-amber-700 bg-white text-amber-800 hover:bg-amber-50 hover:text-amber-900"
+              onClick={() => onAction(claim, "flag")}
+            >
+              <Flag className="w-4 h-4 mr-2" />
+              Ask for more proof
+            </Button>
+          )}
+          {claim.status === "denied" && (
+            <Button
+              variant="outline"
+              className="min-h-11 border-[#1a472a]/60 bg-white text-[#1a472a] hover:bg-[#f0ebe3] hover:text-[#1a472a]"
+              onClick={() => onAction(claim, "release")}
+            >
+              <Unlock className="w-4 h-4 mr-2" />
+              Open this account to its real owner
+            </Button>
+          )}
         </div>
       )}
     </div>
@@ -396,8 +460,8 @@ const ClaimStatsGrid = memo(function ClaimStatsGrid({
 
       <Card className="bg-gradient-to-br from-amber-50 to-transparent border-amber-200">
         <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-medium text-amber-700">
-            Disputes
+          <CardTitle className="text-sm font-medium text-amber-800">
+            Custom claims
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -416,7 +480,7 @@ const ClaimStatsGrid = memo(function ClaimStatsGrid({
 
       <Card className="bg-gradient-to-br from-amber-50/50 to-transparent border-amber-200">
         <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-medium text-amber-700">Flagged</CardTitle>
+          <CardTitle className="text-sm font-medium text-amber-800">Flagged</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="text-2xl font-bold text-amber-800">{(stats as any).flaggedCount ?? 0}</div>
@@ -425,7 +489,7 @@ const ClaimStatsGrid = memo(function ClaimStatsGrid({
 
       <Card className="bg-gradient-to-br from-[#7dd87d]/10 to-transparent border-[#7dd87d]/20 sm:col-span-2">
         <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-medium text-[#4a7c59]">
+          <CardTitle className="text-sm font-medium text-[#1a472a]">
             Total $ReGen Committed
           </CardTitle>
         </CardHeader>
@@ -473,7 +537,7 @@ const ClaimFilterControls = memo(function ClaimFilterControls({
           checked={showDisputes}
           onCheckedChange={onDisputesChange}
         />
-        <span className="text-[#1a472a]">Disputes only</span>
+        <span className="text-[#1a472a]">Custom claims only</span>
       </label>
     </>
   );
@@ -490,7 +554,7 @@ const ClaimListRow = memo(function ClaimListRow({
   claim: SeedsClaimRow;
   expanded: boolean;
   onToggle: (claimId: number) => void;
-  onAction: (claim: SeedsClaimRow, action: "approve" | "deny" | "flag") => void;
+  onAction: (claim: SeedsClaimRow, action: ClaimAction) => void;
 }) {
   return (
     <div>
@@ -552,6 +616,11 @@ const ClaimListRow = memo(function ClaimListRow({
               <Badge variant="outline" className={`text-xs ${getStatusColor(claim.status)}`}>
                 {formatClaimStatus(claim.status)}
               </Badge>
+              {claim.isDispute && (
+                <Badge variant="outline" className="ml-1 border-amber-300 bg-amber-50 text-xs text-amber-900">
+                  Custom
+                </Badge>
+              )}
             </div>
           </div>
           {expanded ? (
@@ -578,36 +647,74 @@ const ClaimListRow = memo(function ClaimListRow({
 });
 
 /**
- * The admin notes box. It holds the text it shows, so a keystroke re-renders
- * this box alone, not the dialog around it. Each change is also written to
- * notesRef in the same event, before any click can run.
+ * One of the dialog's text boxes. It holds the text it shows, so a keystroke
+ * re-renders this box alone, not the dialog around it. Each change is also
+ * written to textRef in the same event, before any click can run.
  */
-function AdminNotesField({ notesRef }: { notesRef: { current: string } }) {
-  const [adminNotes, setAdminNotes] = useState<string>(() => notesRef.current);
+function DialogTextField({
+  id,
+  textRef,
+  maxLength,
+}: {
+  id: string;
+  textRef: { current: string };
+  maxLength: number;
+}) {
+  const [text, setText] = useState<string>(() => textRef.current);
 
   return (
     <textarea
-      id="adminNotes"
-      value={adminNotes}
+      id={id}
+      value={text}
       onChange={(e) => {
-        notesRef.current = e.target.value;
-        setAdminNotes(e.target.value);
+        textRef.current = e.target.value;
+        setText(e.target.value);
       }}
       rows={3}
-      className="w-full mt-2 p-2 text-sm border border-[#1a472a]/60 rounded-lg bg-white text-[#1a472a] resize-none"
-      placeholder="Add any notes about this decision..."
+      maxLength={maxLength}
+      className="w-full mt-1 p-2 text-sm border border-[#1a472a]/60 rounded-lg bg-white text-[#1a472a] resize-none"
     />
   );
 }
 
+const ACTION_COPY: Record<ClaimAction, { title: string; button: string; className: string }> = {
+  approve: { title: "Approve this claim", button: "Approve", className: "bg-green-700 hover:bg-green-800 text-white" },
+  deny: { title: "Deny the whole claim", button: "Deny", className: "bg-red-700 hover:bg-red-800 text-white" },
+  flag: { title: "Ask for more proof", button: "Ask for more proof", className: "bg-amber-800 hover:bg-amber-900 text-white" },
+  release: { title: "Open this account to its real owner", button: "Open the account", className: "bg-[#1a472a] hover:bg-[#0d2818] text-white" },
+};
+
+/** What pressing the button does, with this claim's own numbers. */
+function actionEffect(claim: SeedsClaimRow, action: ClaimAction): string {
+  const credited = claim.creditedRegen ?? 0;
+  if (action === "approve") {
+    if (claim.userId == null) {
+      return "They sent this signed out, so there is no profile to put tokens on. It joins the approved export.";
+    }
+    const move = Math.round(claim.regenAmount) - credited;
+    if (move === 0) return "Their profile already holds this amount, so no tokens move.";
+    return move > 0
+      ? `This puts ${formatClaimTokens(move)} $ReGen on their profile now.`
+      : `This takes ${formatClaimTokens(-move)} $ReGen off their profile, down to the amount claimed.`;
+  }
+  if (action === "deny") {
+    const lock = "This SEEDS account can't claim again unless you open it.";
+    return credited > 0
+      ? `This takes back the ${formatClaimTokens(credited)} $ReGen this claim put on their profile, the purchases on record included. ${lock}`
+      : `This covers the whole claim, the purchases on record included. ${lock}`;
+  }
+  if (action === "flag") return "No tokens move. They can send a new version with more proof, and you will see it here.";
+  return "Use this when the person who claimed was not the owner. Somebody else can then file for this SEEDS account, and you review what they send.";
+}
+
 /**
- * The approve, deny or flag dialog, with the review mutation. Memoized, so
- * the tab's re-renders skip it. The notes live in adminNotesRef: this
- * component stays mounted while the dialog is closed (its content does not),
- * so notes typed before a Cancel are still there when it opens again, as
- * before, and they clear only after a review succeeds. AdminNotesField writes
- * every keystroke into the ref as it happens, so the confirm click sends
- * exactly the notes on screen.
+ * The decision dialog, with its mutations. Memoized, so the tab's re-renders
+ * skip it. The two texts live in refs: this component stays mounted while the
+ * dialog is closed (its content does not), so text typed before a Cancel is
+ * still there when it opens again for the same claim. It clears after a review
+ * succeeds, or when a different claim opens, because the message goes to
+ * whoever filed the claim on screen. DialogTextField writes every keystroke
+ * into its ref as it happens, so the confirm click sends exactly the text shown.
  */
 const ClaimActionDialog = memo(function ClaimActionDialog({
   open,
@@ -618,31 +725,62 @@ const ClaimActionDialog = memo(function ClaimActionDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  selectedClaimForAction: any | null;
-  actionType: "approve" | "deny" | "flag" | null;
+  selectedClaimForAction: SeedsClaimRow | null;
+  actionType: ClaimAction | null;
   onReviewed: () => void;
 }) {
   const adminNotesRef = useRef<string>("");
+  const messageRef = useRef<string>("");
+  const textsAreFor = useRef<number | null>(null);
   const reviewMutation = trpc.seedsClaims.adminReview.useMutation();
+  const releaseMutation = trpc.seedsClaims.adminRelease.useMutation();
+  const busy = reviewMutation.isPending || releaseMutation.isPending;
+
+  if (selectedClaimForAction && textsAreFor.current !== selectedClaimForAction.id) {
+    textsAreFor.current = selectedClaimForAction.id;
+    adminNotesRef.current = "";
+    messageRef.current = "";
+  }
 
   const executeAction = async () => {
     if (!selectedClaimForAction || !actionType) return;
 
     try {
-      await reviewMutation.mutateAsync({
-        claimId: selectedClaimForAction.id,
-        status: actionType === "approve" ? "approved" : actionType === "deny" ? "denied" : "flagged",
-        adminNotes: adminNotesRef.current || undefined,
-      });
-
-      toast.success(
-        `Claim ${actionType === "approve" ? "approved" : actionType === "deny" ? "denied" : "flagged"}`
-      );
+      if (actionType === "release") {
+        await releaseMutation.mutateAsync({ claimId: selectedClaimForAction.id });
+        toast.success(`${selectedClaimForAction.seedsAccount} is open to a new claim`);
+      } else {
+        const result = await reviewMutation.mutateAsync({
+          claimId: selectedClaimForAction.id,
+          status: actionType === "approve" ? "approved" : actionType === "deny" ? "denied" : "flagged",
+          adminNotes: adminNotesRef.current || undefined,
+          claimantMessage: messageRef.current || undefined,
+          expectedUpdatedAt: new Date(selectedClaimForAction.updatedAt),
+        });
+        const moved =
+          result?.credited > 0
+            ? ` ${formatClaimTokens(result.credited)} $ReGen is on their profile.`
+            : result?.reversed > 0
+              ? ` ${formatClaimTokens(result.reversed)} $ReGen was taken back.`
+              : "";
+        toast.success(
+          `Claim ${actionType === "approve" ? "approved" : actionType === "deny" ? "denied" : "sent back for more proof"}.${moved}`
+        );
+        if (result?.balanceBelowZero != null) {
+          toast.warning(
+            `Their private balance is now ${formatClaimTokens(result.balanceBelowZero)} $ReGen, because some of these tokens had already moved to Base.`
+          );
+        }
+        if (result?.emailStatus && result.emailStatus !== "sent") {
+          toast.warning("The decision is saved, but the email to the claimant did not go out. Write to them yourself.");
+        }
+      }
       onOpenChange(false);
       adminNotesRef.current = "";
+      messageRef.current = "";
       onReviewed();
     } catch (error) {
-      toast.error("Failed to update claim");
+      toast.error(error instanceof Error && error.message ? error.message : "Failed to update claim");
     }
   };
 
@@ -650,57 +788,48 @@ const ClaimActionDialog = memo(function ClaimActionDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>
-            {actionType === "approve"
-              ? "Approve Claim"
-              : actionType === "deny"
-                ? "Deny Claim"
-                : "Flag Claim"}
-          </AlertDialogTitle>
+          <AlertDialogTitle>{actionType ? ACTION_COPY[actionType].title : ""}</AlertDialogTitle>
           <AlertDialogDescription>
-            {selectedClaimForAction && (
-              <div className="space-y-3 mt-4 text-left">
-                <div>
-                  <span className="text-[#1a472a]/75 text-sm">SEEDS Account:</span>
-                  <div className="font-medium text-[#1a472a]">
-                    {selectedClaimForAction.seedsAccount}
-                  </div>
-                </div>
-                <div>
-                  <span className="text-[#1a472a]/75 text-sm">Claimed Amount:</span>
-                  <div className="font-medium text-[#1a472a]">
-                    ${selectedClaimForAction.claimedUsdAmount.toLocaleString()}
-                  </div>
-                </div>
-                <div>
-                  <Label htmlFor="adminNotes" className="text-sm text-[#1a472a]/75">
-                    Admin Notes (Optional)
-                  </Label>
-                  <AdminNotesField notesRef={adminNotesRef} />
-                </div>
-              </div>
-            )}
+            {selectedClaimForAction && actionType
+              ? `${selectedClaimForAction.seedsAccount}, $${formatClaimUsd(selectedClaimForAction.claimedUsdAmount)}. ${actionEffect(selectedClaimForAction, actionType)}`
+              : ""}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter>
+        {selectedClaimForAction && actionType && actionType !== "release" && (
+          <div className="space-y-4 text-left">
+            <div>
+              <Label htmlFor="claimantMessage" className="text-sm font-medium">
+                Message to the claimant (optional)
+              </Label>
+              <p className="text-sm">
+                {actionType === "flag"
+                  ? "Say what proof is missing. It goes in the email we send them."
+                  : "It goes in the email we send them."}
+              </p>
+              <DialogTextField id="claimantMessage" textRef={messageRef} maxLength={2000} />
+            </div>
+            <div>
+              <Label htmlFor="adminNotes" className="text-sm font-medium">
+                Team note (optional)
+              </Label>
+              <p className="text-sm">Only admins see this.</p>
+              <DialogTextField id="adminNotes" textRef={adminNotesRef} maxLength={4000} />
+            </div>
+          </div>
+        )}
+        <AlertDialogFooter className="flex-col">
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
-            onClick={executeAction}
-            className={
-              actionType === "approve"
-                ? "bg-green-600 hover:bg-green-700"
-                : actionType === "deny"
-                  ? "bg-red-600 hover:bg-red-700"
-                  : "bg-amber-600 hover:bg-amber-700"
-            }
-            disabled={reviewMutation.isPending}
+            onClick={(e) => {
+              // Stay open until the server answers, so an error keeps the text.
+              e.preventDefault();
+              void executeAction();
+            }}
+            className={actionType ? ACTION_COPY[actionType].className : undefined}
+            disabled={busy}
           >
-            {reviewMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-            {actionType === "approve"
-              ? "Approve"
-              : actionType === "deny"
-                ? "Deny"
-                : "Flag"}
+            {busy && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+            {actionType ? ACTION_COPY[actionType].button : ""}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -719,9 +848,9 @@ export function AdminSeedsClaimsTab({}: Props) {
   const [showDisputes, setShowDisputes] = useState<boolean>(false);
   const [page, setPage] = useState<number>(1);
   const [expandedClaimId, setExpandedClaimId] = useState<number | null>(null);
-  const [selectedClaimForAction, setSelectedClaimForAction] = useState<any | null>(null);
+  const [selectedClaimForAction, setSelectedClaimForAction] = useState<SeedsClaimRow | null>(null);
   const [actionDialogOpen, setActionDialogOpen] = useState<boolean>(false);
-  const [actionType, setActionType] = useState<"approve" | "deny" | "flag" | null>(null);
+  const [actionType, setActionType] = useState<ClaimAction | null>(null);
   const [exportLoading, setExportLoading] = useState<boolean>(false);
 
   const PAGE_SIZE = 20;
@@ -755,7 +884,7 @@ export function AdminSeedsClaimsTab({}: Props) {
 
   // Stable handlers for the memoized rows, filters and dialog. Each call runs
   // the closure of the tab's newest render, so a click never acts on old state.
-  const handleAction = usePersistFn(async (claim: any, action: "approve" | "deny" | "flag") => {
+  const handleAction = usePersistFn(async (claim: SeedsClaimRow, action: ClaimAction) => {
     setSelectedClaimForAction(claim);
     setActionType(action);
     setActionDialogOpen(true);
@@ -793,7 +922,10 @@ export function AdminSeedsClaimsTab({}: Props) {
           spentUsdAmount: claim.spentUsdAmount,
           claimedUsdAmount: claim.claimedUsdAmount,
           regenAmount: claim.regenAmount,
-          isDispute: claim.isDispute,
+          regenAlreadyOnProfile: claim.creditedRegen,
+          regenStillToSend: Math.round(claim.regenAmount) - (claim.creditedRegen ?? 0),
+          userId: claim.userId,
+          isCustomClaim: claim.isDispute,
           status: claim.status,
         }));
         exportToCSV(rows, "approved_seeds_claims");
@@ -824,7 +956,7 @@ export function AdminSeedsClaimsTab({}: Props) {
               </CardTitle>
               <CardDescription className="mt-1">
                 {totalClaims} claims total
-                {showDisputes && <span> · Disputes only</span>}
+                {showDisputes && <span> · Custom claims only</span>}
               </CardDescription>
             </div>
             <Button
@@ -848,13 +980,14 @@ export function AdminSeedsClaimsTab({}: Props) {
               <DebouncedSearchInput
                 handle={searchBox}
                 type="text"
-                placeholder="Search by SEEDS account or email..."
+                aria-label="Search by SEEDS account or email"
+                placeholder="SEEDS account or email"
                 value={searchTerm}
                 onChange={(value) => {
                   setSearchTerm(value);
                   setPage(1);
                 }}
-                className="w-full pl-9 pr-4 py-2 text-sm border border-[#1a472a]/60 rounded-lg bg-white text-[#1a472a] placeholder:text-[#1a472a]/75 focus:outline-none focus:ring-2 focus:ring-[#7dd87d]/30"
+                className="w-full pointer-coarse:min-h-11 pl-9 pr-4 py-2 text-sm border border-[#1a472a]/60 rounded-lg bg-white text-[#1a472a] placeholder:text-[#1a472a]/75 focus:outline-none focus:ring-2 focus:ring-[#1a472a]"
               />
             </div>
             <ClaimFilterControls

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { UP_GAMES_2027, UP_QUESTS, upNowLine, upQuestStage } from "./upGame";
+import { UP_GAMES_2027, UP_MOVES, UP_QUESTS, upNowLine, upQuestStage } from "./upGame";
 
 const names = (stage: string) => UP_QUESTS.filter((q) => q.stage === stage).map((q) => q.name).sort();
 
@@ -54,5 +54,25 @@ describe("UP names (Lucian, 2026-12-22)", () => {
     ];
     expect(files.length).toBeGreaterThan(15);
     for (const f of files) expect(fs.readFileSync(f, "utf8"), path.basename(f)).not.toMatch(/quest hosts?\b|\bpatrons?\b/i);
+  });
+
+  // Rye, 2026-12-22: people on a Council are Council Members and people on a
+  // mission are Mission Players. The code still says `seats`; the pages don't.
+  it("never offers anyone a seat", () => {
+    const root = path.join(__dirname, "..");
+    const pages = path.join(root, "client/src/pages/up");
+    const files = [
+      ...fs.readdirSync(pages).filter((f) => /\.tsx$/.test(f) && !/\.test\./.test(f)).map((f) => path.join(pages, f)),
+      ...["upMeta.ts", "upSeats.ts", "upCouncil.ts"].map((f) => path.join(root, "shared", f)),
+      ...["upCouncil.ts", "upGame.ts"].map((f) => path.join(root, "server/routes", f)),
+    ];
+    const words = /\b(?:an?|the|your|every|each|one|open|own|take|five|\d+|\}) seats?\b|\bseats? (?:is|are|open|taken|filled|from)\b|\bseated\b/i;
+    expect("Take a seat on a mission").toMatch(words);
+    expect("Every seat filled").toMatch(words);
+    for (const f of files) {
+      const shown = fs.readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+      expect(shown.match(words)?.[0] ?? null, path.basename(f)).toBe(null);
+    }
+    for (const m of UP_MOVES) expect(`${m.line} ${m.here}`).not.toMatch(words);
   });
 });

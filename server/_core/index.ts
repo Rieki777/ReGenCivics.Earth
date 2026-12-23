@@ -19,6 +19,7 @@ function parseCookieHeader(str: string): Record<string, string> {
   return result;
 }
 import * as Sentry from "@sentry/node";
+import { scrubServerEvent } from "../lib/sentryServerScrub";
 import { digestFollowUpDelayMs, runDigestJob } from "../jobs/digestJob";
 import { runNotificationDigestJob } from "../jobs/notificationDigestJob";
 import { runForumAffinityJob } from "../jobs/forumAffinityJob";
@@ -35,22 +36,9 @@ if (process.env.SENTRY_DSN) {
     sampleRate: 1.0,
     tracesSampleRate: 0.1,
     environment: process.env.NODE_ENV || "production",
-    // A session board's guest key is a bearer credential and rides in tRPC
-    // request bodies (claimGuest, answer, checkIn, whoami, ...). Never let a
-    // captured request body carry one to Sentry.
-    beforeSend(event) {
-      const data = event.request?.data;
-      if (data != null && event.request) {
-        let text = "";
-        try {
-          text = typeof data === "string" ? data : JSON.stringify(data);
-        } catch {
-          text = "voterKey"; // can't read it, so don't send it
-        }
-        if (/voterKey/i.test(text)) event.request.data = "[removed: holds a board key]";
-      }
-      return event;
-    },
+    // Request bodies and failed queries can hold private links' tokens, board
+    // keys and people's private words: none of them leave the server.
+    beforeSend: (event) => scrubServerEvent(event),
   });
 }
 import { fileURLToPath } from "url";
@@ -68,6 +56,7 @@ import { registerUpFontRoutes } from "../routes/upFonts";
 import { registerYoutubeOAuthRoutes } from "../routes/youtubeOAuth";
 import { streamLLM } from "./llm";
 import { sdk } from "./sdk";
+import { uploadBodyParser } from "./upload-body";
 import { buildGuidePersona, buildGuideContext, fetchGuidePreferences } from "../lib/guide-companion";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
@@ -363,6 +352,9 @@ async function startServer() {
   // endpoint legitimately needs more than 2mb of JSON, it should mount a
   // route-specific express.json({ limit: "Nmb" }) inline rather than
   // raising the global default.
+  // files.upload is that route, and it reads a larger body only for a
+  // signed-in member (server/_core/upload-body.ts).
+  app.use('/api/trpc/files.upload', uploadBodyParser((req) => sdk.authenticateRequest(req)));
   // Capture the raw bytes for webhook signature verification before json() parses them.
   // Handlers read (req as any).rawBody; falls back to JSON.stringify(req.body) if absent.
   app.use(express.json({

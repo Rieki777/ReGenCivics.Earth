@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
@@ -6,7 +6,13 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { UP_LEAGUES, UP_TEAM_SIZE, upQuestsInLeague, type UpLeagueKey, type UpUpgradeStatus } from "@shared/upGame";
 import { CopyField, StatusBadge, useUpSignIn, useUpUrl } from "./upUi";
 
-type Tab = "upgrades" | "teams" | "invitations" | "curators";
+// Each opens on its own tab, so the Upgrades tab stays as light as it was.
+const CouncilsPanel = lazy(() => import("./UpCurateMore").then((m) => ({ default: m.CouncilsPanel })));
+const PartnersPanel = lazy(() => import("./UpCurateMore").then((m) => ({ default: m.PartnersPanel })));
+const GamesPanel = lazy(() => import("./UpCurateMore").then((m) => ({ default: m.GamesPanel })));
+const ArchivePanel = lazy(() => import("./UpCurateArchive"));
+
+type Tab = "upgrades" | "archive" | "teams" | "councils" | "partners" | "invitations" | "games" | "curators";
 
 type UpgradeDraft = {
   id?: number;
@@ -53,8 +59,12 @@ export default function UpCurate() {
 
   const tabs: { key: Tab; label: string }[] = [
     { key: "upgrades", label: "Upgrades" },
+    { key: "archive", label: "Archive" },
     { key: "teams", label: "Teams" },
+    { key: "councils", label: "Councils" },
+    { key: "partners", label: "Partners" },
     { key: "invitations", label: "Invitations" },
+    { key: "games", label: "Past games" },
     ...(dash.data.isAdmin ? [{ key: "curators" as Tab, label: "Curators" }] : []),
   ];
 
@@ -64,7 +74,7 @@ export default function UpCurate() {
         <p className="up-eyebrow">Curator tools</p>
         <h1 className="up-h1">Look after the Upgrades</h1>
         <p className="up-lead">
-          Until the Quest Councils are seated, curators name and curate Upgrades, form teams and approve every invitation before it goes out.
+          Until the Quest Councils meet, curators name and curate Upgrades, form teams and approve every invitation before it goes out.
         </p>
         <div className="up-tabs" role="tablist" aria-label="Curator tools">
           {tabs.map((t) => (
@@ -86,6 +96,12 @@ export default function UpCurate() {
           {tab === "upgrades" && <UpgradesPanel upgrades={dash.data.upgrades} />}
           {tab === "teams" && <TeamsPanel upgrades={dash.data.upgrades} />}
           {tab === "invitations" && <InvitationsPanel invitations={dash.data.invitations} />}
+          <Suspense fallback={<p className="up-muted">Opening.</p>}>
+            {tab === "archive" && <ArchivePanel />}
+            {tab === "councils" && <CouncilsPanel />}
+            {tab === "partners" && <PartnersPanel />}
+            {tab === "games" && <GamesPanel />}
+          </Suspense>
           {tab === "curators" && dash.data.isAdmin && <CuratorsPanel curators={dash.data.curators} />}
         </div>
       </div>

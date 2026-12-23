@@ -18,6 +18,7 @@ import {
   AlertTriangle,
   ArrowRight,
 } from 'lucide-react';
+import { seedsClaimsWindowText } from '@shared/seedsClaims';
 
 // The nine capitals of shared/capitals.ts, in the order this post reads them.
 // Health is ours, added to the standard eight; see /learn/nine-forms-of-capital.
@@ -64,9 +65,9 @@ export function FraudWarningCallout() {
         <p className="font-bold text-red-300">Zero tolerance for fraud</p>
         <p className="mt-1 text-sm leading-relaxed text-white/80">
           Our ecosystem is rooted in trust. Without that we have nothing. If your claim
-          isn't verified on chain, or you attempt to misrepresent your contributions, your
-          claim will be denied, you'll lose your opportunity to claim again, and you'll be
-          banned from participating in ReGen Civics.
+          isn't verified on chain, or any of your proof is false, we deny the whole claim,
+          including the purchases recorded in the SEEDS sales contract. You'll lose your
+          opportunity to claim again, and you'll be banned from participating in ReGen Civics.
         </p>
       </div>
     </div>
@@ -82,11 +83,13 @@ export function ClaimSeedsCTA() {
       </h3>
       <p className="mx-auto mt-3 max-w-xl text-white/80">
         If you purchased SEEDS and want to simply claim your $ReGen, price your purchase and
-        claim it here. It takes a few minutes.
+        claim it here. It takes a few minutes. If your total is different from what we have on
+        record, you can enter your own and show us proof.
       </p>
+      <p className="mx-auto mt-3 max-w-xl font-medium text-white">{seedsClaimsWindowText()}</p>
       <a
         href="/claim-seeds"
-        className="mt-6 inline-flex items-center gap-2 rounded-xl bg-amber-500 px-8 py-4 text-lg font-bold text-white shadow-[0_0_24px_rgba(245,158,11,0.4)] transition-all hover:bg-amber-600 hover:shadow-[0_0_36px_rgba(245,158,11,0.6)]"
+        className="mt-6 inline-flex items-center gap-2 rounded-xl bg-amber-500 px-8 py-4 text-lg font-bold text-[#1a1a0a] shadow-[0_0_24px_rgba(245,158,11,0.4)] transition-all hover:bg-amber-600 hover:shadow-[0_0_36px_rgba(245,158,11,0.6)]"
       >
         Price your purchase and claim
         <ArrowRight className="h-5 w-5" />

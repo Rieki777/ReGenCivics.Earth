@@ -39,6 +39,7 @@ const HYPHA_BASE = "https://app.hypha.earth";
 
 const SOURCE_LABEL: Record<string, string> = {
   seeds_claim: "SEEDS historical claim",
+  seeds_claim_denied: "SEEDS claim denied, taken back",
   gratitude_received: "Gratitude received",
   quest_completion: "Quest completion",
   harvest: "Gratitude harvest",

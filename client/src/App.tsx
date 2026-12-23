@@ -4,6 +4,7 @@ import { Route, Switch, Redirect, useLocation } from "wouter";
 import { lazy, Suspense, ReactNode, type ComponentType } from "react";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { captureOfferTokenFromLocation } from "./lib/offerStatusToken";
+import { captureUpPrivateLink, watchUpPrivateLinks } from "./lib/upPrivateLink";
 import { isUpBasePath, isUpHostname, UP_PATH_BASE } from "@shared/upRoutes";
 
 // A private offer status link (/offer#<token>) leaves the address bar before
@@ -12,6 +13,9 @@ import { isUpBasePath, isUpHostname, UP_PATH_BASE } from "@shared/upRoutes";
 // location and history records nor analytics ever hold the token
 // (build spec 2026-09-27, section 10.1).
 captureOfferTokenFromLocation();
+// United Planet's private links (/council-invitation#..., /partner#...), the same way.
+captureUpPrivateLink();
+watchUpPrivateLinks();
 
 /**
  * lazyWithRetry — retry a dynamic import once after a short backoff before

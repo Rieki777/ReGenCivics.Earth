@@ -14,7 +14,7 @@ const SERVED_SIGNED_OUT = typeof document !== "undefined" && Boolean(document.qu
 /**
  * The home page: design direction "A · Mission control" with the Quest ring
  * from "B" (the design canvas of 2026-12-17). The horizon comes first,
- * missions with open seats right after, then the Quests, the passport, the
+ * missions looking for players right after, then the Quests, the passport, the
  * archive, the next game and the Oath. Someone with a finished passport gets
  * "C · Your orbit" instead (UpHomeSignedIn), then the Quests and the next game.
  */
@@ -27,6 +27,15 @@ export default function UpHome() {
 
   const upgrades = overview.data?.upgrades ?? [];
   const featured = upFeaturedMissions(upgrades, 3);
+  // Until a game's own Upgrade is on show, the page says these are examples.
+  // It says so while loading too, so the words don't change under a reader.
+  const samples = featured.filter((u) => u.status === "sample").length;
+  const origin =
+    samples === featured.length
+      ? "These are examples, until the first Upgrades come out of a game."
+      : samples > 0
+        ? "The ones marked Sample are examples, until more Upgrades come out of a game."
+        : "Each mission is an Upgrade named at an UP Game.";
   const missionCount = (questSlug: string) => upgrades.filter((u) => u.questSlugs.includes(questSlug)).length;
   const totalSignals = upgrades.reduce((n, u) => n + u.signals, 0);
 
@@ -127,8 +136,8 @@ export default function UpHome() {
             <div>
               <h2 className="up-display" id="up-missions-h">Missions forming now</h2>
               <p className="up-p up-muted">
-                Each mission is an Upgrade named at an UP Game, with a seat for each of the five characters. Take a seat, and a curator forms
-                teams from everyone who did, mixing characters and elements.
+                {origin} Join one and you're a Mission Player: a curator forms teams from each
+                mission's players, mixing the five characters and the elements.
               </p>
             </div>
             <SeatLegend />
@@ -175,7 +184,7 @@ export default function UpHome() {
             </p>
             <ol className="up-steps">
               <li><span>01</span>Choose your element and your character</li>
-              <li><span>02</span>Take a seat on the missions that call you</li>
+              <li><span>02</span>Join the missions that call you</li>
               <li><span>03</span>Meet your team when a curator forms it</li>
             </ol>
             {passportCta}
@@ -199,7 +208,7 @@ export default function UpHome() {
           <p className="up-live-score">
             <span>The score so far:</span>
             <span><strong>{overview.data?.gaians ?? 0}</strong> {overview.data?.gaians === 1 ? "passport" : "passports"}</span>
-            <span><strong>{totalSignals}</strong> {totalSignals === 1 ? "seat taken" : "seats taken"}</span>
+            <span><strong>{totalSignals}</strong> {totalSignals === 1 ? "mission joined" : "missions joined"}</span>
             <span><strong>{overview.data?.teams ?? 0}</strong> {overview.data?.teams === 1 ? "team formed" : "teams formed"}</span>
           </p>
         </div>

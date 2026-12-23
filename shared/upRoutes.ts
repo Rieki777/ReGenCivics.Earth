@@ -31,6 +31,7 @@ export const UP_ROUTE_PATTERNS: readonly string[] = [
   "/",
   "/quests",
   "/quests/:slug",
+  "/quests/:slug/council",
   "/leagues/:league",
   "/upgrades/:slug",
   "/games",
@@ -40,6 +41,8 @@ export const UP_ROUTE_PATTERNS: readonly string[] = [
   "/invite/:token",
   "/join/:code",
   "/curate",
+  "/council-invitation",
+  "/partner",
 ] as const;
 
 /** True for up.regencivics.earth, up.localhost and any host starting "up.". Ports ignored. */

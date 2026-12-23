@@ -3,12 +3,13 @@
 **Created:** 2026-04-01
 **Status:** Ready to build
 **Priority:** Urgent, needs to be live ASAP
+**Superseded in part (2026-12-22):** the dispute path (Step 6), who may resubmit, and what approving or denying does are now ADR-86 in `.ai/docs/DECISIONS.md`. Claims are open until December 31, 2028 (Rye, 2026-12-23), which replaces every September 2026 date below.
 
 ---
 
 ## Overview
 
-People who bought SEEDS tokens on the Telos blockchain can claim $ReGen tokens on Base (via Hypha). $ReGen is valued at **$0.10**, so the conversion rate is **10 $ReGen per $1 USD contributed** (x10). The rate is held in the `seeds.regen_per_usd` game variable and shown live on the claim page, so retuning it is an admin edit, not a code change. Claims are open from now until the **September 2026 equinox** (September 22, 2026). After the deadline, unclaimed tokens are forfeited.
+People who bought SEEDS tokens on the Telos blockchain can claim $ReGen tokens on Base (via Hypha). $ReGen is valued at **$0.10**, so the conversion rate is **10 $ReGen per $1 USD contributed** (x10). The rate is held in the `seeds.regen_per_usd` game variable and shown live on the claim page, so retuning it is an admin edit, not a code change. Claims are open until **December 31, 2028**. After the deadline, unclaimed tokens are forfeited.
 
 We have a CSV of 1,372 transactions across 801 unique accounts totaling ~$845,427 USD. This data comes from the `tlosto.seeds` contract on Telos. After the claim window closes, Rye will verify all claims against the live blockchain, then mint $ReGen in one batch.
 
@@ -24,7 +25,7 @@ The user lands on `/claim-seeds`. They see:
 - Input field for their 12-character SEEDS/Telos account name
 - Helper text: "This is the account name you created when you signed up for SEEDS. Open your SEEDS wallet to find it in your profile."
 - Link to the blockchain explorer for people who need to search: https://eosauthority.com/tokens/token.seeds/SEEDS?network=telos
-- Deadline notice: Claims close September 22, 2026
+- Deadline notice: Claims are open until December 31, 2028
 
 User enters their account name and clicks "Look Up My Account."
 

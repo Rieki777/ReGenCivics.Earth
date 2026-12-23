@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useLayoutEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from "react";
 import { Route, Router, Switch, useLocation } from "wouter";
 import "./up.css";
 import UpNav from "./UpNav";
@@ -31,7 +31,12 @@ import Passport from "./UpPassport";
 import Invite from "./UpInvite";
 import Join from "./UpJoin";
 import Curate from "./UpCurate";
+import Council from "./UpCouncil";
 import NotFound from "./UpNotFound";
+
+// Two private pages a handful of people ever open, so nobody else loads them.
+const CouncilInvitation = lazy(() => import("./UpCouncilInvitation"));
+const Partner = lazy(() => import("./UpPartner"));
 
 
 /** Each page starts at the top (unless a #section was asked for) and names itself in the tab. */
@@ -114,6 +119,7 @@ function UpRoutes() {
       <Route path="/"><Home /></Route>
       <Route path="/quests"><Quests /></Route>
       <Route path="/quests/:slug">{(p) => <Quest slug={p.slug} />}</Route>
+      <Route path="/quests/:slug/council">{(p) => <Council key={p.slug} slug={p.slug} />}</Route>
       <Route path="/leagues/:league">{(p) => <League league={p.league} />}</Route>
       <Route path="/upgrades/:slug">{(p) => <Upgrade slug={p.slug} />}</Route>
       <Route path="/games"><Games /></Route>
@@ -123,6 +129,8 @@ function UpRoutes() {
       <Route path="/invite/:token">{(p) => <Invite token={p.token} />}</Route>
       <Route path="/join/:code">{(p) => <Join code={p.code} />}</Route>
       <Route path="/curate"><Curate /></Route>
+      <Route path="/council-invitation"><CouncilInvitation /></Route>
+      <Route path="/partner"><Partner /></Route>
       <Route><NotFound /></Route>
     </Switch>
   );

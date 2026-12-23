@@ -1226,6 +1226,20 @@ Post in the [Community Forum](https://regencivics.earth/community) or reply to t
     excerpt: 'If you spent years contributing to SEEDS, Hypha, or other regenerative projects and were never fully compensated, your contributions could live on in ReGen Civics.',
     content: `[CLAIM_SEEDS_BUTTON]
 
+## If your own total is different from ours
+
+The [claim page](/claim-seeds) starts with the purchases we have on record for your SEEDS account. If you bought SEEDS another way, or we are missing something, sign in and choose "My total is different". Enter your own total in USD, tell us how you got to it, and add your proof:
+
+- A screenshot of your account on the [Telos explorer](https://explorer.telos.net), with your account name and your SEEDS balance showing
+- Links to the transactions where you bought or moved your SEEDS
+- Receipts, exchange records or messages from when you paid
+
+A person checks every custom claim and its proof against the Telos blockchain, then we email you the decision.
+
+**Claim only what is true.** If any of your proof is false, we deny your whole claim, including the purchases already recorded in the SEEDS sales contract, and that SEEDS account can't claim again.
+
+## Where this comes from
+
 If you've contributed to SEEDS, Hypha, local food systems, regenerative governance experiments, community currencies, and other critical infrastructure for our ReGenerative Renaissance and you were never fully compensated for that work, your contributions could live on in ReGen Civics.
 
 This post is specific to our roots in SEEDS. You can watch a quick mini-documentary on SEEDS here if you haven't seen it yet.

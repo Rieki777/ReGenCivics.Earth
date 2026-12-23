@@ -11,7 +11,7 @@ export default function UpGames() {
         <h1 className="up-h1">Twelve games, each a chapter of the story</h1>
         <p className="up-lead">
           An UP Game is a six-day rite of passage. Between 24 and 100 Gaians enter as individuals and leave as elemental teams, having designed a
-          thriving civilisation and lived inside it. A quarter of every game's seats are scholarships.
+          thriving civilisation and lived inside it. A quarter of every game's places are scholarships.
         </p>
         <p className="up-p">
           <a className="up-btn" href={UP_LINKS.apply}>Apply to play</a>

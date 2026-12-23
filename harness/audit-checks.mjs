@@ -14,6 +14,7 @@
  *   placeholder   placeholder text, 4.5:1
  *   cut off       text a box that hides overflow cuts at its edge or below a
  *                 fixed height, with no ellipsis or clamp to say so
+ *   spills out    a button or chip whose words run past its own sides
  *   typed text    what people type, against the field's fill
  *   field edge    text fields' outline or fill (or the row line a bare search
  *                 box sits on), 3:1 (WCAG 1.4.11)
@@ -530,6 +531,36 @@ export function installAuditLib() {
       if (need > room + 2) failures.push(`placeholder cut off (${Math.round(need)}px in ${Math.round(room)}px): "${text.slice(0, 50)}"`);
     }
 
+    // Words that spill out of their own button. Nothing hides them, so the cut
+    // off check passes, and the page is no wider, so overflow passes too: the
+    // SEEDS claim's "Send my claim for review" ran over both sides of its
+    // button on a phone, and only the screenshot showed it (2026-12-22). A
+    // badge hung on a corner is placed absolutely and is left alone.
+    for (const el of root.querySelectorAll("button, a[href], summary, [role=button], [role=tab]")) {
+      if (!visible(el) || opacityOf(el) < 0.05) continue;
+      const cs = getComputedStyle(el);
+      const fill = parse(cs.backgroundColor);
+      const boxed = (fill && fill.a > 0) || cs.backgroundImage !== "none" || parseFloat(cs.borderLeftWidth) > 0;
+      if (!boxed || cs.overflowX !== "visible") continue;
+      const box = el.getBoundingClientRect();
+      const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let over = 0;
+      for (let node = words.nextNode(); node; node = words.nextNode()) {
+        if (!node.textContent.trim() || !visible(node.parentElement)) continue;
+        let hung = false;
+        for (let up = node.parentElement; up && up !== el; up = up.parentElement) {
+          if (/absolute|fixed/.test(getComputedStyle(up).position)) hung = true;
+        }
+        if (hung) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const r of range.getClientRects()) {
+          if (r.width > 1) over = Math.max(over, box.left - r.left, r.right - box.right);
+        }
+      }
+      if (over > 1) failures.push(`words spill ${Math.round(over)}px out of their button: "${label(el)}"`);
+    }
+
     // Field edges and typed text. Miss that taught typed text: input values
     // are not text nodes, so the contrast walk never saw them. An empty field
     // you can type in is measured too: /community's search box wrote dark green
@@ -784,6 +815,19 @@ export function installAuditLib() {
       const differs = Object.keys(a).some((k) => k !== "content" && a[k] !== b[k]) ||
         a.content.replace(on.textContent, "") !== b.content.replace(off.textContent, "");
       if (!differs) failures.push(`colour only: chosen "${label(on)}" differs from "${label(off)}" by colour alone`);
+    }
+
+    // A mark drawn by CSS (a tick, a plus, an arrow) joins the control's name,
+    // so a screen reader says "check mark 12, selected". The state already says
+    // it: give the mark empty alt text, content: "✓" / "". Miss that taught
+    // this: United Planet's chosen chips passed every check, and only a browser
+    // run looking for the radio called "12" found it named "✓ 12" (2026-12-22).
+    for (const el of root.querySelectorAll("button, summary, a[href], [role=button], [role=radio], [role=tab], [role=checkbox], [role=switch], [role=option]")) {
+      if (!visible(el)) continue;
+      const mark = [el, ...el.querySelectorAll("*")].flatMap((n) =>
+        n.closest("[aria-hidden=true]") ? [] : ["::before", "::after"].map((p) => getComputedStyle(n, p).content)
+      ).find((c) => /^"/.test(c) && !/" \/ "/.test(c) && /[\p{So}\p{Sm}]/u.test(c));
+      if (mark) failures.push(`drawn mark read aloud: ${mark} joins the name of "${label(el)}" (use content: ${mark} / "")`);
     }
 
     // Wider than the screen. The hub clamps html and body (index.css:
@@ -1318,6 +1362,12 @@ export async function runPageChecks(page, rootSel) {
 export async function runFocusChecks(page, rootSel, maxTabs = 90) {
   await page.evaluate(installAuditLib);
   await page.mouse.move(0, 0);
+  // A page can put focus on a field itself (the first one with a problem). Take
+  // it off and let the ring fade before the unfocused reading: measured mid-fade,
+  // the ring counted as always there, and only its dark outline was judged
+  // (three false findings on the SEEDS claim's error states, 2026-12-22).
+  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+  await page.waitForTimeout(300);
   const count = await page.evaluate((sel) => window.__audit.snapFocusables(sel), rootSel);
   if (!count) return [];
   // Start just before the area under test: a focusable marker in front of it,
