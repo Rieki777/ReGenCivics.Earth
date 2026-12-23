@@ -187,7 +187,7 @@ function QuestTab({ utils, err, ok }: Common) {
             {c.proofUrl && <a href={c.proofUrl} target="_blank" rel="noreferrer" className="text-[#2f5d3a] dark:text-[#9de89d] underline break-all">{c.proofUrl}</a>}
             {c.note && <p className="text-muted-foreground">{c.note}</p>}
             <div className="flex gap-2 mt-2">
-              <Button size="sm" onClick={() => review.mutateAsync({ id: c.id, status: "verified" }).then(() => ok("Verified")(refresh)).catch(err)} className="bg-[#2f5d3a] hover:bg-[#264a2f]">Verify</Button>
+              <Button size="sm" onClick={() => review.mutateAsync({ id: c.id, status: "verified" }).then(() => ok("Verified")(refresh)).catch(err)} className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]">Verify</Button>
               <Button size="sm" variant="outline" onClick={() => review.mutateAsync({ id: c.id, status: "rejected" }).then(() => ok("Rejected")(refresh)).catch(err)}>Reject</Button>
             </div>
           </div>
@@ -310,7 +310,7 @@ function DatasetsTab({ utils, err, ok }: Common) {
             </div>
             <div className="flex flex-wrap gap-2 mt-2">
               {STATUSES.map((s) => (
-                <Button key={s} size="sm" variant={o.status === s ? "default" : "outline"} className={o.status === s ? "bg-[#2f5d3a] hover:bg-[#264a2f]" : ""} onClick={() => setStatus.mutateAsync({ id: o.id, status: s }).then(() => ok("Updated")(refresh)).catch(err)}>{s}</Button>
+                <Button key={s} size="sm" variant={o.status === s ? "default" : "outline"} className={o.status === s ? "bg-[#2f5d3a] text-white hover:bg-[#264a2f]" : ""} onClick={() => setStatus.mutateAsync({ id: o.id, status: s }).then(() => ok("Updated")(refresh)).catch(err)}>{s}</Button>
               ))}
             </div>
           </div>
@@ -330,7 +330,7 @@ function PositionTab({ err, ok }: Common) {
         <div><label className="text-xs">Lat</label><Input className="h-9 w-32" value={lat} onChange={(e) => setLat(e.target.value)} /></div>
         <div><label className="text-xs">Lng</label><Input className="h-9 w-32" value={lng} onChange={(e) => setLng(e.target.value)} /></div>
         <div><label className="text-xs">Note</label><Input className="h-9 w-48" value={note} onChange={(e) => setNote(e.target.value)} /></div>
-        <Button size="sm" className="bg-[#2f5d3a] hover:bg-[#264a2f]" onClick={() => post.mutateAsync({ lat: parseFloat(lat), lng: parseFloat(lng), note: note || undefined }).then(() => ok("Position posted")()).catch(err)}>Post</Button>
+        <Button size="sm" className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]" onClick={() => post.mutateAsync({ lat: parseFloat(lat), lng: parseFloat(lng), note: note || undefined }).then(() => ok("Position posted")()).catch(err)}>Post</Button>
       </div>
     </Section>
   );
@@ -416,7 +416,7 @@ function ShipwrightTab({ utils, err, ok }: Common) {
           />
           <Button
             size="sm"
-            className="bg-[#2f5d3a] hover:bg-[#264a2f]"
+            className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]"
             disabled={nk.title.trim().length < 2 || nk.content.trim().length < 10 || add.isPending}
             onClick={() => add.mutateAsync({ title: nk.title.trim(), content: nk.content.trim(), system: nk.system as (typeof KB_SYSTEMS)[number], sourceRef: nk.sourceRef.trim() || undefined })
               .then(() => { setNk({ title: "", system: nk.system, sourceRef: "", content: "" }); ok("She knows it now")(rChunks); })
@@ -434,7 +434,7 @@ function ShipwrightTab({ utils, err, ok }: Common) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold">{c.title} <span className="font-normal text-muted-foreground">· {c.system} · {c.sourceType}{c.sourceRef ? ` · ${c.sourceRef}` : ""}</span></span>
                 <span className="flex gap-2">
-                  <Button size="sm" variant={c.isApproved ? "default" : "outline"} className={c.isApproved ? "bg-[#2f5d3a] hover:bg-[#264a2f]" : ""} onClick={() => approve.mutateAsync({ id: c.id, isApproved: !c.isApproved }).then(() => ok(c.isApproved ? "Hidden from her" : "Live")(rChunks)).catch(err)}>{c.isApproved ? "Approved" : "Approve"}</Button>
+                  <Button size="sm" variant={c.isApproved ? "default" : "outline"} className={c.isApproved ? "bg-[#2f5d3a] text-white hover:bg-[#264a2f]" : ""} onClick={() => approve.mutateAsync({ id: c.id, isApproved: !c.isApproved }).then(() => ok(c.isApproved ? "Hidden from her" : "Live")(rChunks)).catch(err)}>{c.isApproved ? "Approved" : "Approve"}</Button>
                   <Button size="sm" variant="outline" onClick={() => del.mutateAsync({ id: c.id }).then(() => ok("Removed")(rChunks)).catch(err)}>Delete</Button>
                 </span>
               </div>
@@ -456,7 +456,7 @@ function ShipwrightTab({ utils, err, ok }: Common) {
                     <Button size="sm" variant="outline" disabled={!resolution[c.id]?.trim()} onClick={() => resolve.mutateAsync({ id: c.id, status: "resolved", resolution: resolution[c.id] }).then(() => ok("Resolved")(rCases)).catch(err)}>Resolve</Button>
                   )}
                   {c.status === "resolved" && !c.approvedIntoKb && (
-                    <Button size="sm" className="bg-[#2f5d3a] hover:bg-[#264a2f]" onClick={() => intoKb.mutateAsync({ id: c.id }).then(() => { ok("In her knowledge now")(rCases); rChunks(); }).catch(err)}>Into knowledge</Button>
+                    <Button size="sm" className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]" onClick={() => intoKb.mutateAsync({ id: c.id }).then(() => { ok("In her knowledge now")(rCases); rChunks(); }).catch(err)}>Into knowledge</Button>
                   )}
                   {c.approvedIntoKb && <span className="text-xs text-muted-foreground self-center">in KB</span>}
                 </span>
@@ -494,7 +494,7 @@ function GalleyTab({ utils, err, ok }: Common) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold">{r.dishName} <span className="font-normal text-muted-foreground">· {r.engine} · by {r.crewName} · {r.cookbookStatus}</span></span>
                 <span className="flex gap-2">
-                  <Button size="sm" className="bg-[#2f5d3a] hover:bg-[#264a2f]" disabled={r.cookbookStatus === "approved" || review.isPending} onClick={() => review.mutateAsync({ id: r.id, status: "approved" }).then(() => ok("Published to the cookbook")(refresh)).catch(err)}>Approve</Button>
+                  <Button size="sm" className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]" disabled={r.cookbookStatus === "approved" || review.isPending} onClick={() => review.mutateAsync({ id: r.id, status: "approved" }).then(() => ok("Published to the cookbook")(refresh)).catch(err)}>Approve</Button>
                   <Button size="sm" variant="outline" disabled={r.cookbookStatus === "rejected" || review.isPending} onClick={() => review.mutateAsync({ id: r.id, status: "rejected" }).then(() => ok("Rejected")(refresh)).catch(err)}>Reject</Button>
                 </span>
               </div>

@@ -389,7 +389,7 @@ export default function ShipMap() {
             <h2 className="text-2xl font-bold mb-1">Plan your voyage with the First Mate</h2>
             <p className="text-foreground/80">{FIRST_MATE_GREETING} She draws it live on the map, only from the real places here, and the plan becomes your voyage.</p>
           </div>
-          <Button onClick={() => setFirstMateOpen(true)} className="bg-[#2f5d3a] hover:bg-[#264a2f] shrink-0">⛵ Chart with the First Mate</Button>
+          <Button onClick={() => setFirstMateOpen(true)} className="bg-[#2f5d3a] text-white hover:bg-[#264a2f] shrink-0">⛵ Chart with the First Mate</Button>
         </div>
       </ShipSection>
 
@@ -549,7 +549,7 @@ function AddPinForm({ show, pinAt, onClearPin, onAdded, onCancel }: {
           rows={2}
         />
         <div className="sm:col-span-2 flex gap-2">
-          <Button type="submit" disabled={suggest.isPending} className="bg-[#2f5d3a] hover:bg-[#264a2f]">{suggest.isPending ? "Sending…" : "Add this pin"}</Button>
+          <Button type="submit" disabled={suggest.isPending} className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]">{suggest.isPending ? "Sending…" : "Add this pin"}</Button>
           <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
         </div>
       </form>
@@ -598,7 +598,7 @@ function DetailDrawer({ detail, onClose, inVoyage, onToggleVoyage, isAuthenticat
         </dl>
 
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button size="sm" onClick={onToggleVoyage} className={inVoyage ? "bg-[#b5762f] hover:brightness-95" : "bg-[#2f5d3a] hover:bg-[#264a2f]"}>{inVoyage ? "In your voyage ✓" : "Add to my voyage"}</Button>
+          <Button size="sm" onClick={onToggleVoyage} className={inVoyage ? "bg-[#b5762f] hover:brightness-95" : "bg-[#2f5d3a] text-white hover:bg-[#264a2f]"}>{inVoyage ? "In your voyage ✓" : "Add to my voyage"}</Button>
           <a
             href={`https://www.google.com/maps/dir/?api=1&destination=${detail.lat},${detail.lng}`}
             target="_blank" rel="noreferrer"
@@ -651,7 +651,7 @@ function VoyagePanel({ voyage, onRemove, onClear, onClose }: { voyage: VoyagePin
               ))}
             </ol>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" className="bg-[#2f5d3a] hover:bg-[#264a2f]" onClick={() => downloadVoyageGpx(voyage)}>Export GPX</Button>
+              <Button size="sm" className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]" onClick={() => downloadVoyageGpx(voyage)}>Export GPX</Button>
               <a href={voyageToGoogleMapsUrl(voyage)} target="_blank" rel="noreferrer"><Button size="sm" variant="outline">Open in Google Maps</Button></a>
               <Button size="sm" variant="outline" onClick={onClear}>Clear</Button>
             </div>

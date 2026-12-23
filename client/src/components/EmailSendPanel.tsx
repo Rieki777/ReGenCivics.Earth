@@ -50,7 +50,7 @@ export function EmailSendPanel({ itemId, onSent }: { itemId: number; onSent: () 
         This sends to <span className="font-semibold">{preview.recipientCount} subscriber{preview.recipientCount === 1 ? "" : "s"}</span> and cannot be unsent. The confirm is bound to this exact text; if you edit again, preview again.
       </p>
       <div className="flex items-center gap-2">
-        <Button size="sm" className="h-8 rounded-lg bg-[#1a472a] hover:bg-[#2d5a3d]" disabled={confirmSend.isPending}
+        <Button size="sm" className="h-8 rounded-lg bg-[#1a472a] text-white hover:bg-[#2d5a3d]" disabled={confirmSend.isPending}
           onClick={async () => {
             try {
               const r = await confirmSend.mutateAsync({ itemId, confirmToken: preview.confirmToken, idempotencyKey });

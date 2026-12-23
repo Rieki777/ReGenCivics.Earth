@@ -365,7 +365,7 @@ export function AdminRecordingCloseoutQueue() {
                           type="button"
                           size="sm"
                           variant="default"
-                          className="h-8 text-xs bg-[#1a472a] hover:bg-[#0f2d1a]"
+                          className="h-8 text-xs bg-[#1a472a] text-white hover:bg-[#0f2d1a]"
                           onClick={() => scrollToPublishCard(row.id)}
                           data-testid={`closeout-open-cut-${row.id}`}
                         >

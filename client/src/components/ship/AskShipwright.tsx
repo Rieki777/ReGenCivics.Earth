@@ -191,7 +191,7 @@ export function AskShipwright() {
         {photoError && <p className="text-xs text-red-600 dark:text-red-400">{photoError}</p>}
 
         <div className="flex items-center gap-2">
-          <Button type="submit" disabled={ask.isPending || uploading || question.trim().length < 2} className="min-h-11 bg-[#2f5d3a] hover:bg-[#264a2f]">
+          <Button type="submit" disabled={ask.isPending || uploading || question.trim().length < 2} className="min-h-11 bg-[#2f5d3a] text-white hover:bg-[#264a2f]">
             {ask.isPending ? "Asking…" : "Ask the Shipwright"}
           </Button>
           <input

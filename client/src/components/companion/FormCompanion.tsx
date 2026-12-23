@@ -359,7 +359,7 @@ export default function FormCompanion(props: FormCompanionProps) {
           aria-label="Type your answer"
           enterKeyHint="send"
         />
-        <Button type="submit" size="icon" disabled={!typed.trim() || turnMut.isPending} className="shrink-0 h-11 w-11 bg-[#2f5d3a] hover:bg-[#264a2f]">
+        <Button type="submit" size="icon" disabled={!typed.trim() || turnMut.isPending} className="shrink-0 h-11 w-11 bg-[#2f5d3a] text-white hover:bg-[#264a2f]">
           <Send className="w-4 h-4" aria-hidden="true" />
           <span className="sr-only">Send</span>
         </Button>

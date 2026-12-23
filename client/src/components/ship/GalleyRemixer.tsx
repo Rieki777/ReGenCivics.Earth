@@ -415,7 +415,7 @@ export function GalleyRemixer() {
           <div className="flex items-center gap-2">
             <LiveText store={itemName}>
               {(text) => (
-                <Button type="submit" disabled={uploadingItem || !text.trim()} className="min-h-11 bg-[#2f5d3a] hover:bg-[#264a2f]">
+                <Button type="submit" disabled={uploadingItem || !text.trim()} className="min-h-11 bg-[#2f5d3a] text-white hover:bg-[#264a2f]">
                   <Plus className="w-4 h-4 mr-1" aria-hidden="true" /> Add
                 </Button>
               )}

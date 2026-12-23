@@ -376,7 +376,7 @@ export function AdminInvestorsTab({
                         className="w-full sm:flex-1"
                       />
                       <Button
-                        className="bg-[#1a472a] hover:bg-[#2d5a3d] w-full sm:flex-1"
+                        className="bg-[#1a472a] text-white hover:bg-[#2d5a3d] w-full sm:flex-1"
                         disabled={updateInvestorMutation.isPending}
                         onClick={() => {
                           const prevStatus = investor.status;

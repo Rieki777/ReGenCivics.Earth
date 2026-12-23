@@ -155,7 +155,7 @@ export function FirstMateQuickCustomize({
     return (
       <div className="rounded-2xl border bg-card p-5">
         <p className="text-sm text-foreground/80">{error}</p>
-        <Button type="button" onClick={() => void begin()} className="mt-3 bg-[#2f5d3a] hover:bg-[#264a2f]">
+        <Button type="button" onClick={() => void begin()} className="mt-3 bg-[#2f5d3a] text-white hover:bg-[#264a2f]">
           Chart it again
         </Button>
       </div>
@@ -202,7 +202,7 @@ export function FirstMateQuickCustomize({
             enterKeyHint="send"
             aria-label="Tell the First Mate what to change"
           />
-          <Button type="button" onClick={() => void sendChat()} disabled={chat.isPending} className="bg-[#2f5d3a] hover:bg-[#264a2f]">Send</Button>
+          <Button type="button" onClick={() => void sendChat()} disabled={chat.isPending} className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]">Send</Button>
         </div>
         <p className="text-xs text-muted-foreground mt-2">This is the quick pass. After you book, the full First Mate session charts every day with you.</p>
       </div>
@@ -288,7 +288,7 @@ export function FirstMatePlanner({
             <QuestionField key={q.id} q={q} value={answers[q.id] ?? ""} compact={compact} onAnswer={setAnswer} />
           ))}
           <div ref={submitRef}>
-            <Button type="submit" disabled={!conciergeAboard || busy} className="bg-[#2f5d3a] hover:bg-[#264a2f]">
+            <Button type="submit" disabled={!conciergeAboard || busy} className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]">
               {busy ? "Charting…" : "Chart my voyage"}
             </Button>
           </div>
@@ -312,7 +312,7 @@ export function FirstMatePlanner({
             </div>
             <form onSubmit={sendChat} className="flex gap-2">
               <Input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="Ask for more rest days, a waterfall, a service day…" maxLength={1000} />
-              <Button type="submit" disabled={chat.isPending} className="bg-[#2f5d3a] hover:bg-[#264a2f]">Send</Button>
+              <Button type="submit" disabled={chat.isPending} className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]">Send</Button>
             </form>
           </div>
         </div>

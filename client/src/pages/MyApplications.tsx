@@ -102,7 +102,7 @@ export default function MyApplications() {
   if (!user) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#f0ebe3]">
-        <Card className="max-w-md p-8 text-center">
+        <Card className="max-w-md p-8 text-center bg-white">
           <h2 className="text-2xl font-bold text-[#1a472a] mb-4">Login Required</h2>
           <p className="text-[#1a472a]/75 mb-6">
             You need to be logged in to view your applications.

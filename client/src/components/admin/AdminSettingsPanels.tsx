@@ -427,7 +427,7 @@ export function ReviewerEmailManager() {
                 <Button 
                   onClick={handleAddReviewer}
                   disabled={createMutation.isPending}
-                  className="bg-[#1a472a] hover:bg-[#2d5a3d]"
+                  className="bg-[#1a472a] text-white hover:bg-[#2d5a3d]"
                 >
                   {createMutation.isPending ? (
                     <Loader2 className="w-4 h-4 animate-spin mr-2" />

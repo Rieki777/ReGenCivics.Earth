@@ -54,7 +54,7 @@ function ReferralShareButton() {
 
   return (
     <div className="mt-3">
-      <Button size="sm" onClick={share} className="bg-[#2f5d3a] hover:bg-[#264a2f]">
+      <Button size="sm" onClick={share} className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]">
         <Share2 className="w-4 h-4 mr-1.5" aria-hidden="true" /> Share my referral link
       </Button>
       {!isAuthenticated && (
@@ -109,13 +109,13 @@ function ActionRow({ action, myStatus, onSubmitted }: { action: any; myStatus?: 
       {canAct && (
         <div className="mt-3">
           {threadUrl ? (
-            <Button asChild size="sm" className="bg-[#2f5d3a] hover:bg-[#264a2f]">
+            <Button asChild size="sm" className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]">
               <Link href={threadUrl}>{auto ? "Post in the thread" : "Post your proof in the thread"}</Link>
             </Button>
           ) : action.slug === "refer-land-project" ? (
             <ReferralShareButton />
           ) : action.proofType === "game_quest" ? (
-            <Button size="sm" onClick={checkGameQuest} disabled={submit.isPending} className="bg-[#2f5d3a] hover:bg-[#264a2f]">Check my progress</Button>
+            <Button size="sm" onClick={checkGameQuest} disabled={submit.isPending} className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]">Check my progress</Button>
           ) : (
             <p className="text-sm text-muted-foreground">Verifies automatically when you use the Galley.</p>
           )}
@@ -190,7 +190,7 @@ export default function ShipQuest() {
       <ShipSection>
         <p data-reveal className="text-foreground/90 text-lg max-w-3xl">The quest is open to everyone, and every action in it grows the movement. Points are a public score: no prize, just the board and the story you leave. No single action is required. To sail, book your week.</p>
         <div data-reveal data-reveal-delay="80" className="mt-4 flex flex-wrap gap-3">
-          <Button asChild className="bg-[#2f5d3a] hover:bg-[#264a2f]"><Link href="/ship/book">Book a voyage</Link></Button>
+          <Button asChild className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]"><Link href="/ship/book">Book a voyage</Link></Button>
           <Button asChild variant="outline"><Link href="/blog/the-regen-ship">Read the full story</Link></Button>
         </div>
       </ShipSection>

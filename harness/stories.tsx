@@ -18,6 +18,12 @@ import { AdminBroadcastPanel } from "@/components/AdminBroadcastPanel";
 import { EmailDraftAgent } from "@/components/admin/EmailDraftAgent";
 import { DictationButton } from "@/components/admin/dictation";
 import Seasons from "@/pages/Seasons";
+import MyApplications from "@/pages/MyApplications";
+import ProjectComparison from "@/pages/ProjectComparison";
+import Blog from "@/pages/Blog";
+import Ally from "@/pages/Ally";
+import Ship from "@/pages/ship/Ship";
+import ShipCrewListAction from "@/pages/ship/ShipCrewListAction";
 import VillageOs from "@/pages/VillageOs";
 import { SeasonWheel } from "@/components/SeasonWheel";
 import { LivingTreeV2 } from "@/components/LivingTreeV2";
@@ -2630,6 +2636,41 @@ export const STORIES: Record<string, Story> = {
         <ShipShipwright />
       </div>
     ),
+  },
+
+  // Five pages that had never been measured, each with words nobody could read
+  // (2026-12-23): a card that went black with the site while its words stayed
+  // dark green, buttons with a dark fill and no text colour of their own, and
+  // words straight on a picture.
+  "my-applications-signed-out": {
+    title: "/my-applications before signing in",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><MyApplications /></div>,
+  },
+  "compare-projects-empty": {
+    title: "/compare-projects with no campaigns yet",
+    setup: () => { mockData["campaigns.list"] = []; },
+    render: () => <div className="-m-6"><ProjectComparison /></div>,
+  },
+  "ship-crew-list-expired": {
+    title: "/ship/crew-list/confirm with a link that no longer works",
+    render: () => <div className="-m-6"><ShipCrewListAction mode="confirm" /></div>,
+  },
+  "ship-home": {
+    title: "/ship: the ship's front page",
+    setup: () => {
+      mockData["ship.featureFlags"] = { concierge: true, offering: false, offeringUrl: null, gift: false, giftUrl: null, platformListing: false, platformListingUrl: null, tracker: false, sponsor: false, entryThreshold: 150, sponsorGoalCents: 210000, crewDoorUrl: null };
+    },
+    render: () => <div className="-m-6"><Ship /></div>,
+  },
+  "blog-page": {
+    title: "/blog: the banner and the first posts",
+    setup: () => { mockData["blog.listPublished"] = []; mockData["videoSuggestions.list"] = []; },
+    render: () => <div className="-m-6"><Blog /></div>,
+  },
+  "ally-page": {
+    title: "/ally: the alliance path",
+    render: () => <div className="-m-6"><Ally /></div>,
   },
   "up-home": {
     title: "United Planet: home, signed out",
