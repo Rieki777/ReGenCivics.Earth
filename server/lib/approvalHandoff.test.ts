@@ -20,9 +20,15 @@ function chain(result: () => unknown) {
  * to go on, so every state below is set up from these two and the date.
  */
 let seasonRows: unknown[] = [];
+/** Set to make the read of those rows fail, the way a dropped connection does. */
+let seasonReadFails = false;
 
 const fakeDb = {
-  select: (columns?: object) => chain(() => (columns && "week" in columns ? seasonRows : selects.shift() ?? [])),
+  select: (columns?: object) => chain(() => {
+    if (!columns || !("week" in columns)) return selects.shift() ?? [];
+    if (seasonReadFails) throw new Error("connection lost");
+    return seasonRows;
+  }),
   update: () => chain(() => [{ affectedRows: updates.shift() ?? 1 }]),
   insert: () => ({ values: (v: unknown) => { inserts.push(v); return Promise.resolve(); } }),
 };
@@ -130,6 +136,7 @@ beforeEach(() => {
   selects.length = 0;
   updates.length = 0;
   inserts.length = 0;
+  seasonReadFails = false;
   vi.useFakeTimers({ toFake: ["Date"] });
   running();
   sendEmail.mockReset().mockResolvedValue({ id: "e1", status: "sent" });
@@ -205,6 +212,33 @@ describe("setApplicationStatus", () => {
   });
 });
 
+describe("approving a project while the site cannot tell where the Season stands", () => {
+  it("keeps the approval when the session rows cannot be read, and says the letter did not go", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    seasonReadFails = true;
+    selects.push([{ status: "submitted" }], []);
+    const res = await setApplicationStatus({ id: 7, status: "approved", adminUserId: 1 });
+    expect(res).toEqual({ previous: "submitted", changed: true, handoff: { thread: "created", invite: "read_failed" } });
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(inserts).toContainEqual(expect.objectContaining({
+      eventType: "admin_action",
+      description: "Approval letter not sent: the site could not read what it needs to write it. Send it again in a few minutes.",
+    }));
+    quiet.mockRestore();
+  });
+
+  it("with no session rows, sends the vote and promises no session, reminder or date", async () => {
+    seasonRows = [];
+    const mail = await approve();
+    expect(mail.text).toContain("Vote for a call time [https://regencivics.earth/season-schedule]");
+    expect(mail.text).toContain("2. Your next steps");
+    expect(mail.text).not.toMatch(/reminder|every session|next session|your calendar|join the calls|on pause|dates/i);
+    // The letter with the sessions is still owed.
+    expect(mail.template).toBe(VOTE_INVITE_NO_DATES_TEMPLATE);
+    expect(inserts).toContainEqual(expect.objectContaining({ eventType: "email_sent", description: expect.stringContaining("nothing about the sessions") }));
+  });
+});
+
 /** What only a running Season can say. None of it may reach someone while the calls are paused. */
 const CALL_PROMISES =
   /vote for (?:your|a) (?:weekly )?call time|on the list for every session|before each one|add them to your calendar|next session is|last session|next season/i;
@@ -266,10 +300,11 @@ describe("approving a project when the calls are not paused", () => {
 
 describe("which letters count, so Admin can list the projects that are due one", () => {
   it("a letter that says the dates will come by email counts until there are dates", () => {
-    for (const phase of ["before", "running", "finished", "unknown"] as const) {
+    for (const phase of ["before", "running", "finished"] as const) {
       expect(landInviteTemplates(phase)).toEqual([VOTE_INVITE_TEMPLATE]);
     }
     expect(landInviteTemplates("between")).toEqual([VOTE_INVITE_TEMPLATE, VOTE_INVITE_NO_DATES_TEMPLATE]);
+    expect(landInviteTemplates("unknown")).toEqual([VOTE_INVITE_TEMPLATE, VOTE_INVITE_NO_DATES_TEMPLATE]);
     // The welcome from a pause has no vote, so it stops counting as soon as the vote is back.
     expect(landInviteTemplates("paused")).toEqual([VOTE_INVITE_TEMPLATE, VOTE_INVITE_NO_DATES_TEMPLATE, VOTE_INVITE_PAUSED_TEMPLATE]);
   });

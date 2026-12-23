@@ -14,7 +14,8 @@
  *      time on /season-schedule, and how to join the sessions. While the
  *      Season's calls are paused (shared/livePause.ts) they get a welcome with
  *      the recordings instead, and the vote invite waits. With no dates set,
- *      the invite says the dates will come by email. Either way another letter
+ *      the invite says the dates will come by email; when the site cannot tell
+ *      where the Season stands, it leaves the sessions out. Each time another letter
  *      is owed, and Admin lists who is due it.
  *
  * The handoff is idempotent per application, not per status change. The
@@ -61,16 +62,17 @@ export const VOTE_INVITE_TEMPLATE = "land_project_vote_invite";
 export const VOTE_INVITE_PAUSED_TEMPLATE = "land_project_welcome_paused";
 
 /**
- * The invite an approval sends between dates, when there is a vote and no
- * session. A template of its own for the same reason: once dates are set,
- * these projects are due the letter that has them.
+ * The invite an approval sends when it names no session: between dates, and
+ * when the site cannot tell where the Season stands. A template of its own for
+ * the same reason: once dates are set, these projects are due the letter that
+ * has them.
  */
 export const VOTE_INVITE_NO_DATES_TEMPLATE = "land_project_vote_invite_no_dates";
 
 /** The templates that count as a land project's letter while the Season is in this phase. */
 export function landInviteTemplates(phase: SeasonPhase): readonly string[] {
   if (phase === "paused") return [VOTE_INVITE_TEMPLATE, VOTE_INVITE_NO_DATES_TEMPLATE, VOTE_INVITE_PAUSED_TEMPLATE];
-  if (phase === "between") return [VOTE_INVITE_TEMPLATE, VOTE_INVITE_NO_DATES_TEMPLATE];
+  if (phase === "between" || phase === "unknown") return [VOTE_INVITE_TEMPLATE, VOTE_INVITE_NO_DATES_TEMPLATE];
   return [VOTE_INVITE_TEMPLATE];
 }
 
@@ -101,7 +103,9 @@ export type VoteInviteOutcome =
   | "already_sent"
   | "no_email"
   | "not_approved"
-  | "not_requested";
+  | "not_requested"
+  /** The database would not answer, so nothing was sent. */
+  | "read_failed";
 
 export type ThreadOutcome = "created" | "exists" | "failed";
 
@@ -126,6 +130,7 @@ export function voteInviteOutcomeLabel(outcome: VoteInviteOutcome): string {
     case "held": return "Approval letter held: outbound email is paused (EMAIL_HOLD)";
     case "rate_limited": return "Approval letter not sent: the hourly email limit was reached. Send it again later.";
     case "provider_error": return "Approval letter not sent: the email provider returned an error. Send it again.";
+    case "read_failed": return "Approval letter not sent: the site could not read what it needs to write it. Send it again in a few minutes.";
   }
 }
 
@@ -136,6 +141,10 @@ export const PAUSED_WELCOME_SENT_LABEL =
 /** The timeline line for a letter that went out between dates. */
 export const NO_DATES_SENT_LABEL =
   "Approval letter sent with the vote and no dates, because none are set. Send it again once they are set.";
+
+/** The timeline line for a letter that went out while the Season's state was unknown. */
+export const NO_SESSIONS_SENT_LABEL =
+  "Approval letter sent with the vote and nothing about the sessions, because the schedule could not be read. Send it again once it can.";
 
 async function database() {
   const d = await getDb();
@@ -476,11 +485,13 @@ export function voteInviteEmail(input: VoteInviteCopyInput): { subject: string; 
       <p ${p}>${textForEmail(DATES_NOT_SET)}</p>
       ${recordingsLine}
       <p ${p}><a href="${textForEmail(recordingsUrl)}" style="color:#1a472a;font-weight:bold;">${textForEmail(LIVE_PAUSE_NOTICE.recordingsLabel)}</a></p>`
+        : input.phase === "unknown"
+        ? ""
         : `<h3 ${h3}>2. Join the calls</h3>
       <p ${p}>You are on the list for every session. A reminder with the link to join arrives before each one, so you only need to watch your inbox.</p>
       ${next}
       <p ${p}><a href="${textForEmail(scheduleUrl)}" style="color:#1a472a;font-weight:bold;">See every session and add them to your calendar</a></p>`}
-      <h3 ${h3}>3. Your next steps</h3>
+      <h3 ${h3}>${input.phase === "unknown" ? 2 : 3}. Your next steps</h3>
       <p ${p}>Your status page keeps every next step in one place: your project page, the readiness checklist and your campaign.</p>
       ${button(statusUrl, "Open your status page")}`;
 
@@ -504,13 +515,24 @@ export function voteInviteEmail(input: VoteInviteCopyInput): { subject: string; 
 /**
  * Email one approved applicant the vote invite. Skips an application that
  * already got one unless force is set (Admin's "Send again").
+ *
+ * Never throws. An approval has already changed the status by now, so a read
+ * that fails here becomes an outcome the admin sees and the timeline keeps.
  */
 export async function sendVoteInvite(
   app: HandoffApplication,
   opts: { adminUserId: number | null; force?: boolean; now?: Date },
 ): Promise<VoteInviteOutcome> {
-  const { phase, next } = await activeSeasonStanding(opts.now);
-  const outcome = await attemptVoteInvite(app, { force: opts.force, phase, next });
+  let phase: SeasonPhase = "unknown";
+  let outcome: VoteInviteOutcome;
+  try {
+    const standing = await activeSeasonStanding(opts.now);
+    phase = standing.phase;
+    outcome = await attemptVoteInvite(app, { force: opts.force, phase, next: standing.next });
+  } catch (err) {
+    console.error("[approvalHandoff] approval letter not sent, a read failed:", err);
+    outcome = "read_failed";
+  }
   const sent = outcome === "sent";
   await timeline(
     app.id,
@@ -519,6 +541,8 @@ export async function sendVoteInvite(
       ? PAUSED_WELCOME_SENT_LABEL
       : sent && phase === "between"
         ? NO_DATES_SENT_LABEL
+        : sent && phase === "unknown"
+        ? NO_SESSIONS_SENT_LABEL
         : voteInviteOutcomeLabel(outcome),
     opts.adminUserId,
   );
@@ -546,7 +570,7 @@ async function attemptVoteInvite(
     to: [app.contactEmail],
     subject,
     html,
-    template: phase === "paused" ? VOTE_INVITE_PAUSED_TEMPLATE : phase === "between" ? VOTE_INVITE_NO_DATES_TEMPLATE : VOTE_INVITE_TEMPLATE,
+    template: phase === "paused" ? VOTE_INVITE_PAUSED_TEMPLATE : phase === "between" || phase === "unknown" ? VOTE_INVITE_NO_DATES_TEMPLATE : VOTE_INVITE_TEMPLATE,
     inquiryType: "application",
     inquiryId: app.id,
     recipientName: app.contactName ?? undefined,
