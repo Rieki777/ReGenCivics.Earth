@@ -4,9 +4,6 @@ import { getUpGame, getUpLeague, UP_COUNCIL_ROLES, UP_LINKS, upQuestStage, type 
 import { ElementLabel, formatDateRange } from "./upMarks";
 import type { UpgradeCardData } from "./upUi";
 
-/** Stands in for a number still on its way. A 0 here would be a claim. */
-const LOADING = "…";
-
 /**
  * One Quest's page, as drawn from what it is given. The server renders it
  * before any JavaScript has loaded, as the page's first paint
@@ -30,6 +27,7 @@ export function UpQuestView({
   const named = (upgrades ?? []).filter((u) => u.status === "proposed" || u.status === "curated").length;
   const curated = (upgrades ?? []).filter((u) => u.status === "curated").length;
   const adopted = (upgrades ?? []).filter((u) => u.teams > 0).length;
+  const scored = named + curated + adopted > 0;
   const stage = upQuestStage(quest);
   const partnerMail = `mailto:${UP_LINKS.email}?subject=${encodeURIComponent(`Partnering on the ${quest.name} Quest`)}`;
 
@@ -48,18 +46,8 @@ export function UpQuestView({
             <span className={`up-badge ${stage.key === "launching" ? "up-badge-launch" : "up-badge-later"}`}>{stage.badge}</span>
             <span className="up-small up-muted">{stage.line}</span>
           </div>
-        </div>
-      </section>
-
-      <section className="up-section" aria-labelledby="up-q-score">
-        <div className="up-wrap">
-          <h2 className="up-h2" id="up-q-score">This Quest's score</h2>
-          <div className="up-score">
-            <div className="up-stat"><span className="up-stat-value">{upgrades ? named : LOADING}</span><span className="up-stat-label">Upgrades named</span></div>
-            <div className="up-stat"><span className="up-stat-value">{upgrades ? curated : LOADING}</span><span className="up-stat-label">Curated</span></div>
-            <div className="up-stat"><span className="up-stat-value">{upgrades ? adopted : LOADING}</span><span className="up-stat-label">Taken on by a team</span></div>
-            <div className="up-stat"><span className="up-stat-value">0</span><span className="up-stat-label">Backed, from 2028</span></div>
-            <div className="up-stat"><span className="up-stat-value">0</span><span className="up-stat-label">Verified, from 2028</span></div>
+          <div className="up-row" style={{ marginTop: 22 }}>
+            <a href="#up-q-upgrades" className="up-btn up-btn-lg">See its Upgrades</a>
           </div>
         </div>
       </section>
@@ -105,6 +93,39 @@ export function UpQuestView({
           )}
         </div>
       </section>
+
+      {/* The score opened the page until 2026-12-22, and on every Quest it read
+          0 five times, so the first thing a visitor saw was that nobody was
+          here. It shows once a count is above 0, and follows the Upgrades, so
+          its arrival moves nothing. */}
+      {upgrades && upgrades.length > 0 && (
+        <section className="up-section" aria-labelledby="up-q-score">
+          <div className="up-wrap">
+            {scored ? (
+              <>
+                <h2 className="up-h2" id="up-q-score">This Quest's score</h2>
+                <div className="up-score">
+                  <div className="up-stat"><span className="up-stat-value">{named}</span><span className="up-stat-label">Upgrades named</span></div>
+                  <div className="up-stat"><span className="up-stat-value">{curated}</span><span className="up-stat-label">Curated</span></div>
+                  <div className="up-stat"><span className="up-stat-value">{adopted}</span><span className="up-stat-label">Taken on by a team</span></div>
+                  <div className="up-stat"><span className="up-stat-value">0</span><span className="up-stat-label">Backed, from 2028</span></div>
+                  <div className="up-stat"><span className="up-stat-value">0</span><span className="up-stat-label">Verified, from 2028</span></div>
+                </div>
+              </>
+            ) : (
+              <div className="up-callout">
+                <div>
+                  <h2 className="up-h3" id="up-q-score">Be in the first team</h2>
+                  <p className="up-p" style={{ margin: 0 }}>
+                    This Quest's first team is still to form. Signal an Upgrade above and you could be in it.
+                  </p>
+                </div>
+                <a className="up-btn up-btn-ghost" href="#up-q-upgrades">Choose an Upgrade</a>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Only once the Upgrades are in. Drawn before them, the Council was pushed
           1,100 pixels down a phone while someone was reading it (2026-12-22). */}

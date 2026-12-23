@@ -73,7 +73,7 @@ export function getUpLeague(key: string | null | undefined): UpLeague | undefine
  * Where a Quest stands (Lucian, 2026-12-22): Quests open as they find the
  * support they need, so the site promises a launch year for the backed ones
  * only. launching: backed to launch in 2027. next: could follow once it has
- * its support. later: the rest. All sixteen take signals now. This replaced
+ * its support. later: the rest. Any Upgrade can be signalled, whatever its Quest's stage. This replaced
  * "nine Quests launch at Davos", from the whitepaper.
  */
 export type UpQuestStageKey = "launching" | "next" | "later";
@@ -116,9 +116,9 @@ export function getUpQuest(slug: string | null | undefined): UpQuest | undefined
   return UP_QUESTS.find((q) => q.slug === slug);
 }
 
-const WAITING_LINE = "This Quest opens once it has the support it needs. You can signal its Upgrades now.";
+const WAITING_LINE = "This Quest opens once it has the support it needs.";
 const UP_QUEST_STAGES: Record<UpQuestStageKey, { badge: string; line: string }> = {
-  launching: { badge: "Launching in 2027", line: "This Quest is preparing to launch in 2027. You can signal its Upgrades now." },
+  launching: { badge: "Launching in 2027", line: "This Quest is preparing to launch in 2027." },
   next: { badge: "Next to launch", line: WAITING_LINE },
   later: { badge: "Launching later", line: WAITING_LINE },
 };
@@ -191,7 +191,7 @@ export function upNowLine(now: Date = new Date()): string {
   const today = now.toISOString().slice(0, 10);
   const davos = getUpGame("future-quests-davos")!;
   if (today >= davos.start && today <= davos.end) return "The year of Quests. Future Quests is playing in Davos this week.";
-  return `The year of Quests. ${launchingCountWord()} are launching, and all sixteen are open to signal.`;
+  return `The year of Quests. ${launchingCountWord()} are launching, and all sixteen are open to explore.`;
 }
 
 /** The nav chip's words for the next game: "Davos in 31 days", or "Live in Davos". */

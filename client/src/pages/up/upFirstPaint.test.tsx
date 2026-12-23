@@ -90,7 +90,24 @@ describe("the server's first paint matches the app (ADR-82, ADR-85)", () => {
 
   it("claims no Upgrade count before the Upgrades have loaded", () => {
     expect(drawnMain("", "/quests")).not.toMatch(/\d+ Upgrades? so far/);
-    expect(drawnMain("", "/quests/nutritious-food")).toContain('<span class="up-stat-value">…</span><span class="up-stat-label">Upgrades named</span>');
+    expect(drawnMain("", "/quests/nutritious-food")).not.toContain("up-stat-value");
+  });
+
+  it("shows a Quest's score only once a count is above zero", () => {
+    // Every live Quest scored 0 five times on 2026-12-22, at the top of its page.
+    const quest = getUpQuest("nutritious-food")!;
+    const upgrade = (status: string, teams: number) =>
+      [{ slug: "a", title: "A", story: "A", questSlugs: ["nutritious-food"], status, signals: 2, teams }] as unknown as Parameters<typeof UpQuestView>[0]["upgrades"];
+    const page = (upgrades: Parameters<typeof UpQuestView>[0]["upgrades"]) => mounted("", "/quests/nutritious-food", <UpQuestView quest={quest} upgrades={upgrades} />);
+    const quiet = page(upgrade("sample", 0));
+    expect(quiet).toContain("Be in the first team");
+    expect(quiet).not.toContain("up-stat-value");
+    for (const live of [page(upgrade("curated", 0)), page(upgrade("proposed", 0)), page(upgrade("sample", 1))]) {
+      expect(live).toContain("up-stat-value");
+      expect(live).not.toContain("Be in the first team");
+    }
+    // Nothing to signal means no invitation to signal it.
+    expect(page([])).not.toContain("Be in the first team");
   });
 
   it("draws nothing below the Upgrades until they have loaded, so nothing there moves", () => {
@@ -114,7 +131,7 @@ describe("the server's first paint matches the app (ADR-82, ADR-85)", () => {
   it("carries the date-dependent words of the day it is served", () => {
     const html = upFirstPaintHtml("", "/", { now });
     expect(html).toContain("Davos in 31 days");
-    expect(html).toContain("Three are launching, and all sixteen are open to signal.");
+    expect(html).toContain("Three are launching, and all sixteen are open to explore.");
     const during = upFirstPaintHtml("", "/", { now: new Date("2027-01-19T12:00:00Z") });
     expect(during).toContain("Live in Davos");
     expect(during).toContain("Future Quests is playing in Davos this week.");

@@ -20,8 +20,9 @@ describe("UP Quest stages (Lucian, 2026-12-22)", () => {
     for (const q of UP_QUESTS) expect(upQuestStage(q).badge.includes("2027")).toBe(q.stage === "launching");
   });
 
-  it("says every Quest takes signals now", () => {
-    for (const q of UP_QUESTS) expect(upQuestStage(q).line).toContain("You can signal its Upgrades now.");
+  it("doesn't promise signals in a stage line, since a Quest may have no Upgrades yet", () => {
+    for (const q of UP_QUESTS) expect(upQuestStage(q).line).not.toMatch(/signal/i);
+    expect(upNowLine(new Date("2026-12-22T12:00:00Z"))).not.toMatch(/signal/i);
   });
 
   it("gives each launching Quest its own 2027 game", () => {

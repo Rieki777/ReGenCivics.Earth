@@ -13,13 +13,15 @@
 5. **Both sets of lenses.** ReGen's character modules (the five archetypes, Human Design, Pull a Card) alongside UP's own (the four elements, the six Council roles).
 6. **A Village OS module next.** UP becomes an "UP Games" module in Village OS for any village that wants to connect in.
 
+**This repository is public.** Budget figures, partner talks, token ideas and private people's names stay out of this file; they live in Rye's private notes.
+
 ## Decisions (Lucian, 2026-12-22)
 
 His answers to the questions from the December call. Most come from United Planet's charter draft, which is under review until the end of the year, so the app and the charter should say the same thing. Where these differ from the whitepaper notes further down, these win.
 
 | Question | Decision | On the site |
 |---|---|---|
-| Quests at launch | Quests open as they find the support they need. Backed to launch in 2027: Nutritious Food, Regenerative Living, Community Abundance. Could follow: Unleashing Potential, Societal Thriving, Nature Stewardship, Systemic Transformation, Planetary Health, Ubiquitous Energy. All sixteen stay open for signals | Done: the "nine launch at Davos" claim is gone, and every badge reads `upQuestStage()` |
+| Quests at launch | Quests open as they find the support they need. Backed to launch in 2027: Nutritious Food, Regenerative Living, Community Abundance. Could follow: Unleashing Potential, Societal Thriving, Nature Stewardship, Systemic Transformation, Planetary Health, Ubiquitous Energy. All sixteen stay on the site, and any Upgrade can be signalled | Done: the "nine launch at Davos" claim is gone, and every badge reads `upQuestStage()` |
 | Names | A **Quest Steward** is a person. A **Quest Partner** is an organisation. "Quest Host" and "patron" go | Done, with a test that keeps them out |
 | Circles | A team or a team of teams, up to a city or a nation, working on Upgrades in one or more Quests. Planned for 2028 | Done. Upgrade teams keep their name |
 | Stars and tokens | The next build has Stars and no tokens. Record every contribution (who, what, when) from day one. Stars may be given for past work | Partly: `up_star_ledger` records who, what and when for five acts (passport, signal, team, invitation, a named Upgrade). Other work has nowhere to go yet |
@@ -71,7 +73,7 @@ From the whitepaper. Each layer has one job.
 | Councils | Twelve people plus Gaia per Quest. Six proposed roles: Convener, Curator, Weaver, Treasurer, Storyteller, Delegate. Gaia has a voice, never a vote. Councils nest in twelves (144, 1,728, 20,736). |
 | Treasuries | At every level. A tenth of everything that enters goes to the commons. |
 | Stars | Contribution recognition. 2027 is Stage 1: not transferable, no financial return. Money-carrying uses wait for legal advice. |
-| Gaia | Their AI, trained on the archive. Built by Marvin Jansen and Ryan Parks (Wise Agents). Already a voice prototype on unitedplan.et/gaia-ai, about $250 to $500 a month. Sub-agents per Gaian, Quest, Circle and Upgrade. |
+| Gaia | Their AI, trained on the archive. Built by a partner team. Already a voice prototype on unitedplan.et/gaia-ai. Sub-agents per Gaian, Quest, Circle and Upgrade. |
 
 ### The 16 Quests
 
@@ -84,7 +86,7 @@ From the whitepaper. Each layer has one job.
 
 The deck and the whitepaper agree on these nine. All sixteen are meant to launch within two years.
 
-Names differ across sources. up.game says "Nourishing Food" where the whitepaper and deck say "Nutritious Food". Settle one list before seeding data. The three Quests they back first: Nutritious Food (Ibiza, June), Regenerative Living (Japan, October), Community Abundance (Borneo, May). Ryan Edwards is founding Quest Steward of Nutritious Food.
+Names differ across sources. up.game says "Nourishing Food" where the whitepaper and deck say "Nutritious Food". Settle one list before seeding data. The three Quests they back first: Nutritious Food (Ibiza, June), Regenerative Living (Japan, October), Community Abundance (Borneo, May).
 
 ### 2027 games
 
@@ -197,7 +199,7 @@ What Rye offered on the call, and where it lives today:
 ## A first version that meets their Davos gate
 
 1. **Home: the Earth map** with the nine launch Quests placed and the collective score per Quest (Upgrades curated, adopted, backed, verified).
-2. **Quest pages** (nine): the Quest's story, its first Upgrades, voices from the archive (Gaia recall with the source clip once her API allows), the 2027 game for it, and the Quest Host seat.
+2. **Quest pages** (nine): the Quest's story, its first Upgrades, voices from the archive (Gaia recall with the source clip once her API allows), the 2027 game for it, and the Quest Partner's place.
 3. **Upgrade cards:** a one-line achieved future, who said it (with consent), which Quests it sits in, and a **Signal** button with a live count.
 4. **Passport:** sign in, pick a League (your element), pick a character, consent settings (recall, attribution, agent), games played, Stars earned.
 5. **Upgrade teams:** signals on the same Upgrade turn into a team with a mix of characters, a first meeting time picked from everyone's availability, and one invitation sent to the whole team at the same moment.
@@ -210,19 +212,19 @@ Each suggestion is what v1 does until Lucian says otherwise.
 1. **Can you share the "World Game Execution Plan" and the writing guidelines?** The plan is a claude.ai page we can't open, so ask him to export it as a PDF. *Suggestion:* build from the whitepaper, which already carries the seven moves and the phase gates. Write UP copy in British English, as his papers do ("organisation", "civilisation"), in the voice of the achieved future. ReGen's writing rules apply on top.
 2. **Is the Civana guide the United Planet guide? Anything newer? SVG logos?** *Decided:* Rye holds the Averta licence (2026-12-16), so v1 uses Averta, served from R2. Treat the Civana guide as UP's, with the United Planet and UP.Game wordmarks swapped in, on a dark indigo base. Ask for SVG versions of both logos, because the PNGs blur on sharp screens.
 3. **Which Quest list is canonical?** *Suggestion:* use the whitepaper and deck names (the newest): "Nutritious Food", "Health and Wellbeing", "Peace and Justice", "The Wealthy Commons". Fix up.game ("Nourishing Food") to match later.
-4. **Do first Upgrades exist for the nine Davos Quests? Who curates before the Councils are seated?** *Suggestion:* seed three sample Upgrades per launch Quest from examples in the whitepaper, each marked "sample". Give Lucian, and Ryan Edwards for Nutritious Food, a curator role to edit, approve or retire them. Ask for the real first Upgrades by 5 January so the Davos version carries real ones.
-5. **Can the site call Gaia in text? Where do the consent terms stand?** *Suggestion:* v1 doesn't depend on Gaia. An "Ask Gaia" door links to the voice prototype on unitedplan.et. On Thursday, ask Marvin for a text endpoint that answers with sources and proposes Upgrades from what someone says. Build the three consent switches (recall, attribution by name, personal agent) and leave them off until UP's terms are agreed.
+4. **Do first Upgrades exist for the nine Davos Quests? Who curates before the Councils are seated?** *Suggestion:* seed three sample Upgrades per launch Quest from examples in the whitepaper, each marked "sample". Give Lucian, and the Nutritious Food Quest Steward, a curator role to edit, approve or retire them. Ask for the real first Upgrades by 5 January so the Davos version carries real ones.
+5. **Can the site call Gaia in text? Where do the consent terms stand?** *Suggestion:* v1 doesn't depend on Gaia. An "Ask Gaia" door links to the voice prototype on unitedplan.et. Ask Gaia's builders for a text endpoint that answers with sources and proposes Upgrades from what someone says. Build the three consent switches (recall, attribution by name, personal agent) and leave them off until UP's terms are agreed.
 6. **Where is the founding Gaians list, and can we invite them?** *Suggestion:* he exports it (name, email, games played, element). We load it as invitations, without creating accounts. Each person gets a personal invitation link, and no email goes out unless he sends it or approves it. The list will sit in ReGen Civics' database while v1 runs here.
 7. **Which domain gets the passport: up.game or unitedplan.et? Does Squarespace stay?** *Suggestion:* v1 at `up.regencivics.earth`. Later the app moves to a subdomain of up.game (for example `play.up.game`) so Squarespace keeps the public story site, and unitedplan.et links to the same passport ("two websites, one passport").
 8. **Do apply and pay stay on Airtable and Wise for 2027?** *Suggestion:* yes. v1 handles no money (your rule from the call). "Apply" links to up.game/apply, and later the passport can pre-fill it.
-9. **Who approves each first contact?** *Suggestion:* Lucian for the founding Gaians, and each Quest Steward for their own Quest (Ryan Edwards for Nutritious Food). v1 holds every invitation in an approval queue until a named person approves it.
+9. **Who approves each first contact?** *Suggestion:* Lucian for the founding Gaians, and each Quest Steward for their own Quest. v1 holds every invitation in an approval queue until a named person approves it.
 10. **Is the Costa Rica game in April at Amora, or near it?** *Decided:* Amora is written in as one of the Embassies (Rye, 2026-12-16). Still worth asking which centre hosts the April game, and whether Amora could host a Future Quest day.
 
-Two more worth asking: a folder of approved game photos per element, with permission to use them; and whether Ryan Edwards wants a curator login from day one.
+Two more worth asking: a folder of approved game photos per element, with permission to use them; and whether the Nutritious Food Steward wants a curator login from day one.
 
 ## Ways to push it further
 
-1. **Signals as the partner pitch.** A Quest page showing how many Gaians already want to work on each Upgrade is the strongest case for a $300,000 Quest Host. Davos partners would watch it fill in real time.
+1. **Signals as the partner pitch.** A Quest page showing how many Gaians already want to work on each Upgrade is the strongest case for a Quest Partner. Davos partners would watch it fill in real time.
 2. **Personal invitation pages** for the 1,000 founding Gaians: a private link that opens their passport with their League and games already filled in. The whitepaper asks for this.
 3. **A harvest queue for Name and Curate.** After each game, proposed Upgrades come in with the quote and the timestamp. The speaker confirms the attribution and a curator approves. The ReGen coordination pipeline already does extract, then evidence, then review, for tasks.
 4. **Teams that meet.** Group people by Upgrade and by a mix of characters. Pick the first meeting time from availability. Send every invitation at the same moment, so the team forms in one go.

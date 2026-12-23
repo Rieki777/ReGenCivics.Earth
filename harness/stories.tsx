@@ -2581,6 +2581,15 @@ export const STORIES: Record<string, Story> = {
     setup: () => { upSignedOut(); upOverview(); },
     render: () => <UpStory path="/quests/gender-harmony"><UpQuest slug="gender-harmony" /></UpStory>,
   },
+  "up-quest-first": {
+    title: "United Planet: a Quest with sample Upgrades and no team yet, as every live Quest stood on 2026-12-22",
+    setup: () => {
+      upSignedOut();
+      upOverview();
+      mockData["upGame.overview"] = { upgrades: UP_UPGRADES.map((u) => ({ ...u, status: "sample", teams: 0 })), gaians: 2, teams: 0 };
+    },
+    render: () => <UpStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpStory>,
+  },
   "up-quest-loading": {
     title: "United Planet: a Quest before its Upgrades arrive, as the server draws it",
     setup: () => { upSignedOut(); },
