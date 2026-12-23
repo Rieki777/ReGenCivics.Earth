@@ -30,10 +30,13 @@ import { finishReturnLetters, runReturnLetter } from "./lib/returnLetter";
 import { syncSeasonSchedules } from "./lib/seasonSchedule";
 import { syncInteropCircle } from "./lib/interopCircle";
 import { applyLivePause } from "./lib/livePause";
+import { ALWAYS_INCLUDE_REMINDER_RECIPIENTS } from "./lib/reminderAlwaysInclude";
 
 (ENV as { cookieSecret: string }).cookieSecret ||= "test-live-return-secret-32-chars!!";
 
 const HOUR = 3_600_000;
+/** Gets every session reminder, whatever else happens. */
+const ALWAYS = ALWAYS_INCLUDE_REMINDER_RECIPIENTS[0]!.email;
 const START = Date.parse("2027-01-15T18:00:00Z"); // a Friday
 let now = START;
 const goTo = (iso: string) => { now = Date.parse(iso); vi.setSystemTime(now); };
@@ -317,7 +320,7 @@ describe("the vote after that", () => {
 
 describe("the letter", () => {
   beforeEach(putPeople);
-  const everybody = ["asked@example.org", "franz@integrity.earth", "friend@example.org", "kai@example.org", "maya@example.org"];
+  const everybody = ["asked@example.org", ALWAYS, "friend@example.org", "kai@example.org", "maya@example.org"].sort();
   const reached = () => letters().map((l) => l.to.toLowerCase()).sort();
 
   it("there is none during the pause, and none before the sessions are back", async () => {
@@ -330,10 +333,10 @@ describe("the letter", () => {
     await bringBack();
     const card = await letterCard();
     expect(card.people.map((p) => [p.email.toLowerCase(), p.reason]).sort()).toEqual([
-      ["asked@example.org", "asked"], ["franz@integrity.earth", "always"], ["friend@example.org", "reminder"],
+      ["asked@example.org", "asked"], [ALWAYS, "always"], ["friend@example.org", "reminder"],
       // Kai typed their address into the newsletter form and never confirmed it. That is not a no.
       ["kai@example.org", "project"], ["maya@example.org", "project"],
-    ]);
+    ].sort());
     expect(card).toMatchObject({ unconfirmed: 1, sent: 0, left: 5, pressedAt: null, sending: false, subject: "Season Two is back: Wednesdays at 10am Pacific" });
     expect(card.html).toContain("Wednesday, January 27 at 10:00 AM PST");
     expect(card.html).not.toContain("token=");
@@ -386,7 +389,7 @@ describe("the letter", () => {
     const log = (recipientEmail: string, status: string) => ({ recipientEmail, subject: "s", template: "live_sessions_back", inquiryType: "season2", inquiryId: returnId, status, sentAt: new Date(now - 10 * 60_000) });
     await put(emailLogs, [log("kai@example.org", "queued"), log("friend@example.org", "complained"), ...Array.from({ length: 3 }, () => log("asked@example.org", "failed"))]);
     await pressAndSend();
-    expect(reached()).toEqual(["franz@integrity.earth", "maya@example.org"]);
+    expect(reached()).toEqual([ALWAYS, "maya@example.org"].sort());
     expect(await letterCard()).toMatchObject({ stuck: ["kai@example.org"], failed: ["asked@example.org"], left: 0, sending: false });
   });
 
