@@ -151,6 +151,10 @@ const allianceCategories = [
  */
 const SHADE_RGB = "15, 40, 45";
 const SHADE_ALPHA = 0.75;
+// The words sit in a 56rem column, and the shade fades out past 56rem, so it
+// reaches out to the screen's edges: inside the column its sides showed as
+// two straight lines on a computer.
+const SHADE_PLACE = "inset-x-[calc(50%-50vw)] -inset-y-20";
 
 export default function Ally() {
   const heroImages = [cdnImg("https://assets.regencivics.earth/eXNPGpLcSCSGimHX.webp", 1920), cdnImg("https://assets.regencivics.earth/koFosXIQDWqRuiaq.webp", 900)];
@@ -187,7 +191,7 @@ export default function Ally() {
       {/* Hero */}
       <section className="min-h-[70vh] flex flex-col items-center justify-center px-4 py-16 md:py-24">
         <div className="relative isolate max-w-4xl mx-auto text-center">
-          <WordShade rgb={SHADE_RGB} alpha={SHADE_ALPHA} className="-inset-x-4 -inset-y-20" />
+          <WordShade rgb={SHADE_RGB} alpha={SHADE_ALPHA} className={SHADE_PLACE} />
 
           <AnimatedSection animation="fade-in">
             <div
@@ -252,7 +256,7 @@ export default function Ally() {
       <section className="py-12 md:py-20 px-4">
         <div className="max-w-4xl mx-auto">
           <div className="relative isolate">
-            <WordShade rgb={SHADE_RGB} alpha={SHADE_ALPHA} className="-inset-x-4 -inset-y-20" />
+            <WordShade rgb={SHADE_RGB} alpha={SHADE_ALPHA} className={SHADE_PLACE} />
             <AnimatedSection animation="slide-up">
               <h2
                 className="text-3xl md:text-5xl font-bold text-white mb-3 text-center text-shadow-strong"
@@ -329,7 +333,7 @@ export default function Ally() {
       <section className="py-12 md:py-20 px-4">
         <div className="max-w-4xl mx-auto">
           <div className="relative isolate">
-            <WordShade rgb={SHADE_RGB} alpha={SHADE_ALPHA} className="-inset-x-4 -inset-y-20" />
+            <WordShade rgb={SHADE_RGB} alpha={SHADE_ALPHA} className={SHADE_PLACE} />
             <AnimatedSection animation="slide-up">
               <h2
                 className="text-3xl md:text-5xl font-bold text-white mb-3 text-center text-shadow-strong"
@@ -373,7 +377,7 @@ export default function Ally() {
       <section className="py-12 md:py-20 px-4">
         <div className="max-w-4xl mx-auto">
           <div className="relative isolate">
-            <WordShade rgb={SHADE_RGB} alpha={SHADE_ALPHA} className="-inset-x-4 -inset-y-20" />
+            <WordShade rgb={SHADE_RGB} alpha={SHADE_ALPHA} className={SHADE_PLACE} />
             <AnimatedSection animation="slide-up">
               <h2
                 className="text-3xl md:text-5xl font-bold text-white mb-8 text-center text-shadow-strong"

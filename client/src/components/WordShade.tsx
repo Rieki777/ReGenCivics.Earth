@@ -6,7 +6,9 @@
  * screen's edge. Its top and bottom 5rem fade too, so place it 5rem beyond
  * the words (`-inset-y-20`).
  *
- * Put it first inside a `relative isolate` box around the words. The same
+ * Put it first inside a `relative isolate` box around the words, and let it
+ * span the screen's width: in a narrower column its sides show as straight
+ * lines (`inset-x-[calc(50%-50vw)]` reaches out from a centred one). The same
  * shade as /fund's hero (Fund.tsx, Shade), made shared when /ally's headings
  * measured 1.45 to 3.3:1 on its painting once the stories loaded pictures
  * (UI audit, 2026-12-23).
