@@ -460,6 +460,7 @@ function setReturnLetter(over: Record<string, unknown> = {}) {
       { email: "a-rather-long-address-for-a-small-phone@a-land-project-somewhere.example.org", name: null, reason: "asked", fate: null },
       { email: "every-session@example.org", name: "Fran", reason: "always", fate: null },
     ],
+    maybe: ["one@example.org", "two@example.org", "three@example.org"].map((email) => ({ email, name: null, reason: "maybe", fate: null })), maybeIncluded: false, maybeLeft: 3,
     unconfirmed: 2, sent: 0, left: 5, stuck: [], failed: [], pressedAt: null, sending: false, ...over,
   };
 }
@@ -2197,7 +2198,7 @@ export const STORIES: Record<string, Story> = {
     render: () => <AdminPanel><AdminLivePause /></AdminPanel>,
   },
   "admin-return-letter-asking": {
-    title: "Admin > Events: who gets the letter, and the last question before it goes",
+    title: "Admin > Events: who gets the letter with the maybes ticked, and the last question before it goes",
     setup: () => setReturnLetter(),
     render: () => <AdminPanel><AdminLivePause /></AdminPanel>,
   },
@@ -2228,7 +2229,7 @@ export const STORIES: Record<string, Story> = {
       mockData["liveReturn.adminLetter"] = {
         ready: true, returnId: 1, subject: CIRCLE_LETTER.subject, html: CIRCLE_LETTER.html(CIRCLE_READER), unconfirmed: 0, sent: 0, left: 2,
         people: [{ email: "bo@example.org", name: "Bo", reason: "circle", fate: null }, { email: "sam@example.org", name: null, reason: "circle", fate: null }],
-        stuck: [], failed: [], pressedAt: null, sending: false,
+        maybe: [], maybeIncluded: false, maybeLeft: 0, stuck: [], failed: [], pressedAt: null, sending: false,
       };
     },
     render: () => <AdminPanel><AdminInteropCircle /></AdminPanel>,

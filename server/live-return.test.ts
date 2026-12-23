@@ -136,9 +136,9 @@ async function letItSend(work: Promise<unknown> = Promise.resolve()): Promise<vo
   await untilQuiet();
 }
 /** Press Send, and see it through. */
-async function pressAndSend(series: "season2" | "interop_circle" = "season2"): Promise<void> {
+async function pressAndSend(series: "season2" | "interop_circle" = "season2", maybe = false): Promise<void> {
   const { returnId } = await letterCard(series);
-  await admin().adminSendLetter({ series, returnId });
+  await admin().adminSendLetter({ series, returnId, maybe });
   await letItSend();
 }
 
@@ -337,7 +337,9 @@ describe("the letter", () => {
       // Kai typed their address into the newsletter form and never confirmed it. That is not a no.
       ["kai@example.org", "project"], ["maya@example.org", "project"],
     ].sort());
-    expect(card).toMatchObject({ unconfirmed: 1, sent: 0, left: 5, pressedAt: null, sending: false, subject: "Season Two is back: Wednesdays at 10am Pacific" });
+    // On the newsletter since the page began to ask, from a page nobody noted.
+    expect(card.maybe.map((p) => p.email)).toEqual(["newsletter-only@example.org"]);
+    expect(card).toMatchObject({ unconfirmed: 1, maybeIncluded: false, maybeLeft: 1, sent: 0, left: 5, pressedAt: null, sending: false, subject: "Season Two is back: Wednesdays at 10am Pacific" });
     expect(card.html).toContain("Wednesday, January 27 at 10:00 AM PST");
     expect(card.html).not.toContain("token=");
     expect(h.sendEmail).not.toHaveBeenCalled();
@@ -357,6 +359,38 @@ describe("the letter", () => {
     expect(maya.html).toContain("Hi Maya,");
     expect(maya.html).toContain("Your project is in the Season.");
     expect(maya.html).toMatch(/email-preferences\?token=[^"]+mute=season2/);
+  });
+
+  it("goes to the people who may have asked only on the admin's tick, and says why to them", async () => {
+    await bringBack();
+    await pressAndSend();
+    expect(reached()).toEqual(everybody);
+    // Ticked afterwards: only the ones who have not had it.
+    h.sendEmail.mockClear();
+    await pressAndSend("season2", true);
+    expect(reached()).toEqual(["newsletter-only@example.org"]);
+    expect(letters()[0]!.html).toContain("You joined our newsletter.");
+    expect(await letterCard()).toMatchObject({ sent: 6, left: 0, maybeLeft: 0, maybeIncluded: true });
+  });
+
+  it("without the table yet, the people who asked are among those who may have", async () => {
+    await db().delete(sessionDatesSignups);
+    await db().update(newsletterSubscribers).set({ createdAt: new Date("2026-12-01T00:00:00Z") }).where(eq(newsletterSubscribers.email, "newsletter-only@example.org"));
+    await bringBack();
+    const card = await letterCard();
+    expect(card.people.map((p) => p.email)).not.toContain("asked@example.org");
+    // Joined before the page asked anybody anything: not one of them.
+    expect(card.maybe.map((p) => p.email)).toEqual(["asked@example.org"]);
+  });
+
+  it("whoever leaves the newsletter does not get it, whatever put them on the list", async () => {
+    await bringBack();
+    const { unsubscribeAllCommunity } = await import("./lib/emailPrefs");
+    for (const email of ["asked@example.org", "maya@example.org", "newsletter-only@example.org"]) await unsubscribeAllCommunity(email);
+    const card = await letterCard();
+    expect([...card.people, ...card.maybe].map((p) => p.email.toLowerCase()).sort()).toEqual([ALWAYS, "friend@example.org", "kai@example.org"].sort());
+    await pressAndSend("season2", true);
+    expect(reached()).toEqual([ALWAYS, "friend@example.org", "kai@example.org"].sort());
   });
 
   it("finishes by itself after the hourly limit or a deploy cut it short", async () => {

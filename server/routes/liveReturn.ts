@@ -38,9 +38,13 @@ export const liveReturnRouter = router({
 
   /** Send it. Answers at once; the site writes to one person a second from here. */
   adminSendLetter: adminProcedure
-    .input(seriesInput.extend({ returnId: z.number().int().positive() }))
+    .input(seriesInput.extend({
+      returnId: z.number().int().positive(),
+      /** Also to the newsletter members who may have asked for the dates. */
+      maybe: z.boolean().default(false),
+    }))
     .mutation(async ({ ctx, input }) => {
-      await pressSend(input.series, input.returnId, ctx.user.id);
+      await pressSend(input.series, { returnId: input.returnId, maybe: input.maybe, adminId: ctx.user.id });
       void runReturnLetter(input.series).catch((err) => log.error("letter run failed; the timer goes on with it", err));
       return { ok: true as const };
     }),

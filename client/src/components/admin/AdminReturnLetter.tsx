@@ -24,6 +24,8 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
   const wanted = useRef(false);
   const [asking, setAsking] = useState(false);
   const [open, setOpen] = useState<"letter" | "people" | null>("letter");
+  /** The tick beside the people who may have asked; until it is touched, whatever was sent off last. */
+  const [ticked, setTicked] = useState<boolean | null>(null);
   const letter = trpc.liveReturn.adminLetter.useQuery(
     { series },
     { refetchInterval: (q) => (q.state.data?.ready && q.state.data.sending ? 5_000 : false) },
@@ -55,6 +57,10 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
   if (!data) return null;
 
   const pressed = data.pressedAt != null;
+  // While it goes out the tick is what was sent off, not what is on screen.
+  const maybe = data.sending ? data.maybeIncluded : ticked ?? data.maybeIncluded;
+  const list = maybe ? [...data.people, ...data.maybe] : data.people;
+  const left = data.left + (maybe ? data.maybeLeft : 0);
   const counts = (Object.keys(RETURN_REASONS) as ReturnReason[])
     .map((reason) => ({ reason, n: data.people.filter((p) => p.reason === reason).length }))
     .filter((c) => c.n > 0);
@@ -70,16 +76,16 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
         {data.sending ? (
           <p className="flex items-center gap-2">
             <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#7dd87d]" aria-hidden="true" />
-            Sending. {data.sent} of {people(data.people.length)} {data.sent === 1 ? "has" : "have"} it. The site carries on if you leave this page. Pausing the sessions stops it.
+            Sending. {data.sent} of {people(list.length)} {data.sent === 1 ? "has" : "have"} it. The site carries on if you leave this page. Pausing the sessions stops it.
           </p>
         ) : pressed ? (
           <p className="flex items-start gap-2">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#7dd87d]" aria-hidden="true" />
             Sent to {people(data.sent)}.
-            {data.left > 0 ? ` ${data.left === 1 ? "One person" : `${countWord(data.left)} people`} on the list ${data.left === 1 ? "has" : "have"} not had it yet.` : ""}
+            {left > 0 ? ` ${left === 1 ? "One person" : `${countWord(left)} people`} on the list ${left === 1 ? "has" : "have"} not had it yet.` : ""}
           </p>
         ) : (
-          <p>Nobody has been told yet. This letter goes to {people(data.people.length)}, once each, when you send it.</p>
+          <p>Nobody has been told yet. This letter goes to {people(list.length)}, once each, when you send it.</p>
         )}
       </div>
       {data.stuck.length > 0 && (
@@ -96,6 +102,23 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
             </li>
           ))}
         </ul>
+      )}
+      {data.maybe.length > 0 && (
+        <label className="mt-3 flex min-h-11 cursor-pointer items-start gap-3 text-white/85">
+          <input
+            type="checkbox"
+            checked={maybe}
+            disabled={data.sending || send.isPending}
+            onChange={(e) => { setTicked(e.target.checked); setAsking(false); }}
+            className="mt-0.5 h-5 w-5 shrink-0 accent-[#7dd87d]"
+          />
+          <span>
+            Also send it to {data.maybe.length === 1 ? "one person who" : `${data.maybe.length} people who`} may have asked.{" "}
+            <span className="text-white/75">
+              They joined the newsletter after December 23, 2026, and the site did not note whether it was on the schedule page.
+            </span>
+          </span>
+        </label>
       )}
       {data.unconfirmed > 0 && (
         <p className="mt-2 text-white/75">
@@ -123,7 +146,7 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
         />
       </div>
       <ul id={`${ids}-people`} hidden={open !== "people"} tabIndex={0} aria-label="Who gets the letter" className="mt-3 max-h-80 space-y-1 overflow-y-auto rounded-lg border border-white/20 p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7dd87d]">
-        {data.people.map((p) => (
+        {list.map((p) => (
           <li key={p.email} className="break-words text-white/85">
             {p.name ? `${p.name}, ` : ""}{p.email}
             {p.fate && <span className="text-white/70"> · {FATE[p.fate]}</span>}
@@ -131,18 +154,18 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
         ))}
       </ul>
 
-      {!data.sending && data.left > 0 && (
+      {!data.sending && left > 0 && (
         <div className="mt-4">
           {asking ? (
             <div className="flex flex-wrap items-center gap-3">
-              <p id={`${ids}-ask`} className="text-white">Send it to {people(data.left)} now? A letter can't be unsent.</p>
+              <p id={`${ids}-ask`} className="text-white">Send it to {people(left)} now? A letter can't be unsent.</p>
               <Button
                 type="button"
                 autoFocus
                 className="min-h-11 bg-[#7dd87d] font-semibold text-[#0a1f14] hover:bg-[#9de89d]"
                 aria-describedby={`${ids}-ask`}
                 disabled={send.isPending}
-                onClick={() => send.mutate({ series, returnId: data.returnId })}
+                onClick={() => send.mutate({ series, returnId: data.returnId, maybe })}
               >
                 {send.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="mr-2 h-4 w-4" aria-hidden="true" />}
                 Yes, send it
@@ -154,7 +177,7 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
           ) : (
             <Button type="button" className="min-h-11 bg-[#7dd87d] font-semibold text-[#0a1f14] hover:bg-[#9de89d]" onClick={() => setAsking(true)}>
               <Send className="mr-2 h-4 w-4" aria-hidden="true" />
-              Send to {people(data.left)}
+              Send to {people(left)}
             </Button>
           )}
         </div>

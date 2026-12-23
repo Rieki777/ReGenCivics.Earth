@@ -31,6 +31,8 @@ export const RETURN_REASONS = {
   project: { admin: "Accepted projects in the Season", letter: "Your project is in the Season." },
   reminder: { admin: "Asked to be reminded of one of these sessions", letter: "You asked to be reminded of one of these sessions." },
   asked: { admin: "Asked for the dates on the schedule page", letter: "You asked us to tell you when the next dates are set." },
+  /** Joined the newsletter with no page noted, since the schedule page began to ask. Only on an admin's tick. */
+  maybe: { admin: "May have asked for the dates", letter: "You joined our newsletter." },
   always: { admin: "Get every session reminder", letter: "You are on the list for every session reminder." },
   circle: { admin: "Signed up for the Circle", letter: `You are signed up for the ${INTEROP_CIRCLE_TITLE}.` },
 } as const;

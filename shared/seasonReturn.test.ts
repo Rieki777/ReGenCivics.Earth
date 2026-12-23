@@ -155,6 +155,7 @@ describe("what is stored", () => {
     expect(returnLetterWaiting({ id: 7 }, null)).toBe(true);
     expect(returnLetterWaiting({ id: 7 }, sent)).toBe(false);
     expect(returnLetterWaiting({ id: 8 }, sent)).toBe(true);
+    expect(sent?.maybe).toBe(false);
     for (const bad of [null, "", "no", "{}", '{"returnId":7}', '{"returnId":7,"pressedAt":"then"}']) expect(parseReturnLetterState(bad)).toBeNull();
   });
 });

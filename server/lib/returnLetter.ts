@@ -72,7 +72,12 @@ export type NoLetter = "paused" | "not_back" | "no_dates";
 
 type Loaded =
   | { ready: false; why: NoLetter }
-  | { ready: true; returnId: number; letter: ReturnLetter; people: Person[]; unconfirmed: number };
+  | {
+    ready: true; returnId: number; letter: ReturnLetter; people: Person[];
+    /** Written to only if the admin says so. */
+    maybe: Person[];
+    unconfirmed: number;
+  };
 
 const SERIES: Record<ReturnSeries, {
   lock: string;
@@ -140,6 +145,8 @@ async function loadSeason(database: Db, now: Date): Promise<Loaded> {
     ...group("asked", asked.people),
     ...group("always", always),
   ]).filter((p) => !blocked.has(p.email.toLowerCase()));
+  const known = new Set(people.map((p) => p.email.toLowerCase()));
+  const maybe = oncePerPerson(group("maybe", asked.maybe)).filter((p) => !known.has(p.email.toLowerCase()));
 
   const letter = seasonReturnLetter({
     seasonName: published.name,
@@ -147,7 +154,7 @@ async function loadSeason(database: Db, now: Date): Promise<Loaded> {
     sessions: ahead.map((r) => ({ title: r.title, week: r.week, start: new Date(r.startTime) })),
     voteOpen: !state.setByHand,
   });
-  return { ready: true, returnId: state.back.id, letter, people, unconfirmed: asked.unconfirmed };
+  return { ready: true, returnId: state.back.id, letter, people, maybe, unconfirmed: asked.unconfirmed };
 }
 
 async function loadCircle(database: Db, now: Date): Promise<Loaded> {
@@ -167,7 +174,7 @@ async function loadCircle(database: Db, now: Date): Promise<Loaded> {
     sessions: ahead.map((r) => ({ title: r.title, week: null, start: new Date(r.startTime) })),
   });
   const people = oncePerPerson(members.map((m) => ({ ...m, reason: "circle" as const })));
-  return { ready: true, returnId: back.id, letter, people, unconfirmed: 0 };
+  return { ready: true, returnId: back.id, letter, people, maybe: [], unconfirmed: 0 };
 }
 
 async function footerFor(person: Person): Promise<ListFooter> {
@@ -221,9 +228,11 @@ export async function returnLetterCard(series: ReturnSeries, now: Date = new Dat
   const loaded = await SERIES[series].load(database, now);
   if (!loaded.ready) return { ready: false as const, why: loaded.why };
   const [state, had] = await Promise.all([readState(series), fates(database, series, loaded.returnId, now)]);
-  const people = loaded.people.map((p) => ({ ...p, fate: had.get(p.email.toLowerCase()) ?? null }));
+  const withFate = (p: Person) => ({ ...p, fate: had.get(p.email.toLowerCase()) ?? null });
+  const people = loaded.people.map(withFate);
+  const maybe = loaded.maybe.map(withFate);
   const thisReturn = state?.returnId === loaded.returnId ? state : null;
-  const by = (fate: Fate) => people.filter((p) => p.fate === fate);
+  const by = (fate: Fate) => [...people, ...maybe].filter((p) => p.fate === fate);
   return {
     ready: true as const,
     returnId: loaded.returnId,
@@ -238,11 +247,16 @@ export async function returnLetterCard(series: ReturnSeries, now: Date = new Dat
         url: `${APP_BASE_URL}${series === "season2" ? "/email-preferences" : "/interop-sessions"}`,
       },
     }),
-    people: people.map(({ email, name, reason, fate }) => ({ email, name, reason, fate })),
+    people,
+    /** Newsletter members who may have asked, before the site kept a list of who did. */
+    maybe,
+    /** Whether the letter that was sent off goes to them too. */
+    maybeIncluded: thisReturn?.maybe ?? false,
     unconfirmed: loaded.unconfirmed,
     sent: by("sent").length,
-    /** Still to be written to. */
+    /** Still to be written to, without the ones who may have asked. */
     left: people.filter((p) => p.fate === null).length,
+    maybeLeft: maybe.filter((p) => p.fate === null).length,
     stuck: by("stuck").map((p) => p.email),
     failed: by("failed").map((p) => p.email),
     pressedAt: thisReturn?.pressedAt ?? null,
@@ -254,17 +268,22 @@ export async function returnLetterCard(series: ReturnSeries, now: Date = new Dat
 /**
  * An admin pressed Send. `returnId` is the letter they were looking at: if the
  * sessions were paused or brought back again since, nothing goes out.
+ * `maybe` is the tick beside the people who may have asked.
  */
-export async function pressSend(series: ReturnSeries, returnId: number, adminId: number | null, now: Date = new Date()): Promise<void> {
+export async function pressSend(
+  series: ReturnSeries,
+  { returnId, maybe, adminId }: { returnId: number; maybe: boolean; adminId: number | null },
+  now: Date = new Date(),
+): Promise<void> {
   const database = await getDb();
   if (!database) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "The database did not answer. Nothing was sent." });
   const loaded = await SERIES[series].load(database, now);
   if (!loaded.ready || loaded.returnId !== returnId) {
     throw new TRPCError({ code: "PRECONDITION_FAILED", message: "The dates have changed since this letter was drawn up. Look at it again, then send." });
   }
-  const state: ReturnLetterState = { returnId, pressedAt: now.toISOString(), by: adminId, closedAt: null };
+  const state: ReturnLetterState = { returnId, pressedAt: now.toISOString(), by: adminId, closedAt: null, maybe };
   await saveSetting(database, SERIES[series].stateKey, JSON.stringify(state));
-  log.info("letter sent off by an admin", { series, returnId, adminId });
+  log.info("letter sent off by an admin", { series, returnId, adminId, maybe });
 }
 
 // ─── The sending ─────────────────────────────────────────────────────────────
@@ -292,7 +311,8 @@ export async function runReturnLetter(series: ReturnSeries, opts: { delayMs?: nu
     // Every "queued" row is from a run that died: only one can hold the lock.
     const toWrite = async () => {
       const had = await fates(database, series, loaded.returnId, now);
-      return loaded.people.filter((p) => !had.has(p.email.toLowerCase()));
+      const list = state.maybe ? [...loaded.people, ...loaded.maybe] : loaded.people;
+      return list.filter((p) => !had.has(p.email.toLowerCase()));
     };
 
     const waiting = await toWrite();

@@ -113,31 +113,44 @@ export async function rememberDatesSignup(email: string, source: "quiet_schedule
     const db = await getDb();
     await db?.insert(sessionDatesSignups).ignore().values({ email: email.trim().toLowerCase(), source });
   } catch (err) {
-    // Before drizzle/0313 is applied. That migration picks these people up.
+    // Before drizzle/0313 is applied. Then they are among those who may have asked.
     if (!isMissingSchema(err)) console.error("[newsletter] dates sign-up not saved:", err);
   }
 }
 
+/** When /schedule began to ask. Until drizzle/0313 it saved people as "other", like /opportunity, and with no name. */
+const SCHEDULE_ASKS_SINCE = new Date("2026-12-23T21:00:00Z");
+
 /**
- * The people who asked for the dates and may be written to: confirmed, not
- * paused, Season letters on. `unconfirmed` counts those who never pressed the
- * link in their confirmation email, whom we may not write to.
+ * The people who asked for the dates. The page's promise is part of joining
+ * the newsletter, so they are written to only while they are on it: confirmed,
+ * not paused, Season letters on.
+ *
+ * `maybe` are newsletter members who may have asked before there was a list to
+ * keep them in. `unconfirmed` counts those who asked and never pressed the link
+ * in their confirmation email, whom we may not write to.
  */
-export async function datesSignupAudience(): Promise<{ people: { email: string; name: string | null }[]; unconfirmed: number }> {
+export async function datesSignupAudience(): Promise<{
+  people: { email: string; name: string | null }[];
+  maybe: { email: string; name: string | null }[];
+  unconfirmed: number;
+}> {
   const db = await getDb();
-  if (!db) return { people: [], unconfirmed: 0 };
-  const asked = await db.select({ email: sessionDatesSignups.email }).from(sessionDatesSignups).catch((err: unknown) => {
+  if (!db) return { people: [], maybe: [], unconfirmed: 0 };
+  const signups = await db.select({ email: sessionDatesSignups.email }).from(sessionDatesSignups).catch((err: unknown) => {
     if (isMissingSchema(err)) return [];
     throw err;
   });
-  if (!asked.length) return { people: [], unconfirmed: 0 };
-  const emails = new Set(asked.map((r) => r.email));
+  const emails = new Set(signups.map((r) => r.email));
   const [audience, pending] = await Promise.all([
     getNewsletterAudience({ topic: "season2" }),
     db.select({ email: newsletterSubscribers.email }).from(newsletterSubscribers).where(neverConfirmed),
   ]);
   const among = <T extends { email: string }>(rows: T[]) => rows.filter((r) => emails.has(r.email.trim().toLowerCase()));
-  return { people: among(audience).map(({ email, name }) => ({ email, name })), unconfirmed: among(pending).length };
+  const asked = among(audience);
+  const maybe = audience.filter((r) => r.source === "other" && !r.name && r.createdAt >= SCHEDULE_ASKS_SINCE && !asked.includes(r));
+  const person = ({ email, name }: { email: string; name: string | null }) => ({ email, name });
+  return { people: asked.map(person), maybe: maybe.map(person), unconfirmed: among(pending).length };
 }
 
 /**

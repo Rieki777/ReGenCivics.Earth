@@ -21,7 +21,7 @@ Add new entries to the top. Format per entry:
 - **The letter** (same card, a second press): preview, how many people and why, once each, even with two servers or a deploy half way. Accepted projects, people signed up for one of these sessions, people who asked on the quiet schedule page, and the Circle's members when the Circle returns. Dates in Pacific time, a calendar to subscribe to, and a stop link.
 - **Found on the way**: a week's old "in 7 days" record would have kept its new reminder from going. A page load could have cancelled the sessions while they were being saved. An unconfirmed newsletter sign-up stopped an accepted project's reminders. The stop link said "invalid" to anyone not on the newsletter. The Circle's member list read empty after a long break.
 - **Pages from the live rows**: `/season2` and its calendar, `/seasons`, `/schedule`, `/join`, the Gardener's briefing between dates, the admin's notes label.
-- Open: `drizzle/0313_session_dates_signups.sql` is to be applied after the deploy (safe either way; it also picks up who asked before it). The public Google Calendar does not get the new dates by itself: only the subscription feeds do.
+- Open: `drizzle/0313_session_dates_signups.sql` is applied by the coordinator with Rye's yes (safe before or after the deploy). People who asked before it show as "may have asked", with a tick. The public Google Calendar does not get the new dates by itself: only the subscription feeds do.
 
 ---
 

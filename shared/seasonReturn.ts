@@ -47,6 +47,8 @@ export interface ReturnLetterState {
   by: number | null;
   /** ISO time the sending ended, or null while people are still to be written to. */
   closedAt: string | null;
+  /** The admin ticked the people who may have asked. */
+  maybe: boolean;
 }
 
 export function parseReturnLetterState(raw: string | null | undefined): ReturnLetterState | null {
@@ -59,6 +61,7 @@ export function parseReturnLetterState(raw: string | null | undefined): ReturnLe
       pressedAt: v.pressedAt,
       by: Number.isInteger(v.by) ? (v.by as number) : null,
       closedAt: typeof v.closedAt === "string" ? v.closedAt : null,
+      maybe: v.maybe === true,
     };
   } catch {
     return null;

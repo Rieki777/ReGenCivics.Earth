@@ -22,6 +22,7 @@ const LETTER = {
     { email: "kai@example.org", name: null, reason: "project", fate: null },
     { email: "asked@example.org", name: null, reason: "asked", fate: null },
   ],
+  maybe: [{ email: "someone@example.org", name: null, reason: "maybe", fate: null }], maybeIncluded: false, maybeLeft: 1,
   unconfirmed: 1, sent: 0, left: 3, stuck: [], failed: [], pressedAt: null, sending: false,
 };
 
@@ -137,7 +138,29 @@ describe("the letter", () => {
     fireEvent.click(letter().getByRole("button", { name: "Send to 3 people" }));
     expect(sent("liveReturn.adminSendLetter")).toEqual([]);
     fireEvent.click(letter().getByRole("button", { name: "Yes, send it" }));
-    expect(sent("liveReturn.adminSendLetter")).toEqual([{ series: "season2", returnId: 77 }]);
+    expect(sent("liveReturn.adminSendLetter")).toEqual([{ series: "season2", returnId: 77, maybe: false }]);
+  });
+
+  it("leaves out the people who may have asked, unless the admin ticks them", () => {
+    show();
+    const tick = () => letter().getByRole("checkbox", { name: /Also send it to one person who may have asked/ });
+    expect(tick()).not.toBeChecked();
+    fireEvent.click(letter().getByRole("button", { name: "See who gets it" }));
+    expect(letter().queryByText(/someone@example.org/)).toBeNull();
+    fireEvent.click(tick());
+    expect(text()).toContain("This letter goes to 4 people");
+    expect(letter().getByText(/someone@example.org/)).toBeVisible();
+    fireEvent.click(letter().getByRole("button", { name: "Send to 4 people" }));
+    fireEvent.click(letter().getByRole("button", { name: "Yes, send it" }));
+    expect(sent("liveReturn.adminSendLetter")).toEqual([{ series: "season2", returnId: 77, maybe: true }]);
+  });
+
+  it("changing the tick takes back the last question, so nobody agrees to another number", () => {
+    show();
+    fireEvent.click(letter().getByRole("button", { name: "Send to 3 people" }));
+    fireEvent.click(letter().getByRole("checkbox"));
+    expect(letter().queryByRole("button", { name: "Yes, send it" })).toBeNull();
+    expect(letter().getByRole("button", { name: "Send to 4 people" })).toBeInTheDocument();
   });
 
   it("Not yet takes the question back, and the keyboard is not lost", () => {

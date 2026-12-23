@@ -81,7 +81,8 @@ const BEFORE = {
   },
   "admin-return-letter-asking": async (page) => {
     await page.getByRole("button", { name: "See who gets it" }).click();
-    await page.getByRole("button", { name: "Send to 5 people" }).click();
+    await page.getByRole("checkbox", { name: /may have asked/ }).check();
+    await page.getByRole("button", { name: "Send to 8 people" }).click();
     await page.getByRole("button", { name: "Yes, send it" }).waitFor();
   },
   // /bounties: the proposal sent blank, so its messages show, and a filter
