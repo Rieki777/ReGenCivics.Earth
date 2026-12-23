@@ -214,7 +214,7 @@ const REVIEW_FIXTURE = {
 const OWN_THREAD = {
   id: 7, title: "Seed swap at Hill Farm this spring", content: "We are gathering seeds from every bed this autumn. Bring what you saved and take what you need.",
   postType: "discussion", threadStage: null, authorId: 1, authorName: "Ana Ribeiro", authorAvatar: null, authorBadges: [],
-  createdAt: "2026-12-01T18:00:00.000Z", replyCount: 0, viewCount: 12, isPinned: false, isLocked: false, chainId: null,
+  createdAt: "2026-12-01T18:00:00.000Z", replyCount: 2, viewCount: 12, isPinned: false, isLocked: false, chainId: null,
   categorySlug: "general", categoryName: "General", generatedImageUrl: null,
 };
 /** Two replies: one of Ana's (so Delete shows) and one she can flag, with a "tried this". */

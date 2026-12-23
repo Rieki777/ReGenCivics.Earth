@@ -1382,7 +1382,8 @@ export function installAuditLib() {
     const it = overPictures[i];
     const left = it.rects().filter((l, j) => !it.measured.has(j) && seenAt(l));
     if (!left.length || left.every((l) => behindDialog(it.el, l))) return null;
-    const why = left.some((l) => underBar(it.el, l)) ? "always under a pinned bar" : "never whole on the screen";
+    // A line wider than the screen is never whole on it, whatever lies over its middle.
+    const why = left.some((l) => !onScreen(l)) ? "never whole on the screen" : left.some((l) => underBar(it.el, l)) ? "always under a pinned bar" : "never whole on the screen";
     const all = it.rects().length;
     const part = all > 1 ? `${left.length} of ${all} lines of ${it.who}` : it.who;
     return (it.missed = `not measured: ${part} over a picture, ${why}, so the contrast there is unknown`);
