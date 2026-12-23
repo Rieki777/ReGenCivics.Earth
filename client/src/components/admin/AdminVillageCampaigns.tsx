@@ -1,5 +1,5 @@
 /**
- * Admin, Crowdpooling: the village campaigns the hub shows (ADR-86).
+ * Admin, Crowdpooling: the village campaigns the hub shows (ADR-87).
  *
  * The links listed here are the hub's whole allow-list for village fetches:
  * the server dials no village an admin has not linked. Linking pins the

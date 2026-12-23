@@ -7196,7 +7196,7 @@ export const upCurators = mysqlTable("up_curators", {
 export type UpCuratorRow = typeof upCurators.$inferSelect;
 
 /**
- * Village campaigns the hub shows (ADR-86, migration 0306). One row per linked
+ * Village campaigns the hub shows (ADR-87, migration 0306). One row per linked
  * campaign: the pinned identity and key, the link's state, and the last
  * document that verified under the pin. The rows are the fetch allow-list.
  * server/lib/village-share.ts is the only writer.

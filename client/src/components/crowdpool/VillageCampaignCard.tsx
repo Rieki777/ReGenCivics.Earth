@@ -1,5 +1,5 @@
 /**
- * A village's own campaign in the hub's gallery (ADR-86, share-contract
+ * A village's own campaign in the hub's gallery (ADR-87, share-contract
  * section 9). Marked as the village's, from its own site, and set in its own
  * section apart from hub-run campaigns. Counts only: no money on the card and
  * no names anywhere in the gallery. Its figures never join the hub's own

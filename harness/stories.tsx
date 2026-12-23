@@ -1039,7 +1039,7 @@ function upSignedOut() {
 }
 
 /**
- * Village campaigns (ADR-86). The documents are the ones Village OS's own
+ * Village campaigns (ADR-87). The documents are the ones Village OS's own
  * buildShareDoc and signDocument made (server/test-fixtures), read through the
  * hub's reader exactly as the server reads them, then shaped like
  * villageCampaigns.get. Neutral test figures, never a real campaign.
@@ -2727,7 +2727,7 @@ export const STORIES: Record<string, Story> = {
     render: () => <UpStory path="/"><UpOpenSignIn /><UpHome /></UpStory>,
   },
 
-  /** A village's own campaign by lots (ADR-86): the numbers first, the join button beside the village's disclaimer. */
+  /** A village's own campaign by lots (ADR-87): the numbers first, the join button beside the village's disclaimer. */
   "village-campaign-lots": {
     title: "A village's own campaign by lots, shown from its signed document",
     setup: () => {

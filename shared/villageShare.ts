@@ -1,5 +1,5 @@
 /**
- * A village's shared crowdpool campaign, as the hub reads it (ADR-86).
+ * A village's shared crowdpool campaign, as the hub reads it (ADR-87).
  *
  * THE VILLAGE IS THE RECORD. A village on Village OS runs its own crowdpool and,
  * when its steward turns "Share on ReGen Civics" on, publishes one signed public

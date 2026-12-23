@@ -130,7 +130,7 @@ const BEFORE = {
     await page.getByRole("listitem").filter({ hasText: "Your governing purpose" }).getByRole("button", { name: "Write your own" }).click();
     await page.waitForTimeout(200);
   },
-  // A village campaign (ADR-86): the named co-founders load only on a tap, so measure them after it.
+  // A village campaign (ADR-87): the named co-founders load only on a tap, so measure them after it.
   "village-campaign-seats-stale": async (page) => {
     await page.getByRole("button", { name: /Show the 3 co-founders who chose to be named/ }).click();
     await page.getByText("Seed Commons").waitFor({ timeout: 5_000 });

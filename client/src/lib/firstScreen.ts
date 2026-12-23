@@ -1,5 +1,5 @@
 /**
- * Pages whose first screen must reach the visitor uncovered (HUB-4, ADR-86).
+ * Pages whose first screen must reach the visitor uncovered (HUB-4, ADR-87).
  *
  * A village's shared campaign (/campaigns/village/:id) is opened from a link
  * someone was sent, and its first screen is the ask: what the village needs and

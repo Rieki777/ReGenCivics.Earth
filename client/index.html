@@ -86,7 +86,7 @@
         // instead of after them. Same conditions as App.tsx: not on the bare
         // admin and session-board routes, not where skipsIntroGate() says so,
         // and not on United Planet's /up. A village's shared campaign keeps its
-        // first screen for its ask (client/src/lib/firstScreen.ts, ADR-86);
+        // first screen for its ask (client/src/lib/firstScreen.ts, ADR-87);
         // client/src/pages/VillageCampaign.test.tsx runs this line to keep it so.
         var seen = false;
         try { seen = !!localStorage.getItem('regen-intro-seen'); } catch (e) { seen = false; }

@@ -1,6 +1,6 @@
 // server/routes/villageCampaigns.ts
 //
-// Village campaigns on the hub (ADR-86). A village is the record for its own
+// Village campaigns on the hub (ADR-87). A village is the record for its own
 // crowdpool campaign; the hub only shows the signed document it shares. So
 // there is no write here for a visitor at all: no offer, no pledge, no form.
 // The public reads take an id and nothing else, and the fetcher dials only

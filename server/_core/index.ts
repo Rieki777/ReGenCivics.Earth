@@ -1847,7 +1847,7 @@ if (process.env.NODE_ENV === "production") {
   }, 19 * 60 * 1000); // first run after 19 minutes
 }
 
-// ─── Village campaign documents (ADR-86) ─────────────────────────────────────
+// ─── Village campaign documents (ADR-87) ─────────────────────────────────────
 // Fetches each linked village campaign that is due: at most once per the
 // village's refreshSeconds (900 at least), so a 15-minute sweep never fetches a
 // campaign twice inside its window. Dials only origins a hub admin linked,

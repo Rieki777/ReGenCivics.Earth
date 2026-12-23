@@ -1,4 +1,4 @@
--- Village campaigns on the hub (ADR-86). ADDITIVE ONLY: one new table, which
+-- Village campaigns on the hub (ADR-87). ADDITIVE ONLY: one new table, which
 -- old code never reads. MariaDB and MySQL 8+ compatible.
 --
 -- A village on Village OS is the record for its own crowdpool campaign. When

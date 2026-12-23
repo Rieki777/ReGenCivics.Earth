@@ -129,7 +129,7 @@ export const appRouter = router({
   crowdPoolingProposals: crowdPoolingProposalsRouter,
   savedContributions: savedContributionsRouter,
   // A village's own crowdpool campaign, shown from its signed document; the
-  // hub records none of its offers (ADR-86, share-contract.md).
+  // hub records none of its offers (ADR-87, share-contract.md).
   villageCampaigns: villageCampaignsRouter,
   // The public project page (/project/:key) and its steward tools.
   projects: projectsRouter,

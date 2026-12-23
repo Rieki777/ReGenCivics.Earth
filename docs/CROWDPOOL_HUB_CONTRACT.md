@@ -13,7 +13,7 @@ adds the need window and give-or-lend fields, verified money routes and the `pro
 reading (section 10). **Updated 2026-09-27:** the fund-channel mechanic in sections 1, 6
 and 7 is held pending counsel (v1.2); no field, procedure or version changes. **Updated
 2026-12-12:** section 11 adds the other direction, a village's own campaign shown on the
-hub from a signed document, and `meta.contract` gains `crowdpoolShare` (ADR-86).
+hub from a signed document, and `meta.contract` gains `crowdpoolShare` (ADR-87).
 
 ---
 
@@ -305,7 +305,7 @@ months."
 
 ## 11. The other direction: a village's own campaign on the hub
 
-**Added 2026-12-12 (ADR-86).** Sections 1 to 10 describe a village READING a hub
+**Added 2026-12-12 (ADR-87).** Sections 1 to 10 describe a village READING a hub
 campaign. Since Village OS's crowdpool module became the place a village runs its own
 campaign, a village can also SHARE one, and the hub shows it. **The village is the
 record**: every offer, figure and name lives in the village. The hub fetches one signed
@@ -373,5 +373,5 @@ shared, else 404, and the hub hides the campaign on either, so the hub needs not
 
 | Version | Meaning | Since |
 |---|---|---|
-| 1 | The hub reads share document `v` 1 (share-contract.md section 4): verified against the key pinned from the village's `/.well-known/village.json` at link time, refused whole when it breaks a privacy rule (section 6), and shown with only the tallies it carries. | ADR-86, 2026-12-12 |
+| 1 | The hub reads share document `v` 1 (share-contract.md section 4): verified against the key pinned from the village's `/.well-known/village.json` at link time, refused whole when it breaks a privacy rule (section 6), and shown with only the tallies it carries. | ADR-87, 2026-12-12 |
 

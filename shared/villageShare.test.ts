@@ -1,5 +1,5 @@
 /**
- * The hub's reader of a village's share document (ADR-86, share-contract
+ * The hub's reader of a village's share document (ADR-87, share-contract
  * sections 4, 6 and 8). The documents here were built and signed by Village
  * OS's own `buildShareDoc` and `signDocument` (server/test-fixtures/
  * village-share-*.json; how they were made is in that file's `note`), so the

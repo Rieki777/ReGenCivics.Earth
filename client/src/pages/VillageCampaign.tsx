@@ -1,6 +1,6 @@
 /**
  * A village's own crowdpool campaign, shown from its signed document
- * (/campaigns/village/:id, ADR-86, share-contract section 9).
+ * (/campaigns/village/:id, ADR-87, share-contract section 9).
  *
  * The village is the record. This page shows what the village shares and
  * nothing else, and its one action is the join button, which opens the

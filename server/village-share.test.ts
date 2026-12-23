@@ -1,6 +1,6 @@
 /**
  * Village campaigns on the hub: pinning, verifying, refreshing, showing
- * (ADR-86, share-contract sections 2 to 7; tasks.md HUB-1 to HUB-3).
+ * (ADR-87, share-contract sections 2 to 7; tasks.md HUB-1 to HUB-3).
  *
  * The rule under test: a village's campaign shows only when its document
  * verifies against the key pinned at link time and passes every privacy rule.
