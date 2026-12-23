@@ -3,12 +3,14 @@ import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { clearEarlyPress, hasEarlyPress } from "@shared/upEarlyPress";
-import type { UpQuest } from "@shared/upGame";
+import { getUpQuest, type UpQuest } from "@shared/upGame";
+import { upQuestIsTold } from "@shared/upQuestFuture";
 import type { JoinQuest } from "./UpJoinQuestView";
 import { useUpSignIn } from "./upUi";
 
-/** What someone sees once they are in a Quest, however they joined it. */
-export const joinedQuestWords = (questName: string) => `You've joined the ${questName} Quest.`;
+/** What someone sees once they are in a Quest, on its page: where they are, and what comes next. */
+export const joinedQuestWords = (slug: string) =>
+  `You've joined the ${getUpQuest(slug)?.name} Quest.${upQuestIsTold(slug) ? " Its missions are just below." : ""}`;
 
 /** Joining and leaving one Quest: who is looking, how many are in, and the two acts. */
 export function useJoinQuest(quest: UpQuest | null | undefined): JoinQuest {
@@ -29,7 +31,7 @@ export function useJoinQuest(quest: UpQuest | null | undefined): JoinQuest {
   const join = trpc.upGame.joinQuest.useMutation({
     onSuccess: (r) => {
       settle(true, r.joined);
-      toast.success(joinedQuestWords(quest?.name ?? ""));
+      toast.success(joinedQuestWords(slug));
     },
     onError: (e) => toast.error(e.message),
   });

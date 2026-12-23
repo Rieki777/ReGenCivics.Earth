@@ -7216,6 +7216,30 @@ export const upQuestJoins = mysqlTable("up_quest_joins", {
 ]));
 export type UpQuestJoinRow = typeof upQuestJoins.$inferSelect;
 
+/** What a Gaian did, when, and for which Quest (0311). Read by them, that Quest's Steward and the curators only. */
+export const upContributions = mysqlTable("up_contributions", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  questSlug: varchar("questSlug", { length: 80 }).notNull(),
+  /** One of the Quest's missions, or null for the Quest as a whole. */
+  upgradeId: int("upgradeId"),
+  what: varchar("what", { length: 600 }).notNull(),
+  doneOn: date("doneOn", { mode: "string" }).notNull(),
+  status: mysqlEnum("status", ["waiting", "confirmed", "sent_back"]).default("waiting").notNull(),
+  reviewedBy: int("reviewedBy"),
+  reviewedAt: timestamp("reviewedAt"),
+  /** What would help, when it was sent back. */
+  reviewNote: varchar("reviewNote", { length: 300 }),
+  /** Goes up on every change, so nobody confirms words that changed after they read them. */
+  version: int("version").default(1).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (t) => ([
+  index("up_contributions_userId_idx").on(t.userId),
+  index("up_contributions_quest_status_idx").on(t.questSlug, t.status),
+]));
+export type UpContributionRow = typeof upContributions.$inferSelect;
+
 // ── United Planet: Councils, Partner letters, past games (0309) ─────────────
 
 /** One Council per Quest, plus one per bioregion once a curator opens it. */

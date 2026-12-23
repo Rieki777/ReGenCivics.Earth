@@ -28,7 +28,7 @@ function joinLine({ joined, count }: Pick<JoinQuest, "joined" | "count">): strin
     if (count === null) return "You're in.";
     return others === 0 ? "You're the first." : `You and ${others} ${others === 1 ? "other" : "others"}.`;
   }
-  if (!count) return "Open to anyone with a passport.";
+  if (!count) return "Open to everyone. Leave any time.";
   return count === 1 ? "1 person has joined." : `${count} people have joined.`;
 }
 

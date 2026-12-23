@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
-import { getUpQuest } from "@shared/upGame";
 import { takePending, UP_TICKET_PARAM } from "./upPending";
 import { missionJoinedWords } from "./upUi";
 import { joinedQuestWords } from "./useJoinQuest";
@@ -27,7 +26,7 @@ export function usePendingAfterSignIn() {
   });
   const joinQuest = trpc.upGame.joinQuest.useMutation({
     onSuccess: (_r, sent) => {
-      toast.success(joinedQuestWords(getUpQuest(sent.questSlug)?.name ?? ""));
+      toast.success(joinedQuestWords(sent.questSlug));
       utils.upGame.overview.invalidate();
       utils.upGame.me.invalidate();
     },

@@ -2908,3 +2908,92 @@
 .up-quest-partner .up-split {
   row-gap: 0;
 }
+
+/* ── What you've done, and confirming it (UpContributions.tsx, UpConfirm.tsx) ── */
+
+/* Narrow to read, and still in line with the sections above and below. */
+.up-measure > * {
+  max-width: 840px;
+}
+.up-measure > .up-co-form {
+  max-width: 720px;
+}
+.up-co-form .up-h3 {
+  margin: 0 0 16px;
+}
+.up-co-form .up-co-who {
+  margin: 0 0 16px;
+}
+.up-co-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 0 16px;
+}
+/* The browser's own calendar, dark like the field it opens from. */
+.up-co-date {
+  color-scheme: dark;
+}
+.up-co-list {
+  margin-top: 20px;
+}
+.up-co-list > li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 0;
+}
+.up-co-list .up-small,
+.up-confirm .up-small {
+  margin: 0;
+}
+.up-co-what {
+  margin: 0;
+  max-width: 68ch;
+  white-space: pre-line;
+}
+.up-co-note {
+  margin: 0;
+  padding: 10px 14px;
+  max-width: 68ch;
+  border-left: 4px solid var(--up-air);
+  background: var(--up-panel-2);
+}
+.up-record {
+  align-items: flex-start;
+}
+.up-record-quests {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+}
+.up-record-done {
+  min-height: 270px;
+}
+.up-record-done .up-small {
+  margin: 0;
+}
+.up-record-what {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.up-confirm-list {
+  list-style: none;
+  display: grid;
+  gap: 16px;
+  margin: 28px 0 0;
+  padding: 0;
+}
+.up-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.up-confirm .up-h3,
+.up-confirm .up-ok {
+  margin: 0;
+}

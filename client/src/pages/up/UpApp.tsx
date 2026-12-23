@@ -32,6 +32,7 @@ import Invite from "./UpInvite";
 import Join from "./UpJoin";
 import Curate from "./UpCurate";
 import Council from "./UpCouncil";
+import Confirm from "./UpConfirm";
 import NotFound from "./UpNotFound";
 
 // Two private pages a handful of people ever open, so nobody else loads them.
@@ -119,6 +120,7 @@ function UpRoutes() {
       <Route path="/invite/:token">{(p) => <Invite token={p.token} />}</Route>
       <Route path="/join/:code">{(p) => <Join code={p.code} />}</Route>
       <Route path="/curate"><Curate /></Route>
+      <Route path="/contributions"><Confirm /></Route>
       <Route path="/council-invitation"><CouncilInvitation /></Route>
       <Route path="/partner"><Partner /></Route>
       <Route><NotFound /></Route>

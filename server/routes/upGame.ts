@@ -24,6 +24,7 @@ import { getDb } from "../db";
 import { isAdminRole } from "@shared/adminRole";
 import {
   bioregions,
+  upContributions,
   upCouncilBacking,
   upCouncilMembers,
   upCouncilRecommendations,
@@ -799,9 +800,10 @@ export const upGameRouter = router({
     }),
 
   /**
-   * Delete the passport and everything in it: the Quests they joined, signals
-   * not yet in a team, team places (marked left, so the team keeps its history), Stars, and
-   * everything they put to a Council. A Council place they held is emptied of
+   * Delete the passport and everything in it: the Quests they joined, what
+   * they wrote down as contributions, signals not yet in a team, team places
+   * (marked left, so the team keeps its history), Stars, and everything they
+   * put to a Council. A Council place they held is emptied of
    * their name and words, and stays only as a count of who has served.
    * The ReGen Civics account itself stays; that is the hub's to delete.
    */
@@ -811,6 +813,9 @@ export const upGameRouter = router({
       const db = await requireDb();
       await db.transaction(async (tx) => {
         await tx.delete(upQuestJoins).where(eq(upQuestJoins.userId, ctx.user.id));
+        await tx.delete(upContributions).where(eq(upContributions.userId, ctx.user.id));
+        // What they confirmed for others stays confirmed, without their name.
+        await tx.update(upContributions).set({ reviewedBy: null }).where(eq(upContributions.reviewedBy, ctx.user.id));
         await tx.delete(upSignals).where(and(eq(upSignals.userId, ctx.user.id), isNull(upSignals.teamId)));
         await tx.update(upTeamMembers).set({ status: "left" }).where(eq(upTeamMembers.userId, ctx.user.id));
         await tx.delete(upStarLedger).where(eq(upStarLedger.userId, ctx.user.id));

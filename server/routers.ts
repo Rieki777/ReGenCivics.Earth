@@ -17,6 +17,7 @@ import { playerProfilesRouter, playerContributionsRouter, questsRouter, questRou
 import { questCrewsRouter } from "./routes/questCrews";
 import { upGameRouter } from "./routes/upGame";
 import { upCouncilRouter } from "./routes/upCouncil";
+import { upContributionsRouter } from "./routes/upContributions";
 import { upArchiveRouter } from "./routes/upArchive";
 import { mapLayersRouter } from "./routes/mapLayers";
 import { needsOffersRouter } from "./routes/needsOffers";
@@ -152,6 +153,7 @@ export const appRouter = router({
   // United Planet (UP Games) module at up.regencivics.earth (ADR-81).
   upGame: upGameRouter,
   upCouncil: upCouncilRouter,
+  upContributions: upContributionsRouter,
   upArchive: upArchiveRouter,
   mapLayers: mapLayersRouter,
   needsOffers: needsOffersRouter,

@@ -27,8 +27,8 @@ const words = (joined: boolean, count: number | null) => {
 
 describe("Join a Quest", () => {
   it("counts people only above zero, and never says who", () => {
-    expect(words(false, null)).toBe("Open to anyone with a passport.");
-    expect(words(false, 0)).toBe("Open to anyone with a passport.");
+    expect(words(false, null)).toBe("Open to everyone. Leave any time.");
+    expect(words(false, 0)).toBe("Open to everyone. Leave any time.");
     expect(words(false, 1)).toBe("1 person has joined.");
     expect(words(false, 12)).toBe("12 people have joined.");
   });
