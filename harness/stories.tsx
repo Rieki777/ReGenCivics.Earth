@@ -3,6 +3,7 @@
  * component from client/src. Add a story whenever you touch a screen that is
  * awkward to reach in the running app.
  */
+import AnimatedSection from "@/components/AnimatedSection";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { mockData } from "./trpc-stub";
@@ -1257,6 +1258,24 @@ export const STORIES: Record<string, Story> = {
         {/* A bordered box: the bad one lost its padding, so its words sit on the border. */}
         <div className="rounded-xl border border-[#1a472a]" style={{ padding: 0 }}><p>Bad: words on the border</p></div>
         <div className="rounded-xl border border-[#1a472a] p-4"><p>Good: words with room</p></div>
+        {/* A bar pinned to the foot of the screen, over one pinned button (bad)
+            and under another (good), the way the bottom nav sat over the
+            sticky main button on phones. The wrapper is what's pinned, as there. */}
+        <div className="fixed bottom-3 left-2 z-40">
+          <a href="#covered" className="inline-flex h-11 items-center rounded-lg bg-[#1a472a] px-4 text-white">Bad: behind the bar</a>
+        </div>
+        <div className="fixed bottom-20 left-2 z-40">
+          <a href="#clear" className="inline-flex h-11 items-center rounded-lg bg-[#1a472a] px-4 text-white">Good: above the bar</a>
+        </div>
+        <div className="fixed bottom-0 left-0 z-50 h-16 w-56 border-t border-[#1a472a] bg-white" role="region" aria-label="Pinned bar" />
+        {/* Sections that fade in on scroll, more than a screen down: their
+            words are only measured if the audit really scrolls to them. */}
+        <div className="h-screen" aria-hidden="true" />
+        <AnimatedSection>
+          <p className="text-[#c9d6c9]">Bad: faint words in a section that fades in on scroll</p>
+          <p>Good: clear words in it</p>
+        </AnimatedSection>
+        <div style={{ opacity: 0 }}><p>Bad: words that never fade in</p></div>
       </div>
       {/* Words with no fill of their own sit on the page the app paints
           (main.tsx PAGE): dark green, as the body is in the dark theme. On
