@@ -887,6 +887,12 @@
 .up-upgrade-title a {
   color: var(--up-text) !important;
 }
+/* The same for a title that is a link on the passport's team cards and the
+   archive page, which .up-upgrade-title doesn't reach (GitHub's audit, 2026-12-23). */
+.up-h3 > a:not(.up-heading-link) {
+  display: inline-block;
+  min-height: 24px;
+}
 /* A short title is one line, 26px tall: too small to tap (live audit, 2026-12-22). */
 @media (pointer: coarse) {
   .up-upgrade-title a,
