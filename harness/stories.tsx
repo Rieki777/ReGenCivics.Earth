@@ -66,6 +66,9 @@ import Opportunity from "@/pages/Opportunity";
 import LOI from "@/pages/LOI";
 import Fund from "@/pages/Fund";
 import ShipCrew from "@/pages/ship/ShipCrew";
+import Ship from "@/pages/ship/Ship";
+import FormCompanion from "@/components/companion/FormCompanion";
+import { Card } from "@/components/ui/card";
 import ShipShipwright from "@/pages/ship/ShipShipwright";
 import "@/pages/up/up.css";
 import UpHome from "@/pages/up/UpHome";
@@ -1302,6 +1305,13 @@ export const STORIES: Record<string, Story> = {
         <div className="flex flex-col gap-1">
           <p>Good: read first, shown first</p>
           <p>Good: read second, shown second</p>
+        </div>
+        {/* A two-row carousel that fills column by column: Tab goes down,
+            then up and right, which is the order it is laid out in. */}
+        <div className="grid grid-rows-2 grid-flow-col auto-cols-max gap-2">
+          <button type="button" className="min-h-11 rounded border border-[#1a472a] px-3">Good: column 1, top</button>
+          <button type="button" className="min-h-11 rounded border border-[#1a472a] px-3">Good: column 1, below</button>
+          <button type="button" className="min-h-11 rounded border border-[#1a472a] px-3">Good: column 2</button>
         </div>
         {/* A stat tile shows its number above its label; a screen reader reads
             "Seeds planted, 7", which is the right way round. */}
@@ -2664,6 +2674,44 @@ export const STORIES: Record<string, Story> = {
       </div>
     ),
   },
+  /**
+   * /ship, the ReGen Ship's home: its green buttons ("Enter the Sanctuary of
+   * Love", "Enter the Galley") are shadcn Buttons on #2f5d3a. Without their
+   * own text colour they took the theme's dark primary-foreground, 2.57:1,
+   * on /ship and four more ship pages (live audit, 2026-12-22).
+   */
+  "ship-home": {
+    title: "/ship: the ReGen Ship, with its green buttons",
+    setup: () => {
+      mockData["ship.featureFlags"] = { concierge: true, offering: false, offeringUrl: null, gift: false, giftUrl: null, platformListing: false, platformListingUrl: null, tracker: false, sponsor: false, entryThreshold: 150, sponsorGoalCents: 210000, crewDoorUrl: null };
+    },
+    render: () => (
+      <div className="-m-6">
+        <Ship />
+      </div>
+    ),
+  },
+
+  /**
+   * /custom-games/apply: Sylva's invitation on the white application card.
+   * The card is the dark theme's bg-card, and the white form around it
+   * (.apply-form-dark) turns every text-muted-foreground dark green, so two
+   * of its lines sat at 1.8:1 (2026-12-22).
+   */
+  "sylva-invitation": {
+    title: "/custom-games/apply: Sylva's invitation on the white form",
+    setup: () => {
+      mockData["companion.flags"] = { companion: true };
+    },
+    render: () => (
+      <div className="-m-6 min-h-screen bg-[#f0ebe3] p-6">
+        <Card className="mx-auto max-w-3xl bg-white p-6 apply-form-dark">
+          <FormCompanion formId="custom-game-application" onField={() => undefined} />
+        </Card>
+      </div>
+    ),
+  },
+
   "up-home": {
     title: "United Planet: home, signed out",
     setup: () => { upSignedOut(); upOverview(); },

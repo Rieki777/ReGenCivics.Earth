@@ -637,9 +637,15 @@ export function installAuditLib() {
         const prose = [el, ...el.querySelectorAll(PROSE)].some((n) => n.matches(PROSE) && words(n).length >= 20);
         return { control, prose };
       };
-      const shownBefore = (b, a) =>
-        b.bottom <= a.top + 2 ||
-        (Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5 * Math.min(a.height, b.height) && b.right <= a.left + 2);
+      // A box that fills column by column (grid-auto-flow: column, a
+      // wrapping flex column) reads down each column, then across: there an
+      // item to the left comes first. Miss that taught this: the ship's
+      // two-row photo carousel was flagged for Tab going down, then up and
+      // right, the order it is laid out in (2026-12-23).
+      const shownBefore = (b, a, colMajor) =>
+        colMajor
+          ? b.right <= a.left + 2 || (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 * Math.min(a.width, b.width) && b.bottom <= a.top + 2)
+          : b.bottom <= a.top + 2 || (Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5 * Math.min(a.height, b.height) && b.right <= a.left + 2);
       const name = (el) => (el.getAttribute("aria-label") || words(el) || el.tagName).replace(/\s+/g, " ").slice(0, 40);
       for (const box of root.querySelectorAll("*")) {
         const cs = getComputedStyle(box);
@@ -655,7 +661,8 @@ export function installAuditLib() {
           const [a, b] = [items[i - 1], items[i]];
           const control = a.control && b.control;
           if (!control && !(a.prose && b.prose)) continue;
-          if (!shownBefore(b.el.getBoundingClientRect(), a.el.getBoundingClientRect())) continue;
+          const colMajor = (/grid/.test(cs.display) && cs.gridAutoFlow.includes("column")) || (/flex/.test(cs.display) && cs.flexDirection.startsWith("column") && cs.flexWrap !== "nowrap");
+          if (!shownBefore(b.el.getBoundingClientRect(), a.el.getBoundingClientRect(), colMajor)) continue;
           const why = cs.flexDirection.includes("reverse") ? cs.flexDirection : "CSS order or grid placement";
           failures.push(`reading order: "${name(b.el)}" shows before "${name(a.el)}" on a narrow screen, but ${control ? "Tab reaches it" : "a screen reader reads it"} after (${why})`);
           break;

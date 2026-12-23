@@ -34,7 +34,7 @@ export default function ShipHomecoming() {
         <ShipSection>
           <h1 className="text-2xl font-bold mb-2">This page hasn't come home yet</h1>
           <p className="text-foreground/80 mb-4">The voyage may still be sailing, or the crew kept it private.</p>
-          <Link href="/ship/log"><Button className="bg-[#2f5d3a] hover:bg-[#264a2f]">The fleet's log</Button></Link>
+          <Link href="/ship/log"><Button className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]">The fleet's log</Button></Link>
         </ShipSection>
       </PageWrapper>
     );

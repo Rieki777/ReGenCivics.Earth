@@ -119,7 +119,7 @@ export default function Ship() {
           <ShipEyebrow>The current docking</ShipEyebrow>
           <h2 className="text-2xl md:text-3xl font-bold mb-3">She sails this season as The Sanctuary of Love</h2>
           <p className="text-foreground/85 max-w-3xl mb-4">The ship takes the theme of wherever she is docked. She is docked at The Sanctuary in Ashland, Oregon, so love is the foundation of her first season: her interior, her quests, and every day of the voyage. Seven days aboard, seven rites, one Quest of Love.</p>
-          <Button asChild className="bg-[#2f5d3a] hover:bg-[#264a2f]"><Link href="/ship/theme">Enter the Sanctuary of Love</Link></Button>
+          <Button asChild className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]"><Link href="/ship/theme">Enter the Sanctuary of Love</Link></Button>
         </div>
       </ShipSection>
 
@@ -132,7 +132,7 @@ export default function Ship() {
           <p>You do not just rent her. You take her on a voyage. Your voyage is charted for you by the ship herself, from the Sea Chart: land projects to serve, springs to drink from, waterfalls and food forests. You sail Cascadia visiting the most beautiful places on earth in reverence and regeneration.</p>
         </div>
         <div className="mt-5">
-          <a href="/blog/the-regen-ship" className="inline-flex items-center gap-1 text-[#2f5d3a] dark:text-[#ffd700] font-semibold underline decoration-2 underline-offset-4 hover:text-[#1a472a] dark:hover:text-[#ffe14d] transition-colors">Read her full story <span aria-hidden="true">→</span></a>
+          <a href="/blog/the-regen-ship" className="inline-flex min-h-6 pointer-coarse:min-h-11 items-center gap-1 text-[#2f5d3a] dark:text-[#ffd700] font-semibold underline decoration-2 underline-offset-4 hover:text-[#1a472a] dark:hover:text-[#ffe14d] transition-colors">Read her full story <span aria-hidden="true">→</span></a>
         </div>
       </ShipSection>
 
@@ -205,7 +205,7 @@ export default function Ship() {
             <ShipEyebrow>The Galley</ShipEyebrow>
             <h2 className="text-3xl font-bold mb-4">Cook the valley into a feast</h2>
             <p className="text-foreground/90 mb-4">The ship eats organic, plant-based, and mostly raw, because that keeps the water clean enough to nourish the land. The Galley shows you how, with a cookbook of build-your-own formulas and a remixer that turns your market haul into dishes. Log what you gathered, pick your track, and cook.</p>
-            <Button asChild className="bg-[#2f5d3a] hover:bg-[#264a2f]"><Link href="/ship/galley">Enter the Galley</Link></Button>
+            <Button asChild className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]"><Link href="/ship/galley">Enter the Galley</Link></Button>
           </div>
           <div data-reveal="right" className="aspect-[4/3]"><ShipImage name="ship-galley-table.webp" alt="A galley table laid with ripe fruit, greens, and shared plates." className="h-full" /></div>
         </div>
@@ -264,7 +264,7 @@ export default function Ship() {
           {/* The quest, as a glowing gold callout */}
           <div data-reveal className="quest-card-gold flex flex-col rounded-2xl p-6 bg-gradient-to-br from-[#ffd700]/20 to-[#d4a574]/10 border border-[#ffd700]/50">
             <Map className="w-10 h-10 text-[#ffd700] mb-3 animate-float" aria-hidden="true" />
-            <p className="uppercase tracking-widest text-xs font-semibold text-[#ffd700] mb-1">The quest</p>
+            <p className="uppercase tracking-widest text-xs font-semibold text-[#ffe680] mb-1">The quest</p>
             <h2 className="text-2xl font-bold mb-2 text-[#ffd700]">Grow the movement and climb the board.</h2>
             <p className="text-white/90 mb-4 flex-1">Share the story, plant a seed, cook in the Galley, refer a land project. Every action scores on a public board, and your crew card lets friends gift you your rented week aboard.</p>
             <Button asChild className="bg-[#ffd700] text-[#1a472a] font-bold hover:bg-[#ffe14d] shadow-[0_0_20px_rgba(255,215,0,0.5)] self-start"><Link href="/ship/quest">Play the quest</Link></Button>

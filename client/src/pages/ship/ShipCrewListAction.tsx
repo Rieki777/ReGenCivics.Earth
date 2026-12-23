@@ -51,7 +51,7 @@ export default function ShipCrewListAction({ mode }: { mode: "confirm" | "unsubs
             <h1 className="text-2xl font-bold mb-2">{copy[state].title}</h1>
             <p className="text-foreground/80 mb-4">{copy[state].body}</p>
             <div className="flex flex-wrap gap-3">
-              <Link href="/ship"><Button className="bg-[#2f5d3a] hover:bg-[#264a2f]">Back to the ship</Button></Link>
+              <Link href="/ship"><Button className="bg-[#2f5d3a] text-white hover:bg-[#264a2f]">Back to the ship</Button></Link>
               <BookNowButton size="default" />
             </div>
           </div>

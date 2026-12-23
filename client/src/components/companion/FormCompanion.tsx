@@ -235,7 +235,10 @@ export default function FormCompanion(props: FormCompanionProps) {
           <div className="min-w-0 flex-1">
             <p className="text-xs uppercase tracking-widest font-semibold opacity-80">{persona.role}</p>
             <p className="font-semibold text-foreground mt-0.5">{invitation}</p>
-            <p className="text-sm text-muted-foreground mt-1">
+            {/* text-foreground, not text-muted-foreground: on a white form (.apply-form-dark,
+                /custom-games/apply) the island turns muted text dark green, which sat at
+                1.8:1 on this dark card. */}
+            <p className="text-sm text-foreground/80 mt-1">
               Step outside or find a window with a tree in it. Let's get your eyes on something beautiful and just talk this out like friends.
             </p>
             <div className="flex flex-wrap items-center gap-3 mt-3">
@@ -250,7 +253,7 @@ export default function FormCompanion(props: FormCompanionProps) {
               <button
                 type="button"
                 onClick={() => setCollapsed(true)}
-                className="text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                className="text-sm text-foreground/80 underline underline-offset-2 hover:text-foreground"
               >
                 I'd rather type
               </button>
