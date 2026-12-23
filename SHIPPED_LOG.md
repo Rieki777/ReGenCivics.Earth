@@ -13,6 +13,15 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-23 (hub): a new version of the site no longer reloads away half-written words
+
+- **Why**: after a deploy, every page but the week board reloaded the moment someone came back to the tab, a half-written forum post included. People lost their words several times a week.
+- **Now**: no reload while a field has the focus, dictation is listening, or a field or editor holds words the person typed and hasn't sent (`client/src/lib/unsentWords.ts`). The page offers "New version ready, refresh", now at the top of the screen, clear of the phone's tab bar and the cookie strip, and takes the update by itself on the next page, or when the tab is hidden with nothing unsent. A hidden tab with unsent words waits. A piece of a page that fails to load after a deploy shows the same offer instead of reloading when someone is writing.
+- **The week board**: its half-written cards live in the page's memory only, on purpose, so they count as unsent words, and the board never reloads while one is kept.
+- **Checks**: unit tests for the rule and the word tracking; a story for the button; `scripts/check-sw-upgrade.mjs` step 5 types half a forum post as a member, hides the tab, deploys the next build, comes back, hides it again and moves to another page, in Chromium on GitHub.
+
+---
+
 ## 2026-12-23 (hub): a first visit no longer downloads 93 MB of pictures in the background
 
 - **Why**: the service worker precached every picture, font and script in the build, 769 files, and each new visitor's phone fetched them once the page was up. None of it worked offline, and most were pictures nobody had looked at. Roaming data in Davos. ADR-92.

@@ -12,6 +12,7 @@ import { joinLandingHtml } from "../server/lib/joinRedirect";
 import { PublicationReview, ComposeBox } from "@/components/HarvestCompose";
 import { QuestGameIntro } from "@/components/QuestGameIntro";
 import { RegenIntroGate } from "@/components/RegenIntroGate";
+import { UpdateReadyButton } from "@/components/ServiceWorkerRegister";
 import { AdminAllianceTab } from "@/components/admin/AdminAllianceTab";
 import { InquirySection } from "@/components/admin/AdminInquirySection";
 import { AdminEventAnalytics } from "@/components/AdminEventAnalytics";
@@ -2258,6 +2259,24 @@ export const STORIES: Record<string, Story> = {
     render: () => (
       <>
         <QuestGameIntro onEnter={() => undefined} />
+        <BottomNavStandIn />
+      </>
+    ),
+  },
+
+  /**
+   * The offer of a new version while someone is writing (ServiceWorkerRegister).
+   * It sits at the top, under the header, so the phone's tab bar and the
+   * cookie strip at the bottom never cover it.
+   */
+  "update-ready-button": {
+    title: "A new version waits while someone writes",
+    render: () => (
+      <>
+        <div className="min-h-[70vh] px-6 pt-40 text-foreground">
+          <p className="max-w-prose text-lg">A forum post, half written, stays as it is until its writer refreshes or moves on.</p>
+        </div>
+        <UpdateReadyButton onRefresh={() => {}} />
         <BottomNavStandIn />
       </>
     ),

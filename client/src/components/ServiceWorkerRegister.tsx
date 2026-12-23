@@ -2,11 +2,19 @@
  * Service Worker Registration Component
  * Registers the service worker and handles updates.
  *
- * This is the only reload path. The generated worker calls skipWaiting() and
- * clientsClaim(), which fires controllerchange on a brand-new visit too.
- * That first claim is not an update. A later claim, while a controller was
- * already running, reloads once. On a week board, a focused field or a live
- * mic holds the reload until the tab is hidden, and a button offers it sooner.
+ * The generated worker calls skipWaiting() and clientsClaim(), which fires
+ * controllerchange on a brand-new visit too. That first claim is not an
+ * update. A later claim, while a controller was already running, is one.
+ *
+ * An update reloads the page at once only when that costs nothing. While a
+ * field has the focus, dictation is listening, or a field holds words the
+ * person typed and hasn't sent (client/src/lib/unsentWords.ts), it waits: a
+ * button offers the new version, and the page reloads by itself when the
+ * person goes to another page, or hides the tab, with nothing unsent. Until
+ * 2026-12-23 only the week board waited, and a half-written forum post was
+ * reloaded away when someone came back to the tab after a deploy. The rule
+ * is in serviceWorkerReload.ts; scripts/check-sw-upgrade.mjs runs it in a
+ * real browser.
  *
  * Registration is navigator.serviceWorker.register("/sw.js"). The Vite PWA
  * plugin is set to injectRegister: false so it does not also inject
@@ -15,66 +23,94 @@
  * and the production build cannot resolve it.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "wouter";
 import { afterPageIdle } from "@/lib/pageIdle";
+import { dictationListening, hasUnsentWords, writingFieldFocused } from "@/lib/unsentWords";
 import {
   controllerReloadAction,
+  quietMomentReload,
   SW_REFRESH_LABEL,
+  UPDATE_READY_EVENT,
+  type Holding,
 } from "./serviceWorkerReload";
 
-function fieldFocused(el: Element | null): boolean {
-  return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+const holding = (): Holding => ({
+  fieldFocused: writingFieldFocused(),
+  dictationListening: dictationListening(),
+  unsentWords: hasUnsentWords(),
+});
+
+let refreshing = false;
+function reload() {
+  if (refreshing) return;
+  refreshing = true;
+  window.location.reload();
+}
+
+/**
+ * The offer of the new version. It sits at the top, under the header, clear
+ * of the phone's tab bar and the cookie strip at the bottom. The wrapper is
+ * fixed, not the button: the hub's touch rule makes every button relative.
+ */
+export function UpdateReadyButton({ onRefresh }: { onRefresh: () => void }) {
+  return (
+    <div
+      role="status"
+      className="fixed inset-x-0 z-[100001] flex justify-center px-4 pointer-events-none top-[calc(env(safe-area-inset-top,0px)+4.5rem)]"
+    >
+      <button
+        type="button"
+        onClick={onRefresh}
+        className="pointer-events-auto min-h-11 rounded-xl border-2 border-[#7dd87d] bg-[#0a1f14] px-4 py-2 text-[15px] font-extrabold leading-snug text-[#f0ebe3] shadow-lg outline-none focus-visible:ring-4 focus-visible:ring-[#ffd700] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a1f14]"
+        style={{ fontFamily: "Nunito, system-ui, sans-serif" }}
+      >
+        {SW_REFRESH_LABEL}
+      </button>
+    </div>
+  );
 }
 
 export function ServiceWorkerRegister() {
   const [updateReady, setUpdateReady] = useState(false);
+  const [location] = useLocation();
+  const firstLocation = useRef(location);
 
   useEffect(() => {
+    // A piece of the page that failed to load after a deploy (main.tsx) asks
+    // for the same offer when reloading would cost someone their words.
+    const onReady = () => setUpdateReady(true);
+    window.addEventListener(UPDATE_READY_EVENT, onReady);
+
     if (import.meta.env.MODE !== "production" && !import.meta.env.VITE_ENABLE_SW) {
       if (import.meta.env.DEV) console.log("[SW] Service worker registration disabled in development");
-      return;
+      return () => window.removeEventListener(UPDATE_READY_EVENT, onReady);
     }
 
     if (!("serviceWorker" in navigator)) {
       if (import.meta.env.DEV) console.log("[SW] Service workers not supported");
-      return;
+      return () => window.removeEventListener(UPDATE_READY_EVENT, onReady);
     }
 
     const hadController = !!navigator.serviceWorker.controller;
-    let refreshing = false;
-    let deferred = false;
+    let held = false;
     let timer = 0;
     let cancelled = false;
-    const cleanups: Array<() => void> = [];
-
-    const reload = () => {
-      if (refreshing) return;
-      refreshing = true;
-      window.location.reload();
-    };
+    const cleanups: Array<() => void> = [() => window.removeEventListener(UPDATE_READY_EVENT, onReady)];
 
     const onChange = () => {
-      const action = controllerReloadAction({
-        hadController,
-        refreshing: refreshing || deferred,
-        pathname: window.location.pathname,
-        fieldFocused: fieldFocused(document.activeElement),
-        dictationListening: document.querySelector("[data-listening='true']") != null,
-      });
+      const now = holding();
+      const action = controllerReloadAction({ hadController, refreshing: refreshing || held, ...now });
       if (action === "skip") return;
-      if (action === "defer") {
-        deferred = true;
+      // An update that lands while the tab is hidden: a field left focused
+      // there costs nothing, its words do.
+      if (action === "hold" && !(document.visibilityState === "hidden" && quietMomentReload("hidden", now))) {
+        held = true;
         setUpdateReady(true);
-        const onHide = () => {
-          if (document.visibilityState === "hidden") reload();
-        };
-        document.addEventListener("visibilitychange", onHide);
-        cleanups.push(() => document.removeEventListener("visibilitychange", onHide));
         return;
       }
       reload();
     };
-
     navigator.serviceWorker.addEventListener("controllerchange", onChange);
     cleanups.push(() => navigator.serviceWorker.removeEventListener("controllerchange", onChange));
 
@@ -107,29 +143,38 @@ export function ServiceWorkerRegister() {
     };
   }, []);
 
+  // While an update waits: a hidden tab with nothing unsent takes it.
+  useEffect(() => {
+    if (!updateReady) return;
+    const onHide = () => {
+      if (document.visibilityState === "hidden" && quietMomentReload("hidden", holding())) reload();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, [updateReady]);
+
+  // While an update waits: so does the next page, once it is up and nothing
+  // on it is unsent. The wait lets the page that was left unmount its fields.
+  useEffect(() => {
+    if (!updateReady) return;
+    const path = location.split(/[?#]/)[0];
+    if (path === firstLocation.current.split(/[?#]/)[0]) return;
+    firstLocation.current = location;
+    const t = window.setTimeout(() => {
+      if (quietMomentReload("page", holding())) reload();
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [updateReady, location]);
+
+  // The page the update was offered on is the one to leave.
+  useEffect(() => {
+    if (!updateReady) firstLocation.current = location;
+  }, [updateReady, location]);
+
   if (!updateReady) return null;
-  return (
-    <button
-      type="button"
-      onClick={() => window.location.reload()}
-      style={{
-        position: "fixed",
-        zIndex: 100001,
-        right: 16,
-        bottom: 16,
-        background: "#0a1f14",
-        color: "#f0ebe3",
-        border: "2px solid #7dd87d",
-        borderRadius: 12,
-        padding: "10px 14px",
-        font: "800 15px/1.3 Nunito, system-ui, sans-serif",
-        cursor: "pointer",
-      }}
-    >
-      {SW_REFRESH_LABEL}
-    </button>
-  );
+  return <UpdateReadyButton onRefresh={reload} />;
 }
+
 
 /**
  * Force update service worker

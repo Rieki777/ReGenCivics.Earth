@@ -13,19 +13,27 @@
  * 3. The new build at the same address, as a deploy does, and the visitor
  *    comes back to the home tab.
  * 4. A first visit to the new build.
+ * 5. The deploy after this one, under the new build's own reload rule: a
+ *    member halfway through a forum post hides the tab, the next deploy
+ *    lands (the same build, its worker changed by a comment), and they come
+ *    back, hide it again, then go to another page.
  *
  * It fails unless the home tab reloads exactly once and the week board holds
  * its reload and offers the refresh button with the words still in the field;
  * nothing that isn't an /api call answers 404 or 5xx; no page throws or shows
  * the error screen; the precache then holds exactly the new worker's list and
- * no picture; a push message still shows a notification; and the new build's
- * first visit downloads no picture the page didn't ask for. /apply follows the
- * reload rule of the page that is open, which is the old build's, so what
- * happens there is reported, not judged.
+ * no picture; a push message still shows a notification; the new build's
+ * first visit downloads no picture the page didn't ask for; and in step 5 the
+ * post keeps its words through the deploy and a hidden tab, the button shows
+ * at the top of the screen, and the next page takes the update. Steps 2 and 3
+ * run the old build's rule, since the open page decides: what /apply does
+ * there is reported, not judged.
  *
  * No database: the pages draw without one, and /api calls fail quietly, as in
- * CI's other browser check. .github/workflows/sw-upgrade.yml builds the base
- * branch and the change and runs this on GitHub.
+ * CI's other browser check. Step 5 needs a member for the forum's composer, so
+ * the proxy answers the sign-in call (auth.me) with one.
+ * .github/workflows/sw-upgrade.yml builds the base branch and the change and
+ * runs this on GitHub.
  */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -49,6 +57,7 @@ const ERROR_SCREEN = "Something went wrong";
 const REFRESH_LABEL = "New version ready, refresh";
 const BOARD = "/season2/week/4";
 const WORDS = "Words typed before the update";
+const POST_WORDS = "Half a forum post, still being written";
 
 const failures = [];
 const notes = [];
@@ -63,6 +72,42 @@ const mb = (n) => `${(n / 1024 / 1024).toFixed(1)} MB`;
 // make, with its status and the bytes that crossed the wire. ────────────────
 const requests = [];
 let phase = "start";
+/** Step 5: answer the sign-in call with a member, so the forum composer opens without a database. */
+let signedIn = false;
+/** Step 5: serve the same build's worker changed by a comment, as the next deploy. */
+let nextDeploy = false;
+const MEMBER = { id: 9901, openId: "sw-upgrade-check", name: "Upgrade Check", email: "check@example.org", role: "user", loginMethod: "email" };
+
+/** Answers auth.me inside a tRPC call with MEMBER, and passes every other procedure through. */
+function answerSignIn(req, res) {
+  const url = new URL(req.url, BASE);
+  const procedures = url.pathname.replace("/api/trpc/", "").split(",");
+  const headers = { ...req.headers };
+  delete headers["accept-encoding"];
+  const upstream = http.request({ host: "127.0.0.1", port: BACKEND, method: req.method, path: req.url, headers }, (up) => {
+    let body = "";
+    up.setEncoding("utf8");
+    up.on("data", (d) => { body += d; });
+    up.on("end", () => {
+      const me = { result: { data: { json: MEMBER } } };
+      const failed = (p) => ({ error: { json: { message: "no database in this check", code: -32603, data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500, path: p } } } });
+      const answer = (p, item) => (p === "auth.me" ? me : item ?? failed(p));
+      let out;
+      try {
+        const parsed = JSON.parse(body);
+        out = Array.isArray(parsed) ? procedures.map((p, i) => answer(p, parsed[i])) : me;
+      } catch {
+        out = url.searchParams.has("batch") ? procedures.map((p) => answer(p)) : me;
+      }
+      const text = JSON.stringify(out);
+      res.writeHead(200, { "content-type": "application/json", "content-length": Buffer.byteLength(text), "cache-control": "no-store" });
+      res.end(text);
+    });
+  });
+  upstream.on("error", () => { res.writeHead(502); res.end(); });
+  req.pipe(upstream);
+}
+
 const proxy = http.createServer((req, res) => {
   const row = { phase, path: req.url ?? "", status: 0, bytes: 0, dest: String(req.headers["sec-fetch-dest"] ?? ""), logged: false };
   const done = (status) => {
@@ -71,6 +116,17 @@ const proxy = http.createServer((req, res) => {
     row.status ||= status;
     requests.push(row);
   };
+  if (signedIn && req.method === "GET" && /^\/api\/trpc\/[^?]*\bauth\.me\b/.test(req.url ?? "")) {
+    done(200);
+    return answerSignIn(req, res);
+  }
+  if (nextDeploy && (req.url ?? "").split("?")[0] === "/sw.js") {
+    const text = `${fs.readFileSync(path.join(NEW, "dist", "public", "sw.js"), "utf8")}\n// the next deploy\n`;
+    res.writeHead(200, { "content-type": "text/javascript", "content-length": Buffer.byteLength(text), "cache-control": "no-cache" });
+    res.end(text);
+    row.bytes = Buffer.byteLength(text);
+    return done(200);
+  }
   const upstream = http.request(
     { host: "127.0.0.1", port: BACKEND, method: req.method, path: req.url, headers: req.headers },
     (up) => {
@@ -249,6 +305,34 @@ const focusedWords = (page) =>
     const a = document.activeElement;
     return a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement ? a.value : null;
   });
+
+/**
+ * Hides `page` by bringing `other` to the front, as switching tabs does. If
+ * the browser keeps both visible, says so and sets the page's visibility
+ * itself, which is all the app reads.
+ */
+async function hide(page, other) {
+  await other.bringToFront();
+  await sleep(300);
+  if ((await page.evaluate(() => document.visibilityState)) === "hidden") return "switched";
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  return "emulated";
+}
+
+async function show(page, how) {
+  await page.bringToFront();
+  if (how === "emulated") {
+    await page.evaluate(() => {
+      delete document.visibilityState;
+      delete document.hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  }
+}
 
 async function shows(page, text, ms = 2000) {
   return page.getByText(text).first().waitFor({ state: "visible", timeout: ms }).then(() => true, () => false);
@@ -438,6 +522,65 @@ try {
     "",
     `Upgrade: the origin's storage went from ${mb(old.usage)} to ${mb(after.usage)}.`,
   );
+
+  // ── 5. The deploy after this one ──────────────────────────────────────────
+  // The open page decides whether an update reloads it, so steps 2 and 3 ran
+  // the old build's rule. Here the new build is the open page, a member is
+  // halfway through a forum post, and the next deploy is the same build with
+  // its worker changed by a comment.
+  phase = "the next deploy";
+  signedIn = true;
+  const later2 = await launch({ returning: true });
+  await later2.addInitScript(() => localStorage.setItem("onboarding_complete", "true"));
+  const post = later2.pages()[0] ?? (await later2.newPage());
+  await post.goto(BASE + "/", { waitUntil: "load" });
+  await workerReady(post, 120_000);
+  await post.goto(BASE + "/community/new", { waitUntil: "load" });
+  const editor = post.locator("main [contenteditable='true'], main textarea").first();
+  if (!(await editor.waitFor({ state: "visible", timeout: 30_000 }).then(() => true, () => false))) {
+    fail(`the forum's composer did not open for a member (${post.url()})`);
+  } else {
+    await sleep(8000); // the app adds its update listeners once the page is idle
+    await editor.click();
+    await post.keyboard.type(POST_WORDS, { delay: 15 });
+    // Leave the editor: from here the unsent words hold the page, not the focus.
+    await post.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
+    const kept = () => editor.evaluate((el, w) => ("value" in el ? el.value : el.innerText).includes(w), POST_WORDS).catch(() => false);
+    const postTab = watch(post, "the forum post");
+    const reloads = () => post.evaluate(() => performance.getEntriesByType("navigation")[0]?.type === "reload" || !window.__swCheckPage).catch(() => true);
+    await post.evaluate(() => { window.__swCheckPage = true; });
+
+    const other = await later2.newPage();
+    const how = await hide(post, other);
+    nextDeploy = true;
+    await sleep(2000);
+    await show(post, how);
+    const offered = await shows(post, REFRESH_LABEL, 60_000);
+    if (offered && (await kept()) && !(await reloads())) pass(`a half-written forum post, tab ${how === "emulated" ? "hidden (emulated)" : "hidden behind another"}, then shown after a deploy: words kept, "${REFRESH_LABEL}" offered`);
+    else fail(`a half-written forum post after a deploy: button ${offered ? "offered" : "missing"}, words ${(await kept()) ? "kept" : "lost"}, ${(await reloads()) ? "reloaded" : "not reloaded"}`);
+
+    await hide(post, other);
+    await sleep(4000);
+    await show(post, how);
+    if ((await kept()) && !(await reloads())) pass("hidden again with the words unsent, it did not reload");
+    else fail("hidden again with the words unsent, the tab reloaded or lost its words");
+    const box = await post.locator("[role=status]").filter({ hasText: REFRESH_LABEL }).boundingBox();
+    if (box && box.y < 200) pass(`the button sits at the top (y ${Math.round(box.y)}), clear of the tab bar and the cookie strip`);
+    else fail(`the button is not at the top of the screen (${box ? `y ${Math.round(box.y)}` : "not found"})`);
+
+    // The next page of the site takes the update.
+    const reloaded = post.waitForEvent("load", { timeout: 20_000 }).then(() => true, () => false);
+    const link = post.locator("a[href='/community']:visible, a[href='/']:visible").first();
+    if (await link.count()) await link.click();
+    else await post.evaluate(() => history.pushState(null, "", "/community"));
+    if ((await reloaded) && (await reloads())) pass("the update arrived on the next page");
+    else fail("going to another page did not take the update");
+    for (const e of postTab.errors) fail(`the forum post tab threw: ${e}`);
+    await other.close();
+  }
+  await later2.close();
+  signedIn = false;
+  nextDeploy = false;
 } catch (err) {
   fail(`the check stopped: ${String(err?.stack ?? err).split("\n").slice(0, 3).join(" ")}`);
   if (serverLog) console.error(serverLog.split("\n").slice(-30).join("\n"));

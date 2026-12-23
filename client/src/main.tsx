@@ -1,10 +1,21 @@
+import { dictationListening, hasUnsentWords, watchTypedWords, writingFieldFocused } from "@/lib/unsentWords";
+import { UPDATE_READY_EVENT } from "@/components/serviceWorkerReload";
+
+// What someone types from here on, so no reload throws it away: the update
+// rule in ServiceWorkerRegister and the reload below both ask.
+watchTypedWords();
+
 // ── Stale-chunk reload ──────────────────────────────────────────────────────
 // After a deploy, users with cached HTML try to load JS chunks that no longer
 // exist. Vite fires "vite:preloadError" for lazy-loaded routes. We catch it
-// and do a single hard reload so the browser fetches the fresh HTML + chunks.
+// and do a single hard reload so the browser fetches the fresh HTML + chunks,
+// unless someone is writing: then the piece fails and the page offers the
+// refresh button instead, so their words stay.
 window.addEventListener("vite:preloadError", (e: Event) => {
   const key = "vite-chunk-reload";
-  if (!sessionStorage.getItem(key)) {
+  if (writingFieldFocused() || dictationListening() || hasUnsentWords()) {
+    window.dispatchEvent(new Event(UPDATE_READY_EVENT));
+  } else if (!sessionStorage.getItem(key)) {
     sessionStorage.setItem(key, "1");
     window.location.reload();
   }

@@ -22,6 +22,7 @@ on:
       - client/public/push-sw-*.js
       - client/src/components/ServiceWorkerRegister.tsx
       - client/src/components/serviceWorkerReload.ts
+      - client/src/lib/unsentWords.ts
       - client/src/main.tsx
       - pnpm-lock.yaml
       - .github/workflows/sw-upgrade.yml
