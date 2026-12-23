@@ -216,6 +216,11 @@ const OWN_THREAD = {
   createdAt: "2026-12-01T18:00:00.000Z", replyCount: 0, viewCount: 12, isPinned: false, isLocked: false, chainId: null,
   categorySlug: "general", categoryName: "General", generatedImageUrl: null,
 };
+/** Two replies: one of Ana's (so Delete shows) and one she can flag, with a "tried this". */
+const THREAD_REPLIES = [
+  { id: 71, postId: 7, content: "We'll bring squash and bean seeds from the lower beds.", authorId: 2, authorName: "Kai Moana", authorAvatar: null, authorBadges: [], createdAt: "2026-12-02T09:00:00.000Z", parentReplyId: null, triedThis: 2 },
+  { id: 72, postId: 7, content: "Lovely. I'll set out the tables by the barn.", authorId: 1, authorName: "Ana Ribeiro", authorAvatar: null, authorBadges: [], createdAt: "2026-12-02T10:00:00.000Z", parentReplyId: 71, triedThis: 0 },
+];
 function ThreadPage() {
   const { hook } = memoryLocation({ path: "/community/post/7", static: true });
   return (
@@ -3713,7 +3718,7 @@ export const STORIES: Record<string, Story> = {
     setup: () => {
       mockData["auth.me"] = SIGNED_IN;
       mockData["forum.postById"] = OWN_THREAD;
-      mockData["forum.replies"] = [];
+      mockData["forum.replies"] = THREAD_REPLIES;
     },
     render: () => <div className="-m-6"><ThreadPage /></div>,
   },

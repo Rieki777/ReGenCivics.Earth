@@ -301,6 +301,17 @@ type PostCardProps = {
  * takes plain values from the page, so activity in the replies below does not
  * re-render it.
  */
+/** Copy link, Follow, Flag, Not yet: quiet, but a full target (36px, 44px on touch). Colours come separately. */
+const SMALL_TARGET =
+  "inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium hover:bg-[#f0f7f0] transition-colors pointer-coarse:min-h-11";
+const SMALL_ACTION = `${SMALL_TARGET} text-[#1a472a]/80 hover:text-[#1a472a]`;
+/** An action shown by its icon alone, with a name for screen readers. */
+const ICON_ACTION =
+  "inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-[#1a472a]/75 hover:bg-[#f0f7f0] transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11";
+/** Sense the room, Raise in Assembly: the thread's way into governance, so not the smallest things here. */
+const GOVERNANCE_ACTION =
+  "inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#4a7c59]/40 bg-[#f0f7f0] px-3 text-sm font-semibold text-[#1a472a] hover:bg-[#e3f0e3] transition-colors pointer-coarse:min-h-11";
+
 const PostCard = memo(function PostCard({
   post, language, isAuthenticated, canDeletePost, following, effectiveStage,
   perspectiveVoices, likedPost, postLikes, onLikePost, onDeletePost,
@@ -389,7 +400,7 @@ const PostCard = memo(function PostCard({
           />
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <Link href={`/community/user/${post.authorId}`} className="font-semibold text-[#1a472a] text-sm hover:text-[#4a7c59] transition-colors" style={{ fontFamily: 'var(--font-display)' }}>
+              <Link href={`/community/user/${post.authorId}`} className="inline-flex items-center font-semibold text-[#1a472a] text-sm hover:text-[#4a7c59] transition-colors pointer-coarse:min-h-11" style={{ fontFamily: 'var(--font-display)' }}>
                 {post.authorName}
               </Link>
               {(post as any).authorCitizenshipTier && (post as any).authorCitizenshipTier !== 'explorer' && (
@@ -410,70 +421,6 @@ const PostCard = memo(function PostCard({
             </div>
           </div>
           <div className="flex items-center gap-1 flex-shrink-0">
-            {isAuthenticated && (
-              <button
-                onClick={() => {
-                  // Following now: mute. Not following yet, or muted: follow.
-                  const nextMuted = following;
-                  setThreadSubscription.mutate({ postId: post.id, muted: nextMuted });
-                }}
-                className={`flex items-center gap-1 p-1 transition-colors ${
-                  following
-                    ? 'text-[#4a7c59] hover:text-[#1a472a]'
-                    : 'text-[#1a472a]/75 hover:text-[#4a7c59]'
-                }`}
-                title={following ? 'Following this thread. Tap to mute.' : 'Get notified about new replies'}
-                aria-label={following ? 'Mute this thread' : 'Follow this thread'}
-                aria-pressed={following}
-              >
-                {following
-                  ? <BellRing className="w-3.5 h-3.5" />
-                  : <BellOff className="w-3.5 h-3.5" />}
-              </button>
-            )}
-            {isAuthenticated && (
-              <div className="relative">
-                <button
-                  onClick={() => setShowFlagMenu(!showFlagMenu)}
-                  className="flex items-center gap-1 text-[#1a472a]/75 hover:text-amber-500 p-1 transition-colors"
-                  title="Flag this content"
-                  aria-label="Flag this content"
-                  aria-expanded={showFlagMenu}
-                >
-                  <Flag className="w-3.5 h-3.5" />
-                </button>
-                {showFlagMenu && (
-                  <>
-                    <div
-                      // touch-ok: click-catcher behind the open flag menu: a tap anywhere else closes it
-                      className="fixed inset-0 z-10" onClick={() => setShowFlagMenu(false)} />
-                    <div ref={flagMenuRef} role="dialog" aria-label="Flag this content" className="absolute right-0 bottom-full mb-1 z-20 bg-[#1a472a] border border-white/20 rounded-xl shadow-xl w-52 py-1 overflow-hidden">
-                      <p className="text-white/60 text-xs px-3 py-2 border-b border-white/10">Flag this content</p>
-                      <button
-                        onClick={() => {
-                          submitReportMutation.mutate({ postId: post.id, reason: "inappropriate", severity: "soft" });
-                          setShowFlagMenu(false);
-                        }}
-                        className="w-full text-left px-3 py-2.5 hover:bg-white/5 transition-colors"
-                      >
-                        <p className="text-amber-300 text-sm font-medium">🖐 Tend to</p>
-                        <p className="text-white/70 text-xs mt-0.5">Needs attention, not urgent. Notifies mods.</p>
-                      </button>
-                      <button
-                        onClick={() => {
-                          submitReportMutation.mutate({ postId: post.id, reason: "inappropriate", severity: "hard" });
-                          setShowFlagMenu(false);
-                        }}
-                        className="w-full text-left px-3 py-2.5 hover:bg-white/5 transition-colors"
-                      >
-                        <p className="text-red-400 text-sm font-medium">🚩 Hard Stop</p>
-                        <p className="text-white/70 text-xs mt-0.5">Serious violation. Hides post immediately.</p>
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
             {canDeletePost && !editingPost && (
               <button
                 onClick={() => setEditingPost(true)}
@@ -541,7 +488,7 @@ const PostCard = memo(function PostCard({
         <div className="px-4 md:px-6 pb-2">
           <ForumThreadDecisionBanner threadId={post.id} />
           {isAuthenticated && (
-            <div className="flex items-center justify-end gap-4 mt-1 flex-wrap">
+            <div className="flex items-center justify-end gap-2 mt-1 flex-wrap">
               {inGovernance && perspectiveVoices > 0 && (
                 <span className="text-[11px] text-[#1a472a]/75">
                   {perspectiveVoices === 1 ? "1 person has" : `${perspectiveVoices} people have`} weighed in
@@ -549,7 +496,7 @@ const PostCard = memo(function PostCard({
               )}
               {!inGovernance && (
                 confirmingSensing ? (
-                  <span className="flex items-center gap-3 flex-wrap text-[11px]">
+                  <span className="flex items-center gap-3 flex-wrap text-xs">
                     <span className="text-[#1a472a]/80">
                       Start sensing the room on this thread? This invites everyone to share where they stand.
                     </span>
@@ -557,7 +504,7 @@ const PostCard = memo(function PostCard({
                       type="button"
                       onClick={() => enterSensing.mutate({ threadId: post.id })}
                       disabled={enterSensing.isPending}
-                      className="inline-flex items-center gap-1 font-bold text-[#1a472a] underline hover:text-[#4a7c59] transition-colors"
+                      className={GOVERNANCE_ACTION}
                     >
                       {enterSensing.isPending && <Loader2 className="w-3 h-3 animate-spin" />}
                       Start sensing
@@ -565,7 +512,7 @@ const PostCard = memo(function PostCard({
                     <button
                       type="button"
                       onClick={() => setConfirmingSensing(false)}
-                      className="text-[#1a472a]/75 hover:text-[#4a7c59] transition-colors"
+                      className={SMALL_ACTION}
                     >
                       Not yet
                     </button>
@@ -574,10 +521,10 @@ const PostCard = memo(function PostCard({
                   <button
                     type="button"
                     onClick={() => setConfirmingSensing(true)}
-                    className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#4a7c59] hover:text-[#1a472a] transition-colors"
+                    className={GOVERNANCE_ACTION}
                     title="Gauge where we stand as we move to a formal proposal."
                   >
-                    <Eye className="w-3 h-3" />
+                    <Eye className="w-4 h-4" aria-hidden="true" />
                     Sense the room
                   </button>
                 )
@@ -585,10 +532,10 @@ const PostCard = memo(function PostCard({
               <button
                 type="button"
                 onClick={() => setPromotionOpen(true)}
-                className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#4a7c59] hover:text-[#1a472a] transition-colors"
+                className={GOVERNANCE_ACTION}
                 title="Raise this thread as a proposal in the Assembly, the Game's community-governed space."
               >
-                <Vote className="w-3 h-3" />
+                <Vote className="w-4 h-4" aria-hidden="true" />
                 Raise in Assembly
               </button>
             </div>
@@ -606,14 +553,17 @@ const PostCard = memo(function PostCard({
           />
         </div>
 
-        {/* Post Actions */}
-        <div className="px-4 md:px-6 pb-4 flex items-center gap-4 border-t border-[#e8e4de] pt-3">
+        {/* Post Actions. Copy link, Follow and Flag sit together at the end,
+            and every action is a full target: 36px with a mouse, 44px on touch.
+            They were 18 to 22px, and Follow and Flag were two bare icons in the
+            header (thread story, 2026-12-23). */}
+        <div className="px-4 md:px-6 pb-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#e8e4de] pt-3">
           <button
             onClick={onLikePost}
-            className={`flex items-center gap-1.5 text-sm transition-colors ${
+            className={`inline-flex min-h-9 items-center gap-1.5 text-sm transition-colors pointer-coarse:min-h-11 ${
               likedPost
-                ? 'text-red-500'
-                : 'text-[#1a472a]/80 hover:text-red-400'
+                ? 'text-red-600'
+                : 'text-[#1a472a]/80 hover:text-red-600'
             }`}
           >
             <Heart className={`w-4 h-4 ${likedPost ? 'fill-current' : ''}`} />
@@ -623,27 +573,19 @@ const PostCard = memo(function PostCard({
             <MessageCircle className="w-4 h-4" />
             {post.replyCount} {post.replyCount === 1 ? 'reply' : 'replies'}
           </span>
-          <button
-            onClick={handleCopyLink}
-            className="flex items-center gap-1.5 text-xs text-[#1a472a]/80 hover:text-[#1a472a]/80 transition-colors"
-            title="Copy link to post"
-          >
-            <Link2 className="w-4 h-4" />
-            {copied ? 'Copied!' : 'Copy link'}
-          </button>
           {/* B.7: Propose as Quest */}
           <a
             href={`/community/quests?propose=true&title=${encodeURIComponent(post.title)}&threadId=${post.id}`}
-            className="flex items-center gap-1 text-xs text-[#1a472a]/80 hover:text-[#4a7c59] transition-colors"
+            className="inline-flex min-h-9 items-center gap-1.5 text-sm text-[#1a472a]/80 hover:text-[#4a7c59] transition-colors pointer-coarse:min-h-11"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Sparkles className="w-4 h-4" aria-hidden="true" />
             Propose as Quest
           </a>
           {language !== 'en' && !translatedPost && (
             <button
               onClick={handleTranslatePost}
               disabled={translatingPost}
-              className="flex items-center gap-1.5 text-sm text-[#1a472a]/75 hover:text-[#4a7c59] transition-colors ml-auto"
+              className="inline-flex min-h-9 items-center gap-1.5 text-sm text-[#1a472a]/75 hover:text-[#4a7c59] transition-colors pointer-coarse:min-h-11"
             >
               {translatingPost ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -653,6 +595,76 @@ const PostCard = memo(function PostCard({
               <span>Translate</span>
             </button>
           )}
+          <div className="ml-auto flex flex-wrap items-center gap-1">
+            <button
+              onClick={handleCopyLink}
+              className={SMALL_ACTION}
+              title="Copy link to post"
+            >
+              <Link2 className="w-4 h-4" aria-hidden="true" />
+              {copied ? 'Copied!' : 'Copy link'}
+            </button>
+            {isAuthenticated && (
+              <button
+                onClick={() => {
+                  // Following now: mute. Not following yet, or muted: follow.
+                  const nextMuted = following;
+                  setThreadSubscription.mutate({ postId: post.id, muted: nextMuted });
+                }}
+                className={`${SMALL_TARGET} ${following ? 'bg-[#f0f7f0] text-[#1a472a]' : 'text-[#1a472a]/80 hover:text-[#1a472a]'}`}
+                title={following ? 'Following this thread. Tap to mute.' : 'Get notified about new replies'}
+                aria-pressed={following}
+              >
+                {following
+                  ? <BellRing className="w-4 h-4" aria-hidden="true" />
+                  : <BellOff className="w-4 h-4" aria-hidden="true" />}
+                Follow
+              </button>
+            )}
+            {isAuthenticated && (
+              <div className="relative">
+                <button
+                  onClick={() => setShowFlagMenu(!showFlagMenu)}
+                  className={SMALL_ACTION}
+                  title="Flag this content"
+                  aria-expanded={showFlagMenu}
+                >
+                  <Flag className="w-4 h-4" aria-hidden="true" />
+                  Flag
+                </button>
+                {showFlagMenu && (
+                  <>
+                    <div
+                      // touch-ok: click-catcher behind the open flag menu: a tap anywhere else closes it
+                      className="fixed inset-0 z-10" onClick={() => setShowFlagMenu(false)} />
+                    <div ref={flagMenuRef} role="dialog" aria-label="Flag this content" className="absolute right-0 bottom-full mb-1 z-20 bg-[#1a472a] border border-white/20 rounded-xl shadow-xl w-52 py-1 overflow-hidden">
+                      <p className="text-white/60 text-xs px-3 py-2 border-b border-white/10">Flag this content</p>
+                      <button
+                        onClick={() => {
+                          submitReportMutation.mutate({ postId: post.id, reason: "inappropriate", severity: "soft" });
+                          setShowFlagMenu(false);
+                        }}
+                        className="w-full text-left px-3 py-2.5 hover:bg-white/5 transition-colors"
+                      >
+                        <p className="text-amber-300 text-sm font-medium">🖐 Tend to</p>
+                        <p className="text-white/70 text-xs mt-0.5">Needs attention, not urgent. Notifies mods.</p>
+                      </button>
+                      <button
+                        onClick={() => {
+                          submitReportMutation.mutate({ postId: post.id, reason: "inappropriate", severity: "hard" });
+                          setShowFlagMenu(false);
+                        }}
+                        className="w-full text-left px-3 py-2.5 hover:bg-white/5 transition-colors"
+                      >
+                        <p className="text-red-400 text-sm font-medium">🚩 Hard Stop</p>
+                        <p className="text-white/70 text-xs mt-0.5">Serious violation. Hides post immediately.</p>
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </AnimatedSection>
@@ -764,29 +776,33 @@ const ReplyItem = memo(function ReplyItem({
               />
             </div>
 
-            <div className="flex items-center gap-3 mt-2 flex-wrap">
+            {/* Every action a full target, as on the post (36px, 44px on touch).
+                Delete and Flag were bare icons at 20% opacity, Delete with no name. */}
+            <div className="flex items-center gap-1 mt-2 flex-wrap">
               <button
                 onClick={() => onLike(replyId)}
-                className={`flex items-center gap-1 text-xs transition-colors ${
+                aria-label={`Like this reply, ${likeCount} ${likeCount === 1 ? "like" : "likes"}`}
+                aria-pressed={liked}
+                className={`${SMALL_TARGET} ${
                   liked
-                    ? 'text-red-500'
-                    : 'text-[#1a472a]/75 hover:text-red-400'
+                    ? 'text-red-600'
+                    : 'text-[#1a472a]/75 hover:text-red-600'
                 }`}
               >
-                <Heart className={`w-3 h-3 ${liked ? 'fill-current' : ''}`} />
+                <Heart className={`w-4 h-4 ${liked ? 'fill-current' : ''}`} aria-hidden="true" />
                 <span>{likeCount}</span>
               </button>
               <button
                 onClick={() => onTriedThis(replyId)}
                 disabled={triedPending}
-                className={`flex items-center gap-1 text-xs border rounded px-2 py-0.5 transition-colors ${
+                className={`inline-flex min-h-9 items-center gap-1 text-xs border rounded-lg px-2.5 transition-colors pointer-coarse:min-h-11 ${
                   triedCount > 0
                     ? 'text-green-700 border-green-300 font-semibold'
-                    : 'text-green-600 border-green-200 hover:text-green-700 hover:border-green-400'
+                    : 'text-green-700 border-green-200 hover:border-green-400'
                 }`}
                 title="Mark that you tried this"
               >
-                <Check className="w-3 h-3" />
+                <Check className="w-4 h-4" aria-hidden="true" />
                 I tried this{triedCount > 0 ? ` (${triedCount})` : ''}
               </button>
               {canReply && (
@@ -794,30 +810,32 @@ const ReplyItem = memo(function ReplyItem({
                   onClick={() => {
                     onReplyTo(replyId);
                   }}
-                  className="text-[#1a472a]/75 hover:text-[#4a7c59] text-xs flex items-center gap-1 transition-colors"
+                  className={SMALL_ACTION}
                 >
-                  <CornerDownRight className="w-3 h-3" />
+                  <CornerDownRight className="w-4 h-4" aria-hidden="true" />
                   Reply
                 </button>
               )}
               {canDelete && (
                 <button
                   onClick={() => onDelete(replyId)}
-                  className="text-[#1a472a]/20 hover:text-red-500 text-xs flex items-center gap-1 transition-colors"
+                  className={`${ICON_ACTION} hover:text-red-700`}
+                  aria-label="Delete this reply"
+                  title="Delete this reply"
                 >
-                  <Trash2 className="w-3 h-3" />
+                  <Trash2 className="w-4 h-4" aria-hidden="true" />
                 </button>
               )}
               {canFlag && (
                 <div className="relative">
                   <button
                     onClick={() => onToggleFlagMenu(replyId)}
-                    className="text-[#1a472a]/20 hover:text-amber-500 text-xs flex items-center gap-1 transition-colors"
+                    className={`${ICON_ACTION} hover:text-[#1a472a]`}
                     title="Flag this reply"
                     aria-label="Flag this reply"
                     aria-expanded={flagMenuOpen}
                   >
-                    <Flag className="w-3 h-3" />
+                    <Flag className="w-4 h-4" aria-hidden="true" />
                   </button>
                   {flagMenuOpen && (
                     <>
@@ -849,7 +867,7 @@ const ReplyItem = memo(function ReplyItem({
                 <button
                   onClick={() => onTranslate(replyId, content)}
                   disabled={translating}
-                  className="text-[#1a472a]/75 hover:text-[#4a7c59] text-xs flex items-center gap-1 transition-colors ml-auto"
+                  className={`${SMALL_ACTION} ml-auto`}
                 >
                   {translating ? (
                     <Loader2 className="w-3 h-3 animate-spin" />
@@ -1220,9 +1238,9 @@ export default function CommunityPost() {
         <div className="container px-4 max-w-4xl mx-auto">
           {/* Breadcrumb */}
           <div className="flex items-center gap-2 text-white/70 text-sm mb-3 flex-wrap" style={{ fontFamily: 'var(--font-body)' }}>
-            <Link href="/community" className="hover:text-white/80 transition-colors">Forum</Link>
+            <Link href="/community" className="inline-flex items-center hover:text-white/80 transition-colors pointer-coarse:min-h-11">Forum</Link>
             <ChevronRight className="w-3 h-3" />
-            <Link href={`/community/c/${post.categorySlug}`} className="hover:text-white/80 transition-colors">
+            <Link href={`/community/c/${post.categorySlug}`} className="inline-flex items-center hover:text-white/80 transition-colors pointer-coarse:min-h-11">
               {post.categoryName}
             </Link>
             <ChevronRight className="w-3 h-3" />
@@ -1463,7 +1481,7 @@ export default function CommunityPost() {
             <Button
               onClick={handleDelete}
               disabled={deletePostMutation.isPending || deleteReplyMutation.isPending}
-              className="bg-red-500 hover:bg-red-600 text-white"
+              className="bg-red-600 hover:bg-red-700 text-white"
             >
               {(deletePostMutation.isPending || deleteReplyMutation.isPending) && (
                 <Loader2 className="w-4 h-4 animate-spin mr-1.5" />
