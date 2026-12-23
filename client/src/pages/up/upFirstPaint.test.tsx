@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
 import { getUpQuest, UP_QUEST_SLUGS } from "@shared/upGame";
 import { upQuestIsTold, upQuestTelling } from "@shared/upQuestFuture";
-import { upFirstPaintHtml, upNavHtml } from "../../../../server/_core/up-first-paint";
+import { UP_REPAINT_JS, upFirstPaintHtml, upNavHtml } from "../../../../server/_core/up-first-paint";
 import { UpHomeHero } from "./UpHomeHero";
 import UpNav from "./UpNav";
 import UpQuest from "./UpQuest";
@@ -188,5 +188,50 @@ describe("the server's first paint matches the app (ADR-82, ADR-85)", () => {
       expect(html.match(/<h1/g)).toHaveLength(1);
       expect(html.startsWith('<div id="up-first-paint" class="up-root" data-signed-out>')).toBe(true);
     }
+  });
+});
+
+describe("the drawing's words again when Averta arrives", () => {
+  const fonts = Object.getOwnPropertyDescriptor(document, "fonts");
+  let arrive: EventTarget;
+  const words = () => [...document.querySelectorAll("main h1, main p")];
+  beforeEach(() => {
+    arrive = new EventTarget();
+    Object.defineProperty(document, "fonts", { configurable: true, value: arrive });
+    document.body.innerHTML = `${upFirstPaintHtml("", "/quests/nutritious-food")}<div id="root"></div>`;
+    // The script in the drawing, as the page runs it.
+    const script = document.querySelector("#up-first-paint script")!;
+    expect(script.getAttribute("nonce")).toBe("{{NONCE}}");
+    expect(script.textContent).toBe(UP_REPAINT_JS);
+    new Function(script.textContent!)();
+  });
+  afterEach(() => {
+    if (fonts) Object.defineProperty(document, "fonts", fonts);
+    else Reflect.deleteProperty(document, "fonts");
+    document.body.innerHTML = "";
+  });
+
+  it("puts the same words in new elements, and changes nothing else", () => {
+    const before = words();
+    const html = document.body.innerHTML;
+    const button = document.querySelector("main .up-btn");
+    arrive.dispatchEvent(new Event("loadingdone"));
+    expect(document.body.innerHTML).toBe(html);
+    expect(before.length).toBeGreaterThan(4);
+    expect(words().filter((e) => before.includes(e))).toEqual([]);
+    expect(document.querySelector("main .up-btn")).toBe(button);
+  });
+
+  it("leaves alone what someone has focused", () => {
+    const link = document.querySelector<HTMLElement>("main p a")!;
+    link.focus();
+    arrive.dispatchEvent(new Event("loadingdone"));
+    expect(document.activeElement).toBe(link);
+    expect(link.isConnected).toBe(true);
+  });
+
+  it("does nothing once the app has taken the drawing away", () => {
+    document.getElementById("up-first-paint")!.remove();
+    expect(() => arrive.dispatchEvent(new Event("loadingdone"))).not.toThrow();
   });
 });

@@ -28,6 +28,21 @@ import { UpQuestView } from "../../client/src/pages/up/UpQuestView";
 
 export const UP_FIRST_PAINT_ID = "up-first-paint";
 
+/**
+ * Draws the words again, in Averta, as soon as Averta arrives. A slow phone
+ * shows this drawing in its own font first, and a font swapped in place counts
+ * for nothing as a paint. The first Averta paint was then the app's copy, and
+ * wherever Averta set a paragraph or the heading a little larger, the page's
+ * largest paint waited for the app: 4 to 6 seconds on the Quest pages, where
+ * the words were there after 2 (2026-12-23). Nothing moves, because the font
+ * has already changed. What someone has focused or selected is left alone.
+ */
+export const UP_REPAINT_JS =
+  `document.fonts&&document.fonts.addEventListener("loadingdone",function(){` +
+  `var d=document.getElementById("${UP_FIRST_PAINT_ID}"),s=getSelection();` +
+  `if(d)d.querySelectorAll("main h1,main p").forEach(function(e){` +
+  `if(!e.contains(document.activeElement)&&!(s&&s.rangeCount&&s.containsNode(e,true)))e.replaceWith(e.cloneNode(true))})})`;
+
 /** Text and attribute escaping, as React does it. */
 function esc(s: string): string {
   return s
@@ -104,6 +119,7 @@ export function upFirstPaintHtml(
     `<a href="#up-main" class="up-skip-link">Skip to main content</a>` +
     upNavHtml(base, appPath, now) +
     `<main id="up-main" class="up-main">${body}</main>` +
+    `<script nonce="{{NONCE}}">${UP_REPAINT_JS}</script>` +
     `</div>`
   );
 }
