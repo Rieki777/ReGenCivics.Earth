@@ -73,6 +73,7 @@ import Fund from "@/pages/Fund";
 import ShipCrew from "@/pages/ship/ShipCrew";
 import Ship from "@/pages/ship/Ship";
 import FormCompanion from "@/components/companion/FormCompanion";
+import { SharePanel } from "@/components/SharePanel";
 import { Card } from "@/components/ui/card";
 import ShipShipwright from "@/pages/ship/ShipShipwright";
 import "@/pages/up/up.css";
@@ -2735,6 +2736,20 @@ export const STORIES: Record<string, Story> = {
   "ship-crew-list-expired": {
     title: "/ship/crew-list/confirm with a link that no longer works",
     render: () => <div className="-m-6"><ShipCrewListAction mode="confirm" /></div>,
+  },
+  /**
+   * Welcome Aboard's share icon with its panel open. The panel is full-screen,
+   * and the icon's own wrapper used to shrink it to the size of the icon
+   * (2026-12-23), so the icon sits in a row here, as it does on the page.
+   */
+  "share-panel": {
+    title: "Welcome Aboard: share a quest",
+    render: () => (
+      <div className="flex items-center gap-3 p-6">
+        <span className="text-sm text-white">Join the discussion</span>
+        <SharePanel questTitle="Introduce yourself" questTagline="Say hello to the community." forumUrl="/community" />
+      </div>
+    ),
   },
   "blog-page": {
     title: "/blog: the banner and the first posts",

@@ -49,7 +49,8 @@ describe("the panels that say Escape closes them", () => {
   it("the share panel", () => {
     render(<SharePanel questTitle="Fire" questTagline="Tend a fire." forumUrl="/community" />);
     press("Share this quest");
-    expect(screen.getByRole("dialog", { name: "Share Fire" })).toBeTruthy();
+    // On <body>, so nothing around the icon can shrink the full-screen layer.
+    expect(screen.getByRole("dialog", { name: "Share Fire" }).parentElement?.parentElement).toBe(document.body);
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
