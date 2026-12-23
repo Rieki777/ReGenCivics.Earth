@@ -127,7 +127,7 @@ export default function UpConfirm() {
           <>
             <p className="up-lead">
               Someone wrote down what they did{data.quests ? ` for ${names(data.quests)}` : " for a Quest"}. Confirm it if you know it happened. If something needs changing,
-              send it back and say what would help.
+              send it back and say what would help. They'll see your first name.
             </p>
             {data.entries.length === 0 ? (
               <p className="up-p">Nothing is waiting.</p>

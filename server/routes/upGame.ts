@@ -460,6 +460,62 @@ const curateRouter = router({
     }),
 });
 
+type MyTeam = {
+  id: number;
+  upgradeSlug: string;
+  upgradeTitle: string;
+  meetingAt: Date | null;
+  meetingLink: string | null;
+  members: { userId: number; name: string; archetypeKey: string | null; league: string | null; isYou: boolean }[];
+};
+
+/** The Upgrade teams this person is in, with first names only. */
+async function myTeams(db: Db, userId: number): Promise<MyTeam[]> {
+  const memberships = await db
+    .select({ teamId: upTeamMembers.teamId })
+    .from(upTeamMembers)
+    .where(and(eq(upTeamMembers.userId, userId), eq(upTeamMembers.status, "joined")));
+  const teamIds = memberships.map((m) => m.teamId);
+
+  let teams: MyTeam[] = [];
+  if (teamIds.length > 0) {
+    const teamRows = await db
+      .select({ id: upTeams.id, meetingAt: upTeams.meetingAt, meetingLink: upTeams.meetingLink, slug: upUpgrades.slug, title: upUpgrades.title })
+      .from(upTeams)
+      .innerJoin(upUpgrades, eq(upUpgrades.id, upTeams.upgradeId))
+      .where(inArray(upTeams.id, teamIds));
+    const memberRows = await db
+      .select({
+        teamId: upTeamMembers.teamId,
+        userId: upTeamMembers.userId,
+        name: users.name,
+        archetypeKey: upPassports.archetypeKey,
+        league: upPassports.league,
+      })
+      .from(upTeamMembers)
+      .leftJoin(users, eq(users.id, upTeamMembers.userId))
+      .leftJoin(upPassports, eq(upPassports.userId, upTeamMembers.userId))
+      .where(and(inArray(upTeamMembers.teamId, teamIds), eq(upTeamMembers.status, "joined")));
+    teams = teamRows.map((t) => ({
+      id: t.id,
+      upgradeSlug: t.slug,
+      upgradeTitle: t.title,
+      meetingAt: t.meetingAt,
+      meetingLink: t.meetingLink,
+      members: memberRows
+        .filter((m) => m.teamId === t.id)
+        .map((m) => ({
+          userId: m.userId,
+          name: firstName(m.name),
+          archetypeKey: m.archetypeKey ?? null,
+          league: m.league ?? null,
+          isYou: m.userId === userId,
+        })),
+    }));
+  }
+  return teams;
+}
+
 export const upGameRouter = router({
   /** Every live Upgrade with counts, and the totals for the collective score. */
   overview: publicProcedure.query(async () => {
@@ -512,21 +568,20 @@ export const upGameRouter = router({
   /** The signed-in person's passport, Stars, Quests, signals and teams. */
   me: protectedProcedure.query(async ({ ctx }) => {
     const db = await requireDb();
-    const passportRows = await db.select().from(upPassports).where(eq(upPassports.userId, ctx.user.id)).limit(1);
-    const passport = passportRows[0] ?? null;
-
-    const ledger = await db
+    const mine = ctx.user.id;
+    // None of these needs another's answer, so they are asked together.
+    const askPassport = db.select().from(upPassports).where(eq(upPassports.userId, mine)).limit(1);
+    const askLedger = db
       .select()
       .from(upStarLedger)
-      .where(eq(upStarLedger.userId, ctx.user.id))
+      .where(eq(upStarLedger.userId, mine))
       .orderBy(desc(upStarLedger.createdAt), desc(upStarLedger.id))
       .limit(50);
-    const [totalRow] = await db
+    const askTotal = db
       .select({ total: sql<number>`coalesce(sum(${upStarLedger.amount}), 0)` })
       .from(upStarLedger)
-      .where(eq(upStarLedger.userId, ctx.user.id));
-
-    const signals = await db
+      .where(eq(upStarLedger.userId, mine));
+    const askSignals = db
       .select({
         upgradeId: upSignals.upgradeId,
         note: upSignals.note,
@@ -537,60 +592,9 @@ export const upGameRouter = router({
       })
       .from(upSignals)
       .innerJoin(upUpgrades, eq(upUpgrades.id, upSignals.upgradeId))
-      .where(eq(upSignals.userId, ctx.user.id))
+      .where(eq(upSignals.userId, mine))
       .orderBy(desc(upSignals.createdAt));
-
-    const memberships = await db
-      .select({ teamId: upTeamMembers.teamId })
-      .from(upTeamMembers)
-      .where(and(eq(upTeamMembers.userId, ctx.user.id), eq(upTeamMembers.status, "joined")));
-    const teamIds = memberships.map((m) => m.teamId);
-
-    let teams: {
-      id: number;
-      upgradeSlug: string;
-      upgradeTitle: string;
-      meetingAt: Date | null;
-      meetingLink: string | null;
-      members: { userId: number; name: string; archetypeKey: string | null; league: string | null; isYou: boolean }[];
-    }[] = [];
-    if (teamIds.length > 0) {
-      const teamRows = await db
-        .select({ id: upTeams.id, meetingAt: upTeams.meetingAt, meetingLink: upTeams.meetingLink, slug: upUpgrades.slug, title: upUpgrades.title })
-        .from(upTeams)
-        .innerJoin(upUpgrades, eq(upUpgrades.id, upTeams.upgradeId))
-        .where(inArray(upTeams.id, teamIds));
-      const memberRows = await db
-        .select({
-          teamId: upTeamMembers.teamId,
-          userId: upTeamMembers.userId,
-          name: users.name,
-          archetypeKey: upPassports.archetypeKey,
-          league: upPassports.league,
-        })
-        .from(upTeamMembers)
-        .leftJoin(users, eq(users.id, upTeamMembers.userId))
-        .leftJoin(upPassports, eq(upPassports.userId, upTeamMembers.userId))
-        .where(and(inArray(upTeamMembers.teamId, teamIds), eq(upTeamMembers.status, "joined")));
-      teams = teamRows.map((t) => ({
-        id: t.id,
-        upgradeSlug: t.slug,
-        upgradeTitle: t.title,
-        meetingAt: t.meetingAt,
-        meetingLink: t.meetingLink,
-        members: memberRows
-          .filter((m) => m.teamId === t.id)
-          .map((m) => ({
-            userId: m.userId,
-            name: firstName(m.name),
-            archetypeKey: m.archetypeKey ?? null,
-            league: m.league ?? null,
-            isYou: m.userId === ctx.user.id,
-          })),
-      }));
-    }
-
-    const councils = await db
+    const askCouncils = db
       .select({
         memberId: upCouncilMembers.id,
         questSlug: upCouncils.questSlug,
@@ -605,10 +609,23 @@ export const upGameRouter = router({
       .where(and(eq(upCouncilMembers.userId, ctx.user.id), eq(upCouncilMembers.status, "accepted")))
       .orderBy(upCouncilMembers.respondedAt);
 
-    const [invited] = await db
+    const askInvited = db
       .select({ n: sql<number>`count(*)` })
       .from(upPassports)
-      .where(eq(upPassports.invitedBy, ctx.user.id));
+      .where(eq(upPassports.invitedBy, mine));
+
+    const [passportRows, ledger, [totalRow], signals, councils, [invited], teams, quests, curates] = await Promise.all([
+      askPassport,
+      askLedger,
+      askTotal,
+      askSignals,
+      askCouncils,
+      askInvited,
+      myTeams(db, mine),
+      myQuests(db, mine),
+      isCurator(db, ctx.user),
+    ]);
+    const passport = passportRows[0] ?? null;
 
     return {
       passport: passport
@@ -639,12 +656,12 @@ export const upGameRouter = router({
           createdAt: e.createdAt,
         })),
       },
-      quests: await myQuests(db, ctx.user.id),
+      quests,
       signals,
       teams,
       councils,
       invitedCount: Number(invited?.n ?? 0),
-      isCurator: await isCurator(db, ctx.user),
+      isCurator: curates,
     };
   }),
 

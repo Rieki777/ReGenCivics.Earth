@@ -15,8 +15,8 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { getUpQuest, UP_QUESTS } from "@shared/upGame";
 import { UP_CONTRIBUTION_FIRST_DAY, UP_CONTRIBUTION_MAX, UP_CONTRIBUTION_NAME_MAX, upDayWords, upLocalDay } from "@shared/upContribution";
-import { TwoStep } from "./UpCouncilTools";
 import { DidNotLoad, didNotLoad } from "./UpDidNotLoad";
+import { TwoStep } from "./UpTwoStep";
 
 export type Contribution = inferRouterOutputs<AppRouter>["upContributions"]["mine"]["entries"][number];
 

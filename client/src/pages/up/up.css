@@ -888,12 +888,6 @@
   color: var(--up-text) !important;
 }
 /* A short title is one line, 26px tall: too small to tap (live audit, 2026-12-22). */
-/* A card's title is a link: at least 24px tall for a mouse. The backup font on
-   Linux made it 22 (GitHub's audit, 2026-12-23). */
-.up-h3 > a:not(.up-heading-link) {
-  display: inline-block;
-  min-height: 24px;
-}
 @media (pointer: coarse) {
   .up-upgrade-title a,
   .up-h3 > a:not(.up-heading-link) {
