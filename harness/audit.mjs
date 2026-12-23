@@ -320,7 +320,12 @@ const BEFORE = {
     await page.waitForTimeout(600);
   },
   "community-delete-thread": async (page) => {
-    await page.getByRole("button", { name: "Delete post" }).click();
+    const del = page.getByRole("button", { name: "Delete post" });
+    await del.waitFor({ timeout: 10_000 }).catch(async () => {
+      throw new Error(`no Delete post button; the page reads: ${(await page.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 300)}`);
+    });
+    await del.focus();
+    await page.keyboard.press("Enter");
     await page.getByRole("dialog", { name: /Delete Thread\?/ }).waitFor({ timeout: 5_000 });
     await page.waitForTimeout(400);
   },
@@ -391,7 +396,9 @@ for (const story of stories) {
     for (const f of unique) console.log(`    ${f}`);
     total += unique.length;
     } catch (err) {
-      console.log(`✗ ${story} (${vp.name}): could not run: ${String(err).split("\n")[0]}`);
+      // Playwright says why it waited on the lines after the first.
+      const why = String(err).split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 5).join(" | ");
+      console.log(`✗ ${story} (${vp.name}): could not run: ${why}`);
       total += 1;
     }
     await page.close();

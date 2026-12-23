@@ -287,8 +287,11 @@ export function installAuditLib() {
    * Every picture on the page, found once per audit: img, video, canvas,
    * iframe, an SVG <image>, and any element (or its ::before or ::after) with
    * a url() background. A backdrop pinned to the screen (at least half of it
-   * each way) counts at every height, since scrolling brings any words over
-   * it; a small pinned picture, a floating badge, is usually in front.
+   * each way, and not in a window) counts at every height, since scrolling
+   * brings any words over it. A smaller pinned picture, a floating badge,
+   * counts only for words pinned with it: the page's words pass under it.
+   * Miss that taught this: the self-test's floating photo was read as
+   * behind a cross it floated over (first run, 2026-12-23).
    */
   let pictures = [];
   const collectPictures = () => {
@@ -302,12 +305,14 @@ export function installAuditLib() {
       if (box.width < 2 || box.height < 2) continue;
       const cs = getComputedStyle(n);
       if (cs.visibility === "hidden" || opacityOf(n) < 0.05) continue;
-      out.push({ node: n, box, pinned: box.width >= innerWidth / 2 && box.height >= innerHeight / 2 && !!pinnedBy(n) });
+      const layer = pinnedBy(n);
+      const backdrop = !!layer && box.width >= innerWidth / 2 && box.height >= innerHeight / 2 && !n.closest("[role=dialog], [role=alertdialog], [aria-modal='true']");
+      out.push({ node: n, box, layer, backdrop });
     }
     return out;
   };
-  const crosses = (a, b, pinned) =>
-    Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && (pinned || Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1);
+  const crosses = (a, b, backdrop) =>
+    Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && (backdrop || Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1);
   /**
    * Is a picture behind these lines of el's, with no solid paint between? A
    * picture counts when it crosses a line, and the words reach the element
@@ -321,7 +326,9 @@ export function installAuditLib() {
    * words over ordinary images (review of PR 283, 2026-12-23).
    */
   const pictureBehind = (el, lines) => {
-    const hits = pictures.filter((p) => lines.some((l) => crosses(l, p.box, p.pinned)));
+    let own;
+    const hits = pictures.filter((p) => lines.some((l) => crosses(l, p.box, p.backdrop))
+      && (!p.layer || p.backdrop || p.layer === (own ??= pinnedBy(el))));
     if (!hits.length) return false;
     const box = el.getBoundingClientRect();
     for (let n = el; n; n = n.parentElement) {
@@ -1288,12 +1295,18 @@ export function installAuditLib() {
     return failures;
   }
 
-  /** Is a pinned bar or button over this line? Then the pixels there are the bar's. */
-  const underBar = (el, line) => [0.03, 0.25, 0.5, 0.75, 0.97].some((f) => {
-    const hit = document.elementFromPoint(line.left + line.width * f, line.top + line.height / 2);
+  /**
+   * Is a pinned bar or button over any of this line? Then some pixels there
+   * are the bar's. Miss that taught this: only the line's middle row was
+   * tried, so a line whose lower half ran under a white bar was scored on
+   * the bar's white, and good words on a scrim read 1.00:1 (first run,
+   * 2026-12-23).
+   */
+  const underBar = (el, line) => [0.03, 0.25, 0.5, 0.75, 0.97].some((f) => [0.1, 0.5, 0.9].some((g) => {
+    const hit = document.elementFromPoint(line.left + line.width * f, line.top + line.height * g);
     const over = hit && !el.contains(hit) && !hit.contains(el) && pinnedBy(hit);
     return !!over && !over.contains(el);
-  });
+  }));
   const onScreen = (l) => l.top >= 0 && l.bottom <= innerHeight && l.left >= 0 && l.right <= innerWidth;
   const seenAt = (l) => l.bottom > 0 && l.top < innerHeight && l.right > 0 && l.left < innerWidth;
 
