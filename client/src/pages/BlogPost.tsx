@@ -584,7 +584,7 @@ export default function BlogPost() {
                 <Link href="/schedule">
                   <Button variant="outline" className="border-[#7dd87d]/50 text-[#9de89d] hover:bg-[#7dd87d]/10">
                     <Compass className="w-4 h-4 mr-2" />
-                    Join Open Session
+                    See the Sessions
                   </Button>
                 </Link>
               </div>
