@@ -5,6 +5,7 @@ import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { RememberOpener, useOpener } from "@/components/ui/opener";
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />;
@@ -48,10 +49,12 @@ function SheetContent({
   className,
   children,
   side = "right",
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left";
 }) {
+  const opener = useOpener(onCloseAutoFocus);
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -70,7 +73,9 @@ function SheetContent({
           className
         )}
         {...props}
+        onCloseAutoFocus={opener.onCloseAutoFocus}
       >
+        <RememberOpener into={opener.into} />
         {children}
         {/* no-touch-extend: the hub's touch rule made this position: relative on
             phones, which dropped it to the foot of the sheet. size-8, as the

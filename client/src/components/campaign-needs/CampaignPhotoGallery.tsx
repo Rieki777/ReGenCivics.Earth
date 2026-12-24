@@ -3,7 +3,6 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Camera, ChevronLeft, ChevronRight } from "lucide-react";
 import { BlurImage } from "@/components/BlurImage";
-import { useGiveFocusBack } from "@/hooks/useGiveFocusBack";
 import { decodeBasicEntities } from "@shared/htmlText";
 
 const IMAGE_CATEGORIES: Record<string, string> = {
@@ -25,7 +24,6 @@ const IMAGE_CATEGORIES: Record<string, string> = {
  */
 export function CampaignPhotoGallery({ images, variant = "card" }: { images: any[]; variant?: "card" | "inline" }) {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-  const focus = useGiveFocusBack();
 
   const handlePrev = () => {
     if (selectedIndex !== null) {
@@ -116,8 +114,6 @@ export function CampaignPhotoGallery({ images, variant = "card" }: { images: any
           className="max-w-4xl bg-[#0d1a12] text-white border-none p-4 md:p-6"
           aria-modal="true"
           onKeyDown={handleKeyDown}
-          onOpenAutoFocus={focus.remember}
-          onCloseAutoFocus={focus.giveBack}
         >
           <DialogTitle className="sr-only">
             {selectedIndex !== null ? `Photo ${selectedIndex + 1} of ${images.length}` : "Photo"}

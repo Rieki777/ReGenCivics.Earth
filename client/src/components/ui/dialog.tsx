@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { RememberOpener, useOpener } from "@/components/ui/opener";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 import * as React from "react";
@@ -94,11 +95,13 @@ function DialogContent({
   children,
   showCloseButton = true,
   onEscapeKeyDown,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
 }) {
   const { isComposing } = useDialogComposition();
+  const opener = useOpener(onCloseAutoFocus);
   const contentRef = React.useRef<HTMLDivElement>(null);
 
   // Mobile keyboard handling. The dialog is a bottom sheet (bottom-0) under
@@ -161,8 +164,10 @@ function DialogContent({
         )}
         onEscapeKeyDown={handleEscapeKeyDown}
         {...props}
+        onCloseAutoFocus={opener.onCloseAutoFocus}
         ref={contentRef}
       >
+        <RememberOpener into={opener.into} />
         {/* Grab handle: signals a draggable sheet on mobile, hidden on desktop. */}
         <div
           aria-hidden="true"
