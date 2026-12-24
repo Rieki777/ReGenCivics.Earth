@@ -13,6 +13,19 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-24 (hub): films and quests tell nobody you are here until you press something
+
+- **Why**: somebody who chose "Essential Only" and pressed nothing still had their address passed on. `/land` and `/play` loaded 2.7 and 1.3 MB of YouTube's player, hidden, to print a film's length. `/blog` opened a player outright (1.4 MB). `/quest` asked a location service which half of the Earth they were on. YouTube set five cookies along the way.
+- **Films wait for a press**: a film is its still picture and a real button (`FilmButton.tsx`), and the player takes its place when somebody presses it (`PlayerFrame.tsx`), always from youtube-nocookie.com for YouTube. That covers our own films, blog posts, quest guides, `/campaigns`, `/watch`, the week boards, and members' links to Vimeo, Loom, Wistia, Dailymotion and files elsewhere. The keyboard goes along: keys and Tab reach the player.
+- **Lengths** are written beside each film, looked up once on YouTube. The blog said 27 minutes for a film that runs 13.
+- **`/quest` works it out itself** from the browser's time zone (`client/src/lib/hemisphere.ts`, 150 southern names from IANA's tables), so the first screen is right. Choosing the other half no longer reloads the page.
+- **`/land` says it once**, and tells the truth about sessions: its second button offers the Season 2 recordings until a session is on the calendar (`SessionsButton.tsx`, on `/play` too), and it says "Apply for Season 2" while Season 2 takes applications. Words that sat straight on the paintings of `/land` and `/play` have a dark ground now; on a phone some could hardly be seen.
+- **It stays that way**: `client/src/lib/outsideCompanies.test.ts` reads the source in CI, and the design audit reports every outside company a page asks before a press (`harness/outside-hosts.mjs`). Both were seen failing on the old pages.
+- **Found by the new check**: every form with a companion on it (applications, the ship's bookings) started to download her voices, 90 MB or more from Hugging Face, before anybody had answered her. They wait for the conversation now. Every page also opened a line to a CloudFront address nothing uses any more. Gone.
+- Open: a film's still picture may come from YouTube's picture host (`i.ytimg.com`, no cookies). `/watch` and the week boards need YouTube's script to know where the film is; it is fetched after the press, and it exists only on www.youtube.com, which sets cookies. On the live site Cloudflare adds its own speed-measuring script to every page, whatever the cookie answer; that switch is in its dashboard. The privacy policy does not mention films. Other pages still invite people to sessions during the pause: `/team`, the steps on `/fund`, the foot of blog posts and some "related" cards.
+
+---
+
 ## 2026-12-23 (hub): answers arrive at once, wherever the visitor is
 
 - **Why**: the schedule's list took 5.0 to 5.3 seconds on the live site, every time, and everything asked with it waited too, so /schedule and /season-schedule showed empty boxes. The database is in Amsterdam, and for everyone served from California one question to it takes about 150 ms. The list asked about 30, one after another, before it read a single session.
