@@ -24,7 +24,10 @@ const OUTSIDE = /["'`](?:https?|wss?):\/\/(?!(?:[\w-]+\.)*regencivics\.earth)/.s
 /** What makes a browser go and ask for it. */
 const ASKS = /(?:\b(?:fetch|sendBeacon|EventSource|WebSocket|Worker|importScripts|import)\(|\.src\s*=|\bsrc=\{?)\s*/.source;
 
-const isFrame = (code: string) => /<iframe\b|createElement\(\s*["']iframe/.test(code);
+/** A frame, unless all it shows is a page of ours that comes with it (srcDoc), like the preview of a letter. */
+const isFrame = (code: string) =>
+  /createElement\(\s*["']iframe/.test(code) ||
+  (code.match(/<iframe\b[\s\S]*?(?:\/>|<\/iframe>|$)/g) ?? []).some((tag) => !/\ssrcDoc=/.test(tag) || /\ssrc=/.test(tag));
 
 const isYouTube = (code: string) =>
   /youtube(-nocookie)?\.com\/embed\/(\$\{|[\w-]{11}|["'`]\s*\+)|youtube\.com\/iframe_api/.test(code);
@@ -52,10 +55,6 @@ describe("outside companies wait for a press", () => {
         "components/ShareButtons.tsx": "the words of an embed code to copy",
         "pages/core/ZeffyDonate.tsx": "the giving form, which is what that page is for",
         "utils/sanitize.ts": "takes frames out of what people write",
-        "components/EmailSettings.tsx": "a letter we wrote, previewed for admins (srcDoc)",
-        "components/admin/AdminOutboundHistory.tsx": "the same",
-        "components/admin/AdminOutboundWrite.tsx": "the same",
-        "components/admin/EmailMarkdownComposer.tsx": "the same",
       }),
     ).toEqual([]);
   });
@@ -85,7 +84,9 @@ describe("outside companies wait for a press", () => {
 
   it("each pattern finds what it is for, and leaves a plain link alone", () => {
     expect(isFrame('<iframe onLoad={() => setLoaded(true)} src="https://player.example/1" />')).toBe(true);
+    expect(isFrame("<iframe ref={(el) => el && (el.src = player)}></iframe>")).toBe(true);
     expect(isFrame('document.createElement("iframe")')).toBe(true);
+    expect(isFrame('<iframe onLoad={() => fit()} srcDoc={letter} title="The letter" />')).toBe(false);
     expect(isYouTube('"https://www.youtube.com/embed/" + id')).toBe(true);
     expect(isYouTube("`https://www.youtube.com/embed/${id}`")).toBe(true);
     expect(isYouTube('href="https://www.youtube.com/watch?v=slsblbvYHUk"')).toBe(false);
