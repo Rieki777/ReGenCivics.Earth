@@ -5,7 +5,6 @@
  * server/lib/returnLetter.ts. Pure, so the Admin preview, the design audit and
  * the letter people open are the same words.
  */
-import { CALENDAR_FEEDS, type CalendarFeed } from "./calendarFeeds";
 import {
   EMAIL_BODY_TEXT,
   EMAIL_CARD_BG,
@@ -20,7 +19,7 @@ import { INTEROP_CIRCLE_TITLE } from "./interopCircle";
 import { listLegalFooterHtml, type ListFooter } from "./letterHtml";
 import { sessionDay, weekList } from "./seasonProgress";
 import type { LetterFacts } from "./seasonReturn";
-import { sessionWhen } from "./sessionClock";
+import { SESSION_TIME_ZONE, sessionWhen } from "./sessionClock";
 import { SITE_ORIGIN } from "./siteContext";
 
 /** The two series that promised a letter. */
@@ -71,6 +70,28 @@ export function utcNote(starts: readonly Date[]): string {
   return runs.length === 1 ? clock(runs[0]) : `the first at ${clock(runs[0])}`;
 }
 
+/** How far a place's clock is ahead of the Pacific one, in minutes. */
+function aheadOfPacific(d: Date, timeZone: string): number {
+  const clock = (zone: string) => Date.parse(`${d.toLocaleString("sv-SE", { timeZone: zone }).replace(" ", "T")}Z`);
+  return (clock(timeZone) - clock(SESSION_TIME_ZONE)) / 60_000;
+}
+
+/**
+ * The sessions that start an hour off in Europe, whose clocks change two weeks
+ * after the Pacific ones in March and a week before them in the fall. Empty
+ * when none do, or when all of them do: then there is no usual time to differ
+ * from. clockBlip() (seasonSchedule.ts) finds only a week with a usual one
+ * after it, and the last session can be the odd one.
+ */
+export function europeNote(starts: readonly Date[]): string {
+  const gaps = starts.map((d) => aheadOfPacific(d, "Europe/Rome"));
+  const usual = Math.max(...gaps);
+  const odd = starts.filter((_, i) => gaps[i] !== usual).map(sessionDay);
+  if (!odd.length) return "";
+  const days = odd.length === 1 ? odd[0] : `${odd.slice(0, -1).join(", ")} and ${odd[odd.length - 1]}`;
+  return `Clocks in Europe change on other days than ours, so there the ${odd.length === 1 ? "session" : "sessions"} of ${days} ${odd.length === 1 ? "starts" : "start"} an hour earlier than the rest.`;
+}
+
 function letter(opts: {
   /** "Season Two", "the Interoperability Circle". */
   what: string;
@@ -80,12 +101,12 @@ function letter(opts: {
   eyebrow: string;
   /** What meets on the dates: "Weeks 7 to 13 meet". */
   who: string;
-  feed: CalendarFeed;
-  /** The page that shows the dates in the reader's own time and has the calendar buttons. */
-  page: { url: string; name: string };
+  /** Where the one button leads: the dates in the reader's own time, with the calendar buttons beside them. */
+  page: string;
   after: string[];
 }): ReturnLetter {
   const starts = opts.facts.sessions.map((s) => new Date(s.start));
+  const europe = europeNote(starts);
   const dates = opts.facts.sessions
     .map((s, i) => `<li style="margin:0 0 12px 0;line-height:1.5;"><strong>${esc(sessionWhen(starts[i]))}</strong><br/>${esc(s.title)}</li>`)
     .join("");
@@ -99,9 +120,9 @@ function letter(opts: {
         <p ${P}>${person.replaces ? `These dates replace the ones in our letter of ${esc(sessionDay(person.replaces))}.` : esc(opts.fresh.opening)}</p>
         <p ${P}>${esc(opts.who)} on ${starts.length === 1 ? "this date" : "these dates"}, in Pacific time (${esc(utcNote(starts))}):</p>
         <ul class="rc-text" style="color:${EMAIL_BODY_TEXT};font-size:16px;padding:0;margin:0 0 20px 0;list-style:none;">${dates}</ul>
-        <p ${P}>${link(opts.page.url, "See these in your own time")}.</p>
-        <p style="margin:0 0 12px 0;">${button(opts.feed.googleUrl, "Add to Google Calendar")}</p>
-        <p ${P}>Apple or Outlook: use the button on ${link(opts.page.url, opts.page.name)}. Your calendar then keeps up if a date changes.</p>
+        ${europe ? `<p ${P}>${esc(europe)}</p>` : ""}
+        <p style="margin:0 0 12px 0;">${button(opts.page, "See these in your own time")}</p>
+        <p ${P}>You can add them to your calendar there, and it keeps up if a date changes.</p>
         ${opts.after.map((line) => `<p ${P}>${line}</p>`).join("")}
         <p ${P}>The ReGen Civics Team</p>
         <p ${P}>Questions? Use our ${link(`${SITE_ORIGIN}/connect?path=something_else`, "Connect form")}. We don't read replies to this address.</p>
@@ -126,9 +147,7 @@ export function seasonReturnLetter(seasonName: string, facts: LetterFacts): Retu
     },
     eyebrow: `${seasonName} live sessions`,
     who: `${weeks || "The next sessions"} ${facts.sessions.length === 1 ? "meets" : "meet"}`,
-    feed: CALENDAR_FEEDS.season2,
-    // The page's own list of the weeks ahead, in the reader's zone, with both calendar buttons.
-    page: { url: `${SITE_ORIGIN}/season-schedule#weeks`, name: "the Season Schedule" },
+    page: `${SITE_ORIGIN}/season-schedule#weeks`,
     after: [
       `Projects in the Season, and anyone who asked for one, get a reminder with the link before each session. Anyone can watch live: ${link(`${SITE_ORIGIN}/schedule`, "see the schedule")}.`,
       ...(facts.voteOpen
@@ -150,8 +169,7 @@ export function circleReturnLetter(facts: LetterFacts): ReturnLetter {
     },
     eyebrow: INTEROP_CIRCLE_TITLE,
     who: `The Circle meets ${facts.slotLabel}, every week. The next ${facts.sessions.length === 1 ? "session is" : "sessions are"}`,
-    feed: CALENDAR_FEEDS.interopCircle,
-    page: { url: `${SITE_ORIGIN}/interop-sessions`, name: "the Circle's page" },
+    page: `${SITE_ORIGIN}/interop-sessions`,
     after: [
       "You are still signed up, so there is nothing to do. A reminder comes the day before and an hour before.",
       ...(facts.voteOpen

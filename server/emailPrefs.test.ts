@@ -137,20 +137,21 @@ describe.skipIf(skipIfNoDb)("audienceForTopic + unsub-all (DB)", () => {
   // Anyone can type an accepted project's address into the newsletter form.
   it("a sign-up nobody confirmed stops no letters; unsubscribing does", async () => {
     const email = `pending-${TEST_EMAIL}`;
-    const { createNewsletterSubscriber, datesSignupAudience, emailsBlockingTopic, rememberDatesSignup } = await import("./db/newsletter");
+    const { ASKED_FOR_DATES, CONFIRM_LETTER, createNewsletterSubscriber, datesSignupAudience, emailsBlockingTopic } = await import("./db/newsletter");
+    const { writeEmailAttempt } = await import("./emailTracking");
     const { unsubscribeAllCommunity } = await import("./lib/emailPrefs");
     const { getDb } = await import("./db");
-    const { newsletterSubscribers, sessionDatesSignups } = await import("../drizzle/schema");
+    const { emailLogs, newsletterSubscribers } = await import("../drizzle/schema");
     const db = (await getDb())!;
     const clean = async () => {
       await db.delete(newsletterSubscribers).where(eq(newsletterSubscribers.email, email));
-      await db.delete(sessionDatesSignups).where(eq(sessionDatesSignups.email, email));
+      await db.delete(emailLogs).where(eq(emailLogs.recipientEmail, email));
     };
     await clean();
     try {
       await createNewsletterSubscriber({ email, source: "other", isActive: 0 });
-      await rememberDatesSignup(` ${email.toUpperCase()} `, "quiet_schedule");
-      await rememberDatesSignup(email, "quiet_schedule");
+      // What newsletter.subscribe leaves in the log when the schedule page sends it.
+      await writeEmailAttempt({ recipients: [{ email }], subject: "Confirm", template: CONFIRM_LETTER, inquiryType: ASKED_FOR_DATES, status: "sent" });
       expect((await emailsBlockingTopic("season2")).has(email)).toBe(false);
       const asked = await datesSignupAudience();
       expect(asked.people.map((p) => p.email)).not.toContain(email);
@@ -167,6 +168,35 @@ describe.skipIf(skipIfNoDb)("audienceForTopic + unsub-all (DB)", () => {
       await clean();
     }
   });
+
+  // Unsubscribing wrote 0 over 0, and MySQL leaves updatedAt alone when nothing changes.
+  it("someone who never confirmed the newsletter can stop everything, or one topic, and it holds", async () => {
+    const email = `never-confirmed-${TEST_EMAIL}`;
+    const { audienceForTopic, buildPrefsToken, emailsBlockingTopic, loadPrefsForToken, muteTopic, unsubscribeAllCommunity } = await import("./lib/emailPrefs");
+    const { activateNewsletterSubscriber, createNewsletterSubscriber } = await import("./db/newsletter");
+    const { getDb } = await import("./db");
+    const { newsletterSubscribers } = await import("../drizzle/schema");
+    const db = (await getDb())!;
+    const clean = () => db.delete(newsletterSubscribers).where(eq(newsletterSubscribers.email, email));
+    const prefs = async () => loadPrefsForToken(await buildPrefsToken(email));
+    try {
+      for (const stop of [() => unsubscribeAllCommunity(email), () => muteTopic(email, "season2")]) {
+        await clean();
+        await createNewsletterSubscriber({ email, source: "footer", isActive: 0 });
+        await new Promise((r) => setTimeout(r, 1100)); // MySQL keeps these times to the second
+        // Their page shows what they get, which is a project's Season letters.
+        expect(await prefs()).toMatchObject({ isActive: true, topics: { season2: true, seasonal: false } });
+        await stop();
+        expect((await emailsBlockingTopic("season2")).has(email)).toBe(true);
+        expect((await audienceForTopic("seasonal")).map((r) => r.email)).not.toContain(email);
+      }
+      // Then they press the link in the newsletter's own letter after all, and get the newsletter.
+      await activateNewsletterSubscriber(email);
+      expect(await prefs()).toMatchObject({ isActive: true, topics: { seasonal: true, season2: false } });
+    } finally {
+      await clean();
+    }
+  }, 20_000);
 
   it("someone with no newsletter row can stop Season letters from the link in one, and joins nothing by it", async () => {
     const email = `no-row-${TEST_EMAIL}`;

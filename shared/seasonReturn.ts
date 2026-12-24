@@ -103,7 +103,8 @@ export function parseReturnLetterState(raw: string | null | undefined): ReturnLe
  * Sessions are back and nobody has been told. Until an admin sends the letter,
  * a vote that moves them writes to nobody: "now meets Saturdays" makes no sense
  * to someone who never heard there were dates, and the letter reads the dates
- * as they stand when it goes.
+ * as they stand when it goes. Once a reminder for one of them has gone out,
+ * people hold a date, and the syncs tell them (anyoneReminded).
  */
 export function returnLetterWaiting(back: Pick<SeasonReturn, "id"> | null, letter: ReturnLetterState | null): boolean {
   return back != null && letter?.returnId !== back.id;

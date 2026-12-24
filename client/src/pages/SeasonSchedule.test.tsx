@@ -194,6 +194,24 @@ describe("/season-schedule", () => {
       expect(body()).not.toMatch(/Holidays:/);
     });
 
+    // The letter about the new dates has one button, to #weeks. The quiet page
+    // drawn while the answers were on their way had that name too, at the top,
+    // and the page stopped there.
+    it("opens at the dates from the letter: nothing is called #weeks until it is known which list shows", () => {
+      delete mockData["seasonSchedule.state"];
+      mockData["seasonSchedule.state.loading"] = true;
+      const { unmount } = render(<SeasonSchedule />);
+      expect(document.getElementById("weeks")).toBeNull();
+      unmount();
+      delete mockData["seasonSchedule.state.loading"];
+      mockData["seasonSchedule.state"] = BACK_SEASON_STATE;
+      render(<SeasonSchedule />);
+      const weeks = document.getElementById("weeks")!;
+      // The calendar buttons come before the dates, so a phone shows both at once.
+      const [google] = within(weeks).getAllByRole("link", { name: "Google Calendar" });
+      expect(google!.compareDocumentPosition(within(weeks).getByText(/^Week 7:/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
     it("with a time the organizers set: the time and the dates, no vote and no promise of a move", () => {
       mockData["seasonSchedule.state"] = { ...BACK_SEASON_STATE, setByHand: true };
       render(<SeasonSchedule />);

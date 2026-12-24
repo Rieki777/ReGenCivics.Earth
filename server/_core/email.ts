@@ -108,10 +108,19 @@ export interface SendEmailParams {
   /**
    * 'auth' (sign-in links) draws on its own hourly budget, so campaign
    * notices and list mail can never use up the shared 50-an-hour cap and
-   * leave people unable to sign in. See checkRateLimits.
+   * leave people unable to sign in. 'series' (a letter to everyone in a live
+   * series) has one too, so sign-up confirmations and session reminders still
+   * go out while it does. See checkRateLimits.
    */
-  budget?: 'auth';
+  budget?: EmailBudget;
+  /**
+   * The provider sends a letter with this key once in 24 hours, however often
+   * we ask. For a letter that may be tried again after an answer that never came.
+   */
+  idempotencyKey?: string;
 }
+
+export type EmailBudget = 'auth' | 'series';
 
 /**
  * Generate branded email header
@@ -268,6 +277,11 @@ export function wrapLinksWithTracking(html: string, emailLogId?: number): string
 //     notices, digests, Outbound) can then never lock people out of signing
 //     in. The request route has its own per-IP limit (100 in ten minutes).
 //
+//  4. SERIES BUDGET: a letter to everyone in a live series (budget: 'series')
+//     works the same way, 200 recipients an hour. One of 117 used up the shared
+//     hour on both servers, and a newcomer's confirmation and a reminder half an
+//     hour before a session were never sent (found in review, 2026-12-23).
+//
 // These are in-memory and reset on restart. They supplement EMAIL_HOLD, not replace it.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -299,22 +313,26 @@ const HOUR_MS = 60 * 60 * 1000;
 const HOURLY_LIMIT = parseInt(process.env.EMAIL_RATE_LIMIT_PER_HOUR ?? "50", 10);
 // Sliding window: timestamps of each recipient send in the last hour
 const sendTimestamps: number[] = [];
-const AUTH_HOURLY_LIMIT = parseInt(process.env.AUTH_EMAIL_RATE_LIMIT_PER_HOUR ?? "200", 10);
-const authSendTimestamps: number[] = [];
+const OWN_HOURS: Record<EmailBudget, { limit: number; sent: number[]; over: (sent: number, limit: number) => string }> = {
+  auth: {
+    limit: parseInt(process.env.AUTH_EMAIL_RATE_LIMIT_PER_HOUR ?? "200", 10),
+    sent: [],
+    over: (sent, limit) => `AUTH_HOURLY_RATE_LIMIT, ${sent} sign-in emails already sent this hour (limit ${limit}). Set AUTH_EMAIL_RATE_LIMIT_PER_HOUR to raise this.`,
+  },
+  series: {
+    limit: 200,
+    sent: [],
+    over: (sent, limit) => `SERIES_HOURLY_RATE_LIMIT, ${sent} letters to a live series already sent this hour (limit ${limit}). The rest follow in the next hour.`,
+  },
+};
 
-function checkRateLimits(recipientCount: number, subject: string, budget?: 'auth'): { blocked: boolean; reason: string } {
+function checkRateLimits(recipientCount: number, subject: string, budget?: EmailBudget): { blocked: boolean; reason: string } {
   const now = Date.now();
 
-  if (budget === 'auth') {
-    const windowStart = now - HOUR_MS;
-    while (authSendTimestamps.length > 0 && authSendTimestamps[0] < windowStart) authSendTimestamps.shift();
-    if (authSendTimestamps.length + recipientCount > AUTH_HOURLY_LIMIT) {
-      return {
-        blocked: true,
-        reason: `AUTH_HOURLY_RATE_LIMIT, ${authSendTimestamps.length} sign-in emails already sent this hour (limit ${AUTH_HOURLY_LIMIT}). Set AUTH_EMAIL_RATE_LIMIT_PER_HOUR to raise this.`,
-      };
-    }
-    return { blocked: false, reason: "" };
+  if (budget) {
+    const { limit, sent, over } = OWN_HOURS[budget];
+    while (sent.length > 0 && sent[0] < now - HOUR_MS) sent.shift();
+    return sent.length + recipientCount > limit ? { blocked: true, reason: over(sent.length, limit) } : { blocked: false, reason: "" };
   }
 
   // ── Guard 1: startup burst ──
@@ -343,10 +361,10 @@ function checkRateLimits(recipientCount: number, subject: string, budget?: 'auth
   return { blocked: false, reason: "" };
 }
 
-function recordSend(recipientCount: number, budget?: 'auth'): void {
+function recordSend(recipientCount: number, budget?: EmailBudget): void {
   const now = Date.now();
-  if (budget === 'auth') {
-    for (let i = 0; i < recipientCount; i++) authSendTimestamps.push(now);
+  if (budget) {
+    for (let i = 0; i < recipientCount; i++) OWN_HOURS[budget].sent.push(now);
     return;
   }
   const ageMs = now - SERVER_START_TIME;
@@ -361,14 +379,14 @@ export const __emailRateLimitsForTests = {
   reset() {
     startupEmailCount = 0;
     sendTimestamps.length = 0;
-    authSendTimestamps.length = 0;
+    for (const own of Object.values(OWN_HOURS)) own.sent.length = 0;
     startupWindowOverride = null;
   },
   setStartupWindow(active: boolean | null) {
     startupWindowOverride = active;
   },
   counts() {
-    return { startup: startupEmailCount, hour: sendTimestamps.length, auth: authSendTimestamps.length };
+    return { startup: startupEmailCount, hour: sendTimestamps.length, auth: OWN_HOURS.auth.sent.length, series: OWN_HOURS.series.sent.length };
   },
 };
 
@@ -390,7 +408,7 @@ function isProviderRateLimit(error: unknown): boolean {
   return msg.includes("too many requests") || msg.includes("rate limit");
 }
 
-function logAttempt(status: EmailSendStatus, template: string | undefined, recipientCount: number, budget?: "auth"): void {
+function logAttempt(status: EmailSendStatus, template: string | undefined, recipientCount: number, budget?: EmailBudget): void {
   const payload = { template: template ?? null, recipientCount, status, budget: budget ?? "shared" };
   if (status === "sent") log.info("email attempt", payload);
   else log.warn("email attempt", payload);
@@ -490,7 +508,16 @@ export async function sendEmail(params: SendEmailParams): Promise<{ id: string |
       // Reply-To is deliberately omitted. Replies route through the
       // Connect form (https://regencivics.earth/connect) so they land
       // in admin as form submissions, not as inbox emails.
-    });
+    }, ...(params.idempotencyKey ? [{ idempotencyKey: params.idempotencyKey }] : []));
+
+    // An earlier try was taken and only its answer was lost. This one is not
+    // word for word the same (each letter's own link is signed afresh), so the
+    // provider refuses it instead of answering as it did the first time.
+    if (params.idempotencyKey && response.error?.name === 'invalid_idempotent_request') {
+      await record("sent");
+      logAttempt("sent", template, recipientCount, params.budget);
+      return { id: params.idempotencyKey, status: "sent" };
+    }
 
     if (response.error || !response.data?.id) {
       const detail = response.error ? JSON.stringify(response.error).slice(0, 500) : "Resend returned no id";

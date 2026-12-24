@@ -273,7 +273,10 @@ const QuietHeader = memo(function QuietHeader({
         </header>
       </AnimatedSection>
 
-      <section id="weeks" className="mb-10 scroll-mt-24">
+      {/* No name for a link to stop at until we know which list this page shows:
+          the letter about new dates opens at #weeks, and would have stayed up
+          here when the vote arrived and pushed the dates far down. */}
+      <section id={settling ? undefined : "weeks"} className="mb-10 scroll-mt-24">
         <h2 id="catch-up" className="text-2xl md:text-3xl font-bold text-white mb-5 scroll-mt-24">
           {ran?.length ? "The weeks that ran" : "Recordings"}
         </h2>
@@ -677,7 +680,7 @@ const WeeksSection = memo(function WeeksSection({
 }) {
   return (
     <AnimatedSection>
-      <section id="weeks" className="bg-white/5 backdrop-blur-sm rounded-2xl border border-[#7dd87d]/30 p-6 md:p-8 mb-8">
+      <section id="weeks" className="scroll-mt-24 bg-white/5 backdrop-blur-sm rounded-2xl border border-[#7dd87d]/30 p-6 md:p-8 mb-8">
         <div className="flex items-center gap-3 mb-3">
           <Calendar className="w-5 h-5 text-[#7dd87d]" />
           <p className="text-[#7dd87d] text-xs font-semibold tracking-[0.2em] uppercase">The weeks ahead</p>
@@ -690,14 +693,18 @@ const WeeksSection = memo(function WeeksSection({
             ? "In your own time zone. When the vote moves the Season, this list and the calendar feed move with it."
             : `In your own time zone. These are the times the Season opened with; when the vote decides ${pacificWhen(followsFrom)}, this list and the calendar feed move to the winning time.`}
         </p>
+        {/* Above the dates, so a phone that opens here shows both at once. */}
+        <p className="text-white/75 mb-3">Subscribe once and every session lands on your calendar.</p>
+        <SubscribeButtons feed={CALENDAR_FEEDS.season2} />
+        <LiveFeedNote />
         {!ready ? (
-          <p className="text-white/75 mb-6">
+          <p className="text-white/75 mt-5">
             {loadFailed ? "The sessions did not load. Try again in a minute." : "Loading the sessions."}
           </p>
         ) : upcoming.length === 0 ? (
-          <p className="text-white/75">{seasonName} has finished. Thank you for building it with us.</p>
+          <p className="text-white/75 mt-5">{seasonName} has finished. Thank you for building it with us.</p>
         ) : (
-          <ol className="divide-y divide-white/10 mb-6">
+          <ol className="divide-y divide-white/10 mt-5">
             {upcoming.map((s) => (
               <li key={s.week} className="py-3 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
                 <span className="flex flex-col">
@@ -711,9 +718,6 @@ const WeeksSection = memo(function WeeksSection({
             ))}
           </ol>
         )}
-        <p className="text-white/75 mb-3">Subscribe once and every session lands on your calendar.</p>
-        <SubscribeButtons feed={CALENDAR_FEEDS.season2} />
-        <LiveFeedNote />
       </section>
     </AnimatedSection>
   );

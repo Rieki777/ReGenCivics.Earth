@@ -26,7 +26,7 @@ const LETTER = {
     { email: "asked@example.org", name: null, reason: "asked", fate: null, earlier: null as string | null },
   ],
   maybe: [{ email: "someone@example.org", name: null, reason: "maybe", fate: null, earlier: null }], maybeIncluded: false, maybeLeft: 1,
-  unconfirmed: 1, sent: 0, left: 3, stuck: [], failed: [], pressedAt: null, sending: false,
+  unconfirmed: 1, sent: 0, left: 3, failed: [], pressedAt: null, sending: false,
 };
 
 beforeEach(() => {
@@ -240,18 +240,21 @@ describe("the letter", () => {
     expect(document.activeElement).toHaveTextContent("Send to 3 people");
   });
 
-  it("while it goes out it counts, and cannot be sent again", () => {
+  it("while it goes out it counts, cannot be sent again, and can be stopped with the sessions left alone", () => {
     show({ pressedAt: "2026-12-23T17:59:00Z", sending: true, sent: 1, left: 2 });
-    expect(text()).toContain("Sending. 1 of 3 people has it. The site carries on if you leave this page. Pausing the sessions stops it.");
+    expect(text()).toContain("Sending. 1 of 3 people has it. The site carries on if you leave this page, and tries for a day if the mail service is down.");
     expect(letter().queryByRole("button", { name: /Send to|Yes, send it/ })).toBeNull();
     // The decision is made, so the letter folds away. It is one press from here.
     expect(letter().getByRole("button", { name: "Read the letter" })).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(letter().getByRole("button", { name: "Stop sending" }));
+    expect(sent("liveReturn.adminStopLetter")).toEqual([{ series: "season2" }]);
+    expect(sent("events.adminSetLivePause")).toEqual([]);
   });
 
-  it("afterwards it says who has it, who may not, and offers the ones who are new", () => {
-    show({ pressedAt: "2026-12-23T17:00:00Z", sent: 1, left: 1, stuck: ["kai@example.org"], failed: ["old@example.org"] });
+  it("afterwards, or once stopped, it says who has it, who can't get it, and offers the ones left", () => {
+    show({ pressedAt: "2026-12-23T17:00:00Z", sent: 1, left: 1, failed: ["old@example.org"] });
     expect(text()).toContain("Sent to 1 person. One person on the list has not had it yet.");
-    expect(text()).toContain("this may not have arrived: kai@example.org.");
+    expect(letter().queryByRole("button", { name: "Stop sending" })).toBeNull();
     expect(text()).toContain("The mail service would not deliver to old@example.org.");
     expect(letter().getByRole("button", { name: "Send to 1 person" })).toBeInTheDocument();
   });

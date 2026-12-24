@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { circleReturnLetter, seasonReturnLetter, utcNote } from "./returnLetter";
+import { circleReturnLetter, europeNote, seasonReturnLetter, utcNote } from "./returnLetter";
 
 const sessions = [
   { week: 7, title: "Week 7: Economics & <Tokens>", start: new Date("2027-01-27T18:00:00Z") },
@@ -45,13 +45,10 @@ describe("the Season's letter", () => {
     expect(html(person)).toContain('href="https://regencivics.earth/connect?path=something_else"');
   });
 
-  it("has a calendar that follows the sessions, and this person's own way to stop", () => {
-    expect(html(person)).toContain('href="https://calendar.google.com/calendar/render?cid=webcal%3A%2F%2Fregencivics.earth%2Fcalendar%2Fseason2.ics"');
-    // The bare address only downloaded a copy that never changed. The page has the
-    // Apple and Outlook button, and every date in the reader's own time.
-    expect(html(person)).not.toContain('href="https://regencivics.earth/calendar/');
-    expect(html(person).match(/href="https:\/\/regencivics\.earth\/season-schedule#weeks"/g)).toHaveLength(2);
-    expect(said).toContain("See these in your own time");
+  it("has one button, to the dates in the reader's own time with the calendar beside them, and this person's own way to stop", () => {
+    expect(html(person).match(/class="rc-button" href="[^"]+"/g)).toEqual(['class="rc-button" href="https://regencivics.earth/season-schedule#weeks"']);
+    expect(said).toContain("See these in your own time You can add them to your calendar there, and it keeps up if a date changes.");
+    expect(html(person)).not.toMatch(/calendar\.google|webcal|\.ics|Outlook/);
     expect(html(person)).toContain('href="https://regencivics.earth/email-preferences?token=a&amp;mute=season2"');
     expect(said).toContain("Your project is in the Season. Stop these emails");
   });
@@ -78,14 +75,24 @@ it("the Circle's letter keeps its own promise: the new time, first", () => {
   expect(said).toContain("The Circle meets Wednesdays, 4:00pm PT, every week. The next sessions are on these dates, in Pacific time");
   expect(said).toContain("We said we would write to you first with the new time, and here it is.");
   expect(said).toContain("Leave the Circle");
-  expect(html({ ...person, name: null })).toContain("interop-circle.ics");
-  expect(html(person)).toContain('href="https://regencivics.earth/interop-sessions"');
+  expect(html(person)).toContain('class="rc-button" href="https://regencivics.earth/interop-sessions"');
 });
 
 it("UTC is given once, however the sessions fall", () => {
   const at = (...iso: string[]) => utcNote(iso.map((d) => new Date(d)));
   expect(at("2027-01-27T18:00:00Z")).toBe("18:00 UTC");
   expect(at("2027-01-27T18:00:00Z", "2027-02-04T20:00:00Z", "2027-02-10T18:00:00Z")).toBe("the first at 18:00 UTC");
+});
+
+it("names the sessions that start an hour off in Europe, also when they are the last ones", () => {
+  const wednesdays = ["2027-03-10T18:00:00Z", "2027-03-17T17:00:00Z", "2027-03-24T17:00:00Z", "2027-03-31T17:00:00Z"].map((d) => new Date(d));
+  const both = "Clocks in Europe change on other days than ours, so there the sessions of March 17 and March 24 start an hour earlier than the rest.";
+  expect(europeNote(wednesdays)).toBe(both);
+  expect(europeNote(wednesdays.slice(0, 3))).toBe(both);
+  expect(europeNote(wednesdays.slice(0, 2))).toMatch(/there the session of March 17 starts an hour earlier/);
+  // Nothing to say before the change, when every date left is in the gap, or for a session moved to another hour.
+  for (const some of [wednesdays.slice(0, 1), wednesdays.slice(1, 3), [new Date("2027-01-27T18:00:00Z"), new Date("2027-02-04T20:00:00Z")]]) expect(europeNote(some)).toBe("");
+  expect(words(season(true).html(person))).toContain("there the session of March 17 starts an hour earlier than the rest.");
 });
 
 it("no em dashes in either", () => {

@@ -41,7 +41,8 @@ import { APP_BASE_URL, sendEmail } from "../_core/email";
 import { withJobLock } from "./jobLock";
 import { communityTopicForAudience, resolveAutoReminderRecipients } from "../jobs/eventReminders";
 import { emailsBlockingTopic, managePreferencesUrl } from "./emailPrefs";
-import { letterReaders } from "./returnLetterLog";
+import { providerAccepted } from "./emailAttempt";
+import { anyoneReminded, letterReaders } from "./returnLetterLog";
 import { SESSION_TIME_ZONE, sessionWhen, zoneName } from "@shared/sessionClock";
 import { liveSeriesOf } from "@shared/livePause";
 import { seasonProgress, takesTimeVotes, type SeasonPhase } from "@shared/seasonProgress";
@@ -513,9 +514,9 @@ function moveEmailHtml(opts: {
  * the Circle tells its members. "decided" is the first decision, sent even
  * when nothing moved, so a Saturday result reaches people too; "moved" is any
  * later change. The audience is the sessions' own reminder audience
- * (season2_approved for Season 2) and everyone who had the letter about the
- * Season's return, which told them the time could move and that they would
- * hear. Their season2 mute holds.
+ * (season2_approved for Season 2), whoever signed up for any session that
+ * moved, and everyone who had the letter about the Season's return, which told
+ * them the time could move and that they would hear. Their season2 mute holds.
  */
 async function notifySeason(
   database: Db,
@@ -543,6 +544,7 @@ async function notifySeason(
     eventId: reminder.eventId,
     audienceMode: reminder.audienceMode,
     audienceConfig: reminder.audienceConfig as Parameters<typeof resolveAutoReminderRecipients>[0]["audienceConfig"],
+    signupsOf: eventIds,
   });
   const topic = communityTopicForAudience(reminder.audienceMode);
   const [readers, blocked] = returnId == null || liveSeriesOf({ season: config.season, type: "episode" }) !== "season2"
@@ -562,18 +564,20 @@ async function notifySeason(
   for (const person of recipients) {
     try {
       const footer = await moveFooterHtml(person.email, topic);
-      await sendEmail({
+      const result = await sendEmail({
         to: [person.email],
         subject,
         html: moveEmailHtml({ kind, name: person.name ?? null, seasonName: config.name, label, next, list, footer, setByHand }),
         template: kind === "decided" ? "season_schedule_decided" : "season_schedule_moved",
         recipientName: person.name ?? undefined,
+        budget: "series",
       });
-      sent += 1;
+      if (providerAccepted(result)) sent += 1;
     } catch (err) {
       console.error("[seasonSchedule] move notice failed:", err);
     }
   }
+  if (sent < recipients.length) console.warn(`[seasonSchedule] ${recipients.length - sent} of ${recipients.length} notices were not taken by the mail provider`);
   return sent;
 }
 
@@ -669,7 +673,7 @@ export async function syncSeason(database: Db, published: SeasonScheduleConfig, 
     const upcoming = rows.filter((r) => r.status === "upcoming").map((r) => r.id);
     notified = await notifySeason(database, config, "decided", upcoming, state.scheduled.label, state.setByHand, back?.id ?? null, now);
     console.log(`[seasonSchedule] ${config.season}: decided on ${state.scheduled.label}, ${notified} told`);
-  } else if (moves.length && changed && !returnLetterWaiting(back, state.returnLetter)) {
+  } else if (moves.length && changed && (!returnLetterWaiting(back, state.returnLetter) || (await anyoneReminded(database, moves.map((m) => m.id))))) {
     notified = await notifySeason(database, config, "moved", moves.map((m) => m.id), state.scheduled.label, state.setByHand, back?.id ?? null, now);
   }
   return { season: config.season, slot, moved: moves.length, claimedReminders, notified, decided: firstDecision };

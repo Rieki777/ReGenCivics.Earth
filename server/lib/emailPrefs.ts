@@ -75,7 +75,11 @@ const WITHOUT_A_ROW = { isActive: 1, marketingPausedUntil: null, prefSeasonal: 0
 export async function loadPrefsForToken(token: string): Promise<PublicPrefs | null> {
   const email = await verifyPrefsToken(token);
   if (!email) return null;
-  return serializePrefs((await getNewsletterSubscriberByEmail(email)) ?? { email, ...WITHOUT_A_ROW });
+  const sub = await getNewsletterSubscriberByEmail(email);
+  // A sign-up nobody confirmed is no choice. Its page said "Community mail is
+  // off" to a project whose letters were on their way.
+  const chosen = sub && (sub.isActive === 1 || sub.updatedAt > sub.createdAt);
+  return serializePrefs(chosen ? sub : { email, ...WITHOUT_A_ROW });
 }
 
 /** Save a choice made through a signed link, and say what the person gets now. */

@@ -82,6 +82,18 @@ const BEFORE = {
     await page.getByLabel("First date").fill("");
     await page.getByText("Pick the first date.").waitFor();
   },
+  // The letter's one button promises the dates in your own time with the
+  // calendar beside them, so both are on the first screen, above the phone's
+  // bottom bar. The page used to stop at a list drawn before the vote above it.
+  "season-schedule-from-letter": async (page) => {
+    const { width, height } = page.viewportSize();
+    await page.screenshot({ path: path.join(SHOTS, `season-schedule-from-letter.arrival.${width < 768 ? "mobile" : "desktop"}.png`) });
+    const weeks = page.locator("#weeks");
+    for (const [what, el] of [["calendar button", weeks.getByRole("link", { name: "Google Calendar" })], ["first date", weeks.getByRole("listitem").first()]]) {
+      const box = await el.boundingBox();
+      if (!box || box.y < 0 || box.y + box.height > height - 80) throw new Error(`the ${what} is not on the screen the letter's button opens: ${JSON.stringify(box)}`);
+    }
+  },
   "admin-return-letter": showLetter("Wednesday, March 17 at 10:00 AM PDT"),
   "admin-circle-return-letter": showLetter("The Circle is back"),
   "admin-return-letter-again": showLetter("These dates replace the ones in our letter of January 15.", "The letter for people who had an earlier one"),

@@ -39,6 +39,7 @@ import { buildAutoReminderHtml, reminderJoinUrl, reminderUnsubscribeUrl } from "
 import { audienceForTopic, buildPrefsToken, emailsBlockingTopic, managePreferencesUrl } from "../lib/emailPrefs";
 import type { EmailTopicKey } from "@shared/emailPrefs";
 import { ALWAYS_INCLUDE_REMINDER_RECIPIENTS, isAlwaysIncluded } from "../lib/reminderAlwaysInclude";
+import { SEASON_2_ROLLING } from "@shared/incubatorSeason";
 import {
   audienceIncludesEventSignups,
   canEnableAutoReminders,
@@ -174,8 +175,22 @@ export async function listEnabledAutoReminderEventIds(): Promise<Set<number>> {
   return new Set(rows.map((r) => r.eventId));
 }
 
+/**
+ * The projects accepted into Season 2. Any approved application counted until
+ * 2026-12-23, so projects of Season 1 and Season 3 were on its lists too.
+ */
+export async function season2Projects(database: NonNullable<Awaited<ReturnType<typeof getDb>>>) {
+  return database
+    .select({ email: users.email, name: users.name })
+    .from(applications)
+    .innerJoin(users, eq(users.id, applications.userId))
+    .where(and(eq(applications.season, SEASON_2_ROLLING.season), inArray(applications.status, ["approved", "active"])));
+}
+
 export async function resolveAutoReminderRecipients(opts: {
   eventId: number;
+  /** For a notice about several sessions at once: whoever signed up for any of these hears too. */
+  signupsOf?: readonly number[];
   audienceMode: AutoReminderAudienceMode;
   audienceConfig?: CustomAudienceConfig | null;
 }): Promise<ReminderRecipient[]> {
@@ -185,22 +200,14 @@ export async function resolveAutoReminderRecipients(opts: {
   const groups: Array<Array<{ email?: string | null; name?: string | null }>> = [];
 
   const loadSeason2Approved = async () => {
-    const rows = await database
-      .select({
-        email: users.email,
-        name: users.name,
-      })
-      .from(applications)
-      .leftJoin(users, eq(users.id, applications.userId))
-      .where(inArray(applications.status, ["approved", "active"]));
-    groups.push(rows);
+    groups.push(await season2Projects(database));
   };
 
   const loadOpenAccess = async () => {
     groups.push(await audienceForTopic("open_access"));
   };
 
-  const loadEventSignups = async (eventId: number) => {
+  const loadEventSignups = async (eventIds: readonly number[]) => {
     return database
       .select({
         email: eventSignups.email,
@@ -208,7 +215,7 @@ export async function resolveAutoReminderRecipients(opts: {
       })
       .from(eventSignups)
       .where(and(
-        eq(eventSignups.eventId, eventId),
+        inArray(eventSignups.eventId, [...eventIds]),
         eq(eventSignups.signupType, "reminder"),
         isNull(eventSignups.cancelledAt),
       ));
@@ -261,7 +268,7 @@ export async function resolveAutoReminderRecipients(opts: {
   }
 
   if (audienceIncludesEventSignups(opts.audienceMode)) {
-    groups.push(await loadEventSignups(opts.eventId));
+    groups.push(await loadEventSignups([opts.eventId, ...(opts.signupsOf ?? [])]));
   }
 
   // Last, so a person who is also in the real audience keeps that entry.

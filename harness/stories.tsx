@@ -22,6 +22,7 @@ import { DictationButton } from "@/components/admin/dictation";
 import Seasons from "@/pages/Seasons";
 import Schedule from "@/pages/Schedule";
 import SeasonSchedule from "@/pages/SeasonSchedule";
+import { ScrollToTop } from "@/components/ScrollToTop";
 import {
   BACK_EVENTS, BACK_NOW, BACK_SEASON_STATE, LETTER_SESSIONS, PAUSED_EVENTS, PAUSED_SEASON_STATE, RETURN_STATE, RUNNING_EVENTS, RUNNING_NOW, RUNNING_SEASON_STATE,
   SEASON2_LIBRARY, weekEvent,
@@ -470,7 +471,7 @@ function setReturnLetter(over: Record<string, unknown> = {}) {
       { email: "every-session@example.org", name: "Fran", reason: "always", fate: null },
     ],
     maybe: ["one@example.org", "two@example.org", "three@example.org"].map((email) => ({ email, name: null, reason: "maybe", fate: null })), maybeIncluded: false, maybeLeft: 3,
-    unconfirmed: 2, sent: 0, left: 5, stuck: [], failed: [], pressedAt: null, sending: false, ...over,
+    unconfirmed: 2, sent: 0, left: 5, failed: [], pressedAt: null, sending: false, ...over,
   };
 }
 
@@ -2235,13 +2236,18 @@ export const STORIES: Record<string, Story> = {
     render: () => <AdminPanel><AdminLivePause /></AdminPanel>,
   },
   "admin-return-letter-sending": {
-    title: "Admin > Events: the letter on its way",
+    title: "Admin > Events: the letter on its way, with a way to stop it",
     setup: () => setReturnLetter({ pressedAt: "2027-01-20T17:58:00.000Z", sending: true, sent: 2, left: 3 }),
     render: () => <AdminPanel><AdminLivePause /></AdminPanel>,
   },
+  "admin-return-letter-stopped": {
+    title: "Admin > Events: the letter stopped after two people, with three left to write to",
+    setup: () => setReturnLetter({ pressedAt: "2027-01-20T17:58:00.000Z", sent: 2, left: 3 }),
+    render: () => <AdminPanel><AdminLivePause /></AdminPanel>,
+  },
   "admin-return-letter-sent": {
-    title: "Admin > Events: the letter sent, with one lost on the way, one refused and one person new",
-    setup: () => setReturnLetter({ pressedAt: "2027-01-20T17:00:00.000Z", sent: 2, left: 1, stuck: ["kai@example.org"], failed: ["old-address@example.org"], unconfirmed: 0 }),
+    title: "Admin > Events: the letter sent, with one address refused and one person new",
+    setup: () => setReturnLetter({ pressedAt: "2027-01-20T17:00:00.000Z", sent: 3, left: 1, failed: ["old-address@example.org"], unconfirmed: 0 }),
     render: () => <AdminPanel><AdminLivePause /></AdminPanel>,
   },
   "admin-circle-return-letter": {
@@ -2262,7 +2268,7 @@ export const STORIES: Record<string, Story> = {
         ready: true, returnId: 1, facts: CIRCLE_FACTS, letter: { subject: CIRCLE_LETTER.subject(null), html: CIRCLE_LETTER.html(CIRCLE_READER) }, replacing: null,
         reminders: { next: "2027-01-27T00:00:00.000Z", started: false }, unconfirmed: 0, sent: 0, left: 2,
         people: [{ email: "bo@example.org", name: "Bo", reason: "circle", fate: null }, { email: "sam@example.org", name: null, reason: "circle", fate: null }],
-        maybe: [], maybeIncluded: false, maybeLeft: 0, stuck: [], failed: [], pressedAt: null, sending: false,
+        maybe: [], maybeIncluded: false, maybeLeft: 0, failed: [], pressedAt: null, sending: false,
       };
     },
     render: () => <AdminPanel><AdminInteropCircle /></AdminPanel>,
@@ -2820,6 +2826,11 @@ export const STORIES: Record<string, Story> = {
     title: "/season-schedule back after the pause: new dates, and the vote counts from them",
     setup: setSeasonBack,
     render: () => <div className="-m-6"><SeasonSchedule /></div>,
+  },
+  "season-schedule-from-letter": {
+    title: "/season-schedule as the button in the letter about new dates opens it, at #weeks",
+    setup: () => { setSeasonBack(); history.replaceState(null, "", `${location.pathname}${location.search}#weeks`); },
+    render: () => <div className="-m-6"><ScrollToTop /><SeasonSchedule /></div>,
   },
   "season-schedule-by-hand": {
     title: "/season-schedule with a time the organizers set: no vote",

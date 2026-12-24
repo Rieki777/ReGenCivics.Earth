@@ -3,13 +3,14 @@
  * about (Season 2, the Interoperability Circle). It shows the letter as people
  * will read it, who gets it and why, and sends it on an admin's press. The site
  * then writes to one person a second and carries on without this page
- * (server/lib/returnLetter.ts). Nothing here until the sessions are back.
+ * (server/lib/returnLetter.ts), until everyone has it or an admin presses Stop.
+ * Nothing here until the sessions are back.
  *
  * Whoever had a letter about an earlier return gets one that says these dates
  * replace those. Both versions are shown when both will go out.
  */
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
-import { CheckCircle2, Loader2, Mail, Send } from "lucide-react";
+import { CheckCircle2, Loader2, Mail, Send, Square } from "lucide-react";
 import { AskFirst, OUTLINE_ON_DARK } from "@/components/admin/AskFirst";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
@@ -18,7 +19,7 @@ import { countWord, sessionDay } from "@shared/seasonProgress";
 import { SESSION_TIME_ZONE } from "@shared/sessionClock";
 
 const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
-const FATE = { sent: "sent", queued: "on its way", stuck: "may not have arrived", failed: "could not be delivered" } as const;
+const FATE = { sent: "sent", failed: "could not be delivered" } as const;
 const SEND = "min-h-11 bg-[#7dd87d] font-semibold text-[#0a1f14] hover:bg-[#9de89d]";
 const dayName = (d: Date | string) =>
   new Date(d).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: SESSION_TIME_ZONE });
@@ -53,12 +54,13 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
     { series },
     { refetchInterval: (q) => (q.state.data?.ready && q.state.data.sending ? 5_000 : false) },
   );
-  const send = trpc.liveReturn.adminSendLetter.useMutation({
-    onSettled: () => {
-      heading.current?.focus();
-      void letter.refetch();
-    },
-  });
+  // The button that was pressed leaves, so the focus goes to the heading above what replaced it.
+  const onSettled = () => {
+    heading.current?.focus();
+    void letter.refetch();
+  };
+  const send = trpc.liveReturn.adminSendLetter.useMutation({ onSettled });
+  const stop = trpc.liveReturn.adminStopLetter.useMutation({ onSettled });
   const data = letter.data?.ready ? letter.data : null;
 
   // The dates form leaves once it has saved them; this is the next step, and it
@@ -102,7 +104,7 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
         {data.sending ? (
           <p className="flex items-center gap-2">
             <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#7dd87d]" aria-hidden="true" />
-            Sending. {data.sent} of {people(list.length)} {data.sent === 1 ? "has" : "have"} it. The site carries on if you leave this page. Pausing the sessions stops it.
+            Sending. {data.sent} of {people(list.length)} {data.sent === 1 ? "has" : "have"} it. The site carries on if you leave this page, and tries for a day if the mail service is down.
           </p>
         ) : pressed ? (
           <p className="flex items-start gap-2">
@@ -125,9 +127,6 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
           {series === "season2" && "Wrong date? Pause Season 2 and pick again; that writes to nobody. "}
           {data.reminders.next && `The ${data.reminders.started ? "next" : "first"} reminder goes out ${dayName(data.reminders.next)}, so send this before then.`}
         </p>
-      )}
-      {data.stuck.length > 0 && (
-        <p className="mt-2 text-amber-300">The site restarted while it was writing, so this may not have arrived: {data.stuck.join(", ")}.</p>
       )}
       {data.failed.length > 0 && <p className="mt-2 text-amber-300">The mail service would not deliver to {data.failed.join(", ")}.</p>}
 
@@ -197,6 +196,15 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
         ))}
       </ul>
 
+      {data.sending && (
+        <div className="mt-4">
+          <Button type="button" size="sm" variant="outline" className={`min-h-11 ${OUTLINE_ON_DARK}`} disabled={stop.isPending} onClick={() => stop.mutate({ series })}>
+            <Square className="mr-2 h-4 w-4" aria-hidden="true" />
+            {stop.isPending ? "Stopping" : "Stop sending"}
+          </Button>
+          <p className="mt-2 text-white/75">The sessions stay as they are. You can send it to the rest later.</p>
+        </div>
+      )}
       {!data.sending && left > 0 && (
         <div className="mt-4">
           <AskFirst
@@ -211,7 +219,7 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
           />
         </div>
       )}
-      {send.error && <p className="mt-2 text-red-300" role="alert">{send.error.message}</p>}
+      {(send.error ?? stop.error) && <p className="mt-2 text-red-300" role="alert">{(send.error ?? stop.error)!.message}</p>}
     </section>
   );
 });

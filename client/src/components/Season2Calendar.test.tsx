@@ -122,7 +122,7 @@ describe("Season2Calendar", () => {
   it("hides only the paused series' dates and every feed link when one series is paused", () => {
     pauseState.open_access = true;
     const { container } = render(<Season2Calendar />);
-    expect(screen.getByRole("note")).toBeInTheDocument();
+    expect(screen.getByText("The monthly Open Access calls are still on pause.")).toBeInTheDocument();
     expect(screen.queryByText(/NEXT SESSION/)).toBeNull();
     expect(screen.getByText("Season Two episodes")).toBeInTheDocument();
     const hrefs = Array.from(container.querySelectorAll("a")).map((a) => a.getAttribute("href") ?? "");

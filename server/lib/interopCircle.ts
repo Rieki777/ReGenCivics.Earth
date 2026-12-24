@@ -33,6 +33,7 @@ import { getSiteSettings } from "./siteSettings";
 import { isMissingSchema } from "./schemaTolerance";
 import { sendEmail, APP_BASE_URL } from "../_core/email";
 import { withJobLock } from "./jobLock";
+import { anyoneReminded } from "./returnLetterLog";
 import { buildPrefsToken } from "./emailPrefs";
 import { SESSION_TIME_ZONE, zoneName } from "@shared/sessionClock";
 import { letterGoingOut, parseReturnLetterState, parseSeasonReturn, returnLetterWaiting } from "@shared/seasonReturn";
@@ -50,6 +51,7 @@ import {
   INTEROP_REMINDER_OFFSETS,
   INTEROP_RETURN_LETTER_SETTING,
   INTEROP_RETURN_SETTING,
+  INTEROP_SLOTS_SETTING,
   INTEROP_SLOT_KEYS,
   isPausedValue,
 
@@ -58,6 +60,7 @@ import {
   slotStartInWeek,
   isInteropSlotKey,
   leadingSlot,
+  parseOfferedSlots,
   parseSlots,
   resolveCircleSlot,
   upcomingSlotStarts,
@@ -388,7 +391,8 @@ async function runSync(now: Date): Promise<CircleSyncResult | null> {
   const [state, letter] = await Promise.all([resolveCircleState(database, now), returnLetterStage(now)]);
   // Its dates stay as they are until the last member has read them.
   if (letter.goingOut) return { slot: state.applied ?? state.slot, inserted: 0, moved: 0, notified: 0, deduplicated: 0 };
-  const slot = interopSlot(state.slot);
+  // At the hour an admin offers it, as the page and the letter say.
+  const slot = interopSlot(state.slot, parseOfferedSlots(await getSiteSetting(INTEROP_SLOTS_SETTING)));
   if (state.applied !== state.slot) await setSiteSetting(INTEROP_APPLIED_SETTING, state.slot);
 
   const existing = await upcomingCircleRows(database, now);
@@ -485,8 +489,10 @@ async function runSync(now: Date): Promise<CircleSyncResult | null> {
   }
 
   // Back from a break and nobody told yet: the letter about it names the time as
-  // it stands when an admin sends it, so a move before that writes to nobody.
-  const notified = movedIds.length && !letter.waiting ? await notifyMove(database, movedIds, slot.label, now) : 0;
+  // it stands when an admin sends it, so a move before that writes to nobody,
+  // unless a reminder has already given someone the old time.
+  const tell = movedIds.length > 0 && (!letter.waiting || (await anyoneReminded(database, movedIds)));
+  const notified = tell ? await notifyMove(database, movedIds, slot.label, now) : 0;
   return {
     slot: state.slot,
     inserted: insertedIds.length,

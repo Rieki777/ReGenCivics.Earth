@@ -5,32 +5,36 @@
  *
  * It goes when an admin presses Send on Admin > Events, and at no other time.
  * The press is saved, and the site sends from then on by itself: the hourly
- * limit (50 letters by default) or a deploy can stop a run half way, and the
- * five-minute timer picks up whoever is left, for a day at most.
+ * limit, a deploy or a mail service that is down can stop a run half way, and
+ * the five-minute timer picks up whoever is left, for a day at most.
  *
  * Once to each person:
  *   - One server at a time (jobLock.ts), asked again before every letter.
  *   - Who has had it is read from email_logs inside the lock (returnLetterLog.ts),
  *     by the return's own id. The next return has a letter of its own, and tells
  *     those who had an earlier one that its dates replace theirs.
- *   - A letter logged as queued by a run that died may have gone out. That
- *     person is not written to again, and the card names them.
+ *   - A letter that may have gone out, because its answer never came or its
+ *     server stopped, is sent again under the same key (letterKey). The provider
+ *     sends one letter for each key a day, which is as long as this keeps trying.
  *
- * Pausing the sessions again stops it before the next letter.
+ * The Stop button, or pausing the sessions again, ends it before the next
+ * letter. After a stop the return is the same one, so another press reaches
+ * only the people who have not had it.
  *
  * Everyone reads what the admin read: the press carries the dates they were
  * looking at and is refused if those have changed. They are kept with it, and
  * every letter is made from them. No vote moves a session until the last one
  * is out (letterGoingOut), and one moved by hand meanwhile stops the rest.
  */
+import { createHash } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import { applications, eventAutoReminderSends, eventAutoReminders, eventSignups, users } from "../../drizzle/schema";
+import { eventAutoReminders, eventSignups } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { datesSignupAudience, emailsBlockingTopic } from "../db/newsletter";
 import { APP_BASE_URL, sendEmail } from "../_core/email";
 import { logger } from "../_core/logger";
-import { alwaysIncludedRecipients } from "../jobs/eventReminders";
+import { alwaysIncludedRecipients, season2Projects } from "../jobs/eventReminders";
 import { ALWAYS_INCLUDED_STOP_PATH, parseOffsetMinutes } from "@shared/eventAutoReminders";
 import {
   INTEROP_RETURN_LETTER_SETTING,
@@ -49,16 +53,16 @@ import {
   type ReturnReason,
   type ReturnSeries,
 } from "@shared/returnLetter";
-import { LETTER_TRIES_MS, parseLetterFacts, parseReturnLetterState, parseSeasonReturn, type LetterFacts, type ReturnLetterState } from "@shared/seasonReturn";
+import { LETTER_TRIES_MS, letterGoingOut, parseLetterFacts, parseReturnLetterState, parseSeasonReturn, type LetterFacts, type ReturnLetterState } from "@shared/seasonReturn";
 import { ACTIVE_SEASON, SEASON_SCHEDULES, seasonSettingKey } from "@shared/seasonSchedule";
 import { managePreferencesUrl } from "./emailPrefs";
-import { circleMembers, isCirclePaused, resolveCircleState, unsubscribeLink, upcomingCircleRows } from "./interopCircle";
+import { circleMembers, isCirclePaused, resolveCircleState, syncInteropCircle, unsubscribeLink, upcomingCircleRows } from "./interopCircle";
 import { withJobLock } from "./jobLock";
 import { isSeriesPaused } from "./livePause";
 import { sendPacedEmails } from "./pacedEmail";
-import { RETURN_LETTER_TEMPLATE, letterHistory, type LetterFate } from "./returnLetterLog";
-import { resolveSeasonState, seasonEpisodeRows } from "./seasonSchedule";
-import { getSiteSettings, saveSetting, type Db } from "./siteSettings";
+import { RETURN_LETTER_TEMPLATE, anyoneReminded, letterHistory, type LetterFate } from "./returnLetterLog";
+import { resolveSeasonState, seasonEpisodeRows, syncSeasonNow } from "./seasonSchedule";
+import { getSiteSettings, lockSetting, saveSetting, type Db } from "./siteSettings";
 
 const log = logger("return-letter");
 
@@ -85,11 +89,13 @@ const SERIES: Record<ReturnSeries, {
   lock: string;
   stateKey: string;
   paused: () => Promise<boolean>;
+  /** Put the sessions on the time the vote gives now. */
+  sync: () => Promise<unknown>;
   letter: (facts: LetterFacts) => ReturnLetter;
   load: (database: Db, now: Date) => Promise<Loaded>;
 }> = {
-  season2: { lock: "season-schedules", stateKey: seasonSettingKey(ACTIVE_SEASON, "return_letter"), paused: () => isSeriesPaused("season2"), letter: (facts) => seasonReturnLetter(SEASON_SCHEDULES[ACTIVE_SEASON].name, facts), load: loadSeason },
-  interop_circle: { lock: "interop-circle", stateKey: INTEROP_RETURN_LETTER_SETTING, paused: isCirclePaused, letter: circleReturnLetter, load: loadCircle },
+  season2: { lock: "season-schedules", stateKey: seasonSettingKey(ACTIVE_SEASON, "return_letter"), paused: () => isSeriesPaused("season2"), sync: () => syncSeasonNow(SEASON_SCHEDULES[ACTIVE_SEASON]), letter: (facts) => seasonReturnLetter(SEASON_SCHEDULES[ACTIVE_SEASON].name, facts), load: loadSeason },
+  interop_circle: { lock: "interop-circle", stateKey: INTEROP_RETURN_LETTER_SETTING, paused: isCirclePaused, sync: () => syncInteropCircle({ force: true }), letter: circleReturnLetter, load: loadCircle },
 };
 
 /** One entry per address; whoever comes first gives the reason. */
@@ -124,11 +130,7 @@ async function loadSeason(database: Db, now: Date): Promise<Loaded> {
   // came, plus those who asked on the schedule page while there were no dates.
   const ids = ahead.map((r) => r.id);
   const [projects, signups, always, asked, blocked, reminders] = await Promise.all([
-    database
-      .select({ email: users.email, name: users.name })
-      .from(applications)
-      .innerJoin(users, eq(users.id, applications.userId))
-      .where(inArray(applications.status, ["approved", "active"])),
+    season2Projects(database),
     database
       .select({ email: eventSignups.email, name: eventSignups.name })
       .from(eventSignups)
@@ -164,22 +166,18 @@ async function loadSeason(database: Db, now: Date): Promise<Loaded> {
 /** Reminders keep their own time. The card says when the next leaves, so the letter can be sent before it. */
 async function nextReminder(database: Db, sessions: { id: number; start: Date }[], now: Date): Promise<{ next: Date | null; started: boolean }> {
   const ids = sessions.map((s) => s.id);
-  const [configs, sends] = await Promise.all([
+  const [configs, started] = await Promise.all([
     database
       .select({ eventId: eventAutoReminders.eventId, offsets: eventAutoReminders.offsetsJson })
       .from(eventAutoReminders)
       .where(and(inArray(eventAutoReminders.eventId, ids), eq(eventAutoReminders.enabled, 1))),
-    database
-      .select({ eventId: eventAutoReminderSends.eventId, sentTo: eventAutoReminderSends.recipientCount })
-      .from(eventAutoReminderSends)
-      .where(inArray(eventAutoReminderSends.eventId, ids)),
+    anyoneReminded(database, ids),
   ]);
   const due = configs.flatMap((c) => {
     const start = sessions.find((s) => s.id === c.eventId)!.start.getTime();
     return parseOffsetMinutes(c.offsets).map((minutes) => start - minutes * 60_000);
   }).filter((at) => at > now.getTime());
-  // A row with nobody on it marks a reminder the new date had already passed.
-  return { next: due.length ? new Date(Math.min(...due)) : null, started: sends.some((s) => s.sentTo > 0) };
+  return { next: due.length ? new Date(Math.min(...due)) : null, started };
 }
 
 async function loadCircle(database: Db, now: Date): Promise<Loaded> {
@@ -193,13 +191,14 @@ async function loadCircle(database: Db, now: Date): Promise<Loaded> {
   if (!back) return { ready: false, why: "not_back" };
   const ahead = rows.filter((r) => r.status === "upcoming");
   if (!ahead.length) return { ready: false, why: "no_dates" };
-  const members = await circleMembers(database, now);
+  // Its reminders are event mail, so this holds to the same choices.
+  const [members, blocked] = await Promise.all([circleMembers(database, now), emailsBlockingTopic("events")]);
   const facts: LetterFacts = {
     slotLabel: interopSlot(state.slot, parseOfferedSlots(settings.get(INTEROP_SLOTS_SETTING))).label,
     voteOpen: state.pinned == null,
     sessions: ahead.map((r) => ({ title: r.title, week: null, start: new Date(r.startTime).toISOString() })),
   };
-  const people = oncePerPerson(members.map((m) => ({ ...m, reason: "circle" as const })));
+  const people = oncePerPerson(members.map((m) => ({ ...m, reason: "circle" as const }))).filter((p) => !blocked.has(p.email.toLowerCase()));
   const reminders = await nextReminder(database, ahead.map((r) => ({ id: r.id, start: new Date(r.startTime) })), now);
   return { ready: true, returnId: back.id, facts, people, maybe: [], unconfirmed: 0, reminders };
 }
@@ -224,7 +223,7 @@ export async function returnLetterCard(series: ReturnSeries, now: Date = new Dat
   if (!database) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "The database did not answer." });
   const loaded = await SERIES[series].load(database, now);
   if (!loaded.ready) return { ready: false as const, why: loaded.why };
-  const [state, had] = await Promise.all([readState(series), letterHistory(database, series, loaded.returnId, now)]);
+  const [state, had] = await Promise.all([readState(series), letterHistory(database, series, loaded.returnId)]);
   const withFate = (p: Person) => {
     const email = p.email.toLowerCase();
     return { ...p, fate: had.fates.get(email) ?? null, earlier: had.earlier.get(email) ?? null };
@@ -269,7 +268,6 @@ export async function returnLetterCard(series: ReturnSeries, now: Date = new Dat
     /** Still to be written to, without the ones who may have asked. */
     left: people.filter((p) => p.fate === null).length,
     maybeLeft: maybe.filter((p) => p.fate === null).length,
-    stuck: by("stuck").map((p) => p.email),
     failed: by("failed").map((p) => p.email),
     pressedAt: thisReturn?.pressedAt ?? null,
     /** Pressed, and the site is still working through the list. */
@@ -292,6 +290,9 @@ export async function pressSend(
 ): Promise<void> {
   const database = await getDb();
   if (!database) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "The database did not answer. Nothing was sent." });
+  // A vote that has just settled on a new time moves the dates first. Without
+  // this the subject named one day and the list another.
+  if (!letterGoingOut(await readState(series), now)) await SERIES[series].sync();
   const loaded = await SERIES[series].load(database, now);
   if (!loaded.ready || loaded.returnId !== returnId || !sameFacts(loaded.facts, facts)) {
     throw new TRPCError({ code: "PRECONDITION_FAILED", message: "The dates have changed since this letter was drawn up. Look at it again, then send." });
@@ -301,13 +302,37 @@ export async function pressSend(
   log.info("letter sent off by an admin", { series, returnId, adminId, maybe });
 }
 
+/** End a press, unless another has taken its place. Without `pressedAt`, whichever is going. */
+async function endPress(database: Db, series: ReturnSeries, pressedAt?: string): Promise<void> {
+  const { stateKey } = SERIES[series];
+  await database.transaction(async (tx) => {
+    const state = parseReturnLetterState(await lockSetting(tx, stateKey));
+    if (!state || state.closedAt || (pressedAt != null && state.pressedAt !== pressedAt)) return;
+    await saveSetting(tx, stateKey, JSON.stringify({ ...state, closedAt: new Date().toISOString() }));
+  });
+}
+
+/** An admin pressed Stop. The letter being written at that moment still goes. */
+export async function stopLetter(series: ReturnSeries, adminId: number | null): Promise<void> {
+  const database = await getDb();
+  if (!database) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "The database did not answer. The letter is still going out." });
+  await endPress(database, series);
+  log.info("letter stopped by an admin", { series, adminId });
+}
+
 // ─── The sending ─────────────────────────────────────────────────────────────
+
+/** One for each person and return. The address is hashed: a key travels as a header and has a length limit. */
+const letterKey = (series: ReturnSeries, returnId: number, email: string) =>
+  `${RETURN_LETTER_TEMPLATE}/${series}/${returnId}/${createHash("sha256").update(email.trim().toLowerCase()).digest("hex")}`;
+
+const NOT_NOW = { id: null, status: "held" };
 
 export type LetterRun = { sent: number; left: number } | { notRun: string };
 
 /** Write to everyone who has not had the letter, if an admin has sent it off and it is not finished. */
 export async function runReturnLetter(series: ReturnSeries, opts: { delayMs?: number } = {}): Promise<LetterRun> {
-  const { lock: name, stateKey, paused, load } = SERIES[series];
+  const { lock: name, paused, load } = SERIES[series];
   // The sync that shares this lock is done in seconds, unless it is writing to everyone itself.
   const run = await withJobLock(name, async (lock): Promise<LetterRun> => {
     const database = await getDb();
@@ -315,7 +340,12 @@ export async function runReturnLetter(series: ReturnSeries, opts: { delayMs?: nu
     const now = new Date();
     const [state, loaded] = await Promise.all([readState(series), load(database, now)]);
     if (!state || state.closedAt) return { notRun: "not sent off" };
-    const close = () => saveSetting(database, stateKey, JSON.stringify({ ...state, closedAt: new Date().toISOString() }));
+    const close = () => endPress(database, series, state.pressedAt);
+    // Stopped, or sent off again, on another phone say, with a different list.
+    const stillThisPress = async () => {
+      const current = await readState(series);
+      return current?.pressedAt === state.pressedAt && current.closedAt == null;
+    };
     // Paused again, or back once more: ending a pause always makes a new
     // return, with a letter of its own, so this one is over. A session moved by
     // hand ends it too: the card offers the rest the letter as it now reads.
@@ -327,9 +357,8 @@ export async function runReturnLetter(series: ReturnSeries, opts: { delayMs?: nu
     }
     const letter = SERIES[series].letter(state.facts);
 
-    // Every "queued" row is from a run that died: only one can hold the lock.
     const toWrite = async () => {
-      const { fates, earlier } = await letterHistory(database, series, loaded.returnId, now);
+      const { fates, earlier } = await letterHistory(database, series, loaded.returnId);
       const list = state.maybe ? [...loaded.people, ...loaded.maybe] : loaded.people;
       return list.flatMap((p) => {
         const email = p.email.toLowerCase();
@@ -344,14 +373,15 @@ export async function runReturnLetter(series: ReturnSeries, opts: { delayMs?: nu
       return { sent: 0, left: waiting.length };
     }
     const byEmail = new Map(waiting.map((p) => [p.email, p]));
+    let unanswered = 0;
     const result = await sendPacedEmails({
       recipients: [...byEmail.keys()],
       maxAttempts: 2,
       delayMs: opts.delayMs,
       sendOne: async (email) => {
-        if (!(await lock.stillHeld()) || (await paused())) return { id: null, status: "held" };
+        if (!(await lock.stillHeld()) || (await paused()) || !(await stillThisPress())) return NOT_NOW;
         const person = byEmail.get(email)!;
-        return sendEmail({
+        const result = await sendEmail({
           to: email,
           recipientName: person.name ?? undefined,
           subject: letter.subject(person.replaces),
@@ -360,7 +390,16 @@ export async function runReturnLetter(series: ReturnSeries, opts: { delayMs?: nu
           inquiryType: series,
           inquiryId: loaded.returnId,
           skipBrandedWrap: true,
+          budget: "series",
+          idempotencyKey: letterKey(series, loaded.returnId, email),
         });
+        // The mail service is down, or did not answer. That says nothing about
+        // this person, and twice in a row the rest wait for the timer. Each such
+        // try used to count against the person, so an outage of ten minutes
+        // meant that nobody got the letter.
+        const noAnswer = result.status === "provider_error" && !result.addressRefused;
+        unanswered = noAnswer ? unanswered + 1 : 0;
+        return unanswered >= 2 ? NOT_NOW : result;
       },
     });
     const left = (await toWrite()).length;

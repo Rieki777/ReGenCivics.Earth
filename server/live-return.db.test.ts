@@ -49,6 +49,7 @@ vi.mock("./lib/seasonSchedule", async (original) => {
     },
     resolveSeasonState: async (...args: Parameters<typeof real.resolveSeasonState>) =>
       h.season ? { back: { id: RETURN_ID, weeks: {} }, scheduled: { label: "Wednesdays at 10am Pacific" }, setByHand: false } : real.resolveSeasonState(...args),
+    syncSeasonNow: async (...args: Parameters<typeof real.syncSeasonNow>) => (h.season ? null : real.syncSeasonNow(...args)),
     seasonEpisodeRows: async (...args: Parameters<typeof real.seasonEpisodeRows>) => (h.season ? h.season : real.seasonEpisodeRows(...args)),
   };
 });

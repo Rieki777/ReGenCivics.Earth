@@ -9,7 +9,7 @@ import { getDb } from "../db";
 import { logger } from "../_core/logger";
 import { RETURN_SERIES } from "@shared/returnLetter";
 import { ACTIVE_SEASON, SEASON_SCHEDULES, SEASON_SLOT_KEYS } from "@shared/seasonSchedule";
-import { pressSend, returnLetterCard, runReturnLetter } from "../lib/returnLetter";
+import { pressSend, returnLetterCard, runReturnLetter, stopLetter } from "../lib/returnLetter";
 import { bringSeasonBack, seasonReturnState } from "../lib/seasonReturn";
 
 const log = logger("live-return");
@@ -54,4 +54,10 @@ export const liveReturnRouter = router({
       void runReturnLetter(input.series).catch((err) => log.error("letter run failed; the timer goes on with it", err));
       return { ok: true as const };
     }),
+
+  /** Stop it before the next person. The sessions stay as they are, and another press reaches only the rest. */
+  adminStopLetter: adminProcedure.input(seriesInput).mutation(async ({ ctx, input }) => {
+    await stopLetter(input.series, ctx.user.id);
+    return { ok: true as const };
+  }),
 });
