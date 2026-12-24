@@ -62,7 +62,7 @@ export function GameHookBanner({ variant = "home", className = "" }: Props) {
             className="text-lg md:text-xl font-bold mb-1"
             style={{
               fontFamily: "var(--font-display)",
-              color: "#7dd87d",
+              color: "#b8f0b8",
               textShadow: "0 1px 8px rgba(0,0,0,0.4)",
             }}
           >

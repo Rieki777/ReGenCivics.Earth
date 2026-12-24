@@ -1,5 +1,6 @@
 // A simple blur-up image that shows a tiny placeholder until the full image loads
 import React, { useState } from 'react';
+import { cn } from "@/lib/utils";
 
 interface BlurImageProps {
   src: string;
@@ -29,7 +30,10 @@ export function BlurImage({
   const [loaded, setLoaded] = useState(false);
   return (
     <div
-      className={`relative overflow-hidden ${className}`}
+      // cn, so a caller's `absolute inset-0` wins: Tailwind writes .relative after
+      // .absolute, so the wrapper stayed in the flow at the picture's own height
+      // and a tall picture ran under the words below it (blog related posts).
+      className={cn("relative overflow-hidden", className)}
       style={{ backgroundColor: placeholderColor, ...style }}
     >
       <img

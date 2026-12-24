@@ -239,12 +239,12 @@ export default function Socials() {
                           {social.name}
                         </h3>
                         {social.recommended && (
-                          <span className="px-2 py-0.5 text-xs rounded-full bg-[#7dd87d]/20 text-[#7dd87d] border border-[#7dd87d]/30">
+                          <span className="px-2 py-0.5 text-xs rounded-full bg-[#0d2818]/70 text-[#9de89d] border border-[#7dd87d]/50">
                             Recommended
                           </span>
                         )}
                       </div>
-                      <p className="text-white/60 text-sm mt-1">
+                      <p className="text-white/80 text-sm mt-1">
                         {social.description}
                       </p>
                     </div>

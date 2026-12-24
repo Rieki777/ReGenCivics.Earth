@@ -5,6 +5,7 @@
  */
 
 import React, { useState, useEffect, useRef } from "react";
+import { WordShade, SHADE_TO_EDGES } from "@/components/WordShade";
 import { copyToClipboard } from "@/lib/clipboard";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -434,7 +435,7 @@ export function Quest0FlipCard() {
           <div className="relative z-10">
           {/* Completion Badge */}
           <QuestCompletionBadge questId="quest-0" className="!top-4 !left-4" />
-          <div className="absolute top-4 right-4 flex items-center gap-2 text-[10px] sm:text-xs text-orange-600 bg-orange-100 px-2 sm:px-3 py-1 rounded-full max-w-[40%] z-10" aria-label="Click to flip for video">
+          <div className="absolute top-4 right-4 flex items-center gap-2 text-[10px] sm:text-xs text-orange-800 bg-orange-100 px-2 sm:px-3 py-1 rounded-full max-w-[40%] z-10" aria-label="Click to flip for video">
             <RotateCcw className="w-3 h-3 flex-shrink-0" />
             <span className="hidden sm:inline">Click to flip for video</span>
             <span className="sm:hidden">Flip</span>
@@ -447,16 +448,16 @@ export function Quest0FlipCard() {
               <h3 className="text-2xl font-bold text-[#1a472a]" style={{ fontFamily: 'var(--font-display)' }}>
                 Quest 0: Fire
               </h3>
-              <p className="text-[#1a472a]/75">Transforming the Stories That No Longer Serve Us</p>
+              <p className="text-[#1a472a]">Transforming the Stories That No Longer Serve Us</p>
             </div>
           </div>
           <p className="text-[#1a472a]/80 mb-4">
             {questData.intro.description}
           </p>
           <div className="bg-white/50 p-4 rounded-xl mb-4">
-            <p className="text-sm text-[#1a472a]/75 mb-2"><strong>What you'll gain:</strong></p>
+            <p className="text-sm text-[#1a472a] mb-2"><strong>What you'll gain:</strong></p>
             <p className="text-sm text-[#1a472a]/80">A clear vision and intention for what you want this quest to do.</p>
-            <p className="text-sm text-[#1a472a]/75 mt-2"><strong>What the community gains:</strong></p>
+            <p className="text-sm text-[#1a472a] mt-2"><strong>What the community gains:</strong></p>
             <p className="text-sm text-[#1a472a]/80">Another inspired and clear-sighted friend and ally!</p>
           </div>
           <div className="flex items-center gap-4 text-sm mb-4">
@@ -477,14 +478,14 @@ export function Quest0FlipCard() {
             properties set, and translateZ baked into the rotateY so the
             face is composited on its own GPU layer. */}
         <div
-          className="absolute inset-0 bg-orange-600 bg-gradient-to-br from-orange-600 to-amber-600 p-8 rounded-2xl border-3 border-orange-500"
+          className="absolute inset-0 bg-orange-700 bg-gradient-to-br from-orange-700 to-amber-700 p-8 rounded-2xl border-3 border-orange-500"
           style={{
             backfaceVisibility: 'hidden',
             WebkitBackfaceVisibility: 'hidden',
             transform: 'rotateY(180deg) translateZ(0)',
           }}
         >
-          <div className="absolute top-4 right-4 flex items-center gap-2 text-xs text-white/80 bg-white/20 px-3 py-1 rounded-full">
+          <div className="absolute top-4 right-4 flex items-center gap-2 text-xs text-white bg-black/25 px-3 py-1 rounded-full">
             <RotateCcw className="w-3 h-3" />
             <span>Click to flip back</span>
           </div>
@@ -495,7 +496,7 @@ export function Quest0FlipCard() {
             <h3 className="text-2xl font-bold mb-2" style={{ fontFamily: 'var(--font-display)' }}>
               Watch the Quest 0 Video
             </h3>
-            <p className="text-white/80 mb-6 text-center max-w-md">
+            <p className="text-white mb-6 text-center max-w-md">
               Learn about the Fire Quest and how to transform the stories that no longer serve you.
             </p>
             <button
@@ -582,7 +583,7 @@ function ContinueYourJourneyBanner() {
         </h2>
         <p className="text-[#1a472a]/75 text-base mb-4">{bannerSub}</p>
         {nextQuest?.prompt && (
-          <p className="text-[#4a7c59] font-medium text-sm mb-4">{nextQuest.prompt}</p>
+          <p className="text-[#2d5a3d] font-medium text-sm mb-4">{nextQuest.prompt}</p>
         )}
         {/* Progress bar */}
         <div className="max-w-md mx-auto">
@@ -691,7 +692,7 @@ function SeasonCarousels({
           <ParallaxSection key={season} imageSrc={palette.parallax}>
             <div className="container">
               {/* Season header */}
-              <div className={`flex items-center gap-3 mb-2 ${isCurrentSeason ? "bg-white/10 backdrop-blur-sm -mx-4 px-4 py-3 rounded-xl border border-white/20" : ""}`}>
+              <div className={`flex items-center gap-3 mb-2 bg-[#0d2818]/75 backdrop-blur-sm -mx-4 px-4 py-3 rounded-xl border ${isCurrentSeason ? "border-[#7dd87d]/50" : "border-white/15"}`}>
                 <div className={`w-14 h-14 rounded-full ${palette.iconBg} flex items-center justify-center shadow-lg`}>
                   <SeasonIcon className="w-7 h-7 text-white" />
                 </div>
@@ -701,7 +702,7 @@ function SeasonCarousels({
                       {emoji} {label} Rites &amp; Quests
                     </h3>
                     {isCurrentSeason && (
-                      <span className="text-xs font-bold uppercase tracking-widest px-2.5 py-1 rounded-full bg-[#7dd87d]/20 text-[#7dd87d] border border-[#7dd87d]/30">
+                      <span className="text-xs font-bold uppercase tracking-widest px-2.5 py-1 rounded-full bg-[#0d2818] text-[#9de89d] border border-[#7dd87d]/50">
                         Current Season
                       </span>
                     )}
@@ -712,7 +713,7 @@ function SeasonCarousels({
                 </div>
                 {/* Rites progress count */}
                 <div className="hidden sm:flex items-center gap-1 bg-white/10 px-3 py-1.5 rounded-full">
-                  <span className="text-white/70 text-xs font-medium">
+                  <span className="text-white/85 text-xs font-medium">
                     {completedInSeason}/{rites.length} Rites
                   </span>
                 </div>
@@ -741,7 +742,7 @@ function SeasonCarousels({
                     <div key={quest.id} id={`quest-${quest.id}`} className="relative">
                       {/* Rite number badge */}
                       <div className="absolute top-3 left-3 z-10">
-                        <span className="bg-amber-500/90 text-white text-xs font-bold px-2.5 py-1 rounded-full shadow-sm">
+                        <span className="bg-amber-700 text-white text-xs font-bold px-2.5 py-1 rounded-full shadow-sm">
                           Rite {quest.id}
                         </span>
                       </div>
@@ -1271,7 +1272,7 @@ export default function Quest() {
                 <div>
                   <div className="flex flex-wrap gap-2 mb-1">
                     <span className="inline-block px-2 py-1 bg-[#7dd87d] text-[#1a472a] text-xs rounded-full font-bold">FEATURED QUEST</span>
-                    <span className="inline-block px-2 py-1 bg-amber-400 text-amber-900 text-xs rounded-full font-bold animate-pulse">∞ DO INFINITE TIMES!</span>
+                    <span className="inline-block px-2 py-1 bg-amber-400 text-amber-900 text-xs rounded-full font-bold">∞ DO INFINITE TIMES!</span>
                   </div>
                   <h3 className="text-2xl font-bold text-[#1a472a]" style={{ fontFamily: 'var(--font-display)' }}>
                     Food Foresting: Being Human Again
@@ -1410,8 +1411,8 @@ export default function Quest() {
               }}
               className={`px-5 py-2.5 rounded-full text-sm font-semibold transition-all border min-h-[44px] ${
                 activeSeasonFilter === "epic"
-                  ? "bg-amber-500 text-white border-amber-500"
-                  : "bg-white text-amber-600 border-amber-500/30 hover:border-amber-500/60"
+                  ? "bg-amber-700 text-white border-amber-700"
+                  : "bg-white text-amber-800 border-amber-500/40 hover:border-amber-500/70"
               }`}
               style={{ fontFamily: 'var(--font-accent)' }}
             >
@@ -1459,16 +1460,17 @@ export default function Quest() {
         className="py-20"
       >
         <div className="container">
-          {/* Section Header */}
-          <div className="text-center mb-4">
-            <div className="inline-flex items-center gap-3 mb-4 bg-white/10 backdrop-blur-sm px-6 py-3 rounded-full border border-[#7dd87d]/30">
-              <RotateCcw className="w-5 h-5 text-[#7dd87d]" />
-              <span className="text-[#7dd87d] font-semibold">Repeatable Quests</span>
+          {/* Section Header: on its painting, so a shade sits behind the words. */}
+          <div className="relative isolate text-center mb-4">
+            <WordShade rgb="13, 40, 24" className={SHADE_TO_EDGES} />
+            <div className="inline-flex items-center gap-3 mb-4 bg-[#0d2818]/80 px-6 py-3 rounded-full border border-[#7dd87d]/50">
+              <RotateCcw className="w-5 h-5 text-[#9de89d]" />
+              <span className="text-[#9de89d] font-semibold">Repeatable Quests</span>
             </div>
             <h2 className="text-3xl md:text-4xl font-bold text-white mb-2" style={{ fontFamily: 'var(--font-display)' }}>
               Routine <span className="text-[#7dd87d]">Quests</span>
             </h2>
-            <p className="text-white/70 text-lg max-w-xl mx-auto">
+            <p className="text-white/85 text-lg max-w-xl mx-auto">
               These quests reward you every time. No limit.
             </p>
           </div>
@@ -1479,8 +1481,8 @@ export default function Quest() {
           */}
           <div className="flex md:grid md:grid-cols-2 gap-6 max-w-3xl mx-auto mt-10 overflow-x-auto snap-x snap-mandatory md:overflow-visible md:snap-none -mx-4 px-4 md:mx-auto md:px-0 pb-2 md:pb-0 [&>div]:snap-start [&>div]:shrink-0 [&>div]:w-[85vw] md:[&>div]:w-auto [&>div]:max-w-sm md:[&>div]:max-w-none">
             {/* Food Foresting */}
-            <div className="relative bg-white/10 backdrop-blur-md p-7 rounded-2xl border-2 border-[#7dd87d]/30 shadow-2xl flex flex-col gap-4">
-              <span className="absolute top-4 right-4 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#7dd87d]/20 border border-[#7dd87d]/40 text-[#7dd87d] text-xs font-semibold">
+            <div className="relative bg-[#0d2818]/85 backdrop-blur-md p-7 rounded-2xl border-2 border-[#7dd87d]/30 shadow-2xl flex flex-col gap-4">
+              <span className="absolute top-4 right-4 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0d2818] border border-[#7dd87d]/50 text-[#9de89d] text-xs font-semibold">
                 <RotateCcw className="w-3 h-3" /> Repeatable
               </span>
               <div className="flex items-start gap-4 pr-28 sm:pr-24">
@@ -1498,15 +1500,15 @@ export default function Quest() {
                 {questData.featured.description}
               </p>
               <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="px-3 py-1 bg-[#7dd87d]/30 text-[#7dd87d] rounded-full font-semibold text-sm">+{questData.featured.reward.regen} $ReGen</span>
+                <span className="px-3 py-1 bg-[#0d2818] border border-[#7dd87d]/50 text-[#9de89d] rounded-full font-semibold text-sm">+{questData.featured.reward.regen} $ReGen</span>
                 <span className="px-3 py-1 bg-[#7dd87d] text-[#1a472a] rounded-full font-semibold text-sm">+{questData.featured.reward.rvoice} RGVoice</span>
-                <span className="text-white/60 text-xs ml-1">per completion</span>
+                <span className="text-white/80 text-xs ml-1">per completion</span>
               </div>
             </div>
 
             {/* Fasting */}
-            <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openQuestDetails("quest-13"); } }} className="relative bg-white/10 backdrop-blur-md p-7 rounded-2xl border-2 border-[#7dd87d]/30 shadow-2xl flex flex-col gap-4 cursor-pointer hover:border-[#7dd87d]/60 transition-colors focus:outline-none focus:ring-2 focus:ring-[#7dd87d]/50" onClick={() => openQuestDetails("quest-13")}>
-              <span className="absolute top-4 right-4 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#7dd87d]/20 border border-[#7dd87d]/40 text-[#7dd87d] text-xs font-semibold">
+            <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openQuestDetails("quest-13"); } }} className="relative bg-[#0d2818]/85 backdrop-blur-md p-7 rounded-2xl border-2 border-[#7dd87d]/30 shadow-2xl flex flex-col gap-4 cursor-pointer hover:border-[#7dd87d]/60 transition-colors focus:outline-none focus:ring-2 focus:ring-[#7dd87d]/50" onClick={() => openQuestDetails("quest-13")}>
+              <span className="absolute top-4 right-4 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0d2818] border border-[#7dd87d]/50 text-[#9de89d] text-xs font-semibold">
                 <RotateCcw className="w-3 h-3" /> Repeatable
               </span>
               <div className="flex items-start gap-4 pr-28 sm:pr-24">
@@ -1524,15 +1526,15 @@ export default function Quest() {
                 {questData.routine.description}
               </p>
               <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="px-3 py-1 bg-[#7dd87d]/30 text-[#7dd87d] rounded-full font-semibold text-sm">+{questData.routine.reward.regen} $ReGen</span>
+                <span className="px-3 py-1 bg-[#0d2818] border border-[#7dd87d]/50 text-[#9de89d] rounded-full font-semibold text-sm">+{questData.routine.reward.regen} $ReGen</span>
                 <span className="px-3 py-1 bg-[#7dd87d] text-[#1a472a] rounded-full font-semibold text-sm">+{questData.routine.reward.rvoice} RGVoice</span>
-                <span className="text-white/60 text-xs ml-1">per completion</span>
+                <span className="text-white/80 text-xs ml-1">per completion</span>
               </div>
             </div>
 
             {/* Love to Heal Your Body */}
-            <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openQuestDetails("quest-14"); } }} className="relative bg-white/10 backdrop-blur-md p-7 rounded-2xl border-2 border-[#7dd87d]/30 shadow-2xl flex flex-col gap-4 cursor-pointer hover:border-[#7dd87d]/60 transition-colors focus:outline-none focus:ring-2 focus:ring-[#7dd87d]/50" onClick={() => openQuestDetails("quest-14")}>
-              <span className="absolute top-4 right-4 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#7dd87d]/20 border border-[#7dd87d]/40 text-[#7dd87d] text-xs font-semibold">
+            <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openQuestDetails("quest-14"); } }} className="relative bg-[#0d2818]/85 backdrop-blur-md p-7 rounded-2xl border-2 border-[#7dd87d]/30 shadow-2xl flex flex-col gap-4 cursor-pointer hover:border-[#7dd87d]/60 transition-colors focus:outline-none focus:ring-2 focus:ring-[#7dd87d]/50" onClick={() => openQuestDetails("quest-14")}>
+              <span className="absolute top-4 right-4 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0d2818] border border-[#7dd87d]/50 text-[#9de89d] text-xs font-semibold">
                 <RotateCcw className="w-3 h-3" /> Repeatable
               </span>
               <div className="flex items-start gap-4 pr-28 sm:pr-24">
@@ -1550,9 +1552,9 @@ export default function Quest() {
                 {questData.routine2.description}
               </p>
               <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="px-3 py-1 bg-[#7dd87d]/30 text-[#7dd87d] rounded-full font-semibold text-sm">+{questData.routine2.reward.regen} $ReGen</span>
+                <span className="px-3 py-1 bg-[#0d2818] border border-[#7dd87d]/50 text-[#9de89d] rounded-full font-semibold text-sm">+{questData.routine2.reward.regen} $ReGen</span>
                 <span className="px-3 py-1 bg-[#7dd87d] text-[#1a472a] rounded-full font-semibold text-sm">+{questData.routine2.reward.rvoice} RGVoice</span>
-                <span className="text-white/60 text-xs ml-1">per completion</span>
+                <span className="text-white/80 text-xs ml-1">per completion</span>
               </div>
             </div>
           </div>
@@ -1580,7 +1582,7 @@ export default function Quest() {
 
       {/* Quest Journal Prompt */}
       <div className="text-center py-8 text-[#1a472a]/80 text-sm">
-        <Link href="/profile?tab=quests" className="hover:text-[#1a472a] underline">
+        <Link href="/profile?tab=quests" className="inline-flex items-center min-h-6 pointer-coarse:min-h-11 hover:text-[#1a472a] underline">
           Your quest completions live in your profile →
         </Link>
       </div>
@@ -1621,7 +1623,7 @@ export default function Quest() {
                 </div>
                 <div>
                   <h3 className="text-xl font-bold text-[#1a472a] leading-tight" style={{ fontFamily: 'var(--font-display)' }}>$ReGen Tokenomics</h3>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#4fb85f]">In-game currency</span>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#2d6b3f]">In-game currency</span>
                 </div>
               </div>
 
@@ -1649,7 +1651,7 @@ export default function Quest() {
                 </div>
                 <div>
                   <h3 className="text-xl font-bold text-[#1a472a] leading-tight" style={{ fontFamily: 'var(--font-display)' }}>RGVoice Governance</h3>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#2d7d8a]">Governance voice</span>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#1f5f69]">Governance voice</span>
                 </div>
               </div>
 
