@@ -355,18 +355,21 @@ const BEFORE = {
   },
   // A reply's flag menu, open: on a phone it ran off the reply's card, which
   // cut both of its choices (review of PR 301, 2026-12-23).
+  // Since 2026-12-23 flagging lives in a reply's More menu, with words.
   "community-reply-flag": async (page) => {
-    await page.getByRole("button", { name: "Flag this reply" }).first().click();
-    await page.getByRole("dialog", { name: "Flag this reply" }).waitFor({ timeout: 5_000 });
+    await page.getByRole("button", { name: "More actions for this reply" }).first().click();
+    await page.getByRole("menuitem", { name: /Hard stop/ }).waitFor({ timeout: 5_000 });
     await page.waitForTimeout(300);
   },
   "community-delete-thread": async (page) => {
-    const del = page.getByRole("button", { name: "Delete post" });
-    await del.waitFor({ timeout: 10_000 }).catch(async () => {
-      throw new Error(`no Delete post button; the story reads: ${(await page.locator(ROOT).innerText()).replace(/\s+/g, " ").slice(0, 300)}`);
+    // Delete is in the thread's More menu.
+    const more = page.getByRole("button", { name: "More actions for this thread" });
+    await more.waitFor({ timeout: 10_000 }).catch(async () => {
+      throw new Error(`no More button; the story reads: ${(await page.locator(ROOT).innerText()).replace(/\s+/g, " ").slice(0, 300)}`);
     });
-    await del.focus();
+    await more.focus();
     await page.keyboard.press("Enter");
+    await page.getByRole("menuitem", { name: /Delete this thread/ }).click();
     await page.getByRole("dialog", { name: /Delete Thread\?/ }).waitFor({ timeout: 5_000 });
     await page.waitForTimeout(400);
   },
