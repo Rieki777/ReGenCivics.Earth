@@ -27,7 +27,6 @@ We commit to:
 In scope:
 
 - The main site at https://regencivics.earth and its API surfaces (`/api/*`).
-- The governance subdomain at https://gov.regencivics.earth.
 - The codebase in this repository.
 - The Hypha bridge integration to Base chain.
 - Webhook handlers for Resend, Riverside, Alchemy.
