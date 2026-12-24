@@ -30,6 +30,8 @@ import { WatchTgsCurrie, WatchTgsHamant, SteeringEmotions, ArticleQuestCTA } fro
 import { useThrottledScroll } from "@/hooks/useThrottledScroll";
 import { extractYoutubeVideoId } from "@shared/youtubeVideoId";
 import { pictureSet } from "@/lib/utils";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { formatPostDate, postDateTime } from "@/lib/postDate";
 
 const SPECIAL_MARKERS: Record<string, React.ReactElement> = {
   '[FOOD_PRODUCTION_INFOGRAPHIC]': <FoodProductionInfographic />,
@@ -123,6 +125,7 @@ const ArticleBody = React.memo(function ArticleBody({ content }: { content: stri
 });
 
 export default function BlogPost() {
+  const { language } = useLanguage();
   const params = useParams<{ slug: string }>();
   const [, setLocation] = useLocation();
   const staticPost = getBlogPost(params.slug || '');
@@ -414,8 +417,8 @@ export default function BlogPost() {
             
             <div className="flex flex-wrap items-center gap-6 text-white/85">
               <span className="flex items-center gap-2">
-                <Calendar className="w-5 h-5" />
-                {post.date}
+                <Calendar className="w-5 h-5" aria-hidden="true" />
+                <time dateTime={postDateTime(post.date)}>{formatPostDate(post.date, language)}</time>
               </span>
               <span className="flex items-center gap-2">
                 {post.isVideo ? <Play className="w-5 h-5" /> : <Clock className="w-5 h-5" />}

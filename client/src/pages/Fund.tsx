@@ -457,10 +457,8 @@ export default function Fund() {
               <h2 className="text-2xl md:text-3xl font-bold text-white mb-4" style={HEADING_STYLE}>
                 Where it <span className="text-amber-400">stands</span>
               </h2>
+              {/* COOP.whereItStands only: COOP.launch said the same thing first (coordinator, 2026-12-24). */}
               <p className="text-white/80 text-base md:text-lg leading-relaxed safe-prose" style={BODY_STYLE}>
-                {COOP.launch}
-              </p>
-              <p className="text-white/80 text-base md:text-lg leading-relaxed mt-3 safe-prose" style={BODY_STYLE}>
                 {COOP.whereItStands}
               </p>
             </div>
