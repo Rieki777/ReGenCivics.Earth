@@ -121,7 +121,7 @@ export function MobileMoreMenu({ open: openProp, onClose: onCloseProp }: Props =
           {authLoading ? (
             <div className="w-10 h-10 rounded-full bg-[#7dd87d]/20 animate-pulse" />
           ) : isAuthenticated && user ? (
-            <Link href="/profile" onClick={onClose} aria-label="Your profile">
+            <Link href="/profile" onClick={onClose} aria-label="Your profile" className="flex h-11 w-11 items-center justify-center">
               {avatarUrl ? (
                 <img
                   src={cdnImg(avatarUrl, 64)}
@@ -172,7 +172,7 @@ export function MobileMoreMenu({ open: openProp, onClose: onCloseProp }: Props =
           <h2 className="text-white text-xl font-bold mt-2" style={{ fontFamily: "var(--font-display)" }}>
             ReGen Civics
           </h2>
-          <p className="text-white/85 text-xs capitalize drop-shadow">{tint.season} season</p>
+          <p className="text-white text-xs capitalize drop-shadow">{tint.season} season</p>
         </div>
       </div>
 
@@ -195,7 +195,7 @@ export function MobileMoreMenu({ open: openProp, onClose: onCloseProp }: Props =
             <Link
               href={musicHref}
               onClick={onClose}
-              className="flex-1 min-w-0 flex items-center gap-3 px-2 py-1 rounded-xl hover:bg-white/5 transition-colors"
+              className="flex-1 min-w-0 min-h-11 flex items-center gap-3 px-2 py-1 rounded-xl hover:bg-white/5 transition-colors"
               aria-label="Open full music player"
             >
               <Music className="w-4 h-4 text-[#7dd87d] flex-shrink-0" />
@@ -248,7 +248,7 @@ export function MobileMoreMenu({ open: openProp, onClose: onCloseProp }: Props =
             <section key={section.id}>
               <button
                 onClick={() => setExpanded((s) => ({ ...s, [section.id]: !s[section.id] }))}
-                className="w-full flex items-center justify-between mb-2"
+                className="w-full min-h-6 flex items-center justify-between mb-2 pointer-coarse:min-h-11 pointer-coarse:mb-0"
               >
                 <h3 className="text-[#7dd87d] text-[10px] uppercase tracking-widest font-bold">
                   {section.heading}
@@ -289,7 +289,7 @@ export function MobileMoreMenu({ open: openProp, onClose: onCloseProp }: Props =
               key={item.href}
               href={item.href}
               onClick={onClose}
-              className="text-white/70 hover:text-[#7dd87d] text-xs"
+              className="inline-flex min-h-6 items-center text-white/70 hover:text-[#7dd87d] text-xs pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             >
               {item.label}
             </Link>
