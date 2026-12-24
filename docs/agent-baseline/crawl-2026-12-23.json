@@ -1,0 +1,5141 @@
+{
+  "jsonld": {
+    "siteWideTypes": [
+      "FAQPage"
+    ],
+    "typeFrequency": {
+      "FAQPage": 244,
+      "BlogPosting": 18,
+      "ItemList": 6,
+      "DiscussionForumPosting": 84,
+      "CollectionPage": 3,
+      "DefinedTermSet": 1,
+      "Project": 4
+    },
+    "routesWithPageSpecific": 116
+  },
+  "base": "https://regencivics.earth",
+  "ranAt": "2026-12-23T19:53:30.538Z",
+  "routeSource": {
+    "staticFromAppTsx": 145,
+    "parameterisedInAppTsx": 28,
+    "parameterisedPatterns": [
+      "/quest/:slug",
+      "/watch/:videoId",
+      "/ship/inventory/:slug",
+      "/ship/log/:slug",
+      "/season2/week/:week",
+      "/checkin/:token",
+      "/events/:id",
+      "/series/:season",
+      "/blog/:slug",
+      "/admin/application/:id",
+      "/profile/:handle",
+      "/bridge/hypha/:bridgeKey",
+      "/gov/:slug/backfield",
+      "/gov/:slug",
+      "/campaign/:id",
+      "/campaign/:id/manage",
+      "/campaign/:id/analytics",
+      "/project/:key",
+      "/community/c/:slug",
+      "/community/post/:id",
+      "/community/tag/:tag",
+      "/messages/:conversationId?",
+      "/community/user/:id",
+      "/learn/:slug",
+      "/hymn-book/:slug",
+      "/tools/:slug",
+      "/plays/:slug",
+      "/bounties/:id"
+    ],
+    "fromSitemap": 154,
+    "crawled": 244,
+    "skippedDisallowed": [
+      "/^\\/admin(\\/|$)/",
+      "/^\\/api(\\/|$)/",
+      "/^\\/login(\\/|$)/",
+      "/^\\/signup(\\/|$)/",
+      "/^\\/profile\\/edit(\\/|$)/",
+      "/^\\/settings(\\/|$)/"
+    ],
+    "skippedRedirects": [
+      "/form",
+      "/church"
+    ]
+  },
+  "counts": {
+    "FULL": 143,
+    "BLANK": 79,
+    "THIN": 22
+  },
+  "files": [
+    {
+      "path": "/llms.txt",
+      "status": 200,
+      "bytes": 22519,
+      "present": true,
+      "servedSpaShell": false,
+      "contentType": "text/plain; charset=utf-8"
+    },
+    {
+      "path": "/llms-full.txt",
+      "status": 200,
+      "bytes": 20756,
+      "present": true,
+      "servedSpaShell": false,
+      "contentType": "text/plain; charset=utf-8"
+    },
+    {
+      "path": "/robots.txt",
+      "status": 200,
+      "bytes": 2487,
+      "present": true,
+      "servedSpaShell": false,
+      "contentType": "text/plain; charset=utf-8"
+    },
+    {
+      "path": "/sitemap.xml",
+      "status": 200,
+      "bytes": 23748,
+      "present": true,
+      "servedSpaShell": false,
+      "contentType": "application/xml; charset=utf-8"
+    },
+    {
+      "path": "/feed.xml",
+      "status": 200,
+      "bytes": 10650,
+      "present": true,
+      "servedSpaShell": false,
+      "contentType": "application/rss+xml; charset=utf-8"
+    },
+    {
+      "path": "/agents.md",
+      "status": 404,
+      "bytes": 0,
+      "present": false,
+      "servedSpaShell": false,
+      "contentType": "text/html; charset=utf-8"
+    },
+    {
+      "path": "/.well-known/mcp",
+      "status": 200,
+      "bytes": 19747,
+      "present": false,
+      "servedSpaShell": true,
+      "contentType": "text/html; charset=utf-8"
+    },
+    {
+      "path": "/.well-known/ai-plugin.json",
+      "status": 200,
+      "bytes": 19780,
+      "present": false,
+      "servedSpaShell": true,
+      "contentType": "text/html; charset=utf-8"
+    },
+    {
+      "path": "/openapi.json",
+      "status": 404,
+      "bytes": 0,
+      "present": false,
+      "servedSpaShell": false,
+      "contentType": "text/html; charset=utf-8"
+    },
+    {
+      "path": "/ai-catalog.json",
+      "status": 404,
+      "bytes": 0,
+      "present": false,
+      "servedSpaShell": false,
+      "contentType": "text/html; charset=utf-8"
+    }
+  ],
+  "routes": [
+    {
+      "path": "/",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/",
+      "ms": 368,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 5823,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/404",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/404",
+      "ms": 472,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/404",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/about",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/team",
+      "ms": 618,
+      "title": "Team: ReGen Civics",
+      "description": "The people behind ReGen Civics. Community builders, developers, land stewards, and movement catalysts.",
+      "canonical": "https://regencivics.earth/team",
+      "ogTitle": "Team: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/team.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 941,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/accessibility",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/accessibility",
+      "ms": 511,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/accessibility",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/admin-create",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/admin-create",
+      "ms": 199,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/admin-create",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ally",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ally",
+      "ms": 296,
+      "title": "Allies &amp; Partners: ReGen Civics",
+      "description": "Organizations and individuals working alongside ReGen Civics to build the ReGenerative Renaissance.",
+      "canonical": "https://regencivics.earth/ally",
+      "ogTitle": "Allies &amp; Partners: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/apply-alliance.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1935,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/apply",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/apply",
+      "ms": 340,
+      "title": "Apply: ReGen Civics Incubator",
+      "description": "Apply to have your land project supported through the ReGen Civics incubator.",
+      "canonical": "https://regencivics.earth/apply",
+      "ogTitle": "Apply: ReGen Civics Incubator",
+      "ogImage": "https://regencivics.earth/og/apply.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 3115,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/apply/alliance",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/apply/alliance",
+      "ms": 339,
+      "title": "Become an Alliance Partner: ReGen Civics",
+      "description": "For organizations that support land projects with services, tools, knowledge or relationships. Join the Alliance and the Interoperability Circle, and add your tools to the ReGen Tools Library.",
+      "canonical": "https://regencivics.earth/apply/alliance",
+      "ogTitle": "Become an Alliance Partner: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/apply-alliance.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/apply/alliance/status",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/apply/alliance/status",
+      "ms": 213,
+      "title": "Become an Alliance Partner: ReGen Civics",
+      "description": "For organizations that support land projects with services, tools, knowledge or relationships. Join the Alliance and the Interoperability Circle, and add your tools to the ReGen Tools Library.",
+      "canonical": "https://regencivics.earth/apply/alliance/status",
+      "ogTitle": "Become an Alliance Partner: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/apply-alliance.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/apply/status",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/apply/status",
+      "ms": 337,
+      "title": "Apply: ReGen Civics Incubator",
+      "description": "Apply to have your land project supported through the ReGen Civics incubator.",
+      "canonical": "https://regencivics.earth/apply/status",
+      "ogTitle": "Apply: ReGen Civics Incubator",
+      "ogImage": "https://regencivics.earth/og/apply.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/apply/success",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/apply/success",
+      "ms": 286,
+      "title": "Apply: ReGen Civics Incubator",
+      "description": "Apply to have your land project supported through the ReGen Civics incubator.",
+      "canonical": "https://regencivics.earth/apply/success",
+      "ogTitle": "Apply: ReGen Civics Incubator",
+      "ogImage": "https://regencivics.earth/og/apply.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/apply/village",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/apply/village",
+      "ms": 214,
+      "title": "Apply: ReGen Civics Incubator",
+      "description": "Apply to have your land project supported through the ReGen Civics incubator.",
+      "canonical": "https://regencivics.earth/apply/village",
+      "ogTitle": "Apply: ReGen Civics Incubator",
+      "ogImage": "https://regencivics.earth/og/apply.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/assembly",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/assembly",
+      "ms": 194,
+      "title": "Assembly | ReGen Civics",
+      "description": "The Game",
+      "canonical": "https://regencivics.earth/assembly",
+      "ogTitle": "Assembly | ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2587,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/bionomics",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/bionomics",
+      "ms": 244,
+      "title": "Bionomics: ReGen Civics",
+      "description": "A living economy modelled on ecosystems. How ReGen Civics builds bioregional value flows.",
+      "canonical": "https://regencivics.earth/bionomics",
+      "ogTitle": "Bionomics: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/bionomics.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1899,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/bionomics/edit",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/bionomics/edit",
+      "ms": 221,
+      "title": "Bionomics: ReGen Civics",
+      "description": "A living economy modelled on ecosystems. How ReGen Civics builds bioregional value flows.",
+      "canonical": "https://regencivics.earth/bionomics/edit",
+      "ogTitle": "Bionomics: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/bionomics.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/blog",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/blog",
+      "ms": 299,
+      "title": "Blog: ReGen Civics",
+      "description": "Insights, stories, and updates from the ReGenerative Renaissance.",
+      "canonical": "https://regencivics.earth/blog",
+      "ogTitle": "Blog: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/blog/claim-your-land-project-or-organisation",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/blog/claim-your-land-project-or-organisation",
+      "ms": 200,
+      "title": "Your Space Is Waiting: How to Claim Your Land Project or Organisation | ReGen Civics Blog",
+      "description": "If you have been part of a ReGen Civics incubator season, or if your organisation has partnered with us before, your project is already on the site. Here is how to claim it.",
+      "canonical": "https://regencivics.earth/blog/claim-your-land-project-or-organisation",
+      "ogTitle": "Your Space Is Waiting: How to Claim Your Land Project or Organisation",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "BlogPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 5553,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "BlogPosting"
+      ]
+    },
+    {
+      "path": "/blog/food-producers-first",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/blog/food-producers-first",
+      "ms": 203,
+      "title": "Why Food Producers First | ReGen Civics Blog",
+      "description": "Food producers are where a regenerative economy actually anchors. Food is the daily, local, repeatable transaction that couples a currency to real regenerative work.",
+      "canonical": "https://regencivics.earth/blog/food-producers-first",
+      "ogTitle": "Why Food Producers First",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "BlogPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 8167,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "BlogPosting"
+      ]
+    },
+    {
+      "path": "/blog/getting-investment-through-regen-civics",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/blog/getting-investment-through-regen-civics",
+      "ms": 211,
+      "title": "How Land Projects Get Support Through ReGen Civics | ReGen Civics Blog",
+      "description": "Seasons, the Game, crowdpooling, and the alliance: how ReGen Civics supports land projects today, and where the cooperative treasury in formation fits.",
+      "canonical": "https://regencivics.earth/blog/getting-investment-through-regen-civics",
+      "ogTitle": "How Land Projects Get Support Through ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "BlogPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 3697,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "BlogPosting"
+      ]
+    },
+    {
+      "path": "/blog/great-american-chestnut-abundance",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/blog/great-american-chestnut-abundance",
+      "ms": 223,
+      "title": "The Great American Chestnut: A Story of Abundance Lost and Hope Restored | ReGen Civics Blog",
+      "description": "What if I told you that a single tree species once provided more food than all of modern American agriculture combined? This is the story of the American Chestnut.",
+      "canonical": "https://regencivics.earth/blog/great-american-chestnut-abundance",
+      "ogTitle": "The Great American Chestnut: A Story of Abundance Lost and Hope Restored",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "BlogPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 8563,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "BlogPosting"
+      ]
+    },
+    {
+      "path": "/blog/how-to-apply-for-season-2",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/blog/how-to-apply-for-season-2",
+      "ms": 235,
+      "title": "How to Apply for Season 2: Complete Application Guide | ReGen Civics Blog",
+      "description": "Step-by-step tutorial on submitting your land project application for the next ReGen Civics season. Learn what information you need and how to present your project effectively.",
+      "canonical": "https://regencivics.earth/blog/how-to-apply-for-season-2",
+      "ogTitle": "How to Apply for Season 2: Complete Application Guide",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "BlogPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 6367,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "BlogPosting"
+      ]
+    },
+    {
+      "path": "/blog/how-to-set-up-player-profile",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/blog/how-to-set-up-player-profile",
+      "ms": 293,
+      "title": "How to Set Up Your Player Profile: Connect to the Game | ReGen Civics Blog",
+      "description": "Complete guide to creating your ReGen Games player profile and linking your Base blockchain account through Hypha DAO.",
+      "canonical": "https://regencivics.earth/blog/how-to-set-up-player-profile",
+      "ogTitle": "How to Set Up Your Player Profile: Connect to the Game",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "BlogPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 6743,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "BlogPosting"
+      ]
+    },
+    {
+      "path": "/blog/how-to-use-contribution-calculator",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/blog/how-to-use-contribution-calculator",
+      "ms": 292,
+      "title": "How to Use the Contribution Calculators: Measure Your Full Value | ReGen Civics Blog",
+      "description": "Learn how to use our 9 Forms of Capital calculator to measure and communicate your complete contribution potential beyond just money.",
+      "canonical": "https://regencivics.earth/blog/how-to-use-contribution-calculator",
+      "ogTitle": "How to Use the Contribution Calculators: Measure Your Full Value",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "BlogPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 7199,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "BlogPosting"
+      ]
+    },
+    {
+      "path": "/blog/introducing-games-and-quests",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/blog/introducing-games-and-quests",
+      "ms": 233,
+      "title": "Introducing Games and Quests: Play Your Way to Regeneration | ReGen Civics Blog",
+      "description": "Discover how ReGen Civics transforms regenerative action into an engaging game experience. Learn about quests, tokens, and how playing can change the world.",
+      "canonical": "https://regencivics.earth/blog/introducing-games-and-quests",
+      "ogTitle": "Introducing Games and Quests: Play Your Way to Regeneration",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "BlogPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 6063,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "BlogPosting"
+      ]
+    },
+    {
+      "path": "/blog/more-than-one-honeymoon",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/blog/more-than-one-honeymoon",
+      "ms": 270,
+      "title": "You're Allowed to Have More Than One Honeymoon | ReGen Civics Blog",
+      "description": "You are allowed to take a week, put your love at the center of it, and go. The old ritual was a full moon of honey and healing. You should get to take that week as many times as your love needs it.",
+      "canonical": "https://regencivics.earth/blog/more-than-one-honeymoon",
+      "ogTitle": "You",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "BlogPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 9259,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "BlogPosting"
+      ]
+    },
+    {
+      "path": "/blog/regen-civics-runs-on-base",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/blog/regen-civics-runs-on-base",
+      "ms": 226,
+      "title": "ReGen Civics Runs on Base: Why We Chose Coinbase's Blockchain via Hypha DAO | ReGen Civics Blog",
+      "description": "Our governance and treasury now live on Base, Coinbase",
+      "canonical": "https://regencivics.earth/blog/regen-civics-runs-on-base",
+      "ogTitle": "ReGen Civics Runs on Base: Why We Chose Coinbase",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "BlogPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 7205,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "BlogPosting"
+      ]
+    },
+    {
+      "path": "/blog/remembering-our-roots",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/blog/remembering-our-roots",
+      "ms": 343,
+      "title": "Remembering Our Roots: A Brief History of SEEDS | ReGen Civics Blog",
+      "description": "From a bold question to a global movement. The story of how SEEDS began, crashed, and rose again with a new vision for regenerative economics.",
+      "canonical": "https://regencivics.earth/blog/remembering-our-roots",
+      "ogTitle": "Remembering Our Roots: A Brief History of SEEDS",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "BlogPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 3895,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "BlogPosting"
+      ]
+    },
+    {
+      "path": "/blog/remembering-season-1",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/blog/remembering-season-1",
+      "ms": 219,
+      "title": "Remembering Season 1: Our First Regenerative Land Projects | ReGen Civics Blog",
+      "description": "A look back at the pioneering land projects that launched the ReGen Civics movement, from California to Costa Rica, Portugal to Ecuador.",
+      "canonical": "https://regencivics.earth/blog/remembering-season-1",
+      "ogTitle": "Remembering Season 1: Our First Regenerative Land Projects",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "BlogPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2259,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "BlogPosting"
+      ]
+    },
+    {
+      "path": "/blog/the-regen-ship",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/blog/the-regen-ship",
+      "ms": 230,
+      "title": "The ReGen Ship: A Pirate Ship, a Chest of Seeds, and a Voyage You Can Book | ReGen Civics Blog",
+      "description": "She is a regenerative pirate ship with a treasure chest of seeds. Book a week aboard and sail Cascadia, visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/blog/the-regen-ship",
+      "ogTitle": "The ReGen Ship: A Pirate Ship, a Chest of Seeds, and a Voyage You Can Book",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "BlogPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 6255,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "BlogPosting"
+      ]
+    },
+    {
+      "path": "/blog/what-if-organizations-met-needs",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/blog/what-if-organizations-met-needs",
+      "ms": 220,
+      "title": "What If Organizations Were Actually Designed to Meet Human Needs? | ReGen Civics Blog",
+      "description": "Too often we hear &quot;that doesn",
+      "canonical": "https://regencivics.earth/blog/what-if-organizations-met-needs",
+      "ogTitle": "What If Organizations Were Actually Designed to Meet Human Needs?",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "BlogPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 7233,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "BlogPosting"
+      ]
+    },
+    {
+      "path": "/blog/what-makes-land-project-good-investment",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/blog/what-makes-land-project-good-investment",
+      "ms": 220,
+      "title": "What Makes a Land Project Resilient and Ready for Support | ReGen Civics Blog",
+      "description": "Five things we see in land projects that last: a clear structure, shared purpose, clear decisions, pathways through conflict, and livelihoods.",
+      "canonical": "https://regencivics.earth/blog/what-makes-land-project-good-investment",
+      "ogTitle": "What Makes a Land Project Resilient and Ready for Support",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "BlogPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 7939,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "BlogPosting"
+      ]
+    },
+    {
+      "path": "/blog/what-makes-regen-civics-different",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/blog/what-makes-regen-civics-different",
+      "ms": 215,
+      "title": "What Makes ReGen Civics Different: 7 Unique Features of Our Regenerative Platform | ReGen Civics Blog",
+      "description": "When we started building ReGen Civics, we were designing a new way for people to organize, support, and grow regenerative land projects together. Here are seven features that set our approach apart.",
+      "canonical": "https://regencivics.earth/blog/what-makes-regen-civics-different",
+      "ogTitle": "What Makes ReGen Civics Different: 7 Unique Features of Our Regenerative Platform",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "BlogPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 5755,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "BlogPosting"
+      ]
+    },
+    {
+      "path": "/blog/your-seeds-contributions-live-on",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/blog/your-seeds-contributions-live-on",
+      "ms": 286,
+      "title": "Your SEEDS Contributions Live On | ReGen Civics Blog",
+      "description": "If you spent years contributing to SEEDS, Hypha, or other regenerative projects and were never fully compensated, your contributions could live on in ReGen Civics.",
+      "canonical": "https://regencivics.earth/blog/your-seeds-contributions-live-on",
+      "ogTitle": "Your SEEDS Contributions Live On",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "BlogPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 16787,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "BlogPosting"
+      ]
+    },
+    {
+      "path": "/board",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/board",
+      "ms": 319,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/board",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/bounties",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/bounties",
+      "ms": 370,
+      "title": "Open bounties",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/bounties",
+      "ogTitle": "Open bounties",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "ItemList"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2619,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "ItemList"
+      ]
+    },
+    {
+      "path": "/builders-pool",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/builders-pool",
+      "ms": 213,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/builders-pool",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/calculator",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/calculator",
+      "ms": 213,
+      "title": "Contribution Calculator: ReGen Civics",
+      "description": "Claim your regenerative work in the ReGen Game across the nine forms of capital.",
+      "canonical": "https://regencivics.earth/calculator",
+      "ogTitle": "Contribution Calculator: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2193,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/campaign-updates/unsubscribe",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/campaign-updates/unsubscribe",
+      "ms": 201,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/campaign-updates/unsubscribe",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/campaigns",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/campaigns",
+      "ms": 363,
+      "title": "Land project campaigns",
+      "description": "Crowdpooling coordinates and accounts for what people bring to land projects: time, things, skills, land and money. Money goes through outside partners each project holds, never through ReGen Civics. The campaigns shown today are examples; real campaigns open when Season 2 starts crowdpooling.",
+      "canonical": "https://regencivics.earth/campaigns",
+      "ogTitle": "Land project campaigns",
+      "ogImage": "https://regencivics.earth/og/crowd-pooling.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "ItemList"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2705,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "ItemList"
+      ]
+    },
+    {
+      "path": "/checkin",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/checkin",
+      "ms": 212,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/checkin",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/claim-seeds",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/claim-seeds",
+      "ms": 224,
+      "title": "Claim SEEDS: ReGen Civics",
+      "description": "Former SEEDS token holders can claim their $ReGen allocation here.",
+      "canonical": "https://regencivics.earth/claim-seeds",
+      "ogTitle": "Claim SEEDS: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/co-creators-guide",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/co-creators-guide",
+      "ms": 230,
+      "title": "Co-Creators Guide: ReGen Civics",
+      "description": "A guide for co-creators building the ReGenerative Renaissance together.",
+      "canonical": "https://regencivics.earth/co-creators-guide",
+      "ogTitle": "Co-Creators Guide: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/community",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community",
+      "ms": 394,
+      "title": "Community: ReGen Civics",
+      "description": "A growing network of regenerators, land projects, and organizations building the ReGenerative Renaissance together.",
+      "canonical": "https://regencivics.earth/community",
+      "ogTitle": "Community: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/community.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1097,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/community/chains",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/chains",
+      "ms": 220,
+      "title": "Community: ReGen Civics",
+      "description": "A growing network of regenerators, land projects, and organizations building the ReGenerative Renaissance together.",
+      "canonical": "https://regencivics.earth/community/chains",
+      "ogTitle": "Community: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/community.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/community/decisions",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/assembly",
+      "ms": 1756,
+      "title": "Assembly | ReGen Civics",
+      "description": "The Game",
+      "canonical": "https://regencivics.earth/assembly",
+      "ogTitle": "Assembly | ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2587,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/community/decisions/stories",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/decisions/stories",
+      "ms": 1085,
+      "title": "Community: ReGen Civics",
+      "description": "A growing network of regenerators, land projects, and organizations building the ReGenerative Renaissance together.",
+      "canonical": "https://regencivics.earth/community/decisions/stories",
+      "ogTitle": "Community: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/community.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/community/guidelines",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/guidelines",
+      "ms": 1226,
+      "title": "Community agreements",
+      "description": "A growing network of regenerators, land projects, and organizations building the ReGenerative Renaissance together.",
+      "canonical": "https://regencivics.earth/community/guidelines",
+      "ogTitle": "Community agreements",
+      "ogImage": "https://regencivics.earth/og/community.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "ItemList"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 725,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": [
+        "ItemList"
+      ]
+    },
+    {
+      "path": "/community/lessons",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/tag/lesson",
+      "ms": 3164,
+      "title": "Community: ReGen Civics",
+      "description": "A growing network of regenerators, land projects, and organizations building the ReGenerative Renaissance together.",
+      "canonical": "https://regencivics.earth/community/tag/lesson",
+      "ogTitle": "Community: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/community.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/community/members",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/members",
+      "ms": 693,
+      "title": "Community: ReGen Civics",
+      "description": "A growing network of regenerators, land projects, and organizations building the ReGenerative Renaissance together.",
+      "canonical": "https://regencivics.earth/community/members",
+      "ogTitle": "Community: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/community.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/community/new",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/new",
+      "ms": 689,
+      "title": "Community: ReGen Civics",
+      "description": "A growing network of regenerators, land projects, and organizations building the ReGenerative Renaissance together.",
+      "canonical": "https://regencivics.earth/community/new",
+      "ogTitle": "Community: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/community.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/community/offering-support",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/tag/offering-support",
+      "ms": 910,
+      "title": "Community: ReGen Civics",
+      "description": "A growing network of regenerators, land projects, and organizations building the ReGenerative Renaissance together.",
+      "canonical": "https://regencivics.earth/community/tag/offering-support",
+      "ogTitle": "Community: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/community.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/community/post/590",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/590",
+      "ms": 1140,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/590",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=590",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 4461,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/591",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/591",
+      "ms": 788,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/591",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=591",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 7491,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/592",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/592",
+      "ms": 879,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/592",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=592",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 4457,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/593",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/593",
+      "ms": 878,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/593",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=593",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 7029,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/594",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/594",
+      "ms": 653,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/594",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=594",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 4173,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/595",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/595",
+      "ms": 661,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/595",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=595",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 3647,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/596",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/596",
+      "ms": 703,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/596",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=596",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 6385,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/597",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/597",
+      "ms": 729,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/597",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=597",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 4635,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/598",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/598",
+      "ms": 727,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/598",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=598",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 4799,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/599",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/599",
+      "ms": 671,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/599",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=599",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 7137,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/600",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/600",
+      "ms": 659,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/600",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=600",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 7241,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/601",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/601",
+      "ms": 659,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/601",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=601",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2187,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/602",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/602",
+      "ms": 657,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/602",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=602",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1701,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/603",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/603",
+      "ms": 646,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/603",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=603",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2005,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/607",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/607",
+      "ms": 656,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/607",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=607",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2681,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/608",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/608",
+      "ms": 656,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/608",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=608",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2545,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/609",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/609",
+      "ms": 742,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/609",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=609",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2749,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/610",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/610",
+      "ms": 666,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/610",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=610",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 6257,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/611",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/611",
+      "ms": 703,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/611",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=611",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 5903,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/612",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/612",
+      "ms": 783,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/612",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=612",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 4987,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/613",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/613",
+      "ms": 703,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/613",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=613",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2789,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/614",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/614",
+      "ms": 799,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/614",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=614",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2873,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/615",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/615",
+      "ms": 799,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/615",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=615",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2701,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/616",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/616",
+      "ms": 699,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/616",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=616",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2919,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/617",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/617",
+      "ms": 863,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/617",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=617",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 6005,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/618",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/618",
+      "ms": 660,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/618",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=618",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 5531,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/619",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/619",
+      "ms": 669,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/619",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=619",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 6393,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/620",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/620",
+      "ms": 648,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/620",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=620",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2609,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/624",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/624",
+      "ms": 670,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/624",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=624",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 399,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/626",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/626",
+      "ms": 650,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/626",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=626",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1407,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/635",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/635",
+      "ms": 643,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/635",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=635",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1885,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/637",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/637",
+      "ms": 648,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/637",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=637",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1575,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/638",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/638",
+      "ms": 652,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/638",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=638",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1539,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/639",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/639",
+      "ms": 718,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/639",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=639",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 5117,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/640",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/640",
+      "ms": 717,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/640",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=640",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 359,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/641",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/641",
+      "ms": 643,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/641",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=641",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 359,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/642",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/642",
+      "ms": 639,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/642",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=642",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 359,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/643",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/643",
+      "ms": 771,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/643",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=643",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 533,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/644",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/644",
+      "ms": 819,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/644",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=644",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 497,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/645",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/645",
+      "ms": 654,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/645",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=645",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 599,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/646",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/646",
+      "ms": 654,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/646",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=646",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 477,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/647",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/647",
+      "ms": 797,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/647",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=647",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 4461,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/648",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/648",
+      "ms": 677,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/648",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=648",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2869,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/649",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/649",
+      "ms": 677,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/649",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=649",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2411,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/650",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/650",
+      "ms": 669,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/650",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=650",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 493,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/651",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/651",
+      "ms": 716,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/651",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=651",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 559,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/652",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/652",
+      "ms": 685,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/652",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=652",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 585,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/653",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/653",
+      "ms": 846,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/653",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=653",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 607,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/654",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/654",
+      "ms": 684,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/654",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=654",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1071,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/655",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/655",
+      "ms": 674,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/655",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=655",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1319,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/656",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/656",
+      "ms": 673,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/656",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=656",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 359,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/657",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/657",
+      "ms": 659,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/657",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=657",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 359,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/661",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/661",
+      "ms": 673,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/661",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=661",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1925,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/662",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/662",
+      "ms": 653,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/662",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=662",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1443,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/663",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/663",
+      "ms": 633,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/663",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=663",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 997,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/664",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/664",
+      "ms": 652,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/664",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=664",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 16187,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/665",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/665",
+      "ms": 836,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/665",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=665",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 40257,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/666",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/666",
+      "ms": 657,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/666",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=666",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 4515,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/667",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/667",
+      "ms": 657,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/667",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=667",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 6135,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/668",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/668",
+      "ms": 658,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/668",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=668",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 8823,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/669",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/669",
+      "ms": 647,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/669",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=669",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 6663,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/670",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/670",
+      "ms": 645,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/670",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=670",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 7677,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/671",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/671",
+      "ms": 659,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/671",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=671",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 21763,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/672",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/672",
+      "ms": 646,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/672",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=672",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 359,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/673",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/673",
+      "ms": 658,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/673",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=673",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 359,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/674",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/674",
+      "ms": 670,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/674",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=674",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 5163,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/675",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/675",
+      "ms": 658,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/675",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=675",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 3677,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/676",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/676",
+      "ms": 670,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/676",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=676",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2135,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/677",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/677",
+      "ms": 655,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/677",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=677",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 7533,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/678",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/678",
+      "ms": 663,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/678",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=678",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 6351,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/679",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/679",
+      "ms": 666,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/679",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=679",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 7355,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/680",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/680",
+      "ms": 694,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/680",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=680",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 7311,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/681",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/681",
+      "ms": 693,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/681",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=681",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 6039,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/682",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/682",
+      "ms": 695,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/682",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=682",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 6393,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/683",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/683",
+      "ms": 695,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/683",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=683",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 5707,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/684",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/684",
+      "ms": 693,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/684",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=684",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 5707,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/685",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/685",
+      "ms": 694,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/685",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=685",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 3697,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/686",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/686",
+      "ms": 662,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/686",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=686",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 3475,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/687",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/687",
+      "ms": 653,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/687",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=687",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 3495,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/688",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/688",
+      "ms": 656,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/688",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=688",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 3805,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/697",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/697",
+      "ms": 657,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/697",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=697",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 6337,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/698",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/698",
+      "ms": 664,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/698",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=698",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 609,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/699",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/699",
+      "ms": 668,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/699",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=699",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 8137,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/post/700",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/post/700",
+      "ms": 652,
+      "title": "(left out of the stored copy)",
+      "description": "(left out of the stored copy)",
+      "canonical": "https://regencivics.earth/community/post/700",
+      "ogTitle": "(left out of the stored copy)",
+      "ogImage": "https://regencivics.earth/api/og?type=forum&amp;id=700",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DiscussionForumPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 7281,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DiscussionForumPosting"
+      ]
+    },
+    {
+      "path": "/community/quests",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/quests",
+      "ms": 226,
+      "title": "Community: ReGen Civics",
+      "description": "A growing network of regenerators, land projects, and organizations building the ReGenerative Renaissance together.",
+      "canonical": "https://regencivics.earth/community/quests",
+      "ogTitle": "Community: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/community.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/community/seeking-support",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/tag/seeking-support",
+      "ms": 653,
+      "title": "Community: ReGen Civics",
+      "description": "A growing network of regenerators, land projects, and organizations building the ReGenerative Renaissance together.",
+      "canonical": "https://regencivics.earth/community/tag/seeking-support",
+      "ogTitle": "Community: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/community.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/community/seeking-team",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/community/seeking-team",
+      "ms": 281,
+      "title": "Community: ReGen Civics",
+      "description": "A growing network of regenerators, land projects, and organizations building the ReGenerative Renaissance together.",
+      "canonical": "https://regencivics.earth/community/seeking-team",
+      "ogTitle": "Community: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/community.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/compare-projects",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/compare-projects",
+      "ms": 315,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/compare-projects",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/connect",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/connect",
+      "ms": 314,
+      "title": "Connect: ReGen Civics",
+      "description": "Join the conversation. Find us on WhatsApp, Discord, and beyond.",
+      "canonical": "https://regencivics.earth/connect",
+      "ogTitle": "Connect: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/connect.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1827,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/create-campaign",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/create-campaign",
+      "ms": 217,
+      "title": "Bring your land project to crowdpooling: ReGen Civics",
+      "description": "What a land project shows before its crowdpooling campaign opens, and how to start one.",
+      "canonical": "https://regencivics.earth/create-campaign",
+      "ogTitle": "Bring your land project to crowdpooling: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1741,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/crowd-pooling",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/crowd-pooling",
+      "ms": 216,
+      "title": "Map your Character Gifts: ReGen Civics",
+      "description": "Crowdpooling coordinates and accounts for what people bring to land projects: time, things, skills, land and money. Money goes through outside partners each project holds, never through ReGen Civics. The campaigns shown today are examples; real campaigns open when Season 2 starts crowdpooling.",
+      "canonical": "https://regencivics.earth/crowd-pooling",
+      "ogTitle": "Map your Character Gifts: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/crowd-pooling.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2381,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/crowd-pooling-projects",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/campaigns",
+      "ms": 413,
+      "title": "Land project campaigns",
+      "description": "Crowdpooling coordinates and accounts for what people bring to land projects: time, things, skills, land and money. Money goes through outside partners each project holds, never through ReGen Civics. The campaigns shown today are examples; real campaigns open when Season 2 starts crowdpooling.",
+      "canonical": "https://regencivics.earth/campaigns",
+      "ogTitle": "Land project campaigns",
+      "ogImage": "https://regencivics.earth/og/crowd-pooling.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "ItemList"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2705,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "ItemList"
+      ]
+    },
+    {
+      "path": "/crowdpool",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/crowd-pooling",
+      "ms": 411,
+      "title": "Map your Character Gifts: ReGen Civics",
+      "description": "Crowdpooling coordinates and accounts for what people bring to land projects: time, things, skills, land and money. Money goes through outside partners each project holds, never through ReGen Civics. The campaigns shown today are examples; real campaigns open when Season 2 starts crowdpooling.",
+      "canonical": "https://regencivics.earth/crowd-pooling",
+      "ogTitle": "Map your Character Gifts: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/crowd-pooling.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2381,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/custom-games",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/custom-games",
+      "ms": 352,
+      "title": "Custom Games for Land Projects: ReGen Civics",
+      "description": "Your own coordination game: your domain, your brand, your data. Built with ReGen Civics, owned 100% by your project.",
+      "canonical": "https://regencivics.earth/custom-games",
+      "ogTitle": "Custom Games for Land Projects: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 3295,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/custom-games/apply",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/custom-games/apply",
+      "ms": 348,
+      "title": "Design Your Game: Custom Games Application | ReGen Civics",
+      "description": "Start your project",
+      "canonical": "https://regencivics.earth/custom-games/apply",
+      "ogTitle": "Design Your Game: Custom Games Application | ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/disclaimers",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/disclaimers",
+      "ms": 348,
+      "title": "Disclaimers: ReGen Civics",
+      "description": "Legal disclaimers for the ReGen Civics website and platform.",
+      "canonical": "https://regencivics.earth/disclaimers",
+      "ogTitle": "Disclaimers: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/economy",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/bionomics",
+      "ms": 533,
+      "title": "Bionomics: ReGen Civics",
+      "description": "A living economy modelled on ecosystems. How ReGen Civics builds bioregional value flows.",
+      "canonical": "https://regencivics.earth/bionomics",
+      "ogTitle": "Bionomics: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/bionomics.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1899,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/email-preferences",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/email-preferences",
+      "ms": 208,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/email-preferences",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/features",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/features",
+      "ms": 203,
+      "title": "Feature Suggestions: ReGen Civics",
+      "description": "Suggest and vote on new features for the ReGen Civics platform.",
+      "canonical": "https://regencivics.earth/features",
+      "ogTitle": "Feature Suggestions: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/features.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/federation",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/network",
+      "ms": 515,
+      "title": "The Network of Regenerative Games: ReGen Civics",
+      "description": "Land projects running their own coordination game, built with ReGen Civics and owned outright by the project.",
+      "canonical": "https://regencivics.earth/network",
+      "ogTitle": "The Network of Regenerative Games: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "CollectionPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2177,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "CollectionPage"
+      ]
+    },
+    {
+      "path": "/fund",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/fund",
+      "ms": 207,
+      "title": "ReGen Network Cooperative: In formation",
+      "description": "The ReGen Network Cooperative is a cooperative treasury in formation, where land projects and people pool resources and co-own each other",
+      "canonical": "https://regencivics.earth/fund",
+      "ogTitle": "ReGen Network Cooperative: In formation",
+      "ogImage": "https://regencivics.earth/og/fund.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 7387,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/game",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/game",
+      "ms": 199,
+      "title": "The Infinite Game: ReGen Civics",
+      "description": "A real-world game for the ReGenerative Renaissance. Complete quests, earn $ReGen tokens, and help build the world we all want to live in.",
+      "canonical": "https://regencivics.earth/game",
+      "ogTitle": "The Infinite Game: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/game.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2009,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/game-mechanics",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/game-mechanics",
+      "ms": 258,
+      "title": "Game Mechanics: ReGen Civics",
+      "description": "See every variable that powers the game. Simulate changes. Export proposals.",
+      "canonical": "https://regencivics.earth/game-mechanics",
+      "ogTitle": "Game Mechanics: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/game-mechanics.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1315,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/glossary",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/glossary",
+      "ms": 240,
+      "title": "Glossary: ReGen Civics",
+      "description": "Key terms and concepts in the ReGen Civics ecosystem.",
+      "canonical": "https://regencivics.earth/glossary",
+      "ogTitle": "Glossary: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "DefinedTermSet"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 4823,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "DefinedTermSet"
+      ]
+    },
+    {
+      "path": "/gov/create",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/gov/create",
+      "ms": 257,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/gov/create",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/governance",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/governance",
+      "ms": 246,
+      "title": "Governance: ReGen Civics",
+      "description": "Voice-based governance rooted in land and contribution. How ReGen Civics makes decisions, and who has a say.",
+      "canonical": "https://regencivics.earth/governance",
+      "ogTitle": "Governance: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/governance.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1779,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/heal-the-land",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/heal-the-land",
+      "ms": 218,
+      "title": "Heal the Land, Heal Ourselves | Church of the Regenerative Earth",
+      "description": "A community healing ministry offering free food, gardening days, and land residency. For land project sponsors: free Game Building.",
+      "canonical": "https://regencivics.earth/heal-the-land",
+      "ogTitle": "Heal the Land, Heal Ourselves | Church of the Regenerative Earth",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1037,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/hymn-book",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/hymn-book",
+      "ms": 247,
+      "title": "Hymn Book: ReGen Civics",
+      "description": "Songs of the ReGenerative Renaissance. A growing collection of hymns from the movement.",
+      "canonical": "https://regencivics.earth/hymn-book",
+      "ogTitle": "Hymn Book: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/hymn-book.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/interop-sessions",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/interop-sessions",
+      "ms": 219,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/interop-sessions",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/investmentform",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/loi",
+      "ms": 423,
+      "title": "Sign a Letter of Intent: ReGen Civics",
+      "description": "A letter of intent is not binding and no money moves when you sign it. When $20 million is signed, we",
+      "canonical": "https://regencivics.earth/loi",
+      "ogTitle": "Sign a Letter of Intent: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2975,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/investor",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/loi",
+      "ms": 388,
+      "title": "Sign a Letter of Intent: ReGen Civics",
+      "description": "A letter of intent is not binding and no money moves when you sign it. When $20 million is signed, we",
+      "canonical": "https://regencivics.earth/loi",
+      "ogTitle": "Sign a Letter of Intent: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2975,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/investor-contact",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/investor/contact",
+      "ms": 394,
+      "title": "Partner Contact: ReGen Civics",
+      "description": "Get in touch with the ReGen Civics team about partnerships.",
+      "canonical": "https://regencivics.earth/investor/contact",
+      "ogTitle": "Partner Contact: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/investor-form",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/loi",
+      "ms": 394,
+      "title": "Sign a Letter of Intent: ReGen Civics",
+      "description": "A letter of intent is not binding and no money moves when you sign it. When $20 million is signed, we",
+      "canonical": "https://regencivics.earth/loi",
+      "ogTitle": "Sign a Letter of Intent: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2975,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/investor/contact",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/investor/contact",
+      "ms": 250,
+      "title": "Partner Contact: ReGen Civics",
+      "description": "Get in touch with the ReGen Civics team about partnerships.",
+      "canonical": "https://regencivics.earth/investor/contact",
+      "ogTitle": "Partner Contact: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/land",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/land",
+      "ms": 240,
+      "title": "Land Projects: ReGen Civics",
+      "description": "Regenerative land projects healing soils, communities, and bioregions.",
+      "canonical": "https://regencivics.earth/land",
+      "ogTitle": "Land Projects: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/land.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1643,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/learn",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/learn",
+      "ms": 239,
+      "title": "Learn: Land, Community, Funding, Governance | ReGen Civics",
+      "description": "Practical answers on starting a community on your land, intentional community structures and funding, ecovillages, governance models, crowd pooling, and the nine forms of capital.",
+      "canonical": "https://regencivics.earth/learn",
+      "ogTitle": "Learn: Land, Community, Funding, Governance | ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "CollectionPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 5477,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "CollectionPage"
+      ]
+    },
+    {
+      "path": "/learn/community-governance-models",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/learn/community-governance-models",
+      "ms": 247,
+      "title": "Community Governance Models Compared: Consensus, Sociocracy, DAO | ReGen Civics",
+      "description": "Consensus, consent, sociocracy, holacracy, majority vote, and token-weighted DAO governance compared side by side: how a decision passes, what each is strong at, where each one breaks, and where it came from.",
+      "canonical": "https://regencivics.earth/learn/community-governance-models",
+      "ogTitle": "Community Governance Models Compared: Consensus, Sociocracy, DAO | ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 15421,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/learn/crowd-pooling",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/learn/crowd-pooling",
+      "ms": 229,
+      "title": "Crowd Pooling: Everything a Land Project Needs, Beyond Cash | ReGen Civics",
+      "description": "Crowd pooling is crowdfunding for hours, tools, materials, equipment loans, skills, and knowledge. How the ReGen Civics needs registry, claim lifecycle, and nine-capital tracking work, and where the money actually goes.",
+      "canonical": "https://regencivics.earth/learn/crowd-pooling",
+      "ogTitle": "Crowd Pooling: Everything a Land Project Needs, Beyond Cash | ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 16767,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/learn/how-to-start-an-ecovillage",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/learn/how-to-start-an-ecovillage",
+      "ms": 217,
+      "title": "How to Start an Ecovillage: The Build Sequence | ReGen Civics",
+      "description": "A phase-by-phase sequence for starting an ecovillage: founding group, site, entity, water and access, first dwellings, and the local economy that keeps it alive. What stalls each phase and how to clear it.",
+      "canonical": "https://regencivics.earth/learn/how-to-start-an-ecovillage",
+      "ogTitle": "How to Start an Ecovillage: The Build Sequence | ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 14095,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/learn/intentional-community-structures",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/learn/intentional-community-structures",
+      "ms": 258,
+      "title": "Intentional Community Structures and Funding Options | ReGen Civics",
+      "description": "How intentional communities hold land and pay for it: LLCs, housing co-ops, community land trusts, nonprofits, and the funding each one supports. Comparison tables plus what each option asks of you.",
+      "canonical": "https://regencivics.earth/learn/intentional-community-structures",
+      "ogTitle": "Intentional Community Structures and Funding Options | ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 17143,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/learn/nine-forms-of-capital",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/learn/nine-forms-of-capital",
+      "ms": 219,
+      "title": "Nine Forms of Capital: Why We Added Health to the Eight | ReGen Civics",
+      "description": "ReGen Civics measures nine forms of capital: the eight from Roland and Landua plus health capital. What health capital covers, why the original eight have no place for it, and how all nine are tracked.",
+      "canonical": "https://regencivics.earth/learn/nine-forms-of-capital",
+      "ogTitle": "Nine Forms of Capital: Why We Added Health to the Eight | ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 15609,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/learn/start-a-community-on-your-land",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/learn/start-a-community-on-your-land",
+      "ms": 225,
+      "title": "I Have Land and Want to Start a Community: Where to Begin | ReGen Civics",
+      "description": "Settle title, membership, and decision rights in writing before anyone moves in. A practical first-year sequence for landowners starting an intentional community, from the ReGen Civics incubator.",
+      "canonical": "https://regencivics.earth/learn/start-a-community-on-your-land",
+      "ogTitle": "I Have Land and Want to Start a Community: Where to Begin | ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 16981,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/local-food-economy",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/bionomics",
+      "ms": 412,
+      "title": "Bionomics: ReGen Civics",
+      "description": "A living economy modelled on ecosystems. How ReGen Civics builds bioregional value flows.",
+      "canonical": "https://regencivics.earth/bionomics",
+      "ogTitle": "Bionomics: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/bionomics.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1899,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/loi",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/loi",
+      "ms": 218,
+      "title": "Sign a Letter of Intent: ReGen Civics",
+      "description": "A letter of intent is not binding and no money moves when you sign it. When $20 million is signed, we",
+      "canonical": "https://regencivics.earth/loi",
+      "ogTitle": "Sign a Letter of Intent: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2975,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/map",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/map",
+      "ms": 221,
+      "title": "Regenerative Land Map: ReGen Civics",
+      "description": "Explore a living map of regenerative land projects and organizations across the globe.",
+      "canonical": "https://regencivics.earth/map",
+      "ogTitle": "Regenerative Land Map: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/map.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/marketplace",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/marketplace",
+      "ms": 228,
+      "title": "Connection Hub: ReGen Civics",
+      "description": "Share what you can offer and find help with what you need. A space for regenerators to connect.",
+      "canonical": "https://regencivics.earth/marketplace",
+      "ogTitle": "Connection Hub: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1025,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/messages",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/messages",
+      "ms": 211,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/messages",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/multiplayer",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/multiplayer",
+      "ms": 217,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/multiplayer",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/my-applications",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/my-applications",
+      "ms": 224,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/my-applications",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/network",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/network",
+      "ms": 229,
+      "title": "The Network of Regenerative Games: ReGen Civics",
+      "description": "Land projects running their own coordination game, built with ReGen Civics and owned outright by the project.",
+      "canonical": "https://regencivics.earth/network",
+      "ogTitle": "The Network of Regenerative Games: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "CollectionPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2177,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "CollectionPage"
+      ]
+    },
+    {
+      "path": "/newsletter",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/newsletter",
+      "ms": 228,
+      "title": "Newsletter: ReGen Civics",
+      "description": "Stay updated on the ReGenerative Renaissance. Community news, season updates, and quest announcements.",
+      "canonical": "https://regencivics.earth/newsletter",
+      "ogTitle": "Newsletter: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/newsletter/confirm",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/newsletter/confirm",
+      "ms": 218,
+      "title": "Newsletter: ReGen Civics",
+      "description": "Stay updated on the ReGenerative Renaissance. Community news, season updates, and quest announcements.",
+      "canonical": "https://regencivics.earth/newsletter/confirm",
+      "ogTitle": "Newsletter: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/notifications",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/notifications",
+      "ms": 228,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/notifications",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/offer",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/offer",
+      "ms": 231,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/offer",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/opportunity",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/opportunity",
+      "ms": 238,
+      "title": "The Cooperative Treasury: ReGen Network Cooperative | ReGen Civics",
+      "description": "The ReGen Network Cooperative is a cooperative treasury in formation, where land projects and people pool resources and co-own each other",
+      "canonical": "https://regencivics.earth/opportunity",
+      "ogTitle": "The Cooperative Treasury: ReGen Network Cooperative | ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/opportunity.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 7463,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/play",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/play",
+      "ms": 233,
+      "title": "Play the Game: ReGen Civics",
+      "description": "Complete quests, earn $ReGen tokens, and contribute to regenerative projects. The Infinite Game is open to everyone.",
+      "canonical": "https://regencivics.earth/play",
+      "ogTitle": "Play the Game: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2025,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/plays",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/plays",
+      "ms": 237,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/plays",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/plays/submit",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/plays/submit",
+      "ms": 205,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/plays/submit",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/preferences",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/preferences",
+      "ms": 219,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/preferences",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/privacy-policy",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/privacy-policy",
+      "ms": 219,
+      "title": "Privacy Policy: ReGen Civics",
+      "description": "How ReGen Civics handles your data.",
+      "canonical": "https://regencivics.earth/privacy-policy",
+      "ogTitle": "Privacy Policy: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/profile",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/profile",
+      "ms": 219,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/profile",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/project/c79-harmony-valley-ecovillage",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/project/c79-harmony-valley-ecovillage",
+      "ms": 1885,
+      "title": "Contribute to Harmony Valley Ecovillage | ReGen Civics",
+      "description": "14 needs still open. 6 roles, 5 things, 2 shifts, 1 session. A 150-acre regenerative community focused on permaculture, food forests, and sustainable housing fo",
+      "canonical": "https://regencivics.earth/project/c79-harmony-valley-ecovillage",
+      "ogTitle": "Contribute to Harmony Valley Ecovillage | ReGen Civics",
+      "ogImage": "https://regencivics.earth/api/og?type=project&amp;key=c79-harmony-valley-ecovillage",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "Project"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2089,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "Project"
+      ]
+    },
+    {
+      "path": "/project/c80-terra-nova-regenerative-farm",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/project/c80-terra-nova-regenerative-farm",
+      "ms": 2338,
+      "title": "Contribute to Terra Nova Regenerative Farm | ReGen Civics",
+      "description": "12 needs still open. 5 roles, 4 things, 2 shifts, 1 session. Converting 200 hectares of degraded farmland into a thriving regenerative agriculture demonstration",
+      "canonical": "https://regencivics.earth/project/c80-terra-nova-regenerative-farm",
+      "ogTitle": "Contribute to Terra Nova Regenerative Farm | ReGen Civics",
+      "ogImage": "https://regencivics.earth/api/og?type=project&amp;key=c80-terra-nova-regenerative-farm",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "Project"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2061,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "Project"
+      ]
+    },
+    {
+      "path": "/project/c81-pachamama-learning-village",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/project/c81-pachamama-learning-village",
+      "ms": 1882,
+      "title": "Contribute to Pachamama Learning Village | ReGen Civics",
+      "description": "12 needs still open. 5 roles, 4 things, 2 shifts, 1 session. An indigenous-led project creating a learning center for traditional ecological knowledge and moder",
+      "canonical": "https://regencivics.earth/project/c81-pachamama-learning-village",
+      "ogTitle": "Contribute to Pachamama Learning Village | ReGen Civics",
+      "ogImage": "https://regencivics.earth/api/og?type=project&amp;key=c81-pachamama-learning-village",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "Project"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2171,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "Project"
+      ]
+    },
+    {
+      "path": "/project/c82-rewild-britain-sanctuary",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/project/c82-rewild-britain-sanctuary",
+      "ms": 2338,
+      "title": "Contribute to Rewild Britain Sanctuary | ReGen Civics",
+      "description": "13 needs still open. 6 roles, 4 things, 2 shifts, 1 session. A 500-acre rewilding project restoring native forests and creating wildlife corridors in the Scotti",
+      "canonical": "https://regencivics.earth/project/c82-rewild-britain-sanctuary",
+      "ogTitle": "Contribute to Rewild Britain Sanctuary | ReGen Civics",
+      "ogImage": "https://regencivics.earth/api/og?type=project&amp;key=c82-rewild-britain-sanctuary",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "Project"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2093,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "Project"
+      ]
+    },
+    {
+      "path": "/projects",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/campaigns",
+      "ms": 606,
+      "title": "Land project campaigns",
+      "description": "Crowdpooling coordinates and accounts for what people bring to land projects: time, things, skills, land and money. Money goes through outside partners each project holds, never through ReGen Civics. The campaigns shown today are examples; real campaigns open when Season 2 starts crowdpooling.",
+      "canonical": "https://regencivics.earth/campaigns",
+      "ogTitle": "Land project campaigns",
+      "ogImage": "https://regencivics.earth/og/crowd-pooling.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "ItemList"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2705,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "ItemList"
+      ]
+    },
+    {
+      "path": "/proposals",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/assembly",
+      "ms": 728,
+      "title": "Assembly | ReGen Civics",
+      "description": "The Game",
+      "canonical": "https://regencivics.earth/assembly",
+      "ogTitle": "Assembly | ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2587,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/quest",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/quest",
+      "ms": 226,
+      "title": "Quests: ReGen Civics",
+      "description": "Rites of passage, seasonal practices, and community challenges. Complete quests, earn tokens, and deepen your regenerative path.",
+      "canonical": "https://regencivics.earth/quest",
+      "ogTitle": "Quests: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/quest.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1141,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/recordings",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/recordings",
+      "ms": 256,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/recordings",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/regen-community-onboarding",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/regen-community-onboarding",
+      "ms": 210,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/regen-community-onboarding",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/regen-games",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/regen-games",
+      "ms": 218,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/regen-games",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/risk-disclosure",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/disclaimers",
+      "ms": 407,
+      "title": "Disclaimers: ReGen Civics",
+      "description": "Legal disclaimers for the ReGen Civics website and platform.",
+      "canonical": "https://regencivics.earth/disclaimers",
+      "ogTitle": "Disclaimers: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/schedule",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/schedule",
+      "ms": 360,
+      "title": "Upcoming sessions",
+      "description": "Live community sessions, open calls, and events. Connect with fellow regenerators and participate in the Infinite Game.",
+      "canonical": "https://regencivics.earth/schedule",
+      "ogTitle": "Upcoming sessions",
+      "ogImage": "https://regencivics.earth/og/schedule.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "ItemList"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 1045,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "ItemList"
+      ]
+    },
+    {
+      "path": "/season-schedule",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/season-schedule",
+      "ms": 215,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/season-schedule",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/season2",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/season2",
+      "ms": 207,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/season2",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 4737,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/seasons",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/seasons",
+      "ms": 214,
+      "title": "Seasons: The ReGen Civics Year",
+      "description": "The ReGen Civics year turns through four seasons: land projects design their games in winter, crowdpool in spring, build on the land in summer, and rest in fall.",
+      "canonical": "https://regencivics.earth/seasons",
+      "ogTitle": "Seasons: The ReGen Civics Year",
+      "ogImage": "https://regencivics.earth/og/seasons.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 5131,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/shape-next-session",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/shape-next-session",
+      "ms": 213,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/shape-next-session",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship",
+      "ms": 228,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2643,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/book",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/book",
+      "ms": 227,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/book",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2291,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/concierge",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/concierge",
+      "ms": 220,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/concierge",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/crew",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/crew",
+      "ms": 226,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/crew",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/crew-list/confirm",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/crew-list/confirm",
+      "ms": 214,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/crew-list/confirm",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/crew-list/unsubscribe",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/crew-list/unsubscribe",
+      "ms": 224,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/crew-list/unsubscribe",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/fleet",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/fleet",
+      "ms": 223,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/fleet",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/galley",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/galley",
+      "ms": 213,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/galley",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/giveaway",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/book",
+      "ms": 404,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/book",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2291,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/giveaway/rules",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/book",
+      "ms": 428,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/book",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2291,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/guide",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/guide",
+      "ms": 216,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/guide",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 3963,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/honeymoon",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/blog/more-than-one-honeymoon",
+      "ms": 403,
+      "title": "You're Allowed to Have More Than One Honeymoon | ReGen Civics Blog",
+      "description": "You are allowed to take a week, put your love at the center of it, and go. The old ritual was a full moon of honey and healing. You should get to take that week as many times as your love needs it.",
+      "canonical": "https://regencivics.earth/blog/more-than-one-honeymoon",
+      "ogTitle": "You",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 3,
+      "jsonldTypes": [
+        "FAQPage",
+        "BlogPosting"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 9259,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": [
+        "BlogPosting"
+      ]
+    },
+    {
+      "path": "/ship/inventory",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/inventory",
+      "ms": 205,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/inventory",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/keeper",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/keeper",
+      "ms": 204,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/keeper",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/log",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/log",
+      "ms": 207,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/log",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/map",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/map",
+      "ms": 218,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/map",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/nominate",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/quest",
+      "ms": 383,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/quest",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/quest",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/quest",
+      "ms": 211,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/quest",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/quest/rules",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/quest",
+      "ms": 395,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/quest",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/shipwright",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/shipwright",
+      "ms": 211,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/shipwright",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/terms",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/terms",
+      "ms": 208,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/terms",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2607,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/theme",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/theme",
+      "ms": 206,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/theme",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/voyage",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/voyage",
+      "ms": 205,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/voyage",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/ship/winter",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/ship/winter",
+      "ms": 389,
+      "title": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "description": "Visiting the most beautiful places on earth in reverence and regeneration.",
+      "canonical": "https://regencivics.earth/ship/winter",
+      "ogTitle": "The ReGen Ship: Sail Cascadia, Plant As You Go",
+      "ogImage": "https://regencivics.earth/images/ship/ship-zion-redrock-hero.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/showcase",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/showcase",
+      "ms": 208,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/showcase",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/sign-in",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/sign-in",
+      "ms": 262,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/sign-in",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/socials",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/socials",
+      "ms": 217,
+      "title": "Socials: ReGen Civics",
+      "description": "Find us on WhatsApp, Discord, YouTube, and beyond. Connect with the regenerative community.",
+      "canonical": "https://regencivics.earth/socials",
+      "ogTitle": "Socials: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/team",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/team",
+      "ms": 261,
+      "title": "Team: ReGen Civics",
+      "description": "The people behind ReGen Civics. Community builders, developers, land stewards, and movement catalysts.",
+      "canonical": "https://regencivics.earth/team",
+      "ogTitle": "Team: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/team.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 941,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/terms-of-use",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/terms-of-use",
+      "ms": 222,
+      "title": "Terms of Use: ReGen Civics",
+      "description": "Terms governing use of the ReGen Civics platform.",
+      "canonical": "https://regencivics.earth/terms-of-use",
+      "ogTitle": "Terms of Use: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/tokenomics",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/tokenomics",
+      "ms": 240,
+      "title": "Tokenomics: ReGen Civics",
+      "description": "Tokens in ReGen Civics record contributions and carry governance weight in the Game. They make no claim about financial value.",
+      "canonical": "https://regencivics.earth/tokenomics",
+      "ogTitle": "Tokenomics: ReGen Civics",
+      "ogImage": "https://regencivics.earth/og/tokenomics.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 2211,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/tools",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/tools",
+      "ms": 240,
+      "title": "Regen Civilization Tools Library",
+      "description": "Every tool the ReGenerative Renaissance needs. Software, hardware, governance, currency, food systems.",
+      "canonical": "https://regencivics.earth/tools",
+      "ogTitle": "Regen Civilization Tools Library",
+      "ogImage": "https://regencivics.earth/og/tools.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 811,
+      "verdict": "THIN",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/tools/submit",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/tools/submit",
+      "ms": 245,
+      "title": "Regen Civilization Tools Library",
+      "description": "Every tool the ReGenerative Renaissance needs. Software, hardware, governance, currency, food systems.",
+      "canonical": "https://regencivics.earth/tools/submit",
+      "ogTitle": "Regen Civilization Tools Library",
+      "ogImage": "https://regencivics.earth/og/tools.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/unsubscribe",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/unsubscribe",
+      "ms": 222,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/unsubscribe",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/up",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/up",
+      "ms": 215,
+      "title": "United Planet · UP.Game",
+      "description": "United Planet",
+      "canonical": "https://regencivics.earth/up",
+      "ogTitle": "United Planet · UP.Game",
+      "ogImage": "https://assets.regencivics.earth/up/brand/og-united-planet.png",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": true,
+      "agentTextLen": 3976,
+      "verdict": "FULL",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/village-os",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/village-os",
+      "ms": 205,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/village-os",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    },
+    {
+      "path": "/village-os/host",
+      "status": 200,
+      "finalUrl": "https://regencivics.earth/village-os/host",
+      "ms": 213,
+      "title": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "canonical": "https://regencivics.earth/village-os/host",
+      "ogTitle": "ReGen Civics: Infinite Game for the ReGenerative Renaissance",
+      "ogImage": "https://regencivics.earth/og-default.jpg",
+      "jsonldCount": 2,
+      "jsonldTypes": [
+        "FAQPage"
+      ],
+      "hasNoscript": false,
+      "agentTextLen": 0,
+      "verdict": "BLANK",
+      "pageSpecificJsonldTypes": []
+    }
+  ],
+  "storedCopyNote": "This stored copy leaves out the text sample of every page, and the title and description of each forum post, which are members' own words. Every measure is as the crawl took it: status, text length, verdict and the structured data types."
+}

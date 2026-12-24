@@ -127,7 +127,8 @@ export function BadgeRingAvatar({ avatarUrl, displayName, badges, size = 40, cla
         alignItems: "center",
         justifyContent: "center",
         background: "linear-gradient(135deg, #4a7c59, #7dd87d)",
-        color: "white",
+        // Dark initials: white ones read 2.8:1 on the gradient's middle (UI audit, 2026-12-23).
+        color: "#0d2818",
         fontSize: size * 0.35,
         fontWeight: 700,
       }}

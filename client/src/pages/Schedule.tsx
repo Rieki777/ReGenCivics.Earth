@@ -403,7 +403,12 @@ export default function Schedule() {
             height="1080"
             loading="lazy"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#1a472a]/70 via-[#1a472a]/50 to-[#1a472a]" />
+          {/* The veil was light in the middle, where the words are: the
+              heading's green word and the line under it read 2.4 to 3.4:1 on
+              the photo (UI audit, 2026-12-23). A shade behind the words was
+              cut off by the hero's own edge on phones, so the veil is darker:
+              over pure white the green word is 3.3:1 at 80%, 2.94:1 at 75%. */}
+          <div className="absolute inset-0 bg-gradient-to-b from-[#1a472a]/85 via-[#1a472a]/80 to-[#1a472a]" />
         </div>
         
         <div className="relative z-10 container mx-auto px-4 text-center">
@@ -416,7 +421,7 @@ export default function Schedule() {
             Upcoming <span className="text-[#7dd87d]">Episodes</span>
           </h1>
           
-          <p className="text-xl text-white/80 max-w-2xl mx-auto safe-prose">
+          <p className="text-xl text-white/90 max-w-2xl mx-auto safe-prose">
             Join our gatherings and be part of the ReGenerative Renaissance. Add events to your calendar and tune in!
           </p>
           <div className="mt-8">

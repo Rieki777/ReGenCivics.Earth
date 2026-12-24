@@ -1364,31 +1364,37 @@ export function installAuditLib() {
   const picturesLeft = () => overPictures.flatMap((it, i) => (it.rects().some((_, j) => !it.measured.has(j)) ? [i] : []));
   const bringPicture = (i, block) => overPictures[i].el.scrollIntoView({ block, inline: "center", behavior: "instant" });
   /**
-   * What the measuring found: each line that missed the bar, and each that
-   * could not be measured because it is never whole on the screen or always
-   * under a pinned bar. Lines nobody can see here (a closed panel, a slide
-   * off the side) are left out, and so are lines behind an open dialog, on
-   * purpose: nobody reads them until it closes (United Planet's oath, under
-   * its sign-in dialog, 2026-12-23).
+   * Why a passage over a picture could not be measured, judged right after
+   * the audit brought it into view by its middle, start and end: its lines
+   * on the screen now are never whole there, or always under a pinned bar.
+   * Null when none of them shows (a closed panel, a slide off the side), or
+   * when an open dialog covers them on purpose: nobody reads them until it
+   * closes (United Planet's oath, under its sign-in dialog, 2026-12-23).
+   * Miss that taught asking here: asked once at the end, after the last
+   * scroll, only the passages on the screen then were reported, and the
+   * rest dropped in silence (review of PR 289, 2026-12-23).
    */
   const behindDialog = (el, l) => {
     const layer = pinnedBy(document.elementFromPoint(l.left + l.width / 2, l.top + l.height / 2) ?? el);
     return !!layer && !layer.contains(el) && onPurpose(layer);
   };
-  const pictureFindings = () => overPictures.flatMap((it) => {
-    const out = [];
-    if (it.worst < it.need) out.push(`${it.kind} ${it.worst.toFixed(2)} < ${it.need}: ${it.who} (${it.detail}, over a picture)`);
+  const pictureMissed = (i) => {
+    const it = overPictures[i];
     const left = it.rects().filter((l, j) => !it.measured.has(j) && seenAt(l));
-    if (left.length && !left.every((l) => behindDialog(it.el, l))) {
-      const why = left.some((l) => underBar(it.el, l)) ? "always under a pinned bar" : "never whole on the screen";
-      const all = it.rects().length;
-      const part = all > 1 ? `${left.length} of ${all} lines of ${it.who}` : it.who;
-      out.push(`not measured: ${part} over a picture, ${why}, so the contrast there is unknown`);
-    }
-    return out;
-  });
+    if (!left.length || left.every((l) => behindDialog(it.el, l))) return null;
+    // A line wider than the screen is never whole on it, whatever lies over its middle.
+    const why = left.some((l) => !onScreen(l)) ? "never whole on the screen" : left.some((l) => underBar(it.el, l)) ? "always under a pinned bar" : "never whole on the screen";
+    const all = it.rects().length;
+    const part = all > 1 ? `${left.length} of ${all} lines of ${it.who}` : it.who;
+    return (it.missed = `not measured: ${part} over a picture, ${why}, so the contrast there is unknown`);
+  };
+  /** What the measuring found: each passage that missed the bar, and each that pictureMissed named. */
+  const pictureFindings = () => overPictures.flatMap((it) => [
+    ...(it.worst < it.need ? [`${it.kind} ${it.worst.toFixed(2)} < ${it.need}: ${it.who} (${it.detail}, over a picture)`] : []),
+    ...(it.missed ? [it.missed] : []),
+  ]);
 
-  window.__audit = { auditPage, snapFocusables, checkActiveFocus, coveredControls, keysTaken, scorePictureShot, pictureLines, picturesLeft, bringPicture, pictureFindings };
+  window.__audit = { auditPage, snapFocusables, checkActiveFocus, coveredControls, keysTaken, scorePictureShot, pictureLines, picturesLeft, bringPicture, pictureMissed, pictureFindings };
 }
 
 /**
@@ -1483,6 +1489,10 @@ export async function runKeyChecks(page, rootSel) {
  * where it reads fine (first full run, 2026-12-23). One that could not be
  * measured is said, not passed.
  */
+// How far the measuring goes on one page: screenshots on the way down, then
+// passages brought into view one by one. What lies past either is reported.
+const SHOTS_DOWN = 80;
+const LEFT_BROUGHT = 40;
 async function sampleOverPictures(page) {
   const first = await page.evaluate(() => window.__audit.pictureLines());
   if (!first.length) return [];
@@ -1490,6 +1500,11 @@ async function sampleOverPictures(page) {
     content: [
       "[data-audit-pix], [data-audit-pix] * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-decoration-color: transparent !important; }",
       "[data-audit-pix-icon], [data-audit-pix-icon] * { color: transparent !important; stroke: transparent !important; fill: transparent !important; }",
+      // Hit-testing looks for what lies over the words, and passes through
+      // words that take no pointer events: over a full-screen picture they
+      // read as covered by it, as if a dialog lay over them (review of PR 289,
+      // 2026-12-23). While measuring, the words take them.
+      "[data-audit-pix], [data-audit-pix-icon] { pointer-events: auto !important; }",
     ].join("\n"),
   });
   const shoot = async () => {
@@ -1502,7 +1517,7 @@ async function sampleOverPictures(page) {
   // the screen. Each step goes further down, so a line that can't be measured
   // there costs one screenshot, not a loop.
   let below = -Infinity;
-  for (let shots = 0; shots < 80; shots++) {
+  for (let shots = 0; shots < SHOTS_DOWN; shots++) {
     const next = (await page.evaluate(() => window.__audit.pictureLines()))
       .filter((l) => l.top > below)
       .sort((a, b) => a.top - b.top)[0];
@@ -1512,15 +1527,21 @@ async function sampleOverPictures(page) {
     await shoot();
   }
   // What is left sits in a box that scrolls on its own, or under a bar there:
-  // bring each into view by its middle, its start and its end.
-  for (const i of (await page.evaluate(() => window.__audit.picturesLeft())).slice(0, 40)) {
+  // bring each into view by its middle, its start and its end, and say why
+  // right there if it still could not be measured.
+  const left = await page.evaluate(() => window.__audit.picturesLeft());
+  for (const i of left.slice(0, LEFT_BROUGHT)) {
+    let measured = false;
     for (const block of ["center", "start", "end"]) {
       await page.evaluate(([n, b]) => window.__audit.bringPicture(n, b), [i, block]);
       await shoot();
-      if (!(await page.evaluate((n) => window.__audit.picturesLeft().includes(n), i))) break;
+      if (!(await page.evaluate((n) => window.__audit.picturesLeft().includes(n), i))) { measured = true; break; }
     }
+    if (!measured) await page.evaluate((n) => window.__audit.pictureMissed(n), i);
   }
   const failures = await page.evaluate(() => window.__audit.pictureFindings());
+  const unreached = left.length - LEFT_BROUGHT;
+  if (unreached > 0) failures.push(`not measured: ${unreached} more passage${unreached === 1 ? "" : "s"} over pictures, past the audit's limit of ${LEFT_BROUGHT} brought into view one by one`);
   await style.evaluate((el) => el.remove());
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   return failures;
@@ -1541,6 +1562,7 @@ async function sampleOverPictures(page) {
  * with the browser's network error.
  */
 const watched = new WeakMap();
+const NO_ANSWER = "no answer yet";
 const pictureName = (url) => {
   try {
     const u = new URL(url);
@@ -1551,7 +1573,8 @@ const pictureName = (url) => {
   }
 };
 export function watchPictures(page) {
-  const w = { missing: new Map(), pending: new Set() };
+  // gaveUp: requests already waited for once, so no shot waits for them again.
+  const w = { missing: new Map(), pending: new Set(), gaveUp: new Set() };
   const ours = (url) => {
     try {
       const u = new URL(url);
@@ -1575,8 +1598,10 @@ export function watchPictures(page) {
       const status = res ? res.status() : 0;
       const type = res ? (res.headers()["content-type"] ?? "").split(";")[0] : "";
       if (status >= 300 && status < 400) return; // a redirect: its next request is watched
-      if (status >= 400 || !status) w.missing.set(pictureName(req.url()), status ? String(status) : "no answer");
-      else if (/^text\/|json/.test(type)) w.missing.set(pictureName(req.url()), `a ${type} answer, not a picture`);
+      const name = pictureName(req.url());
+      if (status >= 400 || !status) w.missing.set(name, status ? String(status) : "no answer");
+      else if (/^text\/|json/.test(type)) w.missing.set(name, `a ${type} answer, not a picture`);
+      else if (w.missing.get(name) === NO_ANSWER) w.missing.delete(name); // late, but it came
     } catch {
       /* the page closed */
     } finally {
@@ -1585,17 +1610,34 @@ export function watchPictures(page) {
   });
   watched.set(page, w);
 }
-/** Each picture of ours that never arrived, as findings. */
-export function missingPictures(page) {
+/**
+ * Each picture of ours that never arrived, as findings: an error, a page in
+ * its place, or an image request still open when the page is done (videos
+ * stream for as long as they play, so only images). Miss that taught the
+ * last: a picture that never answered was in neither list, and passed in
+ * silence (review of PR 289, 2026-12-23).
+ */
+export async function missingPictures(page) {
   const w = watched.get(page);
-  return w ? [...w.missing].map(([name, why]) => `picture missing: ${name} (${why})`) : [];
+  if (!w) return [];
+  // A picture asked for a moment ago gets its chance first (review of PR 301).
+  await settlePictures(page);
+  const all = new Map(w.missing);
+  for (const req of w.pending) if (req.resourceType() === "image") all.set(pictureName(req.url()), NO_ANSWER);
+  return [...all].map(([name, why]) => `picture missing: ${name} (${why})`);
 }
 /** Wait (up to 5s) for pictures still on their way, and for those on the screen to be drawn. */
 async function settlePictures(page) {
   const w = watched.get(page);
   // Images only: a video streams for as long as it plays.
-  const waiting = () => w && [...w.pending].some((req) => req.resourceType() === "image");
-  for (let t = 0; waiting() && t < 50; t++) await page.waitForTimeout(100);
+  const open = () => (w ? [...w.pending].filter((req) => req.resourceType() === "image" && !w.gaveUp.has(req)) : []);
+  for (let t = 0; open().length && t < 50; t++) await page.waitForTimeout(100);
+  // One that hasn't answered in 5s won't hold up the next shot as well, and
+  // is noted now: the page may be reloaded before it is done, which drops it.
+  for (const req of open()) {
+    w.gaveUp.add(req);
+    w.missing.set(pictureName(req.url()), NO_ANSWER);
+  }
   await page.evaluate(() => Promise.race([
     Promise.all([...document.images].filter((img) => {
       const r = img.getBoundingClientRect();
@@ -1609,6 +1651,8 @@ async function settlePictures(page) {
 /** Page-side checks. */
 export async function runPageChecks(page, rootSel) {
   await page.evaluate(installAuditLib);
+  // Pictures in, before the page is read: one still loading has no size yet.
+  await settlePictures(page);
   const failures = await page.evaluate((sel) => window.__audit.auditPage(sel), rootSel);
   failures.push(...(await sampleOverPictures(page)));
   // Pinned controls come and go with scrolling (the sticky main button shows
