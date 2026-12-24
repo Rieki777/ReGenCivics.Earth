@@ -4,7 +4,7 @@ import os from "os";
 import path from "path";
 import { upFirstPaintHtml } from "./_core/up-first-paint";
 import { isUpPage, upPageIsPersonal } from "@shared/upMeta";
-import { UP_ROUTE_PATTERNS } from "@shared/upRoutes";
+import { UP_ROUTE_PATTERNS, upBrandImg } from "@shared/upRoutes";
 import { applyUpShell, findUpAssets, getUpPageContent, UP_FONTS, UP_OG_IMAGE } from "./_core/up-crawler";
 import { UP_FONT_FILES } from "./routes/upFonts";
 
@@ -131,8 +131,8 @@ describe("applyUpShell (ADR-81)", () => {
     const out = head(applyUpShell(hub, assetsDir([])));
     expect(out).not.toMatch(/ld\+json|rel="manifest"|favicon|feed\.xml|name="(author|keywords|title)"|twitter:(site|creator)/);
     expect(out.match(/<link rel="(?:icon|apple-touch-icon)"[^>]*>/g)).toEqual([
-      expect.stringMatching(/^<link rel="icon" data-up-icon href="\/api\/img\?url=[^"]*up-icon-color\.png&amp;w=96"/),
-      expect.stringMatching(/^<link rel="apple-touch-icon" data-up-icon href="\/api\/img\?url=[^"]*up-icon-color\.png&amp;w=192"/),
+      `<link rel="icon" data-up-icon href="${upBrandImg("up-icon-color.png", 96)}" />`,
+      '<link rel="apple-touch-icon" data-up-icon href="https://assets.regencivics.earth/up/brand/up-icon-color.png" />',
     ]);
     // injectMetaTags fills these in per page, and they still say the hub's here.
     const perPage = /<title>[^<]*<\/title>|<meta (?:name|property)="(?:description|(?:og|twitter):(?:title|description|url|image))"[^>]*>|<link rel="canonical"[^>]*>/g;

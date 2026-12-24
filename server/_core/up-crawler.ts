@@ -133,10 +133,15 @@ const HUB_ONLY: readonly RegExp[] = [
   /\s*<link rel="(?:icon|apple-touch-icon|manifest)"[^>]*>/g,
 ];
 
-/** United Planet's icon. UpApp.tsx leaves the tab's icon alone when it finds this one. */
-const upIconLinks = (["icon", "apple-touch-icon"] as const).map(
-  (rel) => `<link rel="${rel}" data-up-icon href="${escapeHtml(upBrandImg("up-icon-color.png", rel === "icon" ? 96 : 192))}" />`,
-);
+/**
+ * United Planet's icon. UpApp.tsx leaves the tab's icon alone when it finds
+ * this one. A phone's home screen gets the stored PNG: pictures at a width
+ * come as WebP (ADR-95), which not every iPhone takes for that.
+ */
+const upIconLinks = [
+  `<link rel="icon" data-up-icon href="${escapeHtml(upBrandImg("up-icon-color.png", 96))}" />`,
+  `<link rel="apple-touch-icon" data-up-icon href="https://assets.regencivics.earth/up/brand/up-icon-color.png" />`,
+];
 
 /** The hub's own stylesheet in the built shell: index-<hash>.css. */
 const HUB_CSS_LINK = /<link\b(?=[^>]*\brel="stylesheet")(?=[^>]*\bhref="\/assets\/index-[\w-]+\.css")[^>]*?\s*\/?>/;
