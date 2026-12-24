@@ -3757,7 +3757,7 @@ export const STORIES: Record<string, Story> = {
     },
     render: () => <div className="-m-6"><ThreadPage /></div>,
   },
-  /** The thread with a reply's flag menu open (audit.mjs opens it). */
+  /** The thread with a reply's More menu open, its flag choices in words (audit.mjs opens it). */
   "community-reply-flag": {
     title: "/community/post/7: flagging a reply",
     setup: () => {
