@@ -65,7 +65,7 @@ export function LiveActivityFeed() {
 
       <Link
         href="/community"
-        className="mt-4 flex items-center justify-center gap-1.5 text-xs text-[#7dd87d]/70 hover:text-[#7dd87d] transition-colors"
+        className="mt-4 flex items-center justify-center gap-1.5 min-h-6 pointer-coarse:min-h-11 text-xs text-[#9de89d] hover:text-white transition-colors"
       >
         See all discussions →
       </Link>

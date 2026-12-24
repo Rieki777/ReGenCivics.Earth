@@ -347,14 +347,35 @@ export function installAuditLib() {
     return false;
   };
   let overPictures = [];
-  /** Each line of el's own words, where it is on the screen now. */
+  /**
+   * Each line of el's own words, where it is on the screen now. A line whose
+   * middle lies outside a box that hides its overflow (hidden or clip, not a
+   * box that scrolls) is never seen, and comes back marked clipped: kept in
+   * the list so the lines keep their numbers, and never measured. Miss that
+   * taught this: a blog card's excerpt is line-clamped to two lines, and on a
+   * phone, where the cards stack, its hidden third and fourth lines lay on
+   * the next card's picture: 1.69:1 for words nobody can see (2026-12-24).
+   */
   const linesNow = (el) => {
+    let [top, bottom, left, right] = [-Infinity, Infinity, -Infinity, Infinity];
+    const hides = (v) => v === "hidden" || v === "clip";
+    for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (!hides(cs.overflowY) && !hides(cs.overflowX)) continue;
+      const b = n.getBoundingClientRect();
+      if (hides(cs.overflowY)) [top, bottom] = [Math.max(top, b.top), Math.min(bottom, b.bottom)];
+      if (hides(cs.overflowX)) [left, right] = [Math.max(left, b.left), Math.min(right, b.right)];
+    }
     const lines = [];
     for (const n of el.childNodes) {
       if (n.nodeType !== 3 || !n.textContent.trim()) continue;
       const range = document.createRange();
       range.selectNodeContents(n);
-      for (const r of range.getClientRects()) if (r.width > 1 && r.height > 1) lines.push(r);
+      for (const r of range.getClientRects()) {
+        if (r.width <= 1 || r.height <= 1) continue;
+        const [y, x] = [(r.top + r.bottom) / 2, (r.left + r.right) / 2];
+        lines.push({ top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height, clipped: y < top || y > bottom || x < left || x > right });
+      }
     }
     return lines;
   };
@@ -463,7 +484,7 @@ export function installAuditLib() {
       const large = size >= 24 || (bold && size >= 18.66);
       const need = large ? 3 : 4.5;
       const disabled = el.closest("button[disabled], [aria-disabled='true'], fieldset[disabled]");
-      if (pictureBehind(el, linesNow(el))) {
+      if (pictureBehind(el, linesNow(el).filter((l) => !l.clipped))) {
         // Measured from the screen by sampleOverPictures, line by line.
         if (disabled) continue;
         el.setAttribute("data-audit-pix", "");
@@ -1283,14 +1304,20 @@ export function installAuditLib() {
 
   /**
    * Floating over words: a small pinned thing (a round button, a badge, a
-   * progress ring: 72px or less each way) lying over words in the page's flow
-   * while someone reads down. On a phone it hides the words under it and
-   * nothing moves it away. The runner scrolls down to a few depths and asks
-   * after each, so a control that shows only when someone scrolls back up
-   * passes. Bars and wide buttons are left to the covered check. Miss that
-   * taught this: on phones the scroll ring covered words at the right edge
-   * and the back-to-top arrow covered filters and card text at the left, on
-   * /ally and /tools, and nothing measured either (2026-12-23).
+   * progress ring, a pill: 72px tall or less, and no wider than 72px or a
+   * third of the screen) lying over words in the page's flow while someone
+   * reads down. On a phone it hides the words under it and nothing moves it
+   * away. The runner scrolls down to a few depths and asks after each, so a
+   * control that shows only when someone scrolls back up passes. Bars and
+   * wide buttons are left to the covered check. A pinned wrapper with nothing
+   * of its own to see (no fill, border or shadow) is not the thing that
+   * floats: what is inside it is, one by one. Misses that taught this: on
+   * phones the scroll ring covered words at the right edge and the
+   * back-to-top arrow covered filters and card text at the left, on /ally and
+   * /tools, and nothing measured either (2026-12-23); a blog post's Share
+   * pill and reading ring sat in one bare pinned wrapper 100px tall, which
+   * was skipped as too big, so both lay over every line read past them on
+   * phones, and the pill only showed up as a 1.69:1 excerpt (2026-12-24).
    */
   function floatingOverWords(rootSel) {
     const root = document.querySelector(rootSel) || document.body;
@@ -1307,9 +1334,19 @@ export function installAuditLib() {
       range.selectNodeContents(n);
       return [...range.getClientRects()].some((q) => x >= q.left && x <= q.right && y >= q.top && y <= q.bottom);
     });
-    for (const el of pinned) {
+    const floating = [];
+    const take = (el) => {
       const r = el.getBoundingClientRect();
-      if (r.width < 4 || r.height < 4 || r.width > 72 || r.height > 72) continue;
+      if (r.width < 4 || r.height < 4) return;
+      if (r.height <= 72 && r.width <= Math.max(72, innerWidth / 3)) { floating.push(el); return; }
+      const cs = getComputedStyle(el);
+      const bare = !parse(cs.backgroundColor) && cs.backgroundImage === "none" && cs.boxShadow === "none"
+        && ["Top", "Right", "Bottom", "Left"].every((side) => !parseFloat(cs[`border${side}Width`]));
+      if (bare) for (const c of el.children) take(c);
+    };
+    for (const el of pinned) take(el);
+    for (const el of floating) {
+      const r = el.getBoundingClientRect();
       if (getComputedStyle(el).visibility === "hidden" || opacityOf(el) < 0.05) continue;
       if (el.closest("[aria-modal='true'], [data-sonner-toaster], [role=dialog], [role=alertdialog]")) continue;
       // Every 8px across it: a handful of points fell between lines and missed
@@ -1393,13 +1430,17 @@ export function installAuditLib() {
 
   /**
    * Is a pinned bar or button over any of this line? Then some pixels there
-   * are the bar's. Miss that taught this: only the line's middle row was
-   * tried, so a line whose lower half ran under a white bar was scored on
-   * the bar's white, and good words on a scrim read 1.00:1 (first run,
-   * 2026-12-23).
+   * are the bar's. Its first and last rows of pixels are tried too. Misses
+   * that taught this: only the line's middle row was tried, so a line whose
+   * lower half ran under a white bar was scored on the bar's white, and good
+   * words on a scrim read 1.00:1 (first run, 2026-12-23); a blog post's 4px
+   * reading bar, pinned to the top, lay over the top two rows of an excerpt
+   * brought up to be measured, between the rows tried, and the worst 5% of
+   * its pixels were the bar's green: 1.69:1 for words that read fine
+   * (2026-12-24).
    */
-  const underBar = (el, line) => [0.03, 0.25, 0.5, 0.75, 0.97].some((f) => [0.1, 0.5, 0.9].some((g) => {
-    const hit = document.elementFromPoint(line.left + line.width * f, line.top + line.height * g);
+  const underBar = (el, line) => [0.03, 0.25, 0.5, 0.75, 0.97].some((f) => [0.5, line.height * 0.1, line.height * 0.5, line.height * 0.9, line.height - 0.5].some((dy) => {
+    const hit = document.elementFromPoint(line.left + line.width * f, line.top + dy);
     const over = hit && !el.contains(hit) && !hit.contains(el) && pinnedBy(hit);
     return !!over && !over.contains(el);
   }));
@@ -1427,6 +1468,7 @@ export function installAuditLib() {
     let measured = 0;
     for (const it of overPictures) {
       it.rects().forEach((l, j) => {
+        if (l.clipped) { it.measured.add(j); return; }
         if (it.measured.has(j) || !onScreen(l) || underBar(it.el, l)) return;
         const [x, y, w, h] = [Math.round(l.left * k), Math.round(l.top * k), Math.max(1, Math.round(l.width * k)), Math.max(1, Math.round(l.height * k))];
         const data = cx.getImageData(x, y, w, h).data;
@@ -1450,9 +1492,9 @@ export function installAuditLib() {
 
   /** Where each line still to measure starts on the page. */
   const pictureLines = () => overPictures.flatMap((it, i) =>
-    it.rects().flatMap((l, j) => (it.measured.has(j) ? [] : [{ i, j, top: l.top + scrollY }])));
+    it.rects().flatMap((l, j) => (it.measured.has(j) || l.clipped ? [] : [{ i, j, top: l.top + scrollY }])));
   /** The pictures with lines still to measure. */
-  const picturesLeft = () => overPictures.flatMap((it, i) => (it.rects().some((_, j) => !it.measured.has(j)) ? [i] : []));
+  const picturesLeft = () => overPictures.flatMap((it, i) => (it.rects().some((l, j) => !l.clipped && !it.measured.has(j)) ? [i] : []));
   const bringPicture = (i, block) => overPictures[i].el.scrollIntoView({ block, inline: "center", behavior: "instant" });
   /**
    * Why a passage over a picture could not be measured, judged right after
@@ -1471,11 +1513,11 @@ export function installAuditLib() {
   };
   const pictureMissed = (i) => {
     const it = overPictures[i];
-    const left = it.rects().filter((l, j) => !it.measured.has(j) && seenAt(l));
+    const left = it.rects().filter((l, j) => !l.clipped && !it.measured.has(j) && seenAt(l));
     if (!left.length || left.every((l) => behindDialog(it.el, l))) return null;
     // A line wider than the screen is never whole on it, whatever lies over its middle.
     const why = left.some((l) => !onScreen(l)) ? "never whole on the screen" : left.some((l) => underBar(it.el, l)) ? "always under a pinned bar" : "never whole on the screen";
-    const all = it.rects().length;
+    const all = it.rects().filter((l) => !l.clipped).length;
     const part = all > 1 ? `${left.length} of ${all} lines of ${it.who}` : it.who;
     return (it.missed = `not measured: ${part} over a picture, ${why}, so the contrast there is unknown`);
   };

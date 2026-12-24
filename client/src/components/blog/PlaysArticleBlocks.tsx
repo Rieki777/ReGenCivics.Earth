@@ -56,8 +56,8 @@ function VideoCard({
             Watch
           </p>
           <p className="text-white font-bold leading-snug mb-1">{title}</p>
-          <p className="text-white/60 text-sm mb-2">{channel}</p>
-          <p className="text-white/60 text-sm leading-relaxed">{note}</p>
+          <p className="text-white/80 text-sm mb-2">{channel}</p>
+          <p className="text-white/80 text-sm leading-relaxed">{note}</p>
           <span className="inline-flex items-center gap-1.5 text-[#7dd87d] text-xs mt-3">
             <ExternalLink className="w-3.5 h-3.5" /> Opens on YouTube
           </span>
@@ -124,17 +124,17 @@ export function SteeringEmotions() {
             key={col.label}
             className={`rounded-2xl border p-5 text-center ${col.tone}`}
           >
-            <p className="text-white/60 text-xs font-semibold uppercase tracking-wider mb-2">
+            <p className="text-white/80 text-xs font-semibold uppercase tracking-wider mb-2">
               {col.label}
             </p>
             <p className={`text-lg font-bold mb-1 ${col.accent}`} style={{ fontFamily: "var(--font-display)" }}>
               {col.emotions}
             </p>
-            <p className="text-white/60 text-xs leading-relaxed">{col.detail}</p>
+            <p className="text-white/80 text-xs leading-relaxed">{col.detail}</p>
           </div>
         ))}
       </div>
-      <p className="text-white/60 text-xs text-center mt-2">
+      <p className="text-white/80 text-xs text-center mt-2">
         The emotions steering organized human effort. Two pairs run almost everything.
       </p>
     </div>
@@ -173,10 +173,10 @@ export function ArticleQuestCTA() {
         <ol className="space-y-3 mb-6">
           {quest.steps.map((step, i) => (
             <li key={i} className="flex gap-3">
-              <span className="shrink-0 w-6 h-6 rounded-full bg-[#7dd87d]/20 border border-[#7dd87d]/40 text-[#7dd87d] text-xs font-bold flex items-center justify-center mt-0.5">
+              <span className="shrink-0 w-6 h-6 rounded-full bg-[#0d2818]/70 border border-[#7dd87d]/50 text-[#9de89d] text-xs font-bold flex items-center justify-center mt-0.5">
                 {i + 1}
               </span>
-              <span className="text-white/70 text-sm leading-relaxed">{step}</span>
+              <span className="text-white/80 text-sm leading-relaxed">{step}</span>
             </li>
           ))}
         </ol>
@@ -186,7 +186,7 @@ export function ArticleQuestCTA() {
           <p className="text-sm">
             <span className="text-white font-bold">{quest.rewardLine}</span>
             {quest.rewardNote && (
-              <span className="text-white/60"> {quest.rewardNote}</span>
+              <span className="text-white/80"> {quest.rewardNote}</span>
             )}
           </p>
         </div>

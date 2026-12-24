@@ -105,6 +105,13 @@ import Fund from "@/pages/Fund";
 import Team from "@/pages/Team";
 import Connect from "@/pages/Connect";
 import Home from "@/pages/Home";
+import ReGenCoCreatorsGuide from "@/pages/ReGenCoCreatorsGuide";
+import Showcase from "@/pages/Showcase";
+import HymnBook from "@/pages/HymnBook";
+import BlogPost from "@/pages/BlogPost";
+import Quest from "@/pages/Quest";
+import NotFound from "@/pages/NotFound";
+import Socials from "@/pages/Socials";
 import CookieConsent from "@/components/CookieConsent";
 import { COOKIE_CHOICE_KEY } from "@/lib/cookieChoice";
 import ShipCrew from "@/pages/ship/ShipCrew";
@@ -256,6 +263,16 @@ function ThreadPage() {
         <Route path="/community/post/:id"><CommunityPost /></Route>
       </Router>
     </LanguageProvider>
+  );
+}
+
+/** A blog post at its own address: the live audit's busiest post (2026-12-24). */
+function BlogPostPage() {
+  const { hook } = memoryLocation({ path: "/blog/what-steers-civilization", static: true });
+  return (
+    <Router hook={hook}>
+      <Route path="/blog/:slug"><BlogPost /></Route>
+    </Router>
   );
 }
 
@@ -1842,6 +1859,22 @@ export const STORIES: Record<string, Story> = {
             button in pinned-phone-actions shows only when someone scrolls up,
             and passes. The square above floats over words too. */}
         <div role="img" aria-label="Bad: a ring over the words" className="fixed left-8 top-1/3 z-40 h-10 w-10 rounded-full border-4 border-[#7dd87d] bg-[#0d2818]/90" />
+        {/* A pill and a ring in one bare pinned wrapper, as a blog post's Share
+            button and reading ring were on phones: the wrapper is too big to
+            count, so what is inside it is measured. "Good: above the bar" is
+            wider than a third of a phone, a pinned action left to the covered
+            check, and passes this one. */}
+        <div className="pointer-events-none fixed right-2 top-1/2 z-40 flex flex-col items-end gap-3">
+          <a href="#pill" className="pointer-events-auto inline-flex h-11 items-center rounded-full bg-[#7dd87d] px-5 font-semibold text-[#0d2818]">Bad: a pill</a>
+          <span role="img" aria-label="Bad: a ring in a wrapper" className="h-10 w-10 rounded-full border-4 border-[#7dd87d] bg-[#0d2818]/90" />
+        </div>
+        {/* A clamped line with a white picture under where its hidden lines
+            would be, as a blog card's excerpt sat over the next card's picture
+            on phones. Only the line that shows is measured, and passes. */}
+        <div className="w-72 rounded bg-[#0d2818] p-2">
+          <p className="line-clamp-1 text-white">Good: a clamped line, and the words it hides run on past the edge, under the white picture below, where nobody sees them.</p>
+          <img alt="" className="block h-24 w-full" src={"data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#ffffff"/></svg>')} />
+        </div>
         {/* Words on a pinned photo that a pinned bar always lies over: they
             can't be measured anywhere, which is a finding, not a pass. The
             words on photos further up pass under the foot bar as the page
@@ -3992,6 +4025,42 @@ export const STORIES: Record<string, Story> = {
     title: "/: the home page, signed out",
     setup: () => { mockData["auth.me"] = null; },
     render: () => <div className="-m-6"><Home /></div>,
+  },
+  "co-creators-guide-page": {
+    title: "/co-creators-guide: how to play the game in Hypha",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><ReGenCoCreatorsGuide /></div>,
+  },
+  "showcase-page": {
+    title: "/showcase: search, filters and the two tabs on a white sheet",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><Showcase /></div>,
+  },
+  "hymn-book-page": {
+    title: "/hymn-book: the songbook, its player and the submit form, signed in",
+    setup: () => { mockData["auth.me"] = SIGNED_IN; },
+    render: () => <div className="-m-6"><AudioProvider><HymnBook /></AudioProvider></div>,
+  },
+  "blog-post-page": {
+    title: "/blog/what-steers-civilization: a post, its share links and related posts",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><BlogPostPage /></div>,
+  },
+  "not-found-page": {
+    title: "/404: the lost path and where to go instead",
+    render: () => <div className="-m-6"><NotFound /></div>,
+  },
+  "socials-page": {
+    title: "/socials: where the community gathers",
+    render: () => <div className="-m-6"><Socials /></div>,
+  },
+  "quest-page": {
+    title: "/quest: the seasons' rites and quests, signed in, past the intro",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      try { localStorage.setItem("regen_game_entered", "true"); } catch { /* storage blocked */ }
+    },
+    render: () => <div className="-m-6"><Quest /></div>,
   },
   "home-page-full": {
     title: "/: the full landing page, signed in, the welcome dismissed",
