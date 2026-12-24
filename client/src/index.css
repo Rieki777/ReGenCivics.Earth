@@ -492,6 +492,17 @@
   scroll-margin-top: calc(var(--top-nav-height, 56px) + 56px);
 }
 
+/* The height of a page's section bar on a phone (MobileTableOfContents, one
+   row of 44px controls); its sections' scroll margin adds it. */
+:root {
+  --toc-bar: 0px;
+}
+@media (max-width: 767px) {
+  :root {
+    --toc-bar: 3.375rem;
+  }
+}
+
 /* Mobile overflow protection for prose and long URLs */
 .safe-prose {
   overflow-wrap: anywhere;

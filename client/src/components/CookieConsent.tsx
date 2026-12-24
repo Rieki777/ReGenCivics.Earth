@@ -13,7 +13,7 @@
 
 import { useState, useEffect, useCallback, useSyncExternalStore } from "react";
 import { useRoute } from "wouter";
-import { Cookie, Shield } from "lucide-react";
+import { Cookie } from "lucide-react";
 import { isModalOpen } from "@/hooks/useModalOpen";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
@@ -166,60 +166,38 @@ export default function CookieConsent() {
 
   if (!showing) return null;
 
+  // A slim strip above the tab bar: one line of words with the privacy link in
+  // it, and the two answers side by side with equal weight. As a card it
+  // covered a third of a phone's first screen (2026-12-23). The strip takes
+  // every press on it, so nothing under it is pressed by accident, and it
+  // takes no focus. "Accept All" keeps its full name for screen readers.
+  const ANSWER =
+    "h-11 sm:h-9 flex-1 sm:flex-none rounded-lg px-4 bg-[#7dd87d] hover:bg-[#9de89d] text-[#1a472a] font-semibold text-sm";
   return (
     <div
-      className={`fixed bottom-20 left-0 right-0 z-[9999] p-3 md:p-4 transition-all duration-300 ease-out ${
+      className={`fixed left-0 right-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-20 z-[9999] px-3 transition-all duration-300 ease-out motion-reduce:transition-none ${
         animating
           ? "translate-y-0 opacity-100"
-          : "translate-y-full opacity-0 pointer-events-none"
+          : "translate-y-4 opacity-0 pointer-events-none"
       }`}
       role="dialog"
       aria-label="Cookie consent"
       aria-live="polite"
     >
-      <div className="max-w-lg mx-auto bg-[#1a472a]/95 backdrop-blur-md border border-[#7dd87d]/30 rounded-2xl shadow-2xl shadow-black/30 p-4 md:p-5">
-        {/* Header row */}
-        <div className="flex items-start gap-3 mb-3">
-          <div className="w-9 h-9 rounded-full bg-[#7dd87d]/20 flex items-center justify-center flex-shrink-0 mt-0.5">
-            <Cookie className="w-5 h-5 text-[#7dd87d]" />
-          </div>
-          <div className="flex-1">
-            <h3
-              className="text-white font-bold text-sm md:text-base mb-1"
-              style={{ fontFamily: "var(--font-display)" }}
-            >
-              Cookie Preferences
-            </h3>
-            <p className="text-white/70 text-xs md:text-sm leading-relaxed">
-              We use cookies for essential site functionality and analytics to improve your experience.
-              No personal data is sold to third parties.{" "}
-              <Link
-                href="/privacy-policy"
-                className="text-[#7dd87d] underline hover:text-[#7dd87d]/80 inline-flex items-center gap-0.5"
-              >
-                <Shield className="w-3 h-3" />
-                Privacy Policy
-              </Link>
-            </p>
-          </div>
-        </div>
-
-        {/* Action buttons - mobile-first stacked layout */}
-        <div className="flex flex-col sm:flex-row gap-2 sm:justify-end">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleDecline}
-            className="border-white/20 text-white/70 hover:text-white hover:bg-white/10 bg-transparent text-xs md:text-sm h-10 sm:h-9 rounded-xl"
-          >
+      <div className="mx-auto flex max-w-2xl flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#7dd87d]/30 bg-[#1a472a]/95 px-3 py-2 shadow-lg shadow-black/30 backdrop-blur-md">
+        <p className="min-w-0 flex-1 basis-full sm:basis-auto text-sm leading-snug text-white/90">
+          <Cookie className="mr-1.5 inline h-4 w-4 -translate-y-px text-[#7dd87d]" aria-hidden="true" />
+          Analytics cookies only if you accept.{" "}
+          <Link href="/privacy-policy" className="whitespace-nowrap text-[#7dd87d] underline hover:text-[#9de89d]">
+            Privacy policy
+          </Link>
+        </p>
+        <div className="flex w-full gap-2 sm:w-auto">
+          <Button size="sm" onClick={handleDecline} className={ANSWER}>
             Essential Only
           </Button>
-          <Button
-            size="sm"
-            onClick={handleAccept}
-            className="bg-[#7dd87d] hover:bg-[#9de89d] text-[#1a472a] font-bold text-xs md:text-sm h-10 sm:h-9 rounded-xl"
-          >
-            Accept All Cookies
+          <Button size="sm" onClick={handleAccept} aria-label="Accept All Cookies" className={ANSWER}>
+            Accept All
           </Button>
         </div>
       </div>
