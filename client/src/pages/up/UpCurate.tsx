@@ -195,7 +195,7 @@ function UpgradesPanel({ upgrades }: { upgrades: UpgradeRow[] }) {
           </div>
           <div className="up-field">
             <label className="up-label" htmlFor="up-u-source">Who said it, and where</label>
-            <input id="up-u-source" className="up-input" maxLength={500} value={draft.sourceNote} onChange={(e) => setDraft((d) => ({ ...d, sourceNote: e.target.value }))} placeholder="Ana Ribeiro, Water Day, Bhutan 2025" />
+            <input id="up-u-source" className="up-input" maxLength={500} value={draft.sourceNote} onChange={(e) => setDraft((d) => ({ ...d, sourceNote: e.target.value }))} placeholder="Ana Ribeiro, Bhutan 2025" />
           </div>
         </div>
         <p className="up-hint">Credit a person by name only once they have said yes to being named.</p>
