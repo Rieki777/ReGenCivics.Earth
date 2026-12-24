@@ -32,7 +32,7 @@ import Watch from "@/pages/Watch";
 import AutoplayVideo from "@/components/AutoplayVideo";
 import { FilmLoading, FilmStuck } from "@/components/PlayerFrame";
 import ReGenGuide from "@/components/ReGenGuide";
-import { ReGenGuideProvider } from "@/contexts/ReGenGuideContext";
+import { ReGenGuideProvider as GuideProvider } from "@/contexts/ReGenGuideContext";
 import VideoEmbed from "@/components/VideoEmbed";
 import { QuestDetailModal, questDetailsData } from "@/components/QuestDetailModal";
 import Ally from "@/pages/Ally";
@@ -3683,10 +3683,10 @@ export const STORIES: Record<string, Story> = {
       mockData["guide.mine"] = { guideName: "Fern", portraitKey: "grandmother", tone: "warm", voiceEnabled: true };
     },
     render: () => (
-      <ReGenGuideProvider>
+      <GuideProvider>
         <p>A page nobody has pressed anything on.</p>
         <ReGenGuide />
-      </ReGenGuideProvider>
+      </GuideProvider>
     ),
   },
   "watch-page": {
