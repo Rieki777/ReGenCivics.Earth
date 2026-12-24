@@ -4,7 +4,7 @@
  * document.title as people move between pages, so both always agree.
  */
 
-import { getUpLeague, getUpQuest } from "./upGame";
+import { afterThe, getUpLeague, getUpQuest } from "./upGame";
 import { matchesUpRoute } from "./upRoutes";
 import { leagueInWords, NO_UP_WORDS, questInWords, type UpWords } from "./upWords";
 
@@ -73,9 +73,9 @@ export function upPageMeta(appPath: string, upgrade?: { title: string; story: st
     const q = getUpQuest(council[1]);
     if (q) {
       return {
-        heading: `The ${q.name} Council`,
-        title: `The ${q.name} Council · ${UP_SITE_NAME}`,
-        description: `Up to twelve people look after the ${q.name} Quest, with Gaia as the thirteenth member. See who they are, recommend someone, or put yourself forward.`,
+        heading: `The ${afterThe(q.name)} Council`,
+        title: `The ${afterThe(q.name)} Council · ${UP_SITE_NAME}`,
+        description: `Up to twelve people look after the ${afterThe(q.name)} Quest, with Gaia as the thirteenth member. See who they are, recommend someone, or put yourself forward.`,
       };
     }
   }

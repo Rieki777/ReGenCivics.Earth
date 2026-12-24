@@ -5,7 +5,7 @@
  */
 import type { ReactNode } from "react";
 import { Link } from "wouter";
-import { UP_COUNCIL_ROLES, UP_LINKS, getUpGame, upDaysUntil, type UpQuest } from "@shared/upGame";
+import { UP_COUNCIL_ROLES, UP_LINKS, afterThe, getUpGame, upDaysUntil, type UpQuest } from "@shared/upGame";
 import { councilCountLine, UP_COUNCIL_KIND_LABEL, type UpCouncilKind } from "@shared/upCouncil";
 import { CouncilCircle } from "./UpCouncilArt";
 import { formatDateRange } from "./upMarks";
@@ -27,7 +27,7 @@ function QuestGame({ quest, now }: { quest: UpQuest; now: Date }) {
   return (
     <div className="up-ticket up-quest-block">
       <div className="up-ticket-main">
-        <p className="up-ticket-kicker">The {quest.name} game</p>
+        <p className="up-ticket-kicker">The {afterThe(quest.name)} game</p>
         <h3 className="up-ticket-place">{game.place}</h3>
         <p className="up-ticket-note">Six days to design this future and live inside it.</p>
         <dl className="up-ticket-meta">
@@ -79,7 +79,7 @@ export function UpQuestRest({
   showGame?: boolean;
   now?: Date;
 }) {
-  const partnerMail = `mailto:${UP_LINKS.email}?subject=${encodeURIComponent(`Partnering on the ${quest.name} Quest`)}`;
+  const partnerMail = `mailto:${UP_LINKS.email}?subject=${encodeURIComponent(`Partnering on the ${afterThe(quest.name)} Quest`)}`;
   const councilHref = `/quests/${quest.slug}/council`;
   return (
     <>
