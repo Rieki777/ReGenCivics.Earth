@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   controllerReloadAction,
+  mayReloadForMissingFile,
   offerCanLoseWork,
   quietMomentReload,
   reloadWouldCost,
@@ -54,5 +55,21 @@ describe("the quiet moment for a held update", () => {
     expect(quietMomentReload("hidden", { ...idle, fieldFocused: true })).toBe(true);
     expect(quietMomentReload("hidden", { ...idle, unsentWords: true })).toBe(false);
     expect(quietMomentReload("hidden", { ...idle, dictationListening: true })).toBe(false);
+  });
+});
+
+describe("a file that is gone since a deploy", () => {
+  it("reloads once per page in half a minute, and again after that or on another page", () => {
+    sessionStorage.clear();
+    expect(mayReloadForMissingFile("/community/post/7", 1_000)).toBe(true);
+    expect(mayReloadForMissingFile("/community/post/7", 20_000)).toBe(false);
+    expect(mayReloadForMissingFile("/fund", 21_000)).toBe(true);
+    expect(mayReloadForMissingFile("/fund", 51_500)).toBe(true);
+  });
+
+  it("still reloads where the browser blocks storage", () => {
+    const blocked = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new DOMException("blocked", "SecurityError"); });
+    expect(mayReloadForMissingFile("/fund")).toBe(true);
+    blocked.mockRestore();
   });
 });

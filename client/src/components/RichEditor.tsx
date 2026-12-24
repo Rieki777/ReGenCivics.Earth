@@ -100,7 +100,8 @@ const stopBlur = (e: React.MouseEvent) => { e.preventDefault() }
 // Declared once: useEditor compares its options on every render and pushes them
 // into the editor when they differ, and a list rebuilt per render always does.
 const EXTENSIONS = [
-  StarterKit,
+  // The kit brings a Link of its own since version 3; two of them leave it open whose settings win.
+  StarterKit.configure({ link: false }),
   Link.configure({ openOnClick: false }),
   Image.configure({ allowBase64: false }),
 ]
