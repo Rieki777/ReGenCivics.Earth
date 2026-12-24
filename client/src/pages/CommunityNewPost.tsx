@@ -29,6 +29,7 @@ import { FileUploadInput } from "@/components/FileUploadInput";
 import { LinkPreviewCard } from "@/components/LinkPreviewCard";
 import { useLinkPreview } from "@/hooks/useLinkPreview";
 import { toast } from "sonner";
+import { useUnsentWork } from "@/hooks/useUnsentWork";
 
 type PostTag = "lesson" | "seeking-support" | "offering-support";
 type PostType = "discussion" | "case_study" | "seeking_team";
@@ -244,8 +245,17 @@ export default function CommunityNewPost() {
 
   const { data: categories, isLoading: catsLoading } = trpc.forum.categories.useQuery();
 
+  // The post is unsent work while it has a title or words of its own, Preview
+  // included, which takes the editor off the page (lib/unsentWords.ts).
+  const [sent, setSent] = useState(false);
+  useUnsentWork(() => {
+    const body = contentStore.get().trim();
+    return titleStore.get().trim() !== "" || (body !== "" && body !== SEEKING_TEAM_TEMPLATE.trim() && body !== CASE_STUDY_TEMPLATE.trim());
+  }, !sent);
+
   const createPostMutation = trpc.forum.createPost.useMutation({
     onSuccess: (data) => {
+      setSent(true);
       toast.success("Thread created!");
       navigate(`/community/post/${data.id}`);
     },

@@ -5,6 +5,8 @@ import Image from '@tiptap/extension-image'
 import React, { useEffect, forwardRef, useImperativeHandle, useState, useRef, useCallback, memo } from 'react'
 import { trpc } from '@/lib/trpc'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { useUnsentWork } from '@/hooks/useUnsentWork'
+import { markdownToEditorHtml, serializeDocToMarkdown } from '@/lib/editorMarkdown'
 import { ForumMarkdown } from '@/components/ForumMarkdown'
 import { resolveAssetUrl } from '@/lib/utils'
 import {
@@ -24,66 +26,11 @@ export interface RichEditorHandle {
   focus: () => void
 }
 
+// The editor's document as markdown, and markdown back into it: both in
+// lib/editorMarkdown.ts. Markdown handed to TipTap as it is would be read as
+// HTML and flattened into one paragraph (Preview then Edit, 2026-12-23).
 function serializeToMarkdown(editor: ReturnType<typeof useEditor>): string {
-  if (!editor) return ''
-  const json = editor.getJSON()
-
-  function nodeToMarkdown(
-    node: any,
-    ctx: { listType?: 'bullet' | 'ordered'; orderedIndex?: number } = {}
-  ): string {
-    if (!node) return ''
-
-    if (node.type === 'text') {
-      let text = node.text || ''
-      if (node.marks) {
-        for (const mark of node.marks) {
-          if (mark.type === 'bold') text = `**${text}**`
-          else if (mark.type === 'italic') text = `*${text}*`
-          else if (mark.type === 'link') text = `[${text}](${mark.attrs?.href || ''})`
-          else if (mark.type === 'code') text = `\`${text}\``
-        }
-      }
-      return text
-    }
-
-    if (node.type === 'bulletList') {
-      return (node.content || [])
-        .map((child: any) => nodeToMarkdown(child, { listType: 'bullet' }))
-        .join('') + '\n'
-    }
-    if (node.type === 'orderedList') {
-      const start = node.attrs?.start ?? 1
-      return (node.content || [])
-        .map((child: any, i: number) =>
-          nodeToMarkdown(child, { listType: 'ordered', orderedIndex: start + i })
-        )
-        .join('') + '\n'
-    }
-
-    const children = (node.content || []).map((c: any) => nodeToMarkdown(c)).join('')
-
-    switch (node.type) {
-      case 'doc': return children
-      case 'paragraph': return children ? `${children}\n\n` : '\n'
-      case 'heading': return `${'#'.repeat(node.attrs?.level || 1)} ${children}\n\n`
-      case 'listItem': {
-        const body = children.trim()
-        if (ctx.listType === 'ordered' && ctx.orderedIndex) {
-          return `${ctx.orderedIndex}. ${body}\n`
-        }
-        return `- ${body}\n`
-      }
-      case 'blockquote': return `> ${children.trim()}\n\n`
-      case 'codeBlock': return `\`\`\`\n${children}\n\`\`\`\n\n`
-      case 'hardBreak': return '\n'
-      case 'horizontalRule': return '---\n\n'
-      case 'image': return `![${node.attrs?.alt || ''}](${node.attrs?.src || ''})\n\n`
-      default: return children
-    }
-  }
-
-  return nodeToMarkdown(json).trimEnd()
+  return editor ? serializeDocToMarkdown(editor.getJSON() as never) : ''
 }
 
 // Slash command definitions
@@ -411,10 +358,20 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
   // The first value only, for the same options check as EXTENSIONS. Later
   // values reach the doc through the syncing effect below.
   const [initialContent] = useState(value)
+  // The document is unsent work while it holds something the person put
+  // there: typed, pasted, dropped, or a picture alone. ProseMirror handles
+  // paste and drop itself, so no input event says so (lib/unsentWords.ts).
+  // The start is the document as first drawn, and whatever the page sets
+  // later (a template, or empty after sending).
+  const startMarkdownRef = useRef<string | null>(null)
+  useUnsentWork(() => {
+    const md = lastMarkdownRef.current
+    return md !== null && md.trim() !== '' && md !== startMarkdownRef.current
+  }, true, { drawn: editorContainerRef })
 
   const editor = useEditor({
     extensions: EXTENSIONS,
-    content: initialContent,
+    content: markdownToEditorHtml(initialContent),
     // The toolbars follow the doc through useEditorState below.
     shouldRerenderOnTransaction: false,
     onUpdate: ({ editor }) => {
@@ -492,9 +449,14 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
     if (!editor) return
     // onUpdate keeps lastMarkdownRef equal to the serialized doc (it fires on
     // every doc change), so only the very first run has to serialize.
-    if (lastMarkdownRef.current === null) lastMarkdownRef.current = serializeToMarkdown(editor)
+    if (lastMarkdownRef.current === null) {
+      lastMarkdownRef.current = serializeToMarkdown(editor)
+      startMarkdownRef.current = lastMarkdownRef.current
+    }
     if (value !== lastMarkdownRef.current) {
-      editor.commands.setContent(value)
+      editor.commands.setContent(markdownToEditorHtml(value))
+      lastMarkdownRef.current = value
+      startMarkdownRef.current = value
     }
   }, [value, editor])
 

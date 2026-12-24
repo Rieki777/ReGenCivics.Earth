@@ -1,8 +1,26 @@
+import { dictationListening, hasUnsentWords, registerUnsentWords, watchTypedWords, writingFieldFocused } from "@/lib/unsentWords";
+import { UPDATE_READY_EVENT } from "@/components/serviceWorkerReload";
+
+// What someone types, pastes or chooses from here on, so no reload throws it
+// away: the update rule in ServiceWorkerRegister and the reload below both ask.
+watchTypedWords();
+
 // ── Stale-chunk reload ──────────────────────────────────────────────────────
 // After a deploy, users with cached HTML try to load JS chunks that no longer
 // exist. Vite fires "vite:preloadError" for lazy-loaded routes. We catch it
 // and do a single hard reload so the browser fetches the fresh HTML + chunks.
+//
+// Unless someone is writing. Then nothing reloads: the page offers the
+// refresh button, and the import is left to fail as it would, with no
+// preventDefault (that made it resolve to undefined, which React.lazy turned
+// into an error the page's boundary showed in place of the field). A lazy
+// piece inside a page sits in a PieceBoundary, which says the piece needs the
+// new version and leaves the rest of the page, the field included, alone.
 window.addEventListener("vite:preloadError", (e: Event) => {
+  if (writingFieldFocused() || dictationListening() || hasUnsentWords()) {
+    window.dispatchEvent(new Event(UPDATE_READY_EVENT));
+    return;
+  }
   const key = "vite-chunk-reload";
   if (!sessionStorage.getItem(key)) {
     sessionStorage.setItem(key, "1");
@@ -103,6 +121,12 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+// A save or an upload on its way to the server is unsent work: a reload now
+// would cut it off (lib/unsentWords.ts). Uploads go through tRPC mutations.
+// One that failed and is waiting to try again is not: a background write
+// that retries for ever (the referral note) would hold the tab for good.
+registerUnsentWords(() => queryClient.isMutating({ predicate: (m) => m.state.failureCount === 0 }) > 0);
 
 const redirectToLoginIfUnauthorized = (error: unknown) => {
   if (!(error instanceof TRPCClientError)) return;

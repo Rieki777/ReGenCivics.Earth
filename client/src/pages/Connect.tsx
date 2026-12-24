@@ -26,6 +26,7 @@ import { markNewsletterSubscribed } from "@/utils/newsletter";
 import { cdnImg } from "@/lib/utils";
 import { waitOr } from "@/lib/requestErrors";
 import { COOP } from "@shared/fund";
+import { useUnsentWork } from "@/hooks/useUnsentWork";
 import { APPLY_BUTTON_LABEL } from "@shared/applicationWindow";
 
 // Path types matching the database enum
@@ -248,6 +249,20 @@ export default function Connect() {
   const [orgLongitude, setOrgLongitude] = useState<number | null>(null);
   const [orgCountry, setOrgCountry] = useState("");
   
+  // The form's answers live in this page's state, the voice companion's
+  // included, so the page says itself that it holds unsent work until it is
+  // sent, on the first screen too, where going back keeps them
+  // (lib/unsentWords.ts).
+  useUnsentWork(
+    () =>
+      [email, fullName, projectUrl, projectInspiration, otherOrganization, organizationUrl, partnershipDescription, otherProject,
+        roleInterest, whyIdeal, seasonDeliverables, videoPitchUrl, cvWebsite, uniqueContribution, additionalNotes,
+        otherAllianceSupport, allianceSupportDescription, valueContribution, whyIdealFit, orgCountry].some((v) => v.trim() !== "") ||
+      [projectProgress, selectedOrganizations, selectedProjects, selectedRoles, selectedCapitalTypes, allianceSupportCategories,
+        organizationalCapital, selectedOrgRoles].some((list) => list.length > 0),
+    step !== "success",
+  );
+
   // Pre-filled role data from Team page
   const [prefilledRole, setPrefilledRole] = useState<{ title: string; circle: string; purpose: string } | null>(null);
   
@@ -1264,8 +1279,19 @@ export default function Connect() {
                   onClick={() => {
                     setStep("select");
                     setSelectedPath(null);
-                    setEmail("");
-                    setFullName("");
+                    // Every answer, so the next inquiry starts empty and the
+                    // last one's words don't count as unsent.
+                    for (const clear of [setEmail, setFullName, setProjectUrl, setProjectInspiration, setOtherOrganization, setOrganizationUrl,
+                      setPartnershipDescription, setOtherProject, setRoleInterest, setWhyIdeal, setSeasonDeliverables, setVideoPitchUrl,
+                      setCvWebsite, setUniqueContribution, setAdditionalNotes, setOtherAllianceSupport, setAllianceSupportDescription,
+                      setValueContribution, setWhyIdealFit, setOrgCountry]) clear("");
+                    for (const clear of [setProjectProgress, setSelectedOrganizations, setSelectedProjects, setSelectedRoles,
+                      setSelectedCapitalTypes, setAllianceSupportCategories, setOrganizationalCapital, setSelectedOrgRoles]) clear([]);
+                    setNewsletterOptIn(false);
+                    setOrgScope("local");
+                    setOrgLatitude(null);
+                    setOrgLongitude(null);
+                    setPrefilledRole(null);
                   }}
                   className="bg-gradient-to-r from-[#ffd700] to-[#7dd87d] hover:from-[#ffed4e] hover:to-[#9de89d] text-[#1a472a] font-semibold"
                 >
