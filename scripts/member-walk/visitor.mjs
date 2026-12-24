@@ -152,6 +152,12 @@ export default async function visitor(screen) {
     await noor.press(page.locator('g[aria-label="Quest 0: Fire"]'), "Quest 0: Fire", { moving: true });
     await noor.sees(noor.dialog("Quest 0: Fire").getByRole("button", { name: "Finish this Quest" }), "Finish this Quest");
     await noor.hasRoom(noor.dialog("Quest 0: Fire").locator("[data-quest-words]"), "what the quest asks");
+    if (noor.onPhone) {
+      const upright = page.viewportSize();
+      await page.setViewportSize({ width: upright.height, height: upright.width });
+      await noor.hasRoom(noor.dialog("Quest 0: Fire").locator("[data-quest-words]"), "what the quest asks, with the phone on its side");
+      await page.setViewportSize(upright);
+    }
   }, { after: map });
 
   const panel = await noor.step("Says they have finished it", "a place for the link to their video", async () => {
