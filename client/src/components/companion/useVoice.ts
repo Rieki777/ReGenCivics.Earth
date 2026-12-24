@@ -141,6 +141,8 @@ export type SpeechOptions = {
   gender?: VoiceGender;
   /** The member's chosen voice id for this persona, if any. */
   voiceURI?: string | null;
+  /** Nobody has asked for a conversation yet, so the voices aren't fetched ahead of time. */
+  invited?: boolean;
 };
 
 /**
@@ -150,7 +152,7 @@ export type SpeechOptions = {
  * to cancel in-flight speech.
  */
 export function useSpeech(silent: boolean, opts: SpeechOptions = {}) {
-  const { gender = "neutral", voiceURI = null } = opts;
+  const { gender = "neutral", voiceURI = null, invited = false } = opts;
   const [speaking, setSpeaking] = useState(false);
   // Invalidates awaited work (model load, synthesis) after a stop or a newer speak.
   const seqRef = useRef(0);
@@ -158,11 +160,13 @@ export function useSpeech(silent: boolean, opts: SpeechOptions = {}) {
   const speakMutRef = useRef(speakMut);
   speakMutRef.current = speakMut;
 
-  // Warm the Kokoro model as soon as a speaking surface mounts un-silenced, so
-  // the first reply usually finds it ready.
+  // Warm the Kokoro model as soon as a conversation starts un-silenced, so the
+  // first reply usually finds it ready. An invitation to one is not enough: the
+  // model is 90 MB or more from Hugging Face, and every form with a companion on
+  // it used to fetch it for people who never pressed anything (24 Dec 2026).
   useEffect(() => {
-    if (!silent) void preloadKokoro();
-  }, [silent]);
+    if (!silent && !invited) void preloadKokoro();
+  }, [silent, invited]);
 
   const stop = useCallback(() => {
     seqRef.current += 1;

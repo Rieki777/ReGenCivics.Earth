@@ -76,7 +76,7 @@ export default function FormCompanion(props: FormCompanionProps) {
   // only ever speaks in a woman's voice, the Harbormaster in a man's.
   const personaGender = persona?.gender ?? "neutral";
   const [voiceURI] = useVoicePreference(form?.personaId ?? "companion");
-  const { speak, stop: stopSpeaking, speaking } = useSpeech(silent, { gender: personaGender, voiceURI });
+  const { speak, stop: stopSpeaking, speaking } = useSpeech(silent, { gender: personaGender, voiceURI, invited: mode === "invitation" });
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const recorderRef = useRef<{ rec: any; chunks: Blob[] } | null>(null);
   const [recording, setRecording] = useState(false);
