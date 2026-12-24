@@ -24,7 +24,8 @@
  * Everyone reads what the admin read: the press carries the dates they were
  * looking at and is refused if those have changed. They are kept with it, and
  * every letter is made from them. No vote moves a session until the last one
- * is out (letterGoingOut), and one moved by hand meanwhile stops the rest.
+ * is out (letterGoingOut), and one moved by hand meanwhile ends the letter
+ * before the next person.
  */
 import { createHash } from "node:crypto";
 import { TRPCError } from "@trpc/server";
@@ -89,13 +90,15 @@ const SERIES: Record<ReturnSeries, {
   lock: string;
   stateKey: string;
   paused: () => Promise<boolean>;
+  /** The sessions as they stand. */
+  rows: (database: Db, now: Date) => Promise<{ title: string; startTime: Date; status: string }[]>;
   /** Put the sessions on the time the vote gives now. */
   sync: () => Promise<unknown>;
   letter: (facts: LetterFacts) => ReturnLetter;
   load: (database: Db, now: Date) => Promise<Loaded>;
 }> = {
-  season2: { lock: "season-schedules", stateKey: seasonSettingKey(ACTIVE_SEASON, "return_letter"), paused: () => isSeriesPaused("season2"), sync: () => syncSeasonNow(SEASON_SCHEDULES[ACTIVE_SEASON]), letter: (facts) => seasonReturnLetter(SEASON_SCHEDULES[ACTIVE_SEASON].name, facts), load: loadSeason },
-  interop_circle: { lock: "interop-circle", stateKey: INTEROP_RETURN_LETTER_SETTING, paused: isCirclePaused, sync: () => syncInteropCircle({ force: true }), letter: circleReturnLetter, load: loadCircle },
+  season2: { lock: "season-schedules", stateKey: seasonSettingKey(ACTIVE_SEASON, "return_letter"), paused: () => isSeriesPaused("season2"), rows: (database) => seasonEpisodeRows(database, SEASON_SCHEDULES[ACTIVE_SEASON].season), sync: () => syncSeasonNow(SEASON_SCHEDULES[ACTIVE_SEASON]), letter: (facts) => seasonReturnLetter(SEASON_SCHEDULES[ACTIVE_SEASON].name, facts), load: loadSeason },
+  interop_circle: { lock: "interop-circle", stateKey: INTEROP_RETURN_LETTER_SETTING, paused: isCirclePaused, rows: upcomingCircleRows, sync: () => syncInteropCircle({ force: true }), letter: circleReturnLetter, load: loadCircle },
 };
 
 /** One entry per address; whoever comes first gives the reason. */
@@ -346,12 +349,17 @@ export async function runReturnLetter(series: ReturnSeries, opts: { delayMs?: nu
       const current = await readState(series);
       return current?.pressedAt === state.pressedAt && current.closedAt == null;
     };
+    // A session moved by hand ends it: the card offers the rest the letter as it now reads.
+    const stillTrue = async () => {
+      const upcoming = (await SERIES[series].rows(database, now)).filter((r) => r.status === "upcoming");
+      return state.facts.sessions.every((s) => {
+        const start = Date.parse(s.start);
+        return start <= Date.now() || upcoming.some((r) => r.title === s.title && new Date(r.startTime).getTime() === start);
+      });
+    };
     // Paused again, or back once more: ending a pause always makes a new
-    // return, with a letter of its own, so this one is over. A session moved by
-    // hand ends it too: the card offers the rest the letter as it now reads.
-    const stillTrue = (s: LetterFacts["sessions"][number]) =>
-      Date.parse(s.start) <= now.getTime() || (loaded.ready && loaded.facts.sessions.some((l) => l.title === s.title && l.start === s.start));
-    if (!loaded.ready || loaded.returnId !== state.returnId || !state.facts.sessions.every(stillTrue)) {
+    // return, with a letter of its own, so this one is over.
+    if (!loaded.ready || loaded.returnId !== state.returnId || !(await stillTrue())) {
       await close();
       return { notRun: "no longer the letter that was sent off" };
     }
@@ -379,7 +387,8 @@ export async function runReturnLetter(series: ReturnSeries, opts: { delayMs?: nu
       maxAttempts: 2,
       delayMs: opts.delayMs,
       sendOne: async (email) => {
-        if (!(await lock.stillHeld()) || (await paused()) || !(await stillThisPress())) return NOT_NOW;
+        const [held, off, pressed, dated] = await Promise.all([lock.stillHeld(), paused(), stillThisPress(), stillTrue()]);
+        if (!held || off || !pressed || !dated) return NOT_NOW;
         const person = byEmail.get(email)!;
         const result = await sendEmail({
           to: email,
@@ -403,7 +412,7 @@ export async function runReturnLetter(series: ReturnSeries, opts: { delayMs?: nu
       },
     });
     const left = (await toWrite()).length;
-    if (!left) await close();
+    if (!left || !(await stillTrue())) await close();
     const sent = result.outcomes.filter((o) => o.status === "sent").length;
     log.info("letter run", { series, sent, left });
     return { sent, left };

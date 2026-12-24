@@ -55,7 +55,6 @@ async function askForLink(page, label, email) {
   await field.press("Enter");
 }
 
-/** Story-specific steps before measuring (e.g. try to send so the errors show). */
 /**
  * A letter sits in a sandboxed frame, which no check looks into and which
  * Chrome draws only once it is on screen: the first pictures showed an empty
@@ -68,6 +67,7 @@ const showLetter = (words, title = "The letter as people will read it") => async
   await page.waitForTimeout(500);
 };
 
+/** Story-specific steps before measuring (e.g. try to send so the errors show). */
 const BEFORE = {
   // Bringing Season 2 back (ADR-97): a time the admin sets, on an evening that
   // clashes with another call, with the second date skipped.

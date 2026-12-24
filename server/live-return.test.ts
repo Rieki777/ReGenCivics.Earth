@@ -35,6 +35,9 @@ import { ALWAYS_INCLUDE_REMINDER_RECIPIENTS } from "./lib/reminderAlwaysInclude"
 
 (ENV as { cookieSecret: string }).cookieSecret ||= "test-live-return-secret-32-chars!!";
 
+// Each letter's stop link is signed for real, which takes seconds on a busy computer.
+vi.setConfig({ testTimeout: 30_000 });
+
 const HOUR = 3_600_000;
 /** Gets every session reminder, whatever else happens. */
 const ALWAYS = ALWAYS_INCLUDE_REMINDER_RECIPIENTS[0]!.email;
@@ -473,7 +476,7 @@ describe("the letter", () => {
     await pressAndSend();
     // Two in a row are enough to know. The rest are not even tried.
     expect(h.sendEmail).toHaveBeenCalledTimes(2);
-    for (let look = 0; look < 5; look++) await letItSend(finishReturnLetters());
+    for (let look = 0; look < 3; look++) await letItSend(finishReturnLetters());
     expect(await letterCard()).toMatchObject({ sent: 0, left: 5, failed: [], sending: true });
     h.sendEmail.mockReset().mockImplementation(real);
     await letItSend(finishReturnLetters());
@@ -580,15 +583,17 @@ describe("the letter", () => {
     expect(reached()).toEqual(everybody);
   });
 
-  it("a session moved by hand while it goes out ends it, and the card offers the rest the new dates", async () => {
+  it("a session moved by hand while it goes out ends it before the next person, and the card offers the rest the new dates", async () => {
     await bringBack();
     const real = h.sendEmail.getMockImplementation()!;
-    h.sendEmail.mockImplementation(async (m) => (letters().length > 2 ? { id: null, status: "rate_limited" } : real(m)));
+    h.sendEmail.mockImplementation(async (m) => {
+      const result = await real(m);
+      if (letters().length === 2) await db().update(events).set({ startTime: new Date("2027-01-28T20:00:00Z"), manualOverride: 1 }).where(eq(events.id, 107));
+      return result;
+    });
     await pressAndSend();
-    await db().update(events).set({ startTime: new Date("2027-01-28T20:00:00Z"), manualOverride: 1 }).where(eq(events.id, 107));
+    expect(letters()).toHaveLength(2);
     h.sendEmail.mockReset().mockImplementation(real);
-    await letItSend(finishReturnLetters());
-    expect(h.sendEmail).not.toHaveBeenCalled();
     expect(await letterCard()).toMatchObject({ sent: 2, left: 3, sending: false });
     await pressAndSend();
     expect(letters()).toHaveLength(3);

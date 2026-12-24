@@ -198,7 +198,7 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
 
       {data.sending && (
         <div className="mt-4">
-          <Button type="button" size="sm" variant="outline" className={`min-h-11 ${OUTLINE_ON_DARK}`} disabled={stop.isPending} onClick={() => stop.mutate({ series })}>
+          <Button type="button" size="sm" variant="outline" className={OUTLINE_ON_DARK} disabled={stop.isPending} onClick={() => stop.mutate({ series })}>
             <Square className="mr-2 h-4 w-4" aria-hidden="true" />
             {stop.isPending ? "Stopping" : "Stop sending"}
           </Button>

@@ -500,6 +500,7 @@ export async function sendEmail(params: SendEmailParams): Promise<{ id: string |
       processedHtml = addTrackingPixel(processedHtml, emailLogId);
     }
 
+    const options: [] | [{ idempotencyKey: string }] = params.idempotencyKey ? [{ idempotencyKey: params.idempotencyKey }] : [];
     const response = await getResend().emails.send({
       from,
       to: Array.isArray(to) ? to : [to],
@@ -508,7 +509,7 @@ export async function sendEmail(params: SendEmailParams): Promise<{ id: string |
       // Reply-To is deliberately omitted. Replies route through the
       // Connect form (https://regencivics.earth/connect) so they land
       // in admin as form submissions, not as inbox emails.
-    }, ...(params.idempotencyKey ? [{ idempotencyKey: params.idempotencyKey }] : []));
+    }, ...options);
 
     // An earlier try was taken and only its answer was lost. This one is not
     // word for word the same (each letter's own link is signed afresh), so the

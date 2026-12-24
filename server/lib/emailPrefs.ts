@@ -78,8 +78,8 @@ export async function loadPrefsForToken(token: string): Promise<PublicPrefs | nu
   const sub = await getNewsletterSubscriberByEmail(email);
   // A sign-up nobody confirmed is no choice. Its page said "Community mail is
   // off" to a project whose letters were on their way.
-  const chosen = sub && (sub.isActive === 1 || sub.updatedAt > sub.createdAt);
-  return serializePrefs(chosen ? sub : { email, ...WITHOUT_A_ROW });
+  if (!sub || (sub.isActive === 0 && sub.updatedAt <= sub.createdAt)) return serializePrefs({ email, ...WITHOUT_A_ROW });
+  return serializePrefs(sub);
 }
 
 /** Save a choice made through a signed link, and say what the person gets now. */
