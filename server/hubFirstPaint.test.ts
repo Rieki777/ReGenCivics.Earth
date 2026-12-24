@@ -10,6 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { hubFirstPaintHeadScript, hubFirstPaintHtml, startAppAfterFirstPaint } from "./_core/hub-first-paint";
 import { COOP } from "@shared/fund";
+import { cdnImg } from "../client/src/lib/utils";
 import { SITE_TAGLINE } from "@shared/siteCopy";
 
 // The real one, counted.
@@ -59,6 +60,15 @@ describe("the hub's first paint (ADR-89)", () => {
     expect(t).toContain("Sign a letter of intent");
     // The heading starts inked in, or it would be invisible until the app's reveal hook ran.
     expect(html).toMatch(/class="ink-reveal ink-reveal-on /);
+  });
+
+  it("asks for the same pictures as the app, at addresses Cloudflare keeps (ADR-95)", () => {
+    const home = hubFirstPaintHtml("/")!;
+    expect(home).toContain(`src="${cdnImg("https://assets.regencivics.earth/lbnKFdCSSCxSsgLa.png", 480)}"`);
+    const fund = hubFirstPaintHtml("/fund")!;
+    expect(fund).toContain('.pb-fp-bg{background-image:url("/img/1920/OfqiIKxSsWfMhFwN.webp")}');
+    expect(fund).toContain('.pb-fp-bg{background-image:url("/img/900/AxJkbpktjcGvTnJs.webp")}');
+    for (const html of [home, fund]) expect(html).not.toContain("/api/img");
   });
 
   it("draws nothing hidden for a fade-in and no quote screen", () => {

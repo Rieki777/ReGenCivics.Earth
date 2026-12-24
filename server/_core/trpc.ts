@@ -71,10 +71,12 @@ export function rateLimited(opts: { windowMs: number; max: number }) {
  * A change made with somebody's sign-in has to come from a page of ours
  * (./our-pages.ts). Without a sign-in there is nothing to misuse.
  */
-const fromOurPages = t.middleware(({ ctx, next, type }) => {
+const fromOurPages = t.middleware(({ ctx, next, type, path }) => {
   // No request at all when server code calls a procedure through createCaller.
   const headers = (ctx.req as TrpcContext["req"] | undefined)?.headers;
   if (type === "mutation" && ctx.user && headers && fromAnotherSite(headers)) {
+    // Said in the log, so that turning away somebody honest is noticed.
+    console.warn(`[our-pages] refused ${path}: page ${String(headers.origin).slice(0, 120)}, asked at ${String(headers.host).slice(0, 120)}`);
     throw new TRPCError({
       code: "FORBIDDEN",
       message: "This request didn't come from one of our own pages, so nothing was changed. Please open regencivics.earth and try again.",

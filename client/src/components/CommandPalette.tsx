@@ -11,6 +11,7 @@ import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { blogPosts } from "@/data/blogPosts";
+import { resolveAssetUrl } from "@/lib/utils";
 import {
   Coins, Sprout, Handshake, Heart, Users, Calendar,
   BookOpen, Globe, FileText, Shield, Map, MessageCircle,
@@ -212,7 +213,7 @@ export function CommandPalette() {
                     className="flex items-center gap-3 px-3 py-2.5 mx-1 rounded-lg cursor-pointer text-sm text-white/80 hover:text-white data-[selected=true]:bg-[#1a472a] data-[selected=true]:text-white transition-colors"
                   >
                     {p.avatarUrl ? (
-                      <img src={p.avatarUrl} alt="" className="w-5 h-5 rounded-full object-cover shrink-0" />
+                      <img src={resolveAssetUrl(p.avatarUrl, 64)} alt="" className="w-5 h-5 rounded-full object-cover shrink-0" />
                     ) : (
                       <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
                     )}

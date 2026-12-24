@@ -56,7 +56,11 @@ function makeProxy(path: string[]): any {
             // Stays up while a failed query tries again, which isError doesn't.
             errorUpdateCount: failed ? 1 : 0,
             error: failed ? new Error("The harness was told to fail this one.") : null,
-            refetch: () => Promise.resolve(),
+            // `mockData["events.list.onRefetch"] = () => ...` hears that it was asked again.
+            refetch: () => {
+              (mockData[`${key}.onRefetch`] as (() => void) | undefined)?.();
+              return Promise.resolve();
+            },
           };
         };
       }

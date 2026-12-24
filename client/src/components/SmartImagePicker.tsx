@@ -176,7 +176,7 @@ export function SmartImagePicker({
         {label && <p className={`text-xs font-medium ${c.label}`}>{label}</p>}
         <div className="relative inline-block group">
           <img
-            src={resolveAssetUrl(value)}
+            src={resolveAssetUrl(value, 240)}
             alt="Selected image"
             className={`w-24 h-24 ${shapeClass} object-cover border-2 ${c.previewBorder} transition-opacity group-hover:opacity-80`}
             width={96}

@@ -15,6 +15,7 @@ import { decodeEntities } from '@/utils/sanitize';
 import { formatDistanceToNow } from 'date-fns';
 import { useLocation } from 'wouter';
 import { typeGlyph, resolveNotificationLink } from '@/lib/notificationDisplay';
+import { resolveAssetUrl } from '@/lib/utils';
 
 // Glyphs, click targets and the campaign type list live in a pure module so
 // they are unit-tested (server/notification-display.test.ts). Re-exported
@@ -42,7 +43,7 @@ function ActorStack({ actors }: { actors: BellItem['actors'] }) {
         a.avatarUrl ? (
           <img
             key={a.id}
-            src={a.avatarUrl}
+            src={resolveAssetUrl(a.avatarUrl, 128)}
             alt=""
             className="w-7 h-7 rounded-full border-2 border-white object-cover bg-[#f0f7f0]"
             loading="lazy"

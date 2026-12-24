@@ -173,9 +173,9 @@ export async function getUserByEmail(email: string) {
 }
 
 /**
- * Link a GitHub account to the player_profiles row for a given openId.
- * Called from the GitHub OAuth callback. De-duplicates: if another profile
- * already holds this githubId, the call returns false without updating.
+ * Link a GitHub account to this person's player_profiles row. Called from the
+ * GitHub OAuth callback, which sends the outcome on as it is
+ * (shared/githubLink.ts). A GitHub account another profile holds stays there.
  */
 export async function linkGithubToProfile(
   userId: number,
@@ -1208,7 +1208,8 @@ export type CampaignProgressInputs = {
  */
 export async function getCampaignProgressInputs(
   campaignIds: number[],
-  opts: { withItems?: boolean } = {},
+  /** loanRoutesOpen: the switch, already on its way, so it is not a question of its own here. */
+  opts: { withItems?: boolean; loanRoutesOpen?: Promise<boolean> } = {},
 ): Promise<Map<number, CampaignProgressInputs>> {
   const out = new Map<number, CampaignProgressInputs>();
   const ids = Array.from(new Set(campaignIds.filter((id) => Number.isInteger(id) && id > 0)));
@@ -1219,7 +1220,7 @@ export async function getCampaignProgressInputs(
 
   const offered = ["pending", "accepted", "fulfilled", "thanked"] as const;
   const cc = campaignContributions;
-  const loanOpen = await loanRoutesOpen();
+  const loanOpen = await (opts.loanRoutesOpen ?? loanRoutesOpen());
 
   const [items, rows, lends, routes] = await Promise.all([
     opts.withItems === false

@@ -107,6 +107,27 @@ describe("Season2Calendar", () => {
     else expect(container).not.toHaveTextContent(said);
   });
 
+  it.each(["unknown", "between"])("while the Season's sessions are %s, asks nobody to put the Season on a calendar", (phase) => {
+    season.phase = phase;
+    const { container } = render(<Season2Calendar />);
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Put the open sessions on your calendar");
+    expect(container.textContent).not.toMatch(/Thirteen weekly sessions|All 13 weekly episodes|Season Two episode/);
+    const hrefs = Array.from(container.querySelectorAll("a")).map((a) => a.getAttribute("href") ?? "");
+    expect(hrefs).not.toContain(CALENDAR_FEEDS.season2.webcalUrl);
+    expect(hrefs).not.toContain(CALENDAR_FEEDS.all.webcalUrl);
+    expect(hrefs).toContain(CALENDAR_FEEDS.openAccess.webcalUrl);
+    // What "between" says, only a page that knows can say.
+    if (phase === "unknown") expect(container.textContent).not.toMatch(/no dates yet/);
+  });
+
+  it("with nothing to add, invites nobody to add it", () => {
+    season.phase = "between";
+    pauseState.open_access = true;
+    render(<Season2Calendar />);
+    expect(screen.getAllByRole("heading", { level: 2 })[0]).toHaveTextContent("Season Two sessions");
+    expect(screen.queryByText(/on your calendar|Subscribe once/)).toBeNull();
+  });
+
   it("says what the next session is about and who the sessions are for", () => {
     render(<Season2Calendar />);
 

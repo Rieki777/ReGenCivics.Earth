@@ -13,6 +13,47 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-23 (hub): answers arrive at once, wherever the visitor is
+
+- **Why**: the schedule's list took 5.0 to 5.3 seconds on the live site, every time, and everything asked with it waited too, so /schedule and /season-schedule showed empty boxes. The database is in Amsterdam, and for everyone served from California one question to it takes about 150 ms. The list asked about 30, one after another, before it read a single session.
+- **The event lists answer first** (`server/lib/eventsUpkeep.ts`): one trip to the database. The catalogue, the pauses, the two time votes and the status sweep run beside the answer, once a minute on each server at most. Only a database with no events at all waits, for its first rows.
+- **Still true**: a session that has ended is never listed as upcoming, and a paused series shows none of its sessions, even one added a moment ago. The answer works both out itself. A vote or an admin's change that moves a session waits until the rows are written, so the next page anyone loads shows it. Taking a hand down and voting from an older page never did that before.
+- **A question the database never answers** ends one run after half a minute to a minute, and the next one does its work (`server/lib/timeLimit.ts`). An event's own page and the Season Schedule also say live or completed by the clock now, and the Circle's page asks for its dates again after a vote.
+- **The other slow ones**, questions in a row before and after: campaigns 4 to 2, open needs 5 to 2, the Assembly's forming proposals 7 to 2, the Circle's schedule 7 to 2, the ship's numbers 4 to 1, the Season Schedule 7 to 2, a session board 3 to 2 (6 to 3 for its facilitator), forum threads 4 to 3. Same answers, checked against what the old code said on the same rows.
+- **It stays that way**: `server/page-rounds.test.ts` runs the real queries on a stand-in database (`server/test-stand-in-db.ts`) and fails when a page asks more in a row than it does now.
+- **/health is honest**: it asks the database one small question, with a two-second limit, at most every five seconds, and says `connected` or `not answering` with how long it took (`dbMs`). It used to say connected whenever an address was set. It still always answers 200.
+- Open: these are counts of questions, not times. The times on the live site want measuring after the release. The two vote syncs still wait without a limit for a question that never gets an answer, as they did before.
+
+---
+
+## 2026-12-23 (hub): small things that were not true
+
+- **Why**: a review of the site and its letters found eleven. Each was checked in the code first.
+- **Letters**: an approval keeps its status when the schedule cannot be read, and the timeline says the letter did not go. The same holds when the application itself cannot be read. While the Season's state is unknown the project gets a welcome with no vote, sessions or reminders, and the letter stays due. One address the mail provider refuses no longer holds the weekly letter open, and the ship crew list counts a fortnight only from a letter that went, or an address that never will, and tries at most 50 a run.
+- **Governance**: one renewal thread for each decision that is about to end. Every run used to open another, and the marker showed in the outcome.
+- **Profile**: a read that failed was answered as "no profile yet", which showed a member the form to make one. `/profile` now says it did not load and offers another try.
+- **Cookies**: the Umami tracker and the page speed reports it carries now follow the answer at once, "Manage Cookies" included. Umami is not switched on in production, so nothing changes there yet. The site's own event counts (`client/src/lib/analytics.ts`) do not ask the cookie answer, only Do Not Track and Global Privacy Control.
+- **Keyboards**: the phone menu and the photo viewer were dialogs already; focus now goes into the menu, and back to what opened each. "Your quests are ready" moved to the shared dialog.
+- **Pages**: `/connect`'s first card follows the applications window. `/season2` and `/season-schedule` say nothing about sessions until they know. `/game-mechanics` marks three tier settings no code compares, in the line and in the tip beside it, and says gratitude counts different people.
+- **Checks**: tests beside each, seen failing first. Two new stories, `season2-unknown` and `profile-unread`.
+- **The site's own counts follow the cookie answer too** (`client/src/lib/analytics.ts`). "Essential Only" stops them; until someone answers, an event is counted and nothing ties it to another. They never looked at the answer before.
+- Open: the audit has not run on the two stories yet. Most dialogs opened by a button of our own still drop focus to the top of the page when they close (`useGiveFocusBack` is the fix, best made once in the shared dialog).
+
+---
+
+## 2026-12-23 (hub): pictures arrive at once
+
+- **Why**: every picture was resized while the visitor waited, as AVIF where the browser takes it. One painting took 30 seconds on production, each release started from nothing, and Cloudflare kept none of it. `/fund` didn't finish loading on a phone within 45 seconds after a release. ADR-95.
+- **A new address**: `/img/<width>/<key>.webp`, always WebP, at one of fourteen widths. It ends like a picture, so Cloudflare keeps it. `/api/img` still answers for letters, saved pages and other sites, through the same engine, and never makes AVIF.
+- **The engine** (`server/lib/pictures.ts`): memory before storage, one encode per picture however many people ask, two at a time. When it can't make a picture the visitor gets the untouched file. A missing picture is a 404, where `/img/...` would have been the app's page.
+- **Numbers**: the `/fund` painting is 1,133 KB as WebP and 961 KB as AVIF, made in 2.0 s against 32 s on the same machine. The four paintings for computers are 1.1 to 1.7 MB, the four for phones 625 to 941 KB. Crops look the same side by side, and `/fund`'s pre-cut tops still land on the same pixels.
+- **Smaller requests**: avatars asked for the whole original and now ask for 64 to 240 wide. The path cards' second try, the original after an error, works again: the site's broken-image guard had been emptying the picture first.
+- **Found on the way**: every quest card first asked for a picture that never existed, and the "continue your journey" cards showed no picture at all. Both use the art that ships with the site. Photos taken sideways on a phone now show upright.
+- **Checks**: `server/pictures.test.ts` runs both addresses on a real Express server; ten of its tests fail on the old route.
+- **The service worker** keeps a picture only when the whole of it arrived, and never a person's own photo (`vite.config.ts`).
+
+---
+
 ## 2026-12-23 (hub): simpler checks at the door, and signed-in pages ask less
 
 - **Changes come from our own pages**: the server compares the page a change comes from with its own address (`server/_core/our-pages.ts`). The token each page had to fetch first is gone, and with it one request and two cookies on every visit.

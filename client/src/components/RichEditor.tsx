@@ -6,6 +6,7 @@ import React, { useEffect, forwardRef, useImperativeHandle, useState, useRef, us
 import { trpc } from '@/lib/trpc'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { ForumMarkdown } from '@/components/ForumMarkdown'
+import { resolveAssetUrl } from '@/lib/utils'
 import {
   Bold, Italic, Heading2, Heading3, Link2, Code, List,
   ListOrdered, Quote, Minus, Eye, Pencil, Loader2, X,
@@ -698,7 +699,7 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
               }`}
             >
               {u.avatarUrl ? (
-                <img src={u.avatarUrl} alt="" className="w-6 h-6 rounded-full object-cover flex-shrink-0" />
+                <img src={resolveAssetUrl(u.avatarUrl, 64)} alt="" className="w-6 h-6 rounded-full object-cover flex-shrink-0" />
               ) : (
                 <span className="w-6 h-6 rounded-full bg-[#7dd87d]/30 text-[#7dd87d] flex items-center justify-center text-xs font-bold flex-shrink-0">
                   {(u.name || u.handle).charAt(0).toUpperCase()}

@@ -6,8 +6,12 @@
  * and, if so, sends one short note in the ship's voice and stamps lastNotifiedAt.
  * A signup is emailed at most once per fortnight, so a standing opening never
  * turns into a nag. Deterministic-first: the availability is a plain enumeration,
- * no LLM. lastNotifiedAt keeps a later run quiet; one server at a time does the
- * work, because the stamp follows the send. Bounded by MAX_PER_RUN.
+ * no LLM. lastNotifiedAt keeps a later run quiet, and is written only once the
+ * mail provider has taken the letter: sendEmail reports a refusal, it does not
+ * throw. An address the provider will never take waits the fortnight too, so
+ * it is not tried every day. One server at a time does the work, because the
+ * stamp follows the send. At most MAX_PER_RUN letters are tried in a run,
+ * whether or not they go.
  */
 import { getDb } from "../db";
 import { and, eq, isNotNull, isNull, or, lt, inArray } from "drizzle-orm";
@@ -19,6 +23,7 @@ import {
 } from "../lib/ship-config";
 import { ENV } from "../_core/env";
 import { withJobLock, type JobLock, type JobNotRun } from "../lib/jobLock";
+import { providerAccepted } from "../lib/emailAttempt";
 
 const BLOCKING_STATUSES = ["approved", "platform_pending", "confirmed", "active", "completed"] as const;
 const THROTTLE_MS = 14 * 24 * 60 * 60 * 1000; // once a fortnight
@@ -85,22 +90,29 @@ async function notifyCrewList(lock: JobLock): Promise<{ notified: number; scanne
   const fmt = (ymd: string) => { const dt = new Date(`${ymd}T00:00:00Z`); return `${WD[dt.getUTCDay()]} ${MO[dt.getUTCMonth()]} ${dt.getUTCDate()}`; };
 
   let notified = 0;
+  let tried = 0;
   for (const s of due) {
-    if (notified >= MAX_PER_RUN) break;
+    if (tried >= MAX_PER_RUN) break;
     const interests = (Array.isArray(s.interests) ? (s.interests as Interest[]) : ["any_week"]) as Interest[];
     const matches = matchingWeeks(weeks, interests.length ? interests : ["any_week"], today);
     if (matches.length === 0) continue;
     const list = matches.slice(0, 3).map((w) => `Board ${fmt(w.startDate)} in ${w.bioregion}`).join("; ");
     const unsubUrl = `${ENV.appUrl}/ship/crew-list/unsubscribe?token=${encodeURIComponent(s.unsubscribeToken)}`;
     if (!(await lock.stillHeld())) break;
+    tried++;
     try {
-      await sendEmail({
+      const result = await sendEmail({
         to: s.email,
         subject: "A voyage week just opened aboard the ReGen Ship",
         html: `<h2>She has a week for you</h2><p>A voyage week you were watching is open on her calendar: ${list}.</p><p style="margin:20px 0;"><a href="${ENV.appUrl}/ship/book" style="background:#1a472a;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;">See open weeks</a></p><p style="color:#888;font-size:12px;">You are on the ReGen Ship crew list. <a href="${unsubUrl}" style="color:#999;">Unsubscribe</a>.</p>`,
       });
-      await d.update(shipCrewListSignups).set({ lastNotifiedAt: new Date() }).where(eq(shipCrewListSignups.id, s.id));
-      notified++;
+      // A hold or the hourly limit stops everyone, so the rest wait for tomorrow's run.
+      if (result.status === "held" || result.status === "rate_limited") break;
+      const accepted = providerAccepted(result);
+      if (accepted) notified++;
+      if (accepted || result.addressRefused) {
+        await d.update(shipCrewListSignups).set({ lastNotifiedAt: new Date() }).where(eq(shipCrewListSignups.id, s.id));
+      }
       await new Promise((r) => setTimeout(r, 150)); // gentle on the mail provider
     } catch {
       /* one bad send should not stop the run */

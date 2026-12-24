@@ -9,6 +9,7 @@ import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Users, Sparkles, MessageCircle } from "lucide-react";
+import { resolveAssetUrl } from "@/lib/utils";
 
 interface LookingForPartyProps {
   questId: string;
@@ -84,7 +85,7 @@ export function LookingForParty({ questId, isActive }: LookingForPartyProps) {
                 >
                   {m.avatarUrl ? (
                     <img
-                      src={m.avatarUrl}
+                      src={resolveAssetUrl(m.avatarUrl, 128)}
                       alt={m.displayName ?? "Player avatar"}
                       width={28}
                       height={28}

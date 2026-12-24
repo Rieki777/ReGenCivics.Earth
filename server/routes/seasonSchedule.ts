@@ -33,6 +33,7 @@ import {
   type SeasonSlotTime,
 } from "@shared/seasonSchedule";
 import { cleanRepoUrl } from "@shared/interopTools";
+import { eventStatusAt } from "../lib/eventStatusSweep";
 import {
   recordSeasonFeedback,
   resolveSeasonState,
@@ -45,6 +46,7 @@ import {
   syncSeason,
   syncSeasonSchedules,
 } from "../lib/seasonSchedule";
+import { untilRowsMoved } from "../lib/voteSync";
 import { cleanDisplayName } from "./interopSessions";
 
 /**
@@ -54,9 +56,6 @@ import { cleanDisplayName } from "./interopSessions";
  * voterKeys in a loop slow.
  */
 const VOTE_LIMIT = { windowMs: 60_000, max: 20 };
-
-/** How long opening the page waits for the sync that carries the vote into the session times (as in events.ts). */
-const VOTE_SYNC_WAIT_MS = 2_000;
 
 /** Notes are written, not tapped: a handful a minute is plenty for a real person. */
 const NOTE_LIMIT = { windowMs: 60_000, max: 5 };
@@ -77,6 +76,22 @@ async function database() {
   return db;
 }
 
+/**
+ * After a vote. Reading the state starts a new leader's day in the lead. When
+ * the vote moves the sessions now, they have moved before the voter hears
+ * back, so the next page anyone loads shows the new time. The vote is already
+ * saved, so nothing here can fail it.
+ */
+async function carryVote(db: Awaited<ReturnType<typeof database>>, config: SeasonScheduleConfig): Promise<void> {
+  try {
+    const { applied, scheduled, following, decidedAt } = await resolveSeasonState(db, config, new Date());
+    const moves = applied?.key !== scheduled.key || applied.hourPT !== scheduled.hourPT || (following && !decidedAt);
+    if (moves) await untilRowsMoved(syncSeasonSchedules({ force: true }));
+  } catch (err) {
+    console.error("[seasonSchedule] carrying the vote failed:", err);
+  }
+}
+
 export const seasonScheduleRouter = router({
   /**
    * Public: the offer, the live tally, where the vote stands, and every week's
@@ -87,33 +102,35 @@ export const seasonScheduleRouter = router({
     .query(async ({ input }) => {
       const config = configFor(input?.season);
       const db = await database();
-      // Throttled to one run a minute, so the close applies on the next page
-      // view even between reminder sweeps. The page stops waiting after two
-      // seconds: a run that moves a session goes on to write to the whole Season.
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const longEnough = new Promise<void>((resolve) => { timer = setTimeout(resolve, VOTE_SYNC_WAIT_MS); });
-      await Promise.race([syncSeasonSchedules(), longEnough]).finally(() => clearTimeout(timer));
       const now = new Date();
-      const state = await resolveSeasonState(db, config, now, cleanDisplayName);
-      const rows = await seasonEpisodeRows(db, config.season);
+      // Read together: each question asked after another costs someone far
+      // from the database a full trip there.
+      const [state, rows, publicNotes, badges] = await Promise.all([
+        resolveSeasonState(db, config, now, cleanDisplayName),
+        seasonEpisodeRows(db, config.season),
+        seasonPublicNotes(db, config.season).catch((err: unknown): Awaited<ReturnType<typeof seasonPublicNotes>> => {
+          console.error("[seasonSchedule] notes read failed:", err);
+          return [];
+        }),
+        badgeIndex(db).catch(() => emptyBadgeIndex()),
+      ]);
+      // Beside the answer, once a minute: a time that takes over because the
+      // clock moved on (a lead held for a day) shows on the next load. One a
+      // vote moves is in the rows before the voter hears back (setSlots).
+      void syncSeasonSchedules();
       const nextWeek = nextSessionWeek(
         rows.map((r) => ({ week: r.week, start: new Date(r.startTime), status: r.status })),
         now,
       );
-      let notesForNext = 0;
-      let publicNotes: Awaited<ReturnType<typeof seasonPublicNotes>> = [];
-      try {
-        if (nextWeek != null) notesForNext = await seasonFeedbackCount(db, config.season, nextWeek);
-        publicNotes = await seasonPublicNotes(db, config.season);
-      } catch (err) {
-        console.error("[seasonSchedule] notes read failed:", err);
-      }
+      const notesForNext = nextWeek == null ? 0 : await seasonFeedbackCount(db, config.season, nextWeek).catch((err: unknown) => {
+        console.error("[seasonSchedule] notes count failed:", err);
+        return 0;
+      });
       // Anonymous until enough projects have voted (Rye, 2026-09-28): the
       // winning day and each day's share of projects, and no counts, no names.
       // Names are withheld here, not just hidden by the page, so they cannot be
       // read from the network before the threshold.
       const tally = publicSeasonTally(state.tally, config.revealNamesAt);
-      const badges = await badgeIndex(db).catch(() => emptyBadgeIndex());
       return {
         season: state.season,
         name: state.name,
@@ -155,7 +172,8 @@ export const seasonScheduleRouter = router({
             title: r.title,
             startTime: r.startTime,
             endTime: r.endTime,
-            status: r.status,
+            // By the clock, the way the event lists say it.
+            status: eventStatusAt(r, now),
           })),
       };
     }),
@@ -197,11 +215,13 @@ export const seasonScheduleRouter = router({
       // otherwise keep voting for something nobody can pick any more. An empty
       // list withdraws the hands but keeps the row, because the same row holds
       // the project and link on the register; the tally ignores it.
-      const state = await resolveSeasonState(db, config, now);
+      const [state, { phase, next }] = await Promise.all([
+        resolveSeasonState(db, config, now),
+        seasonStanding(db, config, now),
+      ]);
       // Voting never closes while weeks are still to come (ADR-65): between
       // dates it picks the time the next ones will use. During a pause, and
       // once every week has run, there is no time to pick.
-      const { phase } = await seasonStanding(db, config, now);
       if (phase === "paused") {
         throw new TRPCError({
           code: "BAD_REQUEST",
@@ -232,6 +252,7 @@ export const seasonScheduleRouter = router({
           // never clears one that is already there.
           set: { slots: stored, displayName, projectName, projectUrl, ...(ctx.user ? { userId: ctx.user.id } : {}), updatedAt: sql`CURRENT_TIMESTAMP` },
         });
+      if (next) await carryVote(db, config);
       return { ok: true as const };
     }),
 

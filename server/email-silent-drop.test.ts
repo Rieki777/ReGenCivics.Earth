@@ -61,6 +61,19 @@ describe("sendEmail records drops and does not burn the cap", () => {
     expect(__emailRateLimitsForTests.counts().hour).toBe(0);
   });
 
+  it("says when the provider refused the address itself", async () => {
+    resendSend.mockResolvedValueOnce({
+      data: null,
+      error: { statusCode: 422, name: "validation_error", message: "Invalid `to` field. The email address needs to follow the format." },
+    });
+    const refused = await sendEmail({ to: "nobody@", subject: "Hello", html: "<p>no</p>" });
+    expect(refused).toMatchObject({ id: null, status: "provider_error", addressRefused: true });
+
+    resendSend.mockResolvedValueOnce({ data: null, error: { statusCode: 500, message: "Internal error" } });
+    const fault = await sendEmail({ to: "ada@example.com", subject: "Hello", html: "<p>no</p>" });
+    expect(fault.addressRefused).toBeUndefined();
+  });
+
   it("treats a provider 429 as rate_limited and does not burn the hour", async () => {
     resendSend.mockResolvedValueOnce({ data: null, error: { statusCode: 429, message: "Too many requests" } });
     const result = await sendEmail({

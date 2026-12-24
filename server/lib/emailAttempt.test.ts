@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { providerAccepted, scheduledEmailNextStatus } from "./emailAttempt";
+import { addressRefused, providerAccepted, scheduledEmailNextStatus } from "./emailAttempt";
 import { matchLedgerAction, pairFollowUp } from "../jobs/needsOffersMatcher";
 
 describe("providerAccepted", () => {
@@ -9,6 +9,24 @@ describe("providerAccepted", () => {
     expect(providerAccepted({ id: "" })).toBe(false);
     expect(providerAccepted(null)).toBe(false);
     expect(providerAccepted(true as never)).toBe(false);
+  });
+});
+
+describe("addressRefused", () => {
+  it("is about the address only when the provider names it", () => {
+    const malformed = "Invalid `to` field. The email address needs to follow the `email@example.com` or `Name <email@example.com>` format.";
+    expect(addressRefused({ statusCode: 422, name: "validation_error", message: malformed })).toBe(true);
+  });
+
+  it.each([
+    ["its limit", { statusCode: 429, name: "rate_limit_exceeded", message: "Too many requests" }],
+    ["its own fault", { statusCode: 500, name: "application_error", message: "Could not deliver `to` the queue" }],
+    ["a timeout", { statusCode: null, name: "application_error", message: "Unable to fetch data" }],
+    ["our sending domain", { statusCode: 403, name: "validation_error", message: "The regencivics.earth domain is not verified" }],
+    ["our from line", { statusCode: 422, name: "validation_error", message: "Invalid `from` field. The email address needs to follow the format." }],
+    ["nothing", undefined],
+  ])("is false for %s", (_what, error) => {
+    expect(addressRefused(error)).toBe(false);
   });
 });
 

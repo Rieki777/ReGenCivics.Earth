@@ -82,6 +82,39 @@ describe("weekly digest does not mark a week done on a drop", () => {
     expect(sendEmailMock).toHaveBeenCalledTimes(1);
   });
 
+  it("closes the week when one address is refused for good, and names nobody in the log", async () => {
+    const lines: string[] = [];
+    const spies = (["log", "warn", "error"] as const).map((level) =>
+      vi.spyOn(console, level).mockImplementation((...args: unknown[]) => { lines.push(args.map(String).join(" ")); }));
+    sendEmailMock.mockImplementation(async ({ to }: { to: string }) =>
+      to === "ada@example.com"
+        ? { id: null, status: "provider_error", addressRefused: true }
+        : { id: "re_bob", status: "sent" });
+
+    expect(await runDigestJob()).toEqual({ status: "sent" });
+
+    expect(sendEmailMock).toHaveBeenCalledTimes(2);
+    expect(saveDigest).toHaveBeenCalledTimes(1);
+    expect(lines.join("\n")).toContain("refused 1 address for good");
+    expect(lines.join("\n")).not.toContain("ada@example.com");
+    for (const spy of spies) spy.mockRestore();
+  });
+
+  it("keeps the week open when the provider has a fault of its own", async () => {
+    sendEmailMock.mockImplementation(async ({ to }: { to: string }) =>
+      to === "ada@example.com" ? { id: null, status: "provider_error" } : { id: "re_bob", status: "sent" });
+    const result = await runDigestJob();
+    expect(result).toEqual({ status: "partial", reason: "provider_error" });
+    expect(digestFollowUpDelayMs(result)).toBe(DIGEST_PARTIAL_RETRY_MS);
+    expect(saveDigest).not.toHaveBeenCalled();
+  });
+
+  it("keeps the week open when every address is refused, because that is our mistake", async () => {
+    sendEmailMock.mockResolvedValue({ id: null, status: "provider_error", addressRefused: true });
+    expect((await runDigestJob()).status).toBe("partial");
+    expect(saveDigest).not.toHaveBeenCalled();
+  });
+
   it("saves the week without resending addresses already accepted", async () => {
     emailsAcceptedSince.mockResolvedValue(new Set(["ada@example.com", "bob@example.com"]));
     const result = await runDigestJob();
