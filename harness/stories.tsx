@@ -30,6 +30,9 @@ import Land from "@/pages/Land";
 import Play from "@/pages/Play";
 import Watch from "@/pages/Watch";
 import AutoplayVideo from "@/components/AutoplayVideo";
+import { FilmLoading, FilmStuck } from "@/components/PlayerFrame";
+import ReGenGuide from "@/components/ReGenGuide";
+import { ReGenGuideProvider } from "@/contexts/ReGenGuideContext";
 import VideoEmbed from "@/components/VideoEmbed";
 import { QuestDetailModal, questDetailsData } from "@/components/QuestDetailModal";
 import Ally from "@/pages/Ally";
@@ -426,6 +429,13 @@ function JoinPage({ pause }: { pause: Parameters<typeof joinLandingHtml>[0] }) {
 /** The hero pages open on a quote the first time in a visit; a story shows the page (HeroPageLoader). */
 function skipHeroQuote() {
   sessionStorage.setItem("hero-quote-seen", "1");
+}
+
+/** Its one button, pressed as the story opens. */
+function Pressed({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.querySelector("button")?.click(), []);
+  return <div ref={box}>{children}</div>;
 }
 
 /** Two tools an applicant brings: one fine, one still missing its sentence (ADR-73). */
@@ -889,8 +899,8 @@ function SelfTestGoesAway() {
 function SelfTestAsksWhenNear() {
   const ref = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    const io = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
       io.disconnect();
       void fetch("https://asked-when-near.example/player").catch(() => undefined);
     }, { rootMargin: "250px" });
@@ -3627,7 +3637,7 @@ export const STORIES: Record<string, Story> = {
   },
   /** Every face a film can wear before it is pressed. Nothing here asks its service for anything yet. */
   "film-faces": {
-    title: "Films before a press: ours, a member's from each service, and one that isn't ready",
+    title: "Films before a press: ours, a member's from each service, one that isn't ready, and one we can only link to",
     render: () => (
       <div className="grid max-w-4xl gap-6 md:grid-cols-2">
         <AutoplayVideo
@@ -3644,8 +3654,39 @@ export const STORIES: Record<string, Story> = {
         <VideoEmbed url="https://www.loom.com/share/0123456789abcdef0123456789abcdef" />
         <VideoEmbed url="https://example.wistia.com/medias/abcde12345" title="The barn raising" />
         <VideoEmbed url="https://films.example/hill-farm.mp4" title="Hill Farm, a year on" />
-        <VideoEmbed url="https://films.example/hill-farm" title="Somewhere we can't play" />
+        <VideoEmbed url="https://www.dailymotion.com/video/x84sh87" title="A film that opens on its own site" />
       </div>
+    ),
+  },
+  "film-pressed": {
+    title: "A film just after a press: on its way over a bright still, stopped by a content blocker, and offline",
+    // What a browser says without a connection; the harness itself still has one.
+    setup: () => { Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false }); },
+    render: () => (
+      <div className="grid max-w-4xl gap-6 md:grid-cols-2">
+        {[<FilmLoading />, <FilmStuck elsewhere={{ name: "YouTube", href: "https://www.youtube.com/watch?v=XdhPXocPf9g" }} />].map((says, i) => (
+          <div key={i} className="relative aspect-video overflow-hidden rounded-xl bg-cover bg-center" style={{ backgroundImage: "url(https://i.ytimg.com/vi/XdhPXocPf9g/hqdefault.jpg)" }}>
+            {says}
+          </div>
+        ))}
+        <Pressed>
+          <AutoplayVideo videoId="slsblbvYHUk" title="Land Projects" thumbnailUrl="https://i.ytimg.com/vi/slsblbvYHUk/hqdefault.jpg" length="3:24" playLabel="Watch Introduction" />
+        </Pressed>
+      </div>
+    ),
+  },
+  /** The outside-company check listens here: the Guide's voice is a big download, and she sits on every page. */
+  "guide-closed": {
+    title: "Any page, for a member whose Guide speaks: the Guide closed, nothing pressed",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["guide.mine"] = { guideName: "Fern", portraitKey: "grandmother", tone: "warm", voiceEnabled: true };
+    },
+    render: () => (
+      <ReGenGuideProvider>
+        <p>A page nobody has pressed anything on.</p>
+        <ReGenGuide />
+      </ReGenGuideProvider>
     ),
   },
   "watch-page": {

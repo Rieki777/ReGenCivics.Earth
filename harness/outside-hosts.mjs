@@ -1,12 +1,12 @@
 /**
  * Outside companies: which ones a page asks for something before anybody
- * presses anything. Asking tells them the visitor's address and lets them set
- * cookies, whatever the cookie banner was answered.
+ * presses anything. Asking tells them who is looking and lets them set
+ * cookies, so it waits for a press.
  *
  * What slipped past before (24 Dec 2026): /land and /play each ran a hidden
  * YouTube player just to print a film's length, /blog opened one outright, and
- * /quest sent every visitor's address to a location service. Each page passed
- * every check, because nothing here looked at who it talked to.
+ * /quest asked a location service where it was read. Each page passed every
+ * check, because nothing here looked at who it talked to.
  *
  * Call watchOutsideHosts(page) before the page loads and outsideContacts(page)
  * once it is measured, scrolling included: a player that starts when its film
