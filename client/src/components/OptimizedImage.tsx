@@ -42,8 +42,9 @@ export function OptimizedImage({
     if (priority) return;
 
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
+      (entries) => {
+        // Every answer, not the first: on a busy phone "not in view" and "in view" arrive together, oldest first.
+        if (entries.some((e) => e.isIntersecting)) {
           setIsInView(true);
           observer.disconnect();
         }

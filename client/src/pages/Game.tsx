@@ -219,7 +219,8 @@ function TypewriterText({ className }: { className?: string }) {
   useEffect(() => {
     if (!ref.current) return;
     const observer = new IntersectionObserver(
-      ([entry]) => { if (entry.isIntersecting) setStarted(true); },
+      // Every answer, not the first: on a busy phone "not in view" and "in view" arrive together, oldest first.
+      (entries) => { if (entries.some((e) => e.isIntersecting)) setStarted(true); },
       { threshold: 0.5 }
     );
     observer.observe(ref.current);

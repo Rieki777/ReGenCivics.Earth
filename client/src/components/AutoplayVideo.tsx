@@ -113,7 +113,8 @@ export default function AutoplayVideo({
     if (!el) return;
     const io = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting) { setInView(true); io.disconnect(); }
+        // Every answer, not the first: on a busy phone "not in view" and "in view" arrive together, oldest first.
+        if (entries.some((e) => e.isIntersecting)) { setInView(true); io.disconnect(); }
       },
       { rootMargin: "250px" },
     );
