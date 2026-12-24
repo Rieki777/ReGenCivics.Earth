@@ -1,59 +1,58 @@
 import { describe, expect, it } from "vitest";
 import {
   controllerReloadAction,
-  shouldDeferWeekBoardReload,
+  offerCanLoseWork,
+  quietMomentReload,
+  reloadWouldCost,
   shouldReloadOnControllerChange,
 } from "./serviceWorkerReload";
+
+const idle = { fieldFocused: false, dictationListening: false, unsentWords: false, losableWork: false };
 
 describe("service worker controllerchange guard", () => {
   it("does not reload on the first install", () => {
     expect(shouldReloadOnControllerChange(false, false)).toBe(false);
-    expect(controllerReloadAction({
-      hadController: false,
-      refreshing: false,
-      pathname: "/season2/week/2",
-      fieldFocused: true,
-      dictationListening: true,
-    })).toBe("skip");
+    expect(controllerReloadAction({ ...idle, hadController: false, refreshing: false, fieldFocused: true })).toBe("skip");
   });
 
-  it("reloads exactly once when a controller was already running", () => {
-    expect(shouldReloadOnControllerChange(true, false)).toBe(true);
-    expect(controllerReloadAction({
-      hadController: true,
-      refreshing: false,
-      pathname: "/apply",
-      fieldFocused: false,
-      dictationListening: false,
-    })).toBe("reload");
-    expect(shouldReloadOnControllerChange(true, true)).toBe(false);
-    expect(controllerReloadAction({
-      hadController: true,
-      refreshing: true,
-      pathname: "/apply",
-      fieldFocused: false,
-      dictationListening: false,
-    })).toBe("skip");
+  it("reloads exactly once when a controller was already running and nothing is held", () => {
+    expect(controllerReloadAction({ ...idle, hadController: true, refreshing: false })).toBe("reload");
+    expect(controllerReloadAction({ ...idle, hadController: true, refreshing: true })).toBe("skip");
   });
 
-  it("defers a week-board update while a field is focused or the mic is listening", () => {
-    expect(shouldDeferWeekBoardReload("/season2/week/2", true, false)).toBe(true);
-    expect(shouldDeferWeekBoardReload("/season2/week/2", false, true)).toBe(true);
-    expect(shouldDeferWeekBoardReload("/season2/week/2", false, false)).toBe(false);
-    expect(shouldDeferWeekBoardReload("/season2", true, true)).toBe(false);
-    expect(controllerReloadAction({
-      hadController: true,
-      refreshing: false,
-      pathname: "/season2/week/2",
-      fieldFocused: true,
-      dictationListening: false,
-    })).toBe("defer");
-    expect(controllerReloadAction({
-      hadController: true,
-      refreshing: false,
-      pathname: "/season2/week/2",
-      fieldFocused: false,
-      dictationListening: false,
-    })).toBe("reload");
+  // Until 2026-12-23 only the week board held, and a half-written forum post
+  // was reloaded away the moment someone came back to the tab after a deploy.
+  it("holds on every page while a field has the focus, dictation listens, or words are unsent", () => {
+    for (const held of [{ fieldFocused: true }, { dictationListening: true }, { unsentWords: true }]) {
+      expect(controllerReloadAction({ ...idle, ...held, hadController: true, refreshing: false }), JSON.stringify(held)).toBe("hold");
+      expect(reloadWouldCost({ ...idle, ...held })).toBe(true);
+    }
+  });
+});
+
+describe("the offer", () => {
+  it("is one tap when nothing can be lost, and warns when work or a microphone can", () => {
+    expect(offerCanLoseWork(idle)).toBe(false);
+    expect(offerCanLoseWork({ ...idle, fieldFocused: true })).toBe(false);
+    expect(offerCanLoseWork({ ...idle, unsentWords: true, losableWork: true })).toBe(true);
+    // The campaign builder's draft keeps its words: hold, but don't say they'd be lost.
+    expect(offerCanLoseWork({ ...idle, unsentWords: true, losableWork: false })).toBe(false);
+    expect(offerCanLoseWork({ ...idle, dictationListening: true })).toBe(true);
+  });
+});
+
+describe("the quiet moment for a held update", () => {
+  it("reloads on the next page when nothing is held", () => {
+    expect(quietMomentReload("page", idle)).toBe(true);
+    expect(quietMomentReload("page", { ...idle, unsentWords: true })).toBe(false);
+    expect(quietMomentReload("page", { ...idle, fieldFocused: true })).toBe(false);
+  });
+
+  it("reloads a hidden tab only with nothing unsent", () => {
+    expect(quietMomentReload("hidden", idle)).toBe(true);
+    // Focus left in a field of a hidden tab costs nothing; its words do.
+    expect(quietMomentReload("hidden", { ...idle, fieldFocused: true })).toBe(true);
+    expect(quietMomentReload("hidden", { ...idle, unsentWords: true })).toBe(false);
+    expect(quietMomentReload("hidden", { ...idle, dictationListening: true })).toBe(false);
   });
 });

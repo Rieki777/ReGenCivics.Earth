@@ -18,6 +18,8 @@ vi.mock("@/lib/trpc", () => ({
     },
     campaigns: {
       create: { useMutation: () => ({ mutate, isPending: false }) },
+      // The steward's own campaigns: a kept draft never comes back over one (lib/campaignDraft.ts).
+      myCampaigns: { useQuery: () => ({ data: [], isLoading: false }) },
       getReadiness: { useQuery: () => ({ data: [], isLoading: false }) },
       setReadinessTick: { useMutation: () => ({ mutate: vi.fn() }) },
       crowdpoolSettings: {

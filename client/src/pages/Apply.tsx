@@ -37,6 +37,7 @@ import { PageWrapper } from "@/components/PageWrapper";
 import { analytics } from "@/lib/analytics";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { projectPathForApplication } from "@shared/projectKey";
+import { toast } from "sonner";
 
 type UploadedFile = {
   name: string;
@@ -760,6 +761,27 @@ export default function Apply() {
     return draft ? { ...INITIAL_FORM_DATA, ...draft.data } : INITIAL_FORM_DATA;
   });
   const [draftRestored, setDraftRestored] = useState(() => loadDraft() !== null);
+  // Clear & start over wiped the whole application in one press. It still
+  // clears at once, and Undo in the note that follows puts it all back.
+  const clearAndStartOver = () => {
+    const before = formData;
+    let kept: string | null = null;
+    try { kept = localStorage.getItem(LS_KEY); } catch { /* ignore */ }
+    setFormData(INITIAL_FORM_DATA);
+    try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
+    setDraftRestored(false);
+    toast("Cleared. Your application starts over.", {
+      action: {
+        label: "Undo",
+        onClick: () => {
+          setFormData(before);
+          try { if (kept !== null) localStorage.setItem(LS_KEY, kept); } catch { /* ignore */ }
+          setDraftRestored(true);
+        },
+      },
+      duration: 10_000,
+    });
+  };
   const [applicationId, setApplicationId] = useState<number | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [showOptionalStep1, setShowOptionalStep1] = useState(false);
@@ -1112,11 +1134,7 @@ export default function Apply() {
                 <button
                   type="button"
                   className="text-xs underline opacity-70 hover:opacity-100"
-                  onClick={() => {
-                    setFormData(INITIAL_FORM_DATA);
-                    try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
-                    setDraftRestored(false);
-                  }}
+                  onClick={clearAndStartOver}
                 >
                   Clear &amp; start over
                 </button>
@@ -1255,11 +1273,7 @@ export default function Apply() {
               <button
                 type="button"
                 className="text-xs underline opacity-70 hover:opacity-100"
-                onClick={() => {
-                  setFormData(INITIAL_FORM_DATA);
-                  try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
-                  setDraftRestored(false);
-                }}
+                onClick={clearAndStartOver}
               >
                 Clear &amp; start over
               </button>

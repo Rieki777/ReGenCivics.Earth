@@ -14,6 +14,7 @@ import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Link, useLocation } from "wouter";
 import { getLoginUrl } from "@/const";
+import { useUnsentWork } from "@/hooks/useUnsentWork";
 
 const CATEGORY_OPTIONS = [
   "Land Management",
@@ -65,6 +66,13 @@ export default function ToolSubmit() {
       setStep("form");
     },
   });
+
+  // The link step leaves the screen once the form opens, so the page says
+  // itself that it holds unsent work until the tool is sent (lib/unsentWords.ts).
+  useUnsentWork(
+    () => [url, name, summary, description, regions, problemStatements].some((v) => v.trim() !== "") || categories.length > 0,
+    step !== "success",
+  );
 
   const submitTool = trpc.tools.submitTool.useMutation({
     onSuccess: (res) => {

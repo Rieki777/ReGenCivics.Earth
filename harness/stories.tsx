@@ -12,6 +12,9 @@ import { joinLandingHtml } from "../server/lib/joinRedirect";
 import { PublicationReview, ComposeBox } from "@/components/HarvestCompose";
 import { QuestGameIntro } from "@/components/QuestGameIntro";
 import { RegenIntroGate } from "@/components/RegenIntroGate";
+import { UpdateOffer, UpdateOfferRegion } from "@/components/ServiceWorkerRegister";
+import { PieceBoundary } from "@/components/PieceBoundary";
+import { DraftRestoredLine } from "@/pages/CreateCampaign";
 import { AdminAllianceTab } from "@/components/admin/AdminAllianceTab";
 import { InquirySection } from "@/components/admin/AdminInquirySection";
 import { AdminEventAnalytics } from "@/components/AdminEventAnalytics";
@@ -2592,6 +2595,70 @@ export const STORIES: Record<string, Story> = {
         <QuestGameIntro onEnter={() => undefined} />
         <BottomNavStandIn />
       </>
+    ),
+  },
+
+  /**
+   * The offer of a new version (ServiceWorkerRegister). It sits at the top,
+   * under the header, so the phone's tab bar and the cookie strip at the
+   * bottom never cover it. With nothing to lose it is one tap.
+   */
+  "update-ready-button": {
+    title: "A new version is ready, nothing to lose",
+    render: () => (
+      <>
+        <div className="min-h-[70vh] px-6 pt-40 text-foreground">
+          <p className="max-w-prose text-lg">The cursor is in an empty field, so the page waits for the next page or a tap.</p>
+        </div>
+        <UpdateOfferRegion>
+          <UpdateOffer canLoseWork={false} onRefresh={() => {}} onLater={() => {}} />
+        </UpdateOfferRegion>
+        <BottomNavStandIn />
+      </>
+    ),
+  },
+
+  /** The same offer while someone's words are unsent: it says so, and takes two steps. */
+  "update-ready-unsent": {
+    title: "A new version is ready while a forum post is half written",
+    render: () => (
+      <>
+        <div className="min-h-[70vh] px-6 pt-48 text-foreground">
+          <p className="max-w-prose text-lg">A forum post, half written, stays as it is until its writer sends it or chooses to refresh.</p>
+        </div>
+        <UpdateOfferRegion>
+          <UpdateOffer canLoseWork onRefresh={() => {}} onLater={() => {}} />
+        </UpdateOfferRegion>
+        <BottomNavStandIn />
+      </>
+    ),
+  },
+
+  /** A tab whose file is gone after a deploy, while someone writes beside it (PieceBoundary). */
+  "piece-needs-new-version": {
+    title: "A piece of the page needs the new version",
+    render: () => {
+      const Gone = (): never => {
+        throw new Error("Failed to fetch dynamically imported module: /assets/AdminEditsTab-old.js");
+      };
+      return (
+        <div className="max-w-xl space-y-4 p-6 text-foreground">
+          <p className="text-lg">The rest of the page stays as it was.</p>
+          <PieceBoundary label="This tab">
+            <Gone />
+          </PieceBoundary>
+        </div>
+      );
+    },
+  },
+
+  /** The campaign builder brought a draft back from this browser (CreateCampaign). */
+  "campaign-draft-restored": {
+    title: "A campaign draft came back, with Start over",
+    render: () => (
+      <div className="max-w-3xl p-6">
+        <DraftRestoredLine savedAt={Date.UTC(2026, 11, 22, 18, 30)} onStartOver={() => {}} />
+      </div>
     ),
   },
 
