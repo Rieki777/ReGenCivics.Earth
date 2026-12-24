@@ -16,6 +16,9 @@ import { useLocation } from "wouter";
 import { ArrowUp } from "lucide-react";
 import { useFirstPaint } from "@/lib/firstPaint";
 
+/** How long a page opened at a section goes back to it when its height changes. */
+const HOLD_MS = 5_000;
+
 export function ScrollToTop() {
   const [location] = useLocation();
   // Past 500px (the marker below), and scrolling up rather than reading on.
@@ -36,6 +39,11 @@ export function ScrollToTop() {
   // mount sections asynchronously, and a lazy page (/season2) can take more
   // than two seconds to arrive on a slow phone, so retry for up to ten seconds,
   // and stop as soon as the person scrolls on their own.
+  //
+  // Then hold the place while the page settles. On a first visit the site's
+  // fonts and the last answers come in after the jump, and what is above the
+  // section grows: the letter about new dates opened /season-schedule#weeks
+  // 380px short of them on a phone (UI audit, 2026-12-23).
   useEffect(() => {
     const hash = typeof window !== "undefined" ? window.location.hash : "";
     if (alreadyThere.current) {
@@ -52,21 +60,33 @@ export function ScrollToTop() {
         }
         return false;
       };
-      if (scrollToHash()) return;
+      const theirs = ["wheel", "touchmove", "pointerdown", "keydown"] as const;
       let attempts = 0;
+      let timer = 0;
+      let settled = 0;
+      let grows: ResizeObserver | null = null;
       const stop = () => {
         window.clearInterval(timer);
-        window.removeEventListener("wheel", stop);
-        window.removeEventListener("touchmove", stop);
-        window.removeEventListener("keydown", stop);
+        window.clearTimeout(settled);
+        grows?.disconnect();
+        for (const type of theirs) window.removeEventListener(type, stop);
       };
-      const timer = window.setInterval(() => {
-        attempts += 1;
-        if (scrollToHash() || attempts >= 100) stop();
-      }, 100);
-      window.addEventListener("wheel", stop, { passive: true });
-      window.addEventListener("touchmove", stop, { passive: true });
-      window.addEventListener("keydown", stop);
+      const hold = () => {
+        window.clearInterval(timer);
+        if (typeof ResizeObserver === "undefined") return stop();
+        grows = new ResizeObserver(() => void scrollToHash());
+        grows.observe(document.body);
+        settled = window.setTimeout(stop, HOLD_MS);
+      };
+      for (const type of theirs) window.addEventListener(type, stop, { passive: true });
+      if (scrollToHash()) hold();
+      else {
+        timer = window.setInterval(() => {
+          attempts += 1;
+          if (scrollToHash()) hold();
+          else if (attempts >= 100) stop();
+        }, 100);
+      }
       return stop;
     }
     window.scrollTo({ top: 0, behavior: "instant" });
