@@ -95,6 +95,20 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-23 (United Planet): an editor can change the site's words
+
+- **Why**: Lucian's own words should replace our drafts, and be able to change in Davos week without a deploy. ADR-93 has the decisions.
+- **The Words tab** in `/curate`: the sixteen Quest openings first, then each Quest's line, the Leagues and the Upgrades, with a search, the latest changes, and undo. An editor sees that tab and nothing else of the curator tools.
+- **Every version is kept**, and any of them can be put back. Two people changing the same words never overwrite each other unseen, and a curator's Upgrade form can't either.
+- **An opening is called an example** only while it is our draft.
+- **The first paint, the previews and the app show the same words**, sent inside the page. No page waits for the database.
+- **Promises about money** wait for an admin, in the curators' Upgrade forms too, by the rules the fund-claims gate uses (now in `scripts/fund-claim-rules.mjs`).
+- **An admin can erase** an old version's words, for someone named in a story who withdraws.
+- **Data**: migration 0312, two new tables.
+- Open: the wording of each page and editing on the page itself come next, after Join a Quest.
+
+---
+
 ## 2026-12-23 (hub): the AI answers again when one provider turns our key away
 
 - **Why**: the first AI provider refused the site's key for hours. Every AI answer failed: the guide on every page, the tutors, translations and drafts. The code asks the second provider when the first is out of credit or overloaded, and stopped at a refused key. The guide showed an empty bubble, and nobody was told.

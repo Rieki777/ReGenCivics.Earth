@@ -8,6 +8,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { takeJoinCode } from "./upJoinKey";
 import { usePendingAfterSignIn } from "./usePendingAfterSignIn";
+import { UpWordsFromPage } from "./UpWordsFromPage";
 import { upPageMeta } from "@shared/upMeta";
 
 /**
@@ -141,9 +142,11 @@ export default function UpApp({ base = "" }: { base?: string }) {
             <UpPageChange />
             <UpNav />
             <main id="up-main" className="up-main">
-              <Suspense fallback={<div style={{ minHeight: "70vh" }} aria-hidden="true" />}>
-                <UpRoutes />
-              </Suspense>
+              <UpWordsFromPage>
+                <Suspense fallback={<div style={{ minHeight: "70vh" }} aria-hidden="true" />}>
+                  <UpRoutes />
+                </Suspense>
+              </UpWordsFromPage>
             </main>
             <UpFooter />
           </div>

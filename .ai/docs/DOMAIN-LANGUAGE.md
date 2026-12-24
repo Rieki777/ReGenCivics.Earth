@@ -285,6 +285,8 @@ Source of truth for any future edit: `shared/capitals.ts`.
 
 **Quest Council**. Up to twelve people plus Gaia who curate a Quest's Upgrades. A Quest opens with a founding Council, invited by its Steward or by Lucian, or recommended by Gaians (Lucian, 2026-12-22); no headcount has to be reached first. Councils approve roles, such as places on the Council, and never membership: anyone with a passport can take part in a Quest. Six proposed roles: Convener, Curator, Weaver, Treasurer, Storyteller, Delegate. Until the Councils gather, **curators** (admins plus `up_curators`) do this on the site. Twelve includes the Steward and the Partner's person; Gaia is the thirteenth and is never a row. Tables `up_councils`, `up_council_members`; sizes and words in `shared/upCouncil.ts`.
 
+**Editor** (United Planet's, 2026-12-23). A person who may change the site's words and nothing else, named by an admin. Table `up_word_editors`, tools on the Words tab of `/curate` (ADR-93). A curator looks after Upgrades, teams and Councils and is not an editor unless named one.
+
 **Council Member** (Rye, 2026-12-22). One of the up to twelve people on a Quest Council. A name shows only after that person has opened their private invitation and said yes. The first members of a Quest's own Council carry "Founding Council Member" on their passport.
 
 **Bioregional Council**. A Council for one Quest in one bioregion, opened by that Quest's Steward or a curator. It uses ReGen's approved bioregions (`bioregions`), and a bioregion is named on a Quest only when at least three of its people live there.

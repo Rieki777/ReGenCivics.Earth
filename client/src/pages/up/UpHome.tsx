@@ -4,10 +4,12 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { DidNotLoad, didNotLoad } from "./UpDidNotLoad";
 import { UP_GAIAN_OATH, UP_LINKS, UP_STAR_AWARDS, getUpQuest, upNextGame } from "@shared/upGame";
 import { upFeaturedMissions } from "@shared/upSeats";
+import { questInWords } from "@shared/upWords";
 import { formatDateRange, upImg, useMySignals, useUpSignIn } from "./upUi";
 import { MissionCard, PassportCard, QuestRing, SeatLegend } from "./upOrbit";
 import { UpHomeHero } from "./UpHomeHero";
 import { UpHomeSignedIn } from "./UpHomeSignedIn";
+import { useUpWords } from "./UpWords";
 
 /** Whether the server drew the first paint for a visitor without a session (server/_core/up-first-paint.tsx). Read once, before the app removes it. */
 const SERVED_SIGNED_OUT = typeof document !== "undefined" && Boolean(document.querySelector("#up-first-paint[data-signed-out]"));
@@ -20,6 +22,7 @@ const SERVED_SIGNED_OUT = typeof document !== "undefined" && Boolean(document.qu
  * "C · Your orbit" instead (UpHomeSignedIn), then the Quests and the next game.
  */
 export default function UpHome() {
+  const words = useUpWords();
   const overview = trpc.upGame.overview.useQuery(undefined, { staleTime: 30_000 });
   const { isAuthenticated, user, loading: authLoading } = useAuth();
   const me = trpc.upGame.me.useQuery(undefined, { enabled: isAuthenticated, staleTime: 30_000 });
@@ -42,7 +45,8 @@ export default function UpHome() {
 
   const now = new Date();
   const next = upNextGame(now);
-  const nextQuest = getUpQuest(next?.game.questSlug);
+  const theirs = getUpQuest(next?.game.questSlug);
+  const nextQuest = theirs && questInWords(theirs, words);
   const isDavos = next?.game.slug === "future-quests-davos";
 
   const passport = me.data?.passport ?? null;

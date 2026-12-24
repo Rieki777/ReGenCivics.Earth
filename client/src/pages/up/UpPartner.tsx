@@ -13,12 +13,15 @@ import { getUpGame, getUpQuest } from "@shared/upGame";
 import { formatPartnerAmount, partnerTotal, UP_PARTNER_INTERESTS } from "@shared/upCouncil";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../../server/routers";
+import { questInWords } from "@shared/upWords";
 import { formatDateRange } from "./upMarks";
+import { useUpWords } from "./UpWords";
 import { PrivateLinkClosed } from "./UpCouncilInvitation";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function UpPartner() {
+  const words = useUpWords();
   const [token] = useState(() => readUpPrivateLink("partner"));
   const asked = useRef(false);
   const [pack, setPack] = useState<inferRouterOutputs<AppRouter>["upCouncil"]["partners"]["view"] | null>(null);
@@ -66,7 +69,7 @@ export default function UpPartner() {
         <div className="up-wrap up-narrow">
           <p className="up-eyebrow">For {pack.organisation}</p>
           <h1 className="up-h1">Partner the {quest.name} Quest</h1>
-          <p className="up-lead">{quest.line}</p>
+          <p className="up-lead">{questInWords(quest, words).line}</p>
           {pack.intro && <p className="up-p up-pre">{pack.intro}</p>}
         </div>
       </section>

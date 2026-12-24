@@ -22,7 +22,9 @@ import {
   type UpUpgradeStatus,
 } from "@shared/upGame";
 import { UP_SEAT_KEYS, upSeatCountLabel, upSeatName, upSeatNeedLine, type UpSeat } from "@shared/upSeats";
+import { questInWords } from "@shared/upWords";
 import { ElementMark, SignalButton, formatDateRange, upImg } from "./upUi";
+import { useUpWords } from "./UpWords";
 import { RING_STEP, RingMoon, RingSky, ringPoint, ringSegment, ringSegmentClass } from "./upRing";
 
 // ── Characters ───────────────────────────────────────────────────────────
@@ -153,7 +155,7 @@ export function QuestRing({ missionCount }: { missionCount: (questSlug: string) 
     e.preventDefault();
   };
 
-  const quest = UP_QUESTS[sel];
+  const quest = questInWords(UP_QUESTS[sel], useUpWords());
   const league = getUpLeague(quest.league);
   const game = UP_GAMES_2027.find((g) => g.questSlug === quest.slug);
   const count = missionCount(quest.slug);
