@@ -63,8 +63,87 @@ async function askForLink(page, label, email) {
   await field.press("Enter");
 }
 
+/**
+ * A letter sits in a sandboxed frame, which no check looks into and which
+ * Chrome draws only once it is on screen: the first pictures showed an empty
+ * white box. So read the words in it, on a page tall enough to show it whole.
+ */
+const showLetter = (words, title = "The letter as people will read it") => async (page) => {
+  await page.frameLocator(`iframe[title="${title}"]`).getByText(words).waitFor();
+  const { width } = page.viewportSize();
+  await page.setViewportSize({ width, height: await page.evaluate(() => document.documentElement.scrollHeight) });
+  await page.waitForTimeout(500);
+};
+
+/**
+ * A letter's one button promises the dates in your own time with the calendar
+ * beside them, so both are on the first screen, above the bottom bar of a
+ * short phone, and can be SEEN. Two misses taught this. The page stopped at a
+ * list drawn before the vote above it. And on a slow phone it opened on an
+ * empty dark screen: the dates were in place at opacity 0, which a check of
+ * positions passes (reveal.test.tsx). Hence SLOWED below.
+ */
+const opensAt = (id, story) => async (page) => {
+  const { width, height } = page.viewportSize();
+  const section = page.locator(`#${id}`);
+  await section.waitFor({ state: "attached", timeout: 60_000 });
+  const seen = await section.evaluate(async (el) => {
+    const shown = () => {
+      for (let node = el; node; node = node.parentElement) if (Number(getComputedStyle(node).opacity) < 0.99) return false;
+      return true;
+    };
+    for (let i = 0; i < 60 && !shown(); i++) await new Promise((r) => setTimeout(r, 100));
+    return shown();
+  });
+  await page.screenshot({ path: path.join(SHOTS, `${story}.arrival.${width < 768 ? "mobile" : "desktop"}.png`) });
+  if (!seen) throw new Error(`#${id} is there and stays invisible`);
+  const bottom = width < 768 ? 599 : height - 80;
+  // A row opens with its date, so the first 40px of the first one hold it.
+  for (const [what, el] of [["calendar button", section.getByRole("link", { name: "Google Calendar" })], ["first date", section.getByRole("listitem").first()]]) {
+    const box = await el.boundingBox();
+    if (!box || box.y < 0 || box.y + 40 > bottom) throw new Error(`the ${what} is not on the screen the letter's button opens: ${JSON.stringify(box)}`);
+  }
+};
+/** Stories opened as a slow phone opens them: how many times slower than this machine. */
+const SLOWED = { "season-schedule-from-letter": 4, "interop-from-letter": 4 };
+
 /** Story-specific steps before measuring (e.g. try to send so the errors show). */
 const BEFORE = {
+  // Bringing Season 2 back (ADR-97): a time the admin sets, on an evening that
+  // clashes with another call, with the second date skipped.
+  "admin-sessions-back-by-hand": async (page) => {
+    await page.getByLabel("Weekly time").selectOption("hand");
+    await page.getByLabel("First date").fill("2027-01-06");
+    await page.getByLabel("Pacific hour").selectOption("12");
+    await page.getByRole("button", { name: /^Skip Wed, Jan 13/ }).click();
+    await page.getByText("Same time as ReGen Civics Open Access Session").waitFor();
+  },
+  "admin-sessions-back-no-date": async (page) => {
+    await page.getByLabel("First date").fill("");
+    await page.getByText("Pick the first date.").waitFor();
+  },
+  "season-schedule-from-letter": opensAt("weeks", "season-schedule-from-letter"),
+  "interop-from-letter": opensAt("sessions", "interop-from-letter"),
+  "admin-return-letter": showLetter("Wednesday, March 17 at 10:00 AM PDT"),
+  "admin-circle-return-letter": showLetter("The Circle is back"),
+  "admin-return-letter-again": showLetter("These dates replace the ones in our letter of January 15.", "The letter for people who had an earlier one"),
+  "admin-return-letter-old-date": showLetter("These dates replace the ones in our letter of January 15.", "The letter for people who had an earlier one"),
+  "admin-pause-asking": async (page) => {
+    await page.getByRole("button", { name: "Pause Season 2" }).click();
+    await page.getByRole("button", { name: "Yes, pause" }).waitFor();
+  },
+  "admin-sessions-back-warnings": async (page) => {
+    await page.getByLabel("First date").fill("2027-02-13");
+    await page.getByText("after the crowdpooling round opens on March 20").waitFor();
+    await page.getByRole("button", { name: /^Skip/ }).nth(1).click();
+    await page.getByText("a session can land in a week you skipped").waitFor();
+  },
+  "admin-return-letter-asking": async (page) => {
+    await page.getByRole("button", { name: "See who gets it" }).click();
+    await page.getByRole("checkbox", { name: /may have asked/ }).check();
+    await page.getByRole("button", { name: "Send to 8 people" }).click();
+    await page.getByRole("button", { name: "Yes, send it" }).waitFor();
+  },
   "messages-search": async (page) => {
     // On a phone the conversation covers the list, and the way back is its arrow.
     const back = page.getByRole("button", { name: "Back to inbox" });
@@ -467,6 +546,8 @@ for (const story of stories) {
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     watchPictures(page);
+    const slow = async (rate) => (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate });
+    if (SLOWED[story]) await slow(SLOWED[story]);
     await page.goto(`http://localhost:${port}/?story=${story}`, { waitUntil: "networkidle", timeout: LOAD_MS });
     await page.waitForSelector(`[data-harness-story="${story}"]`, { timeout: LOAD_MS, state: "attached" });
     await useStoryTheme(page);
@@ -477,6 +558,7 @@ for (const story of stories) {
     const crash = await page.locator("[data-harness-crash]").first().textContent({ timeout: 100 }).catch(() => null);
     if (crash) errors.push(`the story crashed: ${crash.split("\n")[0].slice(0, 160)}`);
     if (!crash && BEFORE[story]) await BEFORE[story](page);
+    if (SLOWED[story]) await slow(1);
     await revealAll(page);
     const failures = [...errors.map((e) => `page error: ${e}`), ...(await runPageChecks(page, ROOT))];
     // Keyboard focus is checked once, at desktop width.

@@ -1628,6 +1628,10 @@ setTimeout(async () => {
     await syncSeasonSchedules({ force: true });
     const { runAutoEventReminders } = await import("../jobs/eventReminders");
     await runAutoEventReminders();
+    // Last, because it can take minutes: whoever is left of a letter an admin
+    // sent off when sessions came back (server/lib/returnLetter.ts).
+    const { finishReturnLetters } = await import("../lib/returnLetter");
+    await finishReturnLetters();
   };
   try { await run(); } catch (e) { log.error("AutoEventReminders error", e); }
   setInterval(async () => {

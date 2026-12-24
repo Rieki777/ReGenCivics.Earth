@@ -92,9 +92,12 @@ export interface SeasonScheduleConfig {
   /**
    * The date each week was first published for, week 1 first. A session meets
    * on the chosen weekday on or after this date, so the Season keeps its
-   * rhythm and never meets earlier than it was announced.
+   * rhythm and never meets earlier than it was announced. A week that came
+   * back after a pause counts from its new date (shared/seasonReturn.ts).
    */
   weeks: readonly string[];
+  /** The weeks whose entry above is a new date an admin chose, holidays and all. */
+  redated?: readonly number[];
   /** The time the Season opened on, before any vote. */
   opening: SeasonSlotTime;
   /** The times on offer until an admin changes them. */
@@ -242,7 +245,17 @@ export type SeasonSettingPart =
   | "applied"
   | "leader"
   | "decided"
-  | "selection_videos";
+  | "selection_videos"
+  /** The weekly time an admin set by hand, {"key","hourPT"}: no vote while it stands. */
+  | "held"
+  /** The last time the Season came back, and its new dates (shared/seasonReturn.ts). */
+  | "return"
+  /** The letter that announces them: when it was sent, and by whom. */
+  | "return_letter"
+  /** The dates in each letter and notice that went out (ToldDates in shared/seasonReturn.ts). */
+  | "told"
+  /** The last notice of a new time, until everyone has it. */
+  | "notice";
 
 /** A stored "on" or "off", or the fallback when the setting was never written. */
 export function parseToggle(raw: string | null | undefined, fallback: boolean): boolean {
@@ -565,7 +578,7 @@ export function seasonLeader(
 
 /**
  * Which time the Season's sessions follow right now. Pure, so the rules above
- * are testable. The pin wins. Before the vote starts steering, the time stays
+ * are testable. A time set by hand wins, then the pin. Before the vote starts steering, the time stays
  * whatever was last applied (or the opening time). At the first decision, the
  * time that leads then wins at once: it already held the lead when the vote
  * was due. After that, a new leader takes over once it has held the lead for
@@ -573,6 +586,8 @@ export function seasonLeader(
  * since only its hour can differ.
  */
 export function resolveSeasonSlot(opts: {
+  /** The time an admin set by hand. It need not be one on offer. */
+  held?: SeasonSlotTime | null;
   pinned: SeasonSlotKey | null;
   leader: SeasonSlotKey | null;
   /** When the current leader took the lead, ms since epoch. */
@@ -586,6 +601,7 @@ export function resolveSeasonSlot(opts: {
   offered: readonly SeasonSlotTime[];
   nowMs: number;
 }): SeasonSlotTime {
+  if (opts.held) return { key: opts.held.key, hourPT: opts.held.hourPT };
   const onOffer = (key: SeasonSlotKey | null): SeasonSlotTime | null => {
     const o = key ? opts.offered.find((s) => s.key === key) : undefined;
     return o ? { key: o.key, hourPT: o.hourPT } : null;
@@ -618,28 +634,39 @@ export function parseLeaderRecord(raw: string | null | undefined): { slot: Seaso
 
 // ─── Weeks and sessions ──────────────────────────────────────────────────────
 
-function addDaysYmd(ymd: string, days: number): string {
+export function addDaysYmd(ymd: string, days: number): string {
   const [y, m, d] = ymd.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + days, 12)).toISOString().slice(0, 10);
 }
 
-function weekdayOfYmd(ymd: string): number {
+export function weekdayOfYmd(ymd: string): number {
   const [y, m, d] = ymd.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay();
+}
+
+/** The first day of the slot's weekday on or after `ymd`. */
+export function slotDayFrom(ymd: string, key: SeasonSlotKey): string {
+  return addDaysYmd(ymd, (WEEKDAY_OF[key] - weekdayOfYmd(ymd) + 7) % 7);
+}
+
+/** A Pacific calendar day at the slot's Pacific hour. DST-correct. */
+export function slotStartOn(day: string, slot: SeasonSlotTime): Date {
+  return wallTimeInZoneToUtc(day, clampHour(slot.hourPT), 0, SESSION_TIME_ZONE);
 }
 
 /**
  * When week `week` (1-based) meets on `slot`: the first day of that weekday on
  * or after the date the week was first published for, at the slot's Pacific
- * hour. DST-correct. A day the Season must not meet on (config.reschedule)
- * gives way to its replacement day, at the same hour.
+ * hour. A day the Season must not meet on (config.reschedule) gives way to its
+ * replacement day, at the same hour. A week with a new date has none: an admin
+ * looked at that day and chose it.
  */
 export function seasonSessionStart(config: SeasonScheduleConfig, week: number, slot: SeasonSlotTime): Date | null {
   const anchor = config.weeks[week - 1];
   if (!anchor) return null;
-  const ymd = addDaysYmd(anchor, (WEEKDAY_OF[slot.key] - weekdayOfYmd(anchor) + 7) % 7);
-  const day = config.reschedule?.[ymd] ?? ymd;
-  return wallTimeInZoneToUtc(day, clampHour(slot.hourPT), 0, SESSION_TIME_ZONE);
+  const ymd = slotDayFrom(anchor, slot.key);
+  const day = config.redated?.includes(week) ? ymd : config.reschedule?.[ymd] ?? ymd;
+  return slotStartOn(day, slot);
 }
 
 export interface SeasonSessionTime {
@@ -675,7 +702,8 @@ export interface SeasonMove {
 
 /**
  * Which episode rows move onto `slot`, and where to. A row never moves when an
- * admin edited it (manualOverride), when it is cancelled, live or done, or
+ * admin edited it (manualOverride; for a week with a new date, see
+ * movedByHand in shared/seasonReturn.ts), when it is cancelled, live or done, or
  * when either its current start or its new one falls inside the freeze window.
  */
 export function planSeasonMoves(

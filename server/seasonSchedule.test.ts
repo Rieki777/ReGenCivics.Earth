@@ -4,9 +4,10 @@
  * Runs on made-up Seasons with their own names and 2030 dates, passed to
  * syncSeason directly, so it only ever touches the rows it creates: never the
  * real Season 2 episodes, settings or votes. Every call passes its own `now`.
- * EMAIL_HOLD keeps the decision and move emails from leaving the building.
+ * The mail service is a stand-in, so the decision and move emails never leave
+ * the building.
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, inArray, like } from "drizzle-orm";
 import { getDb, setSiteSetting } from "./db";
 import {
@@ -29,6 +30,9 @@ import {
 } from "./lib/seasonSchedule";
 import { seasonSettingKey, type SeasonScheduleConfig } from "@shared/seasonSchedule";
 import { ALWAYS_INCLUDE_REMINDER_RECIPIENTS } from "./lib/reminderAlwaysInclude";
+
+// Only what the mail service took counts as told.
+vi.mock("./_core/email", async (original) => ({ ...(await original<object>()), sendEmail: async () => ({ id: "re_test", status: "sent" }) }));
 
 const skipIfNoDb = !process.env.DATABASE_URL;
 const SIGNUP = "season-schedule-test@example.com";
@@ -132,7 +136,6 @@ describe.skipIf(skipIfNoDb)("Season Schedule sync", () => {
   const CONFIG = testConfig(SEASON);
 
   beforeAll(async () => {
-    process.env.EMAIL_HOLD = "true";
     await cleanup(SEASON);
     await seed(SEASON);
   });
@@ -286,7 +289,6 @@ describe.skipIf(skipIfNoDb)("Season Schedule sync when Saturday wins", () => {
   const CONFIG = testConfig(SEASON);
 
   beforeAll(async () => {
-    process.env.EMAIL_HOLD = "true";
     await cleanup(SEASON);
     await seed(SEASON);
   });

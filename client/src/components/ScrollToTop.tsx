@@ -16,6 +16,9 @@ import { useLocation } from "wouter";
 import { ArrowUp } from "lucide-react";
 import { useFirstPaint } from "@/lib/firstPaint";
 
+/** How long a page opened at a section goes back to it when its height changes. */
+const HOLD_MS = 5_000;
+
 export function ScrollToTop() {
   const [location] = useLocation();
   // Past 500px (the marker below), and scrolling up rather than reading on.
@@ -36,6 +39,15 @@ export function ScrollToTop() {
   // mount sections asynchronously, and a lazy page (/season2) can take more
   // than two seconds to arrive on a slow phone, so retry for up to ten seconds,
   // and stop as soon as the person scrolls on their own.
+  //
+  // Then hold the place while the page settles. On a first visit the site's
+  // fonts and the last answers come in after the jump, and what is above the
+  // section grows: the letter about new dates opened /season-schedule#weeks
+  // 380px short of them on a phone (UI audit, 2026-12-23).
+  //
+  // A tap counts as moving only from then on. Before the section is there it is
+  // a first visitor closing the welcome, and letting go at that left them at
+  // the top of the page (9 of 9 on a slow phone, same day).
   useEffect(() => {
     const hash = typeof window !== "undefined" ? window.location.hash : "";
     if (alreadyThere.current) {
@@ -44,29 +56,57 @@ export function ScrollToTop() {
     }
     if (hash && hash.length > 1) {
       const id = decodeURIComponent(hash.slice(1));
+      /** Where our own jump left the page, and the section on it. */
+      let y = 0;
+      let top = 0;
       const scrollToHash = () => {
         const el = document.getElementById(id);
         if (el) {
           el.scrollIntoView({ behavior: "instant", block: "start" });
+          y = window.scrollY;
+          top = el.getBoundingClientRect().top;
           return true;
         }
         return false;
       };
-      if (scrollToHash()) return;
+      const theirs = ["wheel", "touchmove", "keydown"] as const;
       let attempts = 0;
+      let timer = 0;
+      let settled = 0;
+      let grows: ResizeObserver | null = null;
       const stop = () => {
         window.clearInterval(timer);
-        window.removeEventListener("wheel", stop);
-        window.removeEventListener("touchmove", stop);
-        window.removeEventListener("keydown", stop);
+        window.clearTimeout(settled);
+        grows?.disconnect();
+        for (const type of [...theirs, "pointerdown"]) window.removeEventListener(type, stop);
       };
-      const timer = window.setInterval(() => {
-        attempts += 1;
-        if (scrollToHash() || attempts >= 100) stop();
-      }, 100);
-      window.addEventListener("wheel", stop, { passive: true });
-      window.addEventListener("touchmove", stop, { passive: true });
-      window.addEventListener("keydown", stop);
+      const hold = () => {
+        window.clearInterval(timer);
+        if (typeof ResizeObserver === "undefined") return stop();
+        window.addEventListener("pointerdown", stop, { passive: true });
+        grows = new ResizeObserver(() => {
+          const now = document.getElementById(id)?.getBoundingClientRect().top;
+          if (Math.abs(window.scrollY - y) > 2) {
+            // The browser moved the page to keep the section where it is, or a
+            // screen reader or a search in the page moved it with no input event.
+            if (now === undefined || Math.abs(now - top) > 2) return stop();
+            y = window.scrollY;
+            return;
+          }
+          scrollToHash();
+        });
+        grows.observe(document.body);
+        settled = window.setTimeout(stop, HOLD_MS);
+      };
+      for (const type of theirs) window.addEventListener(type, stop, { passive: true });
+      if (scrollToHash()) hold();
+      else {
+        timer = window.setInterval(() => {
+          attempts += 1;
+          if (scrollToHash()) hold();
+          else if (attempts >= 100) stop();
+        }, 100);
+      }
       return stop;
     }
     window.scrollTo({ top: 0, behavior: "instant" });

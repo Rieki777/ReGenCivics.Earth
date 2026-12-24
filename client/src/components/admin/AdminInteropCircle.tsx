@@ -7,6 +7,8 @@
  * actually follow, and a pin that overrides the vote.
  */
 import { Loader2, RefreshCw, Wrench } from "lucide-react";
+import { AdminReturnLetter } from "@/components/admin/AdminReturnLetter";
+import { AskFirst, OUTLINE_ON_DARK } from "@/components/admin/AskFirst";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -39,6 +41,7 @@ export function AdminInteropCircle() {
   const refresh = () => {
     void utils.interopSessions.adminState.invalidate();
     void utils.events.adminList.invalidate();
+    void utils.liveReturn.adminLetter.invalidate();
   };
   const pin = trpc.interopSessions.adminPin.useMutation({ onSuccess: refresh });
   const sync = trpc.interopSessions.adminSync.useMutation({ onSuccess: refresh });
@@ -77,7 +80,8 @@ export function AdminInteropCircle() {
         <CardDescription className="text-white/60">
           Weekly sessions follow the time vote on /interop-sessions. A new leader applies after holding the lead
           {` ${INTEROP_LEAD_SETTLE_HOURS}h`}, and sessions inside {INTEROP_FREEZE_HOURS}h never move. When sessions move,
-          everyone signed up gets an email and calendar subscribers update on their own. Editing a Circle session
+          everyone signed up gets an email and calendar subscribers update on their own. Coming back from a break writes to
+          nobody until you send the letter below. Editing a Circle session
           in the list above locks it in place.
         </CardDescription>
       </CardHeader>
@@ -91,10 +95,22 @@ export function AdminInteropCircle() {
                   ? "Paused. Every upcoming week is cancelled and the page takes no sign-ups."
                   : "Running. Weekly sessions are on the calendar."}
               </p>
-              <Button size="sm" variant="outline" className="bg-transparent border-white/45 text-white hover:bg-white/10 hover:text-white" onClick={() => setPaused.mutate({ paused: !data.paused })} disabled={busy}>
-                {data.paused ? "Resume the Circle" : "Pause the Circle"}
-              </Button>
+              {data.paused ? (
+                <Button size="sm" variant="outline" className={OUTLINE_ON_DARK} onClick={() => setPaused.mutate({ paused: false })} disabled={busy}>
+                  Resume the Circle
+                </Button>
+              ) : (
+                <AskFirst
+                  label="Pause the Circle"
+                  question="Pause the Circle? Every upcoming week is cancelled and its reminders stop. Coming back means another letter to everyone signed up."
+                  yes="Yes, pause"
+                  pending={setPaused.isPending}
+                  onYes={() => setPaused.mutate({ paused: true })}
+                  className={`border ${OUTLINE_ON_DARK}`}
+                />
+              )}
             </div>
+            <AdminReturnLetter series="interop_circle" />
             <div className="grid gap-2 sm:grid-cols-3">
               {offered.map((s) => (
                 <div

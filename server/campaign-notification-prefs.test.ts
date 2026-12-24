@@ -201,4 +201,16 @@ describe("the email send cap", () => {
     record(200, "auth");
     expect(check(1, "Your ReGen Civics login link", "auth").blocked).toBe(true);
   });
+
+  it("keeps a letter to everyone in a live series on a budget of its own, so confirmations and reminders still go out", () => {
+    const { check, counts, record, reset, setStartupWindow } = __emailRateLimitsForTests;
+    reset();
+    setStartupWindow(false);
+    record(200, "series");
+    expect(check(1, "Season Two is back", "series").blocked).toBe(true);
+    expect(counts()).toMatchObject({ hour: 0, auth: 0, series: 200 });
+    expect(check(1, "Confirm your subscription").blocked).toBe(false);
+    expect(check(1, "Your ReGen Civics login link", "auth").blocked).toBe(false);
+    reset();
+  });
 });
