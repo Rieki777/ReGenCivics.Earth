@@ -12,8 +12,10 @@ import React, { useRef, useState } from "react";
 import { X, MapPin, ChevronsUpDown, Check, Plus } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { BioregionListbox } from "@/components/BioregionListbox";
+import { nearestBioregions } from "@shared/bioregionCentroids";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
+import { whereAmI } from "@/lib/whereAmI";
 
 interface BioregionMultiSelectProps {
   values: number[];
@@ -37,43 +39,23 @@ export function BioregionMultiSelect({
   const [suggestDone, setSuggestDone] = useState(false);
   const [geoDetecting, setGeoDetecting] = useState(false);
   const [geoSuggestions, setGeoSuggestions] = useState<typeof bioregions>([]);
-  const [geoDenied, setGeoDenied] = useState(false);
+  const [geoProblem, setGeoProblem] = useState("");
   const { data: bioregions = [], isLoading } = trpc.bioregions.list.useQuery();
   const suggestMut = trpc.bioregions.suggest.useMutation({
     onSuccess: () => { setSuggestDone(true); setSuggestPending(false); },
     onError: () => setSuggestPending(false),
   });
 
-  const handleDetectLocation = () => {
-    if (!navigator.geolocation) { setGeoDenied(true); return; }
+  // Worked out here, from our own list: where they are goes nowhere.
+  const handleDetectLocation = async () => {
     setGeoDetecting(true);
-    setGeoDenied(false);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const { latitude, longitude } = pos.coords;
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json`,
-            { headers: { "Accept-Language": "en" } }
-          );
-          const data = await res.json();
-          const terms = [
-            data.address?.county,
-            data.address?.state,
-            data.address?.region,
-            data.address?.country,
-          ].filter(Boolean).map((t: string) => t.toLowerCase());
-          const matches = bioregions
-            .filter((b) => terms.some((term) => b.name.toLowerCase().includes(term)))
-            .slice(0, 5);
-          setGeoSuggestions(matches);
-        } catch {
-          setGeoSuggestions([]);
-        }
-        setGeoDetecting(false);
-      },
-      () => { setGeoDenied(true); setGeoDetecting(false); }
-    );
+    setGeoProblem("");
+    try {
+      setGeoSuggestions(nearestBioregions(bioregions, await whereAmI()));
+    } catch (e) {
+      setGeoProblem(`${(e as Error).message} You can search for your bioregion below.`);
+    }
+    setGeoDetecting(false);
   };
 
   const selectedBioregions = bioregions.filter((b) => values.includes(b.id));
@@ -137,26 +119,21 @@ export function BioregionMultiSelect({
         <button
           type="button"
           onClick={handleDetectLocation}
-          disabled={geoDetecting}
+          disabled={geoDetecting || bioregions.length === 0}
           className={`inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border transition-colors disabled:opacity-50 ${
             variant === "dark"
               ? "border-[#7dd87d]/30 text-[#7dd87d] hover:border-[#7dd87d]/60"
               : "border-[#1a472a]/20 text-[#1a472a]/80 hover:text-[#1a472a] hover:border-[#1a472a]/40"
           }`}
-          aria-label="Detect my bioregion from location"
         >
-          <MapPin className="w-3 h-3" />
-          {geoDetecting ? "Detecting..." : "Detect my bioregion"}
+          <MapPin className="w-3 h-3" aria-hidden="true" />
+          {geoDetecting ? "Looking..." : "Find bioregions near me"}
         </button>
-        {geoDenied && (
-          <span className="text-xs text-amber-400/80">
-            Location access was denied. To enable it, click the lock icon in your browser's address bar and allow location, then try again.
-          </span>
-        )}
+        <span role="status" className={`text-xs ${variant === "dark" ? "text-white/90" : "text-[#1a472a]"}`}>{geoProblem}</span>
       </div>
       {geoSuggestions.length > 0 && (
         <div className="space-y-1">
-          <p className={`text-xs ${variant === "dark" ? "text-white/70" : "text-[#1a472a]/80"}`}>Suggested:</p>
+          <p className={`text-xs ${variant === "dark" ? "text-white/70" : "text-[#1a472a]/80"}`}>Closest to you. Pick what you call home:</p>
           <div className="flex flex-wrap gap-1.5">
             {geoSuggestions.map((b) => (
               <button

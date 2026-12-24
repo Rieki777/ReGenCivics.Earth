@@ -27,6 +27,8 @@ import { cdnImg } from "@/lib/utils";
 import { waitOr } from "@/lib/requestErrors";
 import { COOP } from "@shared/fund";
 import { useUnsentWork } from "@/hooks/useUnsentWork";
+import { whereAmI } from "@/lib/whereAmI";
+import { toast } from "sonner";
 import { APPLY_BUTTON_LABEL } from "@shared/applicationWindow";
 
 // Path types matching the database enum
@@ -740,15 +742,10 @@ export default function Connect() {
                 <button
                   type="button"
                   onClick={() => {
-                    if (navigator.geolocation) {
-                      navigator.geolocation.getCurrentPosition(
-                        (pos) => {
-                          setOrgLatitude(Math.round(pos.coords.latitude * 10000) / 10000);
-                          setOrgLongitude(Math.round(pos.coords.longitude * 10000) / 10000);
-                        },
-                        () => alert("Could not get your location. Please enter coordinates manually.")
-                      );
-                    }
+                    whereAmI().then(
+                      (here) => { setOrgLatitude(here.lat); setOrgLongitude(here.lng); },
+                      (e: Error) => toast.error(`${e.message} The country is enough.`),
+                    );
                   }}
                   className="text-sm text-[#7dd87d] hover:text-white underline flex items-center gap-1"
                 >
