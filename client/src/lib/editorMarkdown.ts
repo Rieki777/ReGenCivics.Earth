@@ -68,7 +68,9 @@ function inline(md: string): string {
     return `%%code${codes.length - 1}%%`;
   });
   s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt: string, src: string) => (SAFE_HREF.test(src) ? `<img src="${src}" alt="${alt}">` : m));
-  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, text: string, href: string) => (SAFE_HREF.test(href) ? `<a href="${href}">${text}</a>` : text));
+  // A link to anywhere else stays as the words typed (already escaped):
+  // dropping the address turned "note [1](p.12)" into "note 1".
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, text: string, href: string) => (SAFE_HREF.test(href) ? `<a href="${href}">${text}</a>` : m));
   s = s.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
   s = s.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
   return s.replace(/%%code(\d+)%%/g, (_m, i: string) => `<code>${codes[Number(i)]}</code>`);
@@ -78,6 +80,9 @@ const BULLET = /^[-*] (.*)$/;
 const ORDERED = /^(\d+)\. (.*)$/;
 const HEADING = /^(#{1,6}) (.*)$/;
 const IMAGE_LINE = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
+/** A line that carries on the quote or list item above it: a line break typed there (Shift+Enter). */
+const carriesOn = (l: string | undefined): l is string =>
+  l !== undefined && l.trim() !== "" && !/^(```|---\s*$|\*\*\*\s*$|> |>$)/.test(l) && !HEADING.test(l) && !BULLET.test(l) && !ORDERED.test(l) && !IMAGE_LINE.test(l.trim());
 
 /** Markdown as the editor writes it, as HTML the editor reads into the same document. */
 export function markdownToEditorHtml(md: string): string {
@@ -111,13 +116,17 @@ export function markdownToEditorHtml(md: string): string {
     }
     if (line.startsWith("> ") || line === ">") {
       const quote: string[] = [];
-      while (i < lines.length && (lines[i].startsWith("> ") || lines[i] === ">")) quote.push(lines[i++].replace(/^> ?/, ""));
+      while (i < lines.length && (lines[i].startsWith("> ") || lines[i] === ">" || carriesOn(lines[i]))) quote.push(lines[i++].replace(/^> ?/, ""));
       out.push(`<blockquote><p>${quote.map(inline).join("<br>")}</p></blockquote>`);
       continue;
     }
     if (BULLET.test(line)) {
       const items: string[] = [];
-      while (i < lines.length && BULLET.test(lines[i])) items.push(`<li><p>${inline(BULLET.exec(lines[i++])![1])}</p></li>`);
+      while (i < lines.length && BULLET.test(lines[i])) {
+        const item = [BULLET.exec(lines[i++])![1]];
+        while (carriesOn(lines[i])) item.push(lines[i++]);
+        items.push(`<li><p>${item.map(inline).join("<br>")}</p></li>`);
+      }
       out.push(`<ul>${items.join("")}</ul>`);
       continue;
     }
@@ -125,7 +134,11 @@ export function markdownToEditorHtml(md: string): string {
     if (ordered) {
       const start = Number(ordered[1]);
       const items: string[] = [];
-      while (i < lines.length && ORDERED.test(lines[i])) items.push(`<li><p>${inline(ORDERED.exec(lines[i++])![2])}</p></li>`);
+      while (i < lines.length && ORDERED.test(lines[i])) {
+        const item = [ORDERED.exec(lines[i++])![2]];
+        while (carriesOn(lines[i])) item.push(lines[i++]);
+        items.push(`<li><p>${item.map(inline).join("<br>")}</p></li>`);
+      }
       out.push(`<ol${start !== 1 ? ` start="${start}"` : ""}>${items.join("")}</ol>`);
       continue;
     }

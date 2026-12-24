@@ -56,7 +56,18 @@ describe("the forum editor's markdown", () => {
     expect(roundTrip("Use <b>tags</b> & friends")).toBe("Use <b>tags</b> & friends");
   });
 
-  it("drops a link that is not to the web, mail or the site", () => {
+  it("makes no link to anywhere but the web, mail or the site", () => {
     expect(markdownToEditorHtml("[click](javascript:alert(1))")).not.toContain("href");
+  });
+
+  // Preview, Edit and one more word turned "note [1](p.12)" into "note 1".
+  it("keeps an address it won't link as the words typed", () => {
+    expect(roundTrip("note [1](p.12) and [click](javascript:alert(1))")).toBe("note [1](p.12) and [click](javascript:alert(1))");
+  });
+
+  // A line break typed in a quote or a list item came apart into paragraphs.
+  it("keeps a line break inside a quote or a list item", () => {
+    const md = ["> first line", "second line", "", "- one", "still one", "- two", "", "1. dig", "deep", "2. plant"].join("\n");
+    expect(roundTrip(md)).toBe(md);
   });
 });

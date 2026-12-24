@@ -22,7 +22,7 @@ interface State {
 }
 
 /** Errors a lazy import throws when its file is gone (Chrome, Firefox, Safari). */
-const STALE_PIECE = /dynamically imported module|Importing a module script failed|error loading dynamically imported module|ChunkLoadError|Failed to fetch/i;
+export const STALE_PIECE = /dynamically imported module|Importing a module script failed|error loading dynamically imported module|ChunkLoadError|Failed to fetch/i;
 
 export class PieceBoundary extends Component<Props, State> {
   state: State = { failed: false, stale: false };

@@ -1,6 +1,8 @@
 import { Component, ReactNode } from "react";
 import { track } from "@/lib/analytics";
 import { removeHubFirstPaint } from "@/lib/firstPaint";
+import { STALE_PIECE } from "./PieceBoundary";
+import { PAGE_GONE_EVENT } from "./serviceWorkerReload";
 
 interface Props {
   children: ReactNode;
@@ -80,6 +82,9 @@ class ErrorBoundary extends Component<Props, State> {
     // The server's first paint (ADR-89) sits over the page; it must not hide
     // the error screen.
     removeHubFirstPaint();
+    // The page's file is gone since a deploy: the update offer reloads into
+    // the new build once nothing is held (ServiceWorkerRegister).
+    if (STALE_PIECE.test(String(error?.message ?? error))) window.dispatchEvent(new Event(PAGE_GONE_EVENT));
     // Log to console so we can diagnose production crashes
     console.error("[ErrorBoundary] Caught error:", error?.message || error);
     console.error("[ErrorBoundary] Component stack:", errorInfo?.componentStack);

@@ -680,10 +680,14 @@ export default function CreateCampaign() {
   const createdRef = useRef(false);
   /** The last draft written, so an unchanged builder isn't written again. */
   const lastSavedRef = useRef('');
+  /** The last save did not land (storage full or blocked): nothing keeps this work. */
+  const saveFailedRef = useRef(false);
+  /** The builder as a draft, for Start over's Undo (set below, once currentDraft exists). */
+  const currentDraftRef = useRef<() => CampaignDraft | null>(() => null);
   /** Who is signed in, and their campaigns: the draft is theirs, per project. */
   const userIdRef = useRef<number | null>(null);
   userIdRef.current = user?.id ?? null;
-  const { data: myCampaigns } = trpc.campaigns.myCampaigns.useQuery(undefined, { enabled: !!user, staleTime: 60_000 });
+  const { data: myCampaigns, isLoading: myCampaignsLoading } = trpc.campaigns.myCampaigns.useQuery(undefined, { enabled: !!user, staleTime: 60_000 });
   const myCampaignsRef = useRef<any[] | undefined>(undefined);
   myCampaignsRef.current = myCampaigns as any[] | undefined;
   const [detailsComplete, setDetailsComplete] = useState(false);
@@ -1148,9 +1152,39 @@ export default function CreateCampaign() {
     if (!kept) toast.success(`Project "${app.projectName}" loaded! Review and customize your campaign details.`);
   }, []);
 
-  /** Start over: drop the kept draft and go back to what the application says. */
+  /** Put a draft back into the builder (Undo after Start over). */
+  const putBack = useCallback((kept: CampaignDraft, savedAt: number | null) => {
+    const start = startDetailsRef.current;
+    const details = { ...start, ...(kept.details as unknown as Partial<CampaignDetailsValues>) };
+    detailsRef.current = details;
+    setInitialDetails(details);
+    setCompanionText(companionTextFrom(details));
+    setLandRequirements(kept.landRequirements as LandRequirement[]);
+    setEquipment(kept.equipment as EquipmentItem[]);
+    setRoles(kept.roles as RoleRequirement[]);
+    setOtherNeeds(kept.otherNeeds as OtherNeed[]);
+    setMoneyChoice((kept.moneyChoice as MoneyChoice | null) ?? null);
+    setFinancialTarget(kept.financialTarget);
+    setMaEarthUrl(kept.maEarthUrl);
+    setStewardUrl(kept.stewardUrl);
+    setDurationDays(kept.durationDays);
+    setCurrency(kept.currency);
+    setCurrentStep(kept.currentStep);
+    setRestoredAt(savedAt);
+    setDraftRound((n) => n + 1);
+  }, []);
+
+  /** Start over: drop the kept draft and go back to what the application says. Undo puts it back. */
   const startOver = useCallback(() => {
     if (!selectedApplication) return;
+    const before = currentDraftRef.current();
+    const beforeAt = restoredAt;
+    if (before) {
+      toast('Started over from the application.', {
+        action: { label: 'Undo', onClick: () => putBack(before, beforeAt) },
+        duration: 10_000,
+      });
+    }
     if (userIdRef.current !== null) clearCampaignDraft(userIdRef.current, selectedApplication.id);
     lastSavedRef.current = '';
     const start = detailsFromApplication(selectedApplication);
@@ -1170,13 +1204,14 @@ export default function CreateCampaign() {
     setCurrentStep(0);
     setRestoredAt(null);
     setDraftRound((n) => n + 1);
-  }, [selectedApplication]);
+  }, [selectedApplication, restoredAt, putBack]);
 
   // ?application=<id>: open the wizard on that project once, as soon as the
   // reads that hold it arrive. The ref keeps it from firing again.
   const preselected = useRef(false);
   useEffect(() => {
-    if (preselected.current || selectedApplication || !wantedId) return;
+    // Wait for their campaigns: a draft never comes back over one made since.
+    if (preselected.current || selectedApplication || !wantedId || myCampaignsLoading) return;
     const app =
       campaignReadyApps.find((a: any) => a.id === wantedId) ??
       (allApplicants ?? []).find((a: any) => a.id === wantedId) ??
@@ -1185,7 +1220,7 @@ export default function CreateCampaign() {
       preselected.current = true;
       handleSelectApplication(app);
     }
-  }, [wantedId, selectedApplication, campaignReadyApps, allApplicants, applicants, handleSelectApplication]);
+  }, [wantedId, selectedApplication, myCampaignsLoading, campaignReadyApps, allApplicants, applicants, handleSelectApplication]);
 
   // The builder is the most work anyone can lose here. It is kept in this
   // browser as it changes (lib/campaignDraft.ts), the details card's typing
@@ -1205,6 +1240,7 @@ export default function CreateCampaign() {
     durationDays,
     currency,
   }), [currentStep, landRequirements, equipment, roles, otherNeeds, moneyChoice, financialTarget, maEarthUrl, stewardUrl, durationDays, currency]);
+  currentDraftRef.current = currentDraft;
   useEffect(() => {
     if (!selectedApplication || !user) return;
     const save = () => {
@@ -1213,7 +1249,8 @@ export default function CreateCampaign() {
       if (!campaignDraftHasWork(draft, startDetailsRef.current as unknown as Record<string, unknown>)) return;
       const text = JSON.stringify(draft);
       if (text === lastSavedRef.current) return;
-      if (saveCampaignDraft(user.id, selectedApplication.id, draft)) lastSavedRef.current = text;
+      saveFailedRef.current = !saveCampaignDraft(user.id, selectedApplication.id, draft);
+      if (!saveFailedRef.current) lastSavedRef.current = text;
     };
     save();
     const timer = window.setInterval(save, 3000);
@@ -1233,6 +1270,9 @@ export default function CreateCampaign() {
     !createdRef.current,
     { kept: true },
   );
+  // With storage full or blocked nothing keeps it: then a refresh loses it,
+  // and the offer must say so.
+  useUnsentWork(() => saveFailedRef.current, !createdRef.current);
 
   // Every hook above runs on every render. The sign-in gate sits here, after
   // the last hook: returning before the hooks (as this page used to, twice)

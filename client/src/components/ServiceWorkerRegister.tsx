@@ -36,6 +36,8 @@ import {
   SW_REFRESH_LABEL,
   SW_UNSENT_LINE,
   UPDATE_READY_EVENT,
+  PAGE_GONE_EVENT,
+  reloadWouldCost,
   type Holding,
 } from "./serviceWorkerReload";
 
@@ -55,6 +57,19 @@ const dialogOpen = () =>
   document.querySelector(
     '[data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"], [data-slot="drawer-content"], [data-vaul-drawer], [role="alertdialog"], [aria-modal="true"]',
   ) !== null;
+
+/** One reload per page for a gone file within half a minute (sessionStorage). */
+function reloadForGonePageAllowed(): boolean {
+  const key = "regen-page-gone-reload";
+  try {
+    const [path, at] = (sessionStorage.getItem(key) ?? "").split("|");
+    if (path === window.location.pathname && Date.now() - Number(at) < 30_000) return false;
+    sessionStorage.setItem(key, `${window.location.pathname}|${Date.now()}`);
+  } catch {
+    // Storage blocked: reload anyway; the page can't keep a count.
+  }
+  return true;
+}
 
 let refreshing = false;
 function reload() {
@@ -137,6 +152,23 @@ export function ServiceWorkerRegister() {
   const [location] = useLocation();
   const firstLocation = useRef(location);
 
+  // The page was replaced by the error screen because its file is gone:
+  // reload as soon as nothing is held, once per page and half-minute, so a
+  // page that can't load (offline) doesn't reload over and over. A new path
+  // starts clean.
+  const pageGone = useRef(false);
+  useEffect(() => {
+    const onGone = () => {
+      pageGone.current = true;
+      setUpdateReady(true);
+    };
+    window.addEventListener(PAGE_GONE_EVENT, onGone);
+    return () => window.removeEventListener(PAGE_GONE_EVENT, onGone);
+  }, []);
+  useEffect(() => {
+    pageGone.current = false;
+  }, [location]);
+
   useEffect(() => {
     // A piece of the page that failed to load after a deploy (main.tsx) asks
     // for the same offer when reloading would cost someone their words.
@@ -213,8 +245,10 @@ export function ServiceWorkerRegister() {
   useEffect(() => {
     if (!updateReady) return;
     const look = () => {
-      setCanLoseWork(offerCanLoseWork(holding()));
+      const now = holding();
+      setCanLoseWork(offerCanLoseWork(now));
       setWaitingOnDialog(dialogOpen());
+      if (pageGone.current && !reloadWouldCost(now) && reloadForGonePageAllowed()) reload();
     };
     look();
     const timer = window.setInterval(look, 1000);

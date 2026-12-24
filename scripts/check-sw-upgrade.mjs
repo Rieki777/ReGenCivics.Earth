@@ -19,8 +19,9 @@
  *    folds the offer with Later, previews the post, then goes to another
  *    page; a step form holds words on an earlier step; a visitor types while
  *    an old piece of the page answers 404; a member sends a post after a
- *    deploy nobody noticed, the old build's files gone; a tab opened on a
- *    first visit takes a later deploy.
+ *    deploy nobody noticed, the old build's files gone, and opens an unread
+ *    notification whose "mark read" is slow; a tab opened on a first visit
+ *    takes a later deploy.
  *
  * It fails unless the home tab reloads exactly once and the week board holds
  * its reload and offers the refresh button with the words still in the field;
@@ -106,7 +107,15 @@ let staleAssets = false;
 const CANNED = {
   "forum.categories": [{ id: 1, name: "General", slug: "general", color: "#4a7c59", description: "" }],
   "forum.createPost": { id: 4242 },
+  "notifications.unreadCount": 1,
+  "notifications.list": {
+    items: [{ id: 77, type: "reply", title: "A reply to your post", body: "Thanks for the seed swap", link: "/community/post/4242", isRead: 0, groupCount: 1, postId: 4242, createdAt: "2026-12-23T10:00:00.000Z" }],
+    nextCursor: null,
+  },
+  "notifications.markRead": { success: true },
 };
+/** Answers that take their time, as a slow server does (ms). */
+const SLOW = { "notifications.markRead": 5000 };
 const MEMBER = { id: 9901, openId: "sw-upgrade-check", name: "Upgrade Check", email: "check@example.org", role: "user", loginMethod: "email" };
 
 /**
@@ -160,9 +169,12 @@ function answerSignIn(req, res) {
         out = batch ? procedures.map((p) => answer(p)) : answer(procedures[0]);
       }
       const text = JSON.stringify(out);
-      const status = !batch && procedures[0] === "auth.me" ? 200 : up.statusCode === 401 ? 500 : (up.statusCode ?? 200);
-      res.writeHead(status, { "content-type": "application/json", "content-length": Buffer.byteLength(text), "cache-control": "no-store" });
-      res.end(text);
+      const status = !batch && procedures[0] === "auth.me" ? 200 : procedures.every((p) => p in CANNED || p === "auth.me") ? 200 : up.statusCode === 401 ? 500 : (up.statusCode ?? 200);
+      const wait = Math.max(0, ...procedures.map((p) => SLOW[p] ?? 0));
+      setTimeout(() => {
+        res.writeHead(status, { "content-type": "application/json", "content-length": Buffer.byteLength(text), "cache-control": "no-store" });
+        res.end(text);
+      }, wait);
     });
   });
   upstream.on("error", () => { res.writeHead(502); res.end(); });
@@ -708,6 +720,47 @@ async function sendAfterDeployStep() {
   await context.close();
 }
 
+/**
+ * Opening an unread notification after a deploy nobody noticed: "mark read"
+ * (slow here) is under way when the post page's old file answers 404, so
+ * nothing reloads then and the page shows the error screen. Once the save
+ * has landed, the page reloads into the new build and shows the post's page.
+ */
+async function openNotificationAfterDeployStep() {
+  const context = await launch({ returning: true });
+  await context.addInitScript(() => localStorage.setItem("onboarding_complete", "true"));
+  const page = context.pages()[0] ?? (await context.newPage());
+  await page.goto(BASE + "/", { waitUntil: "load" });
+  await workerReady(page, 120_000);
+  await page.goto(BASE + "/notifications", { waitUntil: "load" });
+  const item = page.getByText("A reply to your post").first();
+  if (!(await item.waitFor({ state: "visible", timeout: 30_000 }).then(() => true, () => false))) {
+    fail(`the notifications page showed no notification to open (${page.url()})`);
+    await page.screenshot({ path: "sw-upgrade-notification.png" }).catch(() => {});
+    await context.close();
+    return;
+  }
+  await sleep(8000);
+  const tab = watch(page, "opening a notification after a deploy");
+  await markPage(page);
+  staleAssets = true;
+  const reloaded = page.waitForEvent("load", { timeout: 45_000 }).then(() => true, () => false);
+  await item.click();
+  const arrived = await reloaded;
+  await sleep(2000);
+  const path = new URL(page.url()).pathname;
+  const errorScreen = await shows(page, ERROR_SCREEN, 500);
+  if (arrived && path === "/community/post/4242" && !errorScreen && (await reloadedSince(page))) {
+    pass("an unread notification opened after an unnoticed deploy, its mark-read slow, ends on the post's page in the new build");
+  } else {
+    fail(`an unread notification opened after an unnoticed deploy: ${errorScreen ? "still on the error screen" : arrived ? `landed on ${path}` : "no new page loaded"}`);
+    await page.screenshot({ path: "sw-upgrade-notification.png" }).catch(() => {});
+  }
+  staleAssets = false;
+  for (const e of tab.errors) if (!/dynamically imported module/.test(e)) fail(`opening a notification after a deploy threw: ${e}`);
+  await context.close();
+}
+
 async function nextDeploysStep() {
   phase = "the next deploys";
   signedIn = true;
@@ -720,6 +773,7 @@ async function nextDeploysStep() {
     await context.close();
     await stalePieceStep();
     await sendAfterDeployStep();
+    await openNotificationAfterDeployStep();
   } finally {
     signedIn = false;
   }

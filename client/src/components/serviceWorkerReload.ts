@@ -69,3 +69,12 @@ export const SW_LOSE_LABEL = "Refresh now and lose my words";
  * would cost someone their words.
  */
 export const UPDATE_READY_EVENT = "regen:update-ready";
+
+/**
+ * Dispatched on window when the page itself was replaced by the error screen
+ * because its file is gone since a deploy (ErrorBoundary). The page reloads
+ * as soon as nothing is held: opening an unread notification marks it read,
+ * and that save was under way when the old file answered 404, so main.tsx
+ * held the reload and nothing looked again.
+ */
+export const PAGE_GONE_EVENT = "regen:page-gone";
