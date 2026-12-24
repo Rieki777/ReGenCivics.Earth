@@ -22,24 +22,24 @@ function getAssignmentStyle(assignment: string) {
   const lower = assignment.toLowerCase();
   if (lower.includes("golden")) {
     return {
-      className: "role-golden-opportunity bg-[#d4a574]/20 text-[#d4a574] border-[#d4a574]/40",
+      className: "role-golden-opportunity bg-[#0d2818]/90 text-[#e8c9a0] border-[#d4a574]/60",
       label: "Golden opportunity",
     };
   }
   if (lower.startsWith("open")) {
     return {
-      className: "bg-[#7dd87d]/20 text-[#7dd87d] border-[#7dd87d]/40",
+      className: "bg-[#0d2818]/90 text-[#9de89d] border-[#7dd87d]/60",
       label: assignment,
     };
   }
   if (lower.includes("partially") || lower.includes("seeking")) {
     return {
-      className: "bg-amber-500/20 text-amber-400 border-amber-500/40",
+      className: "bg-[#0d2818]/90 text-amber-300 border-amber-500/60",
       label: assignment,
     };
   }
   return {
-    className: "bg-[#7dd87d]/10 text-[#7dd87d]/80 border-[#7dd87d]/20",
+    className: "bg-[#0d2818]/90 text-white/85 border-white/30",
     label: assignment,
   };
 }

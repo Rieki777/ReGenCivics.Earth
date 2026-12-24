@@ -1118,7 +1118,7 @@ export default function Connect() {
   // Path selection screen
   if (step === "select") {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#2d5a3d] to-[#1a472a]">
+      <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#214731] to-[#1a472a]">
         {/* Hero Section - Enchanted Forest Style */}
         <div className="relative overflow-hidden py-16 md:py-24">
           {/* Ambient glow effects */}
@@ -1144,7 +1144,7 @@ export default function Connect() {
               
               <div className="inline-flex items-center gap-2 px-4 py-2 bg-white/10 backdrop-blur-sm rounded-full mb-6 border border-[#7dd87d]/30">
                 <SeedOfLifeIcon className="w-5 h-5 text-[#7dd87d]" />
-                <span className="text-[#7dd87d] font-medium" style={{ fontFamily: 'var(--font-accent)' }}>Welcome to the ReGenerative Renaissance</span>
+                <span className="text-[#9de89d] font-medium" style={{ fontFamily: 'var(--font-accent)' }}>Welcome to the ReGenerative Renaissance</span>
               </div>
               
               <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-white mb-6" style={{ fontFamily: 'var(--font-display)' }}>
@@ -1156,7 +1156,7 @@ export default function Connect() {
                 so all our communications are relevant to you.
               </p>
               
-              <p className="text-sm text-[#7dd87d]/80 mt-4" style={{ fontFamily: 'var(--font-accent)' }}>
+              <p className="text-sm text-[#9de89d] mt-4" style={{ fontFamily: 'var(--font-accent)' }}>
                 If more than one applies, feel free to fill out this form multiple times.
               </p>
             </div>
@@ -1188,7 +1188,7 @@ export default function Connect() {
                           <Icon className={`w-7 h-7 ${path.iconColor}`} />
                         </div>
                         <div className="flex-1">
-                          <div className="text-xs font-semibold text-[#7dd87d]/70 uppercase tracking-wider mb-1" style={{ fontFamily: 'var(--font-accent)' }}>
+                          <div className="text-xs font-semibold text-[#9de89d] uppercase tracking-wider mb-1" style={{ fontFamily: 'var(--font-accent)' }}>
                             {path.subtitle}
                           </div>
                           <h3 className="text-lg font-bold text-white mb-2" style={{ fontFamily: 'var(--font-display)' }}>
@@ -1196,7 +1196,7 @@ export default function Connect() {
                           </h3>
                         </div>
                       </div>
-                      <p className="text-white/70 text-sm leading-relaxed mt-3">
+                      <p className="text-white/85 text-sm leading-relaxed mt-3">
                         {path.description}
                       </p>
                       <div className="mt-4 flex items-center text-[#c9f2c9] font-medium text-sm group-hover:text-white transition-colors" style={{ fontFamily: 'var(--font-accent)' }}>
@@ -1211,9 +1211,9 @@ export default function Connect() {
           
           {/* Footer Note */}
           <div className="text-center mt-12">
-            <p className="text-white/70 text-sm">
+            <p className="text-white/80 text-sm">
               Already have an account?{" "}
-              <Link href="/apply" className="text-[#7dd87d] font-medium hover:underline">
+              <Link href="/apply" className="text-[#9de89d] font-medium underline underline-offset-2 hover:text-white">
                 Continue your application
               </Link>
             </p>
@@ -1226,7 +1226,7 @@ export default function Connect() {
   // Success screen
   if (step === "success") {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#2d5a3d] to-[#1a472a] flex items-center justify-center p-4">
+      <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#214731] to-[#1a472a] flex items-center justify-center p-4">
         {/* Ambient glow */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <div className="absolute top-1/4 left-1/4 w-64 h-64 bg-[#7dd87d]/15 rounded-full blur-3xl" />
@@ -1308,7 +1308,7 @@ export default function Connect() {
   return (
     <PageWrapper>
     <SEO {...pageSEO.connect} />
-    <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#2d5a3d] to-[#1a472a]">
+    <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#214731] to-[#1a472a]">
       {/* Header */}
       <div className="py-8">
         <div className="container">

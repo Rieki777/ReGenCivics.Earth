@@ -16,6 +16,8 @@ import { cdnImg } from "@/lib/utils";
 import { COOP } from "@shared/fund";
 import { SITE_TAGLINE } from "@shared/siteCopy";
 import { earlyTaps, useFirstPaint, useServerFirstPaint } from "@/lib/firstPaint";
+import { WordShade, SHADE_TO_EDGES } from "@/components/WordShade";
+import { HOME_BLEND_RGB } from "@/lib/homeBlend";
 
 const VISIT_KEY = 'regen_civics_visit_count';
 const ONBOARDING_DISMISSED_KEY = 'regen_civics_onboarding_dismissed';
@@ -275,7 +277,8 @@ export function ProgressiveOnboarding({ onShowFullPage }: { onShowFullPage: () =
   return (
     <div className="min-h-[85vh] flex flex-col items-center justify-center py-8 px-4">
       <AnimatedSection animation="fade-in">
-        <div className="text-center mb-8">
+        <div className="relative isolate text-center mb-8">
+          <WordShade rgb={HOME_BLEND_RGB} className={SHADE_TO_EDGES} />
           <h1
             className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-3 text-shadow-strong"
             style={{ fontFamily: 'var(--font-display)' }}
@@ -371,7 +374,7 @@ export function ProgressiveOnboarding({ onShowFullPage }: { onShowFullPage: () =
                   }}
                   data-fp-tap={`more:${card.id}`}
                   aria-expanded={isExpanded}
-                  className="mt-3 inline-flex items-center gap-1 text-[10px] md:text-xs font-semibold uppercase tracking-wider text-white/65 hover:text-white transition-colors"
+                  className="mt-3 inline-flex items-center gap-1 min-h-6 text-[10px] md:text-xs font-semibold uppercase tracking-wider text-white/80 hover:text-white transition-colors"
                   style={{ textShadow: '0 2px 6px rgba(0,0,0,0.9)' }}
                 >
                   <ChevronDown
@@ -400,7 +403,7 @@ export function ProgressiveOnboarding({ onShowFullPage }: { onShowFullPage: () =
           variant="ghost"
           onClick={onShowFullPage}
           data-fp-tap="full-page"
-          className="text-white/80 hover:text-white hover:bg-white/10 text-sm font-medium group"
+          className="bg-[#0d2818]/75 border border-white/20 text-white hover:bg-[#0d2818]/90 text-sm font-medium group"
         >
           <ChevronDown className="w-4 h-4 mr-1 group-hover:translate-y-0.5 transition-transform" />
           View Full Landing Page

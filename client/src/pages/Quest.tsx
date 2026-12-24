@@ -1092,7 +1092,7 @@ export default function Quest() {
       <PathProgressionSection />
 
       {/* Callout Banner */}
-      <section className="py-10 md:py-14 bg-gradient-to-r from-[#1a472a] via-[#2d5a3d] to-[#1a472a] relative overflow-hidden">
+      <section className="py-10 md:py-14 bg-gradient-to-r from-[#1a472a] via-[#214731] to-[#1a472a] relative overflow-hidden">
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <div className="absolute top-1/2 left-1/4 w-40 h-40 bg-[#7dd87d]/10 rounded-full blur-3xl" />
           <div className="absolute top-1/2 right-1/4 w-40 h-40 bg-amber-400/10 rounded-full blur-3xl" />

@@ -122,7 +122,7 @@ function AdminModerationPanel() {
                   className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
                     severityFilter === sev
                       ? sev === "hard"
-                        ? "bg-red-500 text-white"
+                        ? "bg-red-700 text-white"
                         : sev === "soft"
                         ? "bg-amber-500 text-white"
                         : "bg-white/20 text-white"
