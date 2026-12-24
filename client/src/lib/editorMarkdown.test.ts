@@ -11,7 +11,7 @@ afterEach(() => editor?.destroy());
 
 /** Markdown into a real editor and back out, as Preview and then Edit do. */
 function roundTrip(md: string): string {
-  editor = new Editor({ extensions: [StarterKit, Link, Image], content: markdownToEditorHtml(md) });
+  editor = new Editor({ extensions: [StarterKit.configure({ link: false }), Link, Image], content: markdownToEditorHtml(md) });
   return serializeDocToMarkdown(editor.getJSON() as never);
 }
 
