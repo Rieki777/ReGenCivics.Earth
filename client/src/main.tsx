@@ -1,5 +1,5 @@
 import { dictationListening, hasUnsentWords, registerUnsentWords, watchTypedWords, writingFieldFocused } from "@/lib/unsentWords";
-import { UPDATE_READY_EVENT } from "@/components/serviceWorkerReload";
+import { mayReloadForMissingFile, UPDATE_READY_EVENT } from "@/components/serviceWorkerReload";
 
 // What someone types, pastes or chooses from here on, so no reload throws it
 // away: the update rule in ServiceWorkerRegister and the reload below both ask.
@@ -21,15 +21,12 @@ window.addEventListener("vite:preloadError", (e: Event) => {
     window.dispatchEvent(new Event(UPDATE_READY_EVENT));
     return;
   }
-  const key = "vite-chunk-reload";
-  if (!sessionStorage.getItem(key)) {
-    sessionStorage.setItem(key, "1");
-    window.location.reload();
-  }
+  // Reloaded for this page a moment ago and the file is still missing: let the
+  // import fail, so the page says what is wrong.
+  if (!mayReloadForMissingFile(window.location.pathname)) return;
+  window.location.reload();
   e.preventDefault();           // suppress the uncaught error in Sentry
 });
-// Clear the flag on successful page loads so future deploys also auto-reload
-window.addEventListener("load", () => sessionStorage.removeItem("vite-chunk-reload"), { once: true });
 
 // ── Global broken-image guard ───────────────────────────────────────────────
 // Some legacy R2 (assets.regencivics.earth) URLs 404. Rather than render a

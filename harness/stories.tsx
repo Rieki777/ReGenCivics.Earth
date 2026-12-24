@@ -94,6 +94,8 @@ import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import Opportunity from "@/pages/Opportunity";
 import LOI from "@/pages/LOI";
 import Fund from "@/pages/Fund";
+import CookieConsent from "@/components/CookieConsent";
+import { COOKIE_CHOICE_KEY } from "@/lib/cookieChoice";
 import ShipCrew from "@/pages/ship/ShipCrew";
 import Ship from "@/pages/ship/Ship";
 import { StickyThumbCta } from "@/components/StickyThumbCta";
@@ -3798,6 +3800,41 @@ export const STORIES: Record<string, Story> = {
     ),
   },
 
+  /**
+   * /fund's first screen on a phone as a newcomer meets it: the section bar
+   * under the header, the cookie question above the tab bar. Three full-width
+   * bars took 156 of 844 pixels, and the cookie card a third of the screen
+   * (2026-12-23). Signed out and signed in.
+   */
+  "fund-first-screen": {
+    title: "/fund's first screen: the section bar and the cookie question, signed out",
+    setup: () => {
+      mockData["auth.me"] = null;
+      try { localStorage.removeItem(COOKIE_CHOICE_KEY); } catch { /* storage blocked */ }
+    },
+    render: () => (
+      <div className="-m-6">
+        <Fund />
+        <CookieConsent />
+        <BottomNavStandIn />
+      </div>
+    ),
+  },
+  "fund-first-screen-signed-in": {
+    title: "/fund's first screen: the section bar and the cookie question, signed in",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      try { localStorage.removeItem(COOKIE_CHOICE_KEY); } catch { /* storage blocked */ }
+    },
+    render: () => (
+      <div className="-m-6">
+        <Fund />
+        <CookieConsent />
+        <BottomNavStandIn />
+      </div>
+    ),
+  },
+
   /** /ship/crew before the village is up: the door reads "opening soon". */
   "ship-crew-shut": {
     title: "/ship/crew: Join the Crew, door shut",
@@ -4064,7 +4101,7 @@ export const STORIES: Record<string, Story> = {
     },
     render: () => <div className="-m-6"><ThreadPage /></div>,
   },
-  /** The thread with a reply's flag menu open (audit.mjs opens it). */
+  /** The thread with a reply's More menu open, its flag choices in words (audit.mjs opens it). */
   "community-reply-flag": {
     title: "/community/post/7: flagging a reply",
     setup: () => {

@@ -1,13 +1,14 @@
 /**
  * PathCardImage - Cross-fade illustrations for the 4 Paths to Play cards
- * Each card cross-fades between a default and activated illustration on hover/tap.
- * Additional CSS overlay effects enhance the transition.
- * 
- * Desktop: CSS group-hover from parent card
- * Mobile: tap-to-toggle via React state
- * All animations reverse smoothly (1s blend)
+ * Each card cross-fades between a default and activated illustration: on hover
+ * with a mouse, and while its "More" is open. Additional CSS overlay effects
+ * enhance the transition. All animations reverse smoothly (1s blend).
+ *
+ * It sits in the card's link and never takes a press itself. Until 2026-12-24 a
+ * tap swapped the illustration and cancelled the link, so on a phone the
+ * largest part of each card on the home page opened nothing.
  */
-import { useState, useCallback, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { originalOfPicture } from "@shared/pictureAddress";
 import { cdnImg } from "@/lib/utils";
 import { useServerFirstPaint } from "@/lib/firstPaint";
@@ -21,8 +22,7 @@ const PLAY_SPARKLES = places(13, 6);
 type CardType = "fund" | "land" | "ally" | "play";
 
 interface PathCardImageProps {
-  /** When true, forces the activated image visible regardless of tap state.
-   *  Used by ProgressiveOnboarding to flip the image when "More" expands. */
+  /** Shows the activated image: the card's "More" is open. */
   forceActivated?: boolean;
   cardId: CardType;
   image: string;
@@ -53,24 +53,14 @@ function pictureProps(address: string, failed: boolean) {
 
 export function PathCardImage({ cardId, image, activatedImage, title, accentColor, forceActivated = false }: PathCardImageProps) {
   const serverDraw = useServerFirstPaint();
-  const [tapped, setTapped] = useState(false);
   const [imgError, setImgError] = useState(false);
   const [activatedError, setActivatedError] = useState(false);
 
   const defaultPicture = useMemo(() => pictureProps(image, imgError), [image, imgError]);
   const activatedPicture = useMemo(() => pictureProps(activatedImage, activatedError), [activatedImage, activatedError]);
 
-  // Mobile tap toggle (only for touch devices)
-  const handleTouchEnd = useCallback((e: React.TouchEvent) => {
-    e.preventDefault();
-    setTapped(prev => !prev);
-  }, []);
-
   return (
-    <div
-      className={`path-card-image path-card-${cardId} ${(tapped || forceActivated) ? "is-tapped" : ""}`}
-      onTouchEnd={handleTouchEnd}
-    >
+    <div className={`path-card-image path-card-${cardId} ${forceActivated ? "is-tapped" : ""}`}>
       {/* Default illustration (visible by default, fades out on hover) */}
       <img
         {...defaultPicture}

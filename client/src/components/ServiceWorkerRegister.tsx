@@ -37,6 +37,7 @@ import {
   SW_UNSENT_LINE,
   UPDATE_READY_EVENT,
   PAGE_GONE_EVENT,
+  mayReloadForMissingFile,
   reloadWouldCost,
   type Holding,
 } from "./serviceWorkerReload";
@@ -57,19 +58,6 @@ const dialogOpen = () =>
   document.querySelector(
     '[data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"], [data-slot="drawer-content"], [data-vaul-drawer], [role="alertdialog"], [aria-modal="true"]',
   ) !== null;
-
-/** One reload per page for a gone file within half a minute (sessionStorage). */
-function reloadForGonePageAllowed(): boolean {
-  const key = "regen-page-gone-reload";
-  try {
-    const [path, at] = (sessionStorage.getItem(key) ?? "").split("|");
-    if (path === window.location.pathname && Date.now() - Number(at) < 30_000) return false;
-    sessionStorage.setItem(key, `${window.location.pathname}|${Date.now()}`);
-  } catch {
-    // Storage blocked: reload anyway; the page can't keep a count.
-  }
-  return true;
-}
 
 let refreshing = false;
 function reload() {
@@ -248,7 +236,7 @@ export function ServiceWorkerRegister() {
       const now = holding();
       setCanLoseWork(offerCanLoseWork(now));
       setWaitingOnDialog(dialogOpen());
-      if (pageGone.current && !reloadWouldCost(now) && reloadForGonePageAllowed()) reload();
+      if (pageGone.current && !reloadWouldCost(now) && mayReloadForMissingFile(window.location.pathname)) reload();
     };
     look();
     const timer = window.setInterval(look, 1000);

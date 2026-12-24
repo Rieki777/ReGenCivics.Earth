@@ -38,6 +38,7 @@ import { analytics } from "@/lib/analytics";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { projectPathForApplication } from "@shared/projectKey";
 import { toast } from "sonner";
+import { whereAmI } from "@/lib/whereAmI";
 
 type UploadedFile = {
   name: string;
@@ -562,15 +563,10 @@ const UseMyLocation = memo(function UseMyLocation({ onField }: { onField: Update
       <button
         type="button"
         onClick={() => {
-          if (navigator.geolocation) {
-            navigator.geolocation.getCurrentPosition(
-              (pos) => {
-                onField("latitude", Math.round(pos.coords.latitude * 10000) / 10000);
-                onField("longitude", Math.round(pos.coords.longitude * 10000) / 10000);
-              },
-              () => alert("Could not get your location. Please enter coordinates manually.")
-            );
-          }
+          whereAmI().then(
+            (here) => { onField("latitude", here.lat); onField("longitude", here.lng); },
+            (e: Error) => toast.error(`${e.message} The town and country are enough.`),
+          );
         }}
         className="text-sm text-[#4a7c59] hover:text-[#1a472a] underline flex items-center gap-1"
       >

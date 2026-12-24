@@ -1,8 +1,12 @@
 /**
  * ExitIntentCapture - Subtle modal triggered on exit intent.
  * Desktop: mouse moves toward browser close button.
- * Mobile: after 60 seconds of inactivity.
+ * Any screen: after 90 seconds of inactivity.
  * Messaging adapts to the current page context.
+ *
+ * Never while someone writes, or while the page holds words they haven't sent:
+ * until 2026-12-24 typing didn't count as activity, and it opened over
+ * half-written answers on /connect.
  */
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
@@ -17,6 +21,7 @@ import { useLocation } from "wouter";
 import { isAnyDialogOpen } from "@/components/CookieConsent";
 import { isNewsletterSubscribed, markNewsletterSubscribed } from "@/utils/newsletter";
 import { analytics } from "@/lib/analytics";
+import { dictationListening, hasUnsentWords, writingFieldFocused } from "@/lib/unsentWords";
 import { waitOr } from "@/lib/requestErrors";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { COOP } from "@shared/fund";
@@ -197,6 +202,8 @@ export function ExitIntentCapture() {
     if (isSuppressedPage(location)) return;
     // One window at a time: whatever they have open comes first.
     if (isAnyDialogOpen()) return;
+    // Their own words come first too.
+    if (writingFieldFocused() || dictationListening() || hasUnsentWords()) return;
     // Engagement gates: enough time on the page and enough of it read.
     if (Date.now() - mountTimeRef.current < MIN_DWELL_MS) return;
     if (maxScrollFractionRef.current < MIN_SCROLL_FRACTION) return;
@@ -225,7 +232,7 @@ export function ExitIntentCapture() {
     return () => document.removeEventListener("mouseleave", handleMouseLeave);
   }, [triggerModal, dismissed]);
 
-  // Mobile: trigger after 60 seconds of inactivity
+  // Trigger after 90 seconds without a touch, a scroll or a key
   useEffect(() => {
     if (dismissed) return;
     let timeout: ReturnType<typeof setTimeout>;
@@ -244,11 +251,13 @@ export function ExitIntentCapture() {
     resetTimer();
     window.addEventListener("touchstart", resetTimer, { passive: true });
     window.addEventListener("scroll", resetTimer, { passive: true });
+    window.addEventListener("keydown", resetTimer, { passive: true });
 
     return () => {
       clearTimeout(timeout);
       window.removeEventListener("touchstart", resetTimer);
       window.removeEventListener("scroll", resetTimer);
+      window.removeEventListener("keydown", resetTimer);
     };
   }, [triggerModal, dismissed]);
 

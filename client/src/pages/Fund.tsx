@@ -239,7 +239,7 @@ export default function Fund() {
         sections={COOP_SECTIONS}
         fallbackTitle="Cooperative"
         actions={[
-          { label: "Sign a letter of intent", href: "/loi", icon: PenLine },
+          { label: "Sign a letter of intent", shortLabel: "Sign", href: "/loi", icon: PenLine },
           { label: "Book a call", href: "https://calendly.com/rieki-cordon/30min", icon: Calendar, external: true },
         ]}
       />

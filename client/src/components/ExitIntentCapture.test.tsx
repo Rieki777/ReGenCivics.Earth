@@ -1,6 +1,7 @@
 /**
  * When the "before you go" window may open: never on /sign-in, where people
- * leave to fetch their link, and never over a dialog that is already open.
+ * leave to fetch their link, never over a dialog that is already open, and
+ * never over somebody's own words.
  */
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,6 +15,7 @@ vi.mock("@/lib/analytics", () => ({ analytics: { newsletterSignup: vi.fn() } }))
 import { siteAnswering } from "@/test-trpc";
 import { AuthDialog } from "./AuthDialog";
 import { ExitIntentCapture } from "./ExitIntentCapture";
+import { noteTyping, resetUnsentWordsForTests } from "@/lib/unsentWords";
 
 const popUp = () => screen.queryByRole("dialog", { name: "Stay connected with ReGen Civics", hidden: true });
 const press = (name: string) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
@@ -28,6 +30,7 @@ function Site() {
     <>
       <button onClick={() => setSignIn(true)}>Sign In</button>
       <button onClick={() => setMenu(true)}>More</button>
+      <textarea aria-label="Your land" />
       {menu && (
         <div role="dialog" aria-modal="true" aria-label="More menu">
           <button onClick={() => setMenu(false)}>Close menu</button>
@@ -102,4 +105,33 @@ describe("while another dialog is open", () => {
     await headForTheTabs();
     expect(popUp()).toBeInTheDocument();
   });
+});
+
+it("never opens over someone's own words, and may once they are gone", async () => {
+  arrive("/connect");
+  const field = screen.getByLabelText("Your land") as HTMLTextAreaElement;
+  await act(async () => { field.focus(); fireEvent.input(field, { target: { value: "Two hectares of tired pasture" } }); noteTyping(field); });
+  // Thinking about the next sentence, for longer than the pause it waits for.
+  await pass(200_000);
+  await headForTheTabs();
+  expect(popUp()).toBeNull();
+  // Off to another tab to copy a link, the words unsent.
+  await act(async () => field.blur());
+  await headForTheTabs();
+  await pass(100_000);
+  expect(popUp()).toBeNull();
+  // Sent: the field is empty again.
+  await act(async () => { fireEvent.input(field, { target: { value: "" } }); resetUnsentWordsForTests(); });
+  await headForTheTabs();
+  expect(popUp()).not.toBeNull();
+});
+
+it("a key pressed counts as being there", async () => {
+  arrive("/tools");
+  await pass(80_000);
+  await act(async () => void fireEvent.keyDown(document.body, { key: "Tab" }));
+  await pass(80_000);
+  expect(popUp()).toBeNull();
+  await pass(15_000);
+  expect(popUp()).not.toBeNull();
 });

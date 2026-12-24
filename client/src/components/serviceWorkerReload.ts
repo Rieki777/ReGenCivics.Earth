@@ -78,3 +78,21 @@ export const UPDATE_READY_EVENT = "regen:update-ready";
  * held the reload and nothing looked again.
  */
 export const PAGE_GONE_EVENT = "regen:page-gone";
+
+/**
+ * Whether the page may reload for a file that is gone: once per page in half a
+ * minute. A file that stays missing (no connection, or a copy of the page that
+ * names old files) then ends on the error screen, and the page doesn't reload
+ * over and over.
+ */
+export function mayReloadForMissingFile(path: string, now = Date.now()): boolean {
+  const key = "regen-missing-file-reload";
+  try {
+    const [lastPath, at] = (sessionStorage.getItem(key) ?? "").split("|");
+    if (lastPath === path && now - Number(at) < 30_000) return false;
+    sessionStorage.setItem(key, `${path}|${now}`);
+  } catch {
+    // Storage blocked: reload anyway; the page can't keep a count.
+  }
+  return true;
+}
