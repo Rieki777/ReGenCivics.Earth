@@ -26,7 +26,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { afterPageIdle } from "@/lib/pageIdle";
-import { dictationListening, hasUnsentWords, writingFieldFocused } from "@/lib/unsentWords";
+import { dictationListening, hasLosableWork, hasUnsentWords, writingFieldFocused } from "@/lib/unsentWords";
 import {
   controllerReloadAction,
   offerCanLoseWork,
@@ -43,11 +43,18 @@ const holding = (): Holding => ({
   fieldFocused: writingFieldFocused(),
   dictationListening: dictationListening(),
   unsentWords: hasUnsentWords(),
+  losableWork: hasLosableWork(),
 });
 
-/** A dialog is open: the offer waits until it closes. */
+/**
+ * A dialog, sheet or drawer is open: the offer waits until it closes. Shown
+ * over an open sheet, a tap on it counted as a tap outside the sheet, which
+ * closed it and lost the note written there.
+ */
 const dialogOpen = () =>
-  document.querySelector('[data-slot="dialog-content"], [data-slot="alert-dialog-content"], [role="alertdialog"], [aria-modal="true"]') !== null;
+  document.querySelector(
+    '[data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"], [data-slot="drawer-content"], [data-vaul-drawer], [role="alertdialog"], [aria-modal="true"]',
+  ) !== null;
 
 let refreshing = false;
 function reload() {

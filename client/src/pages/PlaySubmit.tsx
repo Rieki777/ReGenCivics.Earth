@@ -180,12 +180,13 @@ export default function PlaySubmit() {
 
   // The steps keep their answers in this page's state, and step 4 has no
   // field on screen, so the page says itself that it holds unsent work until
-  // the success screen (lib/unsentWords.ts).
+  // the success screen, on its first screen too, where going back leaves the
+  // answers in state (lib/unsentWords.ts).
   useUnsentWork(
     () =>
       step > 1 ||
       [analyzeInput, name, summary, creatorProjectName, websiteUrl, communityType, ...Object.values(sections)].some((v) => v.trim() !== ""),
-    kind !== null && step !== 5,
+    step !== 5,
   );
 
   const submitMutation = trpc.plays.submitPlay.useMutation({

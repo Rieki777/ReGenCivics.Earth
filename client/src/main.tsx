@@ -125,7 +125,9 @@ const queryClient = new QueryClient({
 
 // A save or an upload on its way to the server is unsent work: a reload now
 // would cut it off (lib/unsentWords.ts). Uploads go through tRPC mutations.
-registerUnsentWords(() => queryClient.isMutating() > 0);
+// One that failed and is waiting to try again is not: a background write
+// that retries for ever (the referral note) would hold the tab for good.
+registerUnsentWords(() => queryClient.isMutating({ predicate: (m) => m.state.failureCount === 0 }) > 0);
 
 const redirectToLoginIfUnauthorized = (error: unknown) => {
   if (!(error instanceof TRPCClientError)) return;

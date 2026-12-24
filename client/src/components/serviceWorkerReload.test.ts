@@ -7,7 +7,7 @@ import {
   shouldReloadOnControllerChange,
 } from "./serviceWorkerReload";
 
-const idle = { fieldFocused: false, dictationListening: false, unsentWords: false };
+const idle = { fieldFocused: false, dictationListening: false, unsentWords: false, losableWork: false };
 
 describe("service worker controllerchange guard", () => {
   it("does not reload on the first install", () => {
@@ -34,7 +34,9 @@ describe("the offer", () => {
   it("is one tap when nothing can be lost, and warns when work or a microphone can", () => {
     expect(offerCanLoseWork(idle)).toBe(false);
     expect(offerCanLoseWork({ ...idle, fieldFocused: true })).toBe(false);
-    expect(offerCanLoseWork({ ...idle, unsentWords: true })).toBe(true);
+    expect(offerCanLoseWork({ ...idle, unsentWords: true, losableWork: true })).toBe(true);
+    // The campaign builder's draft keeps its words: hold, but don't say they'd be lost.
+    expect(offerCanLoseWork({ ...idle, unsentWords: true, losableWork: false })).toBe(false);
     expect(offerCanLoseWork({ ...idle, dictationListening: true })).toBe(true);
   });
 });

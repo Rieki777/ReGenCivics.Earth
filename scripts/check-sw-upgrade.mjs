@@ -18,8 +18,9 @@
  *    pastes half a forum post, hides the tab, comes back, hides it again,
  *    folds the offer with Later, previews the post, then goes to another
  *    page; a step form holds words on an earlier step; a visitor types while
- *    an old piece of the page answers 404; a tab opened on a first visit
- *    takes a later deploy.
+ *    an old piece of the page answers 404; a member sends a post after a
+ *    deploy nobody noticed, the old build's files gone; a tab opened on a
+ *    first visit takes a later deploy.
  *
  * It fails unless the home tab reloads exactly once and the week board holds
  * its reload and offers the refresh button with the words still in the field;
@@ -96,6 +97,16 @@ let signedIn = false;
 let deploys = 0;
 /** Step 5: a piece of the page the server no longer has, as after a deploy: answered 404 once `answer` settles. */
 let missingPiece = null;
+/**
+ * Step 5: a deploy nobody has noticed yet. The old build's /assets are gone
+ * (every one answers 404) until the browser loads a new page document.
+ */
+let staleAssets = false;
+/** Answers the member's composer needs from a database the check doesn't have. */
+const CANNED = {
+  "forum.categories": [{ id: 1, name: "General", slug: "general", color: "#4a7c59", description: "" }],
+  "forum.createPost": { id: 4242 },
+};
 const MEMBER = { id: 9901, openId: "sw-upgrade-check", name: "Upgrade Check", email: "check@example.org", role: "user", loginMethod: "email" };
 
 /**
@@ -131,7 +142,7 @@ function answerSignIn(req, res) {
     up.on("end", () => {
       const me = { result: { data: { json: MEMBER } } };
       const failed = (p) => ({ error: { json: { message: "no database in this check", code: -32603, data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500, path: p } } } });
-      const answer = (p, item) => (p === "auth.me" ? me : item ?? failed(p));
+      const answer = (p, item) => (p === "auth.me" ? me : p in CANNED ? { result: { data: { json: CANNED[p] } } } : item ?? failed(p));
       const signedOut = (item) =>
         JSON.parse(
           JSON.stringify(item ?? null)
@@ -169,6 +180,14 @@ const proxy = http.createServer((req, res) => {
   if (signedIn && (req.url ?? "").startsWith("/api/trpc/")) {
     done(200);
     return answerSignIn(req, res);
+  }
+  if (staleAssets) {
+    if (row.dest === "document") staleAssets = false;
+    else if ((req.url ?? "").startsWith("/assets/")) {
+      res.writeHead(404, { "content-type": "text/plain", "cache-control": "no-store" });
+      res.end("gone since the deploy");
+      return done(404);
+    }
   }
   if (missingPiece && missingPiece.path.test((req.url ?? "").split("?")[0])) {
     missingPiece.answer.then(() => {
@@ -645,6 +664,50 @@ async function firstVisitTabStep() {
   await context.close();
 }
 
+/**
+ * A member sends a post after a deploy they didn't notice: the worker hasn't
+ * updated, and the old build's files are gone. Sending moves to the post's
+ * page, whose code is one of those files. With nothing unsent left behind,
+ * the page reloads into the new build there, as main does, and never shows
+ * the error screen (people sent posts twice from it).
+ */
+async function sendAfterDeployStep() {
+  const context = await launch({ returning: true });
+  await context.addInitScript(() => localStorage.setItem("onboarding_complete", "true"));
+  const page = context.pages()[0] ?? (await context.newPage());
+  await page.goto(BASE + "/", { waitUntil: "load" });
+  await workerReady(page, 120_000);
+  await page.goto(BASE + "/community/new?category=1", { waitUntil: "load" });
+  const editor = page.locator("main .ProseMirror[contenteditable='true']:visible").first();
+  if (!(await editor.waitFor({ state: "visible", timeout: 30_000 }).then(() => true, () => false))) {
+    fail(`the composer did not open to send a post (${page.url()})`);
+    await context.close();
+    return;
+  }
+  await sleep(8000);
+  const tab = watch(page, "sending a post after a deploy");
+  await page.locator('main input[maxlength="300"]').first().fill("Seed swap at the hall"); // the title
+  await editor.click();
+  await page.keyboard.type(POST_WORDS, { delay: 10 });
+  await markPage(page);
+  staleAssets = true;
+  const reloaded = page.waitForEvent("load", { timeout: 30_000 }).then(() => true, () => false);
+  await page.getByRole("button", { name: /Post Thread/ }).click();
+  const arrived = await reloaded;
+  await sleep(2000);
+  const path = new URL(page.url()).pathname;
+  const errorScreen = await shows(page, ERROR_SCREEN, 500);
+  if (arrived && path === "/community/post/4242" && !errorScreen && (await reloadedSince(page))) {
+    pass("a post sent after an unnoticed deploy lands on its page in the new build, with no error screen");
+  } else {
+    fail(`a post sent after an unnoticed deploy: ${errorScreen ? "the error screen showed" : arrived ? `landed on ${path}` : "no new page loaded"}`);
+    await page.screenshot({ path: "sw-upgrade-send.png" }).catch(() => {});
+  }
+  staleAssets = false;
+  for (const e of tab.errors) if (!/dynamically imported module/.test(e)) fail(`sending a post after a deploy threw: ${e}`);
+  await context.close();
+}
+
 async function nextDeploysStep() {
   phase = "the next deploys";
   signedIn = true;
@@ -656,6 +719,7 @@ async function nextDeploysStep() {
     await stepFormStep(context);
     await context.close();
     await stalePieceStep();
+    await sendAfterDeployStep();
   } finally {
     signedIn = false;
   }

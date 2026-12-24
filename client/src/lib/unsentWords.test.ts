@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   dictationListening,
+  hasLosableWork,
   hasUnsentWords,
   noteTyping,
   registerUnsentWords,
@@ -89,6 +90,51 @@ describe("hasUnsentWords", () => {
     host.append(Object.assign(document.createElement("img"), { src: "/a.webp" }));
     noteTyping(host);
     expect(hasUnsentWords()).toBe(true);
+  });
+
+  // While the next page loads, React keeps the old one connected but hidden.
+  it("stops counting a field on a page the person has left", () => {
+    window.history.pushState(null, "", "/community/new");
+    const post = add(document.createElement("textarea"));
+    typeInto(post, "Half a forum post");
+    expect(hasUnsentWords()).toBe(true);
+    window.history.pushState(null, "", "/community/post/1"); // jsdom draws nothing: no client rects
+    expect(hasUnsentWords()).toBe(false);
+    window.history.pushState(null, "", "/community/new");
+    expect(hasUnsentWords()).toBe(true);
+  });
+
+  it("holds for work a draft keeps, without calling it losable", () => {
+    const builder = add(document.createElement("div"));
+    builder.setAttribute("data-draft-kept", "");
+    const name = builder.appendChild(document.createElement("input"));
+    typeInto(name, "Toa Hermitage");
+    expect(hasUnsentWords()).toBe(true);
+    expect(hasLosableWork()).toBe(false);
+    registerUnsentWords(() => true, { kept: true });
+    expect(hasLosableWork()).toBe(false);
+    typeInto(add(document.createElement("textarea")), "Not in any draft");
+    expect(hasLosableWork()).toBe(true);
+  });
+
+  it("leaves search and filter boxes out, by name or placeholder too", () => {
+    const filter = add(Object.assign(document.createElement("input"), { placeholder: "Filter members" }));
+    typeInto(filter, "ana");
+    const find = add(Object.assign(document.createElement("input"), { name: "search" }));
+    typeInto(find, "seeds");
+    expect(hasUnsentWords()).toBe(false);
+  });
+
+  it("counts the site's own box, switch and radio, which are buttons", () => {
+    for (const role of ["checkbox", "switch", "radio"]) {
+      resetUnsentWordsForTests();
+      watchTypedWords();
+      const control = add(document.createElement("button"));
+      control.setAttribute("role", role);
+      noteTyping(control);
+      expect(hasUnsentWords(), role).toBe(true);
+      control.remove();
+    }
   });
 
   it("ignores words the app put there", () => {

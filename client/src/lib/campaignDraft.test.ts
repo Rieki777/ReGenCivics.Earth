@@ -21,23 +21,25 @@ const draft = (over: Partial<CampaignDraft> = {}): CampaignDraft => ({
 afterEach(() => localStorage.clear());
 
 describe("campaign draft", () => {
-  it("keeps a draft per project and gives it back", () => {
+  it("keeps a draft per person and project, and gives it back", () => {
     const d = draft({ currentStep: 2, roles: [{ title: "Builder" }], details: { ...start, campaignDescription: "Half written" } });
-    expect(saveCampaignDraft(7, d)).toBe(true);
-    expect(loadCampaignDraft(7)).toEqual(d);
-    expect(loadCampaignDraft(8)).toBeNull();
-    clearCampaignDraft(7);
-    expect(loadCampaignDraft(7)).toBeNull();
+    expect(saveCampaignDraft(1, 7, d, 1000)).toBe(true);
+    expect(loadCampaignDraft(1, 7, 2000)).toEqual({ draft: d, savedAt: 1000 });
+    expect(loadCampaignDraft(1, 8)).toBeNull();
+    // A second steward on the same browser never gets the first one's words.
+    expect(loadCampaignDraft(2, 7)).toBeNull();
+    clearCampaignDraft(1, 7);
+    expect(loadCampaignDraft(1, 7)).toBeNull();
   });
 
   it("drops a draft older than 30 days, and one it cannot read", () => {
-    saveCampaignDraft(7, draft(), Date.now() - 31 * 24 * 3600_000);
-    expect(loadCampaignDraft(7)).toBeNull();
-    localStorage.setItem("regen_campaign_draft:9", JSON.stringify({ v: 1, savedAt: Date.now(), roles: "not a list" }));
-    expect(loadCampaignDraft(9)).toBeNull();
-    expect(localStorage.getItem("regen_campaign_draft:9")).toBeNull();
-    localStorage.setItem("regen_campaign_draft:10", "{");
-    expect(loadCampaignDraft(10)).toBeNull();
+    saveCampaignDraft(1, 7, draft(), Date.now() - 31 * 24 * 3600_000);
+    expect(loadCampaignDraft(1, 7)).toBeNull();
+    localStorage.setItem("regen_campaign_draft:1:9", JSON.stringify({ v: 1, savedAt: Date.now(), roles: "not a list" }));
+    expect(loadCampaignDraft(1, 9)).toBeNull();
+    expect(localStorage.getItem("regen_campaign_draft:1:9")).toBeNull();
+    localStorage.setItem("regen_campaign_draft:1:10", "{");
+    expect(loadCampaignDraft(1, 10)).toBeNull();
   });
 
   it("knows a draft with work from one that only holds the project's own details", () => {

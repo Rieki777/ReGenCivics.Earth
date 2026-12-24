@@ -2,8 +2,9 @@
  * A campaign being built (CreateCampaign), kept in this browser until it is
  * created, one per project. The builder is the most work anyone can lose on
  * the site, so a reload, a closed tab or a new version of the site brings it
- * back where it was (like Apply's draft). It lives in localStorage only and
- * is dropped once the campaign is created, or after 30 days.
+ * back where it was (like Apply's draft). It lives in localStorage only, per
+ * person and project (two stewards on one browser never see each other's),
+ * and is dropped once the campaign is created, or after 30 days.
  */
 
 export interface CampaignDraft {
@@ -22,37 +23,38 @@ export interface CampaignDraft {
 }
 
 const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
-const keyFor = (projectId: number) => `regen_campaign_draft:${projectId}`;
+const keyFor = (userId: number, projectId: number) => `regen_campaign_draft:${userId}:${projectId}`;
 
-export function loadCampaignDraft(projectId: number, now = Date.now()): CampaignDraft | null {
+/** The draft and when it was saved, or null. */
+export function loadCampaignDraft(userId: number, projectId: number, now = Date.now()): { draft: CampaignDraft; savedAt: number } | null {
   try {
-    const raw = localStorage.getItem(keyFor(projectId));
+    const raw = localStorage.getItem(keyFor(userId, projectId));
     if (!raw) return null;
     const { v, savedAt, ...draft } = JSON.parse(raw);
     const lists = [draft.landRequirements, draft.equipment, draft.roles, draft.otherNeeds];
     if (v !== 1 || typeof savedAt !== "number" || now - savedAt > KEEP_MS || !lists.every(Array.isArray) || typeof draft.details !== "object" || !draft.details) {
-      localStorage.removeItem(keyFor(projectId));
+      localStorage.removeItem(keyFor(userId, projectId));
       return null;
     }
-    return draft as CampaignDraft;
+    return { draft: draft as CampaignDraft, savedAt };
   } catch {
     return null;
   }
 }
 
 /** Writes the draft; returns false when storage is full or blocked. */
-export function saveCampaignDraft(projectId: number, draft: CampaignDraft, now = Date.now()): boolean {
+export function saveCampaignDraft(userId: number, projectId: number, draft: CampaignDraft, now = Date.now()): boolean {
   try {
-    localStorage.setItem(keyFor(projectId), JSON.stringify({ v: 1, savedAt: now, ...draft }));
+    localStorage.setItem(keyFor(userId, projectId), JSON.stringify({ v: 1, savedAt: now, ...draft }));
     return true;
   } catch {
     return false;
   }
 }
 
-export function clearCampaignDraft(projectId: number): void {
+export function clearCampaignDraft(userId: number, projectId: number): void {
   try {
-    localStorage.removeItem(keyFor(projectId));
+    localStorage.removeItem(keyFor(userId, projectId));
   } catch {
     // Storage blocked: nothing was kept.
   }

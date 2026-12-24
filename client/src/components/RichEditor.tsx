@@ -6,6 +6,7 @@ import React, { useEffect, forwardRef, useImperativeHandle, useState, useRef, us
 import { trpc } from '@/lib/trpc'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useUnsentWork } from '@/hooks/useUnsentWork'
+import { markdownToEditorHtml, serializeDocToMarkdown } from '@/lib/editorMarkdown'
 import { ForumMarkdown } from '@/components/ForumMarkdown'
 import {
   Bold, Italic, Heading2, Heading3, Link2, Code, List,
@@ -24,66 +25,11 @@ export interface RichEditorHandle {
   focus: () => void
 }
 
+// The editor's document as markdown, and markdown back into it: both in
+// lib/editorMarkdown.ts. Markdown handed to TipTap as it is would be read as
+// HTML and flattened into one paragraph (Preview then Edit, 2026-12-23).
 function serializeToMarkdown(editor: ReturnType<typeof useEditor>): string {
-  if (!editor) return ''
-  const json = editor.getJSON()
-
-  function nodeToMarkdown(
-    node: any,
-    ctx: { listType?: 'bullet' | 'ordered'; orderedIndex?: number } = {}
-  ): string {
-    if (!node) return ''
-
-    if (node.type === 'text') {
-      let text = node.text || ''
-      if (node.marks) {
-        for (const mark of node.marks) {
-          if (mark.type === 'bold') text = `**${text}**`
-          else if (mark.type === 'italic') text = `*${text}*`
-          else if (mark.type === 'link') text = `[${text}](${mark.attrs?.href || ''})`
-          else if (mark.type === 'code') text = `\`${text}\``
-        }
-      }
-      return text
-    }
-
-    if (node.type === 'bulletList') {
-      return (node.content || [])
-        .map((child: any) => nodeToMarkdown(child, { listType: 'bullet' }))
-        .join('') + '\n'
-    }
-    if (node.type === 'orderedList') {
-      const start = node.attrs?.start ?? 1
-      return (node.content || [])
-        .map((child: any, i: number) =>
-          nodeToMarkdown(child, { listType: 'ordered', orderedIndex: start + i })
-        )
-        .join('') + '\n'
-    }
-
-    const children = (node.content || []).map((c: any) => nodeToMarkdown(c)).join('')
-
-    switch (node.type) {
-      case 'doc': return children
-      case 'paragraph': return children ? `${children}\n\n` : '\n'
-      case 'heading': return `${'#'.repeat(node.attrs?.level || 1)} ${children}\n\n`
-      case 'listItem': {
-        const body = children.trim()
-        if (ctx.listType === 'ordered' && ctx.orderedIndex) {
-          return `${ctx.orderedIndex}. ${body}\n`
-        }
-        return `- ${body}\n`
-      }
-      case 'blockquote': return `> ${children.trim()}\n\n`
-      case 'codeBlock': return `\`\`\`\n${children}\n\`\`\`\n\n`
-      case 'hardBreak': return '\n'
-      case 'horizontalRule': return '---\n\n'
-      case 'image': return `![${node.attrs?.alt || ''}](${node.attrs?.src || ''})\n\n`
-      default: return children
-    }
-  }
-
-  return nodeToMarkdown(json).trimEnd()
+  return editor ? serializeDocToMarkdown(editor.getJSON() as never) : ''
 }
 
 // Slash command definitions
@@ -420,11 +366,11 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
   useUnsentWork(() => {
     const md = lastMarkdownRef.current
     return md !== null && md.trim() !== '' && md !== startMarkdownRef.current
-  })
+  }, true, { drawn: editorContainerRef })
 
   const editor = useEditor({
     extensions: EXTENSIONS,
-    content: initialContent,
+    content: markdownToEditorHtml(initialContent),
     // The toolbars follow the doc through useEditorState below.
     shouldRerenderOnTransaction: false,
     onUpdate: ({ editor }) => {
@@ -507,7 +453,7 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
       startMarkdownRef.current = lastMarkdownRef.current
     }
     if (value !== lastMarkdownRef.current) {
-      editor.commands.setContent(value)
+      editor.commands.setContent(markdownToEditorHtml(value))
       lastMarkdownRef.current = value
       startMarkdownRef.current = value
     }

@@ -22,6 +22,8 @@ export interface Holding {
   fieldFocused: boolean;
   dictationListening: boolean;
   unsentWords: boolean;
+  /** Unsent work no draft keeps: a reload would lose it. */
+  losableWork: boolean;
 }
 
 /** A reload now would lose words or cut someone off mid-sentence. */
@@ -48,11 +50,12 @@ export function quietMomentReload(moment: "page" | "hidden", h: Holding): boolea
 }
 
 /**
- * Whether the offer has to warn. Focus alone loses nothing; unsent work and
- * a live microphone do, so the offer then takes two steps.
+ * Whether the offer has to warn. Focus alone loses nothing, and nor does
+ * work a draft keeps (the campaign builder); unsent work and a live
+ * microphone do, so the offer then takes two steps.
  */
 export function offerCanLoseWork(h: Holding): boolean {
-  return h.unsentWords || h.dictationListening;
+  return h.losableWork || h.dictationListening;
 }
 
 export const SW_REFRESH_LABEL = "New version ready, refresh";

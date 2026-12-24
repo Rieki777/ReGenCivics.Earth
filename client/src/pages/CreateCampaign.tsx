@@ -678,16 +678,22 @@ export default function CreateCampaign() {
   const startDetailsRef = useRef<CampaignDetailsValues>(EMPTY_DETAILS);
   /** Set once the campaign is created: nothing is unsent after that. */
   const createdRef = useRef(false);
+  /** The last draft written, so an unchanged builder isn't written again. */
+  const lastSavedRef = useRef('');
+  /** Who is signed in, and their campaigns: the draft is theirs, per project. */
+  const userIdRef = useRef<number | null>(null);
+  userIdRef.current = user?.id ?? null;
+  const { data: myCampaigns } = trpc.campaigns.myCampaigns.useQuery(undefined, { enabled: !!user, staleTime: 60_000 });
+  const myCampaignsRef = useRef<any[] | undefined>(undefined);
+  myCampaignsRef.current = myCampaigns as any[] | undefined;
   const [detailsComplete, setDetailsComplete] = useState(false);
   const [companionText, setCompanionText] = useState<CompanionText>(EMPTY_COMPANION_TEXT);
-  // A draft kept in this browser (lib/campaignDraft.ts) brings back the
-  // details as they were typed.
-  const initialDetails = useMemo<CampaignDetailsValues>(() => {
-    if (!selectedApplication) return EMPTY_DETAILS;
-    const start = detailsFromApplication(selectedApplication);
-    const kept = loadCampaignDraft(selectedApplication.id);
-    return kept ? { ...start, ...(kept.details as unknown as Partial<CampaignDetailsValues>) } : start;
-  }, [selectedApplication]);
+  // What the details card starts from: the application, or a draft kept in
+  // this browser (lib/campaignDraft.ts). Set when a project is picked, and
+  // again by Start over; draftRound remounts the card for that.
+  const [initialDetails, setInitialDetails] = useState<CampaignDetailsValues>(EMPTY_DETAILS);
+  const [restoredAt, setRestoredAt] = useState<number | null>(null);
+  const [draftRound, setDraftRound] = useState(0);
   const [currency, setCurrency] = useState('USD');
   const [companionOpen, setCompanionOpen] = useState(false);
   const currencySymbol = currencies.find(c => c.code === currency)?.symbol || '$';
@@ -740,7 +746,7 @@ export default function CreateCampaign() {
       // here would be lost).
       rememberCreatedCampaign(data.id);
       createdRef.current = true;
-      if (selectedApplication) clearCampaignDraft(selectedApplication.id);
+      if (selectedApplication && user) clearCampaignDraft(user.id, selectedApplication.id);
       window.location.href = `${data.path}#campaign-status`;
     },
     onError: (error) => {
@@ -1109,9 +1115,21 @@ export default function CreateCampaign() {
   const handleSelectApplication = useCallback((app: any) => {
     const start = detailsFromApplication(app);
     startDetailsRef.current = start;
-    const kept = loadCampaignDraft(app.id);
+    let found = userIdRef.current !== null ? loadCampaignDraft(userIdRef.current, app.id) : null;
+    // A campaign made for this project since the draft was saved (on another
+    // device, say) means the draft is done with: never bring it back over it.
+    const madeSince = (myCampaignsRef.current ?? []).some(
+      (c: any) => c.applicationId === app.id && found && new Date(c.createdAt).getTime() > found.savedAt,
+    );
+    if (found && madeSince && userIdRef.current !== null) {
+      clearCampaignDraft(userIdRef.current, app.id);
+      found = null;
+    }
+    const kept = found?.draft ?? null;
     const details = kept ? { ...start, ...(kept.details as unknown as Partial<CampaignDetailsValues>) } : start;
     detailsRef.current = details;
+    setInitialDetails(details);
+    setRestoredAt(found?.savedAt ?? null);
     setCompanionText(companionTextFrom(details));
     if (kept) {
       setLandRequirements(kept.landRequirements as LandRequirement[]);
@@ -1127,10 +1145,32 @@ export default function CreateCampaign() {
       setCurrentStep(kept.currentStep);
     }
     setSelectedApplication(app);
-    toast.success(kept
-      ? `Your campaign for "${app.projectName}" is back where you left it.`
-      : `Project "${app.projectName}" loaded! Review and customize your campaign details.`);
+    if (!kept) toast.success(`Project "${app.projectName}" loaded! Review and customize your campaign details.`);
   }, []);
+
+  /** Start over: drop the kept draft and go back to what the application says. */
+  const startOver = useCallback(() => {
+    if (!selectedApplication) return;
+    if (userIdRef.current !== null) clearCampaignDraft(userIdRef.current, selectedApplication.id);
+    lastSavedRef.current = '';
+    const start = detailsFromApplication(selectedApplication);
+    detailsRef.current = start;
+    setInitialDetails(start);
+    setCompanionText(companionTextFrom(start));
+    setLandRequirements([]);
+    setEquipment([]);
+    setRoles([]);
+    setOtherNeeds([]);
+    setMoneyChoice(null);
+    setFinancialTarget(0);
+    setMaEarthUrl('');
+    setStewardUrl('');
+    setDurationDays(90);
+    setCurrency('USD');
+    setCurrentStep(0);
+    setRestoredAt(null);
+    setDraftRound((n) => n + 1);
+  }, [selectedApplication]);
 
   // ?application=<id>: open the wizard on that project once, as soon as the
   // reads that hold it arrive. The ref keeps it from firing again.
@@ -1165,16 +1205,15 @@ export default function CreateCampaign() {
     durationDays,
     currency,
   }), [currentStep, landRequirements, equipment, roles, otherNeeds, moneyChoice, financialTarget, maEarthUrl, stewardUrl, durationDays, currency]);
-  const lastSavedRef = useRef('');
   useEffect(() => {
-    if (!selectedApplication) return;
+    if (!selectedApplication || !user) return;
     const save = () => {
       if (createdRef.current) return;
       const draft = currentDraft();
       if (!campaignDraftHasWork(draft, startDetailsRef.current as unknown as Record<string, unknown>)) return;
       const text = JSON.stringify(draft);
       if (text === lastSavedRef.current) return;
-      if (saveCampaignDraft(selectedApplication.id, draft)) lastSavedRef.current = text;
+      if (saveCampaignDraft(user.id, selectedApplication.id, draft)) lastSavedRef.current = text;
     };
     save();
     const timer = window.setInterval(save, 3000);
@@ -1186,10 +1225,13 @@ export default function CreateCampaign() {
       document.removeEventListener('visibilitychange', onHide);
       window.removeEventListener('pagehide', save);
     };
-  }, [selectedApplication, currentDraft]);
+  }, [selectedApplication, currentDraft, user]);
+  // Held, but kept: a reload brings the draft back, so the offer of a new
+  // version doesn't say these words would be lost (lib/unsentWords.ts).
   useUnsentWork(
     () => !!selectedApplication && campaignDraftHasWork(currentDraft(), startDetailsRef.current as unknown as Record<string, unknown>),
     !createdRef.current,
+    { kept: true },
   );
 
   // Every hook above runs on every render. The sign-in gate sits here, after
@@ -1419,9 +1461,13 @@ export default function CreateCampaign() {
           </div>
         </div>
 
-        {/* Campaign Info */}
+        {/* A draft kept in this browser came back: say so, with a way out. */}
+        {restoredAt !== null && <DraftRestoredLine savedAt={restoredAt} onStartOver={startOver} />}
+
+        {/* Campaign Info. Its words are kept in the draft (data-draft-kept). */}
+        <div data-draft-kept style={{ display: 'contents' }}>
         <CampaignDetails
-          key={selectedApplication.id}
+          key={`${selectedApplication.id}-${draftRound}`}
           initial={initialDetails}
           valuesRef={detailsRef}
           onCompleteChange={setDetailsComplete}
@@ -1431,6 +1477,7 @@ export default function CreateCampaign() {
           importableApps={userApplications}
           onTemplate={handleTemplate}
         />
+        </div>
         
         {/* Step Navigation - Mobile Optimized */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 mb-6">
@@ -1652,6 +1699,22 @@ interface CampaignDetailsValues {
   communityEngagement: string;
   websiteUrl: string;
   videoUrl: string;
+}
+
+/** The line that says a kept draft came back, with Start over (lib/campaignDraft.ts). */
+export function DraftRestoredLine({ savedAt, onStartOver }: { savedAt: number; onStartOver: () => void }) {
+  return (
+    <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#7dd87d]/40 bg-[#0a1f14] px-4 py-3 text-[15px] text-[#f0ebe3]">
+      <span>Your campaign is back as you left it on {new Date(savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.</span>
+      <button
+        type="button"
+        onClick={onStartOver}
+        className="min-h-11 rounded-lg border-2 border-[#f0ebe3] px-4 py-2 font-bold text-[#f0ebe3] outline-none focus-visible:ring-4 focus-visible:ring-[#ffd700]"
+      >
+        Start over
+      </button>
+    </div>
+  );
 }
 
 const EMPTY_DETAILS: CampaignDetailsValues = {
