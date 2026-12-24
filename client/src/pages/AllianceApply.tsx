@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { whereAmI } from "@/lib/whereAmI";
 import { Globe, Loader2, MapPin, Send } from "lucide-react";
 import {
   ALLIANCE_LOCKED,
@@ -186,13 +187,9 @@ const PinButton = memo(function PinButton({ pinned, onSet }: { pinned: boolean; 
         type="button"
         className="inline-flex min-h-11 items-center gap-1 text-sm text-[#1a472a] underline"
         onClick={() => {
-          if (!navigator.geolocation) return;
-          navigator.geolocation.getCurrentPosition(
-            (pos) => {
-              onSet("latitude", Math.round(pos.coords.latitude * 10000) / 10000);
-              onSet("longitude", Math.round(pos.coords.longitude * 10000) / 10000);
-            },
-            () => toast.error("Could not read your location. The town and country are enough."),
+          whereAmI().then(
+            (here) => { onSet("latitude", here.lat); onSet("longitude", here.lng); },
+            (e: Error) => toast.error(`${e.message} The town and country are enough.`),
           );
         }}
       >
