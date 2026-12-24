@@ -1,0 +1,131 @@
+name: Readability check
+
+# The readability checks (harness/audit-checks.mjs) on 26 public routes of the
+# running site, signed out, at a computer's width and a phone's, on every pull
+# request and every push to main: harness/audit-live.mjs --pr, with the routes
+# in harness/pr-routes.mjs. It replaced the contrast check
+# (scripts/contrast-audit.mjs) on 2026-12-24. That one read colours from the
+# CSS, so white words on a picture read as white on cream (96 false findings on
+# /quest, /game and others), and now and then it measured a page before it had
+# drawn and counted it clean.
+#
+# Read the table on the run's summary page; the pictures are in its download.
+# It fails nothing for findings, with one exception, page by page so nothing
+# slips back: a route the last run on main found clean is held at zero, and a
+# finding there, or a page that could not be measured, fails the check
+# (scripts/live-pr-report.mjs).
+#
+# Everything happens on GitHub's machine, against its own database, with no
+# secrets (scripts/member-walk/serve.mjs refuses any other).
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # To read the list of routes held at zero from the last run on main.
+  actions: read
+
+# A newer push to a pull request replaces the older run; on main every run
+# finishes, because each one writes the list the next pull request is held to.
+concurrency:
+  group: readability-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DATABASE_URL: mysql://root:ci@127.0.0.1:3306/regen_ci
+  JWT_SECRET: ci-test-secret
+
+jobs:
+  routes:
+    name: readability (signed out)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:9.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci
+          MYSQL_DATABASE: regen_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci"
+          --health-interval=3s
+          --health-timeout=5s
+          --health-retries=30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # `pnpm build` without the typecheck and the asset checks, which CI runs.
+      - name: Build the site
+        run: |
+          pnpm install --frozen-lockfile
+          export NODE_ENV=production VITE_APP_ID=ci-build
+          pnpm exec vite build
+          node scripts/build-server.mjs
+          node scripts/prerender-blog.mjs
+
+      - name: A browser
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+
+      - name: Read the routes
+        run: |
+          node scripts/member-walk/fresh.mjs
+          node scripts/member-walk/serve.mjs node harness/audit-live.mjs --base http://localhost:3999 --as anon --pr
+
+      # The last finished run on main, whatever it found: its list says which
+      # routes were clean there. None yet, or none readable: nothing is held.
+      - name: The routes held at zero
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p held
+          id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow live-audit.yml --branch main --status completed --limit 1 --json databaseId -q '.[0].databaseId' || true)
+          if [ -n "$id" ] && [ "$id" != "$GITHUB_RUN_ID" ]; then
+            gh run download "$id" --repo "$GITHUB_REPOSITORY" -n live-zero -D held || echo "Run $id left no list, so nothing is held."
+          else
+            echo "No finished run on main yet, so nothing is held."
+          fi
+
+      - name: The table
+        if: ${{ !cancelled() }}
+        run: |
+          held=""
+          if [ -f held/zero.json ]; then held="--held held/zero.json"; fi
+          set +e
+          node scripts/live-pr-report.mjs harness/shots/live/anon.json $held --zero-out harness/shots/live/zero.json > report.md
+          code=$?
+          set -e
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+
+      - name: Keep the list of routes at zero
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: live-zero
+          path: harness/shots/live/zero.json
+          retention-days: 90
+          if-no-files-found: ignore
+
+      - name: Keep the findings and pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: readability-signed-out
+          path: harness/shots/live
+          retention-days: 14
+          if-no-files-found: ignore
