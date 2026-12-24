@@ -192,7 +192,7 @@ export default function PlayDetail() {
 
   const endorseMutation = trpc.plays.endorse.useMutation({
     onSuccess: (_endorsement, sent) => {
-      setEndorseText((now) => leftToSend(now, sent.comment));
+      setEndorseText((now) => leftToSend(now, sent.comment ?? ""));
     },
   });
 

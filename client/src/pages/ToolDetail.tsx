@@ -150,7 +150,7 @@ export default function ToolDetail() {
 
   const endorseMutation = trpc.tools.endorse.useMutation({
     onSuccess: (_endorsement, sent) => {
-      setEndorseText((now) => leftToSend(now, sent.comment));
+      setEndorseText((now) => leftToSend(now, sent.comment ?? ""));
       utils.tools.getBySlug.invalidate({ slug });
     },
   });

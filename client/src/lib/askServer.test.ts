@@ -1,10 +1,11 @@
 /** A lost connection reads the same everywhere, and never in a browser's own words. */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import type { AnyRouter } from "@trpc/server";
 import { askServer, NO_ANSWER_MSG } from "./askServer";
 
 const answering = (fetch: () => Promise<Response>) => vi.stubGlobal("fetch", vi.fn(fetch));
-const client = createTRPCClient<never>({ links: [httpBatchLink({ url: "http://localhost/api/trpc", fetch: askServer })] }) as unknown as
+const client = createTRPCClient<AnyRouter>({ links: [httpBatchLink({ url: "http://localhost/api/trpc", fetch: askServer } as never)] }) as unknown as
   { a: { b: { query: (input?: unknown, options?: { signal?: AbortSignal }) => Promise<unknown> } } };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 afterEach(() => vi.unstubAllGlobals());
