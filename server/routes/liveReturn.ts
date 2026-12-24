@@ -44,7 +44,7 @@ export const liveReturnRouter = router({
       facts: z.object({
         slotLabel: z.string().max(100),
         voteOpen: z.boolean(),
-        sessions: z.array(z.object({ title: z.string().max(300), week: z.number().int().nullable(), start: z.string().max(40) })).min(1).max(60),
+        sessions: z.array(z.object({ title: z.string().max(300), week: z.number().int().nullable(), start: z.string().max(40) })).min(1).max(60).readonly(),
       }),
       /** Also to the newsletter members who may have asked for the dates. */
       maybe: z.boolean().default(false),
