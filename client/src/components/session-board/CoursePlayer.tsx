@@ -4,7 +4,10 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { PlayerFrame } from "@/components/PlayerFrame";
 import { trpc } from "@/lib/trpc";
+import { youtubePlayerUrl, youtubeStill } from "@/lib/youtube";
+import { playYouTubeIn } from "@/lib/youtubePlayer";
 import {
   courseModes,
   courseStorageKey,
@@ -20,39 +23,6 @@ import {
   type CourseMode,
 } from "@shared/sessionCourse";
 import { SESSION_BOARD_SEASON } from "@shared/sessionBoard";
-
-type YtPlayer = { destroy: () => void };
-type YtApi = {
-  Player: new (el: HTMLElement, opts: Record<string, unknown>) => YtPlayer;
-  PlayerState?: { ENDED: number };
-};
-
-type YtWindow = { YT?: YtApi; onYouTubeIframeAPIReady?: () => void };
-
-function ytWindow(): YtWindow {
-  return window as unknown as YtWindow;
-}
-
-let ytApi: Promise<void> | null = null;
-
-function loadYouTubeApi(): Promise<void> {
-  if (typeof window === "undefined") return Promise.resolve();
-  const host = ytWindow();
-  if (host.YT?.Player) return Promise.resolve();
-  if (ytApi) return ytApi;
-  ytApi = new Promise((resolve) => {
-    const previous = host.onYouTubeIframeAPIReady;
-    host.onYouTubeIframeAPIReady = () => {
-      previous?.();
-      resolve();
-    };
-    const script = document.createElement("script");
-    script.src = "https://www.youtube.com/iframe_api";
-    script.async = true;
-    document.head.appendChild(script);
-  });
-  return ytApi;
-}
 
 function storeProgress(week: number, progress: CourseLocalProgress) {
   try {
@@ -128,16 +98,12 @@ export function CourseSprout() {
   return <LeafMark className="sb-sprout-mark" />;
 }
 
-function hqThumb(videoId: string): string {
-  return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
-}
-
 function CourseThumb({ videoId }: { videoId: string }) {
-  const [src, setSrc] = useState(() => hqThumb(videoId));
+  const [src, setSrc] = useState(() => youtubeStill(videoId));
   const [shownFor, setShownFor] = useState(videoId);
   if (shownFor !== videoId) {
     setShownFor(videoId);
-    setSrc(hqThumb(videoId));
+    setSrc(youtubeStill(videoId));
   }
   useEffect(() => {
     if (typeof window === "undefined" || window.innerWidth < 900) return;
@@ -145,9 +111,9 @@ function CourseThumb({ videoId }: { videoId: string }) {
     const probe = new Image();
     probe.decoding = "async";
     probe.onload = () => {
-      if (!cancelled && probe.naturalWidth >= 640) setSrc(`https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`);
+      if (!cancelled && probe.naturalWidth >= 640) setSrc(youtubeStill(videoId, "maxresdefault"));
     };
-    probe.src = `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`;
+    probe.src = youtubeStill(videoId, "maxresdefault");
     return () => { cancelled = true; };
   }, [videoId]);
   return (
@@ -158,7 +124,7 @@ function CourseThumb({ videoId }: { videoId: string }) {
       height={720}
       loading="lazy"
       decoding="async"
-      onError={() => setSrc(hqThumb(videoId))}
+      onError={() => setSrc(youtubeStill(videoId))}
     />
   );
 }
@@ -194,6 +160,7 @@ export function CoursePlayer({
   const clip = publishedSpan(span, mode);
   const videoId = map ? videoIdFor(map, mode) : null;
   const [armed, setArmed] = useState(false);
+  const [noScript, setNoScript] = useState(false);
   const [ended, setEnded] = useState(false);
   const hostRef = useRef<HTMLDivElement>(null);
   const markRef = useRef(markWatched);
@@ -204,45 +171,22 @@ export function CoursePlayer({
 
   useEffect(() => {
     setArmed(false);
+    setNoScript(false);
     setEnded(false);
   }, [stageIndex, mode, videoId, clip?.start, clip?.end]);
 
   useEffect(() => {
-    if (!armed || !clip || !videoId) return;
-    const host = hostRef.current;
-    if (!host) return;
-    let dead = false;
-    let player: YtPlayer | null = null;
-    const start = clip.start;
-    const end = clip.end;
-    void loadYouTubeApi().then(() => {
-      const api = ytWindow().YT;
-      if (dead || !host.isConnected || !api?.Player) return;
-      player = new api.Player(host, {
-        videoId,
-        playerVars: {
-          start,
-          ...(end != null ? { end } : {}),
-          rel: 0,
-          modestbranding: 1,
-          playsinline: 1,
-          origin: window.location.origin,
-        },
-        events: {
-          onStateChange: (event: { data: number }) => {
-            const endedState = api.PlayerState?.ENDED ?? 0;
-            if (event.data === endedState) {
-              setEnded(true);
-              markRef.current(stageIndex);
-            }
-          },
-        },
-      });
+    if (!armed || !clip || !videoId || !hostRef.current) return;
+    return playYouTubeIn(hostRef.current, {
+      videoId,
+      start: clip.start,
+      end: clip.end,
+      onEnded: () => {
+        setEnded(true);
+        markRef.current(stageIndex);
+      },
+      onNoScript: () => setNoScript(true),
     });
-    return () => {
-      dead = true;
-      try { player?.destroy(); } catch { /* the node is already gone */ }
-    };
   }, [armed, clip?.start, clip?.end, videoId, stageIndex]);
 
   if (!map || modes.length === 0 || !stage) return null;
@@ -294,7 +238,14 @@ export function CoursePlayer({
 
       {clip && videoId && armed ? (
         <div className="sb-course-frame" data-testid="course-frame">
-          <div ref={hostRef} />
+          {noScript ? (
+            <PlayerFrame
+              src={youtubePlayerUrl(videoId, { start: String(clip.start), ...(clip.end == null ? {} : { end: String(clip.end) }) })}
+              title={stage.name}
+            />
+          ) : (
+            <div ref={hostRef} title={stage.name} />
+          )}
         </div>
       ) : null}
 

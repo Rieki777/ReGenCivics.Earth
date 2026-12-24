@@ -2,7 +2,9 @@
  * VideoWithTutor: the video tutor module, meant to sit at the heart of every
  * video on the site. A YouTube player wired to the IFrame API (so we know the
  * current playback second) plus an ask-the-Guide panel whose answers are
- * grounded in the transcript around the moment being watched.
+ * grounded in the transcript around the moment being watched. The player waits
+ * for a press like every film here; a question asked before it is about the
+ * film's first moment.
  *
  * Drop-in: give it any YouTube URL (same parsing as VideoEmbed). Non-YouTube
  * URLs render a plain VideoEmbed with no tutor, so it is always safe to use.
@@ -10,50 +12,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, MessageCircleQuestion, Send, Sparkles } from "lucide-react";
 import { trpc } from "@/lib/trpc";
+import { FilmButton } from "@/components/FilmButton";
+import { PlayerFrame } from "@/components/PlayerFrame";
 import VideoEmbed from "@/components/VideoEmbed";
-
-// Minimal typings for the YouTube IFrame API (avoids an @types dependency).
-declare global {
-  interface Window {
-    YT?: {
-      Player: new (
-        el: HTMLElement | string,
-        opts: {
-          videoId: string;
-          playerVars?: Record<string, string | number>;
-          events?: { onReady?: () => void };
-        }
-      ) => { getCurrentTime: () => number; destroy: () => void };
-      loaded?: number;
-    };
-    onYouTubeIframeAPIReady?: () => void;
-  }
-}
-
-function extractYouTubeId(url: string): string | null {
-  const m = url
-    ?.trim()
-    .match(/(?:youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-  return m ? m[1] : /^[a-zA-Z0-9_-]{11}$/.test(url?.trim() ?? "") ? url.trim() : null;
-}
-
-let apiLoading: Promise<void> | null = null;
-function loadYouTubeApi(): Promise<void> {
-  if (window.YT?.Player) return Promise.resolve();
-  if (!apiLoading) {
-    apiLoading = new Promise((resolve) => {
-      const prev = window.onYouTubeIframeAPIReady;
-      window.onYouTubeIframeAPIReady = () => {
-        prev?.();
-        resolve();
-      };
-      const tag = document.createElement("script");
-      tag.src = "https://www.youtube.com/iframe_api";
-      document.head.appendChild(tag);
-    });
-  }
-  return apiLoading;
-}
+import { youtubePlayerUrl, youtubeStill } from "@/lib/youtube";
+import { playYouTubeIn, type YouTubePlayer } from "@/lib/youtubePlayer";
+import { extractYoutubeVideoId } from "@shared/youtubeVideoId";
 
 type ChatMessage = { role: "you" | "guide"; text: string; atTime?: string };
 
@@ -66,10 +30,11 @@ interface VideoWithTutorProps {
 }
 
 export default function VideoWithTutor({ url, title, className = "" }: VideoWithTutorProps) {
-  const videoId = extractYouTubeId(url);
+  const videoId = extractYoutubeVideoId(url);
   const playerHostRef = useRef<HTMLDivElement | null>(null);
-  const playerRef = useRef<{ getCurrentTime: () => number; destroy: () => void } | null>(null);
-  const [playerReady, setPlayerReady] = useState(false);
+  const playerRef = useRef<YouTubePlayer | null>(null);
+  const [pressed, setPressed] = useState(false);
+  const [noScript, setNoScript] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const chatEndRef = useRef<HTMLDivElement | null>(null);
@@ -81,26 +46,17 @@ export default function VideoWithTutor({ url, title, className = "" }: VideoWith
   const askMutation = trpc.videoTutor.ask.useMutation();
 
   useEffect(() => {
-    if (!videoId || !playerHostRef.current) return;
-    let cancelled = false;
-    loadYouTubeApi().then(() => {
-      if (cancelled || !playerHostRef.current || !window.YT?.Player) return;
-      playerRef.current = new window.YT.Player(playerHostRef.current, {
-        videoId,
-        playerVars: { rel: 0, modestbranding: 1 },
-        events: { onReady: () => setPlayerReady(true) },
-      });
+    if (!pressed || !videoId || !playerHostRef.current) return;
+    const stop = playYouTubeIn(playerHostRef.current, {
+      videoId,
+      onPlayer: (player) => { playerRef.current = player; },
+      onNoScript: () => setNoScript(true),
     });
     return () => {
-      cancelled = true;
-      try {
-        playerRef.current?.destroy();
-      } catch {
-        // player already gone
-      }
       playerRef.current = null;
+      stop();
     };
-  }, [videoId]);
+  }, [pressed, videoId]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -149,7 +105,13 @@ export default function VideoWithTutor({ url, title, className = "" }: VideoWith
     <div className={className}>
       <div className="rounded-xl overflow-hidden bg-black">
         <div className="w-full aspect-video">
-          <div ref={playerHostRef} className="w-full h-full" title={title || "Video"} />
+          {!pressed ? (
+            <FilmButton name={title ? `Play video: ${title}` : "Play video"} picture={youtubeStill(videoId)} onPress={() => setPressed(true)} />
+          ) : noScript ? (
+            <PlayerFrame src={youtubePlayerUrl(videoId)} title={title || "Video"} />
+          ) : (
+            <div ref={playerHostRef} className="w-full h-full" title={title} />
+          )}
         </div>
       </div>
 
@@ -198,7 +160,7 @@ export default function VideoWithTutor({ url, title, className = "" }: VideoWith
                 <button
                   key={s}
                   onClick={() => ask(s)}
-                  disabled={askMutation.isPending || !playerReady}
+                  disabled={askMutation.isPending}
                   className="text-xs rounded-full border border-[#1a472a]/30 px-3 py-1.5 hover:bg-[#7dd87d]/20 transition-colors disabled:opacity-50"
                 >
                   {s}
@@ -218,9 +180,10 @@ export default function VideoWithTutor({ url, title, className = "" }: VideoWith
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about the moment you're watching..."
+              aria-label="Ask about the moment you're watching"
+              placeholder="Ask about this moment"
               maxLength={1000}
-              className="flex-1 bg-transparent border-b border-[#1a472a]/60 focus:border-[#1a472a] outline-none text-sm py-1"
+              className="min-h-9 min-w-0 flex-1 border-b border-[#1a472a]/60 bg-transparent py-1 text-sm outline-none focus:border-[#1a472a] pointer-coarse:min-h-11 dark:border-white/60 dark:focus:border-white"
             />
             <button
               type="submit"

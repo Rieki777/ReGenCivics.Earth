@@ -14,7 +14,7 @@ export default function Watch() {
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
       {valid ? (
-        <VideoWithTutor url={`https://www.youtube.com/watch?v=${videoId}`} title="Watch" />
+        <VideoWithTutor key={videoId} url={`https://www.youtube.com/watch?v=${videoId}`} />
       ) : (
         <div className="text-center py-16">
           <h1 className="text-xl font-semibold">That video link doesn't look right</h1>
