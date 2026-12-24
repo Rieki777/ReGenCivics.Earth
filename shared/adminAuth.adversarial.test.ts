@@ -141,8 +141,8 @@ describe("admin lock source scan", () => {
     }
   });
 
-  it("crawls /admin in the contrast audit route list", () => {
-    const src = readFileSync(join(repoRoot, "scripts/contrast-audit.mjs"), "utf8");
+  it("reads /admin, signed out, in the readability check on every pull request", () => {
+    const src = readFileSync(join(repoRoot, "harness/pr-routes.mjs"), "utf8");
     expect(src).toMatch(/['"]\/admin['"]/);
   });
 });
