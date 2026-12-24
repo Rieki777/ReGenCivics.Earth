@@ -492,3 +492,13 @@ describe("players the page talks to", () => {
     expect([src.searchParams.get("start"), src.searchParams.get("end")]).toEqual(["60", "300"]);
   });
 });
+
+it("our own still comes in the size of the screen, and somebody else's as it is", async () => {
+  const { FilmButton } = await import("./FilmButton");
+  const { rerender } = render(<FilmButton name="Play video: The creek" picture="/img/1920/creek.jpg.webp" onPress={() => {}} />);
+  const still = () => screen.getByRole("button", { name: "Play video: The creek" }).querySelector("img")!;
+  expect(still().getAttribute("srcset")).toBe("/img/480/creek.jpg.webp 480w, /img/800/creek.jpg.webp 800w, /img/1200/creek.jpg.webp 1200w, /img/1600/creek.jpg.webp 1600w");
+  expect(still()).toHaveAttribute("sizes");
+  rerender(<FilmButton name="Play video: The creek" picture="https://i.ytimg.com/vi/abc/hqdefault.jpg" onPress={() => {}} />);
+  expect(still()).not.toHaveAttribute("srcset");
+});
