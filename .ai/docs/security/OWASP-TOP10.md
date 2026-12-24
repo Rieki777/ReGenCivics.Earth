@@ -222,7 +222,7 @@ Last reviewed: 2026-06-30 (full codebase re-audit; corrections tagged `2026-06-3
 **Risk**: an attacker is in our system and we have no idea.
 
 **Posture**:
-- Sentry on the client (`VITE_SENTRY_DSN`). Captures unhandled errors + sampled traces (10% rate). Initialized on first user interaction or 10s after load (whichever first) so it doesn't block initial render. No URL fragment reaches it (`client/src/lib/sentryScrub.ts`, 2026-09-28), since the offer status link keeps a private token there.
+- Sentry on the client (`VITE_SENTRY_DSN`). Captures unhandled errors, and page timings for one visit in ten, only after a yes to cookies (2026-12-24). Initialized on first user interaction or 10s after load (whichever first) so it doesn't block initial render. No URL fragment reaches it (`client/src/lib/sentryScrub.ts`, 2026-09-28), since the offer status link keeps a private token there.
 - Server: console.log + console.error to Railway log stream. No structured logging today.
 - Webhook signature failures: rate-limited per-IP via `recordWebhookFailure`. Repeated failures from one IP show up in logs.
 
