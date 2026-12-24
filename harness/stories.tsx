@@ -12,6 +12,9 @@ import { joinLandingHtml } from "../server/lib/joinRedirect";
 import { PublicationReview, ComposeBox } from "@/components/HarvestCompose";
 import { QuestGameIntro } from "@/components/QuestGameIntro";
 import { RegenIntroGate } from "@/components/RegenIntroGate";
+import { UpdateOffer, UpdateOfferRegion } from "@/components/ServiceWorkerRegister";
+import { PieceBoundary } from "@/components/PieceBoundary";
+import { DraftRestoredLine } from "@/pages/CreateCampaign";
 import { AdminAllianceTab } from "@/components/admin/AdminAllianceTab";
 import { InquirySection } from "@/components/admin/AdminInquirySection";
 import { AdminEventAnalytics } from "@/components/AdminEventAnalytics";
@@ -86,6 +89,8 @@ import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import Opportunity from "@/pages/Opportunity";
 import LOI from "@/pages/LOI";
 import Fund from "@/pages/Fund";
+import CookieConsent from "@/components/CookieConsent";
+import { COOKIE_CHOICE_KEY } from "@/lib/cookieChoice";
 import ShipCrew from "@/pages/ship/ShipCrew";
 import Ship from "@/pages/ship/Ship";
 import { StickyThumbCta } from "@/components/StickyThumbCta";
@@ -97,6 +102,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from "@/components/ui/button";
 import { CommandPalette } from "@/components/CommandPalette";
 import { CalculatorWeightsSheet } from "@/components/CalculatorWeightsSheet";
+import SuggestUpgradesSheet from "@/components/SuggestUpgradesSheet";
 import CommunityPost from "@/pages/CommunityPost";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import FormCompanion from "@/components/companion/FormCompanion";
@@ -213,9 +219,14 @@ const REVIEW_FIXTURE = {
 const OWN_THREAD = {
   id: 7, title: "Seed swap at Hill Farm this spring", content: "We are gathering seeds from every bed this autumn. Bring what you saved and take what you need.",
   postType: "discussion", threadStage: null, authorId: 1, authorName: "Ana Ribeiro", authorAvatar: null, authorBadges: [],
-  createdAt: "2026-12-01T18:00:00.000Z", replyCount: 0, viewCount: 12, isPinned: false, isLocked: false, chainId: null,
+  createdAt: "2026-12-01T18:00:00.000Z", replyCount: 2, viewCount: 12, isPinned: false, isLocked: false, chainId: null,
   categorySlug: "general", categoryName: "General", generatedImageUrl: null,
 };
+/** Two replies: one of Ana's (so Delete shows) and one she can flag, with a "tried this". */
+const THREAD_REPLIES = [
+  { id: 71, postId: 7, content: "We'll bring squash and bean seeds from the lower beds.", authorId: 2, authorName: "Kai Moana", authorAvatar: null, authorBadges: [], createdAt: "2026-12-02T09:00:00.000Z", parentReplyId: null, triedThis: 2 },
+  { id: 72, postId: 7, content: "Lovely. I'll set out the tables by the barn.", authorId: 1, authorName: "Ana Ribeiro", authorAvatar: null, authorBadges: [], createdAt: "2026-12-02T10:00:00.000Z", parentReplyId: 71, triedThis: 0 },
+];
 function ThreadPage() {
   const { hook } = memoryLocation({ path: "/community/post/7", static: true });
   return (
@@ -1397,6 +1408,22 @@ function setBountyData() {
   };
 }
 
+/**
+ * A picture whose request never answers (harness/vite.config.ts holds it
+ * open). It starts on the page's first scroll, after the page has loaded,
+ * so the audit's wait for a quiet network isn't held up by it; a timer
+ * guessed at how long the load would take (review of PR 301).
+ */
+function SelfTestNeverAnswers() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const start = () => setOn(true);
+    window.addEventListener("scroll", start, { once: true, passive: true });
+    return () => window.removeEventListener("scroll", start);
+  }, []);
+  return on ? <img src="/__audit/never-answers.webp" alt="Bad: a picture that never answers" className="h-11 w-11" /> : null;
+}
+
 export const STORIES: Record<string, Story> = {
   /**
    * Meant to fail: one deliberately broken example per check, beside a good
@@ -1634,7 +1661,12 @@ export const STORIES: Record<string, Story> = {
         <div className="fixed bottom-36 left-2 z-40">
           <a href="#end-covered" className="inline-flex h-11 w-64 items-center justify-center rounded-lg bg-[#1a472a] text-white">Bad: one end covered</a>
         </div>
-        <div className="fixed bottom-36 left-2 z-50 h-11 w-11 rounded-full border border-[#1a472a] bg-white" role="region" aria-label="Pinned square" />
+        <div className="fixed bottom-36 left-2 z-50 h-11 w-11 rounded-full border border-[#1a472a] bg-white" role="region" aria-label="Bad: a pinned square" />
+        {/* A small ring pinned at the right edge, over the words of someone
+            reading down (as the scroll ring was on phones, at the right). The back-to-top
+            button in pinned-phone-actions shows only when someone scrolls up,
+            and passes. The square above floats over words too. */}
+        <div role="img" aria-label="Bad: a ring over the words" className="fixed left-8 top-1/3 z-40 h-10 w-10 rounded-full border-4 border-[#7dd87d] bg-[#0d2818]/90" />
         {/* Words on a pinned photo that a pinned bar always lies over: they
             can't be measured anywhere, which is a finding, not a pass. The
             words on photos further up pass under the foot bar as the page
@@ -1645,7 +1677,14 @@ export const STORIES: Record<string, Story> = {
         <div className="fixed bottom-56 left-0 z-50 h-14 w-80 border-y border-[#1a472a] bg-white" role="region" aria-label="Bar over the pinned photo" />
         {/* Sections that fade in on scroll, more than a screen down: their
             words are only measured if the audit really scrolls to them. */}
-        <div className="h-screen" aria-hidden="true" />
+        {/* A screen of plain words, which also gives the floating check words
+            to find under the pinned ring and square as the page is read down
+            (an empty spacer here left them over nothing). */}
+        <div className="min-h-screen space-y-3">
+          {Array.from({ length: 14 }, (_, i) => (
+            <p key={i}>Plain words in the page's flow, line {i + 1}: a land project and its people, the circles they keep and the work they share.</p>
+          ))}
+        </div>
         <AnimatedSection>
           <p className="text-[#c9d6c9]">Bad: faint words in a section that fades in on scroll</p>
           <p>Good: clear words in it</p>
@@ -1684,6 +1723,17 @@ export const STORIES: Record<string, Story> = {
           <p className="relative -mt-36 px-2 text-lg text-[#f0ebe3]/70">Bad: faint words pulled over a photo in the flow</p>
           <p className="relative mx-2 mt-8 inline-block rounded bg-black/75 px-2 py-1 text-white">Good: the photo in the flow, words on a scrim</p>
         </div>
+        {/* Two passages on a photo, each wider than any screen, more than a
+            screen apart: neither can be measured, and each has to be said.
+            Asked once at the end, only the one on the screen then was
+            (review of PR 289, 2026-12-23). */}
+        <div className="overflow-x-auto rounded bg-[#0d2818] bg-cover bg-center p-3" style={{ backgroundImage: "url(/images/backgrounds/community-hero.webp)" }}>
+          <p className="whitespace-nowrap text-lg text-white">Bad: the first of two passages on a photo that are wider than any screen, so no screenshot ever holds a whole line of them and their contrast stays unknown, which the audit has to say out loud</p>
+        </div>
+        <div className="h-[120vh]" aria-hidden="true" />
+        <div className="overflow-x-auto rounded bg-[#0d2818] bg-cover bg-center p-3" style={{ backgroundImage: "url(/images/backgrounds/community-hero.webp)" }}>
+          <p className="whitespace-nowrap text-lg text-white">Bad: the second of two passages on a photo that are wider than any screen, so no screenshot ever holds a whole line of them and their contrast stays unknown, which the audit has to say out loud</p>
+        </div>
         {/* A control whose only label is its icon: cream on white can't be
             seen, dark green can. The bad one has a screen-reader name, as
             the windows' close crosses did. */}
@@ -1701,6 +1751,7 @@ export const STORIES: Record<string, Story> = {
             the live site, at the new address and the old one. */}
         <div className="flex gap-3">
           <img src="/images/audit-selftest-missing.webp" alt="Bad: a picture that never arrives" className="h-11 w-11" />
+          <SelfTestNeverAnswers />
           <img src="/api/img?url=https%3A%2F%2Fassets.regencivics.earth%2Fcore%2Fcore-crest-128.webp&w=128" alt="Good: a picture through the image proxy" className="h-11 w-11" />
           <img src="/img/128/core/core-crest-128.webp" alt="Good: a picture at its own address" className="h-11 w-11" />
         </div>
@@ -2348,6 +2399,70 @@ export const STORIES: Record<string, Story> = {
         <QuestGameIntro onEnter={() => undefined} />
         <BottomNavStandIn />
       </>
+    ),
+  },
+
+  /**
+   * The offer of a new version (ServiceWorkerRegister). It sits at the top,
+   * under the header, so the phone's tab bar and the cookie strip at the
+   * bottom never cover it. With nothing to lose it is one tap.
+   */
+  "update-ready-button": {
+    title: "A new version is ready, nothing to lose",
+    render: () => (
+      <>
+        <div className="min-h-[70vh] px-6 pt-40 text-foreground">
+          <p className="max-w-prose text-lg">The cursor is in an empty field, so the page waits for the next page or a tap.</p>
+        </div>
+        <UpdateOfferRegion>
+          <UpdateOffer canLoseWork={false} onRefresh={() => {}} onLater={() => {}} />
+        </UpdateOfferRegion>
+        <BottomNavStandIn />
+      </>
+    ),
+  },
+
+  /** The same offer while someone's words are unsent: it says so, and takes two steps. */
+  "update-ready-unsent": {
+    title: "A new version is ready while a forum post is half written",
+    render: () => (
+      <>
+        <div className="min-h-[70vh] px-6 pt-48 text-foreground">
+          <p className="max-w-prose text-lg">A forum post, half written, stays as it is until its writer sends it or chooses to refresh.</p>
+        </div>
+        <UpdateOfferRegion>
+          <UpdateOffer canLoseWork onRefresh={() => {}} onLater={() => {}} />
+        </UpdateOfferRegion>
+        <BottomNavStandIn />
+      </>
+    ),
+  },
+
+  /** A tab whose file is gone after a deploy, while someone writes beside it (PieceBoundary). */
+  "piece-needs-new-version": {
+    title: "A piece of the page needs the new version",
+    render: () => {
+      const Gone = (): never => {
+        throw new Error("Failed to fetch dynamically imported module: /assets/AdminEditsTab-old.js");
+      };
+      return (
+        <div className="max-w-xl space-y-4 p-6 text-foreground">
+          <p className="text-lg">The rest of the page stays as it was.</p>
+          <PieceBoundary label="This tab">
+            <Gone />
+          </PieceBoundary>
+        </div>
+      );
+    },
+  },
+
+  /** The campaign builder brought a draft back from this browser (CreateCampaign). */
+  "campaign-draft-restored": {
+    title: "A campaign draft came back, with Start over",
+    render: () => (
+      <div className="max-w-3xl p-6">
+        <DraftRestoredLine savedAt={Date.UTC(2026, 11, 22, 18, 30)} onStartOver={() => {}} />
+      </div>
     ),
   },
 
@@ -3457,6 +3572,41 @@ export const STORIES: Record<string, Story> = {
     ),
   },
 
+  /**
+   * /fund's first screen on a phone as a newcomer meets it: the section bar
+   * under the header, the cookie question above the tab bar. Three full-width
+   * bars took 156 of 844 pixels, and the cookie card a third of the screen
+   * (2026-12-23). Signed out and signed in.
+   */
+  "fund-first-screen": {
+    title: "/fund's first screen: the section bar and the cookie question, signed out",
+    setup: () => {
+      mockData["auth.me"] = null;
+      try { localStorage.removeItem(COOKIE_CHOICE_KEY); } catch { /* storage blocked */ }
+    },
+    render: () => (
+      <div className="-m-6">
+        <Fund />
+        <CookieConsent />
+        <BottomNavStandIn />
+      </div>
+    ),
+  },
+  "fund-first-screen-signed-in": {
+    title: "/fund's first screen: the section bar and the cookie question, signed in",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      try { localStorage.removeItem(COOKIE_CHOICE_KEY); } catch { /* storage blocked */ }
+    },
+    render: () => (
+      <div className="-m-6">
+        <Fund />
+        <CookieConsent />
+        <BottomNavStandIn />
+      </div>
+    ),
+  },
+
   /** /ship/crew before the village is up: the door reads "opening soon". */
   "ship-crew-shut": {
     title: "/ship/crew: Join the Crew, door shut",
@@ -3708,12 +3858,37 @@ export const STORIES: Record<string, Story> = {
     title: "/calculator: the weights sheet, open",
     render: () => <div className="p-6"><CalculatorWeightsSheet /></div>,
   },
+  /** The same thread with nothing open: its actions, replies and words, measured with no dialog over them. */
+  /** Crowd pooling's "Suggest Upgrades" sheet, open: the same white-sheet tabs as the weights sheet. */
+  "suggest-upgrades-open": {
+    title: "Crowd pooling: the suggest-upgrades sheet, open",
+    render: () => <div className="p-6"><SuggestUpgradesSheet onSelectRole={() => undefined} /></div>,
+  },
+  "community-thread": {
+    title: "/community/post/7: a thread of Ana's, with two replies",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["forum.postById"] = OWN_THREAD;
+      mockData["forum.replies"] = THREAD_REPLIES;
+    },
+    render: () => <div className="-m-6"><ThreadPage /></div>,
+  },
+  /** The thread with a reply's More menu open, its flag choices in words (audit.mjs opens it). */
+  "community-reply-flag": {
+    title: "/community/post/7: flagging a reply",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["forum.postById"] = OWN_THREAD;
+      mockData["forum.replies"] = THREAD_REPLIES;
+    },
+    render: () => <div className="-m-6"><ThreadPage /></div>,
+  },
   "community-delete-thread": {
     title: "/community/post/7: Delete Thread?, open",
     setup: () => {
       mockData["auth.me"] = SIGNED_IN;
       mockData["forum.postById"] = OWN_THREAD;
-      mockData["forum.replies"] = [];
+      mockData["forum.replies"] = THREAD_REPLIES;
     },
     render: () => <div className="-m-6"><ThreadPage /></div>,
   },

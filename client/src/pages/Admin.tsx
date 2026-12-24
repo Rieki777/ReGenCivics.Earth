@@ -1,4 +1,5 @@
 import { useState, useEffect, lazy, Suspense } from "react";
+import { PieceBoundary } from "@/components/PieceBoundary";
 import SEO from "@/components/SEO";
 import { AdminAIAssistant, type AdminAIAction } from "@/components/AdminAIAssistant";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
@@ -284,6 +285,9 @@ function AdminDashboard() {
     >
       <AdminNotificationCenter open={notifCenterOpen} onClose={() => setNotifCenterOpen(false)} />
       <Tabs value={activeTab} onValueChange={(tab) => setActiveTab(tab)} className="space-y-6">
+        {/* A tab whose file is gone after a deploy says so in its place; the
+            rest of the admin page, and anything half written in it, stays. */}
+        <PieceBoundary key={activeTab} label="This tab">
         <Suspense fallback={<div className="py-20 text-center text-[#1a472a]/75 text-sm">Loading section…</div>}>
           <TabsContent value="overview">
             <AdminOverviewTab
@@ -393,6 +397,7 @@ function AdminDashboard() {
           <TabsContent value="audit-log"><AdminAuditLogTab /></TabsContent>
           <TabsContent value="citizenship-tiers"><AdminCitizenshipTiers /></TabsContent>
         </Suspense>
+        </PieceBoundary>
       </Tabs>
 
       <AdminAIAssistant

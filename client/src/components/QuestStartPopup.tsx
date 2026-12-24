@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { X, Star, ArrowRight } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { useGiveFocusBack } from "@/hooks/useGiveFocusBack";
 
 const FLAG_KEY = "hasSeenQuestPrompt";
 
@@ -16,7 +15,6 @@ interface QuestStartPopupProps {
  */
 export function QuestStartPopup({ onNavigateToQuests }: QuestStartPopupProps) {
   const [visible, setVisible] = useState(false);
-  const focus = useGiveFocusBack();
 
   useEffect(() => {
     if (!localStorage.getItem(FLAG_KEY)) {
@@ -39,8 +37,6 @@ export function QuestStartPopup({ onNavigateToQuests }: QuestStartPopupProps) {
       <DialogContent
         showCloseButton={false}
         aria-modal="true"
-        onOpenAutoFocus={focus.remember}
-        onCloseAutoFocus={focus.giveBack}
         className="block bg-gradient-to-br from-[#1a472a] to-[#2d5a3d] border-[#7dd87d]/30 shadow-2xl p-6 sm:p-7 sm:max-w-md md:max-w-md md:rounded-2xl md:pb-7"
       >
         {/* Visible 44px tap target for dismiss. Moved to a real bordered

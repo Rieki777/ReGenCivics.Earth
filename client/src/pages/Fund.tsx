@@ -53,6 +53,7 @@ import { SEO, pageSEO } from "@/components/SEO";
 import { JsonLD, schemas } from "@/components/JsonLD";
 import { MobileTableOfContents, type TocSection } from "@/components/MobileTableOfContents";
 import TakePartJourney from "@/components/InvestorJourney";
+import { SHADE_TO_EDGES, WordShade } from "@/components/WordShade";
 import { RelatedContent, relatedContentMap } from "@/components/RelatedContent";
 import { PageWrapper } from "@/components/PageWrapper";
 import { cdnImg } from "@/lib/utils";
@@ -157,22 +158,12 @@ const ACCENT_STYLE = { fontFamily: "var(--font-accent)" } as const;
  * from the screen now.
  *
  * It is even behind the words and gone before the section ends, so no edge of
- * it shows across the painting. The words are at most 56rem wide: past them it
- * fades out over 16rem toward the sides, and on a narrower screen it runs to
- * the screen's own edge.
+ * it shows across the painting (WordShade). The same shade sits behind every
+ * heading here that is straight on the painting: "Nine forms of capital",
+ * "Who it's for" and "How to take part" measured 1.14 to 2.8:1 on phones
+ * without it once the stories loaded the painting (UI audit, 2026-12-23).
  */
-const SHADE_FADE = "linear-gradient(to bottom, transparent, #000 5rem, #000 calc(100% - 5rem), transparent)";
-const SHADE_STYLE = {
-  background:
-    "linear-gradient(to right, rgba(8, 26, 30, 0) calc(50% - 44rem), rgba(8, 26, 30, 0.66) calc(50% - 28rem), rgba(8, 26, 30, 0.66) calc(50% + 28rem), rgba(8, 26, 30, 0) calc(50% + 44rem))",
-  maskImage: SHADE_FADE,
-  // Chromium before 120 knows only this name.
-  WebkitMaskImage: SHADE_FADE,
-} as const;
-
-function Shade({ className }: { className: string }) {
-  return <div aria-hidden="true" className={`pointer-events-none absolute -z-10 ${className}`} style={SHADE_STYLE} />;
-}
+const SHADE_RGB = "8, 26, 30";
 
 const PRIMARY_CTA_CLASS =
   "bg-amber-400 text-[#1a472a] hover:bg-amber-300 font-bold px-8 py-4 text-lg w-full sm:w-auto h-auto min-h-[48px] shadow-[0_0_20px_rgba(251,191,36,0.5),0_0_40px_rgba(251,191,36,0.25)] hover:shadow-[0_0_30px_rgba(251,191,36,0.7),0_0_60px_rgba(251,191,36,0.35)] transition-shadow";
@@ -248,14 +239,14 @@ export default function Fund() {
         sections={COOP_SECTIONS}
         fallbackTitle="Cooperative"
         actions={[
-          { label: "Sign a letter of intent", href: "/loi", icon: PenLine },
+          { label: "Sign a letter of intent", shortLabel: "Sign", href: "/loi", icon: PenLine },
           { label: "Book a call", href: "https://calendly.com/rieki-cordon/30min", icon: Calendar, external: true },
         ]}
       />
 
       {/* Hero */}
       <section className="relative isolate min-h-[70vh] flex flex-col items-center justify-center px-4 py-16 md:py-24">
-        <Shade className="inset-0" />
+        <WordShade rgb={SHADE_RGB} className="inset-0" />
         <div className="max-w-4xl mx-auto text-center">
           <AnimatedSection animation="fade-in">
             <div
@@ -315,7 +306,7 @@ export default function Fund() {
         {/* These words sit straight on the painting's pale mist: 2.3:1 on a
             phone without the shade, which spans the section's full width. */}
         <div className="relative isolate">
-          <Shade className="-inset-x-4 -inset-y-20" />
+          <WordShade rgb={SHADE_RGB} className="-inset-x-4 -inset-y-20" />
           <AnimatedSection animation="slide-up">
             <h2
               className="story-grow text-3xl md:text-5xl font-bold text-white mb-4 text-center text-shadow-strong"
@@ -324,7 +315,7 @@ export default function Fund() {
               Design <span className="text-amber-400">principles</span>
             </h2>
             <p
-              className="text-white/75 text-center mb-10 max-w-2xl mx-auto text-base md:text-lg text-shadow-subtle safe-prose"
+              className="text-white/90 text-center mb-10 max-w-2xl mx-auto text-base md:text-lg text-shadow-subtle safe-prose"
               style={BODY_STYLE}
             >
               {COOP.designPrinciplesNote}
@@ -359,27 +350,30 @@ export default function Fund() {
       {/* Nine forms of capital */}
       <section id="coop-capital" className="py-12 md:py-20 px-4">
         <div className="max-w-5xl mx-auto">
-          <AnimatedSection animation="slide-up">
-            <h2
-              className="story-grow text-3xl md:text-5xl font-bold text-white mb-4 text-center text-shadow-strong"
-              style={HEADING_STYLE}
-            >
-              Nine forms of <span className="text-amber-400">capital</span>
-            </h2>
-            <p
-              className="text-white/75 text-center mb-10 max-w-2xl mx-auto text-base md:text-lg text-shadow-subtle safe-prose"
-              style={BODY_STYLE}
-            >
-              The cooperative is being designed to recognize contributions in all nine forms of capital.
-              Money is one of them.{" "}
-              <Link
-                href="/learn/nine-forms-of-capital"
-                className="text-amber-300 underline underline-offset-2 hover:text-amber-200"
+          <div className="relative isolate">
+            <WordShade rgb={SHADE_RGB} className={SHADE_TO_EDGES} />
+            <AnimatedSection animation="slide-up">
+              <h2
+                className="story-grow text-3xl md:text-5xl font-bold text-white mb-4 text-center text-shadow-strong"
+                style={HEADING_STYLE}
               >
-                Read about the nine forms
-              </Link>
-            </p>
-          </AnimatedSection>
+                Nine forms of <span className="text-amber-400">capital</span>
+              </h2>
+              <p
+                className="text-white/90 text-center mb-10 max-w-2xl mx-auto text-base md:text-lg text-shadow-subtle safe-prose"
+                style={BODY_STYLE}
+              >
+                The cooperative is being designed to recognize contributions in all nine forms of capital.
+                Money is one of them.{" "}
+                <Link
+                  href="/learn/nine-forms-of-capital"
+                  className="text-amber-200 underline underline-offset-2 hover:text-amber-100"
+                >
+                  Read about the nine forms
+                </Link>
+              </p>
+            </AnimatedSection>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {CAPITAL_TYPES.map((capital, i) => (
@@ -406,14 +400,17 @@ export default function Fund() {
       {/* Who it's for */}
       <section id="coop-who" className="py-12 md:py-20 px-4">
         <div className="max-w-5xl mx-auto">
-          <AnimatedSection animation="slide-up">
-            <h2
-              className="story-grow text-3xl md:text-5xl font-bold text-white mb-10 text-center text-shadow-strong"
-              style={HEADING_STYLE}
-            >
-              Who it's <span className="text-amber-400">for</span>
-            </h2>
-          </AnimatedSection>
+          <div className="relative isolate">
+            <WordShade rgb={SHADE_RGB} className={SHADE_TO_EDGES} />
+            <AnimatedSection animation="slide-up">
+              <h2
+                className="story-grow text-3xl md:text-5xl font-bold text-white mb-10 text-center text-shadow-strong"
+                style={HEADING_STYLE}
+              >
+                Who it's <span className="text-amber-400">for</span>
+              </h2>
+            </AnimatedSection>
+          </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {AUDIENCES.map((audience, i) => {
@@ -449,7 +446,7 @@ export default function Fund() {
 
       {/* How to take part */}
       <div id="coop-take-part">
-        <TakePartJourney />
+        <TakePartJourney shadeRgb={SHADE_RGB} />
       </div>
 
       {/* Where it stands, and who does what */}

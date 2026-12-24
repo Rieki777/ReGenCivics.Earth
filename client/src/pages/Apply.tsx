@@ -36,6 +36,8 @@ import { PageWrapper } from "@/components/PageWrapper";
 import { analytics } from "@/lib/analytics";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { projectPathForApplication } from "@shared/projectKey";
+import { toast } from "sonner";
+import { whereAmI } from "@/lib/whereAmI";
 
 type UploadedFile = {
   name: string;
@@ -556,15 +558,10 @@ const UseMyLocation = memo(function UseMyLocation({ onField }: { onField: Update
       <button
         type="button"
         onClick={() => {
-          if (navigator.geolocation) {
-            navigator.geolocation.getCurrentPosition(
-              (pos) => {
-                onField("latitude", Math.round(pos.coords.latitude * 10000) / 10000);
-                onField("longitude", Math.round(pos.coords.longitude * 10000) / 10000);
-              },
-              () => alert("Could not get your location. Please enter coordinates manually.")
-            );
-          }
+          whereAmI().then(
+            (here) => { onField("latitude", here.lat); onField("longitude", here.lng); },
+            (e: Error) => toast.error(`${e.message} The town and country are enough.`),
+          );
         }}
         className="text-sm text-[#4a7c59] hover:text-[#1a472a] underline flex items-center gap-1"
       >
@@ -755,6 +752,27 @@ export default function Apply() {
     return draft ? { ...INITIAL_FORM_DATA, ...draft.data } : INITIAL_FORM_DATA;
   });
   const [draftRestored, setDraftRestored] = useState(() => loadDraft() !== null);
+  // Clear & start over wiped the whole application in one press. It still
+  // clears at once, and Undo in the note that follows puts it all back.
+  const clearAndStartOver = () => {
+    const before = formData;
+    let kept: string | null = null;
+    try { kept = localStorage.getItem(LS_KEY); } catch { /* ignore */ }
+    setFormData(INITIAL_FORM_DATA);
+    try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
+    setDraftRestored(false);
+    toast("Cleared. Your application starts over.", {
+      action: {
+        label: "Undo",
+        onClick: () => {
+          setFormData(before);
+          try { if (kept !== null) localStorage.setItem(LS_KEY, kept); } catch { /* ignore */ }
+          setDraftRestored(true);
+        },
+      },
+      duration: 10_000,
+    });
+  };
   const [applicationId, setApplicationId] = useState<number | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [showOptionalStep1, setShowOptionalStep1] = useState(false);
@@ -1107,11 +1125,7 @@ export default function Apply() {
                 <button
                   type="button"
                   className="text-xs underline opacity-70 hover:opacity-100"
-                  onClick={() => {
-                    setFormData(INITIAL_FORM_DATA);
-                    try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
-                    setDraftRestored(false);
-                  }}
+                  onClick={clearAndStartOver}
                 >
                   Clear &amp; start over
                 </button>
@@ -1250,11 +1264,7 @@ export default function Apply() {
               <button
                 type="button"
                 className="text-xs underline opacity-70 hover:opacity-100"
-                onClick={() => {
-                  setFormData(INITIAL_FORM_DATA);
-                  try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
-                  setDraftRestored(false);
-                }}
+                onClick={clearAndStartOver}
               >
                 Clear &amp; start over
               </button>

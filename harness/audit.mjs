@@ -21,11 +21,19 @@ import { missingPictures, revealAll, runFocusChecks, runFocusReturnChecks, runKe
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SHOTS = path.join(here, "shots");
-const VIEWPORTS = [
-  { name: "desktop", width: 1280, height: 900 },
-  // A touch phone, so pointer-coarse styles (the 44px sizing) apply as on a real one.
-  { name: "mobile", width: 390, height: 844, touch: true },
-];
+// AUDIT_WIDTHS="320 360 390 1280" measures at those widths instead: under
+// 768 as a touch phone (844 tall), from 768 as a computer (900 tall).
+const VIEWPORTS = process.env.AUDIT_WIDTHS?.trim()
+  ? process.env.AUDIT_WIDTHS.trim().split(/[\s,]+/).map(Number).filter((w) => w > 0).map((width) => width < 768
+    ? { name: width === 390 ? "mobile" : `phone-${width}`, width, height: 844, touch: true }
+    : { name: width === 1280 ? "desktop" : `desktop-${width}`, width, height: 900 })
+  : [
+    { name: "desktop", width: 1280, height: 900 },
+    // A touch phone, so pointer-coarse styles (the 44px sizing) apply as on a real one.
+    { name: "mobile", width: 390, height: 844, touch: true },
+  ];
+// Keyboard focus is checked once, at the first computer width.
+const FOCUS_VP = VIEWPORTS.find((v) => !v.touch);
 const ROOT = "[data-harness-story]";
 // How long a story may take to load. Other worktrees' typechecks can pin this
 // machine's CPU, and a 30 second load limit then failed every story with
@@ -348,13 +356,37 @@ const BEFORE = {
     await page.getByRole("dialog").waitFor({ timeout: 5_000 });
     await page.waitForTimeout(600);
   },
+  "suggest-upgrades-open": async (page) => {
+    await page.getByRole("button", { name: /Suggest Upgrades to the Tool/ }).click();
+    await page.getByRole("dialog").waitFor({ timeout: 5_000 });
+    await page.waitForTimeout(600);
+  },
+  // A reply's flag menu, open: on a phone it ran off the reply's card, which
+  // cut both of its choices (review of PR 301, 2026-12-23).
+  // Since 2026-12-23 flagging lives in a reply's More menu, with words.
+  // The cookie question comes up after a moment and waits for an answer.
+  "fund-first-screen": async (page) => {
+    await page.getByRole("dialog", { name: "Cookie consent" }).waitFor({ timeout: 10_000 });
+    await page.waitForTimeout(500);
+  },
+  "fund-first-screen-signed-in": async (page) => {
+    await page.getByRole("dialog", { name: "Cookie consent" }).waitFor({ timeout: 10_000 });
+    await page.waitForTimeout(500);
+  },
+  "community-reply-flag": async (page) => {
+    await page.getByRole("button", { name: "More actions for this reply" }).first().click();
+    await page.getByRole("menuitem", { name: /Hard stop/ }).waitFor({ timeout: 5_000 });
+    await page.waitForTimeout(300);
+  },
   "community-delete-thread": async (page) => {
-    const del = page.getByRole("button", { name: "Delete post" });
-    await del.waitFor({ timeout: 10_000 }).catch(async () => {
-      throw new Error(`no Delete post button; the story reads: ${(await page.locator(ROOT).innerText()).replace(/\s+/g, " ").slice(0, 300)}`);
+    // Delete is in the thread's More menu.
+    const more = page.getByRole("button", { name: "More actions for this thread" });
+    await more.waitFor({ timeout: 10_000 }).catch(async () => {
+      throw new Error(`no More button; the story reads: ${(await page.locator(ROOT).innerText()).replace(/\s+/g, " ").slice(0, 300)}`);
     });
-    await del.focus();
+    await more.focus();
     await page.keyboard.press("Enter");
+    await page.getByRole("menuitem", { name: /Delete this thread/ }).click();
     await page.getByRole("dialog", { name: /Delete Thread\?/ }).waitFor({ timeout: 5_000 });
     await page.waitForTimeout(400);
   },
@@ -431,10 +463,16 @@ for (const story of stories) {
     await revealAll(page);
     const failures = [...errors.map((e) => `page error: ${e}`), ...(await runPageChecks(page, ROOT))];
     // Keyboard focus is checked once, at desktop width.
-    if (vp.name === "desktop") failures.push(...(await runFocusChecks(page, ROOT)));
+    if (vp === FOCUS_VP) failures.push(...(await runFocusChecks(page, ROOT)));
     await page.screenshot({ path: path.join(SHOTS, `${story}.${vp.name}.png`), fullPage: true });
+    // And the story's first screen as someone sees it: a full-page picture
+    // draws pinned bars at the top of the page, over the harness's own list.
+    await page.evaluate((sel) => window.scrollTo({ top: (document.querySelector(sel)?.getBoundingClientRect().top ?? 0) + scrollY, behavior: "instant" }), ROOT);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(SHOTS, `${story}.${vp.name}.screen.png`) });
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     // Then the controls that take themselves away, each on a fresh copy of the story.
-    if (vp.name === "desktop") {
+    if (vp === FOCUS_VP) {
       failures.push(...(await runFocusReturnChecks(page, ROOT, async () => {
         await page.goto(`http://localhost:${port}/?story=${story}`, { waitUntil: "networkidle", timeout: LOAD_MS });
         await page.waitForSelector(`[data-harness-story="${story}"]`, { timeout: LOAD_MS, state: "attached" });
@@ -445,7 +483,7 @@ for (const story of stories) {
     }
     // Last, since a control that takes another's key also acts on it.
     failures.push(...(await runKeyChecks(page, ROOT)));
-    failures.push(...missingPictures(page));
+    failures.push(...(await missingPictures(page)));
     const unique = [...new Set(failures)];
     console.log(`${unique.length ? "✗" : "✓"} ${story} (${vp.name})${unique.length ? `: ${unique.length}` : ""}`);
     for (const f of unique) console.log(`    ${f}`);

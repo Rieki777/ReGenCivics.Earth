@@ -28,6 +28,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { AuthDialog } from "@/components/AuthDialog";
 import { FollowControl } from "@/components/crowdpool/FollowControl";
 import { useReturnFocus } from "@/hooks/useReturnFocus";
+import { useUnsentWork } from "@/hooks/useUnsentWork";
 import { getReferralData } from "@/components/SharePrompt";
 import {
   Leaf,
@@ -329,6 +330,9 @@ export function ContributionModal({
     if (sheet) sheet.scrollTop = 0;
   }, [step]);
   const [contributionType, setContributionType] = useState<ContributionType | null>(null);
+  // An offer someone has started is unsent work until it is sent, whether or
+  // not a field of it is on screen (lib/unsentWords.ts).
+  useUnsentWork(step === 'details' || contributionType !== null, isOpen && step !== 'success');
   const { user, isAuthenticated } = useAuth();
   const utils = trpc.useUtils();
   const [authOpen, setAuthOpen] = useState(false);

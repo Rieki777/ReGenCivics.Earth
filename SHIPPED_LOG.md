@@ -13,6 +13,18 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-23 (hub): a new version of the site no longer reloads away typed words
+
+- **Why**: after a deploy, every page but the week board reloaded the moment someone came back to the tab, a half-written forum post included. People lost their words several times a week.
+- **Now**: no reload while a field has the focus, dictation is listening, a save or upload is on its way, or the page holds work the person hasn't sent: typed, pasted or dropped words, a picture in the editor, a choice in a select, box, switch, date or file (the site's own controls too), a file picker that is open (`client/src/lib/unsentWords.ts`). A field that leaves the page and comes back (a step, a tab, Preview) still counts; work on a page the person has left does not, so the next page gets the reload it needs. Search and filter boxes are queries, not writing. Step forms (CreateCampaign, PlaySubmit, ToolSubmit, Connect, the offer sheet), on their first screen too, the forum editor, dictation, the voice companion and a harvest voice note say themselves what they hold (`useUnsentWork`). The campaign builder keeps a draft in the browser, like Apply's, per person and project, with a line that says it came back and a Start over.
+- **The offer**: at the top of the screen, clear of the phone's tab bar and the cookie strip, announced to screen readers, and held back while a dialog, sheet or drawer is open. With nothing to lose it is one tap. With unsent work it says "A new version is ready. Finish and send first, and it updates when you leave this page.", with Later and "Refresh now and lose my words". The update comes by itself on the next page, or when the tab is hidden with nothing unsent.
+- **After a deploy**: a piece of a page that is gone fails on its own (`PieceBoundary`, around the admin tabs) instead of reloading under someone's words, and an error on one page no longer follows the person to the next. A tab opened on a first visit now takes later updates.
+- **The week board**: its half-written cards live in the page's memory only, on purpose, so they hold it, on the week board only.
+- **Forum formatting**: Preview and then Edit no longer flattens a post into one paragraph. The editor read its own markdown back as HTML; `client/src/lib/editorMarkdown.ts` now reads it as markdown, tested on a round trip through the editor.
+- **Checks**: unit tests for the rule, the tracker, the draft and the boundaries; stories for both offers; `scripts/check-sw-upgrade.mjs` step 5 in Chromium on GitHub: a pasted forum post through a deploy, a hidden tab, Later and Preview; a step form; a missing piece answering 404 while someone types; a post sent after a deploy nobody noticed; a first-visit tab.
+
+---
+
 ## 2026-12-23 (hub): answers arrive at once, wherever the visitor is
 
 - **Why**: the schedule's list took 5.0 to 5.3 seconds on the live site, every time, and everything asked with it waited too, so /schedule and /season-schedule showed empty boxes. The database is in Amsterdam, and for everyone served from California one question to it takes about 150 ms. The list asked about 30, one after another, before it read a single session.

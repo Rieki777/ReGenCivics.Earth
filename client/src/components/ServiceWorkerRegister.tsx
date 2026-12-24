@@ -2,11 +2,19 @@
  * Service Worker Registration Component
  * Registers the service worker and handles updates.
  *
- * This is the only reload path. The generated worker calls skipWaiting() and
- * clientsClaim(), which fires controllerchange on a brand-new visit too.
- * That first claim is not an update. A later claim, while a controller was
- * already running, reloads once. On a week board, a focused field or a live
- * mic holds the reload until the tab is hidden, and a button offers it sooner.
+ * The generated worker calls skipWaiting() and clientsClaim(), which fires
+ * controllerchange on a brand-new visit too. That first claim is not an
+ * update. A later claim, while a controller was already running, is one.
+ *
+ * An update reloads the page at once only when that costs nothing. While a
+ * field has the focus, dictation is listening, or a field holds words the
+ * person typed and hasn't sent (client/src/lib/unsentWords.ts), it waits: a
+ * button offers the new version, and the page reloads by itself when the
+ * person goes to another page, or hides the tab, with nothing unsent. Until
+ * 2026-12-23 only the week board waited, and a half-written forum post was
+ * reloaded away when someone came back to the tab after a deploy. The rule
+ * is in serviceWorkerReload.ts; scripts/check-sw-upgrade.mjs runs it in a
+ * real browser.
  *
  * Registration is navigator.serviceWorker.register("/sw.js"). The Vite PWA
  * plugin is set to injectRegister: false so it does not also inject
@@ -15,66 +23,178 @@
  * and the production build cannot resolve it.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLocation } from "wouter";
 import { afterPageIdle } from "@/lib/pageIdle";
+import { dictationListening, hasLosableWork, hasUnsentWords, writingFieldFocused } from "@/lib/unsentWords";
 import {
   controllerReloadAction,
+  offerCanLoseWork,
+  quietMomentReload,
+  SW_LATER_LABEL,
+  SW_LOSE_LABEL,
   SW_REFRESH_LABEL,
+  SW_UNSENT_LINE,
+  UPDATE_READY_EVENT,
+  PAGE_GONE_EVENT,
+  mayReloadForMissingFile,
+  reloadWouldCost,
+  type Holding,
 } from "./serviceWorkerReload";
 
-function fieldFocused(el: Element | null): boolean {
-  return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+const holding = (): Holding => ({
+  fieldFocused: writingFieldFocused(),
+  dictationListening: dictationListening(),
+  unsentWords: hasUnsentWords(),
+  losableWork: hasLosableWork(),
+});
+
+/**
+ * A dialog, sheet or drawer is open: the offer waits until it closes. Shown
+ * over an open sheet, a tap on it counted as a tap outside the sheet, which
+ * closed it and lost the note written there.
+ */
+const dialogOpen = () =>
+  document.querySelector(
+    '[data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"], [data-slot="drawer-content"], [data-vaul-drawer], [role="alertdialog"], [aria-modal="true"]',
+  ) !== null;
+
+let refreshing = false;
+function reload() {
+  if (refreshing) return;
+  refreshing = true;
+  window.location.reload();
+}
+
+/**
+ * Where the offer appears: at the top, under the header, clear of the
+ * phone's tab bar and the cookie strip at the bottom. It is always in the
+ * page, empty until there is something to say, so screen readers announce
+ * the sentence when it arrives. The wrapper is fixed, not the buttons: the
+ * hub's touch rule makes every button relative.
+ */
+export function UpdateOfferRegion({ children }: { children?: ReactNode }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed inset-x-0 z-[100001] flex justify-center px-4 pointer-events-none top-[calc(env(safe-area-inset-top,0px)+4.5rem)]"
+    >
+      {children}
+    </div>
+  );
+}
+
+const FOCUS = "outline-none focus-visible:ring-4 focus-visible:ring-[#ffd700] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a1f14]";
+
+/**
+ * The offer of the new version. With nothing to lose it is one tap. When
+ * something is unsent it says so and takes two steps: Later folds it away
+ * (the update then comes on the next page), and the refresh says what it
+ * costs.
+ */
+export function UpdateOffer({ canLoseWork, onRefresh, onLater }: { canLoseWork: boolean; onRefresh: () => void; onLater: () => void }) {
+  if (!canLoseWork) {
+    return (
+      <button
+        type="button"
+        onClick={onRefresh}
+        className={`pointer-events-auto min-h-11 rounded-xl border-2 border-[#7dd87d] bg-[#0a1f14] px-4 py-2 text-[15px] font-extrabold leading-snug text-[#f0ebe3] shadow-lg ${FOCUS}`}
+        style={{ fontFamily: "Nunito, system-ui, sans-serif" }}
+      >
+        {SW_REFRESH_LABEL}
+      </button>
+    );
+  }
+  return (
+    <div
+      className="pointer-events-auto max-w-md rounded-xl border-2 border-[#7dd87d] bg-[#0a1f14] px-4 py-3 text-[#f0ebe3] shadow-lg"
+      style={{ fontFamily: "Nunito, system-ui, sans-serif" }}
+    >
+      <p className="text-[15px] font-bold leading-snug">{SW_UNSENT_LINE}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={onLater}
+          className={`min-h-11 rounded-lg bg-[#7dd87d] px-4 py-2 text-[15px] font-extrabold text-[#0a1f14] ${FOCUS}`}
+        >
+          {SW_LATER_LABEL}
+        </button>
+        <button
+          type="button"
+          onClick={onRefresh}
+          className={`min-h-11 rounded-lg border-2 border-[#f0ebe3] px-4 py-2 text-[15px] font-bold text-[#f0ebe3] ${FOCUS}`}
+        >
+          {SW_LOSE_LABEL}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export function ServiceWorkerRegister() {
   const [updateReady, setUpdateReady] = useState(false);
+  const [folded, setFolded] = useState(false);
+  const [canLoseWork, setCanLoseWork] = useState(false);
+  const [waitingOnDialog, setWaitingOnDialog] = useState(false);
+  const [location] = useLocation();
+  const firstLocation = useRef(location);
+
+  // The page was replaced by the error screen because its file is gone:
+  // reload as soon as nothing is held, once per page and half-minute, so a
+  // page that can't load (offline) doesn't reload over and over. A new path
+  // starts clean.
+  const pageGone = useRef(false);
+  useEffect(() => {
+    const onGone = () => {
+      pageGone.current = true;
+      setUpdateReady(true);
+    };
+    window.addEventListener(PAGE_GONE_EVENT, onGone);
+    return () => window.removeEventListener(PAGE_GONE_EVENT, onGone);
+  }, []);
+  useEffect(() => {
+    pageGone.current = false;
+  }, [location]);
 
   useEffect(() => {
+    // A piece of the page that failed to load after a deploy (main.tsx) asks
+    // for the same offer when reloading would cost someone their words.
+    const onReady = () => setUpdateReady(true);
+    window.addEventListener(UPDATE_READY_EVENT, onReady);
+
     if (import.meta.env.MODE !== "production" && !import.meta.env.VITE_ENABLE_SW) {
       if (import.meta.env.DEV) console.log("[SW] Service worker registration disabled in development");
-      return;
+      return () => window.removeEventListener(UPDATE_READY_EVENT, onReady);
     }
 
     if (!("serviceWorker" in navigator)) {
       if (import.meta.env.DEV) console.log("[SW] Service workers not supported");
-      return;
+      return () => window.removeEventListener(UPDATE_READY_EVENT, onReady);
     }
 
-    const hadController = !!navigator.serviceWorker.controller;
-    let refreshing = false;
-    let deferred = false;
+    // A tab opened on someone's first visit, or after a hard refresh, has no
+    // controller at first. The first claim is no update; every later one is.
+    let hadController = !!navigator.serviceWorker.controller;
+    let held = false;
     let timer = 0;
     let cancelled = false;
-    const cleanups: Array<() => void> = [];
-
-    const reload = () => {
-      if (refreshing) return;
-      refreshing = true;
-      window.location.reload();
-    };
+    const cleanups: Array<() => void> = [() => window.removeEventListener(UPDATE_READY_EVENT, onReady)];
 
     const onChange = () => {
-      const action = controllerReloadAction({
-        hadController,
-        refreshing: refreshing || deferred,
-        pathname: window.location.pathname,
-        fieldFocused: fieldFocused(document.activeElement),
-        dictationListening: document.querySelector("[data-listening='true']") != null,
-      });
+      const now = holding();
+      const action = controllerReloadAction({ hadController, refreshing: refreshing || held, ...now });
+      hadController = true;
       if (action === "skip") return;
-      if (action === "defer") {
-        deferred = true;
+      // An update that lands while the tab is hidden: a field left focused
+      // there costs nothing, its words do.
+      if (action === "hold" && !(document.visibilityState === "hidden" && quietMomentReload("hidden", now))) {
+        held = true;
         setUpdateReady(true);
-        const onHide = () => {
-          if (document.visibilityState === "hidden") reload();
-        };
-        document.addEventListener("visibilitychange", onHide);
-        cleanups.push(() => document.removeEventListener("visibilitychange", onHide));
         return;
       }
       reload();
     };
-
     navigator.serviceWorker.addEventListener("controllerchange", onChange);
     cleanups.push(() => navigator.serviceWorker.removeEventListener("controllerchange", onChange));
 
@@ -107,27 +227,52 @@ export function ServiceWorkerRegister() {
     };
   }, []);
 
-  if (!updateReady) return null;
+  // While an update waits: keep the offer true to the page (is anything
+  // unsent now, is a dialog open), and a hidden tab with nothing unsent takes
+  // the update.
+  useEffect(() => {
+    if (!updateReady) return;
+    const look = () => {
+      const now = holding();
+      setCanLoseWork(offerCanLoseWork(now));
+      setWaitingOnDialog(dialogOpen());
+      if (pageGone.current && !reloadWouldCost(now) && mayReloadForMissingFile(window.location.pathname)) reload();
+    };
+    look();
+    const timer = window.setInterval(look, 1000);
+    const onHide = () => {
+      if (document.visibilityState === "hidden" && quietMomentReload("hidden", holding())) reload();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, [updateReady]);
+
+  // While an update waits: so does the next page, once it is up and nothing
+  // on it is unsent. The wait lets the page that was left unmount its fields.
+  useEffect(() => {
+    if (!updateReady) return;
+    const path = location.split(/[?#]/)[0];
+    if (path === firstLocation.current.split(/[?#]/)[0]) return;
+    firstLocation.current = location;
+    const t = window.setTimeout(() => {
+      if (quietMomentReload("page", holding())) reload();
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [updateReady, location]);
+
+  // The page the update was offered on is the one to leave.
+  useEffect(() => {
+    if (!updateReady) firstLocation.current = location;
+  }, [updateReady, location]);
+
+  const show = updateReady && !folded && !waitingOnDialog;
   return (
-    <button
-      type="button"
-      onClick={() => window.location.reload()}
-      style={{
-        position: "fixed",
-        zIndex: 100001,
-        right: 16,
-        bottom: 16,
-        background: "#0a1f14",
-        color: "#f0ebe3",
-        border: "2px solid #7dd87d",
-        borderRadius: 12,
-        padding: "10px 14px",
-        font: "800 15px/1.3 Nunito, system-ui, sans-serif",
-        cursor: "pointer",
-      }}
-    >
-      {SW_REFRESH_LABEL}
-    </button>
+    <UpdateOfferRegion>
+      {show && <UpdateOffer canLoseWork={canLoseWork} onRefresh={reload} onLater={() => setFolded(true)} />}
+    </UpdateOfferRegion>
   );
 }
 

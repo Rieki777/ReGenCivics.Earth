@@ -4,44 +4,20 @@
  * Mounts the page-wide pieces of the complex animation layer:
  *   - sets <html data-season="..."> for the seasonal backdrop
  *   - kicks off the blur-up image loader
- *   - renders the scroll progress ring
  *   - renders the ambient leaf drift layer
  *
  * All of these are no-ops when prefers-reduced-motion is set.
  * The component renders only minimal DOM and never blocks layout.
  */
 
-import { useEffect, useRef, useState } from "react";
-import { useModalOpen } from "@/hooks/useModalOpen";
+import { useEffect } from "react";
 import {
   useSeasonalTheme,
   useBlurUp,
-  useScrollProgress,
   useGlobalMagnetic,
   useGlobalRipple,
   useStillWhileTyping,
 } from "@/hooks/useAnimationLayer";
-
-function ScrollProgressRing() {
-  const ring = useRef<HTMLDivElement>(null);
-  const [atEdge, setAtEdge] = useState(true);
-  // The ring's fill is written straight to the element each frame; React only
-  // renders when it crosses the top or bottom edge (STEERING.md section 13).
-  useScrollProgress((progress) => {
-    ring.current?.style.setProperty("--progress", String(progress));
-    setAtEdge(progress < 0.02 || progress > 0.995);
-  });
-  // Hidden while a dialog is open: at z-60 it sat over the dialog.
-  const modalOpen = useModalOpen();
-  const hidden = modalOpen || atEdge;
-  return (
-    <div
-      ref={ring}
-      aria-hidden="true"
-      className={`scroll-progress-ring ${hidden ? "is-hidden" : ""}`}
-    />
-  );
-}
 
 export function AnimationLayer() {
   useSeasonalTheme();
@@ -80,7 +56,7 @@ export function AnimationLayer() {
     };
   }, []);
 
-  return (
-    <ScrollProgressRing />
-  );
+  // The scroll progress ring that lived here is drawn around the back-to-top
+  // button now (ScrollToTop): on phones it sat over the words at the right.
+  return null;
 }
