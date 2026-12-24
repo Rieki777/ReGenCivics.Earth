@@ -32,6 +32,7 @@ import {
   type SeasonScheduleConfig,
   type SeasonSlotTime,
 } from "@shared/seasonSchedule";
+import { movedByHand } from "@shared/seasonReturn";
 import { cleanRepoUrl } from "@shared/interopTools";
 import { eventStatusAt } from "../lib/eventStatusSweep";
 import {
@@ -43,7 +44,7 @@ import {
   seasonPublicNotes,
   seasonStanding,
   setSeasonNotePublic,
-  syncSeason,
+  syncSeasonNow,
   syncSeasonSchedules,
 } from "../lib/seasonSchedule";
 import { untilRowsMoved } from "../lib/voteSync";
@@ -140,7 +141,10 @@ export const seasonScheduleRouter = router({
         revealed: tally.revealed,
         revealNamesAt: config.revealNamesAt,
         leader: state.leader,
-        pinned: state.pinned != null,
+        // By hand or by a pin: the vote moves nothing, so the page asks for none.
+        setByHand: state.setByHand,
+        // The dates the vote counts from, for weeks that came back after a pause.
+        newDates: state.back?.weeks ?? null,
         followsFrom: state.followsFrom,
         following: state.following,
         decided: state.decidedAt != null,
@@ -215,7 +219,7 @@ export const seasonScheduleRouter = router({
       // otherwise keep voting for something nobody can pick any more. An empty
       // list withdraws the hands but keeps the row, because the same row holds
       // the project and link on the register; the tally ignores it.
-      const [state, { phase, next }] = await Promise.all([
+      const [state, { phase, next, setByHand }] = await Promise.all([
         resolveSeasonState(db, config, now),
         seasonStanding(db, config, now),
       ]);
@@ -230,6 +234,12 @@ export const seasonScheduleRouter = router({
       }
       if (phase === "finished") {
         throw new TRPCError({ code: "BAD_REQUEST", message: `${config.name} has finished.` });
+      }
+      if (setByHand) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "The organizers set the time for these weeks, so there is no vote on it right now. The picks you saved before are kept.",
+        });
       }
       const offered = new Set(state.offered.map((o) => o.key));
       const stored = serializeSeasonSlots(input.slots.filter((k) => offered.has(k)));
@@ -398,7 +408,7 @@ export const seasonScheduleRouter = router({
     .query(async ({ input }) => {
       const config = configFor(input?.season);
       const db = await database();
-      const state = await resolveSeasonState(db, config, new Date(), cleanDisplayName);
+      const { config: _rules, back, told: _told, notice: _notice, ...state } = await resolveSeasonState(db, config, new Date(), cleanDisplayName);
       const rows = await seasonEpisodeRows(db, config.season);
       return {
         ...state,
@@ -411,7 +421,7 @@ export const seasonScheduleRouter = router({
           title: r.title,
           startTime: r.startTime,
           status: r.status,
-          manualOverride: !!r.manualOverride,
+          staysPut: movedByHand({ week: r.week, start: new Date(r.startTime), manualOverride: !!r.manualOverride }, back),
         })),
       };
     }),
@@ -432,7 +442,7 @@ export const seasonScheduleRouter = router({
     .mutation(async ({ input }) => {
       const config = configFor(input.season);
       await setSiteSetting(seasonSettingKey(config.season, "offered"), serializeOfferedTimes(input.slots as SeasonSlotTime[]));
-      const result = await syncSeason(await database(), config, new Date());
+      const result = await syncSeasonNow(config);
       return { ok: true as const, result };
     }),
 
@@ -446,17 +456,18 @@ export const seasonScheduleRouter = router({
     .mutation(async ({ input }) => {
       const config = configFor(input.season);
       await setSiteSetting(seasonSettingKey(config.season, "follows_from"), input.followsFrom ?? "");
-      const result = await syncSeason(await database(), config, new Date());
+      const result = await syncSeasonNow(config);
       return { ok: true as const, result };
     }),
 
-  /** Admin: pin the Season to one offered time (overrides the vote), or clear the pin. */
+  /** Admin: pin the Season to one offered time (overrides the vote), or let the vote pick again. Either ends a time set by hand. */
   adminPin: adminProcedure
     .input(z.object({ season: seasonInput, slot: z.enum(SEASON_SLOT_KEYS).nullable() }))
     .mutation(async ({ input }) => {
       const config = configFor(input.season);
       await setSiteSetting(seasonSettingKey(config.season, "pinned"), input.slot ?? "");
-      const result = await syncSeason(await database(), config, new Date());
+      await setSiteSetting(seasonSettingKey(config.season, "held"), "");
+      const result = await syncSeasonNow(config);
       return { ok: true as const, result };
     }),
 
@@ -477,7 +488,7 @@ export const seasonScheduleRouter = router({
     .input(z.object({ season: seasonInput }).optional())
     .mutation(async ({ input }) => {
       const config = configFor(input?.season);
-      const result = await syncSeason(await database(), config, new Date());
+      const result = await syncSeasonNow(config);
       return { ok: true as const, result };
     }),
 });

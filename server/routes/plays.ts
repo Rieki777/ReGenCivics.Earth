@@ -8,6 +8,7 @@ import { getDb } from "../db";
 import { sql, eq, desc } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { invokeLLM } from "../_core/llm";
+import { writingProcedure } from "../lib/mayWrite";
 
 /**
  * Public columns of a `plays` row, aliased `p` in every query below.
@@ -174,7 +175,7 @@ export const playsRouter = router({
     }),
 
   // Submit a new play (authenticated)
-  submitPlay: protectedProcedure
+  submitPlay: writingProcedure
     .input(z.object({
       name: z.string().min(1).max(300),
       summary: z.string().max(2000).optional(),
@@ -349,7 +350,7 @@ export const playsRouter = router({
     }),
 
   // Endorse a play
-  endorse: protectedProcedure
+  endorse: writingProcedure
     .input(z.object({ playId: z.number(), comment: z.string().max(1000).optional() }))
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();

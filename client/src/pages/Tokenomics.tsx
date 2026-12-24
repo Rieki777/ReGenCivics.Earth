@@ -284,8 +284,9 @@ function useInView(threshold = 0.3) {
   const [inView, setInView] = useState(false);
   useEffect(() => {
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
+      (entries) => {
+        // Every answer, not the first: on a busy phone "not in view" and "in view" arrive together, oldest first.
+        if (entries.some((e) => e.isIntersecting)) {
           setInView(true);
           observer.disconnect();
         }

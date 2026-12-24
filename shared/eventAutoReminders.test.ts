@@ -7,7 +7,6 @@ import {
   defaultOffsetsForEvent,
   audienceIncludesEventSignups,
   dueOffsets,
-  isDuplicateKeyError,
   isOpenForUpcomingReminders,
   mergeRecipients,
   reminderOpenUntilMs,
@@ -299,14 +298,6 @@ describe("audienceIncludesEventSignups", () => {
     expect(audienceIncludesEventSignups("season2_approved")).toBe(true);
     expect(audienceIncludesEventSignups("open_access")).toBe(true);
     expect(audienceIncludesEventSignups("custom")).toBe(true);
-  });
-});
-
-describe("isDuplicateKeyError", () => {
-  it("recognizes MySQL duplicate-key codes used for the send ledger", () => {
-    expect(isDuplicateKeyError({ code: "ER_DUP_ENTRY" })).toBe(true);
-    expect(isDuplicateKeyError({ code: "OTHER" })).toBe(false);
-    expect(isDuplicateKeyError(null)).toBe(false);
   });
 });
 

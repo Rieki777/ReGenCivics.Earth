@@ -17,6 +17,13 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { SEO } from "@/components/SEO";
 import { ArrowRight, ExternalLink, AlertCircle, ArrowLeft, Sparkles, FileText, Wallet, Coins, Zap } from "lucide-react";
 
+/** What the game's tokens are called. Their contracts on Base, as in STEERING.md section 5. */
+const TOKEN_NAMES: Record<string, string> = {
+  "0x4e617cd113364193d215d107add6fa50418aa2e4": "$ReGen",
+  "0x4d848b3f2d74d1d2f6c75c55d0751dab8fc7d707": "RGVoice",
+  "0x72e9b17a2f93a923d63666ec0a1c096b1443ef26": "$RCivics",
+};
+
 export default function BridgeHypha() {
   const params = useParams<{ bridgeKey: string }>();
   const bridgeKey = params.bridgeKey ?? "";
@@ -141,7 +148,8 @@ export default function BridgeHypha() {
                         <ul className="text-white/80 text-sm space-y-0.5">
                           {payload.payouts.map((p, i) => (
                             <li key={i}>
-                              <span className="font-mono">{p.amount}</span> <code className="text-xs text-white/70">{p.token}</code>
+                              <span className="font-mono">{p.amount}</span>{TOKEN_NAMES[p.token.toLowerCase()] ? ` ${TOKEN_NAMES[p.token.toLowerCase()]}` : ""}{" "}
+                              <code className="break-all text-xs text-white/70">{p.token}</code>
                             </li>
                           ))}
                         </ul>

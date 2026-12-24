@@ -30,9 +30,9 @@ export function RoleVariablesSection() {
     <section className="py-16 px-4">
       <div className="container mx-auto max-w-5xl">
         <div className="text-center mb-10">
-          <div className="inline-flex items-center gap-2 bg-[#7dd87d]/20 backdrop-blur-sm px-4 py-2 rounded-full mb-4 border border-[#7dd87d]/30">
+          <div className="inline-flex items-center gap-2 bg-[#0d2818]/70 px-4 py-2 rounded-full mb-4 border border-[#7dd87d]/50">
             <span className="text-lg">🌱</span>
-            <span className="text-[#7dd87d] font-medium text-sm uppercase tracking-wide">Role Variables</span>
+            <span className="text-[#9de89d] font-medium text-sm uppercase tracking-wide">Role Variables</span>
           </div>
           <h2 className="text-3xl font-bold text-white mb-4" style={{ fontFamily: "var(--font-display)" }}>
             Seed & <span className="text-[#d4a574]">Harvest</span>
@@ -47,17 +47,17 @@ export function RoleVariablesSection() {
           <div className="bg-[#7dd87d]/10 border border-[#7dd87d]/20 rounded-2xl p-6 text-center">
             <div className="text-4xl mb-3">🌱</div>
             <h3 className="text-white font-bold mb-2" style={{ fontFamily: "var(--font-display)" }}>Plant Your Seeds</h3>
-            <p className="text-white/60 text-sm">Each role has specific deliverables you commit to. Ship the work, and your seeds are planted.</p>
+            <p className="text-white/80 text-sm">Each role has specific deliverables you commit to. Ship the work, and your seeds are planted.</p>
           </div>
           <div className="bg-[#d4a574]/10 border border-[#d4a574]/20 rounded-2xl p-6 text-center">
             <div className="text-4xl mb-3">🌾</div>
             <h3 className="text-white font-bold mb-2" style={{ fontFamily: "var(--font-display)" }}>Watch the Harvest</h3>
-            <p className="text-white/60 text-sm">Did other people benefit from your work? New contributors, completed quests, projects on track. The ecosystem tells us.</p>
+            <p className="text-white/80 text-sm">Did other people benefit from your work? New contributors, completed quests, projects on track. The ecosystem tells us.</p>
           </div>
           <div className="bg-white/5 border border-white/10 rounded-2xl p-6 text-center">
             <div className="text-4xl mb-3">🎊</div>
             <h3 className="text-white font-bold mb-2" style={{ fontFamily: "var(--font-display)" }}>Season Festival Review</h3>
-            <p className="text-white/60 text-sm">At each season transition, the community gathers to review outcomes. Seeds planted + harvest in = +30% bonus. One of the two = +15%.</p>
+            <p className="text-white/80 text-sm">At each season transition, the community gathers to review outcomes. Seeds planted + harvest in = +30% bonus. One of the two = +15%.</p>
           </div>
         </div>
 
@@ -65,7 +65,7 @@ export function RoleVariablesSection() {
         <div className="text-center">
           <button
             onClick={() => setExpanded(!expanded)}
-            className="inline-flex items-center gap-2 text-white/60 hover:text-white transition-colors text-sm group"
+            className="inline-flex items-center gap-2 text-white/80 hover:text-white transition-colors text-sm group"
           >
             <span>{expanded ? "Hide details" : "See role award bands and what we track"}</span>
             <svg
@@ -84,7 +84,7 @@ export function RoleVariablesSection() {
           <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-6 border border-white/10">
             <h3 className="text-lg font-bold text-white mb-4" style={{ fontFamily: "var(--font-display)" }}>Role Award Bands</h3>
             <p className="text-white/70 text-sm mb-2">7 bands. 3:1 ratio from top to bottom. Role awards are paid in $ReGen tokens, which record contributions. All role holders know exactly where they stand.</p>
-            <p className="text-white/60 text-xs mb-4">{COOP.tokensNote}</p>
+            <p className="text-white/80 text-xs mb-4">{COOP.tokensNote}</p>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
@@ -122,11 +122,11 @@ export function RoleVariablesSection() {
                   <div className="flex-1 grid md:grid-cols-2 gap-2">
                     <div className="flex items-start gap-2 text-xs">
                       <span className="text-[#7dd87d] mt-0.5">🌱</span>
-                      <span className="text-white/60">{role.seed}</span>
+                      <span className="text-white/80">{role.seed}</span>
                     </div>
                     <div className="flex items-start gap-2 text-xs">
                       <span className="text-[#d4a574] mt-0.5">🌾</span>
-                      <span className="text-white/60">{role.harvest}</span>
+                      <span className="text-white/80">{role.harvest}</span>
                     </div>
                   </div>
                 </div>

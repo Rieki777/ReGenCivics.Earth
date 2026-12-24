@@ -32,24 +32,24 @@ export function SeasonScorecardSection() {
             return (
               <div
                 key={role.title}
-                className={`rounded-xl p-4 border ${isActive ? "bg-white/5 border-[#7dd87d]/20" : "bg-white/[0.02] border-white/5 opacity-50"}`}
+                className={`rounded-xl p-4 border ${isActive ? "bg-white/5 border-[#7dd87d]/20" : "bg-[#0d2818]/40 border-dashed border-white/15"}`}
               >
                 <div className="flex items-center gap-2 mb-3">
-                  <span className="text-lg">{role.emoji}</span>
+                  <span className={`text-lg ${isActive ? "" : "grayscale"}`}>{role.emoji}</span>
                   <div>
                     <span className="text-white font-semibold text-sm">{characterLabel(role.title, role.characterName)}</span>
-                    <span className="text-white/65 text-xs ml-2">{role.title}</span>
+                    <span className="text-white/75 text-xs ml-2">{role.title}</span>
                   </div>
                 </div>
                 <div className="flex items-center gap-3 mb-2">
                   <span className={`text-xs px-2 py-0.5 rounded-full ${
-                    role.assignment === "Open" ? "bg-[#d4a574]/20 text-[#d4a574]" :
-                    role.assignment === "Golden opportunity" ? "bg-[#d4a574]/30 text-[#d4a574] font-semibold" :
-                    "bg-[#7dd87d]/20 text-[#7dd87d]"
+                    role.assignment === "Open" ? "bg-[#0d2818]/70 text-[#e8c9a0] border border-[#d4a574]/50" :
+                    role.assignment === "Golden opportunity" ? "bg-[#0d2818]/70 text-[#e8c9a0] border border-[#d4a574]/50 font-semibold" :
+                    "bg-[#0d2818]/70 text-[#9de89d] border border-[#7dd87d]/50"
                   }`}>
                     {role.assignment}
                   </span>
-                  <span className="text-white/70 text-xs">Band {role.band}</span>
+                  <span className="text-white/80 text-xs">Band {role.band}</span>
                 </div>
                 {isActive && (
                   <div className="space-y-2 mt-3">
@@ -70,7 +70,7 @@ export function SeasonScorecardSection() {
                   </div>
                 )}
                 {!isActive && (
-                  <p className="text-white/70 text-xs mt-2">Resting this season</p>
+                  <p className="text-white/80 text-xs mt-2">Resting this season</p>
                 )}
               </div>
             );

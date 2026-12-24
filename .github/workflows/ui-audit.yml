@@ -10,7 +10,9 @@ name: UI audit
 #
 # A push to audit/** runs only the stories named on a "Stories:" line of its
 # last commit's message, when there is one ("Stories: audit-selftest
-# dialog-footer"). The audit-selftest story only runs when named.
+# dialog-footer"). The audit-selftest story only runs when named. A "Widths:"
+# line measures at those widths instead of 1280 and 390 ("Widths: 320 360 390
+# 1280"); each story also gets a picture of its first screen at each.
 #
 # Read the findings on the run's summary page. It needs no secrets, and it is
 # not part of CI: a story that fails today fails for every change until it is
@@ -40,6 +42,7 @@ jobs:
     outputs:
       parts: ${{ steps.parts.outputs.parts }}
       stories: ${{ steps.parts.outputs.stories }}
+      widths: ${{ steps.parts.outputs.widths }}
     steps:
       - id: parts
         env:
@@ -48,6 +51,8 @@ jobs:
         run: |
           if [ -z "$STORIES" ]; then STORIES=$(printf '%s\n' "$MESSAGE" | sed -n 's/^Stories: *//p' | head -n 1 | tr -cd 'a-z0-9 -'); fi
           echo "stories=$STORIES" >> "$GITHUB_OUTPUT"
+          WIDTHS=$(printf '%s\n' "$MESSAGE" | sed -n 's/^Widths: *//p' | head -n 1 | tr -cd '0-9 ')
+          echo "widths=$WIDTHS" >> "$GITHUB_OUTPUT"
           if [ -n "$STORIES" ]; then echo 'parts=["1/1"]'; else echo 'parts=["1/8","2/8","3/8","4/8","5/8","6/8","7/8","8/8"]'; fi >> "$GITHUB_OUTPUT"
 
   audit:
@@ -79,6 +84,7 @@ jobs:
       - name: Audit
         env:
           STORIES: ${{ needs.plan.outputs.stories }}
+          AUDIT_WIDTHS: ${{ needs.plan.outputs.widths }}
           AUDIT_PART: ${{ matrix.part }}
         run: |
           set -o pipefail

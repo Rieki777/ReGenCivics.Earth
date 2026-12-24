@@ -2,7 +2,7 @@
  * Tool Submit - Submit a new tool via URL analysis
  * Route: /tools/submit
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link as LinkIcon, Loader2, CheckCircle2, ArrowLeft, Wrench, X, Plus } from "lucide-react";
 import { SEO } from "@/components/SEO";
 import { AnimatedSection } from "@/components/AnimatedSection";
@@ -14,17 +14,7 @@ import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Link, useLocation } from "wouter";
 import { getLoginUrl } from "@/const";
-
-const CATEGORY_OPTIONS = [
-  "Land Management",
-  "Governance",
-  "Finance",
-  "Community",
-  "Mapping",
-  "Education",
-  "Communication",
-  "Data & Research",
-];
+import { useUnsentWork } from "@/hooks/useUnsentWork";
 
 const PRICING_OPTIONS = [
   { value: "free", label: "Free" },
@@ -41,12 +31,21 @@ export default function ToolSubmit() {
 
   const [step, setStep] = useState<Step>("url");
   const [url, setUrl] = useState("");
+  // Each step starts at its top. "Tool submitted" is shorter than the form it
+  // replaces, and people pressing Submit were left looking at the footer.
+  const shown = useRef(step);
+  useEffect(() => {
+    if (shown.current === step) return;
+    shown.current = step;
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [step]);
 
   // Form fields (pre-filled after analysis)
   const [name, setName] = useState("");
   const [summary, setSummary] = useState("");
   const [description, setDescription] = useState("");
-  const [categories, setCategories] = useState<string[]>([]);
+  const [categories, setCategories] = useState<number[]>([]);
+  const { data: categoryOptions = [] } = trpc.tools.categories.useQuery(undefined, { staleTime: 300_000 });
   /** Set when the library already had this link (ADR-73): we point to it instead of listing it twice. */
   const [existing, setExisting] = useState<{ slug: string; approved: boolean } | null>(null);
   const [pricing, setPricing] = useState("free");
@@ -65,6 +64,13 @@ export default function ToolSubmit() {
       setStep("form");
     },
   });
+
+  // The link step leaves the screen once the form opens, so the page says
+  // itself that it holds unsent work until the tool is sent (lib/unsentWords.ts).
+  useUnsentWork(
+    () => [url, name, summary, description, regions, problemStatements].some((v) => v.trim() !== "") || categories.length > 0,
+    step !== "success",
+  );
 
   const submitTool = trpc.tools.submitTool.useMutation({
     onSuccess: (res) => {
@@ -85,13 +91,14 @@ export default function ToolSubmit() {
       name,
       shortSummary: summary,
       longDescription: description,
+      categoryIds: categories,
       pricingModel: (pricing as any) || "free",
       regions: regions.split(",").map((r) => r.trim()).filter(Boolean),
       problemStatements: problemStatements.split("\n").map((p) => p.trim()).filter(Boolean),
     });
   };
 
-  const toggleCategory = (cat: string) => {
+  const toggleCategory = (cat: number) => {
     setCategories((prev) =>
       prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
     );
@@ -238,9 +245,11 @@ export default function ToolSubmit() {
                 <div>
                   <label className="block text-white/70 text-sm font-medium mb-2">Categories</label>
                   <div className="flex flex-wrap gap-2">
-                    {CATEGORY_OPTIONS.map((cat) => (
+                    {categoryOptions.map(({ id: cat, name: label }) => (
                       <button
                         key={cat}
+                        type="button"
+                        aria-pressed={categories.includes(cat)}
                         onClick={() => toggleCategory(cat)}
                         className={`min-h-11 px-4 py-1 rounded-full text-sm font-medium transition-colors ${
                           categories.includes(cat)
@@ -253,7 +262,7 @@ export default function ToolSubmit() {
                         ) : (
                           <Plus className="w-3 h-3 inline mr-1" />
                         )}
-                        {cat}
+                        {label}
                       </button>
                     ))}
                   </div>

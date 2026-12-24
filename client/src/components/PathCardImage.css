@@ -4,7 +4,7 @@
    Smooth blend on hover/tap (1s transition)
    
    Uses CSS group-hover from parent .group card
-   + React state .is-tapped for mobile touch
+   + .is-tapped while the card's "More" is open
    ============================================ */
 
 /* --- Container ---

@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { PageWrapper } from "@/components/PageWrapper";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
+import { whereAmI } from "@/lib/whereAmI";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { usePanel } from "@/hooks/usePanel";
 import { getLoginUrl } from "@/const";
@@ -213,11 +214,7 @@ export default function ShipMap() {
     setPinAt({ lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)) });
   }, []);
   function useMyLocation() {
-    if (!navigator.geolocation) { toast.error("Location is not available on this device."); return; }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => setPinAt({ lat: Number(pos.coords.latitude.toFixed(5)), lng: Number(pos.coords.longitude.toFixed(5)) }),
-      () => toast.error("Could not get your location."),
-    );
+    whereAmI(5).then(setPinAt, (e: Error) => toast.error(`${e.message} Tap the map to drop your pin.`));
   }
 
   // Stable between renders, so the route layer is rebuilt only when the voyage changes.

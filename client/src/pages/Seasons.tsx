@@ -65,8 +65,9 @@ import {
 import type { SeasonSlot } from "@shared/seasonSchedule";
 import { useSeasonSchedule, type SeasonSessionView } from "@/hooks/useSeasonSchedule";
 import { useLivePause } from "@/components/LivePauseNotice";
+import { returnedWeeksLine } from "@shared/seasonReturn";
 import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
-import { DATES_BY_EMAIL, ranCount, ranLine, restLine, roundLine, seasonProgress, type SeasonPhase, type SeasonProgress } from "@shared/seasonProgress";
+import { DATES_BY_EMAIL, ranCount, ranLine, restLine, roundLine, seasonProgress, sessionDay, sessionSpan, type SeasonPhase, type SeasonProgress } from "@shared/seasonProgress";
 import { SEASON_2_ROLLING } from "@shared/incubatorSeason";
 import { JOIN_PATH, SEEDS_YOUTUBE_URL } from "@shared/sessionLinks";
 import {
@@ -173,12 +174,15 @@ function SessionTimesNote({
   weeks,
   scheduled,
   voting,
+  setByHand,
   openAccess,
 }: {
   now: Date;
   weeks: readonly Week[];
   scheduled: SeasonSlot;
   voting: boolean;
+  /** An admin set the time, so it follows no vote. */
+  setByHand: boolean;
   /** False while the Open Access calls are paused. */
   openAccess: boolean;
 }) {
@@ -202,7 +206,7 @@ function SessionTimesNote({
         <p className="text-white/75 text-sm md:text-base leading-relaxed safe-prose">
           {voting
             ? `The cohort meets ${scheduled.label} for now, and the land projects are picking the weekly time on the `
-            : `The cohort meets ${scheduled.label}, following the land projects' vote on the `}
+            : `The cohort meets ${scheduled.label}${setByHand ? ". Every week is on the " : ", following the land projects' vote on the "}`}
           <Link href="/season-schedule" className="underline underline-offset-2 hover:text-white">
             Season Schedule
           </Link>
@@ -424,7 +428,7 @@ export default function Seasons() {
   // date) are left out: they are not an answer.
   const rows = schedule?.sessions?.length ? sessions : null;
   const weeks = useMemo(() => weeksFrom(rows ?? []), [rows]);
-  const voting = schedule ? !schedule.decided : false;
+  const voting = schedule ? !schedule.decided && !schedule.setByHand : false;
   const livePause = useLivePause();
   const progress = useMemo(
     () =>
@@ -437,6 +441,8 @@ export default function Seasons() {
     [rows, livePause.known, livePause.season2, now],
   );
   const { phase, ran } = progress;
+  /** "Weeks 7 to 13 run January 27 through March 17, 2027.", after a return. */
+  const back = useMemo(() => returnedWeeksLine(schedule?.newDates, rows ?? []), [schedule, rows]);
   /** Sessions are ahead: their time, their stream and their weekly rhythm are true again. */
   const live = phase === "running" || phase === "before";
   const openAccessOn = livePause.known && !livePause.open_access;
@@ -526,11 +532,15 @@ export default function Seasons() {
                   {pacificDay.format(progress.next.start)}, {SESSION_TIME}. Every applying project shares what they are
                   building, and the season council chooses the thirteen live on the call. Come and watch.
                 </StatusCard>
-              ) : phase === "running" && progress.week ? (
+              ) : phase === "running" && (progress.week || progress.next) ? (
                 <StatusCard
                   Icon={Radio}
                   color={WINTER.color}
-                  title={`Week ${progress.week} of ${TOTAL_WEEKS}: ${weeks[progress.week - 1]?.title ?? ""}`}
+                  title={
+                    progress.week
+                      ? `Week ${progress.week} of ${TOTAL_WEEKS}: ${weeks[progress.week - 1]?.title ?? ""}`
+                      : `Week ${progress.next!.week} is next: ${sessionDay(progress.next!.start)}`
+                  }
                   action={
                     <>
                       <a
@@ -641,8 +651,10 @@ export default function Seasons() {
                       The 13 weeks of the Design Season
                     </span>
                     <span className="block text-white/70 text-sm">
-                      {live && weeks[0]?.start && weeks[TOTAL_WEEKS - 1]?.start
-                        ? `${pacificShort.format(weeks[0].start)} to ${pacificShort.format(weeks[TOTAL_WEEKS - 1].start!)}, ${scheduled.label}`
+                      {live && back
+                        ? `${back} ${scheduled.label}.`
+                        : live && weeks[0]?.start && weeks[TOTAL_WEEKS - 1]?.start
+                        ? `${sessionSpan(weeks[0].start, weeks[TOTAL_WEEKS - 1].start!)}, ${scheduled.label}`
                         : phase !== "unknown" && ran?.length
                           ? `${ranCount(ran, TOTAL_WEEKS)}. See what each one covers.`
                           : "What each week covers"}
@@ -986,7 +998,7 @@ export default function Seasons() {
 
           {live && (
             <AnimatedSection animation="slide-up">
-              <SessionTimesNote now={now} weeks={weeks} scheduled={scheduled} voting={voting} openAccess={openAccessOn} />
+              <SessionTimesNote now={now} weeks={weeks} scheduled={scheduled} voting={voting} setByHand={schedule?.setByHand ?? false} openAccess={openAccessOn} />
             </AnimatedSection>
           )}
         </div>

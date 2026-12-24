@@ -46,6 +46,17 @@ export function season2Rolling(now: Date = new Date()): boolean {
   return t >= SEASON_2_ROLLING.opens.getTime() && t < SEASON_2_ROLLING.closes.getTime();
 }
 
+/**
+ * Whether an accepted project is in Season Two: for its reminders, the letters
+ * about its dates, and Outbound. Applications sent from September 22 to 30,
+ * 2026 carry a 3, because Season 2 was closed that week, and the one accepted
+ * among them was welcomed into Season Two like the rest (ADR-67).
+ */
+export function inSeasonTwo(app: { season: number | null; submittedAt: Date | null }): boolean {
+  return app.season === SEASON_2_ROLLING.season
+    || (app.season === SEASON_2_ROLLING.season + 1 && app.submittedAt != null && app.submittedAt < SEASON_2_ROLLING.opens);
+}
+
 export function currentIncubatorSeason(now: Date = new Date()): number {
   if (now < SEASON_3_STARTS || season2Rolling(now)) return 2;
   return 3;

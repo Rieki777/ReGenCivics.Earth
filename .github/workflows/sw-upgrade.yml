@@ -9,6 +9,8 @@ name: Service worker upgrade
 #
 #   gh workflow run sw-upgrade.yml --ref <branch>               from main
 #   gh workflow run sw-upgrade.yml --ref <branch> -f old=<ref>  from another build
+#   gh workflow run sw-upgrade.yml -f old=<ref> -f live=https://regencivics.earth
+#                                   from that build to the live site
 #
 # Read what a first visit downloads, and the result, on the run's summary page.
 
@@ -22,6 +24,7 @@ on:
       - client/public/push-sw-*.js
       - client/src/components/ServiceWorkerRegister.tsx
       - client/src/components/serviceWorkerReload.ts
+      - client/src/lib/unsentWords.ts
       - client/src/main.tsx
       - pnpm-lock.yaml
       - .github/workflows/sw-upgrade.yml
@@ -31,6 +34,10 @@ on:
         description: "The build to upgrade from: a branch, tag or commit."
         required: false
         default: main
+      live:
+        description: "Upgrade to this live site instead of building the change (https://regencivics.earth)."
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -68,6 +75,7 @@ jobs:
           NODE_ENV: development
 
       - name: Build the change
+        if: inputs.live == ''
         run: pnpm build
 
       - name: Build the base
@@ -85,4 +93,17 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
 
       - name: The upgrade, in a real browser
-        run: node scripts/check-sw-upgrade.mjs ../old .
+        env:
+          LIVE: ${{ inputs.live }}
+        run: |
+          if [ -n "$LIVE" ]; then node scripts/check-sw-upgrade.mjs ../old --live "$LIVE"
+          else node scripts/check-sw-upgrade.mjs ../old .; fi
+
+      - name: Screenshots of a failed step
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sw-upgrade-shots
+          path: sw-upgrade-*.png
+          retention-days: 7
+          if-no-files-found: ignore

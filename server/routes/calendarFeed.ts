@@ -44,6 +44,7 @@ import {
 } from "../lib/joinRedirect";
 import { livePauseStatus } from "../lib/livePause";
 import { isCirclePaused } from "../lib/interopCircle";
+import { activeSeasonVoteOpen } from "../lib/seasonSchedule";
 
 const log = logger("calendar-feed");
 
@@ -191,6 +192,6 @@ export function registerCalendarFeedRoutes(app: Express): void {
       return;
     }
 
-    res.status(200).type("html").send(joinLandingHtml(pause, { callTimeVote: !paused.season2 }));
+    res.status(200).type("html").send(joinLandingHtml(pause, { callTimeVote: await activeSeasonVoteOpen() }));
   });
 }

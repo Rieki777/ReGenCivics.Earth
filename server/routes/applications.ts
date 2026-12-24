@@ -343,7 +343,7 @@ export const applicationsRouter = router({
         throw new TRPCError({ code: "NOT_FOUND", message: "Application not found" });
       }
       // Users can only see their own applications unless they're admin
-      if (application.userId !== ctx.user.id && ctx.user.role !== "admin") {
+      if (application.userId !== ctx.user.id && !isAdminRole(ctx.user.role)) {
         throw new TRPCError({ code: "FORBIDDEN", message: "Access denied" });
       }
       return application;
@@ -641,13 +641,13 @@ export const reviewsRouter = router({
         throw new TRPCError({ code: "NOT_FOUND", message: "Application not found" });
       }
       // Users can see reviews for their own applications, admins can see all
-      if (application.userId !== ctx.user.id && ctx.user.role !== "admin") {
+      if (application.userId !== ctx.user.id && !isAdminRole(ctx.user.role)) {
         throw new TRPCError({ code: "FORBIDDEN", message: "Access denied" });
       }
       const allReviews = await db.getReviewsByApplicationId(input.applicationId);
 
       // Hide internal notes from non-admin users
-      if (ctx.user.role !== "admin") {
+      if (!isAdminRole(ctx.user.role)) {
         return allReviews.map(review => ({
           ...review,
           internalNotes: null,

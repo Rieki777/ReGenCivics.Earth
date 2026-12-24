@@ -119,7 +119,7 @@ const SECTIONS: TocSection[] = [
   { id: "sign", title: "Sign a letter of intent" },
 ];
 
-const MOBILE_ACTIONS: TocAction[] = [{ label: "Sign a letter of intent", href: LOI_HREF, icon: FileSignature }];
+const MOBILE_ACTIONS: TocAction[] = [{ label: "Sign a letter of intent", shortLabel: "Sign", href: LOI_HREF, icon: FileSignature }];
 
 /**
  * Anchor offset for every section. index.css gives every [id] a 112px

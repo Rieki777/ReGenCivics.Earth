@@ -234,7 +234,7 @@ export default function NotificationSettings() {
               <section className="bg-white rounded-xl border border-[#e8e4de] p-5">
                 <h2 className="font-bold text-[#1a472a] mb-1">Muted people</h2>
                 <p className="text-xs text-[#1a472a]/75 mb-3">
-                  Their mentions and replies stay out of your notifications and inbox. Mute someone from their profile.
+                  Their mentions and replies stay out of your notifications and inbox, and they can't write to you. Mute someone from their profile, or from a conversation with them.
                 </p>
                 {(mutesQuery.data ?? []).length === 0 ? (
                   <p className="text-sm text-[#1a472a]/75">No one muted.</p>

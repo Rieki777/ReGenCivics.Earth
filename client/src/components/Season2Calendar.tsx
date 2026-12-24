@@ -14,7 +14,7 @@ import { Link } from "wouter";
 import { AnimatedSection } from "@/components/AnimatedSection";
 import { CalendarCta, LiveFeedNote, SubscribeButtons } from "@/components/CalendarCta";
 import { CalendarFeedUrls } from "@/components/CalendarFeedUrls";
-import { useSeasonCalls } from "@/components/CallTimeVoteNudge";
+import { useSeasonStanding } from "@/components/CallTimeVoteNudge";
 import { LivePauseNotice, useLivePause } from "@/components/LivePauseNotice";
 import {
   openAccessGoogleUrl,
@@ -40,9 +40,6 @@ import { DATES_BY_EMAIL } from "@shared/seasonProgress";
 import { SessionBoardLink } from "@/components/SessionBoardLink";
 
 const display = { fontFamily: "var(--font-display)" } as const;
-
-const pacificMonthDay = (d: Date) =>
-  d.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "America/Los_Angeles" });
 
 /**
  * Times here are the reader's own. They used to be published as Pacific and
@@ -107,8 +104,6 @@ export function Season2Calendar() {
   );
   const ahead = allEpisodes.filter((e) => e.end.getTime() > Date.now());
   const episodes = ahead.length > 0 ? ahead : allEpisodes;
-  const seasonFirst = allEpisodes[0]?.start;
-  const seasonLast = allEpisodes[allEpisodes.length - 1]?.start;
 
   const [sessionsOpen, setSessionsOpen] = useState(false);
   const [episodesOpen, setEpisodesOpen] = useState(false);
@@ -120,7 +115,7 @@ export function Season2Calendar() {
   // be ahead there are none of the Season's to offer either, and until the site
   // has answered none is known.
   const pause = useLivePause();
-  const calls = useSeasonCalls();
+  const { phase: calls, setByHand, span, back } = useSeasonStanding();
   const seasonAhead = !pause.season2 && (calls === "running" || calls === "before");
 
   if (pause.season2 && pause.open_access) {
@@ -162,7 +157,12 @@ export function Season2Calendar() {
             this far has already decided they want the season; making them scroll
             past two sections of individual dates to find the one button that
             adds all of it was the wrong order. */}
-        {pause.any && <LivePauseNotice className="mb-12" />}
+        {/* The whole notice says the Season is off, so it goes once the Season is
+            back, even while the Open Access calls are not (2026-12-23). */}
+        {pause.any && !seasonAhead && <LivePauseNotice className="mb-12" />}
+        {pause.open_access && seasonAhead && (
+          <p className="mb-12 text-white/85">The monthly Open Access calls are still on pause.</p>
+        )}
         {!pause.any && seasonAhead && (
         <div className="rounded-2xl border border-[#7dd87d]/40 bg-gradient-to-br from-[#7dd87d]/20 to-[#4a7c59]/10 p-5 md:p-6 mb-12">
           <div className="text-white font-semibold mb-1">Everything</div>
@@ -257,16 +257,13 @@ export function Season2Calendar() {
           </h3>
         </div>
         <p className="text-white/70 text-sm mb-5">
-          Thirteen weekly sessions,{" "}
-          {ready && seasonFirst && seasonLast
-            ? `${pacificMonthDay(seasonFirst)} through ${pacificMonthDay(seasonLast)}, 2026`
-            : "September through December 2026"}
-          . Selection Day is open to anyone; the rest are cohort working sessions you can follow on the
-          livestream. The land projects pick the weekly time on the{" "}
+          Thirteen weekly sessions{span ? `, ${span}` : ""}. {back ? `${back} ` : ""}Selection Day is open to anyone; the rest are
+          cohort working sessions you can follow on the livestream.{" "}
+          {setByHand ? "Every week is on the" : "The land projects pick the weekly time on the"}{" "}
           <Link href="/season-schedule" className="tap-44 underline underline-offset-2 decoration-[#7dd87d]">
             <span className="text-[#7dd87d] hover:text-[#9de89d] underline underline-offset-2">Season Schedule</span>
           </Link>
-          , and every date here follows it.
+          {setByHand ? "." : ", and every date here follows it."}
         </p>
 
         <div className="rounded-xl border border-[#7dd87d]/30 bg-[#7dd87d]/8 p-5 mb-6">
@@ -322,9 +319,9 @@ export function Season2Calendar() {
         )}
 
         {/* The addresses include the Season's own feed, so they wait for its dates. */}
-        {!pause.any && seasonAhead && (
+        {seasonAhead && (
           <div className="mt-10">
-            <CalendarFeedUrls />
+            <CalendarFeedUrls openAccess={!pause.open_access} />
           </div>
         )}
 

@@ -19,6 +19,7 @@ import {
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { AnimatedSection } from "@/components/AnimatedSection";
+import { SHADE_TO_EDGES, WordShade } from "@/components/WordShade";
 import { earlyTaps } from "@/lib/firstPaint";
 
 type JourneyStep = {
@@ -86,7 +87,12 @@ function saveCompletedSteps(steps: Set<string>) {
   } catch {}
 }
 
-export default function TakePartJourney() {
+/**
+ * shadeRgb: the page's blend colour, for the shade behind the heading when it
+ * sits straight on a painting (/fund: "Check off each step" read 1.18:1 on a
+ * phone without it, UI audit 2026-12-23).
+ */
+export default function TakePartJourney({ shadeRgb }: { shadeRgb?: string } = {}) {
   const [completed, setCompleted] = useState<Set<string>>(() => {
     const steps = getCompletedSteps();
     // Ticked on the server's copy of the page before the app loaded (ADR-89).
@@ -115,21 +121,24 @@ export default function TakePartJourney() {
   return (
     <section className="relative py-12 md:py-16 px-4">
       <div className="container max-w-3xl">
-        <AnimatedSection animation="fade-in" className="text-center mb-8">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass-panel-light text-[#7dd87d] text-sm font-semibold mb-4">
-            <Sparkles className="w-4 h-4" aria-hidden="true" />
-            Your quest
-          </div>
-          <h2
-            className="text-2xl md:text-3xl font-bold text-white mb-2 text-shadow-strong"
-            style={{ fontFamily: "var(--font-display)" }}
-          >
-            How to take part
-          </h2>
-          <p className="text-white/70 text-sm md:text-base">
-            Check off each step as you go. Your progress stays in this browser.
-          </p>
-        </AnimatedSection>
+        <div className="relative isolate mb-8">
+          {shadeRgb && <WordShade rgb={shadeRgb} className={SHADE_TO_EDGES} />}
+          <AnimatedSection animation="fade-in" className="text-center">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass-panel-light text-[#7dd87d] text-sm font-semibold mb-4">
+              <Sparkles className="w-4 h-4" aria-hidden="true" />
+              Your quest
+            </div>
+            <h2
+              className="text-2xl md:text-3xl font-bold text-white mb-2 text-shadow-strong"
+              style={{ fontFamily: "var(--font-display)" }}
+            >
+              How to take part
+            </h2>
+            <p className="text-white/90 text-sm md:text-base">
+              Check off each step as you go. Your progress stays in this browser.
+            </p>
+          </AnimatedSection>
+        </div>
 
         {/* Progress Bar */}
         <AnimatedSection animation="fade-in" delay={100}>
@@ -168,7 +177,9 @@ export default function TakePartJourney() {
                     isCompleted ? "border-[#7dd87d]/40 opacity-80" : "border-white/10"
                   }`}
                 >
-                  <div className="flex items-center gap-4">
+                  {/* On a phone the button drops under the words. Beside them it
+                      left a column one word wide. */}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:flex-nowrap">
                     {/* Completion toggle */}
                     <button
                       type="button"
@@ -181,15 +192,17 @@ export default function TakePartJourney() {
                       {isCompleted ? (
                         <CheckCircle2 className="w-8 h-8 text-[#7dd87d] group-hover:scale-110 transition-transform" />
                       ) : (
+                        // Full strength: at half it was 2.3 to 2.8:1. A done step
+                        // shows a tick and strikes its title, more than colour.
                         <Circle
                           className="w-8 h-8 group-hover:scale-110 transition-transform"
-                          style={{ color: step.color + "80" }}
+                          style={{ color: step.color }}
                         />
                       )}
                     </button>
 
                     {/* Content */}
-                    <div className="flex-1 min-w-0">
+                    <div className="flex-1 min-w-[60%] sm:min-w-0">
                       <h3
                         className={`text-base font-bold ${
                           isCompleted ? "text-white/70 line-through" : "text-white"
@@ -206,7 +219,7 @@ export default function TakePartJourney() {
                       <Button
                         asChild
                         size="sm"
-                        className="text-xs border border-white/20 text-white/80 hover:text-white hover:bg-white/10 bg-transparent rounded-lg flex-shrink-0"
+                        className="ml-[60px] text-xs border border-white/20 text-white/80 hover:text-white hover:bg-white/10 bg-transparent rounded-lg flex-shrink-0 sm:ml-0"
                       >
                         <Link href={step.href}>
                           {step.action}

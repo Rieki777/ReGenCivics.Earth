@@ -28,6 +28,7 @@ import {
 } from "../../drizzle/schema";
 import { cycleBoundsFor } from "../../shared/lunar";
 import { getGameVariables } from "../game";
+import { isDuplicate } from "./isDuplicate";
 
 /* ─── Pure math (unit-tested in gratitudeCycles.test.ts) ───────────────── */
 
@@ -379,8 +380,7 @@ async function distributeCycle(db: Db, cycle: GratitudeCycle): Promise<number> {
       // already wrote this row. Everything else (a dropped connection, a bad
       // value, a full disk) used to be swallowed identically: the recipient
       // lost their payout, the loop moved on, and the cycle still closed 'ok'.
-      const duplicate = err?.code === "ER_DUP_ENTRY" || err?.errno === 1062;
-      if (!duplicate) throw err;
+      if (!isDuplicate(err)) throw err;
       // Deliberately NOT `continue`. The earlier attempt may have inserted the
       // row and then died before crediting, so skipping the credit here is
       // what left a recipient permanently unpaid. The credit is idempotent by

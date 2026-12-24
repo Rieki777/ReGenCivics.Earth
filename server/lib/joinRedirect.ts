@@ -133,8 +133,8 @@ function joinLead(pause: JoinPause | null): { title: string; line: string | null
  */
 export function joinLandingHtml(
   pause: JoinPause | null = null,
-  /** False while Season 2 is paused: there is no call time to vote on. */
-  { callTimeVote = true }: { callTimeVote?: boolean } = {},
+  /** Whether the Season is taking votes on its weekly time (activeSeasonVoteOpen). */
+  { callTimeVote = false }: { callTimeVote?: boolean } = {},
 ): string {
   const schedule = `${SITE_ORIGIN}/schedule`;
   const lead = joinLead(pause);

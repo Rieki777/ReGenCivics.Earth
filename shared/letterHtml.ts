@@ -71,7 +71,7 @@ export function listLegalFooterHtml(footer: ListFooter, postalAddress = NEWSLETT
   const postal = postalAddress.trim() || NEWSLETTER_POSTAL_ADDRESS;
   return `<p class="rc-legal" style="color:${EMAIL_MUTED_TEXT};font-size:11px;margin:16px 0 0 0;line-height:1.6;font-family:Georgia,'Times New Roman',serif;">
     ${escapeText(footer.reason)}
-    <a href="${escapeAttr(href)}" style="color:${EMAIL_MUTED_TEXT};">${escapeText(footer.linkLabel || "Stop these emails")}</a><br/>
+    <a href="${escapeAttr(href)}" style="color:${EMAIL_MUTED_TEXT};text-decoration:underline;">${escapeText(footer.linkLabel || "Stop these emails")}</a><br/>
     ${escapeAttr(postal)}
   </p>`;
 }

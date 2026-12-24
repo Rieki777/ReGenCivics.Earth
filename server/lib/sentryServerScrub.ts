@@ -12,7 +12,7 @@
 
 const SECRET_IN_BODY = /voterKey|\btoken\b/i;
 /** Routers whose bodies are private words even without a token. */
-const PRIVATE_ROUTES = /\bup(?:Council|Archive)\./;
+const PRIVATE_ROUTES = /\b(?:up(?:Council|Archive)|messages|moderation)\./;
 
 type ServerEvent = {
   request?: { data?: unknown; url?: string };

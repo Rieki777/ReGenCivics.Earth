@@ -179,7 +179,6 @@ describe("needTitle, kindForItem and capitalForItem (moved from needDisplay)", (
     { kind: "item", equipmentName: "Tractor" },
     { kind: "item", resourceName: "Seed potatoes" },
     { kind: "item", hectares: 12, region: "Alentejo" },
-    { kind: "item", hectares: 12 },
     { kind: "item", landDescription: "A south-facing slope\nwith a spring" },
     { kind: "item", landDescription: "x".repeat(120) },
     { kind: "item" },
@@ -191,6 +190,12 @@ describe("needTitle, kindForItem and capitalForItem (moved from needDisplay)", (
       expect(needTitle(f)).toBe(legacyTitleForItem(f));
       expect(titleForItem(f)).toBe(legacyTitleForItem(f));
     }
+  });
+
+  it("says how much land when that is all the project wrote", () => {
+    expect(needTitle({ kind: "item", hectares: 12 })).toBe("12 hectares of land");
+    expect(needTitle({ kind: "item", category: "land", hectares: 1 })).toBe("1 hectare of land");
+    expect(needTitle({ kind: "item", category: "land" })).toBe("Land");
   });
 
   it("reads legacy rows from their category", () => {

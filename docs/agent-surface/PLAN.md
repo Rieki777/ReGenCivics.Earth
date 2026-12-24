@@ -1,5 +1,37 @@
 # Agent surface: the plan
 
+> **2026-12-23: read `docs/planning/LLM_DISCOVERABILITY_PLAN.md` first.** Version 2
+> of that plan (ADR-96) took over P0 and carries P2 to P6 as a later product
+> build. P1 (the five explainers) and P7 are parked: version 2 first writes two
+> other pages, what ReGen Civics is today and how to integrate, and comes back
+> to the explainers with the tool layer, after its W1 to W4 (row 5.6 there).
+> This file is kept for the detail of the tool layer. Eight of its nine
+> non-negotiables still stand. The ninth needs a fresh ruling and is not
+> carried forward (item 4). Read these four corrections with it:
+>
+> 1. P0 item 3. `/.well-known/mcp` and a web-root `agents.md` are named by no
+>    standard. Discovery goes in `/.well-known/api-catalog`, and in
+>    `/.well-known/ai-catalog.json` with a server card beside the connector's own
+>    address once a connector exists. No assistant is documented as reading
+>    either yet.
+> 2. P3. REST first still stands. Its reason is a stable, documented contract.
+>    The earlier reason is withdrawn.
+> 3. P4. Pasting a connector address into an assistant connects that one
+>    account. Assistants suggest only what their own reviewed directories list,
+>    and each directory has its own submission.
+> 4. Open dependencies, and the ninth non-negotiable. The counsel item names a
+>    question from the fund design that was retired on 2026-09-27 (ADR-62, and
+>    ADR-78 since), so it no longer applies as written. The ninth non-negotiable
+>    names a tool and a line about investing that canon no longer allows. It
+>    needs a fresh ruling from the Legal session and is not carried forward
+>    until then.
+>
+> Status on 2026-12-23: P0 is about two thirds done. 79 of the 244 crawled
+> addresses are blank: 41 public pages, 31 sign-in, account, admin and form
+> screens that are right to be blank, and 7 old addresses that redirect to a
+> blank page. On the same 207 addresses as 2026-09-28, blank went from 85 to
+> 65. P1 to P7 have not started.
+
 2026-09-24. This supersedes the phase table in the ReGen Civics Muse Connector
 Spec (Sept 19) wherever the two differ.
 

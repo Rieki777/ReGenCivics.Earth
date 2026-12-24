@@ -34,6 +34,7 @@ import { eventsRouter } from "./routes/events";
 import { interopSessionsRouter } from "./routes/interopSessions";
 import { interopSheetsRouter } from "./routes/interopSheets";
 import { seasonScheduleRouter } from "./routes/seasonSchedule";
+import { liveReturnRouter } from "./routes/liveReturn";
 import { sessionBoardRouter } from "./routes/sessionBoard";
 import { villageOsRouter } from "./routes/villageOs";
 import { villageProfileRouter } from "./routes/villageProfile";
@@ -210,6 +211,7 @@ export const appRouter = router({
 
   // Season Schedule: the land projects' vote on each Season's weekly time
   seasonSchedule: seasonScheduleRouter,
+  liveReturn: liveReturnRouter,
 
   // Session boards: the live board for each weekly Season episode (ADR-68)
   sessionBoard: sessionBoardRouter,

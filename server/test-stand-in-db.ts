@@ -80,16 +80,16 @@ function defaultOf(table: string, column: string): string {
   return typeof value === "string" ? `'${value.replace(/'/g, "''")}'` : String(bind(value));
 }
 
-/** The two things drizzle writes for MySQL that SQLite does not read. */
+/** The things drizzle writes for MySQL that SQLite does not read. Nobody else is ever here, so holding a row for update is only reading it. */
 function forSqlite(question: string): string {
-  const insert = question.match(/^insert into `(\w+)` \(([^)]*)\) values /);
-  if (!insert) return question;
+  const insert = question.match(/^insert (?:ignore )?into `(\w+)` \(([^)]*)\) values /);
+  if (!insert) return question.replace(/ for update$/, "");
   const [head, table, list] = insert;
   const columns = list!.split(", ").map((c) => c.replace(/`/g, ""));
   const [values = "", onDuplicate] = question.slice(head.length).split(" on duplicate key update ");
   const rows = values.slice(1, -1).split("), (").map((row) =>
     `(${row.split(", ").map((v, i) => (v === "default" ? defaultOf(table!, columns[i]!) : v)).join(", ")})`);
-  return `${head}${rows.join(", ")}${onDuplicate ? ` on conflict do update set ${onDuplicate}` : ""}`;
+  return `${head.replace("insert ignore", "insert or ignore")}${rows.join(", ")}${onDuplicate ? ` on conflict do update set ${onDuplicate}` : ""}`;
 }
 
 function answer(question: string, params: unknown[], asArrays: boolean): unknown {

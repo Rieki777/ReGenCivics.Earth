@@ -21,8 +21,14 @@ vi.mock("@/components/LivePauseNotice", () => ({
   LivePauseNotice: () => null,
 }));
 /** Where the sessions stand while the pause is off. */
-const season = vi.hoisted(() => ({ phase: "running" }));
-vi.mock("@/components/CallTimeVoteNudge", () => ({ useSeasonCalls: () => (pause.season2 ? "paused" : season.phase) }));
+const season = vi.hoisted(() => ({ phase: "running", setByHand: false, span: null as string | null, back: null as string | null }));
+vi.mock("@/components/CallTimeVoteNudge", () => {
+  const phase = () => (pause.season2 ? "paused" : season.phase);
+  return {
+    useSeasonCalls: phase,
+    useSeasonStanding: () => ({ phase: phase(), voteOpen: !season.setByHand && ["before", "running", "between"].includes(phase()), setByHand: season.setByHand, span: season.span, back: season.back }),
+  };
+});
 vi.mock("@/components/StickyThumbCta", () => ({ StickyThumbCta: () => null }));
 vi.mock("@/components/ViewportTriggeredVideo", () => ({ ViewportTriggeredVideo: () => null }));
 vi.mock("@/components/SEO", () => ({ SEO: () => null }));
@@ -51,6 +57,9 @@ describe("/season2 today", () => {
     pause.season2 = false;
     pause.open_access = false;
     season.phase = "running";
+    season.setByHand = false;
+    season.span = null;
+    season.back = null;
   });
   afterEach(() => {
     cleanup();
@@ -110,6 +119,22 @@ describe("/season2 today", () => {
     expect(screen.queryAllByRole("link", { name: /Vote on call times/ })).toHaveLength(phase === "between" ? 1 : 0);
   }, 30_000);
 
+  it("back after a pause: names the weeks that came back, and never six months of weekly calls", async () => {
+    season.back = "Weeks 7 to 13 run January 27 through March 17, 2027.";
+    await show("2027-01-20T18:00:00Z");
+    expect(body()).toContain("Thirteen weekly sessions. Weeks 7 to 13 run January 27 through March 17, 2027. Plan for");
+    expect(body()).toContain("Thirteen weeks. Weeks 7 to 13 run January 27 through March 17, 2027. Thirteen live weekly sessions, plus");
+    expect(body()).not.toMatch(/September 26/);
+    expect(body()).not.toMatch(/December 19/);
+    expect(screen.getAllByRole("link", { name: /Vote on call times/ })).toHaveLength(1);
+  }, 30_000);
+
+  it("with a time the organizers set, nobody is asked to vote on it", async () => {
+    season.setByHand = true;
+    await show("2027-01-20T18:00:00Z");
+    expect(screen.queryByRole("link", { name: /Vote on call times/ })).toBeNull();
+  }, 30_000);
+
   it("before the site knows, and when it cannot find out: says nothing about the sessions, and leads to the recordings", async () => {
     season.phase = "unknown";
     await show("2026-12-22T18:00:00Z");
@@ -138,12 +163,13 @@ describe("/season2 today", () => {
   }, 30_000);
 
   it("while sessions run: the vote, the call, the calendar and the dates are all there", async () => {
+    season.span = "September 26 through December 23, 2026";
     await show("2026-11-02T18:00:00Z");
     expect(screen.getByRole("link", { name: /Vote on call times/ })).toHaveAttribute("href", "/season-schedule");
     expect(screen.getAllByRole("link", { name: /Join the call/ })).toHaveLength(2);
     expect(body()).toMatch(/its sessions are running now/);
     expect(body()).toMatch(/tune in each week/);
-    expect(body()).toMatch(/September 26 through\s+December 19/);
+    expect(body()).toMatch(/September 26 through\s+December 23, 2026/);
     expect(screen.getByRole("link", { name: /See the full season schedule/ })).toHaveAttribute("href", "/schedule");
     expect(body()).not.toContain(LIVE_PAUSE_NOTICE.heading);
     expect(body()).not.toContain("—");

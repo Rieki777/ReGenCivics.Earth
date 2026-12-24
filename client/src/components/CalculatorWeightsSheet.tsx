@@ -56,6 +56,7 @@ import {
   HeartPulse
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { TAB_LIST_ON_WHITE, TAB_ON_WHITE } from '@/components/ui/tabStyles';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 
@@ -416,14 +417,6 @@ interface SampleContribution {
   value: number;
 }
 
-/**
- * The sheet is white in a dark-themed app, and the shared tab's dark: colours
- * (light grey words, a see-through chosen tab) beat plain ones, so the tabs
- * read 1.35 to 2.46:1. The dark: variants here say the same as the light.
- */
-const WEIGHTS_TAB =
-  "text-xs text-[#2d5a3d] dark:text-[#2d5a3d] data-[state=active]:bg-[#7dd87d] dark:data-[state=active]:bg-[#7dd87d] data-[state=active]:text-[#1a472a] dark:data-[state=active]:text-[#1a472a]";
-
 export function CalculatorWeightsSheet() {
   const [activeTab, setActiveTab] = useState('weights');
   const [editedWeights, setEditedWeights] = useState<Record<string, string>>(buildInitialWeights);
@@ -698,21 +691,21 @@ export function CalculatorWeightsSheet() {
 
         <div className="py-4">
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="grid w-full grid-cols-4 bg-[#f0f7f0]">
-              <TabsTrigger value="weights" className={WEIGHTS_TAB}>
+            <TabsList className={`grid w-full grid-cols-4 ${TAB_LIST_ON_WHITE}`}>
+              <TabsTrigger value="weights" className={TAB_ON_WHITE}>
                 <Scale className="w-3 h-3 mr-1" />
                 Weights
                 {hasChanges && <span className="ml-1 w-4 h-4 rounded-full bg-[#1a472a] text-white text-[10px] flex items-center justify-center">{changes.length}</span>}
               </TabsTrigger>
-              <TabsTrigger value="preview" className={WEIGHTS_TAB}>
+              <TabsTrigger value="preview" className={TAB_ON_WHITE}>
                 <Eye className="w-3 h-3 mr-1" />
                 Preview
               </TabsTrigger>
-              <TabsTrigger value="ideas" className={WEIGHTS_TAB}>
+              <TabsTrigger value="ideas" className={TAB_ON_WHITE}>
                 <Lightbulb className="w-3 h-3 mr-1" />
                 Ideas
               </TabsTrigger>
-              <TabsTrigger value="changelog" className={WEIGHTS_TAB}>
+              <TabsTrigger value="changelog" className={TAB_ON_WHITE}>
                 <History className="w-3 h-3 mr-1" />
                 History
               </TabsTrigger>

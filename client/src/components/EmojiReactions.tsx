@@ -46,13 +46,10 @@ export function EmojiReactions({ postId, replyId }: EmojiReactionsProps) {
       });
       return { prev };
     },
-    onError: (_err, _vars, context) => {
-      // Roll back on error
-      if (context?.prev) {
-        utils.forum.reactions.get.setData({ postId, replyId }, context.prev);
-      }
-    },
-    onSettled: () => {
+    // The rollback lives here, not in onError, so the app-wide onError in
+    // main.tsx (which says why a press was refused) still runs.
+    onSettled: (_data, error, _vars, context) => {
+      if (error && context?.prev) utils.forum.reactions.get.setData({ postId, replyId }, context.prev);
       utils.forum.reactions.get.invalidate({ postId, replyId });
     },
   })

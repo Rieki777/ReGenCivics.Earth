@@ -29,6 +29,8 @@ const livePictures: Plugin = {
   name: "harness-live-pictures",
   configureServer(server) {
     server.middlewares.use((req, res, next) => {
+      // The self-test's picture that never answers: the request stays open.
+      if (req.url === "/__audit/never-answers.webp") return;
       const asked = readPictureAddress((req.url ?? "").split("?")[0]!);
       const address = asked
         ? `/api/img?${new URLSearchParams({ url: originalUrl(asked.key), w: String(asked.width) })}`

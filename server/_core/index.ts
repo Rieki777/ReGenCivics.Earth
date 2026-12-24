@@ -36,6 +36,7 @@ import compression from "compression";
 import { createServer } from "http";
 import net from "net";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
+import { brokeAt, faultCode, wordsForPeople } from "./error-words";
 import { registerOAuthRoutes, signInBusyPage, CHAT_SYSTEM_PROMPT } from "./oauth";
 import { EMAIL_LINKS_PER_CONNECTION, SIGN_IN_STARTS_PER_CONNECTION, SIGN_IN_TRIES_WINDOW_MS } from "@shared/signInProblem";
 import { registerUpFontRoutes } from "../routes/upFonts";
@@ -102,6 +103,9 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
   }
   throw new Error(`No available port found starting from ${startPort}`);
 }
+
+/** Database errors about our tables, columns and collations. */
+const OUR_OWN_FAULT = new Set(["ER_BAD_FIELD_ERROR", "ER_NO_SUCH_TABLE", "ER_CANT_AGGREGATE_2COLLATIONS", "ER_WRONG_FIELD_WITH_GROUP", "ER_NON_UNIQ_ERROR"]);
 
 async function startServer() {
   const app = express();
@@ -1475,7 +1479,25 @@ async function startServer() {
       // TOO_MANY_REQUESTS, NOT_FOUND, ...) are intentionally skipped so the
       // issues dashboard stays high-signal.
       onError({ error, path, type }) {
-        if (error.code === "INTERNAL_SERVER_ERROR") {
+        // Some routers put their own mark on a fault of ours, and it left no
+        // trace: an admin read "Something went wrong on our side" and the log
+        // was empty (2026-12-23).
+        if (error.code === "INTERNAL_SERVER_ERROR" || wordsForPeople(error)?.ours) {
+          // The database's reason, never its question: that carries people's
+          // words. Some reasons quote a value too, so only those that can name
+          // nothing but our own tables and columns are written out.
+          // For a fault in our own code: what kind it is and the first line
+          // it broke at, which carry nobody's words either.
+          const cause = (error.cause as { cause?: { code?: string; sqlMessage?: string } } | undefined)?.cause;
+          const code = faultCode(error);
+          log.error("procedure failed", undefined, {
+            path,
+            type,
+            code,
+            reason: OUR_OWN_FAULT.has(cause?.code ?? "") ? cause?.sqlMessage?.slice(0, 300) : undefined,
+            name: error.cause?.name,
+            at: brokeAt(error.cause ?? error),
+          });
           Sentry.captureException(error.cause ?? error, (scope) => {
             scope.setTag("trpc.path", path ?? "unknown");
             scope.setTag("trpc.type", type);
@@ -1606,6 +1628,10 @@ setTimeout(async () => {
     await syncSeasonSchedules({ force: true });
     const { runAutoEventReminders } = await import("../jobs/eventReminders");
     await runAutoEventReminders();
+    // Last, because it can take minutes: whoever is left of a letter an admin
+    // sent off when sessions came back (server/lib/returnLetter.ts).
+    const { finishReturnLetters } = await import("../lib/returnLetter");
+    await finishReturnLetters();
   };
   try { await run(); } catch (e) { log.error("AutoEventReminders error", e); }
   setInterval(async () => {

@@ -21,11 +21,19 @@ import { missingPictures, revealAll, runFocusChecks, runFocusReturnChecks, runKe
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SHOTS = path.join(here, "shots");
-const VIEWPORTS = [
-  { name: "desktop", width: 1280, height: 900 },
-  // A touch phone, so pointer-coarse styles (the 44px sizing) apply as on a real one.
-  { name: "mobile", width: 390, height: 844, touch: true },
-];
+// AUDIT_WIDTHS="320 360 390 1280" measures at those widths instead: under
+// 768 as a touch phone (844 tall), from 768 as a computer (900 tall).
+const VIEWPORTS = process.env.AUDIT_WIDTHS?.trim()
+  ? process.env.AUDIT_WIDTHS.trim().split(/[\s,]+/).map(Number).filter((w) => w > 0).map((width) => width < 768
+    ? { name: width === 390 ? "mobile" : `phone-${width}`, width, height: 844, touch: true }
+    : { name: width === 1280 ? "desktop" : `desktop-${width}`, width, height: 900 })
+  : [
+    { name: "desktop", width: 1280, height: 900 },
+    // A touch phone, so pointer-coarse styles (the 44px sizing) apply as on a real one.
+    { name: "mobile", width: 390, height: 844, touch: true },
+  ];
+// Keyboard focus is checked once, at the first computer width.
+const FOCUS_VP = VIEWPORTS.find((v) => !v.touch);
 const ROOT = "[data-harness-story]";
 // How long a story may take to load. Other worktrees' typechecks can pin this
 // machine's CPU, and a 30 second load limit then failed every story with
@@ -55,8 +63,99 @@ async function askForLink(page, label, email) {
   await field.press("Enter");
 }
 
+/**
+ * A letter sits in a sandboxed frame, which no check looks into and which
+ * Chrome draws only once it is on screen: the first pictures showed an empty
+ * white box. So read the words in it, on a page tall enough to show it whole.
+ */
+const showLetter = (words, title = "The letter as people will read it") => async (page) => {
+  await page.frameLocator(`iframe[title="${title}"]`).getByText(words).waitFor();
+  const { width } = page.viewportSize();
+  await page.setViewportSize({ width, height: await page.evaluate(() => document.documentElement.scrollHeight) });
+  await page.waitForTimeout(500);
+};
+
+/**
+ * A letter's one button promises the dates in your own time with the calendar
+ * beside them, so both are on the first screen, above the bottom bar of a
+ * short phone, and can be SEEN. Two misses taught this. The page stopped at a
+ * list drawn before the vote above it. And on a slow phone it opened on an
+ * empty dark screen: the dates were in place at opacity 0, which a check of
+ * positions passes (reveal.test.tsx). Hence SLOWED below.
+ */
+const opensAt = (id, story) => async (page) => {
+  const { width, height } = page.viewportSize();
+  const section = page.locator(`#${id}`);
+  await section.waitFor({ state: "attached", timeout: 60_000 });
+  const seen = await section.evaluate(async (el) => {
+    const shown = () => {
+      for (let node = el; node; node = node.parentElement) if (Number(getComputedStyle(node).opacity) < 0.99) return false;
+      return true;
+    };
+    for (let i = 0; i < 60 && !shown(); i++) await new Promise((r) => setTimeout(r, 100));
+    return shown();
+  });
+  await page.screenshot({ path: path.join(SHOTS, `${story}.arrival.${width < 768 ? "mobile" : "desktop"}.png`) });
+  if (!seen) throw new Error(`#${id} is there and stays invisible`);
+  const bottom = width < 768 ? 599 : height - 80;
+  // A row opens with its date, so the first 40px of the first one hold it.
+  for (const [what, el] of [["calendar button", section.getByRole("link", { name: "Google Calendar" })], ["first date", section.getByRole("listitem").first()]]) {
+    const box = await el.boundingBox();
+    if (!box || box.y < 0 || box.y + 40 > bottom) throw new Error(`the ${what} is not on the screen the letter's button opens: ${JSON.stringify(box)}`);
+  }
+};
+/** Stories opened as a slow phone opens them: how many times slower than this machine. */
+const SLOWED = { "season-schedule-from-letter": 4, "interop-from-letter": 4 };
+
 /** Story-specific steps before measuring (e.g. try to send so the errors show). */
 const BEFORE = {
+  // Bringing Season 2 back (ADR-97): a time the admin sets, on an evening that
+  // clashes with another call, with the second date skipped.
+  "admin-sessions-back-by-hand": async (page) => {
+    await page.getByLabel("Weekly time").selectOption("hand");
+    await page.getByLabel("First date").fill("2027-01-06");
+    await page.getByLabel("Pacific hour").selectOption("12");
+    await page.getByRole("button", { name: /^Skip Wed, Jan 13/ }).click();
+    await page.getByText("Same time as ReGen Civics Open Access Session").waitFor();
+  },
+  "admin-sessions-back-no-date": async (page) => {
+    await page.getByLabel("First date").fill("");
+    await page.getByText("Pick the first date.").waitFor();
+  },
+  "season-schedule-from-letter": opensAt("weeks", "season-schedule-from-letter"),
+  "interop-from-letter": opensAt("sessions", "interop-from-letter"),
+  "admin-return-letter": showLetter("Wednesday, March 17 at 10:00 AM PDT"),
+  "admin-circle-return-letter": showLetter("The Circle is back"),
+  "admin-return-letter-again": showLetter("These dates replace the ones in our letter of January 15.", "The letter for people who had an earlier one"),
+  "admin-return-letter-old-date": showLetter("These dates replace the ones in our letter of January 15.", "The letter for people who had an earlier one"),
+  "admin-pause-asking": async (page) => {
+    await page.getByRole("button", { name: "Pause Season 2" }).click();
+    await page.getByRole("button", { name: "Yes, pause" }).waitFor();
+  },
+  "admin-sessions-back-warnings": async (page) => {
+    await page.getByLabel("First date").fill("2027-02-13");
+    await page.getByText("after the crowdpooling round opens on March 20").waitFor();
+    await page.getByRole("button", { name: /^Skip/ }).nth(1).click();
+    await page.getByText("a session can land in a week you skipped").waitFor();
+  },
+  "admin-return-letter-asking": async (page) => {
+    await page.getByRole("button", { name: "See who gets it" }).click();
+    await page.getByRole("checkbox", { name: /may have asked/ }).check();
+    await page.getByRole("button", { name: "Send to 8 people" }).click();
+    await page.getByRole("button", { name: "Yes, send it" }).waitFor();
+  },
+  "messages-search": async (page) => {
+    // On a phone the conversation covers the list, and the way back is its arrow.
+    const back = page.getByRole("button", { name: "Back to inbox" });
+    if (await back.isVisible()) await back.click();
+    await page.getByPlaceholder("Search messages").fill("Saturday");
+    await page.getByRole("button", { name: /love the jars/ }).waitFor();
+  },
+  // /messages: the menu with Mute and Report.
+  "messages-menu": async (page) => {
+    await page.getByRole("button", { name: /^More about your conversation with/ }).click();
+    await page.getByRole("menuitem", { name: "Report" }).waitFor();
+  },
   // /bounties: the proposal sent blank, so its messages show, and a filter
   // nothing matches.
   "bounties-propose": async (page) => {
@@ -387,13 +486,37 @@ const BEFORE = {
     await page.getByRole("dialog").waitFor({ timeout: 5_000 });
     await page.waitForTimeout(600);
   },
+  "suggest-upgrades-open": async (page) => {
+    await page.getByRole("button", { name: /Suggest Upgrades to the Tool/ }).click();
+    await page.getByRole("dialog").waitFor({ timeout: 5_000 });
+    await page.waitForTimeout(600);
+  },
+  // A reply's flag menu, open: on a phone it ran off the reply's card, which
+  // cut both of its choices (review of PR 301, 2026-12-23).
+  // Since 2026-12-23 flagging lives in a reply's More menu, with words.
+  // The cookie question comes up after a moment and waits for an answer.
+  "fund-first-screen": async (page) => {
+    await page.getByRole("dialog", { name: "Cookie consent" }).waitFor({ timeout: 10_000 });
+    await page.waitForTimeout(500);
+  },
+  "fund-first-screen-signed-in": async (page) => {
+    await page.getByRole("dialog", { name: "Cookie consent" }).waitFor({ timeout: 10_000 });
+    await page.waitForTimeout(500);
+  },
+  "community-reply-flag": async (page) => {
+    await page.getByRole("button", { name: "More actions for this reply" }).first().click();
+    await page.getByRole("menuitem", { name: /Hard stop/ }).waitFor({ timeout: 5_000 });
+    await page.waitForTimeout(300);
+  },
   "community-delete-thread": async (page) => {
-    const del = page.getByRole("button", { name: "Delete post" });
-    await del.waitFor({ timeout: 10_000 }).catch(async () => {
-      throw new Error(`no Delete post button; the story reads: ${(await page.locator(ROOT).innerText()).replace(/\s+/g, " ").slice(0, 300)}`);
+    // Delete is in the thread's More menu.
+    const more = page.getByRole("button", { name: "More actions for this thread" });
+    await more.waitFor({ timeout: 10_000 }).catch(async () => {
+      throw new Error(`no More button; the story reads: ${(await page.locator(ROOT).innerText()).replace(/\s+/g, " ").slice(0, 300)}`);
     });
-    await del.focus();
+    await more.focus();
     await page.keyboard.press("Enter");
+    await page.getByRole("menuitem", { name: /Delete this thread/ }).click();
     await page.getByRole("dialog", { name: /Delete Thread\?/ }).waitFor({ timeout: 5_000 });
     await page.waitForTimeout(400);
   },
@@ -462,18 +585,32 @@ for (const story of stories) {
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     watchPictures(page);
+    const slow = async (rate) => (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate });
+    if (SLOWED[story]) await slow(SLOWED[story]);
     await page.goto(`http://localhost:${port}/?story=${story}`, { waitUntil: "networkidle", timeout: LOAD_MS });
     await page.waitForSelector(`[data-harness-story="${story}"]`, { timeout: LOAD_MS, state: "attached" });
     await useStoryTheme(page);
     await page.waitForTimeout(400);
-    if (BEFORE[story]) await BEFORE[story](page);
+    // A story that crashed is a readable box of code, and passed. Miss that
+    // taught this: the Home menu's story had no music provider, and its crash
+    // read fine on a computer (review of PR 298, 2026-12-23).
+    const crash = await page.locator("[data-harness-crash]").first().textContent({ timeout: 100 }).catch(() => null);
+    if (crash) errors.push(`the story crashed: ${crash.split("\n")[0].slice(0, 160)}`);
+    if (!crash && BEFORE[story]) await BEFORE[story](page);
+    if (SLOWED[story]) await slow(1);
     await revealAll(page);
     const failures = [...errors.map((e) => `page error: ${e}`), ...(await runPageChecks(page, ROOT))];
     // Keyboard focus is checked once, at desktop width.
-    if (vp.name === "desktop") failures.push(...(await runFocusChecks(page, ROOT)));
+    if (vp === FOCUS_VP) failures.push(...(await runFocusChecks(page, ROOT)));
     await page.screenshot({ path: path.join(SHOTS, `${story}.${vp.name}.png`), fullPage: true });
+    // And the story's first screen as someone sees it: a full-page picture
+    // draws pinned bars at the top of the page, over the harness's own list.
+    await page.evaluate((sel) => window.scrollTo({ top: (document.querySelector(sel)?.getBoundingClientRect().top ?? 0) + scrollY, behavior: "instant" }), ROOT);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(SHOTS, `${story}.${vp.name}.screen.png`) });
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     // Then the controls that take themselves away, each on a fresh copy of the story.
-    if (vp.name === "desktop") {
+    if (vp === FOCUS_VP) {
       failures.push(...(await runFocusReturnChecks(page, ROOT, async () => {
         // A form that keeps unsaved words through a reload would come back open (2026-12-23).
         await page.evaluate(() => sessionStorage.clear());
@@ -486,7 +623,7 @@ for (const story of stories) {
     }
     // Last, since a control that takes another's key also acts on it.
     failures.push(...(await runKeyChecks(page, ROOT)));
-    failures.push(...missingPictures(page));
+    failures.push(...(await missingPictures(page)));
     const unique = [...new Set(failures)];
     console.log(`${unique.length ? "✗" : "✓"} ${story} (${vp.name})${unique.length ? `: ${unique.length}` : ""}`);
     for (const f of unique) console.log(`    ${f}`);

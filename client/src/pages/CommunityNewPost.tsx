@@ -29,6 +29,7 @@ import { FileUploadInput } from "@/components/FileUploadInput";
 import { LinkPreviewCard } from "@/components/LinkPreviewCard";
 import { useLinkPreview } from "@/hooks/useLinkPreview";
 import { toast } from "sonner";
+import { useUnsentWork } from "@/hooks/useUnsentWork";
 
 type PostTag = "lesson" | "seeking-support" | "offering-support";
 type PostType = "discussion" | "case_study" | "seeking_team";
@@ -98,7 +99,7 @@ const TopicField = memo(function TopicField({
   catsLoading: boolean;
 }) {
   return (
-    <div className="bg-white rounded-xl border border-[#e8e4de] p-4 md:p-5">
+    <div className="light-form-island bg-white rounded-xl border border-[#e8e4de] p-4 md:p-5">
       <Label className="text-[#1a472a] font-bold text-sm mb-2 block" style={{ fontFamily: 'var(--font-display)' }}>
         Topic
       </Label>
@@ -136,7 +137,7 @@ const TitleField = memo(function TitleField({
 }) {
   const title = useSyncExternalStore(titleStore.subscribe, titleStore.get);
   return (
-    <div className="bg-white rounded-xl border border-[#e8e4de] p-4 md:p-5">
+    <div className="light-form-island bg-white rounded-xl border border-[#e8e4de] p-4 md:p-5">
       <Label className="text-[#1a472a] font-bold text-sm mb-2 block" style={{ fontFamily: 'var(--font-display)' }}>
         Title
       </Label>
@@ -166,7 +167,7 @@ const ContentField = memo(function ContentField({
   const { preview: linkPreview, isLoading: linkPreviewLoading, url: linkPreviewUrl } = useLinkPreview(content);
 
   return (
-    <div className="bg-white rounded-xl border border-[#e8e4de] p-4 md:p-5">
+    <div className="light-form-island bg-white rounded-xl border border-[#e8e4de] p-4 md:p-5">
       <div className="flex items-center justify-between mb-2">
         <Label className="text-[#1a472a] font-bold text-sm" style={{ fontFamily: 'var(--font-display)' }}>
           Content
@@ -244,8 +245,17 @@ export default function CommunityNewPost() {
 
   const { data: categories, isLoading: catsLoading } = trpc.forum.categories.useQuery();
 
+  // The post is unsent work while it has a title or words of its own, Preview
+  // included, which takes the editor off the page (lib/unsentWords.ts).
+  const [sent, setSent] = useState(false);
+  useUnsentWork(() => {
+    const body = contentStore.get().trim();
+    return titleStore.get().trim() !== "" || (body !== "" && body !== SEEKING_TEAM_TEMPLATE.trim() && body !== CASE_STUDY_TEMPLATE.trim());
+  }, !sent);
+
   const createPostMutation = trpc.forum.createPost.useMutation({
     onSuccess: (data) => {
+      setSent(true);
       toast.success("Thread created!");
       navigate(`/community/post/${data.id}`);
     },
@@ -414,7 +424,7 @@ export default function CommunityNewPost() {
           />
 
           {/* Post Type */}
-          <div className="bg-white rounded-xl border border-[#e8e4de] p-4 md:p-5">
+          <div className="light-form-island bg-white rounded-xl border border-[#e8e4de] p-4 md:p-5">
             <Label className="text-[#1a472a] font-bold text-sm mb-2 block" style={{ fontFamily: 'var(--font-display)' }}>
               Post Type
             </Label>
@@ -453,7 +463,7 @@ export default function CommunityNewPost() {
 
           {/* Thread Chain (Discussion only) */}
           {postType === "discussion" && (
-            <div className="bg-white rounded-xl border border-[#e8e4de] p-4 md:p-5">
+            <div className="light-form-island bg-white rounded-xl border border-[#e8e4de] p-4 md:p-5">
               <Label className="text-[#1a472a] font-bold text-sm mb-2 block" style={{ fontFamily: 'var(--font-display)' }}>
                 Thread Chain (Optional)
               </Label>
@@ -516,7 +526,7 @@ export default function CommunityNewPost() {
           <TitleField titleStore={titleStore} placeholder={topicGuidance.titlePlaceholder} />
 
           {/* File Upload */}
-          <div className="bg-white rounded-xl border border-[#e8e4de] p-4 md:p-5">
+          <div className="light-form-island bg-white rounded-xl border border-[#e8e4de] p-4 md:p-5">
             <Label className="text-[#1a472a] font-bold text-sm mb-2 block" style={{ fontFamily: 'var(--font-display)' }}>
               Attachments (Optional)
             </Label>
@@ -531,7 +541,7 @@ export default function CommunityNewPost() {
           <ContentField contentStore={contentStore} placeholder={topicGuidance.contentPlaceholder} />
 
           {/* Tags */}
-          <div className="bg-white rounded-xl border border-[#e8e4de] p-4 md:p-5">
+          <div className="light-form-island bg-white rounded-xl border border-[#e8e4de] p-4 md:p-5">
             <Label className="text-[#1a472a] font-bold text-sm mb-2 block" style={{ fontFamily: 'var(--font-display)' }}>
               Tags (Optional)
             </Label>
@@ -574,7 +584,7 @@ export default function CommunityNewPost() {
           </div>
 
           {/* C17: Bioregion tag (optional) */}
-          <div className="bg-white rounded-xl border border-[#e8e4de] p-4 md:p-5">
+          <div className="light-form-island bg-white rounded-xl border border-[#e8e4de] p-4 md:p-5">
             <Label className="text-[#1a472a] font-bold text-sm mb-1 block" style={{ fontFamily: 'var(--font-display)' }}>
               Bioregion Tag <span className="text-[#1a472a] font-normal text-xs ml-1">(optional)</span>
             </Label>

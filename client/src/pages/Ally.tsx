@@ -43,7 +43,7 @@ import { SEO } from "@/components/SEO";
 import { RelatedContent, relatedContentMap } from "@/components/RelatedContent";
 import { cdnImg } from "@/lib/utils";
 import { COOP } from "@shared/fund";
-import { WordShade } from "@/components/WordShade";
+import { SHADE_TO_EDGES, WordShade } from "@/components/WordShade";
 
 function CollapsibleSection({
   title,
@@ -154,7 +154,7 @@ const SHADE_ALPHA = 0.75;
 // The words sit in a 56rem column, and the shade fades out past 56rem, so it
 // reaches out to the screen's edges: inside the column its sides showed as
 // two straight lines on a computer.
-const SHADE_PLACE = "inset-x-[calc(50%-50vw)] -inset-y-20";
+const SHADE_PLACE = SHADE_TO_EDGES;
 
 export default function Ally() {
   const heroImages = [cdnImg("https://assets.regencivics.earth/eXNPGpLcSCSGimHX.webp", 1920), cdnImg("https://assets.regencivics.earth/koFosXIQDWqRuiaq.webp", 900)];

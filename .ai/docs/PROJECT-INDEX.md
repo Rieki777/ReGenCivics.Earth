@@ -20,7 +20,7 @@ Annotated index of the project's reference docs. Referenced from `/CLAUDE.md`. `
 - `CONTEXT_THE_TWO_GAMES.md`: **essential context** on the Fund vs. Game distinction. Read before writing anything about governance, finance, or tokens. For the cooperative's wording, `shared/fund.ts` (`COOP`) wins.
 - `REGEN_GAMES_SPEC_V1.md`: **the game spec.** 24 features across 5 phases. Single source of truth for game features.
 - `SEASONS_HISTORY.md` and `SEASON_TEMPLATE.md`: see Living records.
-- `AI_VISIBILITY_LOG.md`: bi-weekly AI answer-engine visibility record, appended by the `regen-ai-visibility-panel` scheduled task.
+- `AI_VISIBILITY_LOG.md`: the running record of what assistants and search surfaces say about us. Its scheduled task no longer exists. Each entry names the instrument that produced it (the LLM truth plan, section 8).
 - `anastasia_canon.md`, `yeshua_canon.md`: verbatim source texts for the elder corpus (`scripts/build-elder-corpus.ts`, `scripts/scrape-yeshua-canon.py`).
 - `ReGen_Ship_Voyage_Covenant_and_Rental_Terms.md`: source of truth for the ship terms copy (`shared/shipTerms.ts` mirrors it).
 - `CROWDPOOL*.md`, `CROWDPOOLING*.md`: crowdpooling plans and specs. In the root while the crowdpool lane has them open, then `docs/planning/`.
@@ -49,7 +49,7 @@ Annotated index of the project's reference docs. Referenced from `/CLAUDE.md`. `
 ## Active plans and open task lists
 
 - `docs/planning/CUSTOM_GAMES_MASTER_PLAN.md`: the Custom Games product line (v4.1).
-- `docs/planning/LLM_DISCOVERABILITY_PLAN.md`: the AI answer-engine visibility plan behind `AI_VISIBILITY_LOG.md`.
+- `docs/planning/LLM_DISCOVERABILITY_PLAN.md`: the LLM truth plan (version 2, 2026-12-23, ADR-96): what assistants can read, whether what they say is true, and how it stays current, across the hub, Village OS and multiplayer.earth. Before touching `llms.txt`, robots.txt, structured data, `/.well-known` or agent docs, read the plan and tell the hub coordinator, who keeps the list of held files. The July text is `archive/LLM_DISCOVERABILITY_PLAN_2026-07.md`; the September agent plan is `docs/agent-surface/PLAN.md`; measurements are in `docs/agent-baseline/` and `AI_VISIBILITY_LOG.md`.
 - `docs/planning/MOVEMENT_COORDINATION_ENGINE_SPEC_2026-06-23.md`: coordination engine vision and data model. The as-built workflow is `docs/COORDINATION_ENGINE_WORKFLOW.md`.
 - `docs/planning/CLAUDE_CODE_PROMPT_FORUM_WORLD_CLASS.md`: forum upgrade design and build plan, status PLANNED, decisions locked 2026-07-02.
 - `docs/planning/SHIP_BUILD_INDEX.md`: ReGen Ship build docs and their status (the prompts it lists are in `archive/`). Live prices and policies: `docs/SHIP_VARIABLES.md`.
@@ -62,6 +62,7 @@ Everything else in `docs/planning/` is a dated audit, research note, brief, outr
 - `docs/DEV_CONTEXT.md`: how the site has been built; read before touching code.
 - `docs/ARCHITECTURE.md`: system architecture.
 - `docs/DEPLOYMENT.md`: Railway services, the CLI scripts, and the `-s` pin rule.
+- `docs/MEMBER-WALK.md`: the member walk. Invented people go through the running site on GitHub, on a phone and a computer, on every push to main; how to start it, read it and add a step.
 - `docs/SETUP.md`: production setup checklist for external services.
 - `docs/DESIGN_SYSTEM.md`: palette, typography, spacing and component conventions.
 - `docs/WORKTREES.md`: the shared session claims board.

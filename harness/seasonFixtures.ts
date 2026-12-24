@@ -88,7 +88,7 @@ export const PAUSED_SEASON_STATE = {
   revealed: false,
   revealNamesAt: 7,
   leader: "wed",
-  pinned: false,
+  setByHand: false,
   followsFrom: "2026-10-02T00:00:00.000Z",
   following: true,
   decided: true,
@@ -105,6 +105,37 @@ export const PAUSED_SEASON_STATE = {
   selectionVideos: true,
   sessions: RAN.map((r) => sessionRow(r.week, r.start, "completed")),
 };
+
+/**
+ * The same Season a few days after an admin brought it back: weeks 7 to 13 on
+ * new dates in 2027, February 10 skipped, still on the vote's Wednesday.
+ */
+export const BACK_NOW = "2027-01-20T18:00:00.000Z";
+const BACK: [number, string][] = [
+  [7, "2027-01-27T18:00:00.000Z"], [8, "2027-02-03T18:00:00.000Z"], [9, "2027-02-17T18:00:00.000Z"], [10, "2027-02-24T18:00:00.000Z"],
+  [11, "2027-03-03T18:00:00.000Z"], [12, "2027-03-10T18:00:00.000Z"], [13, "2027-03-17T17:00:00.000Z"],
+];
+export const BACK_EVENTS = [...PAUSED_EVENTS, ...BACK.map(([week, start]) => weekEvent(week, start, "upcoming"))];
+export const BACK_SEASON_STATE = {
+  ...PAUSED_SEASON_STATE,
+  setByHand: false,
+  newDates: Object.fromEntries(BACK.map(([week, start]) => [week, { day: start.slice(0, 10), start }])),
+  nextWeek: 7,
+  sessions: [...PAUSED_SEASON_STATE.sessions, ...BACK.map(([week, start]) => sessionRow(week, start, "upcoming"))],
+};
+
+/** liveReturn.adminState on December 23, with everything still to do. */
+export const RETURN_STATE = {
+  name: "Season Two",
+  minutes: 120,
+  canReturn: true,
+  paused: true,
+  weeks: BACK.map(([week]) => ({ week, title: episodeTitle(episode(week)) })),
+  voted: WED,
+  votedBy: "vote",
+  others: [{ title: "ReGen Civics Open Access Session", start: "2027-01-06T19:00:00.000Z", end: "2027-01-06T21:00:00.000Z" }],
+};
+export const LETTER_SESSIONS = BACK.map(([week, start]) => ({ week, title: episodeTitle(episode(week)), start: new Date(start) }));
 
 /** The same Season on November 2, two days before Week 6, with every week on the calendar. */
 export const RUNNING_NOW = "2026-11-02T18:00:00.000Z";

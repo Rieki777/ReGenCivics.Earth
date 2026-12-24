@@ -15,6 +15,7 @@ import { BlurImage } from "@/components/BlurImage";
 import { ShareButtons } from "@/components/ShareButtons";
 import { FollowControl } from "@/components/crowdpool/FollowControl";
 import { cdnImg } from "@/lib/utils";
+import { placeLine } from "@/lib/placeLine";
 
 export function ProjectHeader({
   name,
@@ -46,7 +47,7 @@ export function ProjectHeader({
   followsProject: boolean;
   shareText: string;
 }) {
-  const place = [location, country].filter((p) => p && p.trim()).join(", ");
+  const place = placeLine(location, country);
 
   return (
     <header className="bg-white/95 backdrop-blur rounded-3xl light-form-island overflow-hidden shadow-xl">

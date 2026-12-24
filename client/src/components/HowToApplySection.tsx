@@ -78,19 +78,17 @@ export function HowToApplySection() {
                 className={`w-10 h-10 rounded-full flex items-center justify-center font-bold flex-shrink-0 ${
                   step.highlight
                     ? "bg-[#7dd87d] text-[#1a472a]"
-                    : "bg-[#7dd87d]/20 text-[#7dd87d]"
+                    : "bg-[#0d2818]/70 border border-[#7dd87d]/50 text-[#9de89d]"
                 }`}
               >
                 {step.num}
               </div>
               <div>
                 <h3 className="font-bold text-white mb-2">{step.title}</h3>
-                <p className="text-white/60 text-sm">{step.desc}</p>
+                <p className="text-white/85 text-sm">{step.desc}</p>
                 {step.link && (
-                  <Link href={step.link}>
-                    <span className="inline-flex items-center gap-1 text-[#7dd87d] text-sm font-medium hover:underline cursor-pointer mt-2">
-                      {step.linkText} <ArrowRight className="w-3 h-3" />
-                    </span>
+                  <Link href={step.link} className="inline-flex items-center gap-1 min-h-6 pointer-coarse:min-h-11 text-[#9de89d] text-sm font-medium hover:underline mt-2">
+                    {step.linkText} <ArrowRight className="w-3 h-3" aria-hidden="true" />
                   </Link>
                 )}
               </div>

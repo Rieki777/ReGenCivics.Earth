@@ -1,0 +1,219 @@
+name: Member walk
+
+# Invented people walk through the running site the way real ones do, on a
+# phone and on a computer: a new visitor, a member, a land steward, an admin
+# (scripts/member-walk). It finds what only shows when somebody signs in and
+# does things: a form that doesn't save, a page that errors for a new member,
+# an admin screen that times out.
+#
+#   Actions, "Member walk", "Run workflow"          one click, any branch
+#   git push origin HEAD:walk/<name>                the same, from a terminal
+#   gh workflow run member-walk.yml --ref <branch> -f audit=true
+#                                                   the readability audit instead,
+#                                                   signed in as a member and as an admin
+#
+# Read the table on the run's summary page; the pictures are in its download.
+# Everything happens on GitHub's machine: its own database, no secrets, and
+# letters go to a mailbox that throws them away. It runs on every push to main
+# and is not a required check.
+
+on:
+  workflow_dispatch:
+    inputs:
+      audit:
+        description: "Run the readability audit on every page, signed in, instead of the walk"
+        type: boolean
+        default: false
+  push:
+    branches: [main, "walk/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: member-walk-${{ github.ref }}-${{ inputs.audit && 'audit' || 'walk' }}
+  cancel-in-progress: true
+
+env:
+  DATABASE_URL: mysql://root:ci@127.0.0.1:3306/regen_ci
+  JWT_SECRET: ci-test-secret
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # A change to the walk alone walks through the same build again.
+      - name: The same build as last time, if the site is unchanged
+        id: built
+        if: startsWith(github.ref, 'refs/heads/walk/')
+        uses: actions/cache@v5
+        with:
+          path: dist
+          key: member-walk-${{ hashFiles('client/**', 'server/**', 'shared/**', 'vite.config.ts', 'pnpm-lock.yaml', 'scripts/build-server.mjs', 'scripts/vendorChunks.ts', 'scripts/precacheList.ts', 'scripts/prerender-blog.mjs') }}
+
+      - uses: pnpm/action-setup@v4
+        if: steps.built.outputs.cache-hit != 'true'
+
+      - uses: actions/setup-node@v7
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # `pnpm build` without the typecheck and the asset checks, which CI runs.
+      - name: Build
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          export NODE_ENV=production VITE_APP_ID=ci-build
+          pnpm exec vite build
+          node scripts/build-server.mjs
+          node scripts/prerender-blog.mjs
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: dist
+          retention-days: 1
+
+  walk:
+    if: ${{ !inputs.audit }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        who: [visitor, member, steward, admin]
+    services: &database
+      mysql:
+        image: mysql:9.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci
+          MYSQL_DATABASE: regen_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci"
+          --health-interval=3s
+          --health-timeout=5s
+          --health-retries=30
+    steps:
+      - &checkout
+        uses: actions/checkout@v7
+      - &pnpm
+        uses: pnpm/action-setup@v4
+      - &node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - &site
+        uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: dist
+      - &tools
+        name: Install the tools and a browser
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps --only-shell chromium
+      - name: The walk's own checks still bite
+        if: matrix.who == 'visitor'
+        run: node scripts/member-walk/selftest.mjs
+
+      - name: On a phone
+        if: ${{ !cancelled() }}
+        run: |
+          node scripts/member-walk/fresh.mjs
+          node scripts/member-walk/serve.mjs node scripts/member-walk/run.mjs --walk ${{ matrix.who }} --screen phone
+
+      - name: On a phone with its browser's bars showing
+        if: ${{ !cancelled() }}
+        run: |
+          node scripts/member-walk/fresh.mjs
+          node scripts/member-walk/serve.mjs node scripts/member-walk/run.mjs --walk ${{ matrix.who }} --screen short
+
+      - name: On a computer
+        if: ${{ !cancelled() }}
+        run: |
+          node scripts/member-walk/fresh.mjs
+          node scripts/member-walk/serve.mjs node scripts/member-walk/run.mjs --walk ${{ matrix.who }} --screen computer
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: walk-${{ matrix.who }}
+          path: scripts/member-walk/out
+          retention-days: 14
+          if-no-files-found: ignore
+
+  report:
+    name: The page to read
+    if: ${{ always() && !inputs.audit && !cancelled() }}
+    needs: walk
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: walk-*
+          path: walks
+      - name: Write it
+        run: |
+          mkdir -p walks
+          node scripts/member-walk/report.mjs walks
+      - uses: actions/upload-artifact@v7
+        id: pictures
+        with:
+          name: the-walk-with-pictures
+          path: walks
+          retention-days: 14
+      - name: Show it
+        run: |
+          {
+            cat walks/summary.md
+            echo "[Download the walk with its pictures](${{ steps.pictures.outputs.artifact-url }}) and open index.html."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  readability:
+    if: ${{ inputs.audit }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        as: [user, admin]
+    services: *database
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *site
+      - *tools
+      - name: Audit
+        run: |
+          node scripts/member-walk/fresh.mjs
+          export AUDIT_SESSION=$(node scripts/member-walk/session.mjs ${{ matrix.as }})
+          node scripts/member-walk/serve.mjs node harness/audit-live.mjs --base http://localhost:3999 --as ${{ matrix.as }}
+      - name: Findings on the summary page
+        if: always()
+        run: head -c 900000 harness/shots/live/${{ matrix.as }}.md >> "$GITHUB_STEP_SUMMARY" || echo "The audit wrote nothing." >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the findings and pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: audit-${{ matrix.as }}
+          path: harness/shots/live
+          retention-days: 14
+          if-no-files-found: ignore

@@ -42,6 +42,7 @@ import { useAuth } from '@/_core/hooks/useAuth';
 import { CalendarCta } from "@/components/CalendarCta";
 import { CalendarFeedUrls } from "@/components/CalendarFeedUrls";
 import { CalendarOptions } from "@/components/CalendarOptions";
+import { useSeasonStanding } from "@/components/CallTimeVoteNudge";
 import { useLivePause } from "@/components/LivePauseNotice";
 import { QuietSchedule } from "@/components/schedule/QuietSchedule";
 import { useSeasonWeeks } from "@/components/schedule/SeasonRecordings";
@@ -129,6 +130,7 @@ export default function Schedule() {
   // A paused series (Admin > Events, shared/livePause.ts): its sessions leave
   // the Upcoming list and the pause notice takes the next-session card's place.
   const pause = useLivePause();
+  const { voteOpen } = useSeasonStanding();
   const isPausedEvent = (e: any) => {
     const series = liveSeriesOf(e);
     return series != null && pause[series];
@@ -238,6 +240,7 @@ export default function Schedule() {
           setReminderPhone('');
           setTimeout(() => setReminderSuccess(null), 8000);
         },
+        onError: (error) => { toast.error(`${error.message || "That didn't go through."} Your address is still here.`); },
       }
     );
   };
@@ -345,7 +348,7 @@ export default function Schedule() {
 
   return (
     <PageWrapper>
-    <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#2d5a3d] to-[#1a472a]">
+    <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#214731] to-[#1a472a]">
       {/* Open Session Announcement Banner. Gone while Open Access is paused. */}
       {openAccessOn && nextOpenAccessSession && nextOpenStart && (
         <div className="bg-[#0d2818]/85 border-b border-[#7dd87d]/40 px-4 py-3 text-center">
@@ -403,7 +406,12 @@ export default function Schedule() {
             height="1080"
             loading="lazy"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#1a472a]/70 via-[#1a472a]/50 to-[#1a472a]" />
+          {/* The veil was light in the middle, where the words are: the
+              heading's green word and the line under it read 2.4 to 3.4:1 on
+              the photo (UI audit, 2026-12-23). A shade behind the words was
+              cut off by the hero's own edge on phones, so the veil is darker:
+              over pure white the green word is 3.3:1 at 80%, 2.94:1 at 75%. */}
+          <div className="absolute inset-0 bg-gradient-to-b from-[#1a472a]/85 via-[#1a472a]/80 to-[#1a472a]" />
         </div>
         
         <div className="relative z-10 container mx-auto px-4 text-center">
@@ -416,19 +424,21 @@ export default function Schedule() {
             Upcoming <span className="text-[#7dd87d]">Episodes</span>
           </h1>
           
-          <p className="text-xl text-white/80 max-w-2xl mx-auto safe-prose">
+          <p className="text-xl text-white/90 max-w-2xl mx-auto safe-prose">
             Join our gatherings and be part of the ReGenerative Renaissance. Add events to your calendar and tune in!
           </p>
-          <div className="mt-8">
-            <VoteCallTimesCta />
-          </div>
+          {voteOpen && (
+            <div className="mt-8">
+              <VoteCallTimesCta />
+            </div>
+          )}
         </div>
       </section>
 
       {/* The next open session, then the three ways to subscribe. */}
       {nextOpenCard}
 
-      {!pause.any && <CalendarOptions />}
+      {!pause.season2 && <CalendarOptions openAccess={!pause.open_access} />}
 
       {/* Live call join info */}
       <section className="py-12 px-4">
@@ -457,10 +467,10 @@ export default function Schedule() {
 
       {/* The floor under every one-click subscribe path above. See the
           component for why a copyable URL has to exist alongside the buttons. */}
-      {!pause.any && (
+      {!pause.season2 && (
       <section className="py-8 px-4 bg-[#0d2818]/70">
         <div className="container mx-auto max-w-4xl">
-          <CalendarFeedUrls />
+          <CalendarFeedUrls openAccess={!pause.open_access} />
         </div>
       </section>
       )}

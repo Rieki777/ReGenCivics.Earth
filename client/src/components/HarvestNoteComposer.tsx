@@ -18,6 +18,7 @@ import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Check, CloudOff, Loader2, Mic, Square, X } from "lucide-react";
+import { useUnsentWork } from "@/hooks/useUnsentWork";
 
 const QUEUE_KEY = "harvest-offline-notes";
 
@@ -81,6 +82,10 @@ export function HarvestNoteComposer({ voiceEnabled }: { voiceEnabled: boolean })
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // A voice note being recorded, transcribed or attached and not yet saved is
+  // unsent work (lib/unsentWords.ts); the typed note counts as a field. The
+  // composer can sit in a dialog over any page, so it counts while drawn.
+  useUnsentWork(recording || transcribing || audioKey !== null, true, { drawn: textareaRef });
 
   const createMutation = trpc.quickNotes.create.useMutation();
   const transcribeMutation = trpc.quickNotes.transcribeVoice.useMutation();

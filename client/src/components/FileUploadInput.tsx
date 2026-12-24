@@ -7,6 +7,7 @@ import { useState, useRef } from 'react';
 import { Upload, X, FileIcon, Image as ImageIcon, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+import { useUnsentWork } from '@/hooks/useUnsentWork';
 
 interface UploadedFile {
   id: string;
@@ -35,6 +36,9 @@ export function FileUploadInput({
 }: FileUploadInputProps) {
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [isUploading, setIsUploading] = useState(false);
+  // An upload on its way is unsent work: a reload would cut it off
+  // (lib/unsentWords.ts). This one posts to /api/upload, not through tRPC.
+  useUnsentWork(isUploading);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const getFileIcon = (type: string) => {

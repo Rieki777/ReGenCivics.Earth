@@ -9,6 +9,7 @@
  */
 import { useMemo } from "react";
 import { trpc } from "@/lib/trpc";
+import { withNewDates } from "@shared/seasonReturn";
 import {
   ACTIVE_SEASON,
   SEASON_SCHEDULES,
@@ -28,9 +29,9 @@ export type SeasonSessionView = {
 };
 
 export function useSeasonSchedule(season: string = ACTIVE_SEASON, opts: { poll?: boolean } = {}) {
-  const config: SeasonScheduleConfig = SEASON_SCHEDULES[season] ?? SEASON_SCHEDULES[ACTIVE_SEASON];
+  const published: SeasonScheduleConfig = SEASON_SCHEDULES[season] ?? SEASON_SCHEDULES[ACTIVE_SEASON];
   const query = trpc.seasonSchedule.state.useQuery(
-    { season: config.season },
+    { season: published.season },
     {
       staleTime: 30_000,
       refetchInterval: opts.poll ? 10_000 : false,
@@ -38,6 +39,10 @@ export function useSeasonSchedule(season: string = ACTIVE_SEASON, opts: { poll?:
       retry: 1,
     },
   );
+
+  // Weeks that came back after a pause count from their new dates.
+  const newDates = query.data?.newDates;
+  const config = useMemo(() => withNewDates(published, newDates), [published, newDates]);
 
   const fallback = useMemo<SeasonSessionView[]>(
     () =>

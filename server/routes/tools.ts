@@ -14,6 +14,7 @@ import { cleanRepoUrl } from "@shared/interopTools";
 import { isToolKind, TOOL_DESCRIPTION_MAX, TOOL_NAME_MAX } from "@shared/toolLibrary";
 import { createPendingTool, fetchPublicPage, findToolByUrl } from "../lib/toolLibrary";
 import { applications, regenToolProjectUsage, regenTools } from "../../drizzle/schema";
+import { writingProcedure } from "../lib/mayWrite";
 
 /**
  * Public columns of a `regen_tools` row, aliased `t` in every query below.
@@ -203,7 +204,7 @@ export const toolsRouter = router({
     const db = await getDb();
     if (!db) return [];
     const [cats] = await db.execute(sql`
-      SELECT c.*, COUNT(m.toolId) as toolCount
+      SELECT c.*, COUNT(t.id) as toolCount
       FROM regen_tool_categories c
       LEFT JOIN regen_tool_category_map m ON m.categoryId = c.id
       LEFT JOIN regen_tools t ON t.id = m.toolId AND t.status = 'approved'
@@ -277,7 +278,7 @@ export const toolsRouter = router({
       toolKind: z.enum(["software", "physical", "service"]).optional(),
       regions: z.array(z.string().max(100)).max(30).optional(),
       problemStatements: z.array(z.string().max(300)).max(20).optional(),
-      categoryIds: z.array(z.number()).max(10).optional(),
+      categoryIds: z.array(z.number()).max(20).optional(),
       logoUrl: z.string().max(500).optional(),
       cardImageUrl: z.string().max(500).optional(),
       gettingStartedUrl: z.string().max(500).optional(),
@@ -323,7 +324,7 @@ export const toolsRouter = router({
     }),
 
   // Endorse a tool
-  endorse: protectedProcedure
+  endorse: writingProcedure
     .input(z.object({ toolId: z.number(), comment: z.string().max(500).optional() }))
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();
