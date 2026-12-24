@@ -102,8 +102,8 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
 
       <div role="status" className="mt-1 text-white/85">
         {data.sending ? (
-          <p className="flex items-center gap-2">
-            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#7dd87d]" aria-hidden="true" />
+          <p className="flex items-start gap-2">
+            <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-[#7dd87d]" aria-hidden="true" />
             Sending. {data.sent} of {people(list.length)} {data.sent === 1 ? "has" : "have"} it. The site carries on if you leave this page, and tries for a day if the mail service is down.
           </p>
         ) : pressed ? (
@@ -199,7 +199,7 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
       {data.sending && (
         <div className="mt-4">
           <Button type="button" size="sm" variant="outline" className={OUTLINE_ON_DARK} disabled={stop.isPending} onClick={() => stop.mutate({ series })}>
-            <Square className="mr-2 h-4 w-4" aria-hidden="true" />
+            <Square className="mr-2 h-3.5 w-3.5 fill-current" aria-hidden="true" />
             {stop.isPending ? "Stopping" : "Stop sending"}
           </Button>
           <p className="mt-2 text-white/75">The sessions stay as they are. You can send it to the rest later.</p>
