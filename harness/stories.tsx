@@ -1672,7 +1672,14 @@ export const STORIES: Record<string, Story> = {
         <div className="fixed bottom-56 left-0 z-50 h-14 w-80 border-y border-[#1a472a] bg-white" role="region" aria-label="Bar over the pinned photo" />
         {/* Sections that fade in on scroll, more than a screen down: their
             words are only measured if the audit really scrolls to them. */}
-        <div className="h-screen" aria-hidden="true" />
+        {/* A screen of plain words, which also gives the floating check words
+            to find under the pinned ring and square as the page is read down
+            (an empty spacer here left them over nothing). */}
+        <div className="min-h-screen space-y-3">
+          {Array.from({ length: 14 }, (_, i) => (
+            <p key={i}>Plain words in the page's flow, line {i + 1}: a land project and its people, the circles they keep and the work they share.</p>
+          ))}
+        </div>
         <AnimatedSection>
           <p className="text-[#c9d6c9]">Bad: faint words in a section that fades in on scroll</p>
           <p>Good: clear words in it</p>
