@@ -10,7 +10,7 @@ vi.mock("mysql2/promise", async () => ({ default: (await import("./test-stand-in
 vi.mock("./_core/email", async (original) => ({ ...(await original<object>()), sendEmail: h.sendEmail }));
 vi.mock("./_core/googlecal", () => ({ removeSeriesFromGoogleCalendar: async () => undefined, pushEventToGoogleCalendar: async () => undefined }));
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { resetStandIn, standInDb, untilQuiet } from "./test-stand-in-db";
 import {
   applications, emailLogs, eventAutoReminderDeliveries, eventAutoReminderSends, eventAutoReminders, eventSignups, events,
@@ -108,7 +108,7 @@ async function putPeople(): Promise<void> {
   await put(applications, [
     { id: 1, userId: 11, status: "approved" }, { id: 2, userId: 12, status: "active" }, { id: 3, userId: 13, status: "submitted" },
     { id: 4, userId: 12, status: "approved" }, { id: 5, userId: 14, status: "approved" },
-    { id: 6, userId: 15, status: "active", season: 1 }, { id: 7, userId: 16, status: "approved", season: 3 },
+    { id: 6, userId: 15, status: "active", season: 1, projectName: "Old Orchard" }, { id: 7, userId: 16, status: "approved", season: 3, projectName: "Far Hill" },
   ]);
   await put(newsletterSubscribers, [
     sub("asked@example.org"), sub("maya@example.org"), sub("newsletter-only@example.org"), sub("muted@example.org", { prefSeason2: 0 }),
@@ -158,8 +158,9 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], now });
   // What the real one leaves behind for each letter the provider takes.
   h.sendEmail.mockReset().mockImplementation(async (m) => {
-    await put(emailLogs, [{ recipientEmail: [m.to].flat()[0], subject: m.subject, template: m.template, inquiryType: m.inquiryType, inquiryId: m.inquiryId, status: "sent", sentAt: new Date() }]);
-    return { id: `re_${nextLog++}`, status: "sent" };
+    const id = `re_${nextLog++}`;
+    await put(emailLogs, [{ recipientEmail: [m.to].flat()[0], subject: m.subject, template: m.template, inquiryType: m.inquiryType, inquiryId: m.inquiryId, status: "sent", sentAt: new Date(), resendEmailId: id }]);
+    return { id, status: "sent" };
   });
   vi.spyOn(console, "log").mockImplementation(() => {});
   resetStandIn();
@@ -303,6 +304,81 @@ describe("the vote after that", () => {
     expect(letters().every((l) => l.subject === "Season Two now meets Wednesdays at 10am Pacific")).toBe(true);
   });
 
+  describe("telling everyone about it", () => {
+    const told = () => letters().filter((l) => l.template === "season_schedule_moved").map((l) => l.to.toLowerCase()).sort();
+    const everyone = ["asked@example.org", ALWAYS, "friend@example.org", "kai@example.org", "maya@example.org"].sort();
+    const down = async (m: { to: string; subject: string; template: string; inquiryType: string; inquiryId: number }) => {
+      await put(emailLogs, [{ recipientEmail: [m.to].flat()[0], subject: m.subject, template: m.template, inquiryType: m.inquiryType, inquiryId: m.inquiryId, status: "failed", bounceReason: "fetch failed", sentAt: new Date() }]);
+      return { id: null, status: "provider_error" };
+    };
+    const mailBack = () => {
+      const real = h.sendEmail.getMockImplementation()!;
+      return () => h.sendEmail.mockReset().mockImplementation(real);
+    };
+    beforeEach(async () => { await putPeople(); await bringBack(); await pressAndSend(); h.sendEmail.mockClear(); await saturdayLeadsFor(25); });
+
+    it("goes on until everyone has heard, once each, when the mail service is down at that moment", async () => {
+      const back = mailBack();
+      h.sendEmail.mockImplementation(down);
+      await syncSeasonSchedules({ force: true });
+      await syncSeasonSchedules({ force: true });
+      expect(await dates()).toMatchObject({ 7: "2027-01-30T19:00:00.000Z" });
+      // Two tries a run are enough to know.
+      expect(h.sendEmail).toHaveBeenCalledTimes(4);
+      back();
+      await syncSeasonSchedules({ force: true });
+      await syncSeasonSchedules({ force: true });
+      expect(told()).toEqual(everyone);
+      expect(await letterCard()).toMatchObject({ sent: 5, left: 0, outdatedWeeks: [] });
+    });
+
+    it("a server that stops after two leaves the rest to the next run, with the same words and the same key", async () => {
+      const real = h.sendEmail.getMockImplementation()!;
+      let n = 0;
+      h.sendEmail.mockImplementation(async (m) => {
+        if (++n > 2) throw new Error("the server went away");
+        return real(m);
+      });
+      await syncSeasonSchedules({ force: true });
+      const cut = h.sendEmail.mock.calls[2]![0];
+      h.sendEmail.mockReset().mockImplementation(real);
+      goTo("2027-01-15T18:20:00Z");
+      await syncSeasonSchedules({ force: true });
+      expect(letters()).toHaveLength(3);
+      const again = h.sendEmail.mock.calls.map(([m]) => m).find((m) => m.to === cut.to)!;
+      expect([again.idempotencyKey, again.html]).toEqual([cut.idempotencyKey, cut.html]);
+    });
+
+    it("gives up after a day, and then the card knows who still holds the old dates", async () => {
+      const back = mailBack();
+      h.sendEmail.mockImplementation(down);
+      await syncSeasonSchedules({ force: true });
+      back();
+      goTo("2027-01-16T19:00:00Z");
+      await syncSeasonSchedules({ force: true });
+      expect(h.sendEmail).not.toHaveBeenCalled();
+      expect(await letterCard()).toMatchObject({ sent: 0, left: 5, outdatedWeeks: REST });
+      await pressAndSend();
+      expect(letters().every((l) => l.subject === "New dates for Season Two: Saturdays at 11am Pacific" && l.html.includes("These dates replace the ones in our letter of January 15."))).toBe(true);
+      expect(letters()).toHaveLength(5);
+    });
+  });
+
+  it("after a pause by mistake it still tells everyone who had the first letter", async () => {
+    await putPeople();
+    await bringBack();
+    await pressAndSend();
+    const events2 = eventsRouter.createCaller(ctx("admin"));
+    await events2.adminSetLivePause({ series: "season2", paused: true });
+    goTo("2027-01-15T18:02:00Z");
+    await events2.adminSetLivePause({ series: "season2", paused: false });
+    h.sendEmail.mockClear();
+    await saturdayLeadsFor(25);
+    await syncSeasonSchedules({ force: true });
+    expect(letters().map((l) => l.to.toLowerCase()).sort()).toEqual(["asked@example.org", ALWAYS, "friend@example.org", "kai@example.org", "maya@example.org"].sort());
+    expect(letters()[0]!.subject).toBe("Season Two now meets Saturdays at 11am Pacific");
+  });
+
   describe("with a time the admin set by hand", () => {
     const SUN: SeasonSlotTime = { key: "sun", hourPT: 9 };
     const vote = () => schedule().setSlots({ voterKey: "voter-hill-1", slots: ["sat"], projectName: "Hill Farm" });
@@ -356,6 +432,30 @@ describe("the letter", () => {
     expect(h.sendEmail).not.toHaveBeenCalled();
   });
 
+  it("counts a project of the last week of September in, and names the ones another Season's number leaves out", async () => {
+    // Season 2 was closed that week, so it was stamped 3 and then welcomed into Season Two (ADR-67).
+    await put(users, [{ id: 17, email: "september@example.org", name: "September" }]);
+    await put(applications, [{ id: 8, userId: 17, status: "approved", season: 3, projectName: "September Farm", submittedAt: new Date("2026-09-25T18:00:00Z") }]);
+    await bringBack();
+    const card = await letterCard();
+    expect(card.people).toContainEqual(expect.objectContaining({ email: "september@example.org", reason: "project" }));
+    // Season 1 is over. Its projects were not forgotten.
+    expect(card.leftOut).toEqual([{ project: "Far Hill", season: 3 }]);
+    goTo("2027-01-20T18:05:00Z");
+    const { runAutoEventReminders } = await import("./jobs/eventReminders");
+    await runAutoEventReminders(new Date(now));
+    expect(reached()).toContain("september@example.org");
+    expect(reached().filter((to) => /season-(one|three)/.test(to))).toEqual([]);
+  });
+
+  it("whoever signs up once the letter is out read the date on the site, and is not offered it", async () => {
+    await bringBack();
+    await pressAndSend();
+    goTo("2027-01-17T18:00:00Z");
+    await put(eventSignups, [{ eventId: 107, email: "new-here@example.org", name: "New", signupType: "reminder", createdAt: new Date(now) }]);
+    expect(await letterCard()).toMatchObject({ sent: 5, left: 0 });
+  });
+
   it("goes to each person once on a press, however often it is pressed or the timer looks", async () => {
     await bringBack();
     await runReturnLetter("season2", { delayMs: 0 });
@@ -396,11 +496,21 @@ describe("the letter", () => {
     expect(card.maybe.map((p) => p.email).sort()).toEqual(["asked@example.org", "back-then@example.org"]);
   });
 
+  it("someone on the newsletter already who used its form that week may have asked; someone who only stopped mail did not", async () => {
+    await put(newsletterSubscribers, [sub("member@example.org", { source: "homepage", createdAt: new Date("2025-05-01T00:00:00Z") })]);
+    // The letter as the site logged it before it had a name.
+    await put(emailLogs, [{ recipientEmail: "member@example.org", subject: "Confirm your ReGen Civics newsletter subscription", template: null, inquiryType: null, status: "sent", sentAt: new Date("2026-12-24T18:00:00Z") }]);
+    const { muteTopic } = await import("./lib/emailPrefs");
+    await muteTopic("guest@example.org", "events");
+    await bringBack();
+    expect((await letterCard()).maybe.map((p) => p.email).sort()).toEqual(["member@example.org", "newsletter-only@example.org"]);
+  });
+
   it("asking on the schedule page puts someone on the list, once they press the link in the letter that asks them to confirm", async () => {
     await bringBack();
     const visitor = newsletterRouter.createCaller(ctx());
-    // On the newsletter since long ago, with Season letters stopped. Now they want the dates.
-    await put(newsletterSubscribers, [sub("again@example.org", { source: "homepage", prefSeason2: 0, createdAt: new Date("2025-05-01T00:00:00Z") })]);
+    // On the newsletter since long ago, with Season letters stopped and all mail paused. Now they want the dates.
+    await put(newsletterSubscribers, [sub("again@example.org", { source: "homepage", prefSeason2: 0, marketingPausedUntil: new Date("2027-02-10T00:00:00Z"), createdAt: new Date("2025-05-01T00:00:00Z") })]);
     for (const email of ["Again@example.org", "brand-new@example.org"]) await visitor.subscribe({ email: email.toLowerCase(), source: "quiet_schedule" });
     const list = async () => (await letterCard()).people.map((p) => p.email);
     expect(await list()).not.toContain("again@example.org");
@@ -420,6 +530,16 @@ describe("the letter", () => {
     expect([...card.people, ...card.maybe].map((p) => p.email.toLowerCase()).sort()).toEqual([ALWAYS, "friend@example.org"].sort());
     await pressAndSend("season2", true);
     expect(reached()).toEqual([ALWAYS, "friend@example.org"].sort());
+  });
+
+  it("someone who left before leaving showed on the row is known by the letter that led them out, up to 2027", async () => {
+    await bringBack();
+    const leaving = (recipientEmail: string, sentAt: string) => ({ recipientEmail, subject: "Confirm your ReGen Civics email choices", template: "unsubscribe_confirm", status: "sent", sentAt: new Date(sentAt) });
+    // Anyone can have that letter sent to a project, so later ones say nothing.
+    await put(emailLogs, [leaving("kai@example.org", "2027-01-02T00:00:00Z")]);
+    expect((await letterCard()).people.map((p) => p.email)).toContain("kai@example.org");
+    await put(emailLogs, [leaving("Kai@example.org", "2026-12-20T00:00:00Z")]);
+    expect((await letterCard()).people.map((p) => p.email)).not.toContain("kai@example.org");
   });
 
   it("finishes by itself after the hourly limit or a deploy cut it short", async () => {
@@ -482,6 +602,98 @@ describe("the letter", () => {
     await letItSend(finishReturnLetters());
     expect(reached()).toEqual(everybody);
     expect(await letterCard()).toMatchObject({ sent: 5, left: 0, failed: [], sending: false });
+  });
+
+  describe("taken by the mail service, and then reported as never sent", () => {
+    const report = (email: string, bounceReason: string) =>
+      db().update(emailLogs).set({ status: "failed", bounceReason }).where(and(eq(emailLogs.recipientEmail, email), eq(emailLogs.template, "live_sessions_back")));
+
+    it("goes out again an hour later, as a new letter, and the vote is not held up meanwhile", async () => {
+      await bringBack();
+      await pressAndSend();
+      const [first] = h.sendEmail.mock.calls.map(([m]) => m).filter((m) => m.to === "kai@example.org");
+      await report("kai@example.org", "reached_daily_quota");
+      expect(await letterCard()).toMatchObject({ sent: 4, left: 1, cameBack: 1, failed: [], sending: false });
+      h.sendEmail.mockClear();
+      goTo("2027-01-15T18:30:00Z");
+      await letItSend(finishReturnLetters());
+      expect(h.sendEmail).not.toHaveBeenCalled();
+      goTo("2027-01-15T19:10:00Z");
+      await letItSend(finishReturnLetters());
+      expect(reached()).toEqual(["kai@example.org"]);
+      // Under the old key the mail service would only say that it has been used.
+      expect(h.sendEmail.mock.calls[0]![0].idempotencyKey).toBe(`${first.idempotencyKey}/1`);
+      await letItSend(finishReturnLetters());
+      expect(letters()).toHaveLength(1);
+      expect(await letterCard()).toMatchObject({ sent: 5, left: 0, cameBack: 0 });
+    });
+
+    it("an address the mail service will not write to is named, and not tried again", async () => {
+      await bringBack();
+      await pressAndSend();
+      await report("kai@example.org", "Suppressed: on the suppression list");
+      h.sendEmail.mockClear();
+      goTo("2027-01-15T20:00:00Z");
+      await letItSend(finishReturnLetters());
+      expect(h.sendEmail).not.toHaveBeenCalled();
+      expect(await letterCard()).toMatchObject({ sent: 4, left: 0, failed: ["kai@example.org"], cameBack: 0 });
+    });
+  });
+
+  it("a second try is the first one word for word, so the mail service answers for it as it did", async () => {
+    await bringBack();
+    const real = h.sendEmail.getMockImplementation()!;
+    h.sendEmail.mockImplementation(async () => ({ id: null, status: "provider_error" }));
+    await pressAndSend();
+    const tried = h.sendEmail.mock.calls[0]![0];
+    h.sendEmail.mockReset().mockImplementation(real);
+    goTo("2027-01-15T18:25:00Z");
+    await letItSend(finishReturnLetters());
+    const again = h.sendEmail.mock.calls.map(([m]) => m).find((m) => m.to === tried.to)!;
+    expect(again).toEqual(tried);
+  });
+
+  describe("a week moved or cancelled by hand after it went out", () => {
+    const move = (week: number, to: string) => db().update(events).set({ startTime: new Date(to), manualOverride: 1 }).where(eq(events.id, 100 + week));
+
+    it("the card counts who holds the old date, and a press sends them the new ones", async () => {
+      await bringBack();
+      await pressAndSend();
+      await move(8, "2027-02-04T20:00:00Z");
+      const card = await letterCard();
+      expect(card).toMatchObject({ sent: 0, left: 5, outdatedWeeks: [8] });
+      expect(card.people.every((p) => p.outdated && p.earlier != null)).toBe(true);
+      h.sendEmail.mockClear();
+      await finishReturnLetters();
+      expect(h.sendEmail).not.toHaveBeenCalled(); // only on a press
+      await pressAndSend();
+      expect(reached()).toEqual(everybody);
+      for (const l of letters()) {
+        expect(l.subject).toBe("New dates for Season Two: Wednesdays at 10am Pacific");
+        expect(l.html).toContain("These dates replace the ones in our letter of January 15.");
+        expect(l.html).toContain("Thursday, February 4 at 12:00 PM PST");
+      }
+      expect(await letterCard()).toMatchObject({ sent: 5, left: 0, outdatedWeeks: [] });
+    });
+
+    it("someone whose one session is cancelled hears too, though they are on the list for nothing now", async () => {
+      await bringBack();
+      await pressAndSend();
+      await db().update(events).set({ status: "cancelled" }).where(eq(events.id, 108));
+      expect((await letterCard()).people).toContainEqual(expect.objectContaining({ email: "friend@example.org", reason: "reader", outdated: true }));
+      h.sendEmail.mockClear();
+      await pressAndSend();
+      expect(reached()).toEqual(everybody);
+      expect(letters().find((l) => l.to === "friend@example.org")!.html).toContain("You had our letter about these sessions.");
+    });
+
+    it("a date that has passed is nobody's old date", async () => {
+      await bringBack();
+      await pressAndSend();
+      await move(7, "2027-01-28T20:00:00Z");
+      goTo("2027-01-27T19:00:00Z");
+      expect(await letterCard()).toMatchObject({ sent: 5, left: 0, outdatedWeeks: [] });
+    });
   });
 
   it("one letter that keeps failing does not hold up the others", async () => {
@@ -594,10 +806,12 @@ describe("the letter", () => {
     await pressAndSend();
     expect(letters()).toHaveLength(2);
     h.sendEmail.mockReset().mockImplementation(real);
-    expect(await letterCard()).toMatchObject({ sent: 2, left: 3, sending: false });
+    // Two hold the old date. The rest have none yet.
+    expect(await letterCard()).toMatchObject({ sent: 0, left: 5, outdatedWeeks: [7], sending: false });
     await pressAndSend();
-    expect(letters()).toHaveLength(3);
-    expect(letters()[0]!.html).toContain("Thursday, January 28 at 12:00 PM PST");
+    expect(letters()).toHaveLength(5);
+    expect(letters().every((l) => l.html.includes("Thursday, January 28 at 12:00 PM PST"))).toBe(true);
+    expect(letters().filter((l) => l.html.includes("These dates replace the ones"))).toHaveLength(2);
   });
 
   it("everyone who had it hears when the vote moves the Season, except whoever stopped Season letters since", async () => {
@@ -712,7 +926,7 @@ describe("the Circle", () => {
     await circleAdmin().adminSetPaused({ paused: false });
     await syncInteropCircle({ force: true });
     expect(h.sendEmail).not.toHaveBeenCalled();
-    expect((await letterCard("interop_circle")).people).toEqual([{ email: "bo@example.org", name: "Bo", reason: "circle", fate: null, earlier: null }]);
+    expect((await letterCard("interop_circle")).people).toEqual([{ email: "bo@example.org", name: "Bo", reason: "circle", fate: null, earlier: null, outdated: false }]);
     await pressAndSend("interop_circle");
     await runReturnLetter("interop_circle", { delayMs: 0 });
     expect(letters()).toHaveLength(1);
@@ -720,12 +934,35 @@ describe("the Circle", () => {
     expect(letters()[0]!.subject).toMatch(/^The Interoperability Circle is back: /);
   });
 
-  it("leaves out whoever stopped all our mail, or paused it", async () => {
-    await put(eventSignups, ["off@example.org", "resting@example.org"].map((email) => ({ eventId: 300, email, signupType: "reminder" })));
+  it("leaves out whoever stopped all our mail, or paused it, and nobody who only stopped the Season's", async () => {
+    await put(eventSignups, ["off@example.org", "resting@example.org", "both@example.org"].map((email) => ({ eventId: 300, email, signupType: "reminder" })));
     await put(newsletterSubscribers, [sub("off@example.org", { isActive: 0 }), sub("resting@example.org", { marketingPausedUntil: new Date("2027-06-01T00:00:00Z") })]);
+    // In the Season too, and not on the newsletter: they used the stop link in its letter.
+    const { muteTopic } = await import("./lib/emailPrefs");
+    await muteTopic("both@example.org", "season2");
     await circleAdmin().adminSetPaused({ paused: false });
     await syncInteropCircle({ force: true });
-    expect((await letterCard("interop_circle")).people.map((p) => p.email)).toEqual(["bo@example.org"]);
+    expect((await letterCard("interop_circle")).people.map((p) => p.email).sort()).toEqual(["bo@example.org", "both@example.org"]);
+  });
+
+  it("its reminders stop for someone who turns event mail off, and start again when they sign up again", async () => {
+    const { muteTopic } = await import("./lib/emailPrefs");
+    const { resolveAutoReminderRecipients } = await import("./jobs/eventReminders");
+    await circleAdmin().adminSetPaused({ paused: false });
+    await syncInteropCircle({ force: true });
+    const [next] = (await db().select().from(events).where(eq(events.season, INTEROP_CIRCLE_SEASON))).filter((e) => e.status === "upcoming");
+    const remind = async () => (await resolveAutoReminderRecipients({ eventId: next!.id, audienceMode: "custom", audienceConfig: { includeEventSignups: true } })).map((r) => r.email).filter((e) => e !== ALWAYS);
+    // Stopping the Season's letters says nothing about these.
+    await muteTopic("bo@example.org", "season2");
+    expect(await remind()).toEqual(["bo@example.org"]);
+    vi.setSystemTime(Date.now() + 60_000);
+    await muteTopic("bo@example.org", "events");
+    await db().update(newsletterSubscribers).set({ updatedAt: new Date() }).where(eq(newsletterSubscribers.email, "bo@example.org"));
+    expect(await remind()).toEqual([]);
+    vi.setSystemTime(Date.now() + 60_000);
+    const { addCircleSignups } = await import("./lib/interopCircle");
+    await addCircleSignups(db() as never, [next!.id], [{ email: "bo@example.org", name: "Bo" }]);
+    expect(await remind()).toEqual(["bo@example.org"]);
   });
 
   it("meets at the hour an admin offers, which is the one its letter names", async () => {

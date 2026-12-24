@@ -12,14 +12,19 @@ import {
   MARKETING_PAUSE_DAYS,
   type EmailTopicKey,
 } from "../../shared/emailPrefs";
-import { emailsBlockingTopic, ensurePrefsRow, getNewsletterSubscriberByEmail, getSubscribersForTopic, updateNewsletterPrefs } from "../db/newsletter";
+import { emailsBlockingTopic, optedOut, ensurePrefsRow, getNewsletterSubscriberByEmail, getSubscribersForTopic, updateNewsletterPrefs } from "../db/newsletter";
 import { ENV } from "../_core/env";
 
 const PREFS_PURPOSE = "newsletter-prefs";
-const PREFS_TTL = "365d";
+const PREFS_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 
-export async function buildPrefsToken(email: string): Promise<string> {
-  return signEmailLink({ email, purpose: PREFS_PURPOSE }, PREFS_TTL);
+/**
+ * `from` is when the link was signed. A letter that may be sent again gives a
+ * fixed one, so the second try is the first one word for word and the mail
+ * service answers for it as it did, or should have, the first time.
+ */
+export async function buildPrefsToken(email: string, from: Date = new Date()): Promise<string> {
+  return signEmailLink({ email, purpose: PREFS_PURPOSE }, new Date(from.getTime() + PREFS_TTL_MS));
 }
 
 const LEGACY_UNSUB_PURPOSE = "newsletter-unsubscribe";
@@ -41,9 +46,9 @@ export function previewManagePreferencesUrl(opts?: { mute?: EmailTopicKey }): st
 
 export async function managePreferencesUrl(
   email: string,
-  opts?: { mute?: EmailTopicKey },
+  opts?: { mute?: EmailTopicKey; from?: Date },
 ): Promise<string> {
-  const token = await buildPrefsToken(email);
+  const token = await buildPrefsToken(email, opts?.from);
   const url = new URL("/email-preferences", ENV.appUrl);
   url.searchParams.set("token", token);
   if (opts?.mute && isEmailTopicKey(opts.mute)) url.searchParams.set("mute", opts.mute);
@@ -56,7 +61,7 @@ export async function audienceForTopic(topic: EmailTopicKey, opts?: { sources?: 
 }
 
 /** Newsletter identities that muted, paused, or unsubscribed from this topic. */
-export { emailsBlockingTopic };
+export { emailsBlockingTopic, optedOut };
 
 export type PublicPrefs = {
   email: string;

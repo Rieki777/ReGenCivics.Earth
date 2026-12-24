@@ -331,12 +331,17 @@ export const eventsRouter = router({
           .from(eventSignups)
           .where(and(eq(eventSignups.eventId, input.eventId), eq(eventSignups.email, input.email)))
           .limit(1);
+        // Asking again is the newer choice, also after turning reminders off
+        // (resolveAutoReminderRecipients). A place in the waitlist stays.
+        const askedAgain = existing?.signupType === "reminder" ? { createdAt: new Date() } : {};
         if (!existing || duplicateSignupNext(existing.cancelledAt) === "already") {
+          if (existing && askedAgain.createdAt) await database.update(eventSignups).set(askedAgain).where(eq(eventSignups.id, existing.id));
           return { success: true, alreadySignedUp: true, signupType: existing?.signupType ?? "reminder" };
         }
         await database
           .update(eventSignups)
           .set({
+            ...askedAgain,
             cancelledAt: null,
             signupType,
             name: input.name ?? existing.name,

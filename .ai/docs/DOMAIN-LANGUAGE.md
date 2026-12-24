@@ -419,7 +419,9 @@ The hub-side pipeline (ADR-46, matching amended by ADR-47) that carries on-chain
 
 **Return** (of a Season's or the Circle's live sessions). One press by an admin that ends a pause. For a Season it gives every week that has not met a new date, turns their reminders on and lifts the pause, all or nothing, and writes to nobody. The vote then moves those weeks counted from their new dates. Each return has an id (unix seconds). `shared/seasonReturn.ts`, ADR-97.
 
-**Return letter**. "The next dates are set": the letter the pause promised, sent on a separate press and once to each person per return. To someone who had an earlier return's letter it is "New dates for Season Two", and names the letter it replaces. Logged in `email_logs` as `live_sessions_back`, with the series as the inquiry type and the return's id. **Asked for the dates**: someone who used the form on the quiet `/schedule` page, known by the `newsletter_confirm` letter it sent them, logged with the inquiry type `session_dates`. `server/lib/returnLetter.ts`.
+**In Season Two** (of an accepted project). Its application is stamped 2, or stamped 3 and sent before October 1, 2026, Pacific (ADR-67). `inSeasonTwo` in `shared/incubatorSeason.ts`.
+
+**Return letter**. "The next dates are set": the letter the pause promised, sent on a separate press and once to each person per return. To someone who had one with other dates it is "New dates for Season Two", and names the letter it replaces. Logged in `email_logs` as `live_sessions_back`, with the series as the inquiry type and its own number, which is the return's for the first. **Holds an old date**: had a letter or notice, and a week in it has been moved or cancelled by hand since (`changedWeeks` in `shared/seasonReturn.ts`). **Asked for the dates**: someone who used the form on the quiet `/schedule` page, known by the `newsletter_confirm` letter it sent them, logged with the inquiry type `session_dates`. `server/lib/returnLetter.ts`.
 
 **Time set by hand**. A weekly time an admin chose, or a pin. While it stands there is no vote: no page or letter invites one or promises a move.
 

@@ -68,11 +68,15 @@ export function parseLetterFacts(v: unknown): LetterFacts | null {
 export interface ReturnLetterState {
   /** The return it announces. */
   returnId: number;
+  /** Its number in email_logs. The return's own for the first letter, a new one for each that carries other dates. */
+  letterId: number;
   /** ISO time an admin pressed Send. */
   pressedAt: string;
   by: number | null;
   /** ISO time the sending ended, or null while people are still to be written to. */
   closedAt: string | null;
+  /** It ended because everyone had been written to. What the mail service gives back after that is tried again. */
+  finished: boolean;
   /** The admin ticked the people who may have asked. */
   maybe: boolean;
   /** The dates they were looking at. The letter is made from these. */
@@ -88,9 +92,11 @@ export function parseReturnLetterState(raw: string | null | undefined): ReturnLe
     if (!facts) return null;
     return {
       returnId: v.returnId as number,
+      letterId: Number.isInteger(v.letterId) ? (v.letterId as number) : (v.returnId as number),
       pressedAt: v.pressedAt,
       by: Number.isInteger(v.by) ? (v.by as number) : null,
       closedAt: typeof v.closedAt === "string" ? v.closedAt : null,
+      finished: v.finished === true,
       maybe: v.maybe === true,
       facts,
     };
@@ -100,11 +106,69 @@ export function parseReturnLetterState(raw: string | null | undefined): ReturnLe
 }
 
 /**
+ * The dates in one letter, or in one notice of a new time. Its id is its
+ * number in email_logs, so whoever got it last holds these dates: that is how
+ * the site knows, once an admin has moved a week, who still has the old one.
+ */
+export interface ToldDates {
+  id: number;
+  kind: "letter" | "notice";
+  /** The return it was about, or null before the Season first came back. */
+  returnId: number | null;
+  /** ISO time it was sent off. */
+  at: string;
+  sessions: readonly { week: number | null; start: string }[];
+}
+
+/** Older ones than this say nothing any more: a Season has thirteen weeks. */
+const KEEP_TOLD = 30;
+
+export function parseToldDates(raw: string | null | undefined): ToldDates[] {
+  if (!raw) return [];
+  try {
+    const list = JSON.parse(raw) as Partial<ToldDates>[];
+    return Array.isArray(list)
+      ? list.filter((t): t is ToldDates => Number.isInteger(t?.id) && Number.isFinite(Date.parse(t.at ?? "")) && Array.isArray(t.sessions))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function addTold(told: readonly ToldDates[], next: ToldDates): ToldDates[] {
+  return [...told.filter((t) => t.id !== next.id), next].slice(-KEEP_TOLD);
+}
+
+/** A number no letter or notice has had: the time in seconds, or the next one free. */
+export function newLetterId(told: readonly ToldDates[], now: Date, after = 0): number {
+  return Math.max(Math.floor(now.getTime() / 1000), after + 1, ...told.map((t) => t.id + 1));
+}
+
+/** The weeks someone holds a date for that is still to come and no longer true: moved since, or cancelled. */
+export function changedWeeks(
+  told: Pick<ToldDates, "sessions">,
+  rows: readonly { week: number | null; startTime: Date | string; status: string }[],
+  now: Date,
+): number[] {
+  const stands = (s: ToldDates["sessions"][number]) =>
+    rows.some((r) => r.status === "upcoming" && r.week === s.week && new Date(r.startTime).getTime() === Date.parse(s.start));
+  return told.sessions.flatMap((s) => (s.week != null && Date.parse(s.start) > now.getTime() && !stands(s) ? [s.week] : []));
+}
+
+/** Whether a letter with these dates says the same as one already sent, for every session still to come. */
+export function sameDates(told: Pick<ToldDates, "sessions">, sessions: ToldDates["sessions"], now: Date): boolean {
+  const ahead = (list: ToldDates["sessions"]) =>
+    list.filter((s) => Date.parse(s.start) > now.getTime()).map((s) => `${s.week} ${Date.parse(s.start)}`).sort().join();
+  return ahead(told.sessions) === ahead(sessions);
+}
+
+/**
  * Sessions are back and nobody has been told. Until an admin sends the letter,
  * a vote that moves them writes to nobody: "now meets Saturdays" makes no sense
  * to someone who never heard there were dates, and the letter reads the dates
  * as they stand when it goes. Once a reminder for one of them has gone out,
- * people hold a date, and the syncs tell them (anyoneReminded).
+ * people hold a date, and the syncs tell them (anyoneReminded). So do people
+ * who had a letter about an earlier return (letterReaders).
  */
 export function returnLetterWaiting(back: Pick<SeasonReturn, "id"> | null, letter: ReturnLetterState | null): boolean {
   return back != null && letter?.returnId !== back.id;

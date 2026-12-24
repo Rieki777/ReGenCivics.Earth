@@ -19,7 +19,8 @@
  *      as handled, so the reminder job does not send "In 7 days" to a session
  *      five days out. Later reminders go out on time, carrying the new time.
  *   5. Emails everyone the sessions' reminders go to, once, with the new time
- *      and the sessions ahead, the way the Circle tells its members.
+ *      and the sessions ahead, the way the Circle tells its members. The notice
+ *      is saved before the first one goes, and later runs finish it.
  *
  * Calendar subscribers get the move through the feed, since the update bumps
  * updatedAt and so the ICS SEQUENCE.
@@ -37,24 +38,30 @@ import {
 } from "../../drizzle/schema";
 import { getDb, setSiteSetting } from "../db";
 import { getSiteSettings, lockSetting, saveSetting, type Tx } from "./siteSettings";
-import { APP_BASE_URL, sendEmail } from "../_core/email";
-import { withJobLock } from "./jobLock";
+import { APP_BASE_URL } from "../_core/email";
+import { addressKey, carryOn, givenBack, lettersLogged, neverArrives, wasTaken } from "./carriedLetter";
+import { withJobLock, type JobLock } from "./jobLock";
 import { communityTopicForAudience, resolveAutoReminderRecipients } from "../jobs/eventReminders";
 import { emailsBlockingTopic, managePreferencesUrl } from "./emailPrefs";
-import { providerAccepted } from "./emailAttempt";
-import { anyoneReminded, letterReaders } from "./returnLetterLog";
+import { SEASON_NOTICE_TEMPLATE, anyoneReminded, letterReaders } from "./returnLetterLog";
 import { SESSION_TIME_ZONE, sessionWhen, zoneName } from "@shared/sessionClock";
 import { liveSeriesOf } from "@shared/livePause";
 import { seasonProgress, takesTimeVotes, type SeasonPhase } from "@shared/seasonProgress";
 import {
+  LETTER_TRIES_MS,
+  addTold,
+  changedWeeks,
   movedByHand,
+  newLetterId,
   parseReturnLetterState,
   parseSeasonReturn,
+  parseToldDates,
   letterGoingOut,
   returnLetterWaiting,
   withNewDates,
   type ReturnLetterState,
   type SeasonReturn,
+  type ToldDates,
 } from "@shared/seasonReturn";
 import { isSeriesPaused } from "./livePause";
 import { isAlwaysIncluded } from "./reminderAlwaysInclude";
@@ -132,6 +139,10 @@ export type SeasonState = {
   back: SeasonReturn | null;
   /** The letter about it, once an admin has sent one. */
   returnLetter: ReturnLetterState | null;
+  /** The dates in each letter and notice so far. */
+  told: ToldDates[];
+  /** The last notice of a new time. */
+  notice: SeasonNotice | null;
   /** The time an admin set by hand; null while the vote or a pin decides. */
   held: SeasonSlotTime | null;
   /** By hand or by a pin: the vote moves nothing, so no page asks for one. */
@@ -170,7 +181,7 @@ export async function resolveSeasonState(
   clean: (raw: string | null | undefined) => string | null = plain,
 ): Promise<SeasonState> {
   const names = [
-    "offered", "follows_from", "pinned", "applied", "leader", "decided", "selection_videos", "held", "return", "return_letter",
+    "offered", "follows_from", "pinned", "applied", "leader", "decided", "selection_videos", "held", "return", "return_letter", "told", "notice",
   ] as const;
   const [settings, rows] = await Promise.all([
     getSiteSettings(names.map((name) => seasonSettingKey(config.season, name))),
@@ -180,7 +191,7 @@ export async function resolveSeasonState(
       return [];
     }),
   ]);
-  const [offeredRaw, followsRaw, pinnedRaw, appliedRaw, leaderRaw, decidedRaw, videosRaw, heldRaw, backRaw, letterRaw] = names.map(
+  const [offeredRaw, followsRaw, pinnedRaw, appliedRaw, leaderRaw, decidedRaw, videosRaw, heldRaw, backRaw, letterRaw, toldRaw, noticeRaw] = names.map(
     (name) => settings.get(seasonSettingKey(config.season, name)) ?? null,
   );
   const offered = parseOfferedTimes(offeredRaw, config.offered);
@@ -222,6 +233,8 @@ export async function resolveSeasonState(
     config: withNewDates(config, back?.weeks),
     back,
     returnLetter: parseReturnLetterState(letterRaw),
+    told: parseToldDates(toldRaw),
+    notice: parseSeasonNotice(noticeRaw),
     held,
     setByHand: held != null || (pinned != null && offered.some((o) => o.key === pinned)),
     voted: seasonSlot(voted.key, voted.hourPT),
@@ -461,15 +474,41 @@ export { sessionWhen };
  * a preferences link would do nothing for them; everyone else gets Manage
  * email preferences (ADR-55).
  */
-export async function moveFooterHtml(email: string, topic: ReturnType<typeof communityTopicForAudience>): Promise<string> {
+export async function moveFooterHtml(email: string, topic: ReturnType<typeof communityTopicForAudience>, from?: Date): Promise<string> {
   if (isAlwaysIncluded(email)) {
     const stop = `${APP_BASE_URL}${ALWAYS_INCLUDED_STOP_PATH}`;
     return `<p style="color:#8a8a8a;font-size:11px;margin:16px 0 0 0;line-height:1.6;">${escapeHtml(ALWAYS_INCLUDED_FOOTER_TEXT)} <a href="${stop}" style="color:#8a8a8a;">${escapeHtml(stop.replace(/^https?:\/\//, ""))}</a>.</p>`;
   }
-  return newsletterLegalFooterHtml(await managePreferencesUrl(email, { mute: topic }));
+  return newsletterLegalFooterHtml(await managePreferencesUrl(email, { mute: topic, from }));
 }
 
 export type SeasonNoticeKind = "decided" | "moved";
+
+/** A notice of the weekly time, as it was when the time changed: everyone reads the same one, whichever run writes to them. */
+export interface SeasonNotice {
+  /** Its number in email_logs, and in the list of what was told (ToldDates). */
+  id: number;
+  kind: SeasonNoticeKind;
+  label: string;
+  setByHand: boolean;
+  /** The sessions it is about. Whoever signed up for one of them hears. */
+  eventIds: number[];
+  /** Every session still to come. */
+  sessions: { title: string; week: number | null; start: string }[];
+  savedAt: string;
+  closedAt: string | null;
+  /** It closed because everyone had it. What the mail service gives back after that is sent again. */
+  finished: boolean;
+}
+
+function parseSeasonNotice(raw: string | null): SeasonNotice | null {
+  try {
+    const v = JSON.parse(raw ?? "null") as SeasonNotice | null;
+    return v && Number.isInteger(v.id) && Array.isArray(v.eventIds) && Array.isArray(v.sessions) && Number.isFinite(Date.parse(v.savedAt)) ? v : null;
+  } catch {
+    return null;
+  }
+}
 
 function moveEmailHtml(opts: {
   kind: SeasonNoticeKind;
@@ -508,6 +547,20 @@ function moveEmailHtml(opts: {
   </div>`;
 }
 
+/** What the notices of one Season are logged under: the name its letter uses. */
+const mailSeries = (season: string) => liveSeriesOf({ season, type: "episode" }) ?? season.slice(0, 50);
+
+/** Save a notice, before anything moves: a run that is cut short leaves it to the next one. */
+async function saveNotice(state: SeasonState, notice: Omit<SeasonNotice, "id" | "savedAt" | "closedAt" | "finished">, now: Date): Promise<SeasonNotice> {
+  const saved: SeasonNotice = { ...notice, id: newLetterId(state.told, now, state.back?.id), savedAt: now.toISOString(), closedAt: null, finished: false };
+  const told = addTold(state.told, {
+    id: saved.id, kind: "notice", returnId: state.back?.id ?? null, at: saved.savedAt, sessions: notice.sessions.map(({ week, start }) => ({ week, start })),
+  });
+  await setSiteSetting(seasonSettingKey(state.season, "notice"), JSON.stringify(saved));
+  await setSiteSetting(seasonSettingKey(state.season, "told"), JSON.stringify(told));
+  return saved;
+}
+
 /**
  * Tell the people these sessions remind what the vote decided: one email each,
  * naming the time, the next session and every session still ahead, the way
@@ -515,20 +568,32 @@ function moveEmailHtml(opts: {
  * when nothing moved, so a Saturday result reaches people too; "moved" is any
  * later change. The audience is the sessions' own reminder audience
  * (season2_approved for Season 2), whoever signed up for any session that
- * moved, and everyone who had the letter about the Season's return, which told
- * them the time could move and that they would hear. Their season2 mute holds.
+ * moved, and everyone who has had a letter about the Season's return, which
+ * told them the time could move and that they would hear. Their season2 mute
+ * holds.
+ *
+ * Whoever this run does not reach waits for the next, for a day. It used to be
+ * one try: with the mail service down for that minute, or after a letter had
+ * used up the hour, the rest never heard (found in review, 2026-12-23). A
+ * notice whose dates have changed ends: the Admin card then offers a letter to
+ * everyone who holds an old one.
  */
-async function notifySeason(
-  database: Db,
-  config: SeasonScheduleConfig,
-  kind: SeasonNoticeKind,
-  eventIds: number[],
-  label: string,
-  setByHand: boolean,
-  returnId: number | null,
-  now: Date,
-): Promise<number> {
-  if (!eventIds.length) return 0;
+async function carryNotice(database: Db, config: SeasonScheduleConfig, notice: SeasonNotice | null, now: Date, lock?: Pick<JobLock, "stillHeld">): Promise<number> {
+  const tooOld = !!notice && now.getTime() - Date.parse(notice.savedAt) > LETTER_TRIES_MS;
+  if (!notice || (notice.closedAt && (!notice.finished || tooOld))) return 0;
+  const close = async (finished = false) => {
+    await setSiteSetting(seasonSettingKey(config.season, "notice"), JSON.stringify({ ...notice, closedAt: now.toISOString(), finished }));
+    return 0;
+  };
+  const { eventIds, kind, label, setByHand } = notice;
+  const series = mailSeries(config.season);
+  const letter = { template: SEASON_NOTICE_TEMPLATE[kind], series, id: notice.id };
+  const logged = await lettersLogged(database, series, [letter.template]);
+  const mine = logged.filter((r) => r.id === notice.id);
+  const cameBack = new Set(mine.filter(givenBack).map((r) => addressKey(r.email)));
+  if (notice.finished && !cameBack.size) return 0;
+  const rows = await seasonEpisodeRows(database, config.season);
+  if (!eventIds.length || tooOld || changedWeeks(notice, rows, now).length) return close();
   const [reminder] = await database
     .select({
       eventId: eventAutoReminders.eventId,
@@ -539,7 +604,7 @@ async function notifySeason(
     .from(eventAutoReminders)
     .where(inArray(eventAutoReminders.eventId, eventIds))
     .limit(1);
-  if (!reminder || !reminder.enabled) return 0;
+  if (!reminder || !reminder.enabled) return close();
   const reminded = await resolveAutoReminderRecipients({
     eventId: reminder.eventId,
     audienceMode: reminder.audienceMode,
@@ -547,37 +612,29 @@ async function notifySeason(
     signupsOf: eventIds,
   });
   const topic = communityTopicForAudience(reminder.audienceMode);
-  const [readers, blocked] = returnId == null || liveSeriesOf({ season: config.season, type: "episode" }) !== "season2"
-    ? [[], new Set<string>()]
-    : await Promise.all([letterReaders(database, "season2", returnId), emailsBlockingTopic(topic)]);
-  const recipients = mergeRecipients([reminded, readers.filter((r) => !blocked.has(r.email.toLowerCase()))]);
-  if (!recipients.length) return 0;
+  const [readers, blocked] = await Promise.all([series === "season2" ? letterReaders(database, series) : [], emailsBlockingTopic(topic)]);
+  const done = new Set(mine.filter((r) => wasTaken(r) || neverArrives(r)).map((r) => addressKey(r.email)));
+  const people = mergeRecipients([reminded, readers.filter((r) => !blocked.has(r.email.toLowerCase()))])
+    .filter((r) => !done.has(addressKey(r.email)) && (!notice.finished || cameBack.has(addressKey(r.email))));
 
-  const ahead = (await seasonEpisodeRows(database, config.season)).filter(
-    (r) => r.status === "upcoming" && new Date(r.startTime).getTime() > now.getTime(),
-  );
-  const list = ahead.map((r) => `<li>${escapeHtml(r.title)}: ${sessionWhen(new Date(r.startTime))}</li>`).join("");
-  const next = ahead[0] ? `${ahead[0].title}, ${sessionWhen(new Date(ahead[0].startTime))}` : null;
+  const list = notice.sessions.map((s) => `<li>${escapeHtml(s.title)}: ${sessionWhen(new Date(s.start))}</li>`).join("");
+  const [first] = notice.sessions;
+  const next = first ? `${first.title}, ${sessionWhen(new Date(first.start))}` : null;
   const subject = kind === "decided" ? `${config.name} meets ${label}` : `${config.name} now meets ${label}`;
-
-  let sent = 0;
-  for (const person of recipients) {
-    try {
-      const footer = await moveFooterHtml(person.email, topic);
-      const result = await sendEmail({
-        to: [person.email],
-        subject,
-        html: moveEmailHtml({ kind, name: person.name ?? null, seasonName: config.name, label, next, list, footer, setByHand }),
-        template: kind === "decided" ? "season_schedule_decided" : "season_schedule_moved",
-        recipientName: person.name ?? undefined,
-        budget: "series",
-      });
-      if (providerAccepted(result)) sent += 1;
-    } catch (err) {
-      console.error("[seasonSchedule] move notice failed:", err);
-    }
-  }
-  if (sent < recipients.length) console.warn(`[seasonSchedule] ${recipients.length - sent} of ${recipients.length} notices were not taken by the mail provider`);
+  const { sent, left } = await carryOn(letter, logged, {
+    people,
+    since: new Date(notice.savedAt),
+    // No second between them, as the letter has: an admin's change waits for
+    // this run. When the mail service says it is too fast, carryOn waits.
+    delayMs: 0,
+    goOn: async () => (!lock || (await lock.stillHeld())) && !(series === "season2" && (await isSeriesPaused("season2"))),
+    write: async (person) => ({
+      subject,
+      html: moveEmailHtml({ kind, name: person.name ?? null, seasonName: config.name, label, next, list, footer: await moveFooterHtml(person.email, topic, new Date(notice.id * 1000)), setByHand }),
+    }),
+  });
+  if (left) console.warn(`[seasonSchedule] ${left} of ${people.length} notices are still to go; the next run goes on`);
+  else await close(true);
   return sent;
 }
 
@@ -585,7 +642,7 @@ async function notifySeason(
  * One Season: record the time that applies, then move the rows that should
  * follow it. Run it under the season-schedules lock (syncSeasonSchedules).
  */
-export async function syncSeason(database: Db, published: SeasonScheduleConfig, now: Date): Promise<SeasonSyncResult> {
+export async function syncSeason(database: Db, published: SeasonScheduleConfig, now: Date, lock?: Pick<JobLock, "stillHeld">): Promise<SeasonSyncResult> {
   const state = await resolveSeasonState(database, published, now);
   const { config, back } = state;
   const slot: SeasonSlotTime = { key: state.scheduled.key, hourPT: state.scheduled.hourPT };
@@ -605,16 +662,10 @@ export async function syncSeason(database: Db, published: SeasonScheduleConfig, 
   // A first run (nothing applied yet) or a row being put back on the time it
   // should have had is housekeeping, and the cohort hears nothing about it.
   const changed = state.applied != null && (state.applied.key !== slot.key || state.applied.hourPT !== slot.hourPT);
-  if (!state.applied || changed) {
-    await setSiteSetting(seasonSettingKey(config.season, "applied"), serializeSlotTime(slot));
-  }
-
   // The first decision: the vote was due, and everyone was told the next
   // session depends on it, so any session that has not started may move
-  // however close it is. Recorded before anything moves or sends, so a second
-  // sync running beside this one treats it as already made.
+  // however close it is.
   const firstDecision = state.following && state.decidedAt == null;
-  if (firstDecision) await setSiteSetting(seasonSettingKey(config.season, "decided"), now.toISOString());
 
   const moves = planSeasonMoves(
     config,
@@ -629,6 +680,34 @@ export async function syncSeason(database: Db, published: SeasonScheduleConfig, 
     now,
     firstDecision ? 0 : SEASON_FREEZE_HOURS,
   );
+
+  // Announced whatever the first result, so a Saturday win (nothing moves)
+  // still tells everyone the next session is on. After a pause, a move writes
+  // to nobody until someone holds a date: from the return letter, one about an
+  // earlier return, or a reminder.
+  const someoneHoldsADate = async () =>
+    !returnLetterWaiting(back, state.returnLetter) || (await letterReaders(database, "season2")).length > 0 || anyoneReminded(database, moves.map((m) => m.id));
+  const tell = firstDecision ? "decided" : moves.length && changed && (await someoneHoldsADate()) ? "moved" : null;
+  let notice = state.notice;
+  if (tell) {
+    const to = new Map(moves.map((m) => [m.id, m.to]));
+    const upcoming = rows.filter((r) => r.status === "upcoming");
+    notice = await saveNotice(state, {
+      kind: tell,
+      label: state.scheduled.label,
+      setByHand: state.setByHand,
+      eventIds: tell === "decided" ? upcoming.map((r) => r.id) : moves.map((m) => m.id),
+      sessions: upcoming
+        .map((r) => ({ title: r.title, week: r.week, start: (to.get(r.id) ?? new Date(r.startTime)).toISOString() }))
+        .filter((s) => Date.parse(s.start) > now.getTime()),
+    }, now);
+  }
+  // Both recorded before anything moves or sends, so a second sync running
+  // beside this one treats them as already done.
+  if (!state.applied || changed) {
+    await setSiteSetting(seasonSettingKey(config.season, "applied"), serializeSlotTime(slot));
+  }
+  if (firstDecision) await setSiteSetting(seasonSettingKey(config.season, "decided"), now.toISOString());
 
   let claimedReminders = 0;
   for (const move of moves) {
@@ -666,16 +745,9 @@ export async function syncSeason(database: Db, published: SeasonScheduleConfig, 
   if (moves.length) {
     console.log(`[seasonSchedule] ${config.season}: moved ${moves.length} sessions to ${state.scheduled.label}`);
   }
-  let notified = 0;
-  if (firstDecision) {
-    // Announced whatever the result, so a Saturday win (nothing moves) still
-    // tells everyone the next session is on.
-    const upcoming = rows.filter((r) => r.status === "upcoming").map((r) => r.id);
-    notified = await notifySeason(database, config, "decided", upcoming, state.scheduled.label, state.setByHand, back?.id ?? null, now);
-    console.log(`[seasonSchedule] ${config.season}: decided on ${state.scheduled.label}, ${notified} told`);
-  } else if (moves.length && changed && (!returnLetterWaiting(back, state.returnLetter) || (await anyoneReminded(database, moves.map((m) => m.id))))) {
-    notified = await notifySeason(database, config, "moved", moves.map((m) => m.id), state.scheduled.label, state.setByHand, back?.id ?? null, now);
-  }
+  // This run's notice, or one that an earlier run did not finish.
+  const notified = await carryNotice(database, config, notice, now, lock);
+  if (firstDecision) console.log(`[seasonSchedule] ${config.season}: decided on ${state.scheduled.label}, ${notified} told`);
   return { season: config.season, slot, moved: moves.length, claimedReminders, notified, decided: firstDecision };
 }
 
@@ -706,7 +778,7 @@ export function syncSeasonSchedules(opts: { force?: boolean; now?: Date; season?
     }));
   }
   lastRunMs = now.getTime();
-  running = withJobLock("season-schedules", () => runAll(now, opts.season), { waitSeconds: opts.force ? 10 : 0 })
+  running = withJobLock("season-schedules", (lock) => runAll(now, opts.season, lock), { waitSeconds: opts.force ? 10 : 0 })
     .then((run) => (run.ran ? run.value : []))
     .catch((err) => {
       console.error("[seasonSchedule] sync failed:", err);
@@ -724,14 +796,14 @@ export function syncSeasonSchedules(opts: { force?: boolean; now?: Date; season?
  * change is saved, and the reminder timer carries it within five minutes.
  */
 export async function syncSeasonNow(config: SeasonScheduleConfig): Promise<SeasonSyncResult | null> {
-  const run = await withJobLock("season-schedules", async () => {
+  const run = await withJobLock("season-schedules", async (lock) => {
     const database = await getDb();
-    return database ? syncSeason(database, config, new Date()) : null;
+    return database ? syncSeason(database, config, new Date(), lock) : null;
   }, { waitSeconds: 10 });
   return run.ran ? run.value : null;
 }
 
-async function runAll(now: Date, only?: string): Promise<SeasonSyncResult[]> {
+async function runAll(now: Date, only: string | undefined, lock: JobLock): Promise<SeasonSyncResult[]> {
   const database = await getDb();
   if (!database) return [];
   const results: SeasonSyncResult[] = [];
@@ -739,7 +811,7 @@ async function runAll(now: Date, only?: string): Promise<SeasonSyncResult[]> {
     if (only && name !== only) continue;
     const config = seasonConfig(name);
     if (!config) continue;
-    results.push(await syncSeason(database, config, now));
+    results.push(await syncSeason(database, config, now, lock));
   }
   return results;
 }

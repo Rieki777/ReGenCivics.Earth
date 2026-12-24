@@ -33,7 +33,8 @@ import { getSiteSettings } from "./siteSettings";
 import { isMissingSchema } from "./schemaTolerance";
 import { sendEmail, APP_BASE_URL } from "../_core/email";
 import { withJobLock } from "./jobLock";
-import { anyoneReminded } from "./returnLetterLog";
+import { providerAccepted } from "./emailAttempt";
+import { anyoneReminded, letterReaders } from "./returnLetterLog";
 import { buildPrefsToken } from "./emailPrefs";
 import { SESSION_TIME_ZONE, zoneName } from "@shared/sessionClock";
 import { letterGoingOut, parseReturnLetterState, parseSeasonReturn, returnLetterWaiting } from "@shared/seasonReturn";
@@ -199,8 +200,8 @@ function circleEmailShell(heading: string, bodyHtml: string, footerHtml: string)
  * browser history, referrers and server logs. The token proves the caller read
  * mail sent to that address, and proves nothing else.
  */
-export async function unsubscribeLink(email: string): Promise<string> {
-  const token = await buildPrefsToken(email);
+export async function unsubscribeLink(email: string, from?: Date): Promise<string> {
+  const token = await buildPrefsToken(email, from);
   return `${APP_BASE_URL}/interop-sessions?leave=${encodeURIComponent(token)}`;
 }
 
@@ -263,7 +264,7 @@ async function currentMembers(database: Db, excludeIds: number[]) {
   const latest = await latestSignupRowId(database, excludeIds);
   if (latest == null) return [];
   return database
-    .select({ email: eventSignups.email, name: eventSignups.name })
+    .select({ email: eventSignups.email, name: eventSignups.name, since: eventSignups.createdAt })
     .from(eventSignups)
     .where(and(
       eq(eventSignups.eventId, latest),
@@ -272,18 +273,22 @@ async function currentMembers(database: Db, excludeIds: number[]) {
     ));
 }
 
-/** Add (or re-activate) these people on these Circle rows. */
+/**
+ * Add (or re-activate) these people on these Circle rows. `since` is when they
+ * joined, for the site's own copies to a new week: a copy is no new choice, and
+ * must not undo turning reminders off (resolveAutoReminderRecipients).
+ */
 export async function addCircleSignups(
   database: Db,
   eventIds: number[],
-  people: Array<{ email: string; name: string | null }>,
+  people: Array<{ email: string; name: string | null; since?: Date }>,
 ): Promise<void> {
   for (const eventId of eventIds) {
     for (const p of people) {
       await database
         .insert(eventSignups)
-        .values({ eventId, email: p.email, name: p.name, signupType: "reminder" })
-        .onDuplicateKeyUpdate({ set: { cancelledAt: null, signupType: "reminder" } });
+        .values({ eventId, email: p.email, name: p.name, signupType: "reminder", createdAt: p.since ?? new Date() })
+        .onDuplicateKeyUpdate({ set: { cancelledAt: null, signupType: "reminder", ...(p.since ? {} : { createdAt: new Date() }) } });
     }
   }
 }
@@ -490,8 +495,9 @@ async function runSync(now: Date): Promise<CircleSyncResult | null> {
 
   // Back from a break and nobody told yet: the letter about it names the time as
   // it stands when an admin sends it, so a move before that writes to nobody,
-  // unless a reminder has already given someone the old time.
-  const tell = movedIds.length > 0 && (!letter.waiting || (await anyoneReminded(database, movedIds)));
+  // unless a reminder, or a letter about an earlier return, has already given
+  // someone the old time.
+  const tell = movedIds.length > 0 && (!letter.waiting || (await letterReaders(database, "interop_circle")).length > 0 || (await anyoneReminded(database, movedIds)));
   const notified = tell ? await notifyMove(database, movedIds, slot.label, now) : 0;
   return {
     slot: state.slot,
@@ -533,8 +539,8 @@ async function notifyMove(database: Db, movedIds: number[], slotLabel: string, n
       `You are signed up for the ${INTEROP_CIRCLE_TITLE}. <a href="${await unsubscribeLink(email)}" style="color:#999;">Leave the Circle</a>`,
     );
     try {
-      await sendEmail({ to: [email], subject: `The Interoperability Circle moved to ${slotLabel}`, html, template: "interop_circle_moved" });
-      sent += 1;
+      const result = await sendEmail({ to: [email], subject: `The Interoperability Circle moved to ${slotLabel}`, html, template: "interop_circle_moved" });
+      if (providerAccepted(result)) sent += 1;
     } catch (err) {
       console.error("[interopCircle] move notice failed:", err);
     }

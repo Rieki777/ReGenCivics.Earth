@@ -48,7 +48,7 @@ vi.mock("./lib/seasonSchedule", async (original) => {
       return real.claimOverdueReminders(...args);
     },
     resolveSeasonState: async (...args: Parameters<typeof real.resolveSeasonState>) =>
-      h.season ? { back: { id: RETURN_ID, weeks: {} }, scheduled: { label: "Wednesdays at 10am Pacific" }, setByHand: false } : real.resolveSeasonState(...args),
+      h.season ? { back: { id: RETURN_ID, weeks: {} }, told: [], scheduled: { label: "Wednesdays at 10am Pacific" }, setByHand: false } : real.resolveSeasonState(...args),
     syncSeasonNow: async (...args: Parameters<typeof real.syncSeasonNow>) => (h.season ? null : real.syncSeasonNow(...args)),
     seasonEpisodeRows: async (...args: Parameters<typeof real.seasonEpisodeRows>) => (h.season ? h.season : real.seasonEpisodeRows(...args)),
   };
@@ -57,7 +57,7 @@ vi.mock("./lib/seasonSchedule", async (original) => {
 const skipIfNoDb = !process.env.DATABASE_URL;
 const STAMP = Date.now();
 const RETURN_ID = Math.floor(STAMP / 1000);
-const LETTER_KEY = "season_schedule:season-2:return_letter";
+const LETTER_KEYS = ["season_schedule:season-2:return_letter", "season_schedule:season-2:told"];
 const emails = Array.from({ length: 12 }, (_, i) => `return-${STAMP}-${i}@example.com`);
 const mine = (sent: string[]) => sent.filter((e) => e.startsWith(`return-${STAMP}`)).sort();
 
@@ -93,7 +93,7 @@ describe.skipIf(skipIfNoDb)("one letter each, with two servers running", () => {
     if (ids.length) await database.delete(applications).where(inArray(applications.userId, ids));
     await database.delete(users).where(inArray(users.email, emails));
     await database.delete(emailLogs).where(and(eq(emailLogs.template, "live_sessions_back"), eq(emailLogs.inquiryId, RETURN_ID)));
-    await database.delete(siteSettings).where(eq(siteSettings.key, LETTER_KEY));
+    await database.delete(siteSettings).where(inArray(siteSettings.key, LETTER_KEYS));
   });
 
   beforeEach(async () => {
@@ -101,7 +101,7 @@ describe.skipIf(skipIfNoDb)("one letter each, with two servers running", () => {
     h.afterEach = null;
     const database = await db();
     await database.delete(emailLogs).where(and(eq(emailLogs.template, "live_sessions_back"), eq(emailLogs.inquiryId, RETURN_ID)));
-    await database.delete(siteSettings).where(eq(siteSettings.key, LETTER_KEY));
+    await database.delete(siteSettings).where(inArray(siteSettings.key, LETTER_KEYS));
   });
 
   it("both told to send at the same moment, twice over", async () => {

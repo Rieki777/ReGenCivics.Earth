@@ -6,7 +6,7 @@ import { getDb } from "../db";
 import { TRPCError } from "@trpc/server";
 import { eq, sql } from "drizzle-orm";
 import { newsletterSubscribers } from "../../drizzle/schema";
-import { ASKED_FOR_DATES, CONFIRM_LETTER } from "../db/newsletter";
+import { ASKED_FOR_DATES, CONFIRM_LETTER, CONFIRM_SUBJECT } from "../db/newsletter";
 import { checkRateLimit } from "../rate-limit";
 import { notifyOwner } from "../_core/notification";
 import { ENV } from "../_core/env";
@@ -70,7 +70,7 @@ export const newsletterRouter = router({
           // The log is how the letter about the next dates finds them (datesSignupAudience).
           template: CONFIRM_LETTER,
           inquiryType: dates ? ASKED_FOR_DATES : undefined,
-          subject: 'Confirm your ReGen Civics newsletter subscription',
+          subject: CONFIRM_SUBJECT,
           html: `
             <h2>Welcome to the ReGen Civics newsletter!</h2>
             <p>Click the button below to confirm your subscription and stay informed about the ReGenerative Renaissance.</p>

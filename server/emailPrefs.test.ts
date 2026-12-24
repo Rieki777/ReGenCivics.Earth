@@ -214,6 +214,11 @@ describe.skipIf(skipIfNoDb)("audienceForTopic + unsub-all (DB)", () => {
       for (const topic of ["seasonal", "open_access", "events", "recordings"] as const) {
         expect((await audienceForTopic(topic)).map((r) => r.email)).not.toContain(email);
       }
+      // Nor did they say no to what they get from elsewhere, the Circle say, until they do.
+      expect((await emailsBlockingTopic("events")).has(email)).toBe(false);
+      expect((await emailsBlockingTopic(null)).has(email)).toBe(false);
+      await muteTopic(email, "events");
+      expect((await emailsBlockingTopic("events")).has(email)).toBe(true);
     } finally {
       await clean();
     }

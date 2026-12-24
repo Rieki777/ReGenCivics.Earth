@@ -251,7 +251,11 @@ export type SeasonSettingPart =
   /** The last time the Season came back, and its new dates (shared/seasonReturn.ts). */
   | "return"
   /** The letter that announces them: when it was sent, and by whom. */
-  | "return_letter";
+  | "return_letter"
+  /** The dates in each letter and notice that went out (ToldDates in shared/seasonReturn.ts). */
+  | "told"
+  /** The last notice of a new time, until everyone has it. */
+  | "notice";
 
 /** A stored "on" or "off", or the fallback when the setting was never written. */
 export function parseToggle(raw: string | null | undefined, fallback: boolean): boolean {

@@ -26,7 +26,7 @@ const LETTER = {
     { email: "asked@example.org", name: null, reason: "asked", fate: null, earlier: null as string | null },
   ],
   maybe: [{ email: "someone@example.org", name: null, reason: "maybe", fate: null, earlier: null }], maybeIncluded: false, maybeLeft: 1,
-  unconfirmed: 1, sent: 0, left: 3, failed: [], pressedAt: null, sending: false,
+  unconfirmed: 1, sent: 0, left: 3, failed: [], outdatedWeeks: [] as number[], cameBack: 0, leftOut: [] as { project: string; season: number | null }[], pressedAt: null, sending: false,
 };
 
 beforeEach(() => {
@@ -208,6 +208,44 @@ describe("the letter", () => {
       expect(text()).toContain("All of them had a letter on December 15.");
       expect(letter().queryByTitle("The letter as people will read it")).toBeNull();
     });
+  });
+
+  describe("when a week has changed since the letter went out", () => {
+    const had = (n: number) => ({
+      pressedAt: "2026-12-23T17:00:00Z", outdatedWeeks: [8], replacing: { subject: "New dates for Season Two: Wednesdays at 10am Pacific", html: "<head></head><p>These dates replace</p>", letterOf: "2026-12-23T17:00:00Z" },
+      people: LETTER.people.map((p, i) => (i < n ? { ...p, outdated: true, earlier: "2026-12-23T17:00:00Z" } : { ...p, fate: "sent" })), sent: 3 - n, left: n,
+    });
+
+    it("says how many hold the old date, shows the letter they would get, and offers it to them alone", () => {
+      show(had(2) as never);
+      expect(text()).toContain("Sent to 3 people.");
+      expect(text()).not.toContain("not had it yet");
+      expect(text()).toContain("Two of them hold an old date: Week 8 has changed since. Sending now writes to those people again, and says these dates replace the ones they have.");
+      expect(letter().getByTitle("The letter for people who had an earlier one")).toBeInTheDocument();
+      expect(letter().queryByTitle("The letter as people will read it")).toBeNull();
+      fireEvent.click(letter().getByRole("button", { name: "Send to 2 people" }));
+      fireEvent.click(letter().getByRole("button", { name: "Yes, send it" }));
+      expect(sent("liveReturn.adminSendLetter")).toHaveLength(1);
+    });
+
+    it("puts the card back above the events list", () => {
+      mockData["events.adminLivePause"] = { paused: false, sessions: [] };
+      mockData["liveReturn.adminLetter"] = { ...LETTER, ...had(1) };
+      expect(renderHook(() => useLivePauseFirst()).result.current).toBe(true);
+    });
+  });
+
+  it("says when the mail service gave letters back, and that the site tries again", () => {
+    show({ pressedAt: "2026-12-23T17:00:00Z", sent: 1, left: 2, cameBack: 2 });
+    expect(text()).toContain("Sent to 1 person.");
+    expect(text()).not.toContain("not had it yet");
+    expect(text()).toContain("The mail service took the letter for 2 people and then reported that it never went out");
+    expect(text()).toContain("The site tries again every hour, for a day after you pressed Send.");
+  });
+
+  it("names the accepted projects that another Season's number keeps off the list", () => {
+    show({ leftOut: [{ project: "Far Hill", season: 3 }, { project: "Nowhere Farm", season: null }] });
+    expect(text()).toContain("Not on the list, because their applications carry another Season's number: Far Hill (Season 3), Nowhere Farm (no Season).");
   });
 
   it("leaves out the people who may have asked, unless the admin ticks them", () => {

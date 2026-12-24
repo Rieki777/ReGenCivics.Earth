@@ -105,6 +105,7 @@ const BEFORE = {
   "admin-return-letter": showLetter("Wednesday, March 17 at 10:00 AM PDT"),
   "admin-circle-return-letter": showLetter("The Circle is back"),
   "admin-return-letter-again": showLetter("These dates replace the ones in our letter of January 15.", "The letter for people who had an earlier one"),
+  "admin-return-letter-old-date": showLetter("These dates replace the ones in our letter of January 15.", "The letter for people who had an earlier one"),
   "admin-pause-asking": async (page) => {
     await page.getByRole("button", { name: "Pause Season 2" }).click();
     await page.getByRole("button", { name: "Yes, pause" }).waitFor();

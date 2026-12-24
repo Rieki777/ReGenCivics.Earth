@@ -34,6 +34,8 @@ export const RETURN_REASONS = {
   /** Joined the newsletter with no page noted, since the schedule page began to ask. Only on an admin's tick. */
   maybe: { admin: "May have asked for the dates", letter: "You joined our newsletter." },
   always: { admin: "Get every session reminder", letter: "You are on the list for every session reminder." },
+  /** Has a date that has changed since, and is on the list for nothing else: their one session was cancelled, say. */
+  reader: { admin: "Had the letter before a date changed", letter: "You had our letter about these sessions." },
   circle: { admin: "Signed up for the Circle", letter: `You are signed up for the ${INTEROP_CIRCLE_TITLE}.` },
 } as const;
 export type ReturnReason = keyof typeof RETURN_REASONS;

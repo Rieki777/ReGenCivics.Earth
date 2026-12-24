@@ -481,7 +481,7 @@ function setReturnLetter(over: Record<string, unknown> = {}) {
       { email: "every-session@example.org", name: "Fran", reason: "always", fate: null },
     ],
     maybe: ["one@example.org", "two@example.org", "three@example.org"].map((email) => ({ email, name: null, reason: "maybe", fate: null })), maybeIncluded: false, maybeLeft: 3,
-    unconfirmed: 2, sent: 0, left: 5, failed: [], pressedAt: null, sending: false, ...over,
+    unconfirmed: 2, sent: 0, left: 5, failed: [], outdatedWeeks: [], cameBack: 0, leftOut: [], pressedAt: null, sending: false, ...over,
   };
 }
 
@@ -2295,6 +2295,24 @@ export const STORIES: Record<string, Story> = {
     setup: () => setReturnLetter({ pressedAt: "2027-01-20T17:58:00.000Z", sent: 2, left: 3 }),
     render: () => <AdminPanel><AdminLivePause /></AdminPanel>,
   },
+  "admin-return-letter-old-date": {
+    title: "Admin > Events: Week 8 moved by hand after the letter, so two people hold the old date",
+    setup: () => {
+      setReturnLetter({ pressedAt: "2027-01-20T17:00:00.000Z" });
+      const card = mockData["liveReturn.adminLetter"] as { people: Record<string, unknown>[] };
+      mockData["liveReturn.adminLetter"] = {
+        ...card, sent: 3, left: 2, outdatedWeeks: [8],
+        people: card.people.map((p, i) => (i < 2 ? { ...p, outdated: true, earlier: EARLIER } : { ...p, fate: "sent" })),
+        replacing: { subject: SEASON_LETTER.subject(EARLIER), html: SEASON_LETTER.html({ ...SEASON_READER, name: "(their name)", replaces: EARLIER }), letterOf: EARLIER },
+      };
+    },
+    render: () => <AdminPanel><AdminLivePause /></AdminPanel>,
+  },
+  "admin-return-letter-came-back": {
+    title: "Admin > Events: the mail service gave two letters back, and a project is left out by its Season's number",
+    setup: () => setReturnLetter({ pressedAt: "2027-01-20T17:00:00.000Z", sent: 3, left: 2, cameBack: 2, unconfirmed: 0, leftOut: [{ project: "A land project with a long name on a small phone", season: 3 }] }),
+    render: () => <AdminPanel><AdminLivePause /></AdminPanel>,
+  },
   "admin-return-letter-sent": {
     title: "Admin > Events: the letter sent, with one address refused and one person new",
     setup: () => setReturnLetter({ pressedAt: "2027-01-20T17:00:00.000Z", sent: 3, left: 1, failed: ["old-address@example.org"], unconfirmed: 0 }),
@@ -2318,7 +2336,7 @@ export const STORIES: Record<string, Story> = {
         ready: true, returnId: 1, facts: CIRCLE_FACTS, letter: { subject: CIRCLE_LETTER.subject(null), html: CIRCLE_LETTER.html(CIRCLE_READER) }, replacing: null,
         reminders: { next: "2027-01-27T00:00:00.000Z", started: false }, unconfirmed: 0, sent: 0, left: 2,
         people: [{ email: "bo@example.org", name: "Bo", reason: "circle", fate: null }, { email: "sam@example.org", name: null, reason: "circle", fate: null }],
-        maybe: [], maybeIncluded: false, maybeLeft: 0, failed: [], pressedAt: null, sending: false,
+        maybe: [], maybeIncluded: false, maybeLeft: 0, failed: [], outdatedWeeks: [], cameBack: 0, leftOut: [], pressedAt: null, sending: false,
       };
     },
     render: () => <AdminPanel><AdminInteropCircle /></AdminPanel>,

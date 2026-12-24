@@ -408,7 +408,7 @@ export const seasonScheduleRouter = router({
     .query(async ({ input }) => {
       const config = configFor(input?.season);
       const db = await database();
-      const { config: _rules, back, ...state } = await resolveSeasonState(db, config, new Date(), cleanDisplayName);
+      const { config: _rules, back, told: _told, notice: _notice, ...state } = await resolveSeasonState(db, config, new Date(), cleanDisplayName);
       const rows = await seasonEpisodeRows(db, config.season);
       return {
         ...state,

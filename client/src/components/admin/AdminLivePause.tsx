@@ -44,14 +44,15 @@ const PAUSE_QUESTION: Record<LiveSeries, string> = {
 
 /**
  * Whether these cards belong above the events list: while Season 2 is paused,
- * and until its letter has gone, they are what an admin came for. Seven new
+ * until its letter has gone, and when a date in it has changed since, they are
+ * what an admin came for. Seven new
  * event cards pushed them eight phone screens down. Once first they stay first,
  * so the card does not leave from under the admin who has just pressed Send.
  */
 export function useLivePauseFirst(): boolean {
   const pause = trpc.events.adminLivePause.useQuery({ series: "season2" });
   const letter = trpc.liveReturn.adminLetter.useQuery({ series: "season2" });
-  const now = !!pause.data?.paused || (!!letter.data?.ready && letter.data.pressedAt == null);
+  const now = !!pause.data?.paused || (!!letter.data?.ready && (letter.data.pressedAt == null || letter.data.outdatedWeeks.length > 0));
   const [first, setFirst] = useState(false);
   useEffect(() => { if (now) setFirst(true); }, [now]);
   return first || now;

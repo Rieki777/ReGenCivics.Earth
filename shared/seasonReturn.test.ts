@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  addTold,
+  changedWeeks,
+  newLetterId,
+  parseToldDates,
+  sameDates,
   movedByHand,
   parseReturnLetterState,
   parseSeasonReturn,
@@ -199,5 +204,44 @@ describe("what is stored", () => {
     expect(returnLetterWaiting({ id: 8 }, sent)).toBe(true);
     expect(sent?.maybe).toBe(false);
     for (const bad of [null, "", "no", "{}", '{"returnId":7}', '{"returnId":7,"pressedAt":"then"}', '{"returnId":7,"pressedAt":"2027-01-15T18:00:00Z"}']) expect(parseReturnLetterState(bad)).toBeNull();
+  });
+});
+
+describe("what people were told", () => {
+  const now = new Date("2027-01-20T18:00:00Z");
+  const said = { sessions: [
+    { week: 7, start: "2027-01-19T18:00:00.000Z" }, { week: 8, start: "2027-02-03T18:00:00.000Z" }, { week: 9, start: "2027-02-10T18:00:00.000Z" }, { week: null, start: "2027-02-12T18:00:00.000Z" },
+  ] };
+  const row = (week: number, startTime: string, status = "upcoming") => ({ week, startTime: new Date(startTime), status });
+
+  it("a week is wrong once it is moved, cancelled or gone, while its old date is still to come", () => {
+    const right = [row(7, "2027-01-28T18:00:00Z"), row(8, "2027-02-03T18:00:00Z"), row(9, "2027-02-10T18:00:00Z")];
+    // Week 7's date has passed, so nobody will turn up on it.
+    expect(changedWeeks(said, right, now)).toEqual([]);
+    expect(changedWeeks(said, [right[0]!, row(8, "2027-02-04T18:00:00Z"), right[2]!], now)).toEqual([8]);
+    expect(changedWeeks(said, [right[0]!, right[1]!, row(9, "2027-02-10T18:00:00Z", "cancelled")], now)).toEqual([9]);
+    expect(changedWeeks(said, [right[0]!], now)).toEqual([8, 9]);
+  });
+
+  it("a letter for the rest of the list is the same one, also after a week has met", () => {
+    expect(sameDates(said, said.sessions.slice(1), now)).toBe(true);
+    expect(sameDates(said, [{ week: 8, start: "2027-02-04T18:00:00Z" }, ...said.sessions.slice(2)], now)).toBe(false);
+    expect(sameDates(said, said.sessions.slice(1, 3), now)).toBe(false);
+  });
+
+  it("no two letters share a number, whatever the clock says", () => {
+    const at = Math.floor(now.getTime() / 1000);
+    const told = (id: number) => ({ id, kind: "notice" as const, returnId: null, at: now.toISOString(), sessions: [] });
+    expect(newLetterId([], now)).toBe(at);
+    expect(newLetterId([], now, at)).toBe(at + 1);
+    expect(newLetterId([told(at + 4)], now, at)).toBe(at + 5);
+  });
+
+  it("reads back what it kept, the newest thirty, and nothing it cannot trust", () => {
+    let list: ReturnType<typeof parseToldDates> = [];
+    for (let id = 1; id <= 35; id++) list = addTold(list, { id, kind: "letter", returnId: 1, at: now.toISOString(), sessions: [] });
+    expect(list.map((t) => t.id)).toEqual(Array.from({ length: 30 }, (_, i) => i + 6));
+    expect(parseToldDates(JSON.stringify(list))).toEqual(list);
+    for (const bad of [null, "", "no", "{}", '[{"id":"x"}]', '[{"id":1,"at":"then","sessions":[]}]']) expect(parseToldDates(bad)).toEqual([]);
   });
 });

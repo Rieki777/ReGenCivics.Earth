@@ -37,10 +37,11 @@ export function emailLinkVerifyKeys(): Uint8Array[] {
   return keys;
 }
 
-export async function signEmailLink(claims: JWTPayload, expiresIn: string): Promise<string> {
+/** `expires` is a span from now ("24h"), or a day, for a link that has to come out the same each time. */
+export async function signEmailLink(claims: JWTPayload, expires: string | Date): Promise<string> {
   return new SignJWT(claims)
     .setProtectedHeader({ alg: "HS256" })
-    .setExpirationTime(expiresIn)
+    .setExpirationTime(expires)
     .sign(emailLinkSigningKey());
 }
 

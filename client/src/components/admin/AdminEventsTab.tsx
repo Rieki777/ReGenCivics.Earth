@@ -488,9 +488,13 @@ export function AdminEventsTab() {
     }
     return map;
   }, [letterStatuses]);
+  // A session moved or deleted here can leave people with an old date: the
+  // letter's card counts them.
+  const utils = trpc.useUtils();
+  const recount = () => { void refetch(); void utils.liveReturn.adminLetter.invalidate(); };
   const createMutation = trpc.events.create.useMutation({ onSuccess: () => { refetch(); setShowCreate(false); eventForm.set(defaultForm); } });
-  const updateMutation = trpc.events.update.useMutation({ onSuccess: () => { refetch(); setEditingId(null); } });
-  const deleteMutation = trpc.events.delete.useMutation({ onSuccess: () => refetch() });
+  const updateMutation = trpc.events.update.useMutation({ onSuccess: () => { recount(); setEditingId(null); } });
+  const deleteMutation = trpc.events.delete.useMutation({ onSuccess: recount });
   const reminderMutation = trpc.events.sendReminders.useMutation();
   const agendaUpdateMutation = trpc.events.updateAgendaSuggestion.useMutation({ onSuccess: () => { refetch(); } });
   const followupMutation = trpc.events.sendFollowup.useMutation();

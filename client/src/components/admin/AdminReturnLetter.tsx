@@ -6,8 +6,9 @@
  * (server/lib/returnLetter.ts), until everyone has it or an admin presses Stop.
  * Nothing here until the sessions are back.
  *
- * Whoever had a letter about an earlier return gets one that says these dates
- * replace those. Both versions are shown when both will go out.
+ * Whoever had a letter about earlier dates gets one that says these replace
+ * them: after another return, and after a week was moved or cancelled by hand.
+ * Both versions are shown when both will go out.
  */
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { CheckCircle2, Loader2, Mail, Send, Square } from "lucide-react";
@@ -15,7 +16,7 @@ import { AskFirst, OUTLINE_ON_DARK } from "@/components/admin/AskFirst";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
 import { RETURN_REASONS, type ReturnReason, type ReturnSeries } from "@shared/returnLetter";
-import { countWord, sessionDay } from "@shared/seasonProgress";
+import { countWord, sessionDay, weekList } from "@shared/seasonProgress";
 import { SESSION_TIME_ZONE } from "@shared/sessionClock";
 
 const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
@@ -81,12 +82,17 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
   if (!data) return null;
 
   const pressed = data.pressedAt != null;
-  const open = chosen === undefined ? (pressed ? null : "letter") : chosen;
   // While it goes out the tick is what was sent off, not what is on screen.
   const maybe = data.sending ? data.maybeIncluded : ticked ?? data.maybeIncluded;
   const list = maybe ? [...data.people, ...data.maybe] : data.people;
   const left = data.left + (maybe ? data.maybeLeft : 0);
-  const again = list.filter((p) => p.earlier != null);
+  /** Had the letter, and an admin has moved or cancelled a week in it since. */
+  const outdated = data.sending ? 0 : list.filter((p) => p.outdated).length;
+  const unheard = left - outdated - data.cameBack;
+  const open = chosen === undefined ? (pressed && !outdated ? null : "letter") : chosen;
+  // Afterwards, the letters shown are for the people still to be written to.
+  const readers = pressed && left > 0 ? list.filter((p) => !p.fate) : list;
+  const again = readers.filter((p) => p.earlier != null);
   const days = [...new Set(again.map((p) => sessionDay(new Date(p.earlier!))))];
   const earlierLetter = days.length === 1 ? `a letter on ${days[0]}` : "a letter about earlier dates";
   const counts = (Object.keys(RETURN_REASONS) as ReturnReason[])
@@ -109,16 +115,29 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
         ) : pressed ? (
           <p className="flex items-start gap-2">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#7dd87d]" aria-hidden="true" />
-            Sent to {people(data.sent)}.
-            {left > 0 ? ` ${left === 1 ? "One person" : `${countWord(left)} people`} on the list ${left === 1 ? "has" : "have"} not had it yet.` : ""}
+            Sent to {people(data.sent + outdated)}.
+            {unheard > 0 ? ` ${unheard === 1 ? "One person" : `${countWord(unheard)} people`} on the list ${unheard === 1 ? "has" : "have"} not had it yet.` : ""}
           </p>
         ) : (
           <p>Nobody has been told about these dates yet. This letter goes to {people(list.length)}, once each, when you send it.</p>
         )}
       </div>
+      {outdated > 0 && (
+        <p className="mt-2 text-amber-300">
+          {outdated === 1 ? "One of them holds an old date" : `${countWord(outdated)} of them hold an old date`}: {weekList(data.outdatedWeeks)}{" "}
+          {data.outdatedWeeks.length === 1 ? "has" : "have"} changed since. Sending now writes to {outdated === 1 ? "them" : "those people"} again, and says
+          these dates replace the ones they have.
+        </p>
+      )}
+      {!data.sending && data.cameBack > 0 && (
+        <p className="mt-2 text-amber-300">
+          The mail service took the letter for {people(data.cameBack)} and then reported that it never went out, often because its limit for the
+          day was reached. The site tries again every hour, for a day after you pressed Send.
+        </p>
+      )}
       {!pressed && again.length > 0 && (
         <p className="mt-2 text-amber-300">
-          {again.length === list.length ? (again.length === 1 ? "They" : "All of them") : `${countWord(again.length)} of them`} had {earlierLetter}.
+          {again.length === readers.length ? (again.length === 1 ? "They" : "All of them") : `${countWord(again.length)} of them`} had {earlierLetter}.
           Sending this writes to them again, and says these dates replace the ones they have.
         </p>
       )}
@@ -140,6 +159,13 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
           ))}
         </ul>
       )}
+      {data.leftOut.length > 0 && (
+        <p className="mt-2 text-amber-300">
+          Not on the list, because {data.leftOut.length === 1 ? "its application carries" : "their applications carry"} another Season's number:{" "}
+          {data.leftOut.map((a) => `${a.project} (${a.season == null ? "no Season" : `Season ${a.season}`})`).join(", ")}. They get no reminders
+          either. If that is a mistake, have the number corrected before you send.
+        </p>
+      )}
       {data.maybe.length > 0 && (
         <label className="mt-3 flex min-h-11 cursor-pointer items-start gap-3 text-white/85">
           <input
@@ -152,7 +178,7 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
           <span>
             Also send it to {data.maybe.length === 1 ? "one person who" : `${data.maybe.length} people who`} may have asked.{" "}
             <span className="text-white/75">
-              They joined the newsletter since December 23, 2026, and the site did not note whether it was on the schedule page.
+              They used our newsletter form after December 23, 2026, and the site did not note whether it was on the schedule page.
             </span>
           </span>
         </label>
@@ -175,13 +201,13 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
       <div id={`${ids}-letter`} hidden={open !== "letter"} className="mt-3 space-y-5">
         {again.length > 0 && data.replacing && (
           <div>
-            {again.length < list.length && <p className="mb-1 font-semibold text-white">For the {people(again.length)} who had {earlierLetter}</p>}
+            {again.length < readers.length && <p className="mb-1 font-semibold text-white">For the {people(again.length)} who had {earlierLetter}</p>}
             <LetterPreview title="The letter for people who had an earlier one" subject={data.replacing.subject} html={data.replacing.html} />
           </div>
         )}
-        {again.length < list.length && (
+        {again.length < readers.length && (
           <div>
-            {again.length > 0 && <p className="mb-1 font-semibold text-white">For {people(list.length - again.length)} hearing for the first time</p>}
+            {again.length > 0 && <p className="mb-1 font-semibold text-white">For {people(readers.length - again.length)} hearing for the first time</p>}
             <LetterPreview title="The letter as people will read it" subject={data.letter.subject} html={data.letter.html} />
           </div>
         )}
@@ -191,7 +217,7 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
           <li key={p.email} className="break-words text-white/85">
             {p.name ? `${p.name}, ` : ""}{p.email}
             {p.fate && <span className="text-white/70"> · {FATE[p.fate]}</span>}
-            {!p.fate && p.earlier && <span className="text-white/70"> · had a letter on {sessionDay(new Date(p.earlier))}</span>}
+            {!p.fate && p.earlier && <span className="text-white/70"> · {p.outdated ? "holds an old date from the" : "had a"} letter on {sessionDay(new Date(p.earlier))}</span>}
           </li>
         ))}
       </ul>

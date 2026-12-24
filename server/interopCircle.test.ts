@@ -2,9 +2,10 @@
  * Interoperability Circle sync, against a real database.
  *
  * Dates are fixed in 2030 so the result does not depend on when the suite
- * runs. Every sync call passes its own `now`.
+ * runs. Every sync call passes its own `now`. The mail service is a stand-in,
+ * so no letter leaves the building.
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, inArray, isNull, like } from "drizzle-orm";
 import { getDb, setSiteSetting } from "./db";
 import { events, eventSignups, eventAutoReminders, interopTimeVotes, siteSettings } from "../drizzle/schema";
@@ -20,6 +21,9 @@ import {
 import { INTEROP_CIRCLE_SEASON, INTEROP_PAUSED_SETTING, INTEROP_PIN_SETTING } from "@shared/interopCircle";
 import { resolveAutoReminderRecipients } from "./jobs/eventReminders";
 import { loadFeedRows, renderFeed } from "./lib/calendarFeed";
+
+// Only what the mail service took counts as told.
+vi.mock("./_core/email", async (original) => ({ ...(await original<object>()), sendEmail: async () => ({ id: "re_test", status: "sent" }) }));
 
 const skipIfNoDb = !process.env.DATABASE_URL;
 const EMAIL = "interop-circle-test@example.com";
@@ -54,7 +58,6 @@ async function vote(key: string, slot: string) {
 
 describe.skipIf(skipIfNoDb)("Interoperability Circle sync", () => {
   beforeAll(async () => {
-    process.env.EMAIL_HOLD = "true";
     await cleanup();
   });
   afterAll(cleanup);
