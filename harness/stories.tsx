@@ -35,6 +35,7 @@ import ProjectComparison from "@/pages/ProjectComparison";
 import Blog from "@/pages/Blog";
 import Land from "@/pages/Land";
 import Play from "@/pages/Play";
+import Game from "@/pages/Game";
 import Watch from "@/pages/Watch";
 import AutoplayVideo from "@/components/AutoplayVideo";
 import { FilmLoading, FilmStuck } from "@/components/PlayerFrame";
@@ -279,9 +280,11 @@ function ThreadPage() {
 function BlogPostPage() {
   const { hook } = memoryLocation({ path: "/blog/what-steers-civilization", static: true });
   return (
-    <Router hook={hook}>
-      <Route path="/blog/:slug"><BlogPost /></Route>
-    </Router>
+    <LanguageProvider>
+      <Router hook={hook}>
+        <Route path="/blog/:slug"><BlogPost /></Route>
+      </Router>
+    </LanguageProvider>
   );
 }
 
@@ -4247,7 +4250,7 @@ export const STORIES: Record<string, Story> = {
   "blog-page": {
     title: "/blog: the banner and the first posts",
     setup: () => { mockData["blog.listPublished"] = []; mockData["videoSuggestions.list"] = []; },
-    render: () => <div className="-m-6"><Blog /></div>,
+    render: () => <div className="-m-6"><LanguageProvider><Blog /></LanguageProvider></div>,
   },
   /** Every face a film can wear before it is pressed. Nothing here asks its service for anything yet. */
   "film-faces": {
@@ -4324,6 +4327,11 @@ export const STORIES: Record<string, Story> = {
     title: "/land with a session on the calendar",
     setup: () => { skipHeroQuote(); setSeasonRunning(); },
     render: () => <div className="-m-6"><Land /></div>,
+  },
+  "game-page": {
+    title: "/game: what the game is, and how to start",
+    setup: skipHeroQuote,
+    render: () => <div className="-m-6"><Game /></div>,
   },
   "play-page": {
     title: "/play: ways to play, with its film",
