@@ -5,6 +5,23 @@ builder = "nixpacks"
 # fails on Railway, the lockfile is out of sync; run `pnpm install` locally
 # and commit the lockfile rather than loosening this.
 buildCommand = "npm install -g pnpm@10.4.1 && pnpm install --frozen-lockfile && pnpm run build"
+# A push that changes only these files is not released. Every release reloads
+# the pages people have open, so notes, tests and checks shouldn't cause one.
+# Everything else releases, as before. Only leave out what neither the build
+# nor the server reads: .github/assembly-protected-paths.json, for one, is read
+# while the site runs (server/lib/evolution.ts).
+watchPatterns = [
+  "**",
+  "!/docs/**",
+  "!/.ai/**",
+  "!/.claude/**",
+  "!/archive/**",
+  "!/harness/**",
+  "!/.github/workflows/**",
+  "!/SHIPPED_LOG.md",
+  "!/**/*.test.ts",
+  "!/**/*.test.tsx",
+]
 
 [deploy]
 # NODE_ENV=production is set here because nothing else sets it: the esbuild
