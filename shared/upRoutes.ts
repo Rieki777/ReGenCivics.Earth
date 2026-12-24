@@ -14,6 +14,13 @@ import { pictureAddress } from "./pictureAddress";
 
 export const UP_PATH_BASE = "/up";
 
+/**
+ * United Planet's own address. The same pages also answer under
+ * regencivics.earth/up, where sign-in returns, so every page names this one as
+ * the address to list and share.
+ */
+export const UP_ORIGIN = "https://up.regencivics.earth";
+
 const UP_BRAND_ASSETS = "https://assets.regencivics.earth/up/brand/";
 
 /** A brand image from R2 at the width it shows (ADR-95). */

@@ -10,35 +10,64 @@
 
 import fs from "fs";
 import path from "path";
-import { UP_LEAGUES, upQuestsInLeague } from "@shared/upGame";
-import { upPageMeta } from "@shared/upMeta";
+import { getUpLeague, UP_EMBASSIES, UP_GAMES_2027, UP_LEAGUES, upQuestsInLeague, type UpLeagueKey } from "@shared/upGame";
+import { UP_SITE_DESCRIPTION, UP_SITE_NAME, upPageMeta } from "@shared/upMeta";
+import { UP_ORIGIN, upBrandImg } from "@shared/upRoutes";
+import { formatDateRange } from "../../client/src/pages/up/upMarks";
 import { escapeHtml } from "./crawler-content";
 
-export type UpPageContent = { title: string; description: string; bodyHtml: string };
+export type UpPageContent = { title: string; description: string; bodyHtml: string; jsonld?: object };
+
+function questsOf(league: UpLeagueKey): string {
+  const items = upQuestsInLeague(league).map((q) => `<li>${escapeHtml(q.name)}: ${escapeHtml(q.line)}</li>`);
+  return `<ul>${items.join("")}</ul>`;
+}
 
 function questList(): string {
-  return UP_LEAGUES.map((l) => {
-    const items = upQuestsInLeague(l.key)
-      .map((q) => `<li>${escapeHtml(q.name)}: ${escapeHtml(q.line)}</li>`)
-      .join("");
-    return `<h2>${escapeHtml(l.name)}</h2><p>${escapeHtml(l.holds)}.</p><ul>${items}</ul>`;
-  }).join("");
+  return UP_LEAGUES.map((l) => `<h2>${escapeHtml(l.name)}</h2><p>${escapeHtml(l.holds)}.</p>${questsOf(l.key)}`).join("");
 }
+
+/** The words a page needs its data for, from the same shared lists the page reads. */
+function pageList(appPath: string): string {
+  if (appPath === "/" || appPath === "/quests") return `<p>We don't predict the future. We remember it.</p>${questList()}`;
+  if (appPath === "/games") {
+    const games = UP_GAMES_2027.map((g) =>
+      `<li>${escapeHtml(g.title)}: ${escapeHtml(g.place)}, ${escapeHtml(formatDateRange(g.start, g.end))}.${g.note ? ` ${escapeHtml(g.note)}` : ""}</li>`);
+    return `<ol>${games.join("")}</ol>`;
+  }
+  if (appPath === "/embassies") {
+    const places = UP_EMBASSIES.map((e) => `<li>${escapeHtml(e.name)}, ${escapeHtml(e.place)}: ${escapeHtml(e.line)} ${escapeHtml(e.status)}</li>`);
+    return `<ul>${places.join("")}</ul>`;
+  }
+  const league = getUpLeague(appPath.match(/^\/leagues\/([^/]+)$/)?.[1]);
+  return league ? questsOf(league.key) : "";
+}
+
+/** Who this site is, on the home page: search engines read a site's name from there. */
+const UP_WEBSITE = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: UP_SITE_NAME,
+  url: `${UP_ORIGIN}/`,
+  description: UP_SITE_DESCRIPTION,
+  inLanguage: "en-GB",
+};
 
 /** Meta and prose for a UP app path (relative to the UP root). */
 export function getUpPageContent(appPath: string, upgrade?: { title: string; story: string } | null): UpPageContent {
   const meta = upPageMeta(appPath, upgrade);
   const intro = `<h1>${escapeHtml(meta.heading)}</h1><p>${escapeHtml(meta.description)}</p>`;
-  const bodyHtml = appPath === "/" || appPath === "/quests"
-    ? `${intro}<p>We don't predict the future. We remember it.</p>${questList()}`
-    : intro;
-  return { title: meta.title, description: meta.description, bodyHtml };
+  return {
+    title: meta.title,
+    description: meta.description,
+    bodyHtml: intro + pageList(appPath),
+    ...(appPath === "/" ? { jsonld: UP_WEBSITE } : {}),
+  };
 }
 
 /** United Planet's share card, in R2 (scripts/upload-up-assets.mjs). */
 export const UP_OG_IMAGE = "https://assets.regencivics.earth/up/brand/og-united-planet.png";
 const UP_OG_ALT = "United Planet: We don't predict the future. We remember it.";
-const UP_SITE = "United Planet · UP.Game";
 /**
  * The Averta files up.css asks for, preloaded on every UP page. They are cut
  * to Latin (about 29 KB each, from 75 KB; Rye, 2026-12-17: the licence allows
@@ -90,6 +119,30 @@ export function readUpCssText(assetsDir: string, css: string): string | null {
   return text;
 }
 
+/**
+ * What the hub's head says about the hub, none of it true of United Planet:
+ * its organisation, course and questions as structured data, its author,
+ * keywords and accounts, its blog feed, its icons, and the app it installs as.
+ * AI assistants read all of it on every UP page until 2026-12-23.
+ */
+const HUB_ONLY: readonly RegExp[] = [
+  /\s*<script type="application\/ld\+json">[\s\S]*?<\/script>/g,
+  /\s*<meta name="(?:title|keywords|author|googlebot|bingbot|geo\.region|geo\.placename|twitter:site|twitter:creator)"[^>]*>/g,
+  /\s*<meta property="article:publisher"[^>]*>/g,
+  /\s*<link rel="alternate" type="application\/rss\+xml"[^>]*>/g,
+  /\s*<link rel="(?:icon|apple-touch-icon|manifest)"[^>]*>/g,
+];
+
+/**
+ * United Planet's icon. UpApp.tsx leaves the tab's icon alone when it finds
+ * this one. A phone's home screen gets the stored PNG: pictures at a width
+ * come as WebP (ADR-95), which not every iPhone takes for that.
+ */
+const upIconLinks = [
+  `<link rel="icon" data-up-icon href="${escapeHtml(upBrandImg("up-icon-color.png", 96))}" />`,
+  `<link rel="apple-touch-icon" data-up-icon href="https://assets.regencivics.earth/up/brand/up-icon-color.png" />`,
+];
+
 /** The hub's own stylesheet in the built shell: index-<hash>.css. */
 const HUB_CSS_LINK = /<link\b(?=[^>]*\brel="stylesheet")(?=[^>]*\bhref="\/assets\/index-[\w-]+\.css")[^>]*?\s*\/?>/;
 
@@ -115,14 +168,19 @@ const HUB_CSS_LINK = /<link\b(?=[^>]*\brel="stylesheet")(?=[^>]*\bhref="\/assets
  *   mounts. Only with a built stylesheet: unstyled, the page would be worse
  *   than the placeholder;
  * - drop the hub's Quicksand preload, which the UP app never uses;
- * - name United Planet in the share card's site name and image alt text.
+ * - name United Planet in the share card's site name and image alt text;
+ * - take out what the hub's head says about the hub (HUB_ONLY), and put United
+ *   Planet's icon in place of the hub's;
+ * - with `listed: false` (a page for one person, or no page at all), ask
+ *   search engines to leave it out.
  * Function replacements throughout, as in injectMetaTags.
  */
-export function applyUpShell(html: string, assetsDir: string, opts: { firstPaint?: string } = {}): string {
+export function applyUpShell(html: string, assetsDir: string, opts: { firstPaint?: string; listed?: boolean } = {}): string {
   const { js, css } = findUpAssets(assetsDir);
   const firstPaint = css && opts.firstPaint ? opts.firstPaint : "";
   const inlineCss = firstPaint && css ? readUpCssText(assetsDir, css) : null;
   const links = [
+    ...upIconLinks,
     `<style>html,body{background-color:${UP_NIGHT}}</style>`,
     css && inlineCss ? `<style data-up-css>${inlineCss}</style>` : "",
     css ? `<link rel="stylesheet" href="/assets/${css}"${inlineCss ? ' media="print"' : ""} />` : "",
@@ -130,11 +188,12 @@ export function applyUpShell(html: string, assetsDir: string, opts: { firstPaint
     ...UP_FONTS.map((f) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/api/up/fonts/${f}" />`),
   ].filter(Boolean).join("\n    ");
   const placeholder = firstPaint ? "" : `<div style="min-height:100vh;background:${UP_NIGHT}" aria-hidden="true"></div>`;
-  return html
+  return HUB_ONLY.reduce((out, tag) => out.replace(tag, () => ""), html)
+    .replace(/(<meta name="robots" content=")[^"]*(")/, (tag) => (opts.listed === false ? '<meta name="robots" content="noindex, follow"' : tag))
     .replace(HUB_CSS_LINK, (link) => (css ? link.replace(/\s*\/?>$/, ` media="print" data-up-hub-css>`) : link))
     .replace(/\s*<link rel="preload" as="font" type="font\/woff2" crossorigin href="\/fonts\/quicksand-latin\.woff2" \/>/, () => "")
     .replace(/(<meta name="theme-color" content=")[^"]*(")/, `$1${UP_NIGHT}$2`)
-    .replace(/(<meta property="og:site_name" content=")[^"]*(")/, (_m, open: string, close: string) => `${open}${escapeHtml(UP_SITE)}${close}`)
+    .replace(/(<meta property="og:site_name" content=")[^"]*(")/, (_m, open: string, close: string) => `${open}${escapeHtml(UP_SITE_NAME)}${close}`)
     .replace(/(<meta property="og:image:alt" content=")[^"]*(")/, (_m, open: string, close: string) => `${open}${escapeHtml(UP_OG_ALT)}${close}`)
     .replace(/(<meta name="twitter:image:alt" content=")[^"]*(")/, (_m, open: string, close: string) => `${open}${escapeHtml(UP_OG_ALT)}${close}`)
     // United Planet writes British English; the hub's shell says en_US.

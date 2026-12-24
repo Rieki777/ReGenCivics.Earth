@@ -3,6 +3,8 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { upFirstPaintHtml } from "./_core/up-first-paint";
+import { isUpPage, upPageIsPersonal } from "@shared/upMeta";
+import { UP_ROUTE_PATTERNS, upBrandImg } from "@shared/upRoutes";
 import { applyUpShell, findUpAssets, getUpPageContent, UP_FONTS, UP_OG_IMAGE } from "./_core/up-crawler";
 import { UP_FONT_FILES } from "./routes/upFonts";
 
@@ -118,6 +120,53 @@ describe("applyUpShell (ADR-81)", () => {
     };
     ["UpHomeHero.tsx", "UpQuestsView.tsx", "UpQuestView.tsx"].forEach(visit);
     expect([...seen].sort()).toEqual(["UpHomeHero.tsx", "UpQuestView.tsx", "UpQuestsView.tsx", "upMarks.tsx", "upRing.tsx"]);
+  });
+
+  it("takes every word about the hub out of the real page's head", () => {
+    // The page the build starts from, so a tag added there later fails here.
+    const hub = fs.readFileSync(path.join(__dirname, "../client/index.html"), "utf8");
+    const head = (html: string) => html.slice(0, html.indexOf("</head>")).replace(/<!--[\s\S]*?-->/g, "").replace(/<script nonce[\s\S]*?<\/script>/g, "");
+    expect(head(hub)).toMatch(/ld\+json/);
+    expect(head(hub)).toMatch(/<link rel="manifest"/);
+    const out = head(applyUpShell(hub, assetsDir([])));
+    expect(out).not.toMatch(/ld\+json|rel="manifest"|favicon|feed\.xml|name="(author|keywords|title)"|twitter:(site|creator)/);
+    expect(out.match(/<link rel="(?:icon|apple-touch-icon)"[^>]*>/g)).toEqual([
+      `<link rel="icon" data-up-icon href="${upBrandImg("up-icon-color.png", 96)}" />`,
+      '<link rel="apple-touch-icon" data-up-icon href="https://assets.regencivics.earth/up/brand/up-icon-color.png" />',
+    ]);
+    // injectMetaTags fills these in per page, and they still say the hub's here.
+    const perPage = /<title>[^<]*<\/title>|<meta (?:name|property)="(?:description|(?:og|twitter):(?:title|description|url|image))"[^>]*>|<link rel="canonical"[^>]*>/g;
+    const left = out.replace(perPage, "").match(/<[^>]*regen ?civics[^>]*>/gi) ?? [];
+    expect(left.filter((t) => !/assets\.regencivics\.earth/.test(t))).toEqual([]);
+  });
+
+  it("asks search engines to leave out personal pages and pages that don't exist", () => {
+    const shell = SHELL.replace("</head>", '<meta name="robots" content="index, follow" /></head>');
+    expect(applyUpShell(shell, assetsDir([]))).toContain('<meta name="robots" content="index, follow" />');
+    expect(applyUpShell(shell, assetsDir([]), { listed: true })).toContain('content="index, follow"');
+    const hidden = applyUpShell(shell, assetsDir([]), { listed: false });
+    expect(hidden).toContain('<meta name="robots" content="noindex, follow" />');
+    expect(hidden.match(/name="robots"/g)).toHaveLength(1);
+  });
+
+  it("knows its real pages, and which belong to one person", () => {
+    const filled = UP_ROUTE_PATTERNS.map((p) => p.replace("/quests/:slug", "/quests/nutritious-food").replace(":league", "air").replace(/:\w+/, "x1"));
+    expect(filled.filter((p) => !isUpPage(p))).toEqual([]);
+    expect(["/fund", "/quests/no-such-quest", "/quests/no-such-quest/council", "/leagues/wood", "/quests/a/b"].filter(isUpPage)).toEqual([]);
+    expect(filled.filter(upPageIsPersonal)).toEqual(["/passport", "/invite/x1", "/join/x1", "/curate", "/council-invitation", "/partner"]);
+  });
+
+  it("gives a reader without JavaScript the games, the Embassies and a League's Quests", () => {
+    const games = getUpPageContent("/games").bodyHtml;
+    expect(games.match(/<li>/g)).toHaveLength(12);
+    expect(games).toContain("<li>Future Quests: Davos, Switzerland, 17 to 23 January 2027. The 44th UP Game, played during the World Economic Forum week.</li>");
+    expect(games).toContain("Immersive Futures: USA, 29 August to 4 September 2027.");
+    expect(getUpPageContent("/embassies").bodyHtml).toContain("<li>Mosteiros, Azores, Portugal: ");
+    expect(getUpPageContent("/leagues/air").bodyHtml.match(/<li>/g)).toHaveLength(4);
+    expect(getUpPageContent("/leagues/wood").bodyHtml).not.toContain("<li>");
+    // Only the home page says who the site is.
+    expect(getUpPageContent("/").jsonld).toMatchObject({ "@type": "WebSite", url: "https://up.regencivics.earth/" });
+    expect(getUpPageContent("/games").jsonld).toBeUndefined();
   });
 
   it("finds the chunk once per folder", () => {
