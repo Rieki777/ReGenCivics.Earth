@@ -99,6 +99,14 @@ export default function ProfileCharacter({
   };
 
   const waiting = loading || (isAuthenticated && profileQuery.isLoading);
+  // null is the server saying "no profile yet". No answer is not that.
+  const emptyMessage = !isAuthenticated || profile
+    ? undefined
+    : profile === null
+      ? "Create your profile, then choose a class."
+      : waiting
+        ? "Reading your sheet."
+        : "Your sheet could not be read. Refresh the page to try again.";
 
   return (
     <div>
@@ -110,7 +118,7 @@ export default function ProfileCharacter({
         standing={figures}
         editable={Boolean(profile)}
         signedIn={isAuthenticated}
-        emptyMessage={isAuthenticated && !profile ? "Create your profile, then choose a class." : undefined}
+        emptyMessage={emptyMessage}
         statusLine={said || (waiting ? "Reading your sheet." : "")}
         signInHref={getLoginUrl()}
         onChoose={(key) => {

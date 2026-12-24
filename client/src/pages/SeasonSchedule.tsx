@@ -1076,7 +1076,10 @@ function SeasonScheduleBody() {
   const { phase, ran } = progress;
   const live = phase === "running" || phase === "before";
   const voteOpen = takesTimeVotes(phase);
-  const standing = ran?.length ? [ranLine(ran, total), phase === "finished" ? "" : restLine(ran, total)].filter(Boolean).join(" ") : "";
+  // The weeks that ran are known from the rows. That the rest have no dates is
+  // known only once the pause has answered too.
+  const rest = ran?.length && phase !== "finished" && phase !== "unknown" ? restLine(ran, total) : "";
+  const standing = ran?.length ? [ranLine(ran, total), rest].filter(Boolean).join(" ") : "";
 
   /**
    * The first session each time would hold if it won as things stand. Before

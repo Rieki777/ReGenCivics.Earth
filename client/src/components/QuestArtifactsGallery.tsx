@@ -8,6 +8,7 @@ import { Users, X, ExternalLink, Leaf } from "lucide-react";
 import { PanelLayer } from "@/components/PanelLayer";
 import { usePanel } from "@/hooks/usePanel";
 import { trpc } from "@/lib/trpc";
+import { resolveAssetUrl } from "@/lib/utils";
 
 function timeAgo(date: Date | string): string {
   const d = typeof date === "string" ? new Date(date) : date;
@@ -18,8 +19,8 @@ function timeAgo(date: Date | string): string {
   return `${Math.floor(seconds / 86400)}d ago`;
 }
 
-function Avatar({ name, url }: { name?: string | null; url?: string | null }) {
-  if (url) return <img src={url} alt={name ?? "player"} className="w-8 h-8 rounded-full object-cover" width={32} height={32} />;
+function Avatar({ name, avatarUrl }: { name?: string | null; avatarUrl?: string | null }) {
+  if (avatarUrl) return <img src={resolveAssetUrl(avatarUrl, 128)} alt={name ?? "player"} className="w-8 h-8 rounded-full object-cover" width={32} height={32} />;
   const initial = name ? name.charAt(0).toUpperCase() : "?";
   return (
     <div className="w-8 h-8 rounded-full bg-[#4a7c59] flex items-center justify-center text-white text-sm font-bold flex-shrink-0">
@@ -105,7 +106,7 @@ export function QuestArtifactsGallery() {
                   <div className="space-y-4">
                     {completions.data?.map((c: any) => (
                       <div key={c.id} className="flex gap-3">
-                        <Avatar name={c.displayName} url={c.avatarUrl} />
+                        <Avatar name={c.displayName} avatarUrl={c.avatarUrl} />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-white text-sm font-semibold truncate">{c.displayName ?? "A player"}</span>

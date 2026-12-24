@@ -42,6 +42,7 @@ import SessionBoard from "@/pages/SessionBoard";
 import AllianceApply from "@/pages/AllianceApply";
 import Apply from "@/pages/Apply";
 import Season2 from "@/pages/Season2";
+import PlayerProfile from "@/pages/PlayerProfile";
 import SignIn from "@/pages/SignIn";
 import { CommunityFeedTabs } from "@/components/CommunityFeedTabs";
 import { AdminCallTaskBoard } from "@/components/admin/AdminCallTaskBoard";
@@ -1696,11 +1697,12 @@ export const STORIES: Record<string, Story> = {
           </button>
         </div>
         {/* A picture of ours that never arrives (the harness answers a
-            missing file with a page, status 200), beside one that comes
-            through /api/img from the live site. */}
+            missing file with a page, status 200), beside two that come from
+            the live site, at the new address and the old one. */}
         <div className="flex gap-3">
           <img src="/images/audit-selftest-missing.webp" alt="Bad: a picture that never arrives" className="h-11 w-11" />
           <img src="/api/img?url=https%3A%2F%2Fassets.regencivics.earth%2Fcore%2Fcore-crest-128.webp&w=128" alt="Good: a picture through the image proxy" className="h-11 w-11" />
+          <img src="/img/128/core/core-crest-128.webp" alt="Good: a picture at its own address" className="h-11 w-11" />
         </div>
         {/* A pressable card with a button inside. The bad card takes Enter and
             Space from it; the good one only acts on keys aimed at itself. */}
@@ -1937,6 +1939,12 @@ export const STORIES: Record<string, Story> = {
   "season2-no-dates": {
     title: "/season2 after the pause lifts, before new dates are set",
     setup: setSeasonWaiting,
+    render: () => <div className="-m-6"><Season2 /></div>,
+  },
+
+  "season2-unknown": {
+    title: "/season2 when neither the pause nor the sessions load",
+    setup: () => setClock("2026-12-23T18:00:00.000Z"),
     render: () => <div className="-m-6"><Season2 /></div>,
   },
 
@@ -3262,6 +3270,17 @@ export const STORIES: Record<string, Story> = {
         <SessionSubmissions />
       </ProfileGround>
     ),
+  },
+
+  /** The site could not read the profile. It used to show the form to make one (2026-12-23). */
+  "profile-unread": {
+    title: "/profile when the profile does not load",
+    theme: "dark",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["playerProfiles.me.error"] = true;
+    },
+    render: () => <div className="-m-6"><PlayerProfile /></div>,
   },
 
   /** Signed in on a browser that answered as a guest: the claim question, before anything moves. */

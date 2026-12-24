@@ -35,8 +35,8 @@ const pathCards = [
     glowColor: "shadow-amber-400/20",
     iconColor: "text-amber-300",
     accentColor: "#d4a574",
-    image: cdnImg("https://assets.regencivics.earth/lbnKFdCSSCxSsgLa.png"),
-    activatedImage: cdnImg("https://assets.regencivics.earth/ryfVYMtjiLnLKYwN.png"),
+    image: cdnImg("https://assets.regencivics.earth/lbnKFdCSSCxSsgLa.png", 480),
+    activatedImage: cdnImg("https://assets.regencivics.earth/ryfVYMtjiLnLKYwN.png", 480),
   },
   {
     id: "land",
@@ -51,8 +51,8 @@ const pathCards = [
     glowColor: "shadow-[#7dd87d]/20",
     iconColor: "text-[#7dd87d]",
     accentColor: "#7dd87d",
-    image: cdnImg("https://assets.regencivics.earth/yqqImtZyZVyKlZyO.png"),
-    activatedImage: cdnImg("https://assets.regencivics.earth/mgXrrAJIIHwfFWah.png"),
+    image: cdnImg("https://assets.regencivics.earth/yqqImtZyZVyKlZyO.png", 480),
+    activatedImage: cdnImg("https://assets.regencivics.earth/mgXrrAJIIHwfFWah.png", 480),
   },
   {
     id: "ally",
@@ -67,8 +67,8 @@ const pathCards = [
     glowColor: "shadow-blue-400/20",
     iconColor: "text-blue-300",
     accentColor: "#7dd87d",
-    image: cdnImg("https://assets.regencivics.earth/xlNRfxzajiAdMyaP.png"),
-    activatedImage: cdnImg("https://assets.regencivics.earth/HQpqacLKyIAkXOdS.png"),
+    image: cdnImg("https://assets.regencivics.earth/xlNRfxzajiAdMyaP.png", 480),
+    activatedImage: cdnImg("https://assets.regencivics.earth/HQpqacLKyIAkXOdS.png", 480),
   },
   {
     id: "play",
@@ -83,8 +83,8 @@ const pathCards = [
     glowColor: "shadow-purple-400/20",
     iconColor: "text-purple-300",
     accentColor: "#7dd87d",
-    image: cdnImg("https://assets.regencivics.earth/LAizfmKwiZguwYMz.png"),
-    activatedImage: cdnImg("https://assets.regencivics.earth/qDmGFHBsFPyCECbM.png"),
+    image: cdnImg("https://assets.regencivics.earth/LAizfmKwiZguwYMz.png", 480),
+    activatedImage: cdnImg("https://assets.regencivics.earth/qDmGFHBsFPyCECbM.png", 480),
   },
 ];
 

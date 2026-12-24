@@ -393,6 +393,8 @@ async function sendDigestEmails(
 
     let accepted = subscribers.length - pending.length;
     let dropped = 0;
+    // Addresses the provider will not take, this week or any other.
+    let refused = 0;
     let reason: DigestShortReason = "provider_error";
     let stop = false;
     for (const sub of pending) {
@@ -419,6 +421,8 @@ async function sendDigestEmails(
         });
         if (providerAccepted(result)) {
           accepted += 1;
+        } else if (result.addressRefused) {
+          refused += 1;
         } else {
           dropped += 1;
           if (result.status === "held" || result.status === "rate_limited") {
@@ -428,8 +432,13 @@ async function sendDigestEmails(
         }
       } catch (err) {
         dropped += 1;
-        console.warn(`[DigestJob] Failed to send to ${sub.email}:`, err);
+        console.warn("[DigestJob] One letter failed to send:", err);
       }
+    }
+    if (refused > 0) {
+      console.warn(`[DigestJob] The mail provider refused ${refused} ${refused === 1 ? "address" : "addresses"} for good. Counted as done for this week.`);
+      // Every address refused and none taken points at us, so the week stays open.
+      if (accepted === 0) dropped += refused;
     }
     console.log(`[DigestJob] Digest accepted ${accepted}, not sent ${dropped}, of ${subscribers.length}.`);
     return { accepted, dropped, reason };

@@ -113,7 +113,7 @@ export function AdminCitizenshipTiers() {
                 </div>
                 <div className="space-y-1 text-white/60 text-xs">
                   {tier.key === "explorer" && <p>Entry level. All new players start here.</p>}
-                  {tier.key === "co_creator" && <p>15th percentile + Fire quest + 1 rite + 5 gratitude + 2 seasons</p>}
+                  {tier.key === "co_creator" && <p>15th percentile + gratitude sent to 5 people + 2 seasons</p>}
                   {tier.key === "steward" && <p>50th percentile + 1 epic + 1 project endorsement + 10 gratitude + 3 seasons</p>}
                   {tier.key === "sage" && <p>90th percentile + 100 contributions + 10 endorsements + 6 seasons</p>}
                 </div>

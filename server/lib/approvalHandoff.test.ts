@@ -20,9 +20,15 @@ function chain(result: () => unknown) {
  * to go on, so every state below is set up from these two and the date.
  */
 let seasonRows: unknown[] = [];
+/** Set to make the read of those rows fail, the way a dropped connection does. */
+let seasonReadFails = false;
 
 const fakeDb = {
-  select: (columns?: object) => chain(() => (columns && "week" in columns ? seasonRows : selects.shift() ?? [])),
+  select: (columns?: object) => chain(() => {
+    if (!columns || !("week" in columns)) return selects.shift() ?? [];
+    if (seasonReadFails) throw new Error("connection lost");
+    return seasonRows;
+  }),
   update: () => chain(() => [{ affectedRows: updates.shift() ?? 1 }]),
   insert: () => ({ values: (v: unknown) => { inserts.push(v); return Promise.resolve(); } }),
 };
@@ -49,9 +55,12 @@ const app = {
 const sendEmail = vi.fn();
 const createForumPost = vi.fn();
 
+/** The read of the whole application, after its status has changed. */
+const getApplicationById = vi.fn();
+
 vi.mock("../db", () => ({
   getDb: async () => fakeDb,
-  getApplicationById: vi.fn(async () => ({ ...app })),
+  getApplicationById: (...args: unknown[]) => getApplicationById(...args),
   logAdminAction: vi.fn(async () => undefined),
   listForumCategories: vi.fn(async () => [{ id: 3, slug: "land-projects", name: "Land Projects" }]),
   createForumCategory: vi.fn(async () => 3),
@@ -130,10 +139,12 @@ beforeEach(() => {
   selects.length = 0;
   updates.length = 0;
   inserts.length = 0;
+  seasonReadFails = false;
   vi.useFakeTimers({ toFake: ["Date"] });
   running();
   sendEmail.mockReset().mockResolvedValue({ id: "e1", status: "sent" });
   createForumPost.mockReset().mockResolvedValue(1);
+  getApplicationById.mockReset().mockImplementation(async () => ({ ...app }));
 });
 afterEach(() => { vi.useRealTimers(); });
 
@@ -205,6 +216,67 @@ describe("setApplicationStatus", () => {
   });
 });
 
+describe("approving a project whose application cannot be read once its status has changed", () => {
+  const lost = "Approval letter not sent: the site could not read what it needs to write it. Send it again in a few minutes.";
+  const cannotRead: Array<[string, () => void]> = [
+    ["the read fails", () => getApplicationById.mockRejectedValue(new Error("connection lost"))],
+    ["there is no database to ask", () => getApplicationById.mockResolvedValue(undefined)],
+  ];
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it.each(cannotRead)("when %s, keeps the approval and says the letter did not go", async (_when, breakIt) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    breakIt();
+    selects.push([{ status: "submitted" }]);
+    const res = await setApplicationStatus({ id: 7, status: "approved", adminUserId: 1 });
+    expect(res).toEqual({ previous: "submitted", changed: true, handoff: { thread: "failed", invite: "read_failed" } });
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(inserts).toContainEqual(expect.objectContaining({ eventType: "admin_action", description: lost }));
+  });
+
+  it("a quiet approval still says it was quiet, and a rejection says nothing about letters", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    getApplicationById.mockRejectedValue(new Error("connection lost"));
+    selects.push([{ status: "submitted" }]);
+    const quietly = await setApplicationStatus({ id: 7, status: "approved", adminUserId: 1, notify: false });
+    expect(quietly.handoff?.invite).toBe("not_requested");
+    selects.push([{ status: "submitted" }]);
+    const rejected = await setApplicationStatus({ id: 7, status: "rejected", adminUserId: 1 });
+    expect(rejected).toEqual({ previous: "submitted", changed: true, handoff: null });
+    expect(inserts).not.toContainEqual(expect.objectContaining({ description: lost }));
+  });
+});
+
+describe("approving a project while the site cannot tell where the Season stands", () => {
+  it("keeps the approval when the session rows cannot be read, and says the letter did not go", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    seasonReadFails = true;
+    selects.push([{ status: "submitted" }], []);
+    const res = await setApplicationStatus({ id: 7, status: "approved", adminUserId: 1 });
+    expect(res).toEqual({ previous: "submitted", changed: true, handoff: { thread: "created", invite: "read_failed" } });
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(inserts).toContainEqual(expect.objectContaining({
+      eventType: "admin_action",
+      description: "Approval letter not sent: the site could not read what it needs to write it. Send it again in a few minutes.",
+    }));
+    quiet.mockRestore();
+  });
+
+  // /season-schedule takes no votes in this state (takesTimeVotes), so a vote button would lead to a page without one.
+  it("with no session rows, sends a welcome that leads to the status page, with no vote, session, reminder or date", async () => {
+    seasonRows = [];
+    const mail = await approve();
+    expect(mail.subject).toBe("Riverbend <Farm> is accepted: welcome to Season Two");
+    expect(mail.text).toContain("Open your status page [https://regencivics.earth/apply/status]");
+    expect(mail.html).not.toContain("/season-schedule");
+    expect(`${mail.subject}\n${mail.text}`).not.toMatch(/vote|reminder|every session|next session|your calendar|join the calls|on pause|dates/i);
+    // The letter with the vote is owed as soon as there is a vote, dates or not.
+    expect(landInviteTemplates("unknown")).toContain(mail.template);
+    for (const phase of ["before", "running", "between"] as const) expect(landInviteTemplates(phase)).not.toContain(mail.template);
+    expect(inserts).toContainEqual(expect.objectContaining({ eventType: "email_sent", description: expect.stringContaining("without the vote or the sessions") }));
+  });
+});
+
 /** What only a running Season can say. None of it may reach someone while the calls are paused. */
 const CALL_PROMISES =
   /vote for (?:your|a) (?:weekly )?call time|on the list for every session|before each one|add them to your calendar|next session is|last session|next season/i;
@@ -266,12 +338,14 @@ describe("approving a project when the calls are not paused", () => {
 
 describe("which letters count, so Admin can list the projects that are due one", () => {
   it("a letter that says the dates will come by email counts until there are dates", () => {
-    for (const phase of ["before", "running", "finished", "unknown"] as const) {
+    for (const phase of ["before", "running", "finished"] as const) {
       expect(landInviteTemplates(phase)).toEqual([VOTE_INVITE_TEMPLATE]);
     }
     expect(landInviteTemplates("between")).toEqual([VOTE_INVITE_TEMPLATE, VOTE_INVITE_NO_DATES_TEMPLATE]);
-    // The welcome from a pause has no vote, so it stops counting as soon as the vote is back.
-    expect(landInviteTemplates("paused")).toEqual([VOTE_INVITE_TEMPLATE, VOTE_INVITE_NO_DATES_TEMPLATE, VOTE_INVITE_PAUSED_TEMPLATE]);
+    // The welcome has no vote, so it stops counting as soon as the vote is back.
+    for (const phase of ["paused", "unknown"] as const) {
+      expect(landInviteTemplates(phase)).toEqual([VOTE_INVITE_TEMPLATE, VOTE_INVITE_NO_DATES_TEMPLATE, VOTE_INVITE_PAUSED_TEMPLATE]);
+    }
   });
 
   it("for the Circle, a break's welcome counts only while the break is on", () => {

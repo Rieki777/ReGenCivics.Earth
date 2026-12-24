@@ -5,9 +5,11 @@
  * Uploads the four QuestGameIntro panel images from generated/onboarding/ to
  * Cloudflare R2 under the key  generated/onboarding/panel-{1..4}.webp
  *
- * After uploading, images are served via the /api/img proxy, which is what
- * cdnImg() in client/src/lib/utils.ts produces:
- *   /api/img?url=https://assets.regencivics.earth/generated/onboarding/panel-1.webp&w=800
+ * Pages ask for them at the address cdnImg() in client/src/lib/utils.ts builds:
+ *   /img/800/generated/onboarding/panel-1.webp
+ *
+ * A changed panel needs a new file name: Cloudflare and browsers keep the
+ * old one's /img addresses for a year (ADR-95).
  *
  * Usage:
  *   node scripts/upload-onboarding-panels.mjs [--dry-run]

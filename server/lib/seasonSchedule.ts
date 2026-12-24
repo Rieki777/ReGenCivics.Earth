@@ -35,7 +35,8 @@ import {
   seasonFeedback,
   seasonScheduleVotes,
 } from "../../drizzle/schema";
-import { getDb, getSiteSetting, setSiteSetting } from "../db";
+import { getDb, setSiteSetting } from "../db";
+import { getSiteSettings } from "./siteSettings";
 import { APP_BASE_URL, sendEmail } from "../_core/email";
 import { withJobLock } from "./jobLock";
 import { communityTopicForAudience, resolveAutoReminderRecipients } from "../jobs/eventReminders";
@@ -143,15 +144,18 @@ export async function resolveSeasonState(
   now: Date,
   clean: (raw: string | null | undefined) => string | null = plain,
 ): Promise<SeasonState> {
-  const [offeredRaw, followsRaw, pinnedRaw, appliedRaw, leaderRaw, decidedRaw, videosRaw] = await Promise.all([
-    getSiteSetting(seasonSettingKey(config.season, "offered")),
-    getSiteSetting(seasonSettingKey(config.season, "follows_from")),
-    getSiteSetting(seasonSettingKey(config.season, "pinned")),
-    getSiteSetting(seasonSettingKey(config.season, "applied")),
-    getSiteSetting(seasonSettingKey(config.season, "leader")),
-    getSiteSetting(seasonSettingKey(config.season, "decided")),
-    getSiteSetting(seasonSettingKey(config.season, "selection_videos")),
+  const names = ["offered", "follows_from", "pinned", "applied", "leader", "decided", "selection_videos"] as const;
+  const [settings, rows] = await Promise.all([
+    getSiteSettings(names.map((name) => seasonSettingKey(config.season, name))),
+    readSeasonVotes(database, config.season).catch((err: unknown): SeasonVotes => {
+      // The page keeps its shape on a database hiccup: no hands, no error.
+      console.error("[seasonSchedule] vote read failed:", err);
+      return [];
+    }),
   ]);
+  const [offeredRaw, followsRaw, pinnedRaw, appliedRaw, leaderRaw, decidedRaw, videosRaw] = names.map(
+    (name) => settings.get(seasonSettingKey(config.season, name)) ?? null,
+  );
   const offered = parseOfferedTimes(offeredRaw, config.offered);
   const followsFrom = parseInstant(followsRaw, config.followsFrom);
   const following = now.getTime() >= followsFrom.getTime();
@@ -160,13 +164,6 @@ export async function resolveSeasonState(
   const pinned = isSeasonSlotKey(pinnedRaw) ? pinnedRaw : null;
   const applied = parseSlotTime(appliedRaw);
 
-  let rows: SeasonVotes = [];
-  try {
-    rows = await readSeasonVotes(database, config.season);
-  } catch (err) {
-    // The page keeps its shape on a database hiccup: no hands, no error.
-    console.error("[seasonSchedule] vote read failed:", err);
-  }
   const tally = tallySeasonVotes(rows, offered, clean);
   const leader = seasonLeader(tally.counts, offered, (applied ?? config.opening).key);
 
@@ -592,24 +589,31 @@ export async function syncSeason(database: Db, config: SeasonScheduleConfig, now
 }
 
 let running: Promise<SeasonSyncResult[]> | null = null;
+let queued: Promise<SeasonSyncResult[] | null> | null = null;
 let lastRunMs = 0;
 const MIN_INTERVAL_MS = 60_000;
 
 /**
- * Run the sync for every Season. Hot paths (events.list, the page) pass
- * nothing and get at most one run a minute per process; the reminder sweep
- * passes force.
+ * Run the sync for every Season. Page loads (events.list, the Season Schedule)
+ * pass nothing and get at most one run a minute per process, which they start
+ * and don't wait for. The reminder sweep and a vote that moves the time pass force.
  *
  * One server at a time: a new time emails the whole Season, and two servers
  * reading the old one would both write. A forced run waits its turn and then
- * reads the new state. A page load waits for nobody else's run: with one going
- * here, or on another server, it reads the rows as they are. Null means no run
- * was started for this caller.
+ * reads the new state: one already going may have read the votes before the
+ * change that asked for this one. A page load waits for nobody else's run: with
+ * one going here, or on another server, it reads the rows as they are. Null
+ * means no run was started for this caller.
  */
 export function syncSeasonSchedules(opts: { force?: boolean; now?: Date; season?: string } = {}): Promise<SeasonSyncResult[] | null> {
   const now = opts.now ?? new Date();
   if (!opts.force && (running || now.getTime() - lastRunMs < MIN_INTERVAL_MS)) return Promise.resolve(null);
-  if (running) return running;
+  if (running) {
+    return (queued ??= running.then(() => {
+      queued = null;
+      return syncSeasonSchedules(opts);
+    }));
+  }
   lastRunMs = now.getTime();
   running = withJobLock("season-schedules", () => runAll(now, opts.season), { waitSeconds: opts.force ? 10 : 0 })
     .then((run) => (run.ran ? run.value : []))

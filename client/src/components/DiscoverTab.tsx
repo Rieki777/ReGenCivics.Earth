@@ -23,7 +23,7 @@ function AvatarCircle({ displayName, avatarUrl }: { displayName: string; avatarU
   if (avatarUrl) {
     return (
       <img
-        src={resolveAssetUrl(avatarUrl)}
+        src={resolveAssetUrl(avatarUrl, 128)}
         alt={displayName}
         width="40"
         height="40"

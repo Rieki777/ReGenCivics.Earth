@@ -14,8 +14,10 @@
  *      time on /season-schedule, and how to join the sessions. While the
  *      Season's calls are paused (shared/livePause.ts) they get a welcome with
  *      the recordings instead, and the vote invite waits. With no dates set,
- *      the invite says the dates will come by email. Either way another letter
- *      is owed, and Admin lists who is due it.
+ *      the invite says the dates will come by email; when the site cannot tell
+ *      where the Season stands, they get a welcome that leaves the vote and
+ *      the sessions out. Each time another letter is owed, and Admin lists who
+ *      is due it.
  *
  * The handoff is idempotent per application, not per status change. The
  * kanban board offers Undo, and an approved, un-approved, re-approved project
@@ -53,23 +55,24 @@ export const APPROVED_STATUSES: readonly ApplicationStatus[] = ["approved", "act
 export const VOTE_INVITE_TEMPLATE = "land_project_vote_invite";
 
 /**
- * The welcome an approval sends while the Season's calls are paused. A
- * template of its own, so that when the pause lifts these projects show up in
+ * The welcome with no vote in it: what an approval sends while the Season's
+ * calls are paused, and when the site cannot tell where the Season stands. A
+ * template of its own, so that when the vote is back these projects show up in
  * Admin's list of who is due the approval letter. Sending that list is how the
- * welcome's "We will email you when the next dates are set" is kept.
+ * paused welcome's "We will email you when the next dates are set" is kept.
  */
 export const VOTE_INVITE_PAUSED_TEMPLATE = "land_project_welcome_paused";
 
 /**
- * The invite an approval sends between dates, when there is a vote and no
- * session. A template of its own for the same reason: once dates are set,
- * these projects are due the letter that has them.
+ * The invite an approval sends between dates, with the vote and no session. A
+ * template of its own for the same reason: once dates are set, these projects
+ * are due the letter that has them.
  */
 export const VOTE_INVITE_NO_DATES_TEMPLATE = "land_project_vote_invite_no_dates";
 
 /** The templates that count as a land project's letter while the Season is in this phase. */
 export function landInviteTemplates(phase: SeasonPhase): readonly string[] {
-  if (phase === "paused") return [VOTE_INVITE_TEMPLATE, VOTE_INVITE_NO_DATES_TEMPLATE, VOTE_INVITE_PAUSED_TEMPLATE];
+  if (phase === "paused" || phase === "unknown") return [VOTE_INVITE_TEMPLATE, VOTE_INVITE_NO_DATES_TEMPLATE, VOTE_INVITE_PAUSED_TEMPLATE];
   if (phase === "between") return [VOTE_INVITE_TEMPLATE, VOTE_INVITE_NO_DATES_TEMPLATE];
   return [VOTE_INVITE_TEMPLATE];
 }
@@ -101,7 +104,9 @@ export type VoteInviteOutcome =
   | "already_sent"
   | "no_email"
   | "not_approved"
-  | "not_requested";
+  | "not_requested"
+  /** The database would not answer, so nothing was sent. */
+  | "read_failed";
 
 export type ThreadOutcome = "created" | "exists" | "failed";
 
@@ -126,6 +131,7 @@ export function voteInviteOutcomeLabel(outcome: VoteInviteOutcome): string {
     case "held": return "Approval letter held: outbound email is paused (EMAIL_HOLD)";
     case "rate_limited": return "Approval letter not sent: the hourly email limit was reached. Send it again later.";
     case "provider_error": return "Approval letter not sent: the email provider returned an error. Send it again.";
+    case "read_failed": return "Approval letter not sent: the site could not read what it needs to write it. Send it again in a few minutes.";
   }
 }
 
@@ -136,6 +142,10 @@ export const PAUSED_WELCOME_SENT_LABEL =
 /** The timeline line for a letter that went out between dates. */
 export const NO_DATES_SENT_LABEL =
   "Approval letter sent with the vote and no dates, because none are set. Send it again once they are set.";
+
+/** The timeline line for a letter that went out while the Season's state was unknown. */
+export const NO_SESSIONS_SENT_LABEL =
+  "Welcome sent without the vote or the sessions, because the site could not tell where the Season stands. Send the letter again once it can.";
 
 async function database() {
   const d = await getDb();
@@ -213,7 +223,14 @@ export async function setApplicationStatus(opts: {
     metadata: { newStatus: opts.status, previousStatus: previous },
   });
 
-  const app = await db.getApplicationById(opts.id);
+  // The status has changed by now, so a read that fails here must not throw:
+  // the admin would see an error, and nobody would know the letter is owed.
+  let app: HandoffApplication | undefined;
+  try {
+    app = await db.getApplicationById(opts.id);
+  } catch (err) {
+    console.error("[approvalHandoff] could not read the application after its status changed:", err);
+  }
 
   if (isApprovedStatus(opts.status) && app?.userId) {
     try {
@@ -241,12 +258,14 @@ export async function setApplicationStatus(opts: {
   }
 
   let handoff: HandoffResult | null = null;
-  if (app && isApprovalTransition(previous, opts.status)) {
-    const thread = await ensureLandProjectThread(app);
-    const invite = opts.notify === false
-      ? "not_requested" as const
-      : await sendVoteInvite(app, { adminUserId: opts.adminUserId });
-    if (invite === "not_requested") {
+  if (isApprovalTransition(previous, opts.status)) {
+    const thread = app ? await ensureLandProjectThread(app) : "failed";
+    let invite: VoteInviteOutcome;
+    if (app && opts.notify !== false) {
+      // Writes its own timeline line.
+      invite = await sendVoteInvite(app, { adminUserId: opts.adminUserId });
+    } else {
+      invite = opts.notify === false ? "not_requested" : "read_failed";
       await timeline(opts.id, "admin_action", voteInviteOutcomeLabel(invite), opts.adminUserId);
     }
     handoff = { thread, invite };
@@ -467,6 +486,11 @@ export function voteInviteEmail(input: VoteInviteCopyInput): { subject: string; 
       <p ${p}>${season} has held its last session. When the next Season opens its call time vote, it will be on the Season Schedule, and your status page keeps every next step in one place.</p>
       ${button(statusUrl, "Open your status page")}
       <p ${p}><a href="${textForEmail(voteUrl)}" style="color:#1a472a;font-weight:bold;">The Season Schedule</a></p>`
+    : input.phase === "unknown"
+    ? `
+      <h3 ${h3}>Your next steps</h3>
+      <p ${p}>Your status page keeps every next step in one place: your project page, the readiness checklist and your campaign.</p>
+      ${button(statusUrl, "Open your status page")}`
     : `
       <h3 ${h3}>1. Vote for your weekly call time</h3>
       <p ${p}>The land projects in ${season} choose the weekly call time together. Mark every time your team can make, and the time that works for the most projects becomes the Season's call. You can change your picks any week, and the call moves with the group.</p>
@@ -485,7 +509,7 @@ export function voteInviteEmail(input: VoteInviteCopyInput): { subject: string; 
       ${button(statusUrl, "Open your status page")}`;
 
   return {
-    subject: input.phase === "paused" || input.phase === "finished"
+    subject: input.phase === "paused" || input.phase === "finished" || input.phase === "unknown"
       ? `${textForSubject(input.projectName)} is accepted: welcome to ${textForSubject(input.seasonName)}`
       : `${textForSubject(input.projectName)} is accepted: vote for your call time`,
     html: `
@@ -504,13 +528,24 @@ export function voteInviteEmail(input: VoteInviteCopyInput): { subject: string; 
 /**
  * Email one approved applicant the vote invite. Skips an application that
  * already got one unless force is set (Admin's "Send again").
+ *
+ * Never throws. An approval has already changed the status by now, so a read
+ * that fails here becomes an outcome the admin sees and the timeline keeps.
  */
 export async function sendVoteInvite(
   app: HandoffApplication,
   opts: { adminUserId: number | null; force?: boolean; now?: Date },
 ): Promise<VoteInviteOutcome> {
-  const { phase, next } = await activeSeasonStanding(opts.now);
-  const outcome = await attemptVoteInvite(app, { force: opts.force, phase, next });
+  let phase: SeasonPhase = "unknown";
+  let outcome: VoteInviteOutcome;
+  try {
+    const standing = await activeSeasonStanding(opts.now);
+    phase = standing.phase;
+    outcome = await attemptVoteInvite(app, { force: opts.force, phase, next: standing.next });
+  } catch (err) {
+    console.error("[approvalHandoff] approval letter not sent, a read failed:", err);
+    outcome = "read_failed";
+  }
   const sent = outcome === "sent";
   await timeline(
     app.id,
@@ -519,6 +554,8 @@ export async function sendVoteInvite(
       ? PAUSED_WELCOME_SENT_LABEL
       : sent && phase === "between"
         ? NO_DATES_SENT_LABEL
+        : sent && phase === "unknown"
+        ? NO_SESSIONS_SENT_LABEL
         : voteInviteOutcomeLabel(outcome),
     opts.adminUserId,
   );
@@ -546,7 +583,7 @@ async function attemptVoteInvite(
     to: [app.contactEmail],
     subject,
     html,
-    template: phase === "paused" ? VOTE_INVITE_PAUSED_TEMPLATE : phase === "between" ? VOTE_INVITE_NO_DATES_TEMPLATE : VOTE_INVITE_TEMPLATE,
+    template: phase === "paused" || phase === "unknown" ? VOTE_INVITE_PAUSED_TEMPLATE : phase === "between" ? VOTE_INVITE_NO_DATES_TEMPLATE : VOTE_INVITE_TEMPLATE,
     inquiryType: "application",
     inquiryId: app.id,
     recipientName: app.contactName ?? undefined,

@@ -88,8 +88,8 @@ const pathCards = [
     iconBg: "bg-amber-400/20",
     iconColor: "text-amber-300",
     accentColor: "#d4a574",
-    image: cdnImg("https://assets.regencivics.earth/lbnKFdCSSCxSsgLa.png", 480, 75),
-    activatedImage: cdnImg("https://assets.regencivics.earth/ryfVYMtjiLnLKYwN.png", 480, 75),
+    image: cdnImg("https://assets.regencivics.earth/lbnKFdCSSCxSsgLa.png", 480),
+    activatedImage: cdnImg("https://assets.regencivics.earth/ryfVYMtjiLnLKYwN.png", 480),
   },
   {
     id: "land",
@@ -105,8 +105,8 @@ const pathCards = [
     iconBg: "bg-[#7dd87d]/20",
     iconColor: "text-[#7dd87d]",
     accentColor: "#7dd87d",
-    image: cdnImg("https://assets.regencivics.earth/yqqImtZyZVyKlZyO.png", 480, 75),
-    activatedImage: cdnImg("https://assets.regencivics.earth/mgXrrAJIIHwfFWah.png", 480, 75),
+    image: cdnImg("https://assets.regencivics.earth/yqqImtZyZVyKlZyO.png", 480),
+    activatedImage: cdnImg("https://assets.regencivics.earth/mgXrrAJIIHwfFWah.png", 480),
   },
   {
     id: "ally",
@@ -122,8 +122,8 @@ const pathCards = [
     iconBg: "bg-blue-400/20",
     iconColor: "text-blue-300",
     accentColor: "#7dd87d",
-    image: cdnImg("https://assets.regencivics.earth/xlNRfxzajiAdMyaP.png", 480, 75),
-    activatedImage: cdnImg("https://assets.regencivics.earth/HQpqacLKyIAkXOdS.png", 480, 75),
+    image: cdnImg("https://assets.regencivics.earth/xlNRfxzajiAdMyaP.png", 480),
+    activatedImage: cdnImg("https://assets.regencivics.earth/HQpqacLKyIAkXOdS.png", 480),
   },
   {
     id: "play",
@@ -139,8 +139,8 @@ const pathCards = [
     iconBg: "bg-purple-400/20",
     iconColor: "text-purple-300",
     accentColor: "#7dd87d",
-    image: cdnImg("https://assets.regencivics.earth/LAizfmKwiZguwYMz.png", 480, 75),
-    activatedImage: cdnImg("https://assets.regencivics.earth/qDmGFHBsFPyCECbM.png", 480, 75),
+    image: cdnImg("https://assets.regencivics.earth/LAizfmKwiZguwYMz.png", 480),
+    activatedImage: cdnImg("https://assets.regencivics.earth/qDmGFHBsFPyCECbM.png", 480),
   },
 ];
 

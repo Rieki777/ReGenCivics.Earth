@@ -4,7 +4,7 @@
  *
  * Uploads the United Planet app's brand assets to R2:
  *   fonts/averta-{light,regular,bold}-latin.woff2  -> up/fonts/...   (served by /api/up/fonts/:file)
- *   brand/*.png                                    -> up/brand/...   (served through /api/img)
+ *   brand/*.png                                    -> up/brand/...   (served through /img, ADR-95)
  *
  * The font files are licensed to United Planet for web use and this
  * repository is public, so they are never committed: keep them in a local
@@ -22,6 +22,9 @@
  *     --output-file=fonts/averta-<weight>-latin.woff2 \
  *     --unicodes="U+0000-017F,U+0218-021B,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0300-0304,U+0308,U+030A,U+030C,U+0327-0328,U+2000-206F,U+2074,U+20A0-20BF,U+2122,U+2190-2199,U+2212,U+2215,U+2713,U+2715"
  * A new cut takes a new file name: the files are served immutable for a year.
+ *
+ * So does a changed picture: Cloudflare and browsers keep its /img addresses
+ * for a year (ADR-95).
  *
  * Usage:
  *   node scripts/upload-up-assets.mjs --dir <folder> [--env <path to .env>] [--dry-run]

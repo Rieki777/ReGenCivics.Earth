@@ -167,6 +167,9 @@ describe("/season-schedule", () => {
     expect(h1()).toHaveTextContent("Season Two");
     expectNoVoteOrDates();
     expect(body()).not.toContain(LIVE_PAUSE_NOTICE.heading);
+    // The six weeks that ran are a fact. That the others have no dates is not one yet.
+    expect(body()).toMatch(/Six of the 13 weeks ran/);
+    expect(body()).not.toMatch(/no dates? yet/);
   });
 
   it("running: the time, the vote, the weeks ahead and the notes are back", () => {

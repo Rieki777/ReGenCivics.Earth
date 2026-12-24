@@ -4,13 +4,14 @@
  * Prompts + generation live in scripts/generate-core-assets.ts; the human source
  * of truth for prompts is client/src/pages/core/ASSET_PROMPTS.md.
  *
- * Images are served through the existing /api/img proxy (which returns WebP) from
+ * Images are served through /img (ADR-95), which sends the ready-made WebP as it is, from
  * R2 at assets.regencivics.earth/core/<id>-<width>.webp (<id>-v2-<width>.webp
  * once an asset has a `version`), with a tiny blurred LQIP data URI held in
  * asset-manifest.json. Until an asset is generated,
  * processed, and marked ready in the manifest, CoreImage renders its fallback,
  * so the site is whole before and after generation.
  */
+import { pictureAddress } from "@shared/pictureAddress";
 import manifest from "./asset-manifest.json";
 
 export type CoreAssetId =
@@ -107,10 +108,10 @@ export const CORE_ASSETS: Record<CoreAssetId, CoreAsset> = {
   "footer-canopy-band": { id: "footer-canopy-band", alt: "A silhouette of a tree-of-life canopy and its roots at dusk.", aspect: [21, 9], widths: [1600, 1000] },
 };
 
-/** Build a /api/img URL (returns WebP) for an asset at a given width. */
+/** The address of an asset's file at one of its widths. The server sends the file as it is (ADR-95). */
 export function coreImgUrl(id: CoreAssetId, width: number): string {
   const src = `${R2_CORE_BASE}/${coreAssetFile(CORE_ASSETS[id], width)}.webp`;
-  return `/api/img?url=${encodeURIComponent(src)}&w=${width}`;
+  return pictureAddress(src, width) ?? src;
 }
 
 export function coreSrcSet(asset: CoreAsset): string {

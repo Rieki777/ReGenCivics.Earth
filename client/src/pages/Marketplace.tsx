@@ -149,7 +149,7 @@ export default function Marketplace() {
               <div className="flex items-start gap-4 mb-4">
                 {item.avatarUrl ? (
                   <img
-                    src={resolveAssetUrl(item.avatarUrl)}
+                    src={resolveAssetUrl(item.avatarUrl, 128)}
                     alt={item.displayName}
                     width="44"
                     height="44"

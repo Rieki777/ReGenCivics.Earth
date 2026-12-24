@@ -24,12 +24,13 @@ import type { NeedVerb } from "../../shared/crowdpoolNeedAction";
 
 /** Build the Needs tab answer from the database, uncached. */
 export async function loadOpenNeeds(): Promise<OpenNeedsResult> {
+  // Asked beside the campaigns, so nothing below waits for it on its own.
+  const loanRoutesOpen = db.loanRoutesOpen();
   const live = (await db.listCampaigns("active")).filter((c) => isPublicCampaign(c));
   const ids = live.map((c) => c.id);
-  const inputs = await db.getCampaignProgressInputs(ids);
-  const database = await db.getDb();
-  const routes = database && ids.length > 0
-    ? await database
+  const [database, open] = await Promise.all([db.getDb(), loanRoutesOpen]);
+  const routesOf = async () => database && ids.length > 0
+    ? database
         .select({
           campaignId: campaignPartnerLinks.campaignId,
           partner: campaignPartnerLinks.partner,
@@ -39,10 +40,11 @@ export async function loadOpenNeeds(): Promise<OpenNeedsResult> {
         .from(campaignPartnerLinks)
         .where(and(
           inArray(campaignPartnerLinks.campaignId, ids),
-          db.publicRouteWhere({ loanRoutesOpen: await db.loanRoutesOpen(), withExamples: true }),
+          db.publicRouteWhere({ loanRoutesOpen: open, withExamples: true }),
         ))
         .orderBy(campaignPartnerLinks.id)
     : [];
+  const [inputs, routes] = await Promise.all([db.getCampaignProgressInputs(ids, { loanRoutesOpen }), routesOf()]);
   return buildOpenNeeds({ campaigns: live, inputs, routes });
 }
 
