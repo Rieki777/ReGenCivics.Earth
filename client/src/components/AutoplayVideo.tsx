@@ -84,13 +84,13 @@ function Film({
         >
           {length && (
             // Dark behind these: stills are bright, and some have words of their own there.
-            <span className="mt-3 flex items-center justify-center gap-1.5 rounded-full bg-black/60 px-2.5 py-0.5 text-sm font-semibold text-white md:text-base">
+            <span className="mt-3 flex items-center justify-center gap-1.5 rounded-full bg-[#0d2818]/85 px-2.5 py-0.5 text-sm font-semibold text-white md:text-base">
               <Clock className="h-4 w-4" aria-hidden="true" />
               <span style={accent}>{length}</span>
             </span>
           )}
           {playLabel && (
-            <span className="mt-2 rounded-full bg-black/60 px-3 py-0.5 text-sm font-semibold text-white md:text-base" style={accent}>
+            <span className="mt-2 rounded-full bg-[#0d2818]/85 px-3 py-0.5 text-sm font-semibold text-white md:text-base" style={accent}>
               {playLabel}
             </span>
           )}

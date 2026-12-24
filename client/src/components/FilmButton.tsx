@@ -71,7 +71,7 @@ export function FilmButton({
           <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#7dd87d] text-[#1a472a] shadow-lg transition-transform group-hover:scale-110 md:h-20 md:w-20">
             <Play className="ml-1 h-8 w-8 md:h-10 md:w-10" fill="currentColor" aria-hidden="true" />
           </span>
-          {offline ? <span className="mt-3 rounded-full bg-black/75 px-3 py-0.5 text-center text-sm font-semibold text-white">{OFFLINE}</span> : children}
+          {offline ? <span className="mt-3 rounded-full bg-[#0d2818]/85 px-3 py-0.5 text-center text-sm font-semibold text-white">{OFFLINE}</span> : children}
         </span>
       </button>
       {/* The button's name hides the words inside it from a screen reader. */}
