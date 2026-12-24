@@ -86,7 +86,6 @@ export function LivingTreeCard() {
                 type="button"
                 onClick={() => setShowDetail(true)}
                 className="w-full max-w-[320px] hover:scale-[1.02] transition-transform"
-                aria-label="Open Living Tree detail"
               >
                 <LivingTreeV2
                   capitalScores={scores}
@@ -94,6 +93,8 @@ export function LivingTreeCard() {
                   totalContributionScore={total}
                   currentSeasonActions={Math.min(total, 16)}
                 />
+                {/* Said in words: the drawing alone, in pale greens, was the button's only label (1.8:1). */}
+                <span className="mt-2 block text-sm font-semibold text-[#2d6b3f]">Open your Living Tree</span>
               </button>
             </div>
             <div className="p-8 flex flex-col justify-center">

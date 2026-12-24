@@ -251,7 +251,7 @@ export const QuestCard = React.memo(function QuestCard({ quest, colorClass, onOp
               </div>
             )}
             {/* Dark gradient for title legibility */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/60 to-black/15" />
             {/* Title + subtitle + rewards overlay */}
             <div className="absolute bottom-0 left-0 right-0 p-4 space-y-1.5">
               <h4 className="text-white font-semibold text-lg leading-snug line-clamp-2" style={{ fontFamily: 'var(--font-display)' }}>
@@ -261,8 +261,8 @@ export const QuestCard = React.memo(function QuestCard({ quest, colorClass, onOp
                 <p className="text-white/80 text-sm line-clamp-1">{quest.subtitle}</p>
               )}
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#7dd87d]/30 text-white font-semibold backdrop-blur">+{quest.reward.regen} $ReGen</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-400/30 text-white font-semibold backdrop-blur">+{quest.reward.rvoice} RGVoice</span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#0d2818]/80 border border-[#7dd87d]/50 text-white font-semibold">+{quest.reward.regen} $ReGen</span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#0d2818]/80 border border-amber-400/50 text-white font-semibold">+{quest.reward.rvoice} RGVoice</span>
                 {(activePlayers ?? 0) > 0 && (
                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/20 text-white font-semibold backdrop-blur flex items-center gap-1">
                     <Users className="w-3 h-3" /> {activePlayers}
@@ -284,8 +284,8 @@ export const QuestCard = React.memo(function QuestCard({ quest, colorClass, onOp
               <Clock className="w-3 h-3 text-[#4a7c59]" />
               {masterContent?.timeEstimate || 'Ongoing'}
             </span>
-            <span className="flex items-center gap-1 text-[#4a7c59] font-medium">
-              <Info className="w-3 h-3" /> See details
+            <span className="flex items-center gap-1 text-[#2d6b3f] font-medium">
+              <Info className="w-3 h-3" aria-hidden="true" /> See details
             </span>
           </div>
         </>
@@ -451,7 +451,7 @@ export function Quest0FlipCard() {
               <p className="text-[#1a472a]">Transforming the Stories That No Longer Serve Us</p>
             </div>
           </div>
-          <p className="text-[#1a472a]/80 mb-4">
+          <p className="text-[#1a472a] mb-4">
             {questData.intro.description}
           </p>
           <div className="bg-white/50 p-4 rounded-xl mb-4">
@@ -968,7 +968,7 @@ export default function Quest() {
                   className={`inline-flex items-center gap-1.5 text-xs px-4 py-2.5 min-h-[44px] rounded-full border transition-colors ${
                     hemisphere === half
                       ? "bg-[#7dd87d] text-[#1a472a] border-[#7dd87d]"
-                      : "bg-white/10 text-white/60 border-white/20 hover:bg-white/20"
+                      : "bg-white/10 text-white/85 border-white/30 hover:bg-white/20"
                   }`}
                 >
                   {hemisphere === half && <Check className="w-3 h-3" aria-hidden="true" />}
@@ -1279,12 +1279,12 @@ export default function Quest() {
                   </h3>
                 </div>
               </div>
-              <p className="text-[#1a472a]/80 mb-4">
+              <p className="text-[#1a472a] mb-4">
                 {questData.featured.description}
               </p>
               <div className="bg-white/50 p-4 rounded-xl mb-4">
-                <p className="text-sm text-[#1a472a]/75 mb-2"><strong>Deliverable:</strong> A &lt;3 min video and/or written article:</p>
-                <ul className="text-sm text-[#1a472a]/80 list-disc list-inside space-y-1">
+                <p className="text-sm text-[#1a472a] mb-2"><strong>Deliverable:</strong> A &lt;3 min video and/or written article:</p>
+                <ul className="text-sm text-[#1a472a] list-disc list-inside space-y-1">
                   <li>What you learned, insights, etc</li>
                   <li>What you planted and where</li>
                   <li>Any story you'd like to share</li>
@@ -1307,12 +1307,12 @@ export default function Quest() {
                     "Harvest Wild Fruits Grown by You and Other Players",
                   ].map((step, i) => (
                     <div key={i} className="flex items-start gap-2">
-                      <span className="text-[#4a7c59] text-base mt-0.5">&#10003;</span>
+                      <span className="text-[#2d5a3d] text-base mt-0.5" aria-hidden="true">&#10003;</span>
                       <span className="text-[#5a4230] text-sm leading-snug" style={{ fontFamily: 'Georgia, serif' }}>{step}</span>
                     </div>
                   ))}
                   <div className="flex items-center gap-2 pt-1">
-                    <span className="text-[#4a7c59] text-base">&#8634;</span>
+                    <span className="text-[#2d5a3d] text-base" aria-hidden="true">&#8634;</span>
                     <span className="text-[#5a4230] text-sm font-semibold italic" style={{ fontFamily: 'Georgia, serif' }}>Repeat</span>
                   </div>
                 </div>
