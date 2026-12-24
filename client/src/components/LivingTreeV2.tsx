@@ -1,7 +1,7 @@
 /**
  * LivingTreeV2 — hybrid AI base plate + live SVG overlay.
  *
- * Renders a bioluminescent base plate image (served via /api/img from R2)
+ * Renders a bioluminescent base plate image (from /public/living-tree/)
  * and an absolutely-positioned SVG overlay that draws the 9 capital root
  * arteries, flowers, fruit, and ancient-stage mycelium from real player data.
  *
@@ -33,7 +33,7 @@ export interface LivingTreeV2Props {
 // When plates are migrated to R2, change to:
 //   const R2_BASE = "https://assets.regencivics.earth";
 //   function basePlateUrl(stage, season, w) {
-//     return `/api/img?url=${encodeURIComponent(`${R2_BASE}/living-tree/${stage}-${season}.png`)}&w=${w}`;
+//     return cdnImg(`${R2_BASE}/living-tree/${stage}-${season}.png`, w);
 //   }
 const PUBLIC_TREE_BASE = "/living-tree";
 

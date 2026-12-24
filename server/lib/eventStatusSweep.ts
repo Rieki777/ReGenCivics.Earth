@@ -7,12 +7,11 @@
  * admin eventTemporal and reminder eligibility). Start-only rows never linger
  * as "upcoming" after the session has begun.
  *
- * Called at the top of the public `list` query so the Schedule page
- * always reflects current reality without waiting for the cron job.
- * Also used by /api/cron/event-reminders and the nightly batch.
+ * Runs beside the event lists (server/lib/eventsUpkeep.ts), which work out the
+ * same answer from the clock with eventStatusAt until it has. Also used by /api/cron/event-reminders and the nightly batch.
  */
 import { getDb } from "../db";
-import { events } from "../../drizzle/schema";
+import { events, type Event } from "../../drizzle/schema";
 import { and, eq, lte, gt, sql, isNotNull, isNull, lt, or } from "drizzle-orm";
 
 
@@ -41,6 +40,16 @@ export function shouldMarkEventCompleted(opts: {
   const nowMs = opts.now.getTime();
   if (opts.endTime != null) return opts.endTime.getTime() < nowMs;
   return opts.startTime.getTime() < nowMs;
+}
+
+/** The status a row has at `now`: what the sweep below would write. */
+export function eventStatusAt(
+  row: Pick<Event, "status" | "startTime" | "endTime">,
+  now: Date,
+): Event["status"] {
+  if (shouldMarkEventLive({ ...row, now })) return "live";
+  if (shouldMarkEventCompleted({ ...row, now })) return "completed";
+  return row.status;
 }
 
 export async function sweepEventStatuses(now = new Date()) {

@@ -749,7 +749,8 @@ function InteropSessionsBody() {
     refetchOnWindowFocus: true,
   });
   const setSlots = trpc.interopSessions.setSlots.useMutation({
-    onSuccess: () => { void tally.refetch(); },
+    // The hand that moves the Circle: the server writes the new dates before it answers.
+    onSuccess: () => { void tally.refetch(); void schedule.refetch(); },
   });
   const schedule = trpc.interopSessions.schedule.useQuery(undefined, { refetchInterval: 60_000 });
   const directory = trpc.interopSessions.directory.useQuery(undefined, { refetchInterval: 60_000 });

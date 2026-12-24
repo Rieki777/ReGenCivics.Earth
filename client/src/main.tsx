@@ -147,9 +147,8 @@ function trpcFetch(input: RequestInfo | URL, init?: RequestInit) {
 }
 
 // A query that passes `trpc: { context: { skipBatch: true } }` goes on its
-// own. A batch answers when its slowest member does, and events.list (which
-// runs the catalog sync) takes seconds; the live-pause flag riding with it
-// left /schedule showing calendar buttons for a paused series until then.
+// own. A batch answers when its slowest member does, so anything that decides
+// what a page may show, like the live-pause flag, doesn't ride with the rest.
 //
 // Uploads always go alone: the server reads a body over 2mb only on the exact
 // path /api/trpc/files.upload (server/_core/upload-body.ts), and a batch would

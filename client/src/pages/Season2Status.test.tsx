@@ -110,6 +110,17 @@ describe("/season2 today", () => {
     expect(screen.queryAllByRole("link", { name: /Vote on call times/ })).toHaveLength(phase === "between" ? 1 : 0);
   }, 30_000);
 
+  it("before the site knows, and when it cannot find out: says nothing about the sessions, and leads to the recordings", async () => {
+    season.phase = "unknown";
+    await show("2026-12-22T18:00:00Z");
+    expect(body()).toMatch(/with a selection day held\s+in public\. Applications are open again/);
+    expect(body()).toContain("Recordings of past sessions are free to watch.");
+    expect(body()).not.toMatch(/sessions are running now|follow along live|tune in each week|through\s+December 19|no dates yet/i);
+    expect(body()).not.toContain(LIVE_PAUSE_NOTICE.heading);
+    expect(document.querySelectorAll('a[href="/season-schedule"], a[href^="/schedule"]')).toHaveLength(0);
+    expect(hero().querySelector(`a[href="${LIVE_PAUSE_NOTICE.recordingsHref}"]`)).not.toBeNull();
+  }, 30_000);
+
   it("Open Access running while Season 2 is paused: the call is still there to join", async () => {
     pause.season2 = true;
     await show("2026-12-22T18:00:00Z");

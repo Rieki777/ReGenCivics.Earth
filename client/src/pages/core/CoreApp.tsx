@@ -4,6 +4,7 @@ import "./core.css";
 import CoreNav from "./CoreNav";
 import CoreFooter from "./CoreFooter";
 import CoreJsonLd, { CHURCH_ORG_JSONLD } from "./CoreJsonLd";
+import { coreImgUrl } from "./coreAssets";
 
 /**
  * CoreApp is the entire route tree for the CORE subdomain
@@ -33,12 +34,12 @@ function CoreScrollToTop() {
 
 /**
  * Give the church tab its own identity: the CORE seed emblem as favicon (served
- * same-origin through /api/img) and a parchment theme-color for mobile browser
+ * same-origin through /img) and a parchment theme-color for mobile browser
  * chrome. Runs once; the main site's icons are untouched on its own host.
  */
 function useCoreIdentity() {
   useEffect(() => {
-    const href = "/api/img?url=" + encodeURIComponent("https://assets.regencivics.earth/core/core-crest-128.webp") + "&w=128";
+    const href = coreImgUrl("core-crest", 128);
     document.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]').forEach((l) => l.remove());
     const icon = document.createElement("link");
     icon.rel = "icon";

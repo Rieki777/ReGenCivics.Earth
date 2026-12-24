@@ -437,7 +437,7 @@ describe("linking GitHub", () => {
     const state = await setOut(await signedInAs("ana"));
     githubAnswers();
     const reply = await back({ code: "x", state: state! }, await signedInAs("ben"));
-    expect(reply.location).toBe("/profile?tab=tasks&github=failed");
+    expect(reply.location).toBe("/profile?tab=tasks&github=other_account");
     expect(db.linkGithubToProfile).not.toHaveBeenCalled();
   });
 

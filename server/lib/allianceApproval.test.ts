@@ -64,10 +64,15 @@ vi.mock("./team-user", () => ({ getOrCreateTeamUserId: async () => 1, LAND_PROJE
 vi.mock("./livePause", () => ({ isSeriesPaused: async () => false }));
 // The Circle's break switch (Admin > Events), off unless a test turns it on.
 let circlePaused = false;
+/** The database stops answering after the approval is written. */
+let circleUnreadable = false;
 vi.mock("./interopCircle", () => ({
   addCircleSignups: (...args: unknown[]) => addCircleSignups(...args),
   circleRosterIds: async () => rosterIds,
-  isCirclePaused: async () => circlePaused,
+  isCirclePaused: async () => {
+    if (circleUnreadable) throw new Error("read timed out");
+    return circlePaused;
+  },
   circleWhen: (d: Date) => d.toISOString(),
   resolveCircleState: async () => ({ slot: "wed" }),
   syncInteropCircle: async () => null,
@@ -101,6 +106,7 @@ beforeEach(() => {
   executes = 0;
   invited = false;
   circlePaused = false;
+  circleUnreadable = false;
   rosterIds = [];
   sendEmail.mockReset().mockResolvedValue({ id: "e1", status: "sent" });
   addCircleSignups.mockReset().mockResolvedValue(undefined);
@@ -129,6 +135,17 @@ describe("setAllianceApplicationStatus", () => {
     expect(res.handoff).toEqual({ organisation: "exists", circle: "joined", tools: 0, invite: "already_sent" });
     expect(sendEmail).not.toHaveBeenCalled();
     expect(executes).toBe(0);
+  });
+
+  it("keeps the approval when the Circle can't be read, and says that no letter went", async () => {
+    circleUnreadable = true;
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    selects.push([{ status: "submitted" }], [{ ...app }], [], []);
+    const res = await setAllianceApplicationStatus({ id: 9, status: "approved", adminUserId: 1 });
+    expect(res.changed).toBe(true);
+    expect(res.handoff?.invite).toBe("read_failed");
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(inserts).toContainEqual(expect.objectContaining({ eventType: "admin_action", description: voteInviteOutcomeLabel("read_failed") }));
   });
 
   it("does nothing when another admin moved the status first", async () => {

@@ -8,6 +8,7 @@
  * All animations reverse smoothly (1s blend)
  */
 import { useState, useCallback, useMemo } from "react";
+import { originalOfPicture } from "@shared/pictureAddress";
 import { cdnImg } from "@/lib/utils";
 import { useServerFirstPaint } from "@/lib/firstPaint";
 import { places } from "@/lib/scatter";
@@ -30,20 +31,24 @@ interface PathCardImageProps {
   accentColor: string;
 }
 
-// Extract original R2 URL from a /api/img proxy URL
-function getOriginalUrl(proxyUrl: string): string | null {
-  if (!proxyUrl.includes('/api/img')) return null;
-  try {
-    const params = new URLSearchParams(proxyUrl.split('?')[1]);
-    return params.get('url');
-  } catch { return null; }
+const WIDTHS = [240, 480, 720];
+
+/** The same picture at each width, for srcSet. Undefined when it isn't one of ours. */
+function buildSrcSet(address: string): string | undefined {
+  const original = originalOfPicture(address);
+  return original ? WIDTHS.map((w) => `${cdnImg(original, w)} ${w}w`).join(", ") : undefined;
 }
 
-// Build srcSet string for multiple widths
-function buildSrcSet(proxyUrl: string, widths: number[], quality = 75): string {
-  const originalUrl = getOriginalUrl(proxyUrl);
-  if (!originalUrl) return '';
-  return widths.map(w => `${cdnImg(originalUrl, w, quality)} ${w}w`).join(', ');
+/**
+ * The picture's address, or the untouched file once that one has failed. The
+ * srcSet goes with it, or the browser would keep choosing from the failed ones.
+ * Until then the picture opts out of the site's broken-image guard (main.tsx),
+ * which would empty it before the second try.
+ */
+function pictureProps(address: string, failed: boolean) {
+  const original = originalOfPicture(address);
+  if (failed && original) return { src: original };
+  return { src: address, srcSet: buildSrcSet(address), "data-no-img-fallback": original ? true : undefined };
 }
 
 export function PathCardImage({ cardId, image, activatedImage, title, accentColor, forceActivated = false }: PathCardImageProps) {
@@ -52,40 +57,14 @@ export function PathCardImage({ cardId, image, activatedImage, title, accentColo
   const [imgError, setImgError] = useState(false);
   const [activatedError, setActivatedError] = useState(false);
 
-  const defaultSrcSet = useMemo(() => buildSrcSet(image, [240, 480, 720]), [image]);
-  const activatedSrcSet = useMemo(() => buildSrcSet(activatedImage, [240, 480, 720]), [activatedImage]);
+  const defaultPicture = useMemo(() => pictureProps(image, imgError), [image, imgError]);
+  const activatedPicture = useMemo(() => pictureProps(activatedImage, activatedError), [activatedImage, activatedError]);
 
   // Mobile tap toggle (only for touch devices)
   const handleTouchEnd = useCallback((e: React.TouchEvent) => {
     e.preventDefault();
     setTapped(prev => !prev);
   }, []);
-
-  // On image error: try stripping the proxy (load original R2 URL directly as fallback)
-  const handleImgError = useCallback((e: React.SyntheticEvent<HTMLImageElement>) => {
-    const img = e.currentTarget;
-    // If the /api/img proxy failed, try the original R2 URL directly
-    if (img.src.includes('/api/img') && !imgError) {
-      const params = new URLSearchParams(img.src.split('?')[1]);
-      const originalUrl = params.get('url');
-      if (originalUrl) {
-        setImgError(true);
-        img.src = originalUrl;
-      }
-    }
-  }, [imgError]);
-
-  const handleActivatedError = useCallback((e: React.SyntheticEvent<HTMLImageElement>) => {
-    const img = e.currentTarget;
-    if (img.src.includes('/api/img') && !activatedError) {
-      const params = new URLSearchParams(img.src.split('?')[1]);
-      const originalUrl = params.get('url');
-      if (originalUrl) {
-        setActivatedError(true);
-        img.src = originalUrl;
-      }
-    }
-  }, [activatedError]);
 
   return (
     <div
@@ -94,8 +73,7 @@ export function PathCardImage({ cardId, image, activatedImage, title, accentColo
     >
       {/* Default illustration (visible by default, fades out on hover) */}
       <img
-        src={image}
-        srcSet={defaultSrcSet || undefined}
+        {...defaultPicture}
         sizes="(max-width: 768px) 168px, 237px"
         alt={title}
         className="path-card-img path-card-img-default"
@@ -107,13 +85,12 @@ export function PathCardImage({ cardId, image, activatedImage, title, accentColo
         // first; these follow. The app's own render keeps them high.
         fetchPriority={serverDraw ? "low" : "high"}
         draggable={false}
-        onError={handleImgError}
+        onError={() => setImgError(true)}
       />
 
       {/* Activated illustration (hidden by default, fades in on hover) */}
       <img
-        src={activatedImage}
-        srcSet={activatedSrcSet || undefined}
+        {...activatedPicture}
         sizes="(max-width: 768px) 168px, 237px"
         alt={`${title} - activated`}
         className="path-card-img path-card-img-activated"
@@ -123,7 +100,7 @@ export function PathCardImage({ cardId, image, activatedImage, title, accentColo
         decoding="async"
         fetchPriority="low"
         draggable={false}
-        onError={handleActivatedError}
+        onError={() => setActivatedError(true)}
       />
 
       {/* Per-card overlay effects (enhance the cross-fade) */}

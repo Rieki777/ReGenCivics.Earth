@@ -36,7 +36,7 @@ export function useUpUrl(): (path: string) => string {
     `${typeof window === "undefined" ? "" : window.location.origin}${base}${path}`;
 }
 
-/** A brand image from R2, resized and cached through /api/img (shared with the server's first paint). */
+/** A brand image from R2, at the width it shows, through /img (ADR-95; shared with the server's first paint). */
 export const upImg = upBrandImg;
 
 const STATUS_LABEL: Record<UpUpgradeStatus, string> = {

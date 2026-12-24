@@ -20,7 +20,8 @@ async function unsubscribeUrlFor(eventId: number, email: string): Promise<string
 }
 import { z } from "zod";
 import { getDb } from "../db";
-import { sweepEventStatuses } from "../lib/eventStatusSweep";
+import { rowsAsOf, seedIfEmpty, seriesOnBreak, settleAfterEdit, startEventsUpkeep } from "../lib/eventsUpkeep";
+import { eventStatusAt } from "../lib/eventStatusSweep";
 import { events, eventSignups, eventAttendance, eventAutoReminders, eventAutoReminderSends, regenTokenLedger, agendaSuggestions, type Event } from "../../drizzle/schema";
 import { recordings, applications, users } from "../../drizzle/schema";
 import { isMissingSchema } from "../lib/schemaTolerance";
@@ -60,98 +61,21 @@ import { audienceForTopic, buildPrefsToken, verifyPrefsToken } from "../lib/emai
 import { pushEventToGoogleCalendar } from "../_core/googlecal";
 import * as db from "../db";
 import crypto from "crypto";
-import { syncCatalogEvents } from "../lib/syncCatalogEvents";
 import { isSeriesPaused, livePauseStatus, setSeriesPaused, upcomingSeriesSessions } from "../lib/livePause";
 import { LIVE_SERIES } from "@shared/livePause";
-import { leaveCircle, syncInteropCircle } from "../lib/interopCircle";
-import { syncSeasonSchedules } from "../lib/seasonSchedule";
+import { leaveCircle } from "../lib/interopCircle";
 import { INTEROP_CIRCLE_SEASON } from "@shared/interopCircle";
-import { SEASON2_CURRICULUM, episodeTitle } from "@shared/season2Curriculum";
-import {
-  SEASON2_EPISODE_DATES,
-  SESSION_TIME_ZONE,
-  sessionEndUtc,
-  sessionStartUtc,
-  zoneName,
-} from "@shared/sessionClock";
 
-// ─────────────────────────────────────────────────────────────
-// Seed data, used to pre-populate the DB if it's empty
-// These are the 15 events that were previously hardcoded in Schedule.tsx
-// ─────────────────────────────────────────────────────────────
-const SEED_EVENTS = [
-  {
-    title: "Season 2 Community Session",
-    description: "Join us for an open introduction to Season 2! Learn about the program, meet the community, discover if this season is right for your land project, and help us select the best day/time for the 13-week episodes.",
-    type: "open" as const,
-    startTime: new Date("2026-03-29T18:00:00Z"),
-    endTime: new Date("2026-03-29T20:00:00Z"),
-    timezone: "EST",
-    season: "Open",
-    episodeNumber: null,
-    status: "upcoming" as const,
-  },
-  {
-    title: "ReGen Civics Alliance Launch Party",
-    description: "Speaking during the main portion of this event is invite only. Apply to be an alliance member if you'd like to be considered for an invitation. However, anyone can attend the call and see the magic.",
-    type: "open" as const,
-    startTime: new Date("2026-04-22T15:00:00Z"),
-    endTime: new Date("2026-04-22T18:00:00Z"),
-    timezone: "EDT",
-    season: "Open",
-    episodeNumber: null,
-    status: "upcoming" as const,
-  },
-  // The thirteen Season 2 weeks come from shared/season2Curriculum.ts, which is
-  // the one definition of the curriculum. This list used to carry its own copy
-  // of the titles and descriptions, and by 2026-09-07 it had drifted so far
-  // from /seasons and the calendar feed that weeks 3 to 13 said three different
-  // things depending on which surface you looked at.
-  ...SEASON2_CURRICULUM.map((episode, i) => {
-    const ymd = SEASON2_EPISODE_DATES[i]!;
-    const startTime = sessionStartUtc(ymd);
-    return {
-      title: episodeTitle(episode),
-      description: episode.description,
-      type: "episode" as const,
-      startTime,
-      endTime: sessionEndUtc(ymd),
-      timezone: zoneName(startTime, SESSION_TIME_ZONE),
-      season: "Season 2",
-      episodeNumber: episode.week,
-      status: "upcoming" as const,
-    };
-  }),
-];
-
-/** How long an event list waits for the syncs that carry a vote into the session times. */
-const VOTE_SYNC_WAIT_MS = 2_000;
-
-// ─────────────────────────────────────────────────────────────
-// Helper: ensure events are seeded from the hardcoded list
-// ─────────────────────────────────────────────────────────────
-async function ensureEventsSeed() {
-  try {
-    const database = await getDb();
-    if (!database) return;
-    const [{ count }] = await database.select({ count: sql<number>`count(*)` }).from(events);
-    if (Number(count) === 0) {
-      await database.insert(events).values(SEED_EVENTS as any);
-    }
-    await syncCatalogEvents();
-    // Weekly Interoperability Circle rows and Season episode times, from their
-    // live votes (ADR-64). Each runs at most once a minute, so this costs
-    // nothing on most list calls. The list waits for the runs it starts, so the
-    // first page load after a vote moves a session shows the new time. It stops
-    // waiting after two seconds, because a run that moves a session goes on to
-    // write to everyone signed up for it.
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const longEnough = new Promise<void>((resolve) => { timer = setTimeout(resolve, VOTE_SYNC_WAIT_MS); });
-    await Promise.race([Promise.all([syncInteropCircle(), syncSeasonSchedules()]), longEnough])
-      .finally(() => clearTimeout(timer));
-  } catch {
-    // Non-fatal, seed runs once, fails silently if table not ready yet
-  }
+/**
+ * The events a query reads, as they stand now. Never waits for the upkeep,
+ * which starts beside the answer (server/lib/eventsUpkeep.ts). The only wait is
+ * for the seed, on a database that has no events at all.
+ */
+async function eventsNow(read: () => PromiseLike<Event[]>): Promise<Event[]> {
+  const [found, onBreak] = await Promise.all([read(), seriesOnBreak()]);
+  const rows = !found.length && (await seedIfEmpty()) ? await read() : found;
+  startEventsUpkeep();
+  return rowsAsOf(rows, onBreak, new Date());
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -315,17 +239,14 @@ export const eventsRouter = router({
       const database = await getDb();
       if (!database) return [];
 
-      await ensureEventsSeed();
-      await sweepEventStatuses();
-
       // Newest `limit` rows, returned oldest first. Ordering ascending before
       // the limit kept the oldest rows and, once the weekly Circle rows piled
       // up, would have cut upcoming sessions off /schedule.
-      const all = (await database
+      const all = (await eventsNow(() => database
         .select()
         .from(events)
         .orderBy(desc(events.startTime))
-        .limit(input?.limit ?? 50)).reverse();
+        .limit(input?.limit ?? 50))).reverse();
 
       // Public projection never lists cancelled/canceled — even when
       // includeCompleted feeds /schedule Historical. Admin Events still uses
@@ -513,12 +434,11 @@ export const eventsRouter = router({
     .query(async ({ ctx, input }) => {
       const database = await getDb();
       if (!database) return [];
-      await ensureEventsSeed();
-      const rows = await database
+      const rows = await eventsNow(() => database
         .select()
         .from(events)
         .where(eq(events.season, input.season))
-        .orderBy(asc(events.startTime));
+        .orderBy(asc(events.startTime)));
       return rows.map(e => toPublicEvent(e, !!ctx.user));
     }),
 
@@ -546,8 +466,7 @@ export const eventsRouter = router({
   adminList: adminProcedure.query(async () => {
     const database = await getDb();
     if (!database) return [];
-    await ensureEventsSeed();
-    return database.select().from(events).orderBy(asc(events.startTime));
+    return eventsNow(() => database.select().from(events).orderBy(asc(events.startTime)));
   }),
 
   // ── Admin: get signup count per event ─────────────────────
@@ -823,6 +742,7 @@ export const eventsRouter = router({
         episodeNumber: input.episodeNumber ?? null,
       }).catch(err => console.error("[events.create] notify error:", err));
 
+      await settleAfterEdit();
       return { success: true, id: newEventId };
     }),
 
@@ -861,10 +781,10 @@ export const eventsRouter = router({
       if (startTime !== undefined) updateFields.startTime = new Date(startTime);
       if (endTime !== undefined) updateFields.endTime = endTime ? new Date(endTime) : null;
 
-      // syncCatalogEvents runs on every public events.list call and forces
-      // Season 2 and Open Access rows back to the shared catalog. Without this
-      // pin, an admin moving an episode would see it revert on the next page
-      // load, and /schedule explicitly warns that episode times may shift after
+      // syncCatalogEvents runs after every admin change and beside the event
+      // lists, and forces Season 2 and Open Access rows back to the shared
+      // catalog. Without this pin, an admin's own edit would be undone at once,
+      // and /schedule explicitly warns that episode times may shift after
       // week 1. Touching a link, a speaker, or a status does not pin anything.
       const CATALOG_OWNED = ["title", "description", "startTime", "endTime", "timezone"];
       if (input.manualOverride === undefined && CATALOG_OWNED.some((f) => f in updateFields)) {
@@ -874,6 +794,7 @@ export const eventsRouter = router({
       }
 
       await database.update(events).set(updateFields).where(eq(events.id, id));
+      await settleAfterEdit(input.manualOverride === false);
       return { success: true };
     }),
 
@@ -888,6 +809,7 @@ export const eventsRouter = router({
       await database.delete(eventAutoReminderSends).where(eq(eventAutoReminderSends.eventId, input.id));
       await database.delete(eventAutoReminders).where(eq(eventAutoReminders.eventId, input.id));
       await database.delete(events).where(eq(events.id, input.id));
+      await settleAfterEdit();
       return { success: true };
     }),
 
@@ -1336,7 +1258,9 @@ export const eventsRouter = router({
 
       // Public projection: the spread here used to carry checkinToken and the
       // reminder drafts onto the event detail page.
-      return { ...toPublicEvent(event, !!ctx.user), signupCount: Number(count), recording };
+      // The status by the clock, the way the lists say it: the row may still say upcoming.
+      const asOfNow = { ...event, status: eventStatusAt(event, new Date()) };
+      return { ...toPublicEvent(asOfNow, !!ctx.user), signupCount: Number(count), recording };
     }),
 
   // ── #16. Public: self-service check-in ───────────────────

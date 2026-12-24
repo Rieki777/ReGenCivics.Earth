@@ -646,10 +646,10 @@ export default function Season2() {
   const heroImgRef = useRef<HTMLImageElement>(null);
   const pause = useLivePause();
   const calls = useSeasonCalls();
-  // No Season Two session is ahead: a pause, no dates set, or every week has
-  // run. The call button also serves Open Access, so it stays while either
-  // series runs.
-  const quiet = pause.season2 || calls === "between" || calls === "finished";
+  // No Season Two session is known to be ahead: a pause, no dates set, every
+  // week has run, or the site has not answered. The call button also serves
+  // Open Access, so it stays while either series runs.
+  const quiet = pause.season2 || (calls !== "running" && calls !== "before");
   const nothingToJoin = pause.season2 && pause.open_access;
 
   // Slow parallax drift on the hero image
@@ -1007,7 +1007,7 @@ export default function Season2() {
           className="w-full h-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#0d2818] via-transparent to-[#0d2818]/95" />
-        <figcaption className="absolute inset-x-0 bottom-0 p-6 md:p-10 text-center">
+        <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0d2818] via-[#0d2818]/85 to-transparent p-6 pt-16 md:p-10 md:pt-24 text-center">
           <p className="text-white text-lg md:text-2xl font-medium max-w-2xl mx-auto drop-shadow-[0_2px_10px_rgba(0,0,0,0.7)]" style={display}>
             A movement to prototype something better, thirteen plays at a time.
           </p>
@@ -1624,7 +1624,7 @@ export default function Season2() {
           className="w-full h-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#0d2818] via-transparent to-[#0d2818]/95" />
-        <figcaption className="absolute inset-x-0 bottom-0 p-6 md:p-10 text-center">
+        <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0d2818] via-[#0d2818]/85 to-transparent p-6 pt-16 md:p-10 md:pt-24 text-center">
           <p className="text-white text-lg md:text-2xl font-medium max-w-2xl mx-auto drop-shadow-[0_2px_10px_rgba(0,0,0,0.7)]" style={display}>
             Thirteen projects. One season. One shared launch.
           </p>
@@ -1963,7 +1963,7 @@ export default function Season2() {
           className="w-full h-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#0d2818] via-transparent to-[#0d2818]/95" />
-        <figcaption className="absolute inset-x-0 bottom-0 p-6 md:p-10 text-center">
+        <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0d2818] via-[#0d2818]/85 to-transparent p-6 pt-16 md:p-10 md:pt-24 text-center">
           <p className="text-white text-lg md:text-2xl font-medium max-w-2xl mx-auto drop-shadow-[0_2px_10px_rgba(0,0,0,0.7)]" style={display}>
             Bring your play.
           </p>
@@ -2040,14 +2040,16 @@ export default function Season2() {
               {APPLICATIONS.rolling ? (
                 <>
                   Yes. Season Two began on the Equinox with a selection day held
-                  in public, and its{" "}
+                  in public
                   {pause.season2
-                    ? "live sessions are on pause"
+                    ? ", and its live sessions are on pause"
                     : calls === "between"
-                      ? "next sessions have no dates yet"
+                      ? ", and its next sessions have no dates yet"
                       : calls === "finished"
-                        ? "weekly sessions are done"
-                        : "sessions are running now"}
+                        ? ", and its weekly sessions are done"
+                        : quiet
+                          ? ""
+                          : ", and its sessions are running now"}
                   . Applications are open again on a rolling basis until the crowdpooling round opens
                   on {APPLICATIONS.closesOn}, and we review them as they come in.{" "}
                   {ACCEPTANCE_LINE}{" "}
@@ -2165,6 +2167,8 @@ export default function Season2() {
                 ? { icon: CalendarClock, t: "Season Two's next sessions have no dates yet", d: DATES_BY_EMAIL }
                 : calls === "finished"
                 ? { icon: CheckCircle2, t: "Season Two's weekly sessions are done", d: "The recordings are free to watch." }
+                : quiet
+                ? { icon: Radio, t: LIVE_PAUSE_NOTICE.recordingsLabel, d: "Recordings of past sessions are free to watch." }
                 : { icon: Radio, t: "Follow along live", d: "Every Season Two session streams live for anyone. Add the season to your calendar and tune in each week." },
               { icon: Sprout, t: "Crowdpool with the cohort", d: CROWDPOOL_ROUND_LINE },
               APPLICATIONS.rolling

@@ -19,12 +19,14 @@
  *
  * `manualOverride` is the escape hatch. events.update sets it, and a row
  * carrying it is skipped entirely: an admin who moves an episode or rewrites a
- * description is not reverted on the next public events.list call. /schedule
+ * description is not reverted on the next run. /schedule
  * warns that episode times may shift after week 1, so this matters in practice.
  *
- * Idempotent. Safe to call from public list and admin list.
+ * Idempotent. Runs beside the event lists (server/lib/eventsUpkeep.ts) and
+ * after an admin's change. All the rows are read together and compared here:
+ * one question per date made this 25 questions in a row.
  */
-import { and, eq, like, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, like, sql } from "drizzle-orm";
 import { events } from "../../drizzle/schema";
 import { getDb } from "../db";
 import {
@@ -35,48 +37,87 @@ import {
 import { SEASON2_CURRICULUM, episodeTitle } from "@shared/season2Curriculum";
 import { openAccessDescription } from "@shared/openAccess";
 import { applyLivePause } from "./livePause";
+import { withLimit, type Turn } from "./timeLimit";
 
 function sameInstant(a: Date | string | null | undefined, b: Date): boolean {
   if (!a) return false;
   return new Date(a).getTime() === b.getTime();
 }
 
-export async function syncCatalogEvents(): Promise<{ updated: number; inserted: number }> {
+type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+
+/**
+ * Every Open Access session, oldest row first, so where two share a date it is
+ * always the same one that is kept in line. `day` is "YYYY-MM-DD" the way the
+ * database sees it: the catalogue is matched on it, so if it ever came back as
+ * anything else, every run would add every date again
+ * (server/syncCatalogEvents.db.test.ts).
+ */
+export async function openAccessSessions(database: Db) {
+  return database
+    .select({
+      id: events.id,
+      title: events.title,
+      description: events.description,
+      startTime: events.startTime,
+      timezone: events.timezone,
+      manualOverride: events.manualOverride,
+      day: sql<string>`DATE(${events.startTime})`,
+    })
+    .from(events)
+    .where(and(eq(events.type, "open"), like(events.title, "%Open Access%")))
+    .orderBy(asc(events.id));
+}
+
+type Result = { updated: number; inserted: number };
+
+/** A run takes a few seconds even from far away. After this, the next one goes ahead without it. */
+const RUN_MS = 30_000;
+let last: Promise<unknown> = Promise.resolve();
+
+/**
+ * One run at a time on this server: two side by side would both add a missing
+ * date. Rejects when a run fails or the database has not answered in time.
+ */
+export function syncCatalogEvents(): Promise<Result> {
+  const run = last.then(() => withLimit(RUN_MS, syncOnce));
+  last = run.catch(() => undefined);
+  return run;
+}
+
+async function syncOnce(turn: Turn): Promise<Result> {
   const database = await getDb();
   if (!database) return { updated: 0, inserted: 0 };
 
   let updated = 0;
   let inserted = 0;
 
+  const [openAccess, episodes] = await Promise.all([
+    openAccessSessions(database),
+    database
+      .select({
+        id: events.id,
+        week: events.episodeNumber,
+        title: events.title,
+        description: events.description,
+        manualOverride: events.manualOverride,
+      })
+      .from(events)
+      .where(and(
+        eq(events.season, "Season 2"),
+        eq(events.type, "episode"),
+        inArray(events.episodeNumber, SEASON2_CURRICULUM.map((e) => e.week)),
+      ))
+      .orderBy(asc(events.id)),
+  ]);
+
   for (const row of catalogOpenAccessRows()) {
+    if (turn.over) break; // these rows are old by now, and a later run has them
     // Per-date, so a session with a topic set carries it into the invite. A
     // topic change therefore lands as a row update, which bumps updatedAt,
     // which bumps the ICS SEQUENCE, which is what makes subscribers re-read it.
     const description = openAccessDescription(row.date);
-    const existing = await database
-      .select({
-        id: events.id,
-        title: events.title,
-        description: events.description,
-        startTime: events.startTime,
-        endTime: events.endTime,
-        timezone: events.timezone,
-        manualOverride: events.manualOverride,
-      })
-      .from(events)
-      .where(
-        and(
-          eq(events.type, "open"),
-          like(events.title, "%Open Access%"),
-          or(
-            sql`DATE(${events.startTime}) = ${row.date}`,
-            sql`DATE(${events.startTime}) = ${row.publishedDate}`,
-          ),
-        ),
-      )
-      .limit(1);
-
-    const current = existing[0];
+    const current = openAccess.find((r) => r.day === row.date || r.day === row.publishedDate);
     if (!current) {
       await database.insert(events).values({
         title: OPEN_ACCESS_TITLE,
@@ -116,28 +157,12 @@ export async function syncCatalogEvents(): Promise<{ updated: number; inserted: 
   }
 
   for (let i = 0; i < SEASON2_EPISODE_DATES.length; i++) {
+    if (turn.over) break;
     const episode = SEASON2_CURRICULUM[i];
     if (!episode) continue;
     const title = episodeTitle(episode);
 
-    const existing = await database
-      .select({
-        id: events.id,
-        title: events.title,
-        description: events.description,
-        manualOverride: events.manualOverride,
-      })
-      .from(events)
-      .where(
-        and(
-          eq(events.season, "Season 2"),
-          eq(events.type, "episode"),
-          eq(events.episodeNumber, episode.week),
-        ),
-      )
-      .limit(1);
-
-    const current = existing[0];
+    const current = episodes.find((r) => r.week === episode.week);
     if (!current) continue;
     if (current.manualOverride) continue;
 
@@ -154,7 +179,7 @@ export async function syncCatalogEvents(): Promise<{ updated: number; inserted: 
 
   // A paused series (Admin > Events, shared/livePause.ts) cancels whatever the
   // loops above just inserted or left upcoming.
-  updated += await applyLivePause();
+  if (!turn.over) updated += await applyLivePause();
 
   return { updated, inserted };
 }

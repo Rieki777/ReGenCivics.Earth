@@ -42,7 +42,6 @@ import { questData, QUEST_BEST_SEASONS, SEASON_HERO } from "@/data/questData";
 import { JsonLD } from "@/components/JsonLD";
 import { seasonalQuestsData } from "@/data/seasonalQuestsData";
 import { pageCopy } from "@/data/pageCopy";
-import { cdnImg } from "@/lib/utils";
 import { useQuestUnlocks } from "@/hooks/useQuestUnlocks";
 import { LockedQuestCard } from "@/components/LockedQuestCard";
 import { SeasonProgressRing } from "@/components/SeasonProgressRing";
@@ -57,14 +56,9 @@ import {
   getRotatedSeasons, type Season as SeasonKey,
 } from "@/data/seasonConstants";
 
-// Image base URL for quest art  -  drop files matching quest-NN-slug.webp to this path
-const QUEST_IMG_BASE = cdnImg("https://assets.regencivics.earth/quests");
-
+// Quest art ships with the site: drop files named quest-NN-slug.webp in
+// client/public/images/quests.
 function questImageUrl(id: number, slug: string) {
-  return `${QUEST_IMG_BASE}/quest-${String(id).padStart(2, '0')}-${slug}.webp`;
-}
-
-function questImageFallback(id: number, slug: string) {
   return `/images/quests/quest-${String(id).padStart(2, '0')}-${slug}.webp`;
 }
 
@@ -77,7 +71,7 @@ for (const group of Object.values(questData) as Array<unknown>) {
   const quests = (Array.isArray(group) ? group : [group]) as Array<{ id: number; slug?: string }>;
   for (const q of quests) {
     if (q?.slug) {
-      QUEST_LEAD_IMAGE[`quest-${q.id}`] = questImageFallback(q.id, q.slug);
+      QUEST_LEAD_IMAGE[`quest-${q.id}`] = questImageUrl(q.id, q.slug);
     }
   }
 }
@@ -185,7 +179,6 @@ export const QuestCard = React.memo(function QuestCard({ quest, colorClass, onOp
   }
 
   const questId = `quest-${quest.id}`;
-  const [imgError, setImgError] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const slug = quest.slug;
   const imgUrl = slug ? questImageUrl(quest.id, slug) : null;
@@ -241,11 +234,10 @@ export const QuestCard = React.memo(function QuestCard({ quest, colorClass, onOp
           <div className="relative w-full aspect-[16/9] bg-gradient-to-br from-[#1a472a]/40 via-[#2d5a3d]/30 to-[#4a7c59]/20 rounded-t-xl overflow-hidden">
             {imgUrl && (
               <img
-                src={imgError ? questImageFallback(quest.id, slug!) : imgUrl}
+                src={imgUrl}
                 alt={`Quest ${quest.id}: ${quest.title}`}
                 width={640} height={360}
                 className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                onError={() => setImgError(true)}
                 loading="lazy" decoding="async"
               />
             )}
@@ -305,9 +297,9 @@ export const QuestCard = React.memo(function QuestCard({ quest, colorClass, onOp
           <div className="flex items-start gap-3 mb-4">
             {imgUrl && (
               <img
-                src={imgError ? questImageFallback(quest.id, slug!) : imgUrl}
+                src={imgUrl}
                 alt="" className="w-20 h-20 rounded-lg object-cover flex-shrink-0"
-                loading="lazy" onError={() => setImgError(true)}
+                loading="lazy"
               />
             )}
             <div className="min-w-0">
