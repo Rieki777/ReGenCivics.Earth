@@ -84,11 +84,16 @@ function SheetContent({
   );
 }
 
-function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
+function SheetHeader({ className, style, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="sheet-header"
-      className={cn("flex flex-col gap-1.5 p-4", className)}
+      // shrink-0: in a sheet that scrolls, the header was squeezed to 33px
+      // and its title, sentence and rule ran over each other. The room for
+      // the close button is a style, not pr-12: a caller's own p- or px-
+      // replaced pr-12 in 6 of 11 headers (review of PR 301).
+      className={cn("flex shrink-0 flex-col gap-1.5 p-4", className)}
+      style={{ paddingInlineEnd: "3rem", ...style }}
       {...props}
     />
   );

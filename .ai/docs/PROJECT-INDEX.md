@@ -62,6 +62,7 @@ Everything else in `docs/planning/` is a dated audit, research note, brief, outr
 - `docs/DEV_CONTEXT.md`: how the site has been built; read before touching code.
 - `docs/ARCHITECTURE.md`: system architecture.
 - `docs/DEPLOYMENT.md`: Railway services, the CLI scripts, and the `-s` pin rule.
+- `docs/MEMBER-WALK.md`: the member walk. Invented people go through the running site on GitHub, on a phone and a computer, on every push to main; how to start it, read it and add a step.
 - `docs/SETUP.md`: production setup checklist for external services.
 - `docs/DESIGN_SYSTEM.md`: palette, typography, spacing and component conventions.
 - `docs/WORKTREES.md`: the shared session claims board.

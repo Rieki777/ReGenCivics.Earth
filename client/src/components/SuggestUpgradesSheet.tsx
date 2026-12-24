@@ -38,6 +38,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
+import { TAB_LIST_ON_WHITE, TAB_ON_WHITE } from '@/components/ui/tabStyles';
 
 // Local storage keys
 const IDEAS_STORAGE_KEY = 'regen-civics-crowdpooling-ideas';
@@ -397,16 +398,16 @@ export default function SuggestUpgradesSheet({ onSelectRole }: SuggestUpgradesSh
 
         <div className="py-4">
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="grid w-full grid-cols-3 bg-[#f0f7f0]">
-              <TabsTrigger value="roles" className="text-xs data-[state=active]:bg-[#7dd87d] data-[state=active]:text-[#1a472a]">
+            <TabsList className={`grid w-full grid-cols-3 ${TAB_LIST_ON_WHITE}`}>
+              <TabsTrigger value="roles" className={TAB_ON_WHITE}>
                 <Briefcase className="w-3 h-3 mr-1" />
                 Role Suggestions
               </TabsTrigger>
-              <TabsTrigger value="ideas" className="text-xs data-[state=active]:bg-[#7dd87d] data-[state=active]:text-[#1a472a]">
+              <TabsTrigger value="ideas" className={TAB_ON_WHITE}>
                 <Lightbulb className="w-3 h-3 mr-1" />
                 Ideas
               </TabsTrigger>
-              <TabsTrigger value="changelog" className="text-xs data-[state=active]:bg-[#7dd87d] data-[state=active]:text-[#1a472a]">
+              <TabsTrigger value="changelog" className={TAB_ON_WHITE}>
                 <History className="w-3 h-3 mr-1" />
                 History
               </TabsTrigger>
