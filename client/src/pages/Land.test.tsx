@@ -18,6 +18,8 @@ vi.mock("@/components/SEO", async (orig) => ({ ...(await orig<object>()), SEO: (
 
 import { mockData } from "../../../harness/trpc-stub";
 import { PAUSED_SEASON_STATE, RUNNING_NOW, RUNNING_SEASON_STATE } from "../../../harness/seasonFixtures";
+import { ACCEPTANCE_LINE } from "@shared/applicationWindow";
+import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
 import Land from "./Land";
 
 const setPause = (season2: boolean, open_access: boolean) => { mockData["events.livePause"] = { season2, open_access }; };
@@ -28,6 +30,8 @@ const community = () => {
   fireEvent.click(card);
   return card.parentElement!.textContent;
 };
+/** How often a line is on the page. */
+const times = (line: string) => body().split(line).length - 1;
 /** The hero's second button and the one at the foot. */
 const toSchedule = () => screen.getAllByRole("link").filter((a) => a.getAttribute("href") === "/schedule").map((a) => a.textContent?.trim());
 
@@ -68,6 +72,12 @@ describe("/land", () => {
     expect(body()).not.toMatch(/next session|regular calls|follow along live/i);
   });
 
+  it("paused: wherever it tells an accepted project to watch the sessions, it says they are on pause", () => {
+    render(<Land />);
+    expect(times(ACCEPTANCE_LINE)).toBe(2);
+    expect(times(`${LIVE_PAUSE_NOTICE.heading}. ${LIVE_PAUSE_NOTICE.ifAccepted}`)).toBe(2);
+  });
+
   it("while the site does not know, or could not find out: the same, no promise", () => {
     delete mockData["seasonSchedule.state"];
     delete mockData["events.livePause"];
@@ -75,7 +85,7 @@ describe("/land", () => {
       mockData[`events.livePause.${flag}`] = true;
       render(<Land />);
       expect(toSchedule()).toEqual(["Watch the Season 2 recordings", "Watch the Season 2 recordings"]);
-      expect(body()).not.toMatch(/next session|regular calls/i);
+      expect(body()).not.toMatch(/next session|regular calls|on pause/i);
       cleanup();
       delete mockData[`events.livePause.${flag}`];
     }
@@ -94,6 +104,7 @@ describe("/land", () => {
     setPause(false, false);
     render(<Land />);
     expect(toSchedule()).toEqual(["Join Next Session", "Join Next Session"]);
+    expect(body()).not.toMatch(/on pause/i);
     expect(community()).toMatch(/regular calls/);
   });
 

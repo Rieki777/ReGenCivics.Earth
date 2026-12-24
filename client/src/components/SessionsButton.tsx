@@ -17,15 +17,17 @@ import { Button } from "@/components/ui/button";
 import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
 import { catalogOpenAccessRows } from "@shared/sessionClock";
 
+/** Whether an Open Access call is ahead. Not until the site has answered. */
+export function useOpenCallAhead(): boolean {
+  const pause = useLivePause();
+  const planned = useMemo(() => catalogOpenAccessRows().some((row) => row.startTime.getTime() > Date.now()), []);
+  return planned && pause.known && !pause.open_access;
+}
+
 /** Which live sessions have a date ahead of them. Neither, until the site has answered. */
 export function useSessionsAhead(): { season: boolean; openCall: boolean } {
   const calls = useSeasonCalls();
-  const pause = useLivePause();
-  const planned = useMemo(() => catalogOpenAccessRows().some((row) => row.startTime.getTime() > Date.now()), []);
-  return {
-    season: calls === "running" || calls === "before",
-    openCall: planned && pause.known && !pause.open_access,
-  };
+  return { season: calls === "running" || calls === "before", openCall: useOpenCallAhead() };
 }
 
 export function SessionsButton({

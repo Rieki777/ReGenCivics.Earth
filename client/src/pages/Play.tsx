@@ -35,7 +35,7 @@ import { SEO } from "@/components/SEO";
 import AutoplayVideo from "@/components/AutoplayVideo";
 import { StickyThumbCta } from "@/components/StickyThumbCta";
 import { ReadableScrim } from "@/components/ReadableScrim";
-import { SessionsButton, useSessionsAhead } from "@/components/SessionsButton";
+import { SessionsButton, useOpenCallAhead } from "@/components/SessionsButton";
 import { cdnImg } from "@/lib/utils";
 import { COOP } from "@shared/fund";
 
@@ -326,7 +326,7 @@ function QuestAnimationVideo() {
 }
 
 export default function Play() {
-  const { openCall } = useSessionsAhead();
+  const openCall = useOpenCallAhead();
   const heroImages = [cdnImg("https://assets.regencivics.earth/MjNNpKCrJVSfNhoW.webp"), cdnImg("https://assets.regencivics.earth/ZokDJKuGchcGPgoK.webp")];
 
   return (

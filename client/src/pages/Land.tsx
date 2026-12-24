@@ -14,7 +14,7 @@
  */
 import { useState } from "react";
 import { Link } from "wouter";
-import { ApplicationsNotice } from "@/components/ApplicationsNotice";
+import { ApplicationsNotice, useSessionsPaused } from "@/components/ApplicationsNotice";
 import {
   APPLICATIONS,
   APPLICATIONS_BADGE,
@@ -27,6 +27,7 @@ import {
 } from "@shared/applicationWindow";
 import { READINESS_HREF } from "@shared/crowdpoolReadiness";
 import { MONEY_ROUTE_LINE } from "@shared/crowdpoolCopy";
+import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
 import { VILLAGE_OS_PATH } from "@shared/villageOsOffer";
 import { Button } from "@/components/ui/button";
 import { analytics } from "@/lib/analytics";
@@ -202,6 +203,7 @@ export default function Land() {
   const [journeyStepsOpen, setJourneyStepsOpen] = useState(false);
   const { season, openCall } = useSessionsAhead();
   const sessionAhead = season || openCall;
+  const paused = useSessionsPaused();
   const followAlong = APPLICATIONS.followAlong && sessionAhead;
 
   const heroImages = [cdnImg("https://assets.regencivics.earth/UfviEsVKlfgomHkn.webp"), cdnImg("https://assets.regencivics.earth/qpgHkSSnOsTrFhXQ.webp")];
@@ -1108,9 +1110,16 @@ export default function Land() {
               >
                 Ready to <span className="text-[#7dd87d]">Begin?</span>
               </h2>
-              <p className="text-white/60 text-base md:text-lg mb-6 max-w-xl mx-auto">
-                {APPLICATIONS_STATUS} {APPLICATION_TIME_LINE}
-              </p>
+              <div className="text-white/60 text-base md:text-lg mb-6 max-w-xl mx-auto space-y-3">
+                <p>
+                  {APPLICATIONS_STATUS} {APPLICATION_TIME_LINE}
+                </p>
+                {paused && (
+                  <p>
+                    {LIVE_PAUSE_NOTICE.heading}. {LIVE_PAUSE_NOTICE.ifAccepted}
+                  </p>
+                )}
+              </div>
               <div className="flex flex-col sm:flex-row gap-3 justify-center">
                 <Link href="/apply">
                   <Button

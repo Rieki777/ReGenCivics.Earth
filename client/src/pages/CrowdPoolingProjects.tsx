@@ -48,6 +48,7 @@ import {
 import { NeedsTab } from "@/components/crowdpool/NeedsTab";
 import { SeasonDefaults } from "@/components/crowdpool/SeasonDefaults";
 import { ApplicationsNotice } from "@/components/ApplicationsNotice";
+import { useOpenCallAhead } from "@/components/SessionsButton";
 import { FollowControl } from "@/components/crowdpool/FollowControl";
 import { GET_NOTIFIED_ID, goToGetNotified } from "@/lib/getNotified";
 import { Button } from "@/components/ui/button";
@@ -64,6 +65,7 @@ import { FOLLOW, FOR_LAND_PROJECTS, GALLERY, HOW_IT_WORKS } from "@shared/crowdp
 import { READINESS_HREF } from "@shared/crowdpoolReadiness";
 import { APPLICATIONS } from "@shared/applicationWindow";
 import { defaultCrowdpoolOpening } from "@shared/crowdpoolCalendar";
+import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
 import { formatCloseDate } from "@shared/campaignProgress";
 
 export type { GalleryCampaign } from "@/components/crowdpool/GalleryCard";
@@ -244,6 +246,7 @@ const FOOT_LINK =
 // ────────────────────────────────────────────────────────────────────────────────
 function ForLandProjects() {
   const noticeLinksReady = APPLICATIONS.followAlong || APPLICATIONS.rolling;
+  const openCall = useOpenCallAhead();
   return (
     <section
       id="for-land-projects"
@@ -265,7 +268,7 @@ function ForLandProjects() {
           {FOR_LAND_PROJECTS.start}
         </Link>
         <Link href="/schedule" className={FOOT_LINK}>
-          {FOR_LAND_PROJECTS.session}
+          {openCall ? FOR_LAND_PROJECTS.session : LIVE_PAUSE_NOTICE.recordingsLabel}
         </Link>
       </div>
       <p className="mt-1 text-sm text-white/80">
