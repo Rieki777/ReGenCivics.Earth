@@ -104,6 +104,24 @@ export default async function member(screen) {
     await page.waitForFunction((el) => el.value === "", await box.elementHandle(), { timeout: 5000 }).catch(() => { throw new Error("the box still holds the words after sending"); });
   }, { after: inbox });
 
+  if (mara.onPhone) {
+    await mara.step("Turns the phone in the middle of a letter, and looks at the inbox", "their words, still in the box", async () => {
+      const box = page.getByPlaceholder(/^Write a message/).filter({ visible: true });
+      const words = "Dear Lena, I have been thinking about the seed swap";
+      const kept = async (when) => { if ((await box.first().inputValue()) !== words) throw new Error(`the letter was gone ${when}`); };
+      await mara.writes(box, words);
+      const upright = page.viewportSize();
+      await page.setViewportSize({ width: upright.height, height: upright.width });
+      await kept("on its side");
+      await page.setViewportSize(upright);
+      await kept("after turning back");
+      await mara.press(mara.button("Back to inbox"), "Back to inbox");
+      await mara.press(page.getByText(PEOPLE.neighbour.name), "the conversation");
+      await kept("after a look at the inbox");
+      await box.fill("");
+    }, { after: inbox });
+  }
+
   // The other person, on a screen of her own. What she does here is only there
   // for Mara to meet.
   const lena = (await arrive({ walk: "member", screen, openId: PEOPLE.neighbour.openId })).page;

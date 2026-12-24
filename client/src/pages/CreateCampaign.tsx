@@ -1724,7 +1724,7 @@ export default function CreateCampaign() {
       <button
         type="button"
         onClick={openCompanion}
-        className="fixed bottom-20 right-4 sm:bottom-24 sm:right-6 z-50 flex items-center gap-2 rounded-full bg-[#4a7c59] hover:bg-[#1a472a] text-white pl-4 pr-5 py-3 shadow-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[#7dd87d] focus:ring-offset-2"
+        className="fixed bottom-32 right-4 md:bottom-24 md:right-6 z-50 flex items-center gap-2 rounded-full bg-[#4a7c59] hover:bg-[#1a472a] text-white pl-4 pr-5 py-3 shadow-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[#7dd87d] focus:ring-offset-2"
         aria-label="Open the design coach"
       >
         <MessageCircle className="w-5 h-5" />

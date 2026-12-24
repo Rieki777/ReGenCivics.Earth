@@ -153,7 +153,9 @@ export function MobileMoreMenu({ open: openProp, onClose: onCloseProp }: Props =
             </button>
           )}
         </div>
-        <div className="relative z-10 flex flex-col items-center text-center">
+        {/* No z-index: it would lie over the cross and Sign In, which looked
+            right and did nothing. */}
+        <div className="relative flex flex-col items-center text-center">
           {/* Phoenix + circle-of-life crest used across the Connect page.
               Rye asked for this specific crest here too so the More tab
               feels like part of the same brand world as the rest of the

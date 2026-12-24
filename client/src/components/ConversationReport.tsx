@@ -19,19 +19,20 @@ const REASONS = [
 ] as const;
 
 export function ConversationReport({ conversationId, name, onClose }: { conversationId: number; name: string; onClose: () => void }) {
-  const [reason, setReason] = useState<(typeof REASONS)[number][0]>("harassment");
+  const [reason, setReason] = useState<(typeof REASONS)[number][0] | null>(null);
   const [details, setDetails] = useState("");
+  // A thumb above the window, or Escape, took their words with it.
+  const holdWords = (e: { preventDefault: () => void }) => { if (details.trim()) e.preventDefault(); };
   const report = trpc.moderation.submitReport.useMutation({
     onSuccess: () => {
       toast.success("Thank you. Your report is with the people who look after the community.");
       onClose();
     },
-    onError: () => { toast.error("Your report didn't go through. Your words are still here, so please try again."); },
   });
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="light-form-island bg-[#f0ebe3] text-[#1a472a] border-[#1a472a]/20 md:max-w-md md:rounded-2xl">
+      <DialogContent onInteractOutside={holdWords} onEscapeKeyDown={holdWords} className="light-form-island bg-[#f0ebe3] text-[#1a472a] border-[#1a472a]/20 md:max-w-md md:rounded-2xl">
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold text-[#1a472a]">Report {name}</DialogTitle>
           <DialogDescription className="text-sm text-[#1a472a]/80">
@@ -41,11 +42,11 @@ export function ConversationReport({ conversationId, name, onClose }: { conversa
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            report.mutate({ conversationId, reason, details: details.trim() || undefined, severity: "hard" });
+            if (reason) report.mutate({ conversationId, reason, details: details.trim() || undefined, severity: "hard" });
           }}
         >
           <fieldset>
-            <legend className="mb-1 text-sm font-semibold">What is wrong?</legend>
+            <legend className="mb-1 text-sm font-semibold">What is wrong? Choose one.</legend>
             {REASONS.map(([value, words]) => (
               <label key={value} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
                 <input
@@ -69,9 +70,12 @@ export function ConversationReport({ conversationId, name, onClose }: { conversa
             rows={3}
             className="border-[#1a472a]/60 bg-white text-base text-[#1a472a] md:text-sm"
           />
+          {report.isError && (
+            <p role="alert" className="mt-3 text-sm font-medium text-red-800">Your report didn't go through. Your words are still here, so please try again.</p>
+          )}
           <div className="mt-5 flex justify-end gap-3">
             <Button type="button" variant="ghost" onClick={onClose} className="text-[#1a472a]/80 hover:text-[#1a472a]">Cancel</Button>
-            <Button type="submit" disabled={report.isPending} className="bg-[#1a472a] text-white hover:bg-[#1a472a]/90">
+            <Button type="submit" disabled={report.isPending || !reason} className="bg-[#1a472a] text-white hover:bg-[#1a472a]/90">
               {report.isPending ? "Sending…" : "Send report"}
             </Button>
           </div>

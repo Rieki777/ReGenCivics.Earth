@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "../db";
 import { sql, desc, eq } from "drizzle-orm";
 import { sanitizeInput } from "../_core/security";
+import { writingProcedure } from "../lib/mayWrite";
 
 export const economicSuggestionsRouter = router({
   // List suggestions ordered by vote count
@@ -33,7 +34,7 @@ export const economicSuggestionsRouter = router({
     }),
 
   // Create a new suggestion (authenticated)
-  create: protectedProcedure
+  create: writingProcedure
     .input(z.object({
       title: z.string().min(3).max(200),
       description: z.string().min(10).max(5000),

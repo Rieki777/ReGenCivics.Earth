@@ -27,6 +27,22 @@ export default async function visitor(screen) {
     await noor.noLongerSees(box, "the cookie question");
   });
 
+  if (noor.onPhone) {
+    const menu = noor.dialog("More menu");
+    const menuOpen = await noor.step("Opens the Home menu, and closes it with the cross", "the page again", async () => {
+      await noor.press(noor.button("Home menu"), "Home");
+      await noor.sees(menu, "the menu");
+      await noor.press(menu.getByRole("button", { name: "Close menu" }), "the cross");
+      await noor.noLongerSees(menu, "the menu");
+    });
+    await noor.step("Opens it again, and presses Sign In", "a place to write an email address", async () => {
+      await noor.press(noor.button("Home menu"), "Home");
+      await noor.press(menu.getByRole("button", { name: "Sign In" }), "Sign In");
+      await noor.sees(page.getByRole("textbox", { name: "Email address" }), "the email field");
+      await noor.open("/");
+    }, { after: menuOpen });
+  }
+
   const paths = [
     ["/fund", "The Cooperative"],
     ["/land", "Land Projects"],

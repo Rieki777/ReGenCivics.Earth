@@ -11,7 +11,7 @@ import { TRPCError } from "@trpc/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { z } from "zod";
 import { publicProcedure, router } from "./_core/trpc";
-import { OUR_TROUBLE } from "./_core/error-words";
+import { brokeAt, faultCode, OUR_TROUBLE } from "./_core/error-words";
 
 const query = () => new DrizzleQueryError("insert into `users` values (?)", ["ana@meadow.example"], new Error("Unknown column"));
 const refused = () => Object.assign(new Error("connect ECONNREFUSED 10.0.0.7:3306"), { code: "ECONNREFUSED" });
@@ -40,7 +40,8 @@ const ask = async (name: string, input?: unknown) => {
     createContext: () => ({ user: null, authMethod: null, req: { headers: {}, ip: "10.92.0.3" }, res: {} }) as never,
   });
   const words = await answer.text();
-  return { words, message: (JSON.parse(words) as { error: { json: { message: string } } }).error.json.message };
+  const said = (JSON.parse(words) as { error: { json: { message: string; data: { field?: string } } } }).error.json;
+  return { words, message: said.message, field: said.data.field };
 };
 
 describe("an error on its way to a page", () => {
@@ -62,5 +63,31 @@ describe("an error on its way to a page", () => {
     [{ content: "Hello", categoryId: 1, title: "B" }, "Give it a title people can find."],
   ])("says what is wrong with an answer, case %#", async (input, sentence) => {
     expect((await ask("form", input)).message).toBe(sentence);
+  });
+
+  it("names the answer it is about, so that a form can put the words beside it", async () => {
+    expect((await ask("form", { content: "", categoryId: 1, title: "Beans" })).field).toBe("content");
+    expect((await ask("ours")).field).toBeUndefined();
+  });
+});
+
+describe("what the log keeps of an error", () => {
+  const letter = "Hello Lena, meet me\nat the old barn. The door code is 4411, please keep it to yourself.";
+
+  it("is where it broke, and never a line of somebody's letter", () => {
+    const error = new DrizzleQueryError("insert into `directMessages` values (?)", [letter], refused());
+    expect(brokeAt(error)).toMatch(/^at /);
+    expect(brokeAt(error)).not.toMatch(/barn|4411/);
+    // Words changed after the error was made can't be told from the stack.
+    const changed = new Error(letter);
+    void changed.stack;
+    changed.message = "something else";
+    expect(brokeAt(changed)).toBeUndefined();
+  });
+
+  it("is the reason, also where a router copied the words into an error of its own", () => {
+    expect(faultCode(new TRPCError({ code: "INTERNAL_SERVER_ERROR", cause: new DrizzleQueryError("select 1", [], refused()) }))).toBe("ECONNREFUSED");
+    expect(faultCode(new TRPCError({ code: "PRECONDITION_FAILED", message: refused().message }))).toBe("ECONNREFUSED");
+    expect(faultCode(new TRPCError({ code: "PRECONDITION_FAILED", message: "Failed query: select EXISTS (select 1)" }))).toBeUndefined();
   });
 });

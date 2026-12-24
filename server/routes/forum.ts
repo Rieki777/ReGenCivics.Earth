@@ -1271,6 +1271,11 @@ export const moderationRouter = router({
       if (!isAdminRole(ctx.user.role) && !isMod) {
         throw new TRPCError({ code: 'FORBIDDEN' });
       }
+      // A ban stops somebody from writing until it is lifted, so nobody sets
+      // one on the people who would have to lift it.
+      if (ctx.user.role !== "superadmin" && isAdminRole((await db.getUserById(input.userId))?.role)) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Only the owner can ban an admin." });
+      }
       const expiresAt = input.days ? new Date(Date.now() + input.days * 86400000) : undefined;
       await db.banUser(input.userId, ctx.user.id, input.reason, expiresAt);
       return { success: true };

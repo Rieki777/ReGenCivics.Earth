@@ -5,34 +5,22 @@ import { TRPCError } from "@trpc/server";
 import { alias } from "drizzle-orm/mysql-core";
 import { eq, and, desc, gt, inArray, like, lt, ne, sql, isNull, max } from "drizzle-orm";
 import { getDb } from "../db";
-import { conversations, conversationParticipants, directMessages, forumUserMutes, notifications, users } from "../../drizzle/schema";
+import { conversations, conversationParticipants, directMessages, forumUserMutes, notifications, userProfiles, users } from "../../drizzle/schema";
+import { calledSql } from "../lib/conversations";
 import { pushToUser } from "../_core/sse";
 import { logger } from "../_core/logger";
-import { writingProcedure } from "../lib/mayWrite";
+import { likeWords } from "../lib/likeWords";
+import { assertTakesWordsFrom, writingProcedure } from "../lib/mayWrite";
 import { directMessageKeys, handleDirectMessage } from "../lib/forum-notify";
 import { decodeBasicEntities, escapeHtml } from "@shared/htmlText";
 
 const log = logger("messages");
 
-/** What somebody reads when the person they write to has muted them. */
-export const NOT_TAKING_MESSAGES = "This person isn't taking messages from you.";
 /** How many conversations one account may open with new people in an hour. */
 export const NEW_CONVERSATIONS_AN_HOUR = 10;
 /** How long the bell waits, so it stays quiet for somebody who is reading along. */
 const BELL_WAITS_MS = 5_000;
 
-type Database = NonNullable<Awaited<ReturnType<typeof getDb>>>;
-type Asking = Pick<Database, "select">;
-
-/** Whether `ownerId` has muted `otherId` everywhere. A mute of notifications alone, or of the feed, still lets them write. */
-async function hasMuted(db: Asking, ownerId: number, otherId: number): Promise<boolean> {
-  const rows = await db
-    .select({ id: forumUserMutes.id })
-    .from(forumUserMutes)
-    .where(and(eq(forumUserMutes.userId, ownerId), eq(forumUserMutes.mutedUserId, otherId), eq(forumUserMutes.scope, "both")))
-    .limit(1);
-  return rows.length > 0;
-}
 
 /** Messages somebody hasn't read: from others, not taken back, newer than their last look. Joined to their own row in the conversation. */
 const unreadBy = (userId: number) => and(
@@ -67,9 +55,10 @@ export const messagesRouter = router({
         .as("newest");
       const [others, rooms, lastMessages, unread, muted] = await Promise.all([
         db2
-          .select({ rowId: conversationParticipants.id, conversationId: conversationParticipants.conversationId, id: users.id, name: users.name })
+          .select({ rowId: conversationParticipants.id, conversationId: conversationParticipants.conversationId, id: users.id, name: calledSql })
           .from(conversationParticipants)
           .innerJoin(users, eq(users.id, conversationParticipants.userId))
+          .leftJoin(userProfiles, eq(userProfiles.userId, users.id))
           .where(and(inArray(conversationParticipants.conversationId, ids), ne(conversationParticipants.userId, userId))),
         db2.select({ id: conversations.id, updatedAt: conversations.updatedAt }).from(conversations).where(inArray(conversations.id, ids)),
         db2
@@ -140,7 +129,7 @@ export const messagesRouter = router({
           // the first one's conversation. Without it, two people who opened
           // each other at the same moment were left with one each for good.
           const both = await tx
-            .select({ id: users.id, name: users.name })
+            .select({ id: users.id })
             .from(users)
             .where(inArray(users.id, [currentUserId, targetUserId]))
             .orderBy(users.id)
@@ -149,7 +138,8 @@ export const messagesRouter = router({
 
           // With whom, so the page can say it before its list knows. The list
           // says whether they are muted.
-          const otherUser = { id: targetUserId, name: both.find((u) => u.id === targetUserId)?.name ?? "", avatarUrl: null as string | null, muted: false };
+          const [called] = await tx.select({ name: calledSql }).from(users).leftJoin(userProfiles, eq(userProfiles.userId, users.id)).where(eq(users.id, targetUserId)).limit(1);
+          const otherUser = { id: targetUserId, name: called?.name ?? "A member", avatarUrl: null as string | null, muted: false };
 
           const them = alias(conversationParticipants, "them");
           const [found] = await tx
@@ -162,9 +152,7 @@ export const messagesRouter = router({
             .limit(1);
           if (found) return { conversationId: found.id, otherUser };
 
-          if (await hasMuted(tx, targetUserId, currentUserId)) {
-            throw new TRPCError({ code: "FORBIDDEN", message: NOT_TAKING_MESSAGES });
-          }
+          await assertTakesWordsFrom(tx, targetUserId, currentUserId);
 
           // The first row in a conversation is the one who opened it.
           const [opened] = await tx
@@ -200,7 +188,7 @@ export const messagesRouter = router({
         const [, [bell]] = await Promise.all([
           db2
             .update(conversationParticipants)
-            .set({ lastReadAt: new Date() })
+            .set({ lastReadAt: sql`COALESCE((SELECT MAX(${directMessages.createdAt}) FROM ${directMessages} WHERE ${directMessages.conversationId} = ${input.conversationId}), NOW())` })
             .where(
               and(
                 eq(conversationParticipants.userId, ctx.user.id),
@@ -265,13 +253,14 @@ export const messagesRouter = router({
             id: directMessages.id,
             conversationId: directMessages.conversationId,
             senderId: directMessages.senderId,
-            senderName: users.name,
+            senderName: calledSql,
             content: directMessages.content,
             createdAt: directMessages.createdAt,
             deletedAt: directMessages.deletedAt,
           })
           .from(directMessages)
           .leftJoin(users, eq(users.id, directMessages.senderId))
+          .leftJoin(userProfiles, eq(userProfiles.userId, directMessages.senderId))
           .where(and(...conditions))
           .orderBy(desc(directMessages.id))
           .limit(limit + 1);
@@ -319,7 +308,7 @@ export const messagesRouter = router({
         }
         const others = inIt.map((p) => p.userId).filter((id) => id !== senderId);
         for (const other of others) {
-          if (await hasMuted(db2, other, senderId)) throw new TRPCError({ code: 'FORBIDDEN', message: NOT_TAKING_MESSAGES });
+          await assertTakesWordsFrom(db2, other, senderId);
         }
 
         // Stored escaped, answered as it was typed. Cleaning it like a web page
@@ -386,12 +375,12 @@ export const messagesRouter = router({
         // Looked for in the words as people read them, so "Q&A" and "<3" are
         // found and "amp" doesn't find every &. A % or _ is only itself.
         const words = sql`REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(${directMessages.content}, '&lt;', '<'), '&gt;', '>'), '&quot;', '"'), '&#39;', ''''), '&amp;', '&')`;
-        const wanted = `%${input.query.replace(/[\\%_]/g, "\\$&")}%`;
+        const wanted = likeWords(input.query);
         const rows = await db2
           .select({
             messageId: directMessages.id,
             content: directMessages.content,
-            senderName: users.name,
+            senderName: calledSql,
             conversationId: directMessages.conversationId,
             createdAt: directMessages.createdAt,
           })
@@ -401,6 +390,7 @@ export const messagesRouter = router({
             and(eq(conversationParticipants.conversationId, directMessages.conversationId), eq(conversationParticipants.userId, ctx.user.id)),
           )
           .leftJoin(users, eq(users.id, directMessages.senderId))
+          .leftJoin(userProfiles, eq(userProfiles.userId, directMessages.senderId))
           .where(and(isNull(directMessages.deletedAt), sql`${words} LIKE ${wanted}`))
           .orderBy(desc(directMessages.createdAt), desc(directMessages.id))
           .limit(20);

@@ -18,6 +18,7 @@ import { getDb } from "../db";
 import { sanitizeInput } from "../_core/security";
 import { bioregions, playerOffers, projectNeeds, users } from "../../drizzle/schema";
 import { normalizeTags } from "../lib/needsOffers";
+import { writingProcedure } from "../lib/mayWrite";
 
 const postInput = z.object({
   title: z.string().min(3).max(200),
@@ -73,13 +74,13 @@ export const needsOffersRouter = router({
   }),
 
   /** Post a need. Signed in (Friend tier). */
-  postNeed: protectedProcedure
+  postNeed: writingProcedure
     .use(rateLimited({ windowMs: 60_000, max: 5 }))
     .input(postInput)
     .mutation(async ({ ctx, input }) => insertBoardPost(projectNeeds, ctx.user.id, input)),
 
   /** Post an offer. Signed in (Friend tier). */
-  postOffer: protectedProcedure
+  postOffer: writingProcedure
     .use(rateLimited({ windowMs: 60_000, max: 5 }))
     .input(postInput)
     .mutation(async ({ ctx, input }) => insertBoardPost(playerOffers, ctx.user.id, input)),

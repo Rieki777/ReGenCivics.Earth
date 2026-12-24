@@ -13,6 +13,7 @@ import { focusSlugsIn, interestsWithFocus } from "@shared/focusAreas";
 import { sanitizeInput } from "../_core/security";
 import type { TrpcContext } from "../_core/context";
 import { canSeeFullRecord, isAdminUser, pickPublic } from "../lib/public-projection";
+import { assertTakesWordsFrom, writingProcedure } from "../lib/mayWrite";
 
 // Sanitize free-text prose fields while preserving null/undefined (so an
 // unset field is not accidentally overwritten with an empty string).
@@ -1161,7 +1162,7 @@ export const playerProfilesRouter = router({
    * chars per the existing column). Upserts so a second call by the same
    * voucher updates the note rather than erroring on the unique index.
    */
-  vouchPlayer: protectedProcedure
+  vouchPlayer: writingProcedure
     .input(z.object({
       playerId: z.number().int().positive(),
       note: z.string().max(200).optional(),
@@ -1172,6 +1173,7 @@ export const playerProfilesRouter = router({
       }
       const db2 = await getDb();
       if (!db2) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database unavailable" });
+      await assertTakesWordsFrom(db2, input.playerId, ctx.user.id);
       const existing = await db2
         .select({ id: vouches.id })
         .from(vouches)
@@ -1384,7 +1386,7 @@ export const questsRouter = router({
   }),
 
   // Submit a quest suggestion
-  create: protectedProcedure
+  create: writingProcedure
     .input(z.object({
       title: z.string().min(3).max(300),
       description: z.string().min(10).max(5000),

@@ -149,7 +149,7 @@ export function LivingTreeCard() {
             </button>
             <div className="p-6 md:p-8">
               <h3
-                className="text-2xl md:text-3xl font-bold text-[#1a472a] mb-1"
+                className="pr-12 text-2xl md:text-3xl font-bold text-[#1a472a] mb-1"
                 style={{ fontFamily: "var(--font-display)" }}
               >
                 The Nine Forms of Capital

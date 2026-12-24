@@ -13,12 +13,15 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, inArray } from "drizzle-orm";
 import { getDb } from "./db";
-import { conversationParticipants, conversations, directMessages, forumBans, forumReports, forumUserMutes, notifications, users } from "../drizzle/schema";
+import { conversationParticipants, conversations, directMessages, forumBans, forumReports, forumUserMutes, notifications, userProfiles, users, vouches } from "../drizzle/schema";
 import { CANT_WRITE_MSG } from "@shared/const";
 import { handleDirectMessage } from "./lib/forum-notify";
 import { forumRouter, moderationRouter } from "./routes/forum";
 import { gratitudeRouter } from "./routes/gratitude";
-import { messagesRouter, NEW_CONVERSATIONS_AN_HOUR, NOT_TAKING_MESSAGES } from "./routes/messages";
+import { messagesRouter, NEW_CONVERSATIONS_AN_HOUR } from "./routes/messages";
+import { NOT_TAKING_MESSAGES } from "./lib/mayWrite";
+import { playerProfilesRouter } from "./routes/players";
+import { userProfilesRouter } from "./routes/auth";
 
 const skipIfNoDb = !process.env.DATABASE_URL;
 const STAMP = `messages-fixture-${Date.now()}`;
@@ -33,9 +36,9 @@ describe.skipIf(skipIfNoDb)("direct messages on a real database", () => {
   const as = (user: Person) => messagesRouter.createCaller(context(user));
   const database = async () => (await getDb())!;
   /** Somebody new, so that one test's conversations never count in another's. */
-  const somebody = async (name: string) => {
+  const somebody = async (name: string, more: Partial<typeof users.$inferInsert> = {}) => {
     const db = await database();
-    const [made] = await db.insert(users).values({ openId: `${STAMP}-${name}-${people.length}`, name });
+    const [made] = await db.insert(users).values({ openId: `${STAMP}-${name}-${people.length}`, name, ...more });
     const [person] = await db.select().from(users).where(eq(users.id, made.insertId));
     people.push(person!);
     return person!;
@@ -63,6 +66,8 @@ describe.skipIf(skipIfNoDb)("direct messages on a real database", () => {
     await db.delete(forumUserMutes).where(inArray(forumUserMutes.userId, ids));
     await db.delete(forumBans).where(inArray(forumBans.userId, ids));
     await db.delete(forumReports).where(inArray(forumReports.reporterId, ids));
+    await db.delete(vouches).where(inArray(vouches.voucherId, ids));
+    await db.delete(userProfiles).where(inArray(userProfiles.userId, ids));
     await db.delete(users).where(inArray(users.id, ids));
   });
 
@@ -122,6 +127,26 @@ describe.skipIf(skipIfNoDb)("direct messages on a real database", () => {
     }
   });
 
+  // An account made with a link in an email has no name of its own.
+  it("says who somebody is by the name they chose, or their handle", async () => {
+    const lee = await somebody("Lee");
+    const willow = await somebody("willow", { name: null, handle: `willow-${Date.now()}` });
+    const nameless = await somebody("nameless", { name: null });
+    const withWillow = await together(lee, willow);
+    expect((await inbox(lee, withWillow))?.otherUser.name).toBe(`@${willow.handle}`);
+    expect((await as(lee).conversations.getOrCreate({ userId: nameless.id })).otherUser.name).toBe("A member");
+    await userProfilesRouter.createCaller(context(willow)).updateProfile({ displayName: "Willow & Oak" });
+    await as(willow).messages.send({ conversationId: withWillow, content: "hello from the hazels" });
+    expect((await as(lee).conversations.getOrCreate({ userId: willow.id })).otherUser.name).toBe("Willow & Oak");
+    expect((await inbox(lee, withWillow))?.otherUser.name).toBe("Willow & Oak");
+    expect((await as(lee).messages.list({ conversationId: withWillow })).messages[0]!.senderName).toBe("Willow & Oak");
+    expect((await as(lee).messages.search({ query: "hazels" }))[0]!.senderName).toBe("Willow & Oak");
+    const found = await userProfilesRouter.createCaller({ ...context(lee), user: null } as never).list({ search: "Willow & Oak" });
+    expect(found.members.find((m) => m.userId === willow.id)).toMatchObject({ displayName: "Willow & Oak" });
+    // Everybody can ask for this list, so it has what the directory shows.
+    expect(Object.keys(found.members[0]!).sort()).toEqual(["avatarUrl", "displayName", "questInterests", "userId"]);
+  });
+
   it("starts none with a member who doesn't exist", async () => {
     await expect(as(ana).conversations.getOrCreate({ userId: 2_000_000_000 })).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
@@ -133,11 +158,20 @@ describe.skipIf(skipIfNoDb)("direct messages on a real database", () => {
     await as(iris).messages.send({ conversationId, content: "two" });
     expect(await as(jon).unreadCount()).toEqual({ count: 2 });
     expect(await as(iris).unreadCount()).toEqual({ count: 0 });
-    // The database keeps whole seconds.
-    await new Promise((r) => setTimeout(r, 1100));
     await as(jon).conversations.markRead({ conversationId });
     expect(await as(jon).unreadCount()).toEqual({ count: 0 });
     expect((await inbox(jon, conversationId))?.unreadCount).toBe(0);
+  });
+
+  it("counts a message that comes right after somebody looked", async () => {
+    const [ida, jo] = [await somebody("Ida"), await somebody("Jo")];
+    const conversationId = await together(ida, jo);
+    await as(ida).messages.send({ conversationId, content: "one" });
+    // The database keeps whole seconds, and took the look for later than this.
+    await new Promise((r) => setTimeout(r, 1600));
+    await as(jo).conversations.markRead({ conversationId });
+    await as(ida).messages.send({ conversationId, content: "the meeting moved to 8" });
+    expect(await as(jo).unreadCount()).toEqual({ count: 1 });
   });
 
   it("puts one entry under the bell, with who and never what, until it is read", async () => {
@@ -158,7 +192,11 @@ describe.skipIf(skipIfNoDb)("direct messages on a real database", () => {
     const entries = await bell();
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({ title: "Kai wrote to you", body: null, link: `/messages?conversation=${conversationId}`, type: "system", actorId: kai.id });
-    await new Promise((r) => setTimeout(r, 1100));
+    // Ticked off under the bell, and the conversation never opened: the next one is news again.
+    await (await database()).update(notifications).set({ isRead: 1 }).where(eq(notifications.userId, lena.id));
+    await as(kai).messages.send({ conversationId, content: "I am at the door" });
+    await tell();
+    expect((await bell()).map((entry) => entry.isRead)).toEqual([0]);
     expect(await as(lena).conversations.markRead({ conversationId })).toMatchObject({ bellCleared: true });
     await tell();
     expect(await bell()).toEqual([]);
@@ -177,6 +215,11 @@ describe.skipIf(skipIfNoDb)("direct messages on a real database", () => {
     await expect(as(max).messages.send({ conversationId, content: "hello?" })).rejects.toMatchObject({ code: "FORBIDDEN", message: NOT_TAKING_MESSAGES });
     expect((await inbox(nora, conversationId))?.otherUser.muted).toBe(true);
     expect((await inbox(max, conversationId))?.otherUser.muted).toBe(false);
+    // Nor by another door: gratitude carries words, and a vouch puts them on her profile.
+    await db.update(users).set({ handle: `nora-${nora.id}` }).where(eq(users.id, nora.id));
+    const refused = { code: "FORBIDDEN", message: NOT_TAKING_MESSAGES };
+    await expect(gratitudeRouter.createCaller(context(max)).send({ recipientHandle: `nora-${nora.id}`, message: "You can't get rid of me" })).rejects.toMatchObject(refused);
+    await expect(playerProfilesRouter.createCaller(context(max)).vouchPlayer({ playerId: nora.id, note: "Me again" })).rejects.toMatchObject(refused);
   });
 
   it("stops a banned member at every place where they write to others", async () => {
@@ -199,6 +242,14 @@ describe.skipIf(skipIfNoDb)("direct messages on a real database", () => {
     expect(await as(otto).messages.list({ conversationId })).toMatchObject({ messages: [] });
     await db.update(forumBans).set({ expiresAt: new Date(Date.now() - 60_000) }).where(eq(forumBans.userId, otto.id));
     await as(otto).messages.send({ conversationId, content: "sorry" });
+  });
+
+  it("lets a moderator ban a member, and only the owner an admin", async () => {
+    const [mod, admin, owner, rolf] = [await somebody("Mod", { role: "admin" }), await somebody("Admin", { role: "admin" }), await somebody("Owner", { role: "superadmin" }), await somebody("Rolf")];
+    const bans = (who: Person) => moderationRouter.createCaller(context(who));
+    await bans(mod).banUser({ userId: rolf.id });
+    for (const boss of [admin, owner]) await expect(bans(mod).banUser({ userId: boss.id })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await bans(owner).banUser({ userId: admin.id });
   });
 
   it("opens ten new conversations in an hour, and still finds the ones there are", async () => {

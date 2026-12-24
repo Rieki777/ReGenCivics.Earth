@@ -24,6 +24,7 @@ import * as db from "../db";
 import { users, proposals, governanceExecutions } from "../../drizzle/schema";
 import { invalidateGameVariable, getGameVariableOr } from "../game";
 import { executionPayloadSchema } from "./evolution-payload";
+import { isDuplicate } from "./isDuplicate";
 
 const GOVERNANCE_ACTOR_OPEN_ID = "bot:governance-engine";
 
@@ -317,7 +318,7 @@ export async function dispatchExecution(proposalId: number): Promise<{ status: s
     } catch (err: any) {
       // proposalId is UNIQUE (0172): a concurrent dispatch won the insert.
       // Defer to the winner instead of double-applying.
-      if (err?.code === "ER_DUP_ENTRY" || err?.errno === 1062) {
+      if (isDuplicate(err)) {
         const winner = await database
           .select({ id: governanceExecutions.id, status: governanceExecutions.status })
           .from(governanceExecutions)

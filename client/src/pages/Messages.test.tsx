@@ -51,6 +51,7 @@ vi.mock("@/lib/trpc", () => {
           const [isPending, setPending] = React.useState(false);
           const [isPaused, setPaused] = React.useState(false);
           return { isPending, isPaused, mutate: (input: { content: string }) => {
+            (o as { onMutate?: () => void }).onMutate?.();
             setPending(true);
             h.sends.push({ input, pause: () => setPaused(true), arrive: () => { setPending(false); o.onSuccess?.(message(100 + h.sends.length, 1, input.content), input); }, fail: (error) => { setPending(false); o.onError?.(error, input); } });
           } };
@@ -61,11 +62,12 @@ vi.mock("@/lib/trpc", () => {
 });
 
 import Messages from "./Messages";
+import { drafts } from "@/lib/sending";
 
 const box = () => screen.getByPlaceholderText(/Write a message/) as HTMLTextAreaElement;
 const write = (words: string) => fireEvent.change(box(), { target: { value: words } });
 const send = (words: string) => { write(words); fireEvent.keyDown(box(), { key: "Enter" }); return h.sends.at(-1)!; };
-const status = () => document.querySelector("main [role=status], body [role=status]")!.textContent;
+const status = () => document.getElementById(box().getAttribute("aria-describedby")!)!.textContent;
 /** A list 1000 tall in a window of 400, which jsdom would call 0 by 0. */
 const tall = (list: HTMLElement, height = 1000) => {
   Object.defineProperty(list, "scrollHeight", { configurable: true, value: height });
@@ -77,6 +79,7 @@ describe("the messages page", () => {
     Object.assign(h, { sends: [], read: 0, told: [], said: [], muted: false, mutes: [], reports: [], down: false, asked: 0, opening: false });
     window.innerWidth = 1280;
     window.history.replaceState({}, "", "/messages?conversation=7");
+    drafts.set("1:7", { text: "", onItsWay: false, outcome: null });
     render(<Messages />);
   });
 
@@ -127,7 +130,7 @@ describe("the messages page", () => {
   it("says that there is no signal while a message waits for it", async () => {
     const first = send("Hello");
     await act(async () => first.pause());
-    expect(status()).toMatch(/^No signal/);
+    expect(status()).toBe("No signal. Keep this page open, and it goes when you're back online.");
   });
 
   it("keeps the focus in the box after pressing Send", () => {
@@ -153,6 +156,29 @@ describe("the messages page", () => {
     expect(screen.queryByRole("button", { name: "New message below" })).toBeNull();
   });
 
+  it("keeps what somebody is reading, when a message that comes pushes the oldest out of the first page", async () => {
+    const thirty = (from: number) => ({ messages: Array.from({ length: 30 }, (_, i) => message(from + 29 - i, 2, `number ${from + 29 - i}`)), nextCursor: 1 });
+    await act(async () => h.setPages([thirty(1)]));
+    await act(async () => h.setPages([thirty(4)]));
+    expect(screen.getByText("number 1")).toBeTruthy();
+    expect(screen.getAllByText("number 20")).toHaveLength(1);
+    // After a long gap the two don't join, and half a talk would be worse.
+    await act(async () => h.setPages([thirty(60)]));
+    expect(screen.queryByText("number 1")).toBeNull();
+  });
+
+  it("can be read with the keyboard, and says which words are one's own", async () => {
+    expect(screen.getByRole("log").tabIndex).toBe(0);
+    const first = send("Mine");
+    await act(async () => first.arrive());
+    expect(screen.getByText("Mine").closest(".group")!.textContent).toMatch(/^You/);
+  });
+
+  it("leaves a full stop after a link to the sentence", async () => {
+    await act(async () => h.setPages([{ messages: [message(5, 2, "Map: https://maps.example.org/?lat=1&z=9.")], nextCursor: null }]));
+    expect(screen.getByRole("link", { name: /maps\.example\.org/ }).getAttribute("href")).toBe("https://maps.example.org/?lat=1&z=9");
+  });
+
   it("brings their own message into view wherever they were reading", async () => {
     const list = screen.getByRole("log");
     tall(list);
@@ -172,7 +198,12 @@ describe("the messages page", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
     menu();
     fireEvent.click(await screen.findByRole("menuitem", { name: "Report" }));
+    // Nobody is reported for harassment by a single press.
     fireEvent.change(await screen.findByLabelText(/What happened/), { target: { value: "He won't stop." } });
+    expect((screen.getByRole("button", { name: "Send report" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect((screen.getByLabelText(/What happened/) as HTMLTextAreaElement).value).toBe("He won't stop.");
+    fireEvent.click(screen.getByLabelText(/They are unkind/));
     fireEvent.click(screen.getByRole("button", { name: "Send report" }));
     expect(h.reports).toEqual([{ conversationId: 7, reason: "harassment", details: "He won't stop.", severity: "hard" }]);
   });
@@ -226,5 +257,60 @@ describe("the messages page when things don't go well", () => {
     write("こんに");
     fireEvent.keyDown(box(), { key: "Enter", isComposing: true });
     expect(h.sends).toHaveLength(0);
+  });
+});
+
+describe("what somebody is writing outlives the box", () => {
+  const turn = (width: number) => act(async () => { window.innerWidth = width; window.dispatchEvent(new Event("resize")); });
+  const back = () => fireEvent.click(screen.getByRole("button", { name: "Back to inbox" }));
+  const open = () => fireEvent.click(screen.getByText("Ben"));
+  beforeEach(() => {
+    Object.assign(h, { sends: [], said: [], down: false, opening: false });
+    drafts.set("1:7", { text: "", onItsWay: false, outcome: null });
+    window.innerWidth = 390;
+    window.history.replaceState({}, "", "/messages?conversation=7");
+    render(<Messages />);
+  });
+
+  it("when they turn the phone, and when they step back to the inbox", async () => {
+    write("Dear Ben, I have been thinking");
+    await turn(844);
+    expect(box().value).toBe("Dear Ben, I have been thinking");
+    await turn(390);
+    expect(box().value).toBe("Dear Ben, I have been thinking");
+    back();
+    open();
+    expect(box().value).toBe("Dear Ben, I have been thinking");
+  });
+
+  it("and a waiting message is still in the box, can't go twice, and leaves it once it has gone", async () => {
+    write("From the train");
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await act(async () => h.sends[0]!.pause());
+    expect(status()).toMatch(/Keep this page open/);
+    back();
+    open();
+    expect(box().value).toBe("From the train");
+    expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => h.sends[0]!.arrive());
+    expect(box().value).toBe("");
+    expect(h.sends).toHaveLength(1);
+  });
+
+  it("and says so when a message fails after they have left", async () => {
+    write("See you at nine");
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    back();
+    await act(async () => h.sends[0]!.fail({ message: "Failed to fetch" }));
+    expect(h.said).toEqual(["Your message to Ben didn't go through. It is still in its box."]);
+    open();
+    expect(box().value).toBe("See you at nine");
+    expect(status()).toMatch(/If your message isn't above/);
+  });
+
+  it("and the keyboard goes on from the talk, and back on its row", () => {
+    expect(document.activeElement).toBe(screen.getByRole("log"));
+    back();
+    expect(document.activeElement?.textContent).toMatch(/Ben/);
   });
 });

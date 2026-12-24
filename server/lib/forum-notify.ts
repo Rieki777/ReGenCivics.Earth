@@ -25,10 +25,12 @@ import {
   forumBans,
   conversationParticipants,
   directMessages,
+  userProfiles,
   users,
 } from "../../drizzle/schema";
 
 import { ELDERS } from "./elders";
+import { calledSql } from "./conversations";
 
 /** Handles that never receive user-mention notifications. @regen-guide routes
  * to the Guide's own LLM reply flow (see maybeTriggerGuideMention); elder
@@ -229,11 +231,12 @@ async function getActorName(actorId: number): Promise<string> {
   const db = await getDb();
   if (!db) return "Someone";
   const rows = await db
-    .select({ name: users.name, handle: users.handle })
+    .select({ name: calledSql })
     .from(users)
+    .leftJoin(userProfiles, eq(userProfiles.userId, users.id))
     .where(eq(users.id, actorId))
     .limit(1);
-  return rows[0]?.name || (rows[0]?.handle ? `@${rows[0].handle}` : "Someone");
+  return rows[0]?.name ?? "Someone";
 }
 
 /** Idempotent thread follow (unique key on userId+postId keeps the first reason). */
@@ -802,6 +805,9 @@ export async function handleDirectMessage(args: {
       .orderBy(desc(directMessages.id))
       .limit(1);
     if (!newest || (theirs.lastReadAt && newest.createdAt <= theirs.lastReadAt)) return;
+    const dedupeKey = `${directMessageKeys(args.conversationId, args.recipientId)}${theirs.lastReadAt?.getTime() ?? 0}`;
+    // Ticked off under the bell, and the conversation never opened: this one is news again.
+    await db.delete(notifications).where(and(eq(notifications.dedupeKey, dedupeKey), eq(notifications.isRead, 1)));
     await insertNotification({
       userId: args.recipientId,
       type: "system",
@@ -809,7 +815,7 @@ export async function handleDirectMessage(args: {
       body: null,
       link: `/messages?conversation=${args.conversationId}`,
       actorId: args.senderId,
-      dedupeKey: `${directMessageKeys(args.conversationId, args.recipientId)}${theirs.lastReadAt?.getTime() ?? 0}`,
+      dedupeKey,
     });
   } catch (err) {
     console.error(`[forum-notify] direct message notice failed for conversation ${args.conversationId}`, err);

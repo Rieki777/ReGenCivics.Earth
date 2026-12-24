@@ -8,7 +8,9 @@ import { eq, sql, desc } from "drizzle-orm";
 import { clearAllSessionCookies } from "../_core/cookies";
 import { newsletterSubscribers, userProfiles } from "../../drizzle/schema";
 import { sanitizeInput } from "../_core/security";
+import { likeWords } from "../lib/likeWords";
 import { interestsAsWritten } from "@shared/focusAreas";
+import { decodeBasicEntities } from "@shared/htmlText";
 
 const cleanText = <T extends string | null | undefined>(v: T): T =>
   (typeof v === "string" ? (sanitizeInput(v) as T) : v);
@@ -149,12 +151,14 @@ export const userProfilesRouter = router({
       const db2 = await getDb();
       if (!db2) return { members: [], nextCursor: null };
 
+      // Everybody can ask for this list, so it has what the directory shows and
+      // nothing else of a member's profile.
       let rows = await db2
-        .select()
+        .select({ userId: userProfiles.userId, displayName: userProfiles.displayName, avatarUrl: userProfiles.avatarUrl, questInterests: userProfiles.questInterests })
         .from(userProfiles)
         .where(
           input.search
-            ? sql`${userProfiles.displayName} LIKE ${`%${input.search}%`}`
+            ? sql`${userProfiles.displayName} LIKE ${likeWords(input.search)} OR ${userProfiles.displayName} LIKE ${likeWords(sanitizeInput(input.search))}`
             : undefined
         )
         .orderBy(desc(userProfiles.updatedAt))
@@ -173,6 +177,6 @@ export const userProfilesRouter = router({
 
       const hasMore = rows.length > input.limit;
       if (hasMore) rows = rows.slice(0, input.limit);
-      return { members: rows, nextCursor: hasMore ? (input.cursor ?? 0) + input.limit : null };
+      return { members: rows.map((r) => ({ ...r, displayName: r.displayName && decodeBasicEntities(r.displayName) })), nextCursor: hasMore ? (input.cursor ?? 0) + input.limit : null };
     }),
 });

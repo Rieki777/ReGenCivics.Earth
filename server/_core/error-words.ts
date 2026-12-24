@@ -28,6 +28,22 @@ function oursToFix(error: TRPCError): boolean {
   return "code" in cause && typeof cause.code === "string" && MACHINE_CODE.test(cause.code);
 }
 
+/** Every "at" line of a stack is ours. The words before them are not: they can be somebody's letter. */
+export function brokeAt(error: { message: string; stack?: string }): string | undefined {
+  const stack = error.stack ?? "";
+  const words = stack.indexOf(error.message);
+  if (words < 0) return undefined;
+  return stack.slice(words + error.message.length).split("\n").find((line) => line.trim().startsWith("at "))?.trim().slice(0, 200);
+}
+
+/** The driver's code: on the cause, or among the words where a router copied them into its own error. */
+export function faultCode(error: TRPCError): string | undefined {
+  for (let e = error.cause as { code?: unknown; cause?: unknown } | undefined, deep = 0; e && deep < 4; e = e.cause as typeof e, deep++) {
+    if (typeof e.code === "string" && MACHINE_CODE.test(e.code)) return e.code;
+  }
+  return error.message.match(/\b(?:ER_[A-Z_]{3,}|E(?:CONNREFUSED|CONNRESET|TIMEDOUT|NOTFOUND|PIPE|HOSTUNREACH|AI_AGAIN))\b/)?.[0];
+}
+
 /** "categoryId" and "contact_name" as a person would say them. */
 function fieldName(path: PropertyKey[]): string | null {
   const last = path.filter((part): part is string => typeof part === "string").at(-1);
@@ -52,13 +68,17 @@ function aboutTheirAnswer(cause: ZodError): string {
   return field ? `Please check the ${field}, and try again.` : "Please check what you filled in, and try again.";
 }
 
-/** The words for a person, or null when the error's own are fine. `ours`: hide where it broke as well. */
-export function wordsForPeople(error: TRPCError): { message: string; ours: boolean } | null {
+/**
+ * The words for a person, or null when the error's own are fine. `ours`: hide
+ * where it broke as well. `field`: which answer the words are about, so that a
+ * form can put them beside it.
+ */
+export function wordsForPeople(error: TRPCError): { message: string; ours: boolean; field?: string } | null {
   const { cause, message } = error;
   if (cause instanceof ZodError && cause.message === message) {
     // What they sent didn't fit. Anywhere past that door the answer that didn't
     // fit was one of ours.
-    return error.code === "BAD_REQUEST" ? { message: aboutTheirAnswer(cause), ours: false } : { message: OUR_TROUBLE, ours: true };
+    return error.code === "BAD_REQUEST" ? { message: aboutTheirAnswer(cause), ours: false, field: cause.issues[0]?.path[0]?.toString() } : { message: OUR_TROUBLE, ours: true };
   }
   if (/^\[\s*\{[\s\S]*"code":/.test(message)) return { message: "Please check what you filled in, and try again.", ours: false };
   if (oursToFix(error)) return { message: OUR_TROUBLE, ours: true };

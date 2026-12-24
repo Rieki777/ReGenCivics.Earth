@@ -32,7 +32,7 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { SEO, pageSEO } from "@/components/SEO";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { leftToSend, sendTrouble } from "@/lib/sending";
+import { drafts, leftToSend, sendTrouble } from "@/lib/sending";
 import { trpc } from "@/lib/trpc";
 import { resolveAssetUrl } from "@/lib/utils";
 import React, {
@@ -43,9 +43,11 @@ import React, {
   useCallback,
   useMemo,
   useId,
+  useSyncExternalStore,
   KeyboardEvent,
 } from "react";
-import { useSearch } from "wouter";
+import { onlineManager } from "@tanstack/react-query";
+import { Link, useSearch } from "wouter";
 import { toast } from "sonner";
 
 // ─── Time helpers ────────────────────────────────────────────────────────────
@@ -143,7 +145,7 @@ function ComposeModal({ onClose, onConversationCreated }: ComposeModalProps) {
   // Search once typing pauses rather than on every key, and keep the last
   // results up while the next ones load.
   const debouncedName = useDebouncedValue(nameInput, 250);
-  const { data: searchResults } = trpc.userProfiles.list.useQuery(
+  const { data: searchResults, isPlaceholderData } = trpc.userProfiles.list.useQuery(
     { search: debouncedName, limit: 5 },
     { enabled: debouncedName.length >= 2, placeholderData: (prev) => prev }
   );
@@ -179,6 +181,7 @@ function ComposeModal({ onClose, onConversationCreated }: ComposeModalProps) {
     if (e.key === "Escape") onClose();
   }
 
+  const nobody = debouncedName.trim().length >= 2 && debouncedName === nameInput && !selectedUserId && !isPlaceholderData && searchResults?.members.length === 0;
   const showDropdown =
     nameInput.length >= 2 &&
     !selectedUserId &&
@@ -233,6 +236,9 @@ function ComposeModal({ onClose, onConversationCreated }: ComposeModalProps) {
           )}
         </div>
 
+        {/* Always there, so that a screen reader hears it. */}
+        <p role="status" className={nobody ? "mt-2 text-sm text-[#1a472a]/80" : "sr-only"}>{nobody ? "Nobody by that name yet." : ""}</p>
+
         {selectedUserName && selectedUserId && (
           <p className="mt-2 text-sm text-[#1a472a]/75">
             Starting conversation with <strong>{selectedUserName}</strong>.
@@ -273,6 +279,8 @@ interface ConversationRowProps {
   unreadCount: number;
   updatedAt: string | Date;
   isSelected: boolean;
+  /** They come back from this one: the focus goes on from its row. */
+  takesFocus: boolean;
   currentUserId: number;
   onClick: () => void;
 }
@@ -283,15 +291,19 @@ function ConversationRow({
   unreadCount,
   updatedAt,
   isSelected,
+  takesFocus,
   currentUserId,
   onClick,
 }: ConversationRowProps) {
+  const row = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (takesFocus) row.current?.focus(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const preview = lastMessage
     ? (lastMessage.senderId === currentUserId ? "You: " : "") + lastMessage.content
     : "No messages yet";
 
   return (
     <button
+      ref={row}
       onClick={onClick}
       className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-colors ${
         isSelected
@@ -330,9 +342,11 @@ interface InboxPanelProps {
   currentUserId: number;
   onSelect: (id: number) => void;
   onCompose: () => void;
+  /** The conversation they come back from, on a phone. */
+  cameFrom?: number | null;
 }
 
-function InboxPanel({ selectedId, currentUserId, onSelect, onCompose }: InboxPanelProps) {
+function InboxPanel({ selectedId, currentUserId, onSelect, onCompose, cameFrom = null }: InboxPanelProps) {
   const { data: conversations, isLoading, isError, isFetching, refetch } = trpc.messages.conversations.list.useQuery(undefined, {
     refetchInterval: 10_000,
   });
@@ -496,6 +510,7 @@ function InboxPanel({ selectedId, currentUserId, onSelect, onCompose }: InboxPan
                 unreadCount={conv.unreadCount}
                 updatedAt={conv.updatedAt}
                 isSelected={selectedId === conv.id}
+                takesFocus={cameFrom === conv.id}
                 currentUserId={currentUserId}
                 onClick={() => onSelect(conv.id)}
               />
@@ -532,7 +547,8 @@ const URL_REGEX = /https?:\/\/[^\s<>"]+/g;
 function extractLinks(content: string, max = 3): string[] {
   const matches = content.match(URL_REGEX);
   if (!matches) return [];
-  return matches.slice(0, max);
+  // A full stop after a link belongs to the sentence.
+  return matches.slice(0, max).map((url) => url.replace(/[.,;:!?)\]]+$/, ""));
 }
 
 function linkHostname(url: string): string {
@@ -557,7 +573,9 @@ function ThreadPanel({ conversationId, currentUserId, otherUser, onBack, isMobil
     );
 
   const deleteMessage = trpc.messages.messages.delete.useMutation({
-    onSuccess: () => {
+    onSuccess: (_answer, { messageId }) => {
+      // One above the first page isn't read again.
+      seen.current = seen.current.map((m) => (m.id === messageId ? { ...m, content: "", deletedAt: new Date() } : m));
       utils.messages.messages.list.invalidate({ conversationId });
       utils.messages.conversations.list.invalidate();
     },
@@ -572,19 +590,20 @@ function ThreadPanel({ conversationId, currentUserId, otherUser, onBack, isMobil
     },
   });
   const [reporting, setReporting] = useState(false);
+  const [unmuted, setUnmuted] = useState(false);
   const mutesChanged = () => {
     utils.messages.conversations.list.invalidate();
     utils.notifications.mutes.listMine.invalidate();
   };
   const mute = trpc.notifications.mutes.set.useMutation({
     // The line above the box says it, and stays.
-    onSuccess: mutesChanged,
+    onSuccess: () => { mutesChanged(); setUnmuted(false); },
     onError: () => { toast.error("That didn't work. Please try again."); },
   });
   const unmute = trpc.notifications.mutes.remove.useMutation({
     onSuccess: () => {
       mutesChanged();
-      toast.success(`${displayName} can write to you again.`);
+      setUnmuted(true);
     },
     onError: () => { toast.error("That didn't work. Please try again."); },
   });
@@ -592,16 +611,22 @@ function ThreadPanel({ conversationId, currentUserId, otherUser, onBack, isMobil
   // Flatten pages into chronological order (oldest first). This, the day
   // grouping and the links below are memoized on the query data, so a
   // re-render that leaves the messages alone does none of it again.
-  const messages = useMemo<MessageItem[]>(
-    () =>
-      (data?.pages ?? [])
-        .slice()
-        .reverse()
-        // Each page comes newest first as well. Left that way, today's message
-        // sat above last week's.
-        .flatMap((page: { messages: MessageItem[]; nextCursor?: number | null }) => page.messages.slice().reverse()),
-    [data]
-  );
+  //
+  // The first page holds the newest thirty, so each message that comes pushes
+  // the oldest out of it, and moved whoever was reading there on by one. What
+  // has been on the page stays, as long as it joins on to what came.
+  const seen = useRef<MessageItem[]>([]);
+  const messages = useMemo<MessageItem[]>(() => {
+    const now = (data?.pages ?? [])
+      .slice()
+      .reverse()
+      // Each page comes newest first as well. Left that way, today's message
+      // sat above last week's.
+      .flatMap((page: { messages: MessageItem[]; nextCursor?: number | null }) => page.messages.slice().reverse());
+    const first = now[0]?.id;
+    const joins = first !== undefined && (seen.current.at(-1)?.id ?? 0) >= first;
+    return (seen.current = joins ? [...seen.current.filter((m) => m.id < first), ...now] : now);
+  }, [data]);
 
   // What is on the screen has been read: on opening, when a message comes in
   // while they are at the foot with the page in front of them, and when they
@@ -651,6 +676,12 @@ function ThreadPanel({ conversationId, currentUserId, otherUser, onBack, isMobil
     return () => watch.disconnect();
   }, []);
 
+  // On a phone the talk takes the inbox's place, and the row they pressed went
+  // with it. The keyboard and a screen reader go on from here.
+  useEffect(() => {
+    if (isMobile && (!document.activeElement || document.activeElement === document.body)) listRef.current?.focus({ preventScroll: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Earlier messages arrive above the reader, who keeps the line they were on.
   const placeKept = useRef<{ top: number; height: number } | null>(null);
   function loadEarlier() {
@@ -659,7 +690,7 @@ function ThreadPanel({ conversationId, currentUserId, otherUser, onBack, isMobil
     placeKept.current = { top: list.scrollTop, height: list.scrollHeight };
     void fetchNextPage();
   }
-  const oldest = messages[0]?.id;
+  const pagesIn = data?.pages.length;
   useLayoutEffect(() => {
     const list = listRef.current;
     const kept = placeKept.current;
@@ -668,7 +699,7 @@ function ThreadPanel({ conversationId, currentUserId, otherUser, onBack, isMobil
     list.scrollTop = kept.top + list.scrollHeight - kept.height;
     // With the last page in, the button they pressed is gone and focus with it.
     if (!hasNextPage) list.focus({ preventScroll: true });
-  }, [oldest]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pagesIn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     window.addEventListener("focus", fireMarkRead);
@@ -758,7 +789,8 @@ function ThreadPanel({ conversationId, currentUserId, otherUser, onBack, isMobil
         onScroll={handleScroll}
         role="log"
         aria-label={`Messages with ${displayName}`}
-        tabIndex={-1}
+        // A long letter is read with the arrows and Page Up.
+        tabIndex={0}
         className="min-h-0 flex-1 space-y-1 overflow-y-auto px-4 py-4 [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#1a472a]"
       >
         {/* Load more */}
@@ -822,9 +854,9 @@ function ThreadPanel({ conversationId, currentUserId, otherUser, onBack, isMobil
                   )}
 
                   <div className={`group flex flex-col max-w-[70%] min-w-0 ${isSelf ? "items-end" : "items-start"}`}>
-                    {!isSelf && (
-                      <span className="text-xs text-[#1a472a]/80 mb-1 ml-1">{msg.senderName}</span>
-                    )}
+                    {isSelf
+                      ? <span className="sr-only">You</span>
+                      : <span className="text-xs text-[#1a472a]/80 mb-1 ml-1">{msg.senderName}</span>}
                     <div
                       className={`max-w-full px-4 py-2 rounded-2xl text-sm leading-relaxed break-words whitespace-pre-wrap safe-prose ${
                         isSelf
@@ -895,12 +927,15 @@ function ThreadPanel({ conversationId, currentUserId, otherUser, onBack, isMobil
           <ArrowDown className="h-4 w-4" /> New message below
         </button>
       )}
-      {otherUser?.muted && (
-        <p className="flex-shrink-0 border-t border-[#1a472a]/10 bg-white/60 px-4 py-2 text-sm text-[#1a472a]">
-          You muted {displayName}, so they can't answer. You can undo that in the menu above.
-        </p>
-      )}
-      <ThreadComposer conversationId={conversationId} name={otherUser?.name ?? null} isMobile={isMobile} />
+      {/* Always there, so that a screen reader hears it change. */}
+      <div role="status" className="flex-shrink-0">
+        {otherUser?.muted ? (
+          <p className="border-t border-[#1a472a]/10 bg-white/60 px-4 py-2 text-sm text-[#1a472a]">
+            You muted {displayName}, so they can't answer. You can undo that in the menu above.
+          </p>
+        ) : unmuted && <p className="sr-only">{displayName} can write to you again.</p>}
+      </div>
+      <ThreadComposer draftKey={`${currentUserId}:${conversationId}`} conversationId={conversationId} name={otherUser?.name ?? null} isMobile={isMobile} />
     </div>
   );
 }
@@ -909,16 +944,18 @@ function ThreadPanel({ conversationId, currentUserId, otherUser, onBack, isMobil
 
 // The composer owns the draft text, so a keystroke re-renders this box and
 // not the whole thread above it.
-function ThreadComposer({ conversationId, name, isMobile }: { conversationId: number; name: string | null; isMobile: boolean }) {
-  const [inputText, setInputText] = useState("");
-  /** How the last message fared. */
-  const [outcome, setOutcome] = useState<{ words: string; failed: boolean } | null>(null);
+function ThreadComposer({ draftKey, conversationId, name, isMobile }: { draftKey: string; conversationId: number; name: string | null; isMobile: boolean }) {
+  const { text: inputText, onItsWay, outcome } = useSyncExternalStore(
+    useCallback((tell: () => void) => drafts.subscribe(draftKey, tell), [draftKey]),
+    () => drafts.of(draftKey),
+  );
+  const online = useSyncExternalStore(onlineManager.subscribe, () => onlineManager.isOnline());
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const statusId = useId();
   const utils = trpc.useUtils();
 
   const sendMessage = trpc.messages.messages.send.useMutation({
-    onMutate: () => setOutcome(null),
+    onMutate: () => drafts.set(draftKey, { onItsWay: true, outcome: null }),
     onSuccess: (message, sent) => {
       // In the conversation before it leaves the box, so that the words are
       // never in neither place. The list is read again behind it.
@@ -930,23 +967,39 @@ function ThreadComposer({ conversationId, name, isMobile }: { conversationId: nu
       });
       utils.messages.messages.list.invalidate({ conversationId });
       utils.messages.conversations.list.invalidate();
-      setInputText((now) => leftToSend(now, sent.content));
-      setOutcome({ words: "Sent.", failed: false });
-      if (textareaRef.current) {
-        textareaRef.current.style.height = "auto";
-      }
+      drafts.set(draftKey, {
+        text: leftToSend(drafts.of(draftKey).text, sent.content),
+        onItsWay: false,
+        outcome: drafts.isOpen(draftKey) ? { words: "Sent.", failed: false } : null,
+      });
     },
     // The words stay in the box, so sending again is one press. The list is
     // read again either way: a message can arrive and only its answer be lost.
     onError: (error) => {
       utils.messages.messages.list.invalidate({ conversationId });
-      setOutcome({ words: sendTrouble(error.data?.code, error.message), failed: true });
+      const words = sendTrouble(error.data?.code, error.message);
+      drafts.set(draftKey, { onItsWay: false, outcome: { words, failed: true } });
+      // They have gone on to something else, so the box can't tell them.
+      if (!drafts.isOpen(draftKey)) toast.error(`Your message${name ? ` to ${name}` : ""} didn't go through. It is still in its box.`);
     },
   });
   // Said here, above the box. A notice in the corner lay over Send on a phone.
-  const status = sendMessage.isPaused
-    ? "No signal. It goes when you're back online."
-    : sendMessage.isPending ? "Sending…" : outcome?.words ?? "";
+  const sending = onItsWay || sendMessage.isPending;
+  const status = sendMessage.isPaused || (sending && !online)
+    ? "No signal. Keep this page open, and it goes when you're back online."
+    : sending ? "Sending…" : outcome?.words ?? "";
+
+  // "Sent." is for whoever was there to see it. What failed waits for them.
+  useEffect(() => () => { if (drafts.of(draftKey).outcome?.failed === false) drafts.set(draftKey, { outcome: null }); }, [draftKey]);
+
+  // The box is as tall as its words when it comes back with some in it, and
+  // small again once they have gone.
+  useLayoutEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    if (el.value) el.style.height = Math.min(el.scrollHeight, 120) + "px";
+  }, [inputText === ""]);
 
   // Auto-resize textarea. Measuring at height "auto" forces a reflow, so it
   // only runs when text was removed or has outgrown the box: text that only
@@ -959,8 +1012,7 @@ function ThreadComposer({ conversationId, name, isMobile }: { conversationId: nu
       el.style.height = "auto";
       el.style.height = Math.min(el.scrollHeight, maxHeight) + "px";
     }
-    setInputText(el.value);
-    if (!outcome?.failed) setOutcome(null);
+    drafts.set(draftKey, { text: el.value, ...(outcome?.failed ? {} : { outcome: null }) });
   }
 
   // Return sends where there is a keyboard with a Shift key. A phone's makes a
@@ -975,7 +1027,7 @@ function ThreadComposer({ conversationId, name, isMobile }: { conversationId: nu
 
   function handleSend() {
     const trimmed = inputText.trim();
-    if (!trimmed || sendMessage.isPending) return;
+    if (!trimmed || sending) return;
     if (trimmed.length > 5000) return;
     sendMessage.mutate({ conversationId, content: trimmed });
     // Send turns grey while it works, and took the focus away with it.
@@ -993,7 +1045,7 @@ function ThreadComposer({ conversationId, name, isMobile }: { conversationId: nu
     <div className="flex-shrink-0 border-t border-[#1a472a]/10 bg-[#f0ebe3] px-4 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       {/* Its room is always there, so that the box never moves under a thumb. */}
       <div className="flex min-h-6 items-center justify-between gap-3 py-0.5 text-xs">
-        <p id={statusId} role="status" className={outcome?.failed && !sendMessage.isPending ? "text-sm font-medium text-red-800" : "text-[#1a472a]/80"}>{status}</p>
+        <p id={statusId} role="status" className={outcome?.failed && !sending ? "text-sm font-medium text-red-800" : "text-[#1a472a]/80"}>{status}</p>
         {showCharCount && (
           <span className={`flex-shrink-0 ${charOver ? "text-red-700 font-semibold" : "text-[#1a472a]/80"}`}>
             {charCount} / 5000
@@ -1016,7 +1068,7 @@ function ThreadComposer({ conversationId, name, isMobile }: { conversationId: nu
         />
         <Button
           onClick={handleSend}
-          disabled={!inputText.trim() || sendMessage.isPending || charOver}
+          disabled={!inputText.trim() || sending || charOver}
           className="bg-[#1a472a] hover:bg-[#1a472a]/90 text-white rounded-xl p-2 h-11 w-11 flex-shrink-0"
           aria-label="Send"
         >
@@ -1051,6 +1103,16 @@ function Opening() {
   );
 }
 
+/** They pressed Message beside somebody, and it can't be opened. */
+function Refused({ children, onClose }: { children: string; onClose: () => void }) {
+  return (
+    <div role="alert" className="flex h-full flex-1 flex-col items-center justify-center gap-4 px-8 text-center text-[#1a472a]">
+      <p>{children}</p>
+      <Button onClick={onClose} className="min-h-11 bg-[#1a472a] text-white hover:bg-[#1a472a]/90">Go to your messages</Button>
+    </div>
+  );
+}
+
 // ─── Main page ─────────────────────────────────────────────────────────────────
 
 /**
@@ -1063,6 +1125,7 @@ export default function Messages() {
   const { user, loading } = useAuth();
   const [selectedConversationId, setSelectedConversationId] = useState<number | null>(null);
   const [showCompose, setShowCompose] = useState(false);
+  const [cameFrom, setCameFrom] = useState<number | null>(null);
 
   // Detect mobile (simple breakpoint check; re-evaluates on resize)
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
@@ -1094,6 +1157,7 @@ export default function Messages() {
   /** Opens a conversation that may be new, and asks for the list that will have it. */
   function handleConversationCreated(opened: Opened) {
     setJustOpened(opened);
+    setRefused(null);
     setSelectedConversationId(opened.conversationId);
     // Coming from the directory, the page's first list is still on its way and
     // left before this conversation existed. React Query would take that answer
@@ -1103,14 +1167,17 @@ export default function Messages() {
   }
   const openFromParam = trpc.messages.conversations.getOrCreate.useMutation({
     onSuccess: handleConversationCreated,
-    onError: (error) => { toast.error(error.message); },
+    // It stays on the page. As a passing notice it lay over their inbox.
+    onError: (error) => setRefused(error.message),
   });
+  const [refused, setRefused] = useState<string | null>(null);
   const openedForUserIdRef = useRef<number | null>(null);
   useEffect(() => {
     if (!user || targetUserId === null) return;
     if (openedForUserIdRef.current === targetUserId) return;
     if (targetUserId === user.id) return; // can't DM yourself
     openedForUserIdRef.current = targetUserId;
+    setRefused(null);
     openFromParam.mutate({ userId: targetUserId });
     // clean the query param so refresh doesn't re-trigger
     const url = new URL(window.location.href);
@@ -1134,6 +1201,7 @@ export default function Messages() {
   const opening = openFromParam.isPending || (targetUserId !== null && targetUserId !== user?.id);
 
   function handleSelectConversation(id: number) {
+    setRefused(null);
     setSelectedConversationId(id);
   }
 
@@ -1155,6 +1223,12 @@ export default function Messages() {
         <MessageCircle className="w-12 h-12 text-[#7dd87d]/80 mb-4" />
         <h1 className="text-2xl font-semibold text-[#1a472a] mb-2">Messages</h1>
         <p className="text-[#1a472a]/80">Sign in to send and receive messages.</p>
+        <Link
+          href={`/sign-in?returnTo=${encodeURIComponent(targetUserId === null ? "/messages" : `/messages?userId=${targetUserId}`)}`}
+          className="mt-5 inline-flex min-h-11 items-center justify-center rounded-full bg-[#1a472a] px-6 font-semibold text-white hover:bg-[#1a472a]/90"
+        >
+          Sign in
+        </Link>
       </div>
     );
   }
@@ -1175,12 +1249,15 @@ export default function Messages() {
 
         {opening ? (
           <Opening />
+        ) : refused ? (
+          <Refused onClose={() => setRefused(null)}>{refused}</Refused>
         ) : !showThread ? (
           <InboxPanel
             selectedId={selectedConversationId}
             currentUserId={user.id}
             onSelect={handleSelectConversation}
             onCompose={handleCompose}
+            cameFrom={cameFrom}
           />
         ) : (
           <ThreadPanel
@@ -1188,7 +1265,7 @@ export default function Messages() {
             conversationId={selectedConversationId!}
             currentUserId={user.id}
             otherUser={talkingTo}
-            onBack={() => setSelectedConversationId(null)}
+            onBack={() => { setCameFrom(selectedConversationId); setSelectedConversationId(null); }}
             isMobile
           />
         )}
@@ -1220,6 +1297,8 @@ export default function Messages() {
       <div className="flex-1 overflow-hidden">
         {opening ? (
           <Opening />
+        ) : refused ? (
+          <Refused onClose={() => setRefused(null)}>{refused}</Refused>
         ) : selectedConversationId ? (
           <ThreadPanel
             key={selectedConversationId}

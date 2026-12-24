@@ -509,7 +509,7 @@ export function QuestDetailModal({ quest, isOpen, onClose }: QuestDetailModalPro
         role="dialog"
         aria-modal="true"
         aria-labelledby="quest-modal-title"
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl supports-[height:1dvh]:max-h-[90dvh] max-sm:overflow-y-auto max-sm:overscroll-contain"
+        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl supports-[height:1dvh]:max-h-[90dvh] max-sm:overflow-y-auto max-sm:overscroll-contain [@media(max-height:500px)]:overflow-y-auto [@media(max-height:500px)]:overscroll-contain"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -569,7 +569,7 @@ export function QuestDetailModal({ quest, isOpen, onClose }: QuestDetailModalPro
             leave, and scrolls. On a phone the whole window scrolls and only the
             buttons stay: with the header pinned as well, a phone with its
             browser's bars showing had 64 pixels left for the quest's words. */}
-        <div data-quest-words className="min-h-0 flex-1 p-6 overflow-y-auto overscroll-contain max-sm:flex-none max-sm:overflow-visible">
+        <div data-quest-words className="min-h-0 flex-1 p-6 overflow-y-auto overscroll-contain max-sm:flex-none max-sm:overflow-visible [@media(max-height:500px)]:flex-none [@media(max-height:500px)]:overflow-visible">
           {/* Video / media hero */}
           {quest.videoUrl && (
             <div className="mb-6">
@@ -752,7 +752,7 @@ export function QuestDetailModal({ quest, isOpen, onClose }: QuestDetailModalPro
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 p-4 border-t bg-gray-50 max-sm:sticky max-sm:bottom-0 max-sm:z-10 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
+        <div className="shrink-0 p-4 border-t bg-gray-50 max-sm:sticky max-sm:bottom-0 max-sm:z-10 [@media(max-height:500px)]:sticky [@media(max-height:500px)]:bottom-0 [@media(max-height:500px)]:z-10 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
           {/* Page order everywhere: Close, then the quest's actions (below it on
               phones), so Tab follows the eye. */}
           <div className="flex items-center gap-2">

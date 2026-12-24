@@ -44,7 +44,6 @@ import {
   canEnableAutoReminders,
   defaultAudienceMode,
   dueOffsets,
-  isDuplicateKeyError,
   isOpenForUpcomingReminders,
   mergeRecipients,
   offsetSubjectFromRemaining,
@@ -54,6 +53,7 @@ import {
   type CustomAudienceConfig,
   type ReminderRecipient,
 } from "@shared/eventAutoReminders";
+import { isDuplicate } from "../lib/isDuplicate";
 
 const log = logger("event-auto-reminders");
 
@@ -288,7 +288,7 @@ async function acquireOffset(eventId: number, offsetMinutes: number, now: Date):
     });
     return "owned";
   } catch (err) {
-    if (!isDuplicateKeyError(err)) throw err;
+    if (!isDuplicate(err)) throw err;
   }
   const [row] = await database
     .select({
@@ -357,7 +357,7 @@ async function rememberDeliveries(eventId: number, offsetMinutes: number, emails
     try {
       await database.insert(eventAutoReminderDeliveries).values({ eventId, offsetMinutes, email });
     } catch (err) {
-      if (!isDuplicateKeyError(err)) throw err;
+      if (!isDuplicate(err)) throw err;
     }
   }
 }

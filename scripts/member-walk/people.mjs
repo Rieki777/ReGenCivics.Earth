@@ -20,7 +20,9 @@ export const PEOPLE = {
   steward: person(9003, "Tomas Okoro", "tomas-okoro", { daysAgo: 200 }),
   neighbour: person(9004, "Lena Brandt", "lena-brandt"),
   baker: person(9005, "Joao Pereira", "joao-pereira"),
-  teacher: person(9006, "Aiko Mori", "aiko-mori"),
+  // Signed up with a link in an email, so her account has no name. The one she
+  // chose in her profile is what people see.
+  teacher: person(9006, "Aiko Mori", "aiko-mori", { accountName: null }),
   applicant: person(9007, "Ruth Adeyemi", "ruth-adeyemi", { daysAgo: 40 }),
 };
 

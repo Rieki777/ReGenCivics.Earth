@@ -314,6 +314,9 @@ export default function EventDetail() {
                     </button>
                   </form>
                 )}
+                {signupMutation.isError && (
+                  <p role="alert" className="mt-3 text-sm text-white">{signupMutation.error.message || "That didn't go through."} Your address is still here.</p>
+                )}
               </div>
             )}
 

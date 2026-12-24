@@ -18,7 +18,8 @@ const t = initTRPC.context<TrpcContext>().create({
   errorFormatter({ shape, error }) {
     const said = wordsForPeople(error);
     if (!said) return shape;
-    const { stack, ...data } = shape.data;
+    const { stack, ...rest } = shape.data;
+    const data = said.field ? { ...rest, field: said.field } : rest;
     return { ...shape, message: said.message, data: said.ours || stack === undefined ? data : { ...data, stack } };
   },
 });

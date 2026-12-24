@@ -1393,9 +1393,10 @@ html[data-typing] .decor-layer * {
 @media (pointer: coarse) {
   /* A control with a place of its own keeps it. It can hold the ::after as it
      is, and made relative it left its corner: a window's cross for the left
-     edge, a search field's cross for the magnifier, thirty in all (2026-12-23). */
+     edge, a search field's cross for the magnifier, thirty in all (2026-12-23).
+     Leaflet places its pins by its own class: each stood lower than the last. */
   button:not([disabled]):not(.no-touch-extend):not(.absolute, .fixed, .sticky),
-  [role="button"]:not([aria-disabled="true"]):not(.no-touch-extend):not(.absolute, .fixed, .sticky),
+  [role="button"]:not([aria-disabled="true"]):not(.no-touch-extend):not(.absolute, .fixed, .sticky, .leaflet-marker-icon),
   [role="checkbox"]:not([aria-disabled="true"]):not(.no-touch-extend),
   [role="radio"]:not([aria-disabled="true"]):not(.no-touch-extend),
   [role="switch"]:not([aria-disabled="true"]):not(.no-touch-extend) {

@@ -14,6 +14,7 @@ import { cleanRepoUrl } from "@shared/interopTools";
 import { isToolKind, TOOL_DESCRIPTION_MAX, TOOL_NAME_MAX } from "@shared/toolLibrary";
 import { createPendingTool, fetchPublicPage, findToolByUrl } from "../lib/toolLibrary";
 import { applications, regenToolProjectUsage, regenTools } from "../../drizzle/schema";
+import { writingProcedure } from "../lib/mayWrite";
 
 /**
  * Public columns of a `regen_tools` row, aliased `t` in every query below.
@@ -323,7 +324,7 @@ export const toolsRouter = router({
     }),
 
   // Endorse a tool
-  endorse: protectedProcedure
+  endorse: writingProcedure
     .input(z.object({ toolId: z.number(), comment: z.string().max(500).optional() }))
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();

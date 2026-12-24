@@ -53,6 +53,9 @@ import Bounties from "@/pages/Bounties";
 import BountyDetail from "@/pages/BountyDetail";
 import Community from "@/pages/Community";
 import Messages from "@/pages/Messages";
+import { MobileMoreMenu } from "@/components/mobile/MobileMoreMenu";
+import { AudioProvider } from "@/contexts/AudioContext";
+import { ReGenGuideProvider } from "@/contexts/ReGenGuideContext";
 import { ConversationReport } from "@/components/ConversationReport";
 import { FocusAreaPicker } from "@/components/FocusAreaPicker";
 import { ProfileEditForm } from "@/components/ProfileEditForm";
@@ -1771,6 +1774,11 @@ export const STORIES: Record<string, Story> = {
             missing file with a page, status 200), beside two that come from
             the live site, at the new address and the old one. */}
         <div className="flex gap-3">
+          <div className="relative h-20 w-64 border">
+            <button type="button" className="absolute right-1 top-1 h-11 w-24 bg-white text-black">Bad: under a box</button>
+            <button type="button" className="absolute left-1 top-1 z-20 h-11 w-24 bg-white text-black">Good: over a box</button>
+            <div className="absolute inset-0 z-10" />
+          </div>
           <img src="/images/audit-selftest-missing.webp" alt="Bad: a picture that never arrives" className="h-11 w-11" />
           <SelfTestNeverAnswers />
           <img src="/api/img?url=https%3A%2F%2Fassets.regencivics.earth%2Fcore%2Fcore-crest-128.webp&w=128" alt="Good: a picture through the image proxy" className="h-11 w-11" />
@@ -4247,6 +4255,29 @@ export const STORIES: Record<string, Story> = {
     render: () => <ConversationReport conversationId={7} name="Lena Brandt" onClose={() => {}} />,
   },
 
+  // The phone's Home menu: its cross and Sign In lay under the crest (2026-12-23).
+  "home-menu": {
+    title: "The Home menu on a phone, for a visitor",
+    theme: "dark",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <AudioProvider><ReGenGuideProvider><MobileMoreMenu open onClose={() => {}} /></ReGenGuideProvider></AudioProvider>,
+  },
+  "home-menu-member": {
+    title: "The Home menu on a phone, signed in",
+    theme: "dark",
+    setup: () => { mockData["auth.me"] = SIGNED_IN; },
+    render: () => <AudioProvider><ReGenGuideProvider><MobileMoreMenu open onClose={() => {}} /></ReGenGuideProvider></AudioProvider>,
+  },
+  "messages-refused": {
+    title: "/messages: Message pressed beside somebody who muted them",
+    theme: "dark",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      window.history.replaceState({}, "", `${window.location.search}&userId=9004`);
+      mockData["messages.conversations.getOrCreate.refuses"] = "This person isn't taking messages from you.";
+    },
+    render: () => <div className="-m-6"><Messages /></div>,
+  },
   // The next four are finished by a step in audit.mjs: an email typed and sent.
   "sign-in-sent": {
     title: "/sign-in: a new link is on its way, the dialog still open",

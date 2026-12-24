@@ -10,6 +10,7 @@ import { sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { isAdminRole } from "@shared/adminRole";
 import { getGameVariableOr } from "../game";
+import { writingProcedure } from "../lib/mayWrite";
 
 const PROPOSAL_CATEGORIES = [
   "fund_allocation", "game_variable", "new_quest", "food_economy",
@@ -99,7 +100,7 @@ export const proposalsRouter = router({
 
   // ─── Create proposal (Co-Creator+) ────────────────────────────────────
 
-  create: protectedProcedure
+  create: writingProcedure
     .input(z.object({
       title: z.string().min(3).max(200),
       description: z.string().min(10),
