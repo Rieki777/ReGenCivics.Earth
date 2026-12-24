@@ -6,7 +6,9 @@
  * next season; later in the year it says applications are held; during review
  * (the Rest Season) it says they are open and until when. While a Season takes
  * rolling applications it says what being accepted means and links "What ready
- * means" to the Ready to crowdpool list (bundle 1, section 16.3).
+ * means" to the Ready to crowdpool list (bundle 1, section 16.3). Accepted
+ * projects are told to watch the sessions, so while those are on pause it says
+ * that too: a land steward should know before spending 15 minutes on the form.
  */
 import { Link } from "wouter";
 import { ArrowRight, CalendarClock } from "lucide-react";
@@ -22,6 +24,8 @@ import {
   NEXT_SEASON_LINE,
 } from "@shared/applicationWindow";
 import { READINESS_HREF } from "@shared/crowdpoolReadiness";
+import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
+import { useLivePause } from "@/components/LivePauseNotice";
 
 type Props = {
   /** "dark" for the forest pages, "light" for parchment ones like /apply. */
@@ -31,7 +35,13 @@ type Props = {
   className?: string;
 };
 
+/** Whether the sessions an accepted project is told to watch are on pause. */
+export function useSessionsPaused(): boolean {
+  return useLivePause().season2 && APPLICATIONS.rolling;
+}
+
 export function ApplicationsNotice({ tone = "dark", showLink = true, className = "" }: Props) {
+  const paused = useSessionsPaused();
   const dark = tone === "dark";
   const body = `text-sm md:text-base leading-relaxed safe-prose ${dark ? "text-white/80" : "text-[#1a472a]/85"}`;
   const link = `inline-flex min-h-11 items-center gap-1.5 font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 rounded ${
@@ -57,7 +67,14 @@ export function ApplicationsNotice({ tone = "dark", showLink = true, className =
             <p className={`${body} mt-2`}>{NEXT_SEASON_LINE}</p>
           </>
         ) : APPLICATIONS.rolling ? (
-          <p className={body}>{ACCEPTANCE_LINE}</p>
+          <>
+            <p className={body}>{ACCEPTANCE_LINE}</p>
+            {paused && (
+              <p className={`${body} mt-2`}>
+                <strong className={dark ? "text-white" : "text-[#1a472a]"}>{LIVE_PAUSE_NOTICE.heading}.</strong> {LIVE_PAUSE_NOTICE.ifAccepted}
+              </p>
+            )}
+          </>
         ) : (
           !APPLICATIONS.reviewing && <p className={body}>{APPLY_ANYTIME_LINE}</p>
         )}

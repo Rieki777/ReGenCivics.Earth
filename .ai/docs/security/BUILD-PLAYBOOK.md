@@ -100,7 +100,7 @@ For any code that consumes user-submitted text:
 
 - [ ] Protocol allowlist: `http:`, `https:`, `mailto:` only. Anything else → render as `#`.
 - [ ] Open in new tab + `rel="noopener noreferrer"` for cross-origin links.
-- [ ] If embedding (iframe, video): use the existing `VideoEmbed` parser; don't roll new iframe creators.
+- [ ] If embedding (iframe, video): use the existing `VideoEmbed` parser; don't roll new iframe creators. A player goes on the page only after a press (`FilmButton.tsx`, then `PlayerFrame.tsx`).
 
 ## 6. Outbound HTTP from the server
 

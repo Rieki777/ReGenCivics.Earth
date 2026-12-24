@@ -94,19 +94,19 @@ export function cspMiddleware(_req: Request, res: Response, next: NextFunction) 
     "media-src 'self' https: blob:",
     // Whitelisted outbound origins for fetch/XHR/EventSource. Was `https:`
     // (any HTTPS host); narrowed to the actual destinations the client hits.
-    // Order: self + same-domain CDN, geolocation lookup, Sentry telemetry,
-    // Google Translate runtime, YouTube metadata, Plausible. Add new
-    // origins here when we add a third-party SDK with client-side fetch.
+    // Order: self + same-domain CDN, Sentry telemetry, Google Translate
+    // runtime, YouTube metadata, Plausible. Add new origins here when we add
+    // a third-party SDK with client-side fetch.
     // huggingface.co + *.hf.co serve the Kokoro voice model download (one
     // ~90MB fetch, browser-cached); cdn.jsdelivr.net serves the ONNX
     // runtime's WASM binary for the same engine.
-    "connect-src 'self' https://*.regencivics.earth https://ipapi.co https://*.ingest.sentry.io https://*.sentry.io https://translate.googleapis.com https://translate-pa.googleapis.com https://www.googleapis.com https://www.google-analytics.com https://*.youtube.com https://*.ytimg.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://cdn.jsdelivr.net wss:",
+    "connect-src 'self' https://*.regencivics.earth https://*.ingest.sentry.io https://*.sentry.io https://translate.googleapis.com https://translate-pa.googleapis.com https://www.googleapis.com https://www.google-analytics.com https://*.youtube.com https://*.ytimg.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://cdn.jsdelivr.net wss:",
     // https://www.zeffy.com added for the CORE (Church of the Regenerative
     // Earth) donation embed on core.regencivics.earth/donate.
     // https://amora.regencivics.earth shows Amora's circles map on the Week 2
     // session board (ADR-69); the board frames it only when Amora's own
     // frame-ancestors allows us (server/lib/frame-check.ts).
-    "frame-src 'self' https://verify.walletconnect.com https://accounts.google.com https://calendly.com https://www.youtube.com https://youtu.be https://www.youtube-nocookie.com https://player.vimeo.com https://www.vimeo.com https://fast.wistia.net https://www.loom.com https://www.dailymotion.com https://www.zeffy.com https://amora.regencivics.earth",
+    "frame-src 'self' https://verify.walletconnect.com https://accounts.google.com https://calendly.com https://www.youtube.com https://youtu.be https://www.youtube-nocookie.com https://player.vimeo.com https://www.vimeo.com https://fast.wistia.net https://www.loom.com https://www.zeffy.com https://amora.regencivics.earth",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

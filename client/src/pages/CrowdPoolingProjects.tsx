@@ -31,7 +31,7 @@
 import { Link, useLocation, useSearch } from "wouter";
 import {
   Sparkles, FileText, Search,
-  ChevronDown, ChevronUp, Play,
+  ChevronDown, ChevronUp,
   Filter, SortAsc, AlertTriangle,
   Bell, BookOpen, Leaf,
   Map as MapIcon, LayoutGrid
@@ -48,9 +48,12 @@ import {
 import { NeedsTab } from "@/components/crowdpool/NeedsTab";
 import { SeasonDefaults } from "@/components/crowdpool/SeasonDefaults";
 import { ApplicationsNotice } from "@/components/ApplicationsNotice";
+import { useOpenCallAhead } from "@/components/SessionsButton";
 import { FollowControl } from "@/components/crowdpool/FollowControl";
 import { GET_NOTIFIED_ID, goToGetNotified } from "@/lib/getNotified";
 import { Button } from "@/components/ui/button";
+import AutoplayVideo from "@/components/AutoplayVideo";
+import { youtubeStill } from "@/lib/youtube";
 import { SEO, pageSEO } from "@/components/SEO";
 import { pageCopy } from "@/data/pageCopy";
 import { SeedOfLifeIcon } from "@/components/SeedOfLifeIcon";
@@ -62,6 +65,7 @@ import { FOLLOW, FOR_LAND_PROJECTS, GALLERY, HOW_IT_WORKS } from "@shared/crowdp
 import { READINESS_HREF } from "@shared/crowdpoolReadiness";
 import { APPLICATIONS } from "@shared/applicationWindow";
 import { defaultCrowdpoolOpening } from "@shared/crowdpoolCalendar";
+import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
 import { formatCloseDate } from "@shared/campaignProgress";
 
 export type { GalleryCampaign } from "@/components/crowdpool/GalleryCard";
@@ -90,14 +94,11 @@ function writeTab(tab: GalleryTab) {
 }
 
 // ────────────────────────────────────────────────────────────────────────────────
-// How It Works + YouTube Facade (150-16). The four steps come from
+// How It Works, with its film (150-16). The four steps come from
 // shared/crowdpoolCopy.ts HOW_IT_WORKS.
 // ────────────────────────────────────────────────────────────────────────────────
 function HowCrowdPoolingWorks() {
   const [expanded, setExpanded] = useState(false);
-  const [videoActive, setVideoActive] = useState(false);
-  const YT_ID = "jxKR-WneJp0";
-  const THUMB = `https://img.youtube.com/vi/${YT_ID}/maxresdefault.jpg`;
 
   return (
     <div className="bg-white/5 border border-[#7dd87d]/20 backdrop-blur-sm rounded-2xl overflow-hidden mb-8">
@@ -132,34 +133,13 @@ function HowCrowdPoolingWorks() {
             ))}
           </ol>
 
-          {/* YouTube facade */}
-          <div role="button" tabIndex={0} aria-label={GALLERY.watchVideo} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setVideoActive(true); } }} className="rounded-xl overflow-hidden aspect-video relative group cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#7dd87d]/50" onClick={() => setVideoActive(true)}>
-            {!videoActive ? (
-              <>
-                <img
-                  src={THUMB}
-                  alt=""
-                  className="w-full h-full object-cover"
-                  loading="lazy"
-                />
-                <div className="absolute inset-0 bg-black/40 group-hover:bg-black/30 transition-colors flex items-center justify-center">
-                  <div className="w-16 h-16 rounded-full bg-white/90 flex items-center justify-center shadow-xl">
-                    <Play className="w-7 h-7 text-[#1a472a] ml-1" aria-hidden="true" />
-                  </div>
-                </div>
-                <div className="absolute bottom-3 left-3 bg-black/60 px-2 py-1 rounded text-white text-xs">
-                  {GALLERY.watchVideo}
-                </div>
-              </>
-            ) : (
-              <iframe
-                className="w-full h-full"
-                src={`https://www.youtube.com/embed/${YT_ID}?autoplay=1&playsinline=1`}
-                title="Crowd Pooling Explainer"
-                allow="autoplay; fullscreen"
-              />
-            )}
-          </div>
+          <AutoplayVideo
+            videoId="jxKR-WneJp0"
+            title="What is crowd pooling?"
+            thumbnailUrl={youtubeStill("jxKR-WneJp0", "sddefault")}
+            length="56:04"
+            playLabel={GALLERY.watchVideo}
+          />
         </div>
       )}
     </div>
@@ -266,6 +246,7 @@ const FOOT_LINK =
 // ────────────────────────────────────────────────────────────────────────────────
 function ForLandProjects() {
   const noticeLinksReady = APPLICATIONS.followAlong || APPLICATIONS.rolling;
+  const openCall = useOpenCallAhead();
   return (
     <section
       id="for-land-projects"
@@ -287,7 +268,7 @@ function ForLandProjects() {
           {FOR_LAND_PROJECTS.start}
         </Link>
         <Link href="/schedule" className={FOOT_LINK}>
-          {FOR_LAND_PROJECTS.session}
+          {openCall ? FOR_LAND_PROJECTS.session : LIVE_PAUSE_NOTICE.recordingsLabel}
         </Link>
       </div>
       <p className="mt-1 text-sm text-white/80">

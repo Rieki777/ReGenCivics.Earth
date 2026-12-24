@@ -19,7 +19,6 @@ import {
   Sprout,
   Crown,
   Heart,
-  Calendar,
   Zap,
   Globe,
   ExternalLink,
@@ -36,6 +35,7 @@ import { SEO } from "@/components/SEO";
 import AutoplayVideo from "@/components/AutoplayVideo";
 import { StickyThumbCta } from "@/components/StickyThumbCta";
 import { ReadableScrim } from "@/components/ReadableScrim";
+import { SessionsButton, useOpenCallAhead } from "@/components/SessionsButton";
 import { cdnImg } from "@/lib/utils";
 import { COOP } from "@shared/fund";
 
@@ -326,6 +326,7 @@ function QuestAnimationVideo() {
 }
 
 export default function Play() {
+  const openCall = useOpenCallAhead();
   const heroImages = [cdnImg("https://assets.regencivics.earth/MjNNpKCrJVSfNhoW.webp"), cdnImg("https://assets.regencivics.earth/ZokDJKuGchcGPgoK.webp")];
 
   return (
@@ -397,7 +398,7 @@ export default function Play() {
             </AnimatedSection>
           </div>
 
-          {/* Hero Video - Autoplay on scroll */}
+          {/* The film, which waits for a press */}
           <AnimatedSection animation="scale-in" delay={600}>
             <div className="max-w-2xl mx-auto mb-8 mt-6">
               <AutoplayVideo
@@ -405,6 +406,7 @@ export default function Play() {
                 title="How to Play the Infinite Game"
                 thumbnailUrl={cdnImg("https://assets.regencivics.earth/NnpPOudclSlFoAuh.png")}
                 thumbnailAlt="Playing the Game - Participating in the ReGenerative Renaissance"
+                length="1:42"
                 playLabel="How to Play the Infinite Game"
               />
             </div>
@@ -416,22 +418,24 @@ export default function Play() {
       <section className="py-12 md:py-20 px-4">
         <div className="max-w-4xl mx-auto">
           <AnimatedSection animation="slide-up">
-            <div className="flex items-center justify-center gap-3 mb-3">
-              <div className="h-px flex-1 bg-gradient-to-r from-transparent to-[#7dd87d]/30" />
-              <h2
-                className="text-3xl md:text-5xl font-bold text-white text-center text-shadow-strong"
-                style={{ fontFamily: "var(--font-display)" }}
+            <ReadableScrim block className="max-w-2xl mx-auto mb-8">
+              <div className="flex items-center justify-center gap-3 mb-3">
+                <div className="h-px flex-1 bg-gradient-to-r from-transparent to-[#7dd87d]/30" />
+                <h2
+                  className="text-3xl md:text-5xl font-bold text-white text-center text-shadow-strong"
+                  style={{ fontFamily: "var(--font-display)" }}
+                >
+                  Easy <span className="text-[#7dd87d]">Mode</span>
+                </h2>
+                <div className="h-px flex-1 bg-gradient-to-l from-transparent to-[#7dd87d]/30" />
+              </div>
+              <p
+                className="text-white/85 text-center text-lg"
+                style={{ fontFamily: "var(--font-body)" }}
               >
-                Easy <span className="text-[#7dd87d]">Mode</span>
-              </h2>
-              <div className="h-px flex-1 bg-gradient-to-l from-transparent to-[#7dd87d]/30" />
-            </div>
-            <p
-              className="text-white/60 text-center mb-8 max-w-xl mx-auto text-lg text-shadow-subtle"
-              style={{ fontFamily: "var(--font-body)" }}
-            >
-              Low dedication, high impact. Start here and go deeper whenever you are ready.
-            </p>
+                Low dedication, high impact. Start here and go deeper whenever you are ready.
+              </p>
+            </ReadableScrim>
           </AnimatedSection>
 
           <div className="space-y-4">
@@ -480,22 +484,24 @@ export default function Play() {
       <section className="py-12 md:py-20 px-4">
         <div className="max-w-4xl mx-auto">
           <AnimatedSection animation="slide-up">
-            <div className="flex items-center justify-center gap-3 mb-3">
-              <div className="h-px flex-1 bg-gradient-to-r from-transparent to-amber-400/30" />
-              <h2
-                className="text-3xl md:text-5xl font-bold text-white text-center text-shadow-strong"
-                style={{ fontFamily: "var(--font-display)" }}
+            <ReadableScrim block className="max-w-2xl mx-auto mb-8">
+              <div className="flex items-center justify-center gap-3 mb-3">
+                <div className="h-px flex-1 bg-gradient-to-r from-transparent to-amber-400/30" />
+                <h2
+                  className="text-3xl md:text-5xl font-bold text-white text-center text-shadow-strong"
+                  style={{ fontFamily: "var(--font-display)" }}
+                >
+                  High <span className="text-amber-400">Dedication</span>
+                </h2>
+                <div className="h-px flex-1 bg-gradient-to-l from-transparent to-amber-400/30" />
+              </div>
+              <p
+                className="text-white/85 text-center text-lg"
+                style={{ fontFamily: "var(--font-body)" }}
               >
-                High <span className="text-amber-400">Dedication</span>
-              </h2>
-              <div className="h-px flex-1 bg-gradient-to-l from-transparent to-amber-400/30" />
-            </div>
-            <p
-              className="text-white/60 text-center mb-8 max-w-xl mx-auto text-lg text-shadow-subtle"
-              style={{ fontFamily: "var(--font-body)" }}
-            >
-              These paths require more time and offer more impact. Good for people who want to build, lead, or root in.
-            </p>
+                These paths require more time and offer more impact. Good for people who want to build, lead, or root in.
+              </p>
+            </ReadableScrim>
           </AnimatedSection>
 
           <div className="space-y-4">
@@ -627,17 +633,16 @@ export default function Play() {
           {/* Join Open Session */}
           <AnimatedSection animation="slide-up" delay={400}>
             <div className="text-center mt-8">
-              <p className="text-white/70 text-base mb-3">Not sure where to start?</p>
-              <Link href="/schedule">
-                <Button
-                  variant="outline"
-                  className="border-white/30 text-white hover:bg-white/10 font-bold px-8 py-4 text-lg h-auto"
-                  style={{ fontFamily: "var(--font-accent)" }}
-                >
-                  <Calendar className="w-5 h-5 mr-2" />
-                  Join an Open Session First
-                </Button>
-              </Link>
+              <ReadableScrim className="mb-3 py-1 md:py-1">
+                <p className="text-white/90 text-base">Not sure where to start?</p>
+              </ReadableScrim>
+              <div>
+                <SessionsButton
+                  ahead={openCall}
+                  label="Join an Open Session First"
+                  className="border-white/30 text-white hover:bg-white/10"
+                />
+              </div>
             </div>
           </AnimatedSection>
         </div>

@@ -127,6 +127,8 @@ function typingOnStage(root: HTMLElement | null): boolean {
   return type === "text" || type === "search" || type === "" || type === "email" || type === "url";
 }
 
+const STAGE_HEADING = ".sb-stage h1, .sb-stage h2";
+
 export default function SessionBoard() {
   const params = useParams<{ week: string }>();
   const week = Number(params.week);
@@ -172,9 +174,10 @@ function Board({ week }: { week: number }) {
   // While someone types on a stage, the room moving on never pulls the screen
   // (and their words) away; a bar offers to go there instead.
   const [held, setHeld] = useState(false);
-  // Set by look(): the next stage shown gets focus on its heading, since the
-  // button that moved there (Change, Tap your project, Go to ...) is gone.
-  const focusStage = useRef(false);
+  // Where focus goes on the next stage shown, when the button that moved there
+  // goes away with its stage: the heading after look() (Change, Tap your
+  // project, Go to ...), the clip after a clip's own Next or Continue.
+  const focusStage = useRef<string | null>(null);
 
   const go = useCallback((i: number) => {
     const to = Math.max(0, Math.min(stages.length - 1, i));
@@ -208,7 +211,7 @@ function Board({ week }: { week: number }) {
 
   // This screen only, never the room (contract check 8).
   const look = useCallback((i: number) => {
-    focusStage.current = true;
+    focusStage.current = STAGE_HEADING;
     setView(Math.max(0, Math.min(stages.length - 1, i)));
     setFollowing(false);
     setLooking(true);
@@ -226,10 +229,10 @@ function Board({ week }: { week: number }) {
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
     if (!focusStage.current) return;
-    focusStage.current = false;
-    const h = mainRef.current?.querySelector<HTMLElement>(".sb-stage h1, .sb-stage h2");
+    const h = mainRef.current?.querySelector<HTMLElement>(focusStage.current);
+    focusStage.current = null;
     if (h) {
-      if (!h.hasAttribute("tabindex")) h.setAttribute("tabindex", "-1");
+      if (h.tabIndex < 0) h.setAttribute("tabindex", "-1");
       h.focus({ preventScroll: true });
     }
   }, [view]);
@@ -386,7 +389,10 @@ function Board({ week }: { week: number }) {
               progress={course.progress}
               setMode={course.setMode}
               markWatched={course.markWatched}
-              onGo={go}
+              onGo={(i) => {
+                focusStage.current = `.sb-course-card, ${STAGE_HEADING}`;
+                go(i);
+              }}
             />
           )}
           {loading || !stageProps ? (

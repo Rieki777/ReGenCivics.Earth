@@ -71,7 +71,7 @@ interface SeasonalQuestFeedProps {
 }
 
 export function SeasonalQuestFeed({ forceSeason }: SeasonalQuestFeedProps = {}) {
-  const { currentSeason, hemisphere, loading } = useHemisphere();
+  const { currentSeason, hemisphere } = useHemisphere();
   const [expandedCards, setExpandedCards] = useState<Set<string>>(new Set());
   const [showAll, setShowAll] = useState(false);
 
@@ -79,7 +79,7 @@ export function SeasonalQuestFeed({ forceSeason }: SeasonalQuestFeedProps = {}) 
   try { unlocks = useQuestUnlocks(); } catch { /* outside provider */ }
   const isLocked = unlocks ? !unlocks.isSeasonalPracticeUnlocked : false;
 
-  const season: Season = forceSeason ?? (loading ? "spring" : currentSeason);
+  const season: Season = forceSeason ?? currentSeason;
   const colors = SEASON_COLORS[season] ?? SEASON_COLORS.spring;
   const tagline = SEASON_TAGLINES[season] ?? SEASON_TAGLINES.spring;
 
@@ -102,10 +102,7 @@ export function SeasonalQuestFeed({ forceSeason }: SeasonalQuestFeedProps = {}) 
   }
 
   function handleHemisphereSwitch() {
-    const next = hemisphere === "northern" ? "southern" : "northern";
-    setHemisphereOverride(next);
-    // Force re-render by reloading; the hook will pick up the override on mount
-    window.location.reload();
+    setHemisphereOverride(hemisphere === "northern" ? "southern" : "northern");
   }
 
   return (
@@ -140,15 +137,13 @@ export function SeasonalQuestFeed({ forceSeason }: SeasonalQuestFeedProps = {}) 
             </div>
             {/* Hemisphere toggle */}
             <p className="text-xs text-[#1a472a]/80 shrink-0">
-              Detected: {capitalize(hemisphere)} hemisphere.{" "}
-              {!loading && (
-                <button
-                  onClick={handleHemisphereSwitch}
-                  className="underline hover:text-[#1a472a] transition-colors"
-                >
-                  Not right? Switch.
-                </button>
-              )}
+              {capitalize(hemisphere)} hemisphere.{" "}
+              <button
+                onClick={handleHemisphereSwitch}
+                className="underline hover:text-[#1a472a] transition-colors"
+              >
+                Not right? Switch.
+              </button>
             </p>
           </div>
 

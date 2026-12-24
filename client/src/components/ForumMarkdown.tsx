@@ -2,7 +2,7 @@
  * ForumMarkdown - Full markdown rendering for forum posts and replies
  * Supports: headers, bold, italic, links, lists, code blocks, blockquotes, tables
  *
- * Video URLs (YouTube, Vimeo, Loom, Wistia, Dailymotion, direct MP4) are
+ * Video URLs (YouTube, Vimeo, Loom, Wistia, direct MP4) are
  * detected via VideoEmbed's parser and rendered as inline embeds with a
  * thumbnail and click-to-play. The original link text is preserved as a
  * caption above the embed when the user chose a non-URL label.

@@ -33,6 +33,15 @@ import { circleReturnLetter, seasonReturnLetter, type ReturnLetterPerson } from 
 import MyApplications from "@/pages/MyApplications";
 import ProjectComparison from "@/pages/ProjectComparison";
 import Blog from "@/pages/Blog";
+import Land from "@/pages/Land";
+import Play from "@/pages/Play";
+import Watch from "@/pages/Watch";
+import AutoplayVideo from "@/components/AutoplayVideo";
+import { FilmLoading, FilmStuck } from "@/components/PlayerFrame";
+import ReGenGuide from "@/components/ReGenGuide";
+import { ReGenGuideProvider as GuideProvider } from "@/contexts/ReGenGuideContext";
+import VideoEmbed from "@/components/VideoEmbed";
+import { QuestDetailModal as QuestGuide, questDetailsData as QUEST_GUIDES } from "@/components/QuestDetailModal";
 import Ally from "@/pages/Ally";
 import ShipCrewListAction from "@/pages/ship/ShipCrewListAction";
 import VillageOs from "@/pages/VillageOs";
@@ -593,6 +602,18 @@ function JoinPage({ pause }: { pause: Parameters<typeof joinLandingHtml>[0] }) {
   return <div className="-m-6"><style>{css}</style><div dangerouslySetInnerHTML={{ __html: body }} /></div>;
 }
 
+/** The hero pages open on a quote the first time in a visit; a story shows the page (HeroPageLoader). */
+function skipHeroQuote() {
+  sessionStorage.setItem("hero-quote-seen", "1");
+}
+
+/** Its one button, pressed as the story opens. */
+function Pressed({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.querySelector("button")?.click(), []);
+  return <div ref={box}>{children}</div>;
+}
+
 /** Two tools an applicant brings: one fine, one still missing its sentence (ADR-73). */
 const DRAFT_TOOLS = JSON.stringify([
   { name: "Commons Treasury", url: "https://github.com/seedcommons/treasury", description: "A shared treasury template land projects adopt to pool and steward funds together.", kind: "software", isOpenSource: true },
@@ -1018,11 +1039,13 @@ function SelfTestGoesAway() {
   const [bad, setBad] = useState(true);
   const [good, setGood] = useState(true);
   const headRef = useRef<HTMLHeadingElement>(null);
+  /** The run presses these two, so what they ask for is the visitor's own wish (harness/outside-hosts.mjs). */
+  const askOutside = () => void fetch("https://after-a-press.example/").catch(() => undefined);
   return (
     <section>
       <h3 ref={headRef} tabIndex={-1}>Controls that go away</h3>
       {bad ? (
-        <button type="button" className="min-h-11 rounded border border-[#1a472a] px-4 focus-visible:ring-2 focus-visible:ring-[#1a472a]" onClick={() => setBad(false)}>Cancel</button>
+        <button type="button" className="min-h-11 rounded border border-[#1a472a] px-4 focus-visible:ring-2 focus-visible:ring-[#1a472a]" onClick={() => { askOutside(); setBad(false); }}>Cancel</button>
       ) : (
         <p>Bad: Cancel went, and focus went to the page.</p>
       )}
@@ -1031,6 +1054,7 @@ function SelfTestGoesAway() {
           type="button"
           className="min-h-11 rounded border border-[#1a472a] px-4 focus-visible:ring-2 focus-visible:ring-[#1a472a]"
           onClick={() => {
+            askOutside();
             setGood(false);
             requestAnimationFrame(() => headRef.current?.focus());
           }}
@@ -1042,6 +1066,24 @@ function SelfTestGoesAway() {
       )}
     </section>
   );
+}
+
+/**
+ * A thing that asks an outside company once it is nearly on screen, which is
+ * how the hidden player under each film on /land asked YouTube.
+ */
+function SelfTestAsksWhenNear() {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      void fetch("https://asked-when-near.example/player").catch(() => undefined);
+    }, { rootMargin: "250px" });
+    if (ref.current) io.observe(ref.current);
+    return () => io.disconnect();
+  }, []);
+  return <p ref={ref}>Bad: asks an outside company as it comes near</p>;
 }
 
 /* ------------------------------------------------ bioregion pickers */
@@ -1900,6 +1942,7 @@ export const STORIES: Record<string, Story> = {
           <p>Good: clear words in it</p>
         </AnimatedSection>
         <div style={{ opacity: 0 }}><p>Bad: words that never fade in</p></div>
+        <SelfTestAsksWhenNear />
         {/* Reading order on a phone: the reversed box shows its second line
             first, while a screen reader reads the first line first. */}
         <div className="flex flex-col-reverse gap-1">
@@ -1969,6 +2012,14 @@ export const STORIES: Record<string, Story> = {
           <SelfTestNeverAnswers />
           <img src="/api/img?url=https%3A%2F%2Fassets.regencivics.earth%2Fcore%2Fcore-crest-128.webp&w=128" alt="Good: a picture through the image proxy" className="h-11 w-11" />
           <img src="/img/128/core/core-crest-128.webp" alt="Good: a picture at its own address" className="h-11 w-11" />
+        </div>
+        {/* Outside companies (harness/outside-hosts.mjs): a picture from one that
+            isn't on the list, asked as the story loads, beside a film's still,
+            which is. The other bad case sits below the tall gap, and the good
+            one that waits for a press is Cancel and Take back above. */}
+        <div className="flex gap-3">
+          <img src="https://asked-on-load.example/picture.webp" alt="Bad: a picture from an outside company" className="h-11 w-11" />
+          <img src="https://i.ytimg.com/vi/XdhPXocPf9g/default.jpg" alt="Good: a film's still picture" className="h-11 w-11" />
         </div>
         {/* A pressable card with a button inside. The bad card takes Enter and
             Space from it; the good one only acts on keys aimed at itself. */}
@@ -4199,6 +4250,91 @@ export const STORIES: Record<string, Story> = {
     title: "/blog: the banner and the first posts",
     setup: () => { mockData["blog.listPublished"] = []; mockData["videoSuggestions.list"] = []; },
     render: () => <div className="-m-6"><Blog /></div>,
+  },
+  /** Every face a film can wear before it is pressed. Nothing here asks its service for anything yet. */
+  "film-faces": {
+    title: "Films before a press: ours, a member's from each service, one that isn't ready, and one we can only link to",
+    render: () => (
+      <div className="grid max-w-4xl gap-6 md:grid-cols-2">
+        <AutoplayVideo
+          videoId="slsblbvYHUk"
+          title="Land Projects - Stewards of Regeneration"
+          thumbnailUrl="https://i.ytimg.com/vi/slsblbvYHUk/hqdefault.jpg"
+          length="3:24"
+          playLabel="Watch Introduction"
+        />
+        <AutoplayVideo videoId="C9U0JTsqKv8" title="A film whose length we could not confirm" thumbnailUrl="https://i.ytimg.com/vi/C9U0JTsqKv8/hqdefault.jpg" />
+        <AutoplayVideo videoId="" comingSoon title="A film still being made" thumbnailUrl="/images/quests/quest-00-fire.webp" />
+        <VideoEmbed url="https://www.youtube.com/watch?v=jxKR-WneJp0" title="Hill Farm in spring" />
+        <VideoEmbed url="https://vimeo.com/76979871" title="A walk around the lower pond" />
+        <VideoEmbed url="https://www.loom.com/share/0123456789abcdef0123456789abcdef" />
+        <VideoEmbed url="https://example.wistia.com/medias/abcde12345" title="The barn raising" />
+        <VideoEmbed url="https://films.example/hill-farm.mp4" title="Hill Farm, a year on" />
+        <VideoEmbed url="https://www.dailymotion.com/video/x84sh87" title="A film that opens on its own site" />
+      </div>
+    ),
+  },
+  "film-pressed": {
+    title: "A film just after a press: on its way over a bright still, stopped by a content blocker, and offline",
+    // What a browser says without a connection; the harness itself still has one.
+    setup: () => { Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false }); },
+    render: () => (
+      <div className="grid max-w-4xl gap-6 md:grid-cols-2">
+        {[<FilmLoading />, <FilmStuck elsewhere={{ name: "YouTube", href: "https://www.youtube.com/watch?v=XdhPXocPf9g" }} />].map((says, i) => (
+          <div key={i} className="relative aspect-video overflow-hidden rounded-xl bg-cover bg-center" style={{ backgroundImage: "url(https://i.ytimg.com/vi/XdhPXocPf9g/hqdefault.jpg)" }}>
+            {says}
+          </div>
+        ))}
+        <Pressed>
+          <AutoplayVideo videoId="slsblbvYHUk" title="Land Projects" thumbnailUrl="https://i.ytimg.com/vi/slsblbvYHUk/hqdefault.jpg" length="3:24" playLabel="Watch Introduction" />
+        </Pressed>
+      </div>
+    ),
+  },
+  /** The outside-company check listens here: the Guide's voice is a big download, and she sits on every page. */
+  "guide-closed": {
+    title: "Any page, for a member whose Guide speaks: the Guide closed, nothing pressed",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["guide.mine"] = { guideName: "Fern", portraitKey: "grandmother", tone: "warm", voiceEnabled: true };
+    },
+    render: () => (
+      <GuideProvider>
+        <p>A page nobody has pressed anything on.</p>
+        <ReGenGuide />
+      </GuideProvider>
+    ),
+  },
+  "watch-page": {
+    title: "/watch: a film with the guide beside it, before anybody presses play",
+    setup: () => { mockData["videoTutor.status"] = { configured: true, hasTranscript: true }; },
+    render: () => {
+      const { hook } = memoryLocation({ path: "/watch/U5ZTTy0SCaA", static: true });
+      return (
+        <Router hook={hook}>
+          <Route path="/watch/:videoId"><Watch /></Route>
+        </Router>
+      );
+    },
+  },
+  "land-page": {
+    title: "/land while the live sessions are paused",
+    setup: () => { skipHeroQuote(); setSeasonPaused(); },
+    render: () => <div className="-m-6"><Land /></div>,
+  },
+  "land-session-ahead": {
+    title: "/land with a session on the calendar",
+    setup: () => { skipHeroQuote(); setSeasonRunning(); },
+    render: () => <div className="-m-6"><Land /></div>,
+  },
+  "play-page": {
+    title: "/play: ways to play, with its film",
+    setup: skipHeroQuote,
+    render: () => <div className="-m-6"><Play /></div>,
+  },
+  "quest-detail": {
+    title: "A quest's guide, open on its film",
+    render: () => <QuestGuide quest={{ ...QUEST_GUIDES["quest-0"], imageUrl: "/images/quests/quest-00-fire.webp" }} isOpen onClose={() => undefined} />,
   },
   "ally-page": {
     title: "/ally: the alliance path",
