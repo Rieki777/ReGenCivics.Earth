@@ -208,3 +208,6 @@ docs/private/
 
 # scripts/check-sw-upgrade.mjs screenshots of a failed step
 sw-upgrade-*.png
+
+# The member walk's pictures and results (scripts/member-walk)
+scripts/member-walk/out/

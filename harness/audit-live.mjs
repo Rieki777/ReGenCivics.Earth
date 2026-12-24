@@ -97,7 +97,7 @@ async function auditRoute(browser, route) {
     await context.addInitScript(() => {
       try {
         localStorage.setItem("regen-intro-seen", "true");
-        localStorage.setItem("rc_cookie_consent", `${Date.now()}:essential`);
+        localStorage.setItem("rc_cookie_consent", `${Date.now()}:declined`);
         localStorage.setItem("regen_game_entered", "true");
         // A fresh signed-in user also meets the onboarding wizard (every
         // page) and, on /profile only, the "your quests are ready" prompt.

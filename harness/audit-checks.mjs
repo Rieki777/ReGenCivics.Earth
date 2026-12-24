@@ -39,6 +39,8 @@
  *                 on phones by the hub's touch rule (.no-touch-extend fixes it)
  *   covered       a pinned control (fixed, or sticky while stuck) with another
  *                 pinned element on its middle or an end, so a tap there misses
+ *   floating      on a phone, a small pinned thing (a round button, a ring)
+ *                 over words in the page's flow while someone reads down
  *   not shown     words in a section that never faded in, so nothing above
  *                 measured them
  *   keys taken    a control inside another (a button on a pressable row, a
@@ -1236,6 +1238,51 @@ export function installAuditLib() {
   }
 
   /**
+   * Floating over words: a small pinned thing (a round button, a badge, a
+   * progress ring: 72px or less each way) lying over words in the page's flow
+   * while someone reads down. On a phone it hides the words under it and
+   * nothing moves it away. The runner scrolls down to a few depths and asks
+   * after each, so a control that shows only when someone scrolls back up
+   * passes. Bars and wide buttons are left to the covered check. Miss that
+   * taught this: on phones the scroll ring covered words at the right edge
+   * and the back-to-top arrow covered filters and card text at the left, on
+   * /ally and /tools, and nothing measured either (2026-12-23).
+   */
+  function floatingOverWords(rootSel) {
+    const root = document.querySelector(rootSel) || document.body;
+    const out = [];
+    const pinned = [];
+    for (const el of document.body.querySelectorAll("*")) {
+      if (pinned.some((p) => p.contains(el))) continue;
+      const cs = getComputedStyle(el);
+      if (cs.position === "fixed" || (cs.position === "sticky" && isStuck(cs, el.getBoundingClientRect()))) pinned.push(el);
+    }
+    const wordsAt = (under, x, y) => [...under.childNodes].some((n) => {
+      if (n.nodeType !== 3 || !n.textContent.trim()) return false;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      return [...range.getClientRects()].some((q) => x >= q.left && x <= q.right && y >= q.top && y <= q.bottom);
+    });
+    for (const el of pinned) {
+      const r = el.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4 || r.width > 72 || r.height > 72) continue;
+      if (getComputedStyle(el).visibility === "hidden" || opacityOf(el) < 0.05) continue;
+      if (el.closest("[aria-modal='true'], [data-sonner-toaster], [role=dialog], [role=alertdialog]")) continue;
+      // Every 8px across it: a handful of points fell between lines and missed
+      // the words a ring sat on (first run, 2026-12-23).
+      let words = null;
+      for (let x = r.left + 2; x < r.right - 1; x += 8) {
+        for (let y = r.top + 2; y < r.bottom - 1; y += 8) {
+          if (words || x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+          words = document.elementsFromPoint(x, y).find((under) => root.contains(under) && !el.contains(under) && !pinnedBy(under) && wordsAt(under, x, y)) ?? null;
+        }
+      }
+      if (words) out.push(`floating over words: "${label(el)}" lies over "${label(words)}" while someone reads down; show it only when it's wanted, or move it clear`);
+    }
+    return out;
+  }
+
+  /**
    * Keys taken: a control inside another control must keep its own Enter and
    * Space. Each inner control gets a keydown; when it is cancelled, the same
    * key is sent again with the outer controls' key handlers set aside. If that
@@ -1395,6 +1442,7 @@ export function installAuditLib() {
   ]);
 
   window.__audit = { auditPage, snapFocusables, checkActiveFocus, coveredControls, keysTaken, scorePictureShot, pictureLines, picturesLeft, bringPicture, pictureMissed, pictureFindings };
+  window.__audit.floatingOverWords = floatingOverWords;
 }
 
 /**
@@ -1661,6 +1709,27 @@ export async function runPageChecks(page, rootSel) {
     await page.evaluate((f) => window.scrollTo({ top: f * (document.documentElement.scrollHeight - innerHeight), behavior: "instant" }), at);
     await page.waitForTimeout(500);
     failures.push(...(await page.evaluate(() => window.__audit.coveredControls())));
+  }
+  // On a phone, read down the page (the story, in the harness): a quarter,
+  // half and three quarters of the way, each reached by scrolling down, and
+  // look for small pinned things over its words at each (floatingOverWords).
+  if ((page.viewportSize()?.width ?? 1280) < 768) {
+    const [top, height] = await page.evaluate((sel) => {
+      const r = (document.querySelector(sel) || document.body).getBoundingClientRect();
+      return [r.top + scrollY, r.height];
+    }, rootSel);
+    await page.evaluate((y) => window.scrollTo({ top: Math.max(0, y), behavior: "instant" }), top - 400);
+    await page.waitForTimeout(300);
+    // Each pinned thing once, with the first words it was found over.
+    const named = new Set();
+    for (const at of [0.25, 0.5, 0.75]) {
+      await page.evaluate((y) => window.scrollTo({ top: Math.max(0, y), behavior: "instant" }), top + at * Math.max(0, height - 400));
+      await page.waitForTimeout(600);
+      for (const f of await page.evaluate((sel) => window.__audit.floatingOverWords(sel), rootSel)) {
+        const who = f.slice(0, f.indexOf(" lies over"));
+        if (!named.has(who)) { named.add(who); failures.push(f); }
+      }
+    }
   }
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await page.waitForTimeout(100);
