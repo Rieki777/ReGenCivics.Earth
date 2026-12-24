@@ -457,10 +457,10 @@ export default function Fund() {
               <h2 className="text-2xl md:text-3xl font-bold text-white mb-4" style={HEADING_STYLE}>
                 Where it <span className="text-amber-400">stands</span>
               </h2>
+              {/* COOP.launch is left out here: the page's opening (COOP.statement)
+                  says it almost word for word, and the card said "in formation"
+                  and $20 million twice. */}
               <p className="text-white/80 text-base md:text-lg leading-relaxed safe-prose" style={BODY_STYLE}>
-                {COOP.launch}
-              </p>
-              <p className="text-white/80 text-base md:text-lg leading-relaxed mt-3 safe-prose" style={BODY_STYLE}>
                 {COOP.whereItStands}
               </p>
             </div>
