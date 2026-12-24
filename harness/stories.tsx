@@ -107,6 +107,13 @@ import Fund from "@/pages/Fund";
 import Team from "@/pages/Team";
 import Connect from "@/pages/Connect";
 import Home from "@/pages/Home";
+import ReGenCoCreatorsGuide from "@/pages/ReGenCoCreatorsGuide";
+import Showcase from "@/pages/Showcase";
+import HymnBook from "@/pages/HymnBook";
+import BlogPost from "@/pages/BlogPost";
+import Quest from "@/pages/Quest";
+import NotFound from "@/pages/NotFound";
+import Socials from "@/pages/Socials";
 import CookieConsent from "@/components/CookieConsent";
 import { COOKIE_CHOICE_KEY } from "@/lib/cookieChoice";
 import ShipCrew from "@/pages/ship/ShipCrew";
@@ -129,6 +136,7 @@ import { Card } from "@/components/ui/card";
 import ShipShipwright from "@/pages/ship/ShipShipwright";
 import "@/pages/up/up.css";
 import UpHome from "@/pages/up/UpHome";
+import UpLeague from "@/pages/up/UpLeague";
 import UpQuest from "@/pages/up/UpQuest";
 import { UpQuestView } from "@/pages/up/UpQuestView";
 import UpQuests from "@/pages/up/UpQuests";
@@ -141,6 +149,10 @@ import UpCouncilInvitation from "@/pages/up/UpCouncilInvitation";
 import UpPartner from "@/pages/up/UpPartner";
 import { CouncilsPanel, GamesPanel, PartnersPanel } from "@/pages/up/UpCurateMore";
 import UpCurateArchive from "@/pages/up/UpCurateArchive";
+import UpCurateWords from "@/pages/up/UpCurateWords";
+import { UpWordsProvider } from "@/pages/up/UpWords";
+import { UP_WORD_FIELDS } from "@shared/upWordFields";
+import type { UpWords } from "@shared/upWords";
 import UpHowItWorks from "@/pages/up/UpHowItWorks";
 import UpInvite from "@/pages/up/UpInvite";
 import UpNav from "@/pages/up/UpNav";
@@ -253,6 +265,16 @@ function ThreadPage() {
         <Route path="/community/post/:id"><CommunityPost /></Route>
       </Router>
     </LanguageProvider>
+  );
+}
+
+/** A blog post at its own address: the live audit's busiest post (2026-12-24). */
+function BlogPostPage() {
+  const { hook } = memoryLocation({ path: "/blog/what-steers-civilization", static: true });
+  return (
+    <Router hook={hook}>
+      <Route path="/blog/:slug"><BlogPost /></Route>
+    </Router>
   );
 }
 
@@ -1247,6 +1269,35 @@ const seedsAdmin = (over: object) => () => {
 };
 
 /** United Planet app (ADR-81): the real pages inside the real shell, on canned data. */
+/** Every version of one Quest's opening, as an editor sees them. */
+const UP_WORDS_WHO = { id: 41, key: "quest.nutritious-food.opening", version: 2, words: "We remembered how to feed one another. Every meal began in living soil, and every grower was known by name.", by: "Lucian", at: "2027-01-05T14:20:00Z" };
+function upWordsEditing(opts: { isAdmin?: boolean } = {}) {
+  mockData["upWords.editing"] = {
+    isAdmin: opts.isAdmin ?? false,
+    current: [UP_WORDS_WHO, { id: 39, key: "league.air.leads", version: 2, words: null, by: "Nila", at: "2027-01-04T09:05:00Z" }, { id: 44, key: "upgrade.1.title", version: 2, words: UP_UPGRADES[0].title, by: "Nila", at: "2027-01-06T08:00:00Z" }],
+    recent: [
+      { id: 44, key: "upgrade.1.title", version: 2, words: UP_UPGRADES[0].title, by: "Nila", at: "2027-01-06T08:00:00Z" },
+      UP_WORDS_WHO,
+      { id: 39, key: "league.air.leads", version: 2, words: null, by: "Nila", at: "2027-01-04T09:05:00Z" },
+      { id: 38, key: "quest.nutritious-food.opening", version: 1, words: "We remembered how to eat.", by: "Lucian", at: "2027-01-03T16:40:00Z" },
+    ],
+    upgrades: UP_UPGRADES.map((u, i) => ({ id: i + 1, slug: u.slug, title: u.title, story: u.story, questSlugs: u.questSlugs, status: u.status })),
+    editors: opts.isAdmin ? [{ userId: 9, name: "Lucian Tarnowski", email: "lucian@example.org" }] : [],
+  };
+  mockData["upWords.versions"] = [
+    { version: 2, words: UP_WORDS_WHO.words, by: "Lucian", at: UP_WORDS_WHO.at },
+    { version: 1, words: opts.isAdmin ? "" : "We remembered how to eat.", by: "Lucian", at: "2027-01-03T16:40:00Z" },
+    ...(opts.isAdmin ? [{ version: 1, words: "We remembered how to eat, and named a grower.", by: "Nila", at: "2027-01-02T10:00:00Z" }] : []),
+  ].map((v, i, all) => ({ ...v, version: all.length - i }));
+}
+/** Every piece of the site an editor can change, at the longest the form allows. */
+const UP_LONGEST_WORDS: UpWords = Object.fromEntries(
+  UP_WORD_FIELDS.map((f) => {
+    const talk = "Every neighbourhood remembered how to look after its rivers, forests, kitchens and children, and nobody went without. ";
+    return [f.key, `${talk.repeat(4).slice(0, f.limit - 1).trimEnd()}${f.noStop ? "" : "."}`];
+  }),
+);
+
 function UpStory({ path, children }: { path: string; children: ReactNode }) {
   const { hook } = memoryLocation({ path, static: true });
   return (
@@ -1810,6 +1861,22 @@ export const STORIES: Record<string, Story> = {
             button in pinned-phone-actions shows only when someone scrolls up,
             and passes. The square above floats over words too. */}
         <div role="img" aria-label="Bad: a ring over the words" className="fixed left-8 top-1/3 z-40 h-10 w-10 rounded-full border-4 border-[#7dd87d] bg-[#0d2818]/90" />
+        {/* A pill and a ring in one bare pinned wrapper, as a blog post's Share
+            button and reading ring were on phones: the wrapper is too big to
+            count, so what is inside it is measured. "Good: above the bar" is
+            wider than a third of a phone, a pinned action left to the covered
+            check, and passes this one. */}
+        <div className="pointer-events-none fixed right-2 top-1/2 z-40 flex flex-col items-end gap-3">
+          <a href="#pill" className="pointer-events-auto inline-flex h-11 items-center rounded-full bg-[#7dd87d] px-5 font-semibold text-[#0d2818]">Bad: a pill</a>
+          <span role="img" aria-label="Bad: a ring in a wrapper" className="h-10 w-10 rounded-full border-4 border-[#7dd87d] bg-[#0d2818]/90" />
+        </div>
+        {/* A clamped line with a white picture under where its hidden lines
+            would be, as a blog card's excerpt sat over the next card's picture
+            on phones. Only the line that shows is measured, and passes. */}
+        <div className="w-72 rounded bg-[#0d2818] p-2">
+          <p className="line-clamp-1 text-white">Good: a clamped line, and the words it hides run on past the edge, under the white picture below, where nobody sees them.</p>
+          <img alt="" className="block h-24 w-full" src={"data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#ffffff"/></svg>')} />
+        </div>
         {/* Words on a pinned photo that a pinned bar always lies over: they
             can't be measured anywhere, which is a finding, not a pass. The
             words on photos further up pass under the foot bar as the page
@@ -3961,6 +4028,42 @@ export const STORIES: Record<string, Story> = {
     setup: () => { mockData["auth.me"] = null; },
     render: () => <div className="-m-6"><Home /></div>,
   },
+  "co-creators-guide-page": {
+    title: "/co-creators-guide: how to play the game in Hypha",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><ReGenCoCreatorsGuide /></div>,
+  },
+  "showcase-page": {
+    title: "/showcase: search, filters and the two tabs on a white sheet",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><Showcase /></div>,
+  },
+  "hymn-book-page": {
+    title: "/hymn-book: the songbook, its player and the submit form, signed in",
+    setup: () => { mockData["auth.me"] = SIGNED_IN; },
+    render: () => <div className="-m-6"><AudioProvider><HymnBook /></AudioProvider></div>,
+  },
+  "blog-post-page": {
+    title: "/blog/what-steers-civilization: a post, its share links and related posts",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><BlogPostPage /></div>,
+  },
+  "not-found-page": {
+    title: "/404: the lost path and where to go instead",
+    render: () => <div className="-m-6"><NotFound /></div>,
+  },
+  "socials-page": {
+    title: "/socials: where the community gathers",
+    render: () => <div className="-m-6"><Socials /></div>,
+  },
+  "quest-page": {
+    title: "/quest: the seasons' rites and quests, signed in, past the intro",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      try { localStorage.setItem("regen_game_entered", "true"); } catch { /* storage blocked */ }
+    },
+    render: () => <div className="-m-6"><Quest /></div>,
+  },
   "home-page-full": {
     title: "/: the full landing page, signed in, the welcome dismissed",
     setup: () => {
@@ -4376,6 +4479,76 @@ export const STORIES: Record<string, Story> = {
       };
     },
     render: () => <UpStory path="/curate"><UpCurate /></UpStory>,
+  },
+  "up-words": {
+    title: "United Planet: the Words tab, as an editor, with one piece open and one piece's versions",
+    setup: () => {
+      upSignedIn();
+      mockData["upGame.me"] = { ...(mockData["upGame.me"] as object), isCurator: false, canEditWords: true };
+      upWordsEditing();
+      mockData["upWords.save.result"] = { ok: false, now: { words: "Food that feeds the whole web of life.", by: "Nila", at: "2027-01-06T08:00:00Z" } };
+    },
+    render: () => <UpStory path="/curate"><UpCurate /></UpStory>,
+  },
+  "up-words-leagues": {
+    title: "United Planet: the Words tab, Leagues, with a search",
+    setup: () => { upSignedIn(); upWordsEditing(); },
+    render: () => <UpStory path="/curate"><section className="up-hero"><div className="up-wrap"><UpCurateWords /></div></section></UpStory>,
+  },
+  "up-words-empty": {
+    title: "United Planet: the Words tab before anyone has changed a word",
+    setup: () => { upSignedIn(); upWordsEditing(); mockData["upWords.editing"] = { ...(mockData["upWords.editing"] as object), current: [], recent: [] }; },
+    render: () => <UpStory path="/curate"><section className="up-hero"><div className="up-wrap"><UpCurateWords /></div></section></UpStory>,
+  },
+  "up-words-money": {
+    title: "United Planet: the Words tab, words held back for reading as a promise about money",
+    setup: () => { upSignedIn(); upWordsEditing(); mockData["upWords.save.result"] = { ok: false, claim: "expected returns", canSave: false }; },
+    render: () => <UpStory path="/curate"><section className="up-hero"><div className="up-wrap"><UpCurateWords /></div></section></UpStory>,
+  },
+  "up-words-versions": {
+    title: "United Planet: one opening's versions, as an admin about to erase one",
+    setup: () => { upSignedIn({ curator: true }); upWordsEditing({ isAdmin: true }); },
+    render: () => <UpStory path="/curate"><section className="up-hero"><div className="up-wrap"><UpCurateWords /></div></section></UpStory>,
+  },
+  "up-words-retired": {
+    title: "United Planet: a retired Upgrade's words, as an admin, who may only erase from its history",
+    setup: () => {
+      upSignedIn({ curator: true });
+      upWordsEditing({ isAdmin: true });
+      const editing = mockData["upWords.editing"] as { upgrades: { status: string }[] };
+      mockData["upWords.editing"] = { ...editing, upgrades: editing.upgrades.slice(0, 2).map((u, i) => (i === 0 ? { ...u, status: "retired" } : u)) };
+    },
+    render: () => <UpStory path="/curate"><section className="up-hero"><div className="up-wrap"><UpCurateWords /></div></section></UpStory>,
+  },
+  "up-words-latest": {
+    title: "United Planet: the Words tab's latest changes, as an admin",
+    setup: () => { upSignedIn({ curator: true }); upWordsEditing({ isAdmin: true }); },
+    render: () => <UpStory path="/curate"><section className="up-hero"><div className="up-wrap"><UpCurateWords /></div></section></UpStory>,
+  },
+  "up-quest-own-words": {
+    title: "United Planet: a Quest that opens on an editor's words, with no label",
+    setup: () => { upSignedOut(); upOverview(); upNoCouncil(); },
+    render: () => <UpStory path="/quests/gender-harmony"><UpWordsProvider value={{ "quest.gender-harmony.opening": "We found our balance. Every circle that held power held it in both hands, the feminine and the masculine, and children grew up thinking it had always been so." }}><UpQuest slug="gender-harmony" /></UpWordsProvider></UpStory>,
+  },
+  "up-quest-longest-words": {
+    title: "United Planet: a Quest's page with an editor's words as long as they can be",
+    setup: () => { upSignedOut(); upOverview(); upCouncil(null); },
+    render: () => <UpStory path="/quests/nutritious-food"><UpWordsProvider value={UP_LONGEST_WORDS}><UpQuest slug="nutritious-food" /></UpWordsProvider></UpStory>,
+  },
+  "up-quests-longest-words": {
+    title: "United Planet: the 16 Quests with every line as long as it can be",
+    setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/quests"><UpWordsProvider value={UP_LONGEST_WORDS}><UpQuests /></UpWordsProvider></UpStory>,
+  },
+  "up-league-longest-words": {
+    title: "United Planet: a League's page with every line as long as it can be",
+    setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/leagues/air"><UpWordsProvider value={UP_LONGEST_WORDS}><UpLeague league="air" /></UpWordsProvider></UpStory>,
+  },
+  "up-home-longest-words": {
+    title: "United Planet: the home page's Quest ring with every line as long as it can be",
+    setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/"><UpWordsProvider value={UP_LONGEST_WORDS}><UpHome /></UpWordsProvider></UpStory>,
   },
   "up-council": {
     title: "United Planet: a Quest's Council, signed out",

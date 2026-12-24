@@ -18,6 +18,7 @@ import { questCrewsRouter } from "./routes/questCrews";
 import { upGameRouter } from "./routes/upGame";
 import { upCouncilRouter } from "./routes/upCouncil";
 import { upArchiveRouter } from "./routes/upArchive";
+import { upWordsRouter } from "./routes/upWords";
 import { mapLayersRouter } from "./routes/mapLayers";
 import { needsOffersRouter } from "./routes/needsOffers";
 import { companionMemoryRouter } from "./routes/companionMemory";
@@ -154,6 +155,7 @@ export const appRouter = router({
   upGame: upGameRouter,
   upCouncil: upCouncilRouter,
   upArchive: upArchiveRouter,
+  upWords: upWordsRouter,
   mapLayers: mapLayersRouter,
   needsOffers: needsOffersRouter,
   companionMemory: companionMemoryRouter,

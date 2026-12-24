@@ -5,14 +5,16 @@ import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { UP_LEAGUES, UP_TEAM_SIZE, upQuestsInLeague, type UpLeagueKey, type UpUpgradeStatus } from "@shared/upGame";
 import { CopyField, StatusBadge, useUpSignIn, useUpUrl } from "./upUi";
+import { UpPeopleByEmail } from "./UpPeopleByEmail";
 
 // Each opens on its own tab, so the Upgrades tab stays as light as it was.
 const CouncilsPanel = lazy(() => import("./UpCurateMore").then((m) => ({ default: m.CouncilsPanel })));
 const PartnersPanel = lazy(() => import("./UpCurateMore").then((m) => ({ default: m.PartnersPanel })));
 const GamesPanel = lazy(() => import("./UpCurateMore").then((m) => ({ default: m.GamesPanel })));
 const ArchivePanel = lazy(() => import("./UpCurateArchive"));
+const WordsPanel = lazy(() => import("./UpCurateWords"));
 
-type Tab = "upgrades" | "archive" | "teams" | "councils" | "partners" | "invitations" | "games" | "curators";
+type Tab = "upgrades" | "archive" | "teams" | "councils" | "partners" | "invitations" | "games" | "words" | "curators";
 
 type UpgradeDraft = {
   id?: number;
@@ -21,6 +23,8 @@ type UpgradeDraft = {
   questSlugs: string[];
   status: UpUpgradeStatus;
   sourceNote: string;
+  /** The words as they were when this form opened, for the server to compare. */
+  was?: { title: string; story: string };
 };
 
 const BLANK: UpgradeDraft = { title: "", story: "", questSlugs: [], status: "proposed", sourceNote: "" };
@@ -29,9 +33,11 @@ export default function UpCurate() {
   const { isAuthenticated, loading } = useAuth();
   const signIn = useUpSignIn();
   const dash = trpc.upGame.curate.dashboard.useQuery(undefined, { enabled: isAuthenticated, retry: false });
+  // An editor changes the site's words and nothing else, so without the curator tools they get that tab alone.
+  const me = trpc.upGame.me.useQuery(undefined, { enabled: isAuthenticated, staleTime: 30_000 });
   const [tab, setTab] = useState<Tab>("upgrades");
 
-  if (loading || (isAuthenticated && dash.isLoading)) {
+  if (loading || (isAuthenticated && (dash.isLoading || me.isLoading))) {
     return <section className="up-hero"><div className="up-wrap"><p className="up-muted">Opening the curator tools.</p></div></section>;
   }
   if (!isAuthenticated) {
@@ -41,6 +47,19 @@ export default function UpCurate() {
           <h1 className="up-h1">Curator tools</h1>
           <p className="up-lead">Sign in with the account United Planet named as a curator.</p>
           <button type="button" className="up-btn" onClick={() => signIn.open("Sign in to open the curator tools.")}>Sign in</button>
+        </div>
+      </section>
+    );
+  }
+  if (!dash.data && me.data?.canEditWords) {
+    return (
+      <section className="up-hero">
+        <div className="up-wrap">
+          <p className="up-eyebrow">For United Planet's editors</p>
+          <h1 className="up-h1">Look after the words</h1>
+          <Suspense fallback={<p className="up-muted">Opening.</p>}>
+            <WordsPanel />
+          </Suspense>
         </div>
       </section>
     );
@@ -65,6 +84,7 @@ export default function UpCurate() {
     { key: "partners", label: "Partners" },
     { key: "invitations", label: "Invitations" },
     { key: "games", label: "Past games" },
+    ...(me.data?.canEditWords ? [{ key: "words" as Tab, label: "Words" }] : []),
     ...(dash.data.isAdmin ? [{ key: "curators" as Tab, label: "Curators" }] : []),
   ];
 
@@ -101,6 +121,7 @@ export default function UpCurate() {
             {tab === "councils" && <CouncilsPanel />}
             {tab === "partners" && <PartnersPanel />}
             {tab === "games" && <GamesPanel />}
+            {tab === "words" && <WordsPanel />}
           </Suspense>
           {tab === "curators" && dash.data.isAdmin && <CuratorsPanel curators={dash.data.curators} />}
         </div>
@@ -158,6 +179,7 @@ function UpgradesPanel({ upgrades }: { upgrades: UpgradeRow[] }) {
             questSlugs: draft.questSlugs,
             status: draft.status,
             sourceNote: draft.sourceNote.trim() || null,
+            was: draft.was,
           });
         }}
       >
@@ -195,7 +217,7 @@ function UpgradesPanel({ upgrades }: { upgrades: UpgradeRow[] }) {
           </div>
           <div className="up-field">
             <label className="up-label" htmlFor="up-u-source">Who said it, and where</label>
-            <input id="up-u-source" className="up-input" maxLength={500} value={draft.sourceNote} onChange={(e) => setDraft((d) => ({ ...d, sourceNote: e.target.value }))} placeholder="Ana Ribeiro, Water Day, Bhutan 2025" />
+            <input id="up-u-source" className="up-input" maxLength={500} value={draft.sourceNote} onChange={(e) => setDraft((d) => ({ ...d, sourceNote: e.target.value }))} placeholder="Ana Ribeiro, Bhutan 2025" />
           </div>
         </div>
         <p className="up-hint">Credit a person by name only once they have said yes to being named.</p>
@@ -231,7 +253,7 @@ function UpgradesPanel({ upgrades }: { upgrades: UpgradeRow[] }) {
                 className="up-btn up-btn-small up-btn-ghost"
                 aria-label={`Edit ${u.title}`}
                 onClick={() => {
-                  setDraft({ id: u.id, title: u.title, story: u.story, questSlugs: u.questSlugs, status: u.status, sourceNote: u.sourceNote ?? "" });
+                  setDraft({ id: u.id, title: u.title, story: u.story, questSlugs: u.questSlugs, status: u.status, sourceNote: u.sourceNote ?? "", was: { title: u.title, story: u.story } });
                   formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
                   requestAnimationFrame(() => titleRef.current?.focus({ preventScroll: true }));
                 }}
@@ -442,52 +464,26 @@ function InvitationsPanel({ invitations }: { invitations: InvitationRow[] }) {
 
 function CuratorsPanel({ curators }: { curators: { userId: number; name: string; email: string }[] }) {
   const utils = trpc.useUtils();
-  const [email, setEmail] = useState("");
-  const add = trpc.upGame.curate.addCurator.useMutation({
-    onSuccess: () => {
-      toast.success("Curator added.");
-      setEmail("");
-      utils.upGame.curate.dashboard.invalidate();
-    },
-    onError: (e) => toast.error(e.message),
-  });
-  const remove = trpc.upGame.curate.removeCurator.useMutation({
-    onSuccess: () => utils.upGame.curate.dashboard.invalidate(),
-    onError: (e) => toast.error(e.message),
-  });
-
+  const refresh = () => utils.upGame.curate.dashboard.invalidate();
+  const add = trpc.upGame.curate.addCurator.useMutation({ onError: (e) => toast.error(e.message) });
+  const remove = trpc.upGame.curate.removeCurator.useMutation({ onSuccess: refresh, onError: (e) => toast.error(e.message) });
   return (
-    <div className="up-card">
-      <h2 className="up-h2">Curators</h2>
-      <p className="up-p up-muted">Admins of ReGen Civics curate already. Add United Planet's curators by the email they sign in with. They need to have signed in once.</p>
-      <form
-        className="up-copy"
-        style={{ marginBottom: 16 }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (email.trim()) add.mutate({ email: email.trim() });
-        }}
-      >
-        <label className="sr-only" htmlFor="up-c-email">Curator's email</label>
-        <input id="up-c-email" className="up-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Their sign-in email" />
-        <button type="submit" className="up-btn" disabled={add.isPending}>Add</button>
-      </form>
-      {curators.length === 0 ? (
-        <p className="up-muted">No curators added yet.</p>
-      ) : (
-        <ul className="up-list">
-          {curators.map((c) => (
-            <li key={c.userId} className="up-row" style={{ justifyContent: "space-between" }}>
-              <span>
-                {c.name || "No name yet"} <span className="up-small up-muted up-break">{c.email}</span>
-              </span>
-              <button type="button" className="up-btn up-btn-small up-btn-ghost" onClick={() => remove.mutate({ userId: c.userId })} aria-label={`Remove ${c.name || c.email}`}>
-                Remove
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <UpPeopleByEmail
+      id="up-c-email"
+      title="Curators"
+      about="Admins of ReGen Civics curate already. Add United Planet's curators by the email they sign in with. They need to have signed in once."
+      emailLabel="Curator's email"
+      none="No curators added yet."
+      people={curators}
+      adding={add.isPending}
+      onAdd={async (email) => {
+        const added = await add.mutateAsync({ email }).catch(() => null);
+        if (!added) return false;
+        toast.success("Curator added.");
+        refresh();
+        return true;
+      }}
+      onRemove={(userId) => remove.mutate({ userId })}
+    />
   );
 }

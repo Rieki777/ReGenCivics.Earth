@@ -183,9 +183,9 @@ export default function HymnBook() {
                         url={`/hymn-book?song=${toSlug(song.title)}`}
                         variant="soft"
                         label=""
-                        className="!min-h-0 !px-2 !py-1 text-xs text-white/60 hover:text-white bg-transparent border-0"
+                        className="!min-h-0 pointer-coarse:!min-h-11 pointer-coarse:min-w-11 !px-2 !py-1 text-xs text-white/75 hover:text-white bg-transparent border-0"
                       />
-                      <span className="text-white/30 text-xs tabular-nums pr-1">{String(i + 1).padStart(2, "0")}</span>
+                      <span className="text-white/65 text-xs tabular-nums pr-1">{String(i + 1).padStart(2, "0")}</span>
                     </li>
                   );
                 })}
@@ -247,14 +247,14 @@ export default function HymnBook() {
                   placeholder="Song title"
                   value={form.title}
                   onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  className="w-full bg-black/30 border border-white/45 rounded-lg px-3 py-2 text-base text-white placeholder-white/60 focus:border-[#7dd87d] focus:outline-none"
+                  className="w-full pointer-coarse:min-h-11 bg-black/30 border border-white/45 rounded-lg px-3 py-2 text-base text-white placeholder-white/60 focus:border-[#7dd87d] focus:outline-none"
                 />
                 <input
                   maxLength={200}
                   placeholder="Artist or contributor (optional)"
                   value={form.artist}
                   onChange={(e) => setForm({ ...form, artist: e.target.value })}
-                  className="w-full bg-black/30 border border-white/45 rounded-lg px-3 py-2 text-base text-white placeholder-white/60 focus:border-[#7dd87d] focus:outline-none"
+                  className="w-full pointer-coarse:min-h-11 bg-black/30 border border-white/45 rounded-lg px-3 py-2 text-base text-white placeholder-white/60 focus:border-[#7dd87d] focus:outline-none"
                 />
                 <input
                   required
@@ -263,7 +263,7 @@ export default function HymnBook() {
                   placeholder="Public audio link (https://...)"
                   value={form.audioUrl}
                   onChange={(e) => setForm({ ...form, audioUrl: e.target.value })}
-                  className="w-full bg-black/30 border border-white/45 rounded-lg px-3 py-2 text-base text-white placeholder-white/60 focus:border-[#7dd87d] focus:outline-none"
+                  className="w-full pointer-coarse:min-h-11 bg-black/30 border border-white/45 rounded-lg px-3 py-2 text-base text-white placeholder-white/60 focus:border-[#7dd87d] focus:outline-none"
                 />
                 <textarea
                   maxLength={1000}
@@ -271,7 +271,7 @@ export default function HymnBook() {
                   placeholder="A few words about the song (optional)"
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  className="w-full bg-black/30 border border-white/45 rounded-lg px-3 py-2 text-base text-white placeholder-white/60 focus:border-[#7dd87d] focus:outline-none"
+                  className="w-full pointer-coarse:min-h-11 bg-black/30 border border-white/45 rounded-lg px-3 py-2 text-base text-white placeholder-white/60 focus:border-[#7dd87d] focus:outline-none"
                 />
                 {submit.error && (
                   <p className="text-red-300 text-sm">{submit.error.message}</p>
@@ -470,6 +470,8 @@ function NowPlayingPanel() {
           height: 28px; background: transparent; cursor: pointer; outline: none;
           touch-action: none;
         }
+        /* A finger needs 44px: the slim track stays, the input grows around it. */
+        @media (pointer: coarse) { .hymn-range { height: 44px; } }
         .hymn-range:focus-visible { outline: 2px solid #7dd87d; outline-offset: 4px; border-radius: 9999px; }
         .hymn-range::-webkit-slider-runnable-track {
           height: 6px; border-radius: 9999px;

@@ -382,13 +382,13 @@ function ShowcaseDirectory() {
       <section className="py-8 bg-white border-b border-[#1a472a]/10">
         <div className="container">
           <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
-            <div className="relative flex-1 max-w-md">
+            <div className="relative w-full md:flex-1 max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[#1a472a]/80" />
               <Input
                 placeholder="Search projects and organizations..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10 border-[#1a472a]/60 focus:border-[#7dd87d]"
+                className="pl-10 bg-white dark:bg-white text-[#1a472a] placeholder:text-[#1a472a]/70 border-[#1a472a]/60 focus:border-[#7dd87d]"
               />
             </div>
             <ShowcaseFilters
@@ -426,9 +426,9 @@ const ShowcaseFilters = memo(function ShowcaseFilters({
   onFocusChange: (value: string) => void;
 }) {
   return (
-    <div className="flex gap-3">
+    <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
       <Select value={locationFilter} onValueChange={onLocationChange}>
-        <SelectTrigger className="w-40 border-[#1a472a]/60">
+        <SelectTrigger className="w-full sm:w-48 bg-white dark:bg-white dark:hover:bg-white text-[#1a472a] data-[placeholder]:text-[#1a472a]/80 [&_svg:not([class*='text-'])]:text-[#1a472a] border-[#1a472a]/60">
           <Filter className="w-4 h-4 mr-2" />
           <SelectValue placeholder="Location" />
         </SelectTrigger>
@@ -440,7 +440,7 @@ const ShowcaseFilters = memo(function ShowcaseFilters({
         </SelectContent>
       </Select>
       <Select value={focusFilter} onValueChange={onFocusChange}>
-        <SelectTrigger className="w-40 border-[#1a472a]/60">
+        <SelectTrigger className="w-full sm:w-48 bg-white dark:bg-white dark:hover:bg-white text-[#1a472a] data-[placeholder]:text-[#1a472a]/80 [&_svg:not([class*='text-'])]:text-[#1a472a] border-[#1a472a]/60">
           <Leaf className="w-4 h-4 mr-2" />
           <SelectValue placeholder="Focus Area" />
         </SelectTrigger>
@@ -470,14 +470,14 @@ const ShowcaseResults = memo(function ShowcaseResults({
           <TabsList className="bg-white border border-[#1a472a]/10 p-1">
             <TabsTrigger 
               value="projects"
-              className="data-[state=active]:bg-[#1a472a] data-[state=active]:text-white"
+              className="text-[#2d5a3d] dark:text-[#2d5a3d] data-[state=active]:bg-[#1a472a] dark:data-[state=active]:bg-[#1a472a] data-[state=active]:text-white dark:data-[state=active]:text-white"
             >
               <TreePine className="w-4 h-4 mr-2" />
               Land Projects ({filteredProjects.length})
             </TabsTrigger>
             <TabsTrigger 
               value="alliances"
-              className="data-[state=active]:bg-[#1a472a] data-[state=active]:text-white"
+              className="text-[#2d5a3d] dark:text-[#2d5a3d] data-[state=active]:bg-[#1a472a] dark:data-[state=active]:bg-[#1a472a] data-[state=active]:text-white dark:data-[state=active]:text-white"
             >
               <Network className="w-4 h-4 mr-2" />
               Alliance Partners ({filteredAlliances.length})
@@ -571,7 +571,7 @@ const ProjectCard = memo(function ProjectCard({ project }: { project: ShowcasePr
             <Badge 
               key={use} 
               variant="outline" 
-              className="text-xs capitalize border-[#1a472a]/20"
+              className="text-xs capitalize text-[#1a472a] border-[#1a472a]/30"
             >
               {getMixedUseIcon(use)}
               <span className="ml-1">{use}</span>

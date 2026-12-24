@@ -222,10 +222,10 @@ function TierPill({
         (isCurrent
           ? "bg-[#7dd87d]/15 border border-[#7dd87d]/50 text-white"
           : state === "past"
-            ? "bg-white/[0.04] border border-[#7dd87d]/30 text-white/60"
+            ? "bg-white/[0.04] border border-[#7dd87d]/30 text-white/80"
             : state === "next"
               ? "bg-transparent border border-[#7dd87d]/25 text-white/70"
-              : "bg-transparent border border-white/10 text-white/30")
+              : "bg-transparent border border-dashed border-white/25 text-white/70")
       }
     >
       <Icon className="w-3 h-3" />

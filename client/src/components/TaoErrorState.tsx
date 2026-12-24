@@ -34,19 +34,19 @@ export function TaoErrorState({
         {message}
       </p>
       {subtext && (
-        <p className="text-[#7a9e7a]/60 text-sm mt-3">{subtext}</p>
+        <p className="text-white/75 text-sm mt-3">{subtext}</p>
       )}
       {showCTAs && (
         <div className="flex flex-wrap gap-3 justify-center mt-10 relative z-10">
           <a
             href="/"
-            className="px-5 py-2.5 bg-[#1a472a] border border-[#7dd87d]/30 text-[#7dd87d] rounded-lg text-sm hover:border-[#7dd87d]/60 transition-colors no-underline"
+            className="inline-flex items-center pointer-coarse:min-h-11 px-5 py-2.5 bg-[#1a472a] border border-[#7dd87d]/40 text-[#9de89d] rounded-lg text-sm hover:border-[#7dd87d]/70 transition-colors no-underline"
           >
             Return Home
           </a>
           <a
             href="/community"
-            className="px-5 py-2.5 bg-[#7dd87d]/10 border border-[#7dd87d]/20 text-[#7dd87d]/80 rounded-lg text-sm hover:border-[#7dd87d]/40 transition-colors no-underline"
+            className="inline-flex items-center pointer-coarse:min-h-11 px-5 py-2.5 bg-[#0d2818]/60 border border-[#7dd87d]/30 text-[#9de89d] rounded-lg text-sm hover:border-[#7dd87d]/60 transition-colors no-underline"
           >
             Visit Community
           </a>
@@ -54,7 +54,7 @@ export function TaoErrorState({
             <a
               key={link.href}
               href={link.href}
-              className="px-5 py-2.5 bg-[#7dd87d]/10 border border-[#7dd87d]/20 text-[#7dd87d]/80 rounded-lg text-sm hover:border-[#7dd87d]/40 transition-colors no-underline"
+              className="inline-flex items-center pointer-coarse:min-h-11 px-5 py-2.5 bg-[#0d2818]/60 border border-[#7dd87d]/30 text-[#9de89d] rounded-lg text-sm hover:border-[#7dd87d]/60 transition-colors no-underline"
             >
               {link.label}
             </a>

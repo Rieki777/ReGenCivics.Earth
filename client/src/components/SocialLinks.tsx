@@ -136,7 +136,7 @@ export function SocialLinks({
               href={social.url}
               target="_blank"
               rel="noopener noreferrer"
-              className={`inline-flex items-center gap-2 ${sizes.button} rounded-lg ${colors.bg} ${colors.text} border ${colors.border} transition-all duration-200`}
+              className={`inline-flex items-center gap-2 pointer-coarse:min-h-11 ${sizes.button} rounded-lg ${colors.bg} ${colors.text} border ${colors.border} transition-all duration-200`}
             >
               <Icon className={sizes.icon} />
               <span>{social.name}</span>
@@ -159,7 +159,7 @@ export function SocialLinks({
               href={social.url}
               target="_blank"
               rel="noopener noreferrer"
-              className={`inline-flex items-center gap-1.5 ${sizes.pill} rounded-full ${colors.bg} ${colors.text} transition-all duration-200 hover:scale-105`}
+              className={`inline-flex items-center gap-1.5 pointer-coarse:min-h-11 ${sizes.pill} rounded-full ${colors.bg} ${colors.text} transition-all duration-200 hover:scale-105`}
             >
               <Icon className={sizeClasses.sm.icon} />
               <span className="font-medium">{social.name}</span>

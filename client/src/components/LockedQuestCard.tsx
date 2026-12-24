@@ -145,13 +145,13 @@ export function LockedQuestCard({
       {/* Title sits below the moss line, faint and serene */}
       <div className="absolute bottom-3 left-3 right-3 text-center">
         <h3
-          className="text-[#7dd87d]/75 text-xs font-medium tracking-wide line-clamp-2"
+          className="text-[#9de89d] text-xs font-medium tracking-wide line-clamp-2"
           style={{ fontFamily: "var(--font-display)" }}
         >
           {title}
         </h3>
         {subtitle && (
-          <p className="text-white/20 text-[10px] mt-0.5 line-clamp-1">{subtitle}</p>
+          <p className="text-white/70 text-[10px] mt-0.5 line-clamp-1">{subtitle}</p>
         )}
       </div>
       {children}
