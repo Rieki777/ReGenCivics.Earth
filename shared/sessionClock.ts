@@ -50,6 +50,15 @@ export function zoneName(d: Date, timeZone: string): string {
   }).formatToParts(d).find((p) => p.type === "timeZoneName")?.value ?? "";
 }
 
+/** "Wednesday, January 27 at 10:00 AM PST": how our letters name a session's time. */
+export function sessionWhen(start: Date): string {
+  const date = start.toLocaleDateString("en-US", {
+    weekday: "long", month: "long", day: "numeric", timeZone: SESSION_TIME_ZONE,
+  });
+  const time = start.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: SESSION_TIME_ZONE });
+  return `${date} at ${time} ${zoneName(start, SESSION_TIME_ZONE)}`;
+}
+
 function ymdWeekdayUtc(ymd: string): string {
   const [y, m, d] = ymd.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d, 12, 0, 0)).toLocaleDateString("en-US", {

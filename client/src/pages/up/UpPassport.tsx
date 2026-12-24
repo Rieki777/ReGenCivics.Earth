@@ -193,9 +193,13 @@ function PassportBody({ userName }: { userName: string }) {
             <div className="up-stat"><span className="up-stat-value">{data?.teams.length ?? 0}</span><span className="up-stat-label">Upgrade teams</span></div>
             <div className="up-stat"><span className="up-stat-value">{data?.invitedCount ?? 0}</span><span className="up-stat-label">People you brought in</span></div>
           </div>
-          {data?.isCurator && (
+          {data?.isCurator ? (
             <p className="up-p" style={{ marginTop: 16 }}>
               You curate for United Planet. <Link href="/curate">Open the curator tools</Link>.
+            </p>
+          ) : data?.canEditWords && (
+            <p className="up-p" style={{ marginTop: 16 }}>
+              You look after United Planet's words. <Link href="/curate">Change them</Link>.
             </p>
           )}
         </div>

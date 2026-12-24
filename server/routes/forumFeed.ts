@@ -12,6 +12,13 @@
  * so the first page stamps an asOf timestamp and every later page recomputes
  * freshness against that SAME clock, paging by (score, id). A scroll session
  * ranks against a frozen clock; a fresh visit gets a fresh clock.
+ *
+ * Follows and affinities keep their target as text, so an id is written
+ * CONCAT(p.authorId) to compare with them. CAST(... AS CHAR) gave it the
+ * connection's collation (utf8mb4_unicode_ci) with the same weight as the
+ * column's (utf8mb4_0900_ai_ci). MySQL refuses to pick between two equals, so
+ * For You and Following failed for every member (found by the member walk,
+ * 2026-12-23). A number turned to text by CONCAT gives way to the column.
  */
 import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import { z } from "zod";
@@ -120,9 +127,9 @@ export const forumFeedRouter = router({
           WHERE p.isHidden = 0
             AND (
               EXISTS (SELECT 1 FROM user_follows f WHERE f.userId = ${userId} AND (
-                (f.targetType = 'user' AND f.targetId = CAST(p.authorId AS CHAR))
-                OR (f.targetType = 'category' AND f.targetId = CAST(p.categoryId AS CHAR))
-                OR (f.targetType = 'bioregion' AND p.bioregionId IS NOT NULL AND f.targetId = CAST(p.bioregionId AS CHAR))
+                (f.targetType = 'user' AND f.targetId = CONCAT(p.authorId))
+                OR (f.targetType = 'category' AND f.targetId = CONCAT(p.categoryId))
+                OR (f.targetType = 'bioregion' AND p.bioregionId IS NOT NULL AND f.targetId = CONCAT(p.bioregionId))
                 OR (f.targetType = 'tag' AND EXISTS (SELECT 1 FROM forum_post_tags pt WHERE pt.postId = p.id AND pt.tag = f.targetId))
               ))
               OR EXISTS (SELECT 1 FROM forum_subscriptions s WHERE s.userId = ${userId} AND s.postId = p.id AND s.muted = 0)
@@ -208,8 +215,8 @@ export const forumFeedRouter = router({
             LIMIT ${FEED_CANDIDATE_CAP}
           ) p
           LEFT JOIN (SELECT postId, COUNT(*) cnt FROM postReactions WHERE postId IS NOT NULL GROUP BY postId) rc ON rc.postId = p.id
-          LEFT JOIN user_forum_affinity ac ON ac.userId = ${userId} AND ac.dimension = 'category' AND ac.targetId = CAST(p.categoryId AS CHAR)
-          LEFT JOIN user_forum_affinity au ON au.userId = ${userId} AND au.dimension = 'user' AND au.targetId = CAST(p.authorId AS CHAR)
+          LEFT JOIN user_forum_affinity ac ON ac.userId = ${userId} AND ac.dimension = 'category' AND ac.targetId = CONCAT(p.categoryId)
+          LEFT JOIN user_forum_affinity au ON au.userId = ${userId} AND au.dimension = 'user' AND au.targetId = CONCAT(p.authorId)
           LEFT JOIN (
             SELECT pt.postId, MAX(a.score) AS score
             FROM forum_post_tags pt
@@ -219,9 +226,9 @@ export const forumFeedRouter = router({
           LEFT JOIN (
             SELECT DISTINCT p2.id AS postId FROM forumPosts p2
             INNER JOIN user_follows f ON f.userId = ${userId} AND (
-              (f.targetType = 'user' AND f.targetId = CAST(p2.authorId AS CHAR))
-              OR (f.targetType = 'category' AND f.targetId = CAST(p2.categoryId AS CHAR))
-              OR (f.targetType = 'bioregion' AND p2.bioregionId IS NOT NULL AND f.targetId = CAST(p2.bioregionId AS CHAR))
+              (f.targetType = 'user' AND f.targetId = CONCAT(p2.authorId))
+              OR (f.targetType = 'category' AND f.targetId = CONCAT(p2.categoryId))
+              OR (f.targetType = 'bioregion' AND p2.bioregionId IS NOT NULL AND f.targetId = CONCAT(p2.bioregionId))
               OR (f.targetType = 'tag' AND EXISTS (SELECT 1 FROM forum_post_tags pt2 WHERE pt2.postId = p2.id AND pt2.tag = f.targetId))
             )
           ) fol ON fol.postId = p.id

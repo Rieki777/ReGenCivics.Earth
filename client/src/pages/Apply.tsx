@@ -21,7 +21,7 @@ import { BackButton } from "@/components/BackButton";
 import { BannerDisplay } from "@/components/BannerDisplay";
 import { ApplicationsNotice } from "@/components/ApplicationsNotice";
 import { ApplySignedOut, type ApplyStep } from "@/components/apply/ApplySignedOut";
-import { useLivePause } from "@/components/LivePauseNotice";
+import { useSeasonCalls } from "@/components/CallTimeVoteNudge";
 import {
   APPLICATIONS,
   APPLICATIONS_STATUS,
@@ -31,11 +31,14 @@ import {
   type IntakeStatus,
 } from "@shared/applicationWindow";
 import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
+import type { SeasonPhase } from "@shared/seasonProgress";
 import { NeedsOffersFields } from "@/components/NeedsOffersFields";
 import { PageWrapper } from "@/components/PageWrapper";
 import { analytics } from "@/lib/analytics";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { projectPathForApplication } from "@shared/projectKey";
+import { toast } from "sonner";
+import { whereAmI } from "@/lib/whereAmI";
 
 type UploadedFile = {
   name: string;
@@ -257,16 +260,20 @@ const GARDENER_FIELD_KEYS: Array<keyof FormData> = [
 
 /**
  * Trusted grounding for the Gardener so she can answer program questions. It
- * follows the intake window and the live-session pause, like the page around her.
+ * follows the intake window and where the Season's live sessions stand, like
+ * the page around her. She is never given a date, so she must never name one:
+ * with sessions ahead or none set, she would have made a time up.
  */
-export function gardenerContext(intake: IntakeStatus, callsPaused: boolean): string {
+export function gardenerContext(intake: IntakeStatus, calls: SeasonPhase): string {
+  const noDates = calls === "paused" ? LIVE_PAUSE_NOTICE.heading : calls === "between" ? "Season 2's next live sessions" : null;
   return [
     `This is the ReGen Civics land project application for ${intake.reviewing ? `Season ${intake.openSeason}` : "the next incubator season"}.`,
     `Facts you can share if asked: applying is free. ${applicationCopy(intake).status}`,
     ...(intake.rolling ? ["Season 2 began with Selection Day on September 26, 2026, and projects can still join it."] : []),
-    ...(callsPaused
-      ? [`${LIVE_PAUSE_NOTICE.heading} and no dates are set, so never give a date or time for a live call. ${LIVE_PAUSE_NOTICE.ifAccepted} The Season 2 recordings are at regencivics.earth${LIVE_PAUSE_NOTICE.recordingsHref}.`]
+    ...(noDates
+      ? [`${noDates}${calls === "paused" ? " and no dates are set" : " have no dates yet"}, so never give a date or time for a live call. ${LIVE_PAUSE_NOTICE.ifAccepted} The Season 2 recordings are at regencivics.earth${LIVE_PAUSE_NOTICE.recordingsHref}.`]
       : []),
+    "Dates and times of the live sessions are at regencivics.earth/schedule. Send people there, and never name one yourself.",
     "If a project is picked, the team commits about one day a week during the season.",
     "Projects at any stage are welcome: ecovillages, food forests, intentional communities, regenerative farms.",
     "After the talk, the review screen also lets them pin the land on the map, add website and video links, and attach documents.",
@@ -556,15 +563,10 @@ const UseMyLocation = memo(function UseMyLocation({ onField }: { onField: Update
       <button
         type="button"
         onClick={() => {
-          if (navigator.geolocation) {
-            navigator.geolocation.getCurrentPosition(
-              (pos) => {
-                onField("latitude", Math.round(pos.coords.latitude * 10000) / 10000);
-                onField("longitude", Math.round(pos.coords.longitude * 10000) / 10000);
-              },
-              () => alert("Could not get your location. Please enter coordinates manually.")
-            );
-          }
+          whereAmI().then(
+            (here) => { onField("latitude", here.lat); onField("longitude", here.lng); },
+            (e: Error) => toast.error(`${e.message} The town and country are enough.`),
+          );
         }}
         className="text-sm text-[#4a7c59] hover:text-[#1a472a] underline flex items-center gap-1"
       >
@@ -747,7 +749,7 @@ const FormNav = memo(function FormNav({
 
 export default function Apply() {
   const { user, loading: authLoading } = useAuth();
-  const callsPaused = useLivePause().season2;
+  const calls = useSeasonCalls();
   const [, navigate] = useLocation();
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState<FormData>(() => {
@@ -755,6 +757,27 @@ export default function Apply() {
     return draft ? { ...INITIAL_FORM_DATA, ...draft.data } : INITIAL_FORM_DATA;
   });
   const [draftRestored, setDraftRestored] = useState(() => loadDraft() !== null);
+  // Clear & start over wiped the whole application in one press. It still
+  // clears at once, and Undo in the note that follows puts it all back.
+  const clearAndStartOver = () => {
+    const before = formData;
+    let kept: string | null = null;
+    try { kept = localStorage.getItem(LS_KEY); } catch { /* ignore */ }
+    setFormData(INITIAL_FORM_DATA);
+    try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
+    setDraftRestored(false);
+    toast("Cleared. Your application starts over.", {
+      action: {
+        label: "Undo",
+        onClick: () => {
+          setFormData(before);
+          try { if (kept !== null) localStorage.setItem(LS_KEY, kept); } catch { /* ignore */ }
+          setDraftRestored(true);
+        },
+      },
+      duration: 10_000,
+    });
+  };
   const [applicationId, setApplicationId] = useState<number | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [showOptionalStep1, setShowOptionalStep1] = useState(false);
@@ -984,7 +1007,14 @@ export default function Apply() {
   }, [companionCollected, transcript, mode, myAppsSettled]);
 
   const handleNext = async () => {
-    if (!isLocked) await saveDraft();
+    setSubmitError(null);
+    try {
+      if (!isLocked) await saveDraft();
+    } catch (err: any) {
+      // Next saves first. Without a word here a weak signal looked like a dead button.
+      setSubmitError(err?.data ? err.message : "Your answers couldn't be saved just now. They are still here, so please try again.");
+      return;
+    }
     if (currentStep < totalSteps) {
       analytics.applyStepAdvanced(currentStep + 1);
       setCurrentStep(currentStep + 1);
@@ -1004,6 +1034,8 @@ export default function Apply() {
     try {
       const id = await saveDraft();
       await submitMutation.mutateAsync({ id });
+      // Or the next page still calls it a draft for a minute.
+      void utils.applications.myApplications.invalidate();
       analytics.applyFormSubmitted();
       try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
       navigate("/apply/success");
@@ -1107,11 +1139,7 @@ export default function Apply() {
                 <button
                   type="button"
                   className="text-xs underline opacity-70 hover:opacity-100"
-                  onClick={() => {
-                    setFormData(INITIAL_FORM_DATA);
-                    try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
-                    setDraftRestored(false);
-                  }}
+                  onClick={clearAndStartOver}
                 >
                   Clear &amp; start over
                 </button>
@@ -1127,7 +1155,7 @@ export default function Apply() {
 
             <FormCompanion
               formId="land-application"
-              context={gardenerContext(APPLICATIONS, callsPaused)}
+              context={gardenerContext(APPLICATIONS, calls)}
               collected={companionCollected}
               onField={handleGardenerField}
               onTranscript={setTranscript}
@@ -1250,11 +1278,7 @@ export default function Apply() {
               <button
                 type="button"
                 className="text-xs underline opacity-70 hover:opacity-100"
-                onClick={() => {
-                  setFormData(INITIAL_FORM_DATA);
-                  try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
-                  setDraftRestored(false);
-                }}
+                onClick={clearAndStartOver}
               >
                 Clear &amp; start over
               </button>
@@ -1769,7 +1793,7 @@ export default function Apply() {
 
           {/* Submit error summary */}
           {submitError && (
-            <div className="mt-6 bg-red-900/30 border border-red-500/40 rounded-lg p-3 text-sm text-red-400">
+            <div role="alert" className="mt-6 bg-red-900/30 border border-red-500/40 rounded-lg p-3 text-sm text-red-400">
               {submitError}
             </div>
           )}

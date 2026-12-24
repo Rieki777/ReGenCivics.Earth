@@ -7,7 +7,7 @@ import {
   MessageCircle, ArrowLeft, Heart, Eye, Clock, Send,
   ChevronRight, Pin, Lock, Loader2, Trash2, CornerDownRight,
   AlertCircle, Flag, Shield, User, Globe2, Languages, Check, Pencil, X, Save, Link2, Sparkles,
-  BellRing, BellOff
+  BellRing, BellOff, MoreHorizontal, Hand, type LucideIcon
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -44,7 +44,15 @@ import ThreadRootsBase from "@/components/ThreadRoots";
 import { LinkPreviewCard } from "@/components/LinkPreviewCard";
 import { decodeEntities } from "@/utils/sanitize";
 import { useLinkPreview } from "@/hooks/useLinkPreview";
-import { usePanel } from "@/hooks/usePanel";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 type ForumPostData = inferRouterOutputs<AppRouter>["forum"]["postById"];
 
@@ -301,6 +309,81 @@ type PostCardProps = {
  * takes plain values from the page, so activity in the replies below does not
  * re-render it.
  */
+/** Reply, More, Not yet: quiet, but a full target (36px, 44px on touch). Colours come separately. */
+const SMALL_TARGET =
+  "inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium hover:bg-[#f0f7f0] transition-colors pointer-coarse:min-h-11";
+const SMALL_ACTION = `${SMALL_TARGET} text-[#1a472a]/80 hover:text-[#1a472a]`;
+/** An action shown by its icon alone, with a name for screen readers. Colours come separately. */
+const ICON_TARGET =
+  "inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg hover:bg-[#f0f7f0] transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11";
+/** Sense the room, Raise in Assembly: the thread's way into governance, so not the smallest things here. */
+const GOVERNANCE_ACTION =
+  "inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#4a7c59]/40 bg-[#f0f7f0] px-3 text-sm font-semibold text-[#1a472a] hover:bg-[#e3f0e3] transition-colors pointer-coarse:min-h-11";
+
+/**
+ * The rare actions on a post or a reply (Copy link, Follow, Translate,
+ * Delete, Flag) behind one "More" button with words in its menu, so on a
+ * phone the row keeps to the common ones: the heart, Reply, "I tried this".
+ * Each reply carried a lone flag on a line of its own, and the post two rows
+ * (2026-12-23). It sits in the card's top-right corner: at the end of a
+ * reply's row it needed about 302px where a reply has 282 at 390 wide, and
+ * wrapped alone again. The menu opens outside the card, so nothing cuts it.
+ */
+type MoreAction =
+  | { kind: "item"; label: string; icon: LucideIcon; onSelect: () => void; hint?: string; tone?: "warn" | "danger"; disabled?: boolean }
+  | { kind: "check"; label: string; icon: LucideIcon; checked: boolean; onChange: () => void }
+  | { kind: "label"; label: string }
+  | { kind: "separator" };
+
+const MENU_ROW = "min-h-9 gap-2 rounded-md px-2.5 text-sm text-white focus:bg-white/10 focus:text-white pointer-coarse:min-h-11";
+
+function MoreMenu({ what, actions, className = "" }: { what: string; actions: MoreAction[]; className?: string }) {
+  if (!actions.some((a) => a.kind === "item" || a.kind === "check")) return null;
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className={`${SMALL_ACTION} shrink-0 justify-center max-sm:min-w-9 max-sm:px-0 max-sm:pointer-coarse:min-w-11 ${className}`} aria-label={`More actions for ${what}`}>
+          <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
+          <span className="max-sm:sr-only">More</span>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64 border-white/20 bg-[#1a472a] p-1 text-white">
+        {actions.map((a, i) => {
+          if (a.kind === "separator") return <DropdownMenuSeparator key={i} className="bg-white/15" />;
+          if (a.kind === "label") return <DropdownMenuLabel key={i} className="px-2.5 text-xs font-normal text-white/75">{a.label}</DropdownMenuLabel>;
+          const Icon = a.icon;
+          if (a.kind === "check") {
+            return (
+              <DropdownMenuCheckboxItem key={i} checked={a.checked} onCheckedChange={a.onChange} className={`${MENU_ROW} pl-8`}>
+                <Icon className="w-4 h-4 text-white/80" aria-hidden="true" />
+                {a.label}
+              </DropdownMenuCheckboxItem>
+            );
+          }
+          const tone = a.tone === "danger" ? "text-red-300" : a.tone === "warn" ? "text-amber-300" : "text-white";
+          return (
+            <DropdownMenuItem key={i} onSelect={a.onSelect} disabled={a.disabled} className={`${MENU_ROW} items-start py-2`}>
+              <Icon className={`mt-0.5 w-4 h-4 shrink-0 ${tone}`} aria-hidden="true" />
+              <span className="flex flex-col">
+                <span className={`font-medium ${tone}`}>{a.label}</span>
+                {a.hint && <span className="text-xs text-white/75">{a.hint}</span>}
+              </span>
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Flagging, the same for a post and a reply. */
+const flagActions = (what: string, report: (severity: "soft" | "hard") => void): MoreAction[] => [
+  { kind: "separator" },
+  { kind: "label", label: `Flag ${what}` },
+  { kind: "item", label: "Tend to", hint: "Needs attention, not urgent. Notifies mods.", icon: Hand, tone: "warn", onSelect: () => report("soft") },
+  { kind: "item", label: "Hard stop", hint: "Serious violation. Hides it at once.", icon: Flag, tone: "danger", onSelect: () => report("hard") },
+];
+
 const PostCard = memo(function PostCard({
   post, language, isAuthenticated, canDeletePost, following, effectiveStage,
   perspectiveVoices, likedPost, postLikes, onLikePost, onDeletePost,
@@ -353,19 +436,13 @@ const PostCard = memo(function PostCard({
     }
   };
 
-  // Copy link state
-  const [copied, setCopied] = useState(false);
-
+  // Copy link: the menu closes as it is chosen, so a toast says it worked.
   const handleCopyLink = () => {
     copyToClipboard(window.location.href).then((ok) => {
-      if (ok) { setCopied(true); setTimeout(() => setCopied(false), 2000); }
+      if (ok) toast.success("Link copied");
+      else toast.error("Could not copy the link");
     });
   };
-
-  // Flag dropdown state
-  const [showFlagMenu, setShowFlagMenu] = useState(false);
-  // Escape closes the flag menu and focus goes back to the flag button.
-  const flagMenuRef = usePanel(showFlagMenu, () => setShowFlagMenu(false));
 
   const submitReportMutation = trpc.moderation.submitReport.useMutation({
     onSuccess: () => {
@@ -389,111 +466,67 @@ const PostCard = memo(function PostCard({
           />
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <Link href={`/community/user/${post.authorId}`} className="font-semibold text-[#1a472a] text-sm hover:text-[#4a7c59] transition-colors" style={{ fontFamily: 'var(--font-display)' }}>
+              <Link href={`/community/user/${post.authorId}`} className="inline-flex items-center font-semibold text-[#1a472a] text-sm hover:text-[#4a7c59] transition-colors pointer-coarse:min-h-11" style={{ fontFamily: 'var(--font-display)' }}>
                 {post.authorName}
               </Link>
               {(post as any).authorCitizenshipTier && (post as any).authorCitizenshipTier !== 'explorer' && (
                 <CitizenshipBadge tier={(post as any).authorCitizenshipTier} size="sm" />
               )}
-              <Badge variant="secondary" className="bg-[#f0f7f0] text-[#4a7c59] border-0 text-[10px] px-1.5 py-0">
+              <Badge variant="secondary" className="bg-[#f0f7f0] text-[#2d5a3d] border-0 text-[10px] px-1.5 py-0">
                 Author
               </Badge>
             </div>
             {/* B.4: Bioregion display (requires server to include bioregion on post author data) */}
             {(post as any).authorBioregion && <span className="block text-[10px] text-[#1a472a]/80">{(post as any).authorBioregion}</span>}
             <div className="flex items-center gap-3 text-[#1a472a]/80 text-xs mt-0.5" style={{ fontFamily: 'var(--font-body)' }}>
-              <span>{formatDate(post.createdAt)}</span>
-              <span className="flex items-center gap-1">
+              {/* Short, as on the replies: the full date took three lines on a
+                  phone. It stays in the title and for screen readers. */}
+              <span title={formatDate(post.createdAt)} className="whitespace-nowrap">
+                <span aria-hidden="true">{timeAgo(post.createdAt)}</span>
+                <span className="sr-only">{formatDate(post.createdAt)}</span>
+              </span>
+              <span className="flex items-center gap-1 whitespace-nowrap">
                 <Eye className="w-3 h-3" />
                 {post.viewCount} views
               </span>
             </div>
           </div>
           <div className="flex items-center gap-1 flex-shrink-0">
-            {isAuthenticated && (
-              <button
-                onClick={() => {
-                  // Following now: mute. Not following yet, or muted: follow.
-                  const nextMuted = following;
-                  setThreadSubscription.mutate({ postId: post.id, muted: nextMuted });
-                }}
-                className={`flex items-center gap-1 p-1 transition-colors ${
-                  following
-                    ? 'text-[#4a7c59] hover:text-[#1a472a]'
-                    : 'text-[#1a472a]/75 hover:text-[#4a7c59]'
-                }`}
-                title={following ? 'Following this thread. Tap to mute.' : 'Get notified about new replies'}
-                aria-label={following ? 'Mute this thread' : 'Follow this thread'}
-                aria-pressed={following}
-              >
-                {following
-                  ? <BellRing className="w-3.5 h-3.5" />
-                  : <BellOff className="w-3.5 h-3.5" />}
-              </button>
-            )}
-            {isAuthenticated && (
-              <div className="relative">
-                <button
-                  onClick={() => setShowFlagMenu(!showFlagMenu)}
-                  className="flex items-center gap-1 text-[#1a472a]/75 hover:text-amber-500 p-1 transition-colors"
-                  title="Flag this content"
-                  aria-label="Flag this content"
-                  aria-expanded={showFlagMenu}
-                >
-                  <Flag className="w-3.5 h-3.5" />
-                </button>
-                {showFlagMenu && (
-                  <>
-                    <div
-                      // touch-ok: click-catcher behind the open flag menu: a tap anywhere else closes it
-                      className="fixed inset-0 z-10" onClick={() => setShowFlagMenu(false)} />
-                    <div ref={flagMenuRef} role="dialog" aria-label="Flag this content" className="absolute right-0 bottom-full mb-1 z-20 bg-[#1a472a] border border-white/20 rounded-xl shadow-xl w-52 py-1 overflow-hidden">
-                      <p className="text-white/60 text-xs px-3 py-2 border-b border-white/10">Flag this content</p>
-                      <button
-                        onClick={() => {
-                          submitReportMutation.mutate({ postId: post.id, reason: "inappropriate", severity: "soft" });
-                          setShowFlagMenu(false);
-                        }}
-                        className="w-full text-left px-3 py-2.5 hover:bg-white/5 transition-colors"
-                      >
-                        <p className="text-amber-300 text-sm font-medium">🖐 Tend to</p>
-                        <p className="text-white/70 text-xs mt-0.5">Needs attention, not urgent. Notifies mods.</p>
-                      </button>
-                      <button
-                        onClick={() => {
-                          submitReportMutation.mutate({ postId: post.id, reason: "inappropriate", severity: "hard" });
-                          setShowFlagMenu(false);
-                        }}
-                        className="w-full text-left px-3 py-2.5 hover:bg-white/5 transition-colors"
-                      >
-                        <p className="text-red-400 text-sm font-medium">🚩 Hard Stop</p>
-                        <p className="text-white/70 text-xs mt-0.5">Serious violation. Hides post immediately.</p>
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
             {canDeletePost && !editingPost && (
               <button
                 onClick={() => setEditingPost(true)}
-                className="text-[#4a7c59] hover:text-[#1a472a] p-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11 inline-flex items-center justify-center transition-colors"
+                className={`${ICON_TARGET} text-[#4a7c59] hover:text-[#1a472a]`}
                 title="Edit post"
                 aria-label="Edit post"
               >
                 <Pencil className="w-4 h-4" />
               </button>
             )}
-            {canDeletePost && (
-              <button
-                onClick={() => onDeletePost(post.id)}
-                className="text-red-400 hover:text-red-600 p-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11 inline-flex items-center justify-center transition-colors"
-                title="Delete post"
-                aria-label="Delete post"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            )}
+            <MoreMenu
+              what="this thread"
+              actions={[
+                { kind: "item", label: "Copy link", icon: Link2, onSelect: handleCopyLink },
+                ...(isAuthenticated
+                  ? [{
+                      kind: "check" as const,
+                      label: "Follow this thread",
+                      icon: following ? BellRing : BellOff,
+                      checked: following,
+                      // Following now: mute. Not following yet, or muted: follow.
+                      onChange: () => setThreadSubscription.mutate({ postId: post.id, muted: following }),
+                    }]
+                  : []),
+                ...(language !== 'en' && !translatedPost
+                  ? [{ kind: "item" as const, label: translatingPost ? "Translating..." : "Translate", icon: Languages, onSelect: handleTranslatePost, disabled: translatingPost }]
+                  : []),
+                ...(canDeletePost
+                  ? [{ kind: "item" as const, label: "Delete this thread", icon: Trash2, tone: "danger" as const, onSelect: () => onDeletePost(post.id) }]
+                  : []),
+                ...(isAuthenticated
+                  ? flagActions("this thread", (severity) => submitReportMutation.mutate({ postId: post.id, reason: "inappropriate", severity }))
+                  : []),
+              ]}
+            />
           </div>
         </div>
 
@@ -541,7 +574,7 @@ const PostCard = memo(function PostCard({
         <div className="px-4 md:px-6 pb-2">
           <ForumThreadDecisionBanner threadId={post.id} />
           {isAuthenticated && (
-            <div className="flex items-center justify-end gap-4 mt-1 flex-wrap">
+            <div className="flex items-center justify-start sm:justify-end gap-2 mt-1 flex-wrap">
               {inGovernance && perspectiveVoices > 0 && (
                 <span className="text-[11px] text-[#1a472a]/75">
                   {perspectiveVoices === 1 ? "1 person has" : `${perspectiveVoices} people have`} weighed in
@@ -549,7 +582,7 @@ const PostCard = memo(function PostCard({
               )}
               {!inGovernance && (
                 confirmingSensing ? (
-                  <span className="flex items-center gap-3 flex-wrap text-[11px]">
+                  <span className="flex items-center gap-3 flex-wrap text-xs">
                     <span className="text-[#1a472a]/80">
                       Start sensing the room on this thread? This invites everyone to share where they stand.
                     </span>
@@ -557,7 +590,7 @@ const PostCard = memo(function PostCard({
                       type="button"
                       onClick={() => enterSensing.mutate({ threadId: post.id })}
                       disabled={enterSensing.isPending}
-                      className="inline-flex items-center gap-1 font-bold text-[#1a472a] underline hover:text-[#4a7c59] transition-colors"
+                      className={GOVERNANCE_ACTION}
                     >
                       {enterSensing.isPending && <Loader2 className="w-3 h-3 animate-spin" />}
                       Start sensing
@@ -565,7 +598,7 @@ const PostCard = memo(function PostCard({
                     <button
                       type="button"
                       onClick={() => setConfirmingSensing(false)}
-                      className="text-[#1a472a]/75 hover:text-[#4a7c59] transition-colors"
+                      className={SMALL_ACTION}
                     >
                       Not yet
                     </button>
@@ -574,10 +607,10 @@ const PostCard = memo(function PostCard({
                   <button
                     type="button"
                     onClick={() => setConfirmingSensing(true)}
-                    className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#4a7c59] hover:text-[#1a472a] transition-colors"
+                    className={GOVERNANCE_ACTION}
                     title="Gauge where we stand as we move to a formal proposal."
                   >
-                    <Eye className="w-3 h-3" />
+                    <Eye className="w-4 h-4" aria-hidden="true" />
                     Sense the room
                   </button>
                 )
@@ -585,10 +618,10 @@ const PostCard = memo(function PostCard({
               <button
                 type="button"
                 onClick={() => setPromotionOpen(true)}
-                className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#4a7c59] hover:text-[#1a472a] transition-colors"
+                className={GOVERNANCE_ACTION}
                 title="Raise this thread as a proposal in the Assembly, the Game's community-governed space."
               >
-                <Vote className="w-3 h-3" />
+                <Vote className="w-4 h-4" aria-hidden="true" />
                 Raise in Assembly
               </button>
             </div>
@@ -606,14 +639,18 @@ const PostCard = memo(function PostCard({
           />
         </div>
 
-        {/* Post Actions */}
-        <div className="px-4 md:px-6 pb-4 flex items-center gap-4 border-t border-[#e8e4de] pt-3">
+        {/* Post Actions: the heart, the replies and Propose as Quest; the rare
+            ones are in More, at the card's top right. Every action is a full
+            target: 36px with a mouse, 44px on touch (thread story, 2026-12-23). */}
+        <div className="px-4 md:px-6 pb-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#e8e4de] pt-3">
           <button
             onClick={onLikePost}
-            className={`flex items-center gap-1.5 text-sm transition-colors ${
+            aria-label={`Like this thread, ${postLikes} ${postLikes === 1 ? "like" : "likes"}`}
+            aria-pressed={likedPost}
+            className={`inline-flex min-h-9 items-center gap-1.5 text-sm transition-colors pointer-coarse:min-h-11 ${
               likedPost
-                ? 'text-red-500'
-                : 'text-[#1a472a]/80 hover:text-red-400'
+                ? 'text-red-600'
+                : 'text-[#1a472a]/80 hover:text-red-600'
             }`}
           >
             <Heart className={`w-4 h-4 ${likedPost ? 'fill-current' : ''}`} />
@@ -623,36 +660,14 @@ const PostCard = memo(function PostCard({
             <MessageCircle className="w-4 h-4" />
             {post.replyCount} {post.replyCount === 1 ? 'reply' : 'replies'}
           </span>
-          <button
-            onClick={handleCopyLink}
-            className="flex items-center gap-1.5 text-xs text-[#1a472a]/80 hover:text-[#1a472a]/80 transition-colors"
-            title="Copy link to post"
-          >
-            <Link2 className="w-4 h-4" />
-            {copied ? 'Copied!' : 'Copy link'}
-          </button>
           {/* B.7: Propose as Quest */}
           <a
             href={`/community/quests?propose=true&title=${encodeURIComponent(post.title)}&threadId=${post.id}`}
-            className="flex items-center gap-1 text-xs text-[#1a472a]/80 hover:text-[#4a7c59] transition-colors"
+            className="inline-flex min-h-9 items-center gap-1.5 text-sm text-[#1a472a]/80 hover:text-[#4a7c59] transition-colors pointer-coarse:min-h-11"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Sparkles className="w-4 h-4" aria-hidden="true" />
             Propose as Quest
           </a>
-          {language !== 'en' && !translatedPost && (
-            <button
-              onClick={handleTranslatePost}
-              disabled={translatingPost}
-              className="flex items-center gap-1.5 text-sm text-[#1a472a]/75 hover:text-[#4a7c59] transition-colors ml-auto"
-            >
-              {translatingPost ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Languages className="w-3.5 h-3.5" />
-              )}
-              <span>Translate</span>
-            </button>
-          )}
         </div>
       </div>
     </AnimatedSection>
@@ -670,6 +685,8 @@ type ReplyItemProps = {
   authorTier: string | null;
   /** "5m ago", worked out by the parent so it stays current whenever the thread re-renders. */
   timeAgoLabel: string;
+  /** The full date, in the short date's title and for screen readers. */
+  fullDate: string;
   isNested: boolean;
   isOp: boolean;
   canDelete: boolean;
@@ -679,7 +696,6 @@ type ReplyItemProps = {
   likeCount: number;
   triedCount: number;
   triedPending: boolean;
-  flagMenuOpen: boolean;
   showTranslate: boolean;
   translated: string | undefined;
   translating: boolean;
@@ -687,8 +703,6 @@ type ReplyItemProps = {
   onTriedThis: (replyId: number) => void;
   onReplyTo: (replyId: number) => void;
   onDelete: (replyId: number) => void;
-  onToggleFlagMenu: (replyId: number) => void;
-  onCloseFlagMenu: () => void;
   onReport: (replyId: number, severity: "soft" | "hard") => void;
   onTranslate: (replyId: number, content: string) => void;
   onShowOriginal: (replyId: number) => void;
@@ -700,15 +714,15 @@ type ReplyItemProps = {
  */
 const ReplyItem = memo(function ReplyItem({
   index, replyId, content, authorName, authorAvatar, authorBadges, authorHandle, authorTier,
-  timeAgoLabel, isNested, isOp, canDelete, canReply, canFlag, liked, likeCount, triedCount,
-  triedPending, flagMenuOpen, showTranslate, translated, translating, onLike, onTriedThis,
-  onReplyTo, onDelete, onToggleFlagMenu, onCloseFlagMenu, onReport, onTranslate, onShowOriginal,
+  timeAgoLabel, fullDate, isNested, isOp, canDelete, canReply, canFlag, liked, likeCount, triedCount,
+  triedPending, showTranslate, translated, translating, onLike, onTriedThis,
+  onReplyTo, onDelete, onReport, onTranslate, onShowOriginal,
 }: ReplyItemProps) {
-  // Escape closes the flag menu and focus goes back to the flag button.
-  const flagMenuRef = usePanel(flagMenuOpen, onCloseFlagMenu);
   return (
     <AnimatedSection delay={index * 0.03}>
-      <div id={`reply-${replyId}`} className={`bg-white rounded-xl border border-[#e8e4de] overflow-hidden ${isNested ? 'ml-6 md:ml-10' : ''}`}>
+      {/* No overflow-hidden: on a phone the flag's menu reaches past the
+          card's edge, and the card cut "Tend to" and "Hard Stop" off. */}
+      <div id={`reply-${replyId}`} className={`relative bg-white rounded-xl border border-[#e8e4de] ${isNested ? 'ml-6 md:ml-10' : ''}`}>
         <div className="px-4 py-3 flex items-start gap-3">
           {isNested && (
             <CornerDownRight className="w-4 h-4 text-[#4a7c59]/30 flex-shrink-0 mt-1" />
@@ -720,7 +734,7 @@ const ReplyItem = memo(function ReplyItem({
             size={32}
           />
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-1">
+            <div className="flex items-center gap-2 mb-1 pr-10">
               <span className="font-semibold text-[#1a472a] text-xs" style={{ fontFamily: 'var(--font-display)' }}>
                 {authorName}
               </span>
@@ -728,11 +742,14 @@ const ReplyItem = memo(function ReplyItem({
                 <CitizenshipBadge tier={authorTier} size="sm" />
               )}
               {isOp && (
-                <Badge variant="secondary" className="bg-[#f0f7f0] text-[#4a7c59] border-0 text-[10px] px-1.5 py-0">
+                <Badge variant="secondary" className="bg-[#f0f7f0] text-[#2d5a3d] border-0 text-[10px] px-1.5 py-0">
                   OP
                 </Badge>
               )}
-              <span className="text-[#1a472a]/75 text-[10px]">{timeAgoLabel}</span>
+              <span className="text-[#1a472a]/75 text-[10px] whitespace-nowrap" title={fullDate}>
+                <span aria-hidden="true">{timeAgoLabel}</span>
+                <span className="sr-only">{fullDate}</span>
+              </span>
             </div>
             <div className="text-[#1a472a]/75 text-sm leading-relaxed safe-prose" style={{ fontFamily: 'var(--font-body)' }}>
               {translated ? (
@@ -764,29 +781,33 @@ const ReplyItem = memo(function ReplyItem({
               />
             </div>
 
-            <div className="flex items-center gap-3 mt-2 flex-wrap">
+            {/* Every action a full target, as on the post (36px, 44px on touch).
+                Delete and Flag were bare icons at 20% opacity, Delete with no name. */}
+            <div className="flex items-center gap-1 mt-2 flex-wrap">
               <button
                 onClick={() => onLike(replyId)}
-                className={`flex items-center gap-1 text-xs transition-colors ${
+                aria-label={`Like this reply, ${likeCount} ${likeCount === 1 ? "like" : "likes"}`}
+                aria-pressed={liked}
+                className={`${SMALL_TARGET} ${
                   liked
-                    ? 'text-red-500'
-                    : 'text-[#1a472a]/75 hover:text-red-400'
+                    ? 'text-red-600'
+                    : 'text-[#1a472a]/75 hover:text-red-600'
                 }`}
               >
-                <Heart className={`w-3 h-3 ${liked ? 'fill-current' : ''}`} />
+                <Heart className={`w-4 h-4 ${liked ? 'fill-current' : ''}`} aria-hidden="true" />
                 <span>{likeCount}</span>
               </button>
               <button
                 onClick={() => onTriedThis(replyId)}
                 disabled={triedPending}
-                className={`flex items-center gap-1 text-xs border rounded px-2 py-0.5 transition-colors ${
+                className={`inline-flex min-h-9 items-center gap-1 text-xs border rounded-lg px-2.5 transition-colors pointer-coarse:min-h-11 ${
                   triedCount > 0
                     ? 'text-green-700 border-green-300 font-semibold'
-                    : 'text-green-600 border-green-200 hover:text-green-700 hover:border-green-400'
+                    : 'text-green-700 border-green-200 hover:border-green-400'
                 }`}
                 title="Mark that you tried this"
               >
-                <Check className="w-3 h-3" />
+                <Check className="w-4 h-4" aria-hidden="true" />
                 I tried this{triedCount > 0 ? ` (${triedCount})` : ''}
               </button>
               {canReply && (
@@ -794,73 +815,29 @@ const ReplyItem = memo(function ReplyItem({
                   onClick={() => {
                     onReplyTo(replyId);
                   }}
-                  className="text-[#1a472a]/75 hover:text-[#4a7c59] text-xs flex items-center gap-1 transition-colors"
+                  className={SMALL_ACTION}
                 >
-                  <CornerDownRight className="w-3 h-3" />
+                  <CornerDownRight className="w-4 h-4" aria-hidden="true" />
                   Reply
-                </button>
-              )}
-              {canDelete && (
-                <button
-                  onClick={() => onDelete(replyId)}
-                  className="text-[#1a472a]/20 hover:text-red-500 text-xs flex items-center gap-1 transition-colors"
-                >
-                  <Trash2 className="w-3 h-3" />
-                </button>
-              )}
-              {canFlag && (
-                <div className="relative">
-                  <button
-                    onClick={() => onToggleFlagMenu(replyId)}
-                    className="text-[#1a472a]/20 hover:text-amber-500 text-xs flex items-center gap-1 transition-colors"
-                    title="Flag this reply"
-                    aria-label="Flag this reply"
-                    aria-expanded={flagMenuOpen}
-                  >
-                    <Flag className="w-3 h-3" />
-                  </button>
-                  {flagMenuOpen && (
-                    <>
-                      <div
-                        // touch-ok: click-catcher behind the open flag menu: a tap anywhere else closes it
-                        className="fixed inset-0 z-10" onClick={onCloseFlagMenu} />
-                      <div ref={flagMenuRef} role="dialog" aria-label="Flag this reply" className="absolute right-0 bottom-full mb-1 z-20 bg-[#1a472a] border border-white/20 rounded-xl shadow-xl w-52 py-1 overflow-hidden">
-                        <p className="text-white/60 text-xs px-3 py-2 border-b border-white/10">Flag this reply</p>
-                        <button
-                          onClick={() => onReport(replyId, "soft")}
-                          className="w-full text-left px-3 py-2.5 hover:bg-white/5 transition-colors"
-                        >
-                          <p className="text-amber-300 text-sm font-medium">🖐 Tend to</p>
-                          <p className="text-white/70 text-xs mt-0.5">Needs attention, not urgent. Notifies mods.</p>
-                        </button>
-                        <button
-                          onClick={() => onReport(replyId, "hard")}
-                          className="w-full text-left px-3 py-2.5 hover:bg-white/5 transition-colors"
-                        >
-                          <p className="text-red-400 text-sm font-medium">🚩 Hard Stop</p>
-                          <p className="text-white/70 text-xs mt-0.5">Serious violation. Hides post immediately.</p>
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
-              {showTranslate && !translated && (
-                <button
-                  onClick={() => onTranslate(replyId, content)}
-                  disabled={translating}
-                  className="text-[#1a472a]/75 hover:text-[#4a7c59] text-xs flex items-center gap-1 transition-colors ml-auto"
-                >
-                  {translating ? (
-                    <Loader2 className="w-3 h-3 animate-spin" />
-                  ) : (
-                    <Languages className="w-3 h-3" />
-                  )}
-                  Translate
                 </button>
               )}
             </div>
           </div>
+          {/* Pinned in the card's corner (no-touch-extend keeps it there on
+              phones), so it takes no width from the row of actions below. */}
+          <MoreMenu
+            what="this reply"
+            className="no-touch-extend absolute right-2 top-2"
+            actions={[
+              ...(showTranslate && !translated
+                ? [{ kind: "item" as const, label: translating ? "Translating..." : "Translate", icon: Languages, onSelect: () => onTranslate(replyId, content), disabled: translating }]
+                : []),
+              ...(canDelete
+                ? [{ kind: "item" as const, label: "Delete this reply", icon: Trash2, tone: "danger" as const, onSelect: () => onDelete(replyId) }]
+                : []),
+              ...(canFlag ? flagActions("this reply", (severity) => onReport(replyId, severity)) : []),
+            ]}
+          />
         </div>
       </div>
     </AnimatedSection>
@@ -1031,9 +1008,6 @@ export default function CommunityPost() {
     },
   });
 
-  // Reply flag dropdown state (the post's own lives in PostCard)
-  const [showReplyFlagMenu, setShowReplyFlagMenu] = useState<number | null>(null);
-
   const submitReportMutation = trpc.moderation.submitReport.useMutation({
     onSuccess: () => {
       toast.success("Report submitted. Moderators will review it.");
@@ -1044,13 +1018,8 @@ export default function CommunityPost() {
   });
   const submitReport = submitReportMutation.mutate;
 
-  const toggleReplyFlagMenu = useCallback((replyId: number) => {
-    setShowReplyFlagMenu(open => open === replyId ? null : replyId);
-  }, []);
-  const closeReplyFlagMenu = useCallback(() => setShowReplyFlagMenu(null), []);
   const handleReportReply = useCallback((replyId: number, severity: "soft" | "hard") => {
     submitReport({ replyId, reason: "inappropriate", severity });
-    setShowReplyFlagMenu(null);
   }, [submitReport]);
 
   // "I tried this" optimistic counts: replyId -> count
@@ -1220,9 +1189,9 @@ export default function CommunityPost() {
         <div className="container px-4 max-w-4xl mx-auto">
           {/* Breadcrumb */}
           <div className="flex items-center gap-2 text-white/70 text-sm mb-3 flex-wrap" style={{ fontFamily: 'var(--font-body)' }}>
-            <Link href="/community" className="hover:text-white/80 transition-colors">Forum</Link>
+            <Link href="/community" className="inline-flex items-center hover:text-white/80 transition-colors pointer-coarse:min-h-11">Forum</Link>
             <ChevronRight className="w-3 h-3" />
-            <Link href={`/community/c/${post.categorySlug}`} className="hover:text-white/80 transition-colors">
+            <Link href={`/community/c/${post.categorySlug}`} className="inline-flex items-center hover:text-white/80 transition-colors pointer-coarse:min-h-11">
               {post.categoryName}
             </Link>
             <ChevronRight className="w-3 h-3" />
@@ -1254,7 +1223,7 @@ export default function CommunityPost() {
             {post.isPinned === 1 && <Pin className="w-4 h-4 text-[#d4a574] mt-1.5 flex-shrink-0" />}
             {post.isLocked === 1 && <Lock className="w-4 h-4 text-white/60 mt-1.5 flex-shrink-0" />}
             <h1
-              className="text-xl md:text-2xl font-bold text-white"
+              className="min-w-0 text-xl md:text-2xl font-bold text-white [overflow-wrap:anywhere]"
               style={{ fontFamily: 'var(--font-display)' }}
             >
               {decodeEntities(post.title)}
@@ -1346,7 +1315,8 @@ export default function CommunityPost() {
           </div>
         ) : replies && replies.length > 0 ? (
           <div className="space-y-3 mb-6">
-            <h3 className="text-sm font-bold text-[#1a472a]/80 uppercase tracking-wider" style={{ fontFamily: 'var(--font-display)' }}>
+            {/* On the page's dark green, not on a card: dark words read 1.37:1 here. */}
+            <h3 className="text-sm font-bold text-white/85 uppercase tracking-wider" style={{ fontFamily: 'var(--font-display)' }}>
               Replies ({replies.length})
             </h3>
             {replies.map((reply, index) => (
@@ -1361,6 +1331,7 @@ export default function CommunityPost() {
                 authorHandle={(reply as any).authorHandle}
                 authorTier={(reply as any).authorCitizenshipTier}
                 timeAgoLabel={timeAgo(reply.createdAt)}
+                fullDate={formatDate(reply.createdAt)}
                 isNested={!!reply.parentReplyId}
                 isOp={reply.authorId === post.authorId}
                 canDelete={!!user && (user.id === reply.authorId || isAdminOrSuper)}
@@ -1370,7 +1341,6 @@ export default function CommunityPost() {
                 likeCount={likes?.replyLikes?.[reply.id] || 0}
                 triedCount={triedThisCounts[reply.id] ?? reply.triedThis ?? 0}
                 triedPending={incrementTriedThisMutation.isPending && incrementTriedThisMutation.variables?.replyId === reply.id}
-                flagMenuOpen={showReplyFlagMenu === reply.id}
                 showTranslate={language !== 'en'}
                 translated={translatedReplies[reply.id]}
                 translating={translatingReplyId === reply.id}
@@ -1378,8 +1348,6 @@ export default function CommunityPost() {
                 onTriedThis={handleTriedThis}
                 onReplyTo={setReplyingTo}
                 onDelete={handleDeleteReply}
-                onToggleFlagMenu={toggleReplyFlagMenu}
-                onCloseFlagMenu={closeReplyFlagMenu}
                 onReport={handleReportReply}
                 onTranslate={handleTranslateReply}
                 onShowOriginal={handleShowOriginalReply}
@@ -1463,7 +1431,7 @@ export default function CommunityPost() {
             <Button
               onClick={handleDelete}
               disabled={deletePostMutation.isPending || deleteReplyMutation.isPending}
-              className="bg-red-500 hover:bg-red-600 text-white"
+              className="bg-red-600 hover:bg-red-700 text-white"
             >
               {(deletePostMutation.isPending || deleteReplyMutation.isPending) && (
                 <Loader2 className="w-4 h-4 animate-spin mr-1.5" />

@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq, inArray, like } from "drizzle-orm";
 import { getDb, getSiteSetting, setSiteSetting } from "./db";
 import { eventAutoReminders, events } from "../drizzle/schema";
-import { applyLivePause, isSeriesPaused, setSeriesPaused } from "./lib/livePause";
+import { applyLivePause, isSeriesPaused, lockPauseState, savePauseState, setSeriesPaused } from "./lib/livePause";
 import { LIVE_PAUSE_SETTING, LIVE_SERIES, type LiveSeries } from "@shared/livePause";
 import { OPEN_ACCESS_TITLE } from "@shared/sessionClock";
 import { loadFeedRows, renderFeed } from "./lib/calendarFeed";
@@ -19,6 +19,9 @@ const MARK = "LIVEPAUSE-TEST";
 const NOW = new Date("2030-01-01T12:00:00Z");
 const DAY = 86_400_000;
 
+/** Resuming Season 2 notes the return its letter is about. */
+const RETURN = "season_schedule:season-2:return";
+let savedReturn: string | null = null;
 const saved: Partial<Record<LiveSeries, string | null>> = {};
 let ids: { s2a: number; s2b: number; s2HandCancelled: number; oa: number } = { s2a: 0, s2b: 0, s2HandCancelled: 0, oa: 0 };
 
@@ -63,6 +66,7 @@ describe.skipIf(skipIfNoDb)("live pause", () => {
       saved[s] = await getSiteSetting(LIVE_PAUSE_SETTING[s]);
       await setSiteSetting(LIVE_PAUSE_SETTING[s], "");
     }
+    savedReturn = await getSiteSetting(RETURN);
     await cleanup();
     const db = (await getDb())!;
     ids = {
@@ -92,6 +96,7 @@ describe.skipIf(skipIfNoDb)("live pause", () => {
   afterAll(async () => {
     await cleanup();
     for (const s of LIVE_SERIES) await setSiteSetting(LIVE_PAUSE_SETTING[s], saved[s] ?? "");
+    await setSiteSetting(RETURN, savedReturn ?? "");
   });
 
   it("pausing Season 2 cancels its upcoming weeks and their reminders, and leaves Open Access running", async () => {
@@ -129,6 +134,45 @@ describe.skipIf(skipIfNoDb)("live pause", () => {
     expect(await reminderOn(ids.s2a)).toBe(true);
     // A week an admin cancelled by hand before the pause stays cancelled.
     expect(await statusOf(ids.s2HandCancelled)).toBe("cancelled");
+    // The pause promised a letter, and it needs a return to be about.
+    expect(JSON.parse((await getSiteSetting(RETURN))!)).toMatchObject({ id: NOW.getTime() / 1000 });
+  });
+
+  it("refuses to resume Season 2 once every old date has passed, and stays paused", async () => {
+    await setSeriesPaused("season2", true, NOW);
+    await expect(setSeriesPaused("season2", false, new Date("2031-01-01T00:00:00Z"))).rejects.toThrow(/old dates have passed/);
+    expect(await isSeriesPaused("season2")).toBe(true);
+    await setSeriesPaused("season2", false, NOW);
+  });
+
+  // The event lists apply the pause beside every answer. One that had just read
+  // "paused" would have cancelled the sessions an admin was bringing back.
+  it("a page load applying the pause waits for a return that is being saved, and then cancels nothing", async () => {
+    await setSeriesPaused("season2", true, NOW);
+    const back = await insertEvent({ season: "Season 2", episodeNumber: 95, title: "Week 95: Test", description: `${MARK} back` });
+    const db = (await getDb())!;
+    let held!: () => void;
+    let finish!: () => void;
+    const holding = new Promise<void>((r) => { held = r; });
+    const mayFinish = new Promise<void>((r) => { finish = r; });
+    const returning = db.transaction(async (tx) => {
+      await lockPauseState(tx, "season2");
+      held();
+      await mayFinish;
+      await savePauseState(tx, "season2", null);
+    });
+    await holding;
+    let applied = false;
+    const applying = applyLivePause(NOW).then((n) => { applied = true; return n; });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(applied).toBe(false);
+    finish();
+    await returning;
+    expect(await applying).toBe(0);
+    expect(await statusOf(back)).toBe("upcoming");
+    expect(await isSeriesPaused("season2")).toBe(false);
+    // A real return dates them itself; here the next test wants them back.
+    await db.update(events).set({ status: "upcoming" }).where(inArray(events.id, [ids.s2a, ids.s2b]));
   });
 
   it("pauses Open Access on its own switch", async () => {

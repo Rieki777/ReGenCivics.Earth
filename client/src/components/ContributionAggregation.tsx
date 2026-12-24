@@ -339,7 +339,7 @@ export default function ContributionAggregation({
                         proposal.status === 'accepted' 
                           ? 'bg-[#4a7c59] text-white'
                           : proposal.status === 'rejected'
-                          ? 'bg-red-500 text-white'
+                          ? 'bg-red-700 text-white'
                           : 'bg-[#d4a017] text-white'
                       }`}>
                         {proposal.contributorName?.charAt(0).toUpperCase() || 'A'}
@@ -360,7 +360,7 @@ export default function ContributionAggregation({
                         proposal.status === 'accepted' 
                           ? 'bg-[#4a7c59] text-white'
                           : proposal.status === 'rejected'
-                          ? 'bg-red-500 text-white'
+                          ? 'bg-red-700 text-white'
                           : 'bg-[#d4a017] text-white'
                       }`}>
                         {proposal.status}

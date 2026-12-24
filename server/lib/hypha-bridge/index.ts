@@ -24,6 +24,7 @@ import type {
 import { KNOWN_INTENTS, type IntentName } from "./intents";
 import { buildTitleWithMarker, payloadToSearchParams } from "./prefill";
 import { SITE_ORIGIN, canonicalPublicBaseUrl } from "../../../shared/siteContext";
+import { isDuplicate } from "../isDuplicate";
 
 const HYPHA_APP_BASE = process.env.HYPHA_APP_BASE_URL ?? "https://app.hypha.earth";
 const REGEN_CIVICS_BASE = canonicalPublicBaseUrl(process.env.PUBLIC_BASE_URL, SITE_ORIGIN);
@@ -89,7 +90,7 @@ export async function createHyphaBridge(payload: HyphaBridgePayload): Promise<Cr
       } as any);
       return { bridgeKey, bridgeUrl: bridgePageUrl(bridgeKey) };
     } catch (err: any) {
-      if (err?.code === "ER_DUP_ENTRY" && attempt < 4) continue;
+      if (isDuplicate(err) && attempt < 4) continue;
       throw err;
     }
   }

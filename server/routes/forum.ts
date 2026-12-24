@@ -9,6 +9,8 @@ import { forumPosts, forumReplies, forumCategories, postReactions, bioregions, F
 import { sanitizeInput } from "../_core/security";
 import { getGameVariableOr, citizenshipTierRank } from "../game";
 import { assertSafeExternalUrl } from "../_core/ssrf";
+import { writingProcedure } from "../lib/mayWrite";
+import { otherPersonIn } from "../lib/conversations";
 import { cacheGet, cacheSet, cacheDel } from "../cache";
 import { generateImage } from "../_core/imageGeneration";
 import { logPictureFailure } from "../lib/pictureFailure";
@@ -523,7 +525,7 @@ export const forumRouter = router({
     }),
 
   // Create a new post (auth required)
-  createPost: protectedProcedure
+  createPost: writingProcedure
     .input(z.object({
       categoryId: z.number(),
       title: z.string().min(3).max(300),
@@ -617,7 +619,7 @@ export const forumRouter = router({
     }),
 
   // Create a reply (auth required)
-  createReply: protectedProcedure
+  createReply: writingProcedure
     .input(z.object({
       postId: z.number(),
       content: z.string().min(1).max(5000),
@@ -651,7 +653,7 @@ export const forumRouter = router({
     }),
 
   // Toggle like on post or reply (auth required)
-  toggleLike: protectedProcedure
+  toggleLike: writingProcedure
     .input(z.object({
       postId: z.number().optional(),
       replyId: z.number().optional(),
@@ -665,7 +667,7 @@ export const forumRouter = router({
     }),
 
   // Update a post (author or admin)
-  updatePost: protectedProcedure
+  updatePost: writingProcedure
     .input(z.object({
       id: z.number(),
       title: z.string().min(1).max(300),
@@ -756,7 +758,7 @@ export const forumRouter = router({
     .input(z.object({ postId: z.number() }))
     .mutation(async ({ ctx, input }) => {
       const isMod = await db.isForumModerator(ctx.user.id);
-      if (ctx.user.role !== 'admin' && !isMod) {
+      if (!isAdminRole(ctx.user.role) && !isMod) {
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Only moderators can pin posts' });
       }
       const pinned = await db.togglePinPost(input.postId);
@@ -768,7 +770,7 @@ export const forumRouter = router({
     .input(z.object({ postId: z.number() }))
     .mutation(async ({ ctx, input }) => {
       const isMod = await db.isForumModerator(ctx.user.id);
-      if (ctx.user.role !== 'admin' && !isMod) {
+      if (!isAdminRole(ctx.user.role) && !isMod) {
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Only moderators can lock posts' });
       }
       const locked = await db.toggleLockPost(input.postId);
@@ -823,7 +825,7 @@ export const forumRouter = router({
     }),
 
   // Increment "I tried this" counter on a reply (auth required)
-  incrementTriedThis: protectedProcedure
+  incrementTriedThis: writingProcedure
     .input(z.object({ replyId: z.number() }))
     .mutation(async ({ input }) => {
       const count = await db.incrementReplyTriedThis(input.replyId);
@@ -846,7 +848,7 @@ export const forumRouter = router({
 
   reactions: router({
     // Toggle an emoji reaction on a post or reply
-    toggle: protectedProcedure
+    toggle: writingProcedure
       .input(z.object({
         postId: z.number().optional(),
         replyId: z.number().optional(),
@@ -1155,17 +1157,26 @@ export const moderationRouter = router({
     .input(z.object({
       postId: z.number().optional(),
       replyId: z.number().optional(),
+      /** About the other person in one of their private conversations. */
+      conversationId: z.number().optional(),
       reason: z.enum(["spam", "harassment", "inappropriate", "misinformation", "other"]).default("inappropriate"),
       details: z.string().max(500).optional(),
       severity: z.enum(["soft", "hard"]).default("soft"),
     }))
     .mutation(async ({ ctx, input }) => {
+      let details = input.details;
+      if (input.conversationId) {
+        const other = await otherPersonIn(input.conversationId, ctx.user.id);
+        if (!other) throw new TRPCError({ code: "FORBIDDEN", message: "You can only report a conversation you are in." });
+        // The team gets who it is about and what the reporter says, never the messages.
+        details = `About ${other.name || "a member"} (user ID ${other.id}), in private messages. ${input.details ?? ""}`.trim();
+      }
       await db.createForumReport({
         reporterId: ctx.user.id,
         postId: input.postId,
         replyId: input.replyId,
         reason: input.reason,
-        details: input.details,
+        details,
         severity: input.severity,
       });
       return { success: true };
@@ -1176,7 +1187,7 @@ export const moderationRouter = router({
     .input(z.object({ status: z.string().optional() }))
     .query(async ({ ctx, input }) => {
       const isMod = await db.isForumModerator(ctx.user.id);
-      if (ctx.user.role !== 'admin' && !isMod) {
+      if (!isAdminRole(ctx.user.role) && !isMod) {
         throw new TRPCError({ code: 'FORBIDDEN' });
       }
       const reports = await db.listForumReports(input.status);
@@ -1192,7 +1203,7 @@ export const moderationRouter = router({
     }))
     .mutation(async ({ ctx, input }) => {
       const isMod = await db.isForumModerator(ctx.user.id);
-      if (ctx.user.role !== 'admin' && !isMod) {
+      if (!isAdminRole(ctx.user.role) && !isMod) {
         throw new TRPCError({ code: 'FORBIDDEN' });
       }
       await db.updateReportStatus(input.id, input.status, ctx.user.id);
@@ -1257,8 +1268,13 @@ export const moderationRouter = router({
     }))
     .mutation(async ({ ctx, input }) => {
       const isMod = await db.isForumModerator(ctx.user.id);
-      if (ctx.user.role !== 'admin' && !isMod) {
+      if (!isAdminRole(ctx.user.role) && !isMod) {
         throw new TRPCError({ code: 'FORBIDDEN' });
+      }
+      // A ban stops somebody from writing until it is lifted, so nobody sets
+      // one on the people who would have to lift it.
+      if (ctx.user.role !== "superadmin" && isAdminRole((await db.getUserById(input.userId))?.role)) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Only the owner can ban an admin." });
       }
       const expiresAt = input.days ? new Date(Date.now() + input.days * 86400000) : undefined;
       await db.banUser(input.userId, ctx.user.id, input.reason, expiresAt);
@@ -1270,7 +1286,7 @@ export const moderationRouter = router({
     .input(z.object({ userId: z.number() }))
     .mutation(async ({ ctx, input }) => {
       const isMod = await db.isForumModerator(ctx.user.id);
-      if (ctx.user.role !== 'admin' && !isMod) {
+      if (!isAdminRole(ctx.user.role) && !isMod) {
         throw new TRPCError({ code: 'FORBIDDEN' });
       }
       await db.unbanUser(input.userId);
@@ -1280,7 +1296,7 @@ export const moderationRouter = router({
   // List banned users
   bannedUsers: protectedProcedure.query(async ({ ctx }) => {
     const isMod = await db.isForumModerator(ctx.user.id);
-    if (ctx.user.role !== 'admin' && !isMod) {
+    if (!isAdminRole(ctx.user.role) && !isMod) {
       throw new TRPCError({ code: 'FORBIDDEN' });
     }
     const bans = await db.listBannedUsers();
@@ -1644,7 +1660,7 @@ export const projectJoinRequestsRouter = router({
       const all = await db.getAllJoinRequests();
       const req = all.find(r => r.id === input.id);
       if (!req) throw new TRPCError({ code: "NOT_FOUND" });
-      if (ctx.user.role !== "admin" && req.stewardUserId !== ctx.user.id) {
+      if (!isAdminRole(ctx.user.role) && req.stewardUserId !== ctx.user.id) {
         throw new TRPCError({ code: "FORBIDDEN" });
       }
       await db.updateJoinRequestStatus(input.id, input.status);

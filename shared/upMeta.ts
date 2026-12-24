@@ -5,6 +5,8 @@
  */
 
 import { getUpLeague, getUpQuest } from "./upGame";
+import { matchesUpRoute } from "./upRoutes";
+import { leagueInWords, NO_UP_WORDS, questInWords, type UpWords } from "./upWords";
 
 export const UP_SITE_NAME = "United Planet · UP.Game";
 export const UP_SITE_DESCRIPTION =
@@ -23,6 +25,27 @@ const PAGES: Record<string, [string, string]> = {
 
 export type UpMeta = { heading: string; title: string; description: string };
 
+/**
+ * Is there a page here? A path of the right shape can still name a Quest or a
+ * League that doesn't exist. Only the database knows about an Upgrade
+ * (server/lib/upUpgradeShare.ts).
+ */
+export function isUpPage(appPath: string): boolean {
+  if (!matchesUpRoute(appPath)) return false;
+  const quest = appPath.match(/^\/quests\/([^/]+)(?:\/council)?$/)?.[1];
+  if (quest) return Boolean(getUpQuest(quest));
+  const league = appPath.match(/^\/leagues\/([^/]+)$/)?.[1];
+  return league ? Boolean(getUpLeague(league)) : true;
+}
+
+/**
+ * Pages for one person: their passport, an invitation, a private letter, the
+ * curators' tools. Search engines are asked to leave them out.
+ */
+export function upPageIsPersonal(appPath: string): boolean {
+  return /^\/(?:passport|curate|council-invitation|partner|invite\/[^/]+|join\/[^/]+)$/.test(appPath);
+}
+
 /** A story cut to about a preview's length, at a word, for a share card. */
 function previewLine(story: string): string {
   const text = story.replace(/\s+/g, " ").trim();
@@ -34,15 +57,15 @@ function previewLine(story: string): string {
 /**
  * Meta for a path inside the UP app. Unknown paths get the site's own. An
  * Upgrade's words live in the database, so whoever has them passes them in
- * (server/lib/upUpgradeShare.ts).
+ * (server/lib/upUpgradeShare.ts), and likewise the words an editor changed.
  */
-export function upPageMeta(appPath: string, upgrade?: { title: string; story: string } | null): UpMeta {
+export function upPageMeta(appPath: string, upgrade?: { title: string; story: string } | null, words: UpWords = NO_UP_WORDS): UpMeta {
   const quest = appPath.match(/^\/quests\/([a-z0-9-]+)$/);
   if (quest) {
     const q = getUpQuest(quest[1]);
     if (q) {
       const league = getUpLeague(q.league);
-      return { heading: q.name, title: `${q.name} · ${UP_SITE_NAME}`, description: `${q.name}, a Gaian Quest in the ${league?.name ?? "United Planet"}. ${q.line}` };
+      return { heading: q.name, title: `${q.name} · ${UP_SITE_NAME}`, description: `${q.name}, a Gaian Quest in the ${league?.name ?? "United Planet"}. ${questInWords(q, words).line}` };
     }
   }
   const council = appPath.match(/^\/quests\/([a-z0-9-]+)\/council$/);
@@ -58,7 +81,8 @@ export function upPageMeta(appPath: string, upgrade?: { title: string; story: st
   }
   const leagueMatch = appPath.match(/^\/leagues\/([a-z]+)$/);
   if (leagueMatch) {
-    const l = getUpLeague(leagueMatch[1]);
+    const known = getUpLeague(leagueMatch[1]);
+    const l = known && leagueInWords(known, words);
     if (l) return { heading: l.name, title: `${l.name} · ${UP_SITE_NAME}`, description: `${l.name}: ${l.holds}. ${l.leads}` };
   }
   if (appPath.startsWith("/upgrades/")) {

@@ -8,6 +8,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { takeJoinCode } from "./upJoinKey";
 import { usePendingAfterSignIn } from "./usePendingAfterSignIn";
+import { UpWordsFromPage } from "./UpWordsFromPage";
 import { upPageMeta } from "@shared/upMeta";
 
 /**
@@ -67,11 +68,14 @@ function useRemoveFirstPaint() {
 /** The tab says United Planet: its own favicon, theme colour and page background. */
 function useUpIdentity() {
   useEffect(() => {
-    document.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]').forEach((l) => l.remove());
-    const icon = document.createElement("link");
-    icon.rel = "icon";
-    icon.href = upImg("up-icon-color.png", 96);
-    document.head.appendChild(icon);
+    // The built site's server has put them there already (up-crawler.ts).
+    if (!document.head.querySelector("link[data-up-icon]")) {
+      document.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]').forEach((l) => l.remove());
+      const icon = document.createElement("link");
+      icon.rel = "icon";
+      icon.href = upImg("up-icon-color.png", 96);
+      document.head.appendChild(icon);
+    }
     let theme = document.head.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (!theme) {
       theme = document.createElement("meta");
@@ -138,9 +142,11 @@ export default function UpApp({ base = "" }: { base?: string }) {
             <UpPageChange />
             <UpNav />
             <main id="up-main" className="up-main">
-              <Suspense fallback={<div style={{ minHeight: "70vh" }} aria-hidden="true" />}>
-                <UpRoutes />
-              </Suspense>
+              <UpWordsFromPage>
+                <Suspense fallback={<div style={{ minHeight: "70vh" }} aria-hidden="true" />}>
+                  <UpRoutes />
+                </Suspense>
+              </UpWordsFromPage>
             </main>
             <UpFooter />
           </div>

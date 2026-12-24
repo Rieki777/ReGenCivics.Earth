@@ -690,12 +690,23 @@ export const upCouncilRouter = router({
     const empty = { members: [], bioregional: [], standing: [], places: [], viewer: null };
     if (!db) return empty;
 
-    const councils = await db
-      .select({ id: upCouncils.id, bioregionId: upCouncils.bioregionId, bioregionName: bioregions.name })
-      .from(upCouncils)
-      .leftJoin(bioregions, eq(bioregions.id, upCouncils.bioregionId))
-      .where(eq(upCouncils.questSlug, input.questSlug))
-      .orderBy(upCouncils.id);
+    // The three don't need each other, so they are asked together: from the
+    // Americas each question to the database takes about 0.15 s.
+    const [councils, listed, places] = await Promise.all([
+      db
+        .select({ id: upCouncils.id, bioregionId: upCouncils.bioregionId, bioregionName: bioregions.name })
+        .from(upCouncils)
+        .leftJoin(bioregions, eq(bioregions.id, upCouncils.bioregionId))
+        .where(eq(upCouncils.questSlug, input.questSlug))
+        .orderBy(upCouncils.id),
+      db
+        .select({ id: upCouncilStanding.id, name: upCouncilStanding.name, line: upCouncilStanding.line })
+        .from(upCouncilStanding)
+        .where(and(eq(upCouncilStanding.questSlug, input.questSlug), eq(upCouncilStanding.status, "listed")))
+        .orderBy(upCouncilStanding.createdAt)
+        .limit(100),
+      questBioregions(db, input.questSlug),
+    ]);
     const accepted = councils.length
       ? await db
           .select()
@@ -705,12 +716,6 @@ export const upCouncilRouter = router({
     const membersOf = (councilId: number) =>
       sortCouncilMembers(accepted.filter((m) => m.councilId === councilId).map(publicMember)).map(({ joinedAt: _joinedAt, ...m }) => m);
 
-    const listed = await db
-      .select({ id: upCouncilStanding.id, name: upCouncilStanding.name, line: upCouncilStanding.line })
-      .from(upCouncilStanding)
-      .where(and(eq(upCouncilStanding.questSlug, input.questSlug), eq(upCouncilStanding.status, "listed")))
-      .orderBy(upCouncilStanding.createdAt)
-      .limit(100);
     const backing = listed.length
       ? await db
           .select({ standingId: upCouncilBacking.standingId, n: sql<number>`count(*)` })
@@ -751,7 +756,7 @@ export const upCouncilRouter = router({
       members: main ? membersOf(main.id) : [],
       bioregional: councils.filter((c) => c.bioregionId !== null && c.bioregionName).map((c) => ({ id: c.id, name: c.bioregionName!, members: membersOf(c.id) })),
       standing: listed.map((l) => ({ ...l, behind: behind.get(l.id) ?? 0 })),
-      places: await questBioregions(db, input.questSlug),
+      places,
       viewer,
     };
   }),

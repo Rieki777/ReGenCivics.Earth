@@ -1,11 +1,13 @@
 /**
- * useGiveFocusBack. For a Radix dialog that a button of our own opens (`open`
- * set by state, no <DialogTrigger>). On closing, Radix sends focus to its
- * Trigger; without one, focus falls to the top of the page and someone on a
- * keyboard starts over. This remembers what opened the dialog and goes back.
+ * useGiveFocusBack. For a window built on Radix or vaul directly, opened by a
+ * button of our own (`open` set by state, no Trigger). On closing, Radix sends
+ * focus to its Trigger; without one, focus falls to the top of the page and
+ * someone on a keyboard starts over. This remembers what opened the window and
+ * goes back. The shared dialog, sheet and alert do it themselves
+ * (components/ui/opener.tsx).
  *
  *   const focus = useGiveFocusBack();
- *   <DialogContent onOpenAutoFocus={focus.remember} onCloseAutoFocus={focus.giveBack}>
+ *   <Drawer.Content onOpenAutoFocus={focus.remember} onCloseAutoFocus={focus.giveBack}>
  */
 import { useMemo, useRef } from "react";
 

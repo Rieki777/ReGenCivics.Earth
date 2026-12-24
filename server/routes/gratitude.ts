@@ -6,6 +6,7 @@
 // A send is a free acknowledgment; recipients earn $ReGen at cycle close,
 // proportional to weighted gratitude received (server/lib/gratitude-cycles.ts).
 import { adminProcedure, protectedProcedure, router } from "../_core/trpc";
+import { assertTakesWordsFrom, writingProcedure } from "../lib/mayWrite";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { getDb, getUserByHandle } from "../db";
@@ -22,10 +23,11 @@ import {
 import { moonPhase, daysRemainingInCycle } from "../../shared/lunar";
 import { extractThemes, themeBlurb } from "../../shared/gratitude-themes";
 import { getGameVariables } from "../game";
+import { isDuplicate } from "../lib/isDuplicate";
 
 export const gratitudeRouter = router({
   // Send a gratitude acknowledgment to another user identified by handle.
-  send: protectedProcedure
+  send: writingProcedure
     .input(z.object({
       recipientHandle: z.string().min(3).max(40),
       message: z.string().min(3).max(500),
@@ -41,6 +43,8 @@ export const gratitudeRouter = router({
       if (recipient.id === ctx.user.id) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "You cannot send gratitude to yourself" });
       }
+
+      await assertTakesWordsFrom(db, recipient.id, ctx.user.id);
 
       // Block gratitude to system/team accounts. These are identified by
       // handles starting with "regen-" that are team-managed, or by the
@@ -119,7 +123,7 @@ export const gratitudeRouter = router({
         insertId = (result as any).insertId ?? null;
       } catch (err: any) {
         // uniq_ack_per_cycle backstop for the race the pre-check missed.
-        if (String(err?.message ?? err).includes("uniq_ack_per_cycle") || err?.code === "ER_DUP_ENTRY") {
+        if (isDuplicate(err)) {
           throw new TRPCError({
             code: "CONFLICT",
             message: "You've already acknowledged this person this cycle. Your appreciation is already counted at full strength.",

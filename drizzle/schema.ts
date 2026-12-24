@@ -7414,3 +7414,29 @@ export const upUpgradeSources = mysqlTable("up_upgrade_sources", {
   index("up_upgrade_sources_upgradeId_idx").on(t.upgradeId),
 ]));
 export type UpUpgradeSourceRow = typeof upUpgradeSources.$inferSelect;
+
+// ── United Planet: an editor's words (0312) ─────────────────────────────────
+
+/** People who may change United Planet's words and nothing else, beside the site's admins. */
+export const upWordEditors = mysqlTable("up_word_editors", {
+  userId: int("userId").primaryKey(),
+  addedBy: int("addedBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type UpWordEditorRow = typeof upWordEditors.$inferSelect;
+
+/** Every version of every edited piece of the site (shared/upWordFields.ts). Rows are only ever added. */
+export const upWordVersions = mysqlTable("up_word_versions", {
+  id: int("id").autoincrement().primaryKey(),
+  wordKey: varchar("wordKey", { length: 120 }).notNull(),
+  version: int("version").notNull(),
+  /** Null puts the words in the code back. */
+  words: varchar("words", { length: 2000 }),
+  /** Null for the words an Upgrade had before anyone edited it here. */
+  editedBy: int("editedBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => ([
+  uniqueIndex("up_word_versions_key_version_idx").on(t.wordKey, t.version),
+  index("up_word_versions_createdAt_idx").on(t.createdAt),
+]));
+export type UpWordVersionRow = typeof upWordVersions.$inferSelect;

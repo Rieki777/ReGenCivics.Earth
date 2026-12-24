@@ -4,20 +4,26 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
 import { getUpQuest, UP_QUEST_SLUGS } from "@shared/upGame";
 import { upQuestIsTold, upQuestTelling } from "@shared/upQuestFuture";
-import { upFirstPaintHtml, upNavHtml } from "../../../../server/_core/up-first-paint";
+import { UP_WORD_FIELDS } from "@shared/upWordFields";
+import type { UpWords } from "@shared/upWords";
+import { upWordsTag } from "../../../../server/_core/up-crawler";
+import { UP_REPAINT_JS, upFirstPaintHtml, upNavHtml } from "../../../../server/_core/up-first-paint";
 import { UpHomeHero } from "./UpHomeHero";
 import UpNav from "./UpNav";
 import UpQuest from "./UpQuest";
 import { UpQuestRest, type QuestPerson } from "./UpQuestRest";
 import { UpQuestView } from "./UpQuestView";
 import UpQuests from "./UpQuests";
+import { UpWordsFromPage, wordsInPage } from "./UpWordsFromPage";
 
 // UpNav as a signed-out visitor sees it, which is what the server draws.
 vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => ({ isAuthenticated: false, loading: false, user: null }) }));
 // The pages as the app first renders them: the Upgrades still on their way.
 vi.mock("@/lib/trpc", () => {
   const loading = { useQuery: () => ({ data: undefined, isLoading: true }) };
-  return { trpc: { upGame: { overview: loading, me: loading }, upCouncil: { council: loading } } };
+  // The edited words come inside the page, so nothing is asked for.
+  const upWords = { newestForEditor: loading, current: { useQuery: (_input: undefined, opts: { initialData?: unknown }) => ({ data: opts.initialData }) } };
+  return { trpc: { upGame: { overview: loading, me: loading }, upCouncil: { council: loading }, upWords } };
 });
 
 /**
@@ -46,8 +52,8 @@ function canon(html: string): string[] {
 }
 
 /** What the server put inside <main>. */
-function drawnMain(base: string, appPath: string, now?: Date): string {
-  const html = upFirstPaintHtml(base, appPath, { now });
+function drawnMain(base: string, appPath: string, now?: Date, words?: UpWords): string {
+  const html = upFirstPaintHtml(base, appPath, { now, words });
   if (!html) throw new Error(`nothing drawn for ${appPath}`);
   return html.slice(html.indexOf('<main id="up-main" class="up-main">') + 35, html.lastIndexOf("</main>"));
 }
@@ -88,6 +94,38 @@ describe("the server's first paint matches the app (ADR-82, ADR-85)", () => {
         expect(canon(drawnMain(base, path))).toEqual(canon(mounted(base, path, <UpQuest slug={slug} />)));
       }
     }
+  });
+
+  it("draws an editor's words the same in both, from the one set inside the page", () => {
+    // Every piece changed, in words that would break a page that printed them raw.
+    const words = Object.fromEntries(UP_WORD_FIELDS.map((f, i) => [f.key, `Words ${i} & "more", 1 < 2 {{NONCE}} $& $' done`]));
+    document.body.innerHTML = upWordsTag(words);
+    try {
+      expect(wordsInPage()).toEqual(words);
+      const app = (path: string, page: ReactElement) => canon(mounted("", path, <UpWordsFromPage>{page}</UpWordsFromPage>));
+      const drawn = (path: string) => canon(drawnMain("", path, undefined, words));
+      expect(drawn("/quests")).toEqual(app("/quests", <UpQuests />));
+      for (const slug of UP_QUEST_SLUGS) {
+        const path = `/quests/${slug}`;
+        expect(drawn(path)).toEqual(app(path, <UpQuest slug={slug} />));
+        const page = drawn(path).join(" ");
+        for (const part of ["opening", "line"]) expect(page).toContain(words[`quest.${slug}.${part}`]);
+        // They are United Planet's own words now, so nothing calls them an example or says nobody has told it.
+        expect(page).not.toContain("An example of its achieved future");
+        expect(page).not.toContain("Nobody has told this future yet.");
+      }
+    } finally {
+      document.body.innerHTML = "";
+    }
+  });
+
+  it("reads no words from a page without them, or with something else in their place", () => {
+    expect(wordsInPage()).toBeNull();
+    for (const [sent, read] of [["not json", null], ["[1]", null], ["null", null], ['{"a":"b","c":1}', { a: "b" }]] as const) {
+      document.body.innerHTML = `<script type="application/json" id="up-words">${sent}</script>`;
+      expect(wordsInPage()).toEqual(read);
+    }
+    document.body.innerHTML = "";
   });
 
   it("claims no Upgrade count before the Upgrades have loaded", () => {
@@ -188,5 +226,50 @@ describe("the server's first paint matches the app (ADR-82, ADR-85)", () => {
       expect(html.match(/<h1/g)).toHaveLength(1);
       expect(html.startsWith('<div id="up-first-paint" class="up-root" data-signed-out>')).toBe(true);
     }
+  });
+});
+
+describe("the drawing's words again when Averta arrives", () => {
+  const fonts = Object.getOwnPropertyDescriptor(document, "fonts");
+  let arrive: EventTarget;
+  const words = () => [...document.querySelectorAll("main h1, main p")];
+  beforeEach(() => {
+    arrive = new EventTarget();
+    Object.defineProperty(document, "fonts", { configurable: true, value: arrive });
+    document.body.innerHTML = `${upFirstPaintHtml("", "/quests/nutritious-food")}<div id="root"></div>`;
+    // The script in the drawing, as the page runs it.
+    const script = document.querySelector("#up-first-paint script")!;
+    expect(script.getAttribute("nonce")).toBe("{{NONCE}}");
+    expect(script.textContent).toBe(UP_REPAINT_JS);
+    new Function(script.textContent!)();
+  });
+  afterEach(() => {
+    if (fonts) Object.defineProperty(document, "fonts", fonts);
+    else Reflect.deleteProperty(document, "fonts");
+    document.body.innerHTML = "";
+  });
+
+  it("puts the same words in new elements, and changes nothing else", () => {
+    const before = words();
+    const html = document.body.innerHTML;
+    const button = document.querySelector("main .up-btn");
+    arrive.dispatchEvent(new Event("loadingdone"));
+    expect(document.body.innerHTML).toBe(html);
+    expect(before.length).toBeGreaterThan(4);
+    expect(words().filter((e) => before.includes(e))).toEqual([]);
+    expect(document.querySelector("main .up-btn")).toBe(button);
+  });
+
+  it("leaves alone what someone has focused", () => {
+    const link = document.querySelector<HTMLElement>("main p a")!;
+    link.focus();
+    arrive.dispatchEvent(new Event("loadingdone"));
+    expect(document.activeElement).toBe(link);
+    expect(link.isConnected).toBe(true);
+  });
+
+  it("does nothing once the app has taken the drawing away", () => {
+    document.getElementById("up-first-paint")!.remove();
+    expect(() => arrive.dispatchEvent(new Event("loadingdone"))).not.toThrow();
   });
 });

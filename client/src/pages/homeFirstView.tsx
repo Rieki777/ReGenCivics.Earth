@@ -17,6 +17,7 @@ import { JsonLD, schemas } from "@/components/JsonLD";
 import { BannerDisplay } from "@/components/BannerDisplay";
 import { ImagePreloader } from "@/components/ImagePreloader";
 import { ProgressiveOnboarding } from "@/components/ProgressiveOnboarding";
+import { HOME_BLEND_RGB } from "@/lib/homeBlend";
 
 export const HOME_BG = "/images/backgrounds/home-desktop.webp?v=14";
 // v15 (2026-12-22): 480 x 7,218 and 197 KB, from 768 px and 747 KB. It shows
@@ -43,7 +44,7 @@ export function HomeFrame({ loading, children }: { loading: boolean; children: R
       mobileTopImage={HOME_BG_MOBILE_TOP}
       overlayOpacity={0}
       theme="cosmos-forest"
-      blendColor="18, 45, 28"
+      blendColor={HOME_BLEND_RGB}
       scrollWithPage={true}
       backgroundFit="tile-vertical"
       glassOverlay={0.22}

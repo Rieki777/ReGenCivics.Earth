@@ -48,7 +48,7 @@ export default function Checkin() {
         title="Check In | ReGen Civics"
         description="Check in to a ReGen Civics event and earn $ReGen tokens."
       />
-      <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#2d5a3d] to-[#1a472a] flex items-center justify-center px-4">
+      <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#214731] to-[#1a472a] flex items-center justify-center px-4">
         <div className="w-full max-w-md">
           {/* Success state */}
           {result?.success && !result.alreadyCheckedIn && (

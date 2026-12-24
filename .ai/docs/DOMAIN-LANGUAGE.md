@@ -285,6 +285,8 @@ Source of truth for any future edit: `shared/capitals.ts`.
 
 **Quest Council**. Up to twelve people plus Gaia who curate a Quest's Upgrades. A Quest opens with a founding Council, invited by its Steward or by Lucian, or recommended by Gaians (Lucian, 2026-12-22); no headcount has to be reached first. Councils approve roles, such as places on the Council, and never membership: anyone with a passport can take part in a Quest. Six proposed roles: Convener, Curator, Weaver, Treasurer, Storyteller, Delegate. Until the Councils gather, **curators** (admins plus `up_curators`) do this on the site. Twelve includes the Steward and the Partner's person; Gaia is the thirteenth and is never a row. Tables `up_councils`, `up_council_members`; sizes and words in `shared/upCouncil.ts`.
 
+**Editor** (United Planet's, 2026-12-23). A person who may change the site's words and nothing else, named by an admin. Table `up_word_editors`, tools on the Words tab of `/curate` (ADR-93). A curator looks after Upgrades, teams and Councils and is not an editor unless named one.
+
 **Council Member** (Rye, 2026-12-22). One of the up to twelve people on a Quest Council. A name shows only after that person has opened their private invitation and said yes. The first members of a Quest's own Council carry "Founding Council Member" on their passport.
 
 **Bioregional Council**. A Council for one Quest in one bioregion, opened by that Quest's Steward or a curator. It uses ReGen's approved bioregions (`bioregions`), and a bioregion is named on a Quest only when at least three of its people live there.
@@ -415,7 +417,15 @@ The hub-side pipeline (ADR-46, matching amended by ADR-47) that carries on-chain
 
 **Used by** (a tool). How many accepted land projects say they use it, from the picker in `/apply` and on `/apply/status` (`regen_tool_project_usage`).
 
-**Vote invite** (call time vote invite). The email an approved applicant gets: vote for the Season's weekly call time on the Season Schedule, how to join the calls, and their status page. Logged in `email_logs` as `land_project_vote_invite` against the application id. A **quiet approval** approves without it; Admin can send it later from the application's panel.
+**Vote invite** (call time vote invite). The email an approved applicant gets: vote for the Season's weekly call time on the Season Schedule, how to join the calls, and their status page. Three templates in `email_logs`, against the application id, so that a letter sent without dates never counts as the one that has them: `land_project_vote_invite` (sessions are ahead; while an admin has set the time by hand it leaves the vote out), `land_project_vote_invite_no_dates` (between dates, or the site could not tell) and `land_project_welcome_paused` (during a pause, the recordings and no vote). A **quiet approval** approves without it; Admin can send it later from the application's panel.
+
+**Return** (of a Season's or the Circle's live sessions). One press by an admin that ends a pause. For a Season it gives every week that has not met a new date, turns their reminders on and lifts the pause, all or nothing, and writes to nobody. The vote then moves those weeks counted from their new dates. Each return has an id (unix seconds). `shared/seasonReturn.ts`, ADR-97.
+
+**In Season Two** (of an accepted project). Its application is stamped 2, or stamped 3 and sent before October 1, 2026, Pacific (ADR-67). `inSeasonTwo` in `shared/incubatorSeason.ts`.
+
+**Return letter**. "The next dates are set": the letter the pause promised, sent on a separate press and once to each person per return. To someone who had one with other dates it is "New dates for Season Two", and names the letter it replaces. Logged in `email_logs` as `live_sessions_back`, with the series as the inquiry type and its own number, which is the return's for the first. **Holds an old date**: had a letter or notice, and a week in it has been moved or cancelled by hand since (`changedWeeks` in `shared/seasonReturn.ts`). **Asked for the dates**: someone who used the form on the quiet `/schedule` page, known by the `newsletter_confirm` letter it sent them, logged with the inquiry type `session_dates`. `server/lib/returnLetter.ts`.
+
+**Time set by hand**. A weekly time an admin chose, or a pin. While it stands there is no vote: no page or letter invites one or promises a move.
 
 ### Session boards (ADR-68)
 

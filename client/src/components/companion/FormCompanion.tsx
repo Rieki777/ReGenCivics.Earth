@@ -28,6 +28,7 @@ import {
   speechRecognitionSupported, mediaRecorderSupported,
 } from "./useVoice";
 import { VoicePicker } from "./VoicePicker";
+import { useUnsentWork } from "@/hooks/useUnsentWork";
 
 type Turn = { role: "user" | "assistant"; content: string };
 
@@ -102,8 +103,15 @@ export default function FormCompanion(props: FormCompanionProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transcript]);
 
+  // Answers given by voice reach the form through onField, with no input
+  // event, so the companion itself says it holds unsent work once it has
+  // filled a field (lib/unsentWords.ts). Listening is covered below.
+  const filledRef = useRef(false);
   const applyUpdates = useCallback((updates: Array<{ field: string; value: string }>) => {
-    for (const u of updates) onField(u.field, u.value);
+    for (const u of updates) {
+      if (u.value.trim()) filledRef.current = true;
+      onField(u.field, u.value);
+    }
   }, [onField]);
 
   // Send one turn to the server, apply updates, speak the reply.
@@ -146,6 +154,10 @@ export default function FormCompanion(props: FormCompanionProps) {
     onInterim: (t) => setCaption(t),
     onError: () => setCaption(""),
   });
+  // No reload while she listens or records, or once she has filled a field.
+  const listeningRef = useRef(false);
+  listeningRef.current = listening.state === "listening" || recording;
+  useUnsentWork(() => listeningRef.current || filledRef.current);
 
   // Begin the conversation: greet, then open the ears (or the keyboard).
   const begin = useCallback((withVoice: boolean) => {

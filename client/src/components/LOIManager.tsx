@@ -14,7 +14,7 @@ export function LOIManager() {
   const [selectedLOI, setSelectedLOI] = useState<any>(null);
   const [detailOpen, setDetailOpen] = useState(false);
 
-  const { data: lois, isLoading, refetch } = trpc.loi.list.useQuery();
+  const { data: lois, isLoading, isError, refetch } = trpc.loi.list.useQuery();
   const { data: stats } = trpc.loi.stats.useQuery();
   const updateStatus = trpc.loi.updateStatus.useMutation({
     onSuccess: () => {
@@ -67,7 +67,7 @@ export function LOIManager() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card className="bg-gradient-to-br from-[#7dd87d]/10 to-[#7dd87d]/5 border-2 border-[#7dd87d]/30">
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-[#1a472a]/75">Total pledged (legacy)</CardTitle>
+            <CardTitle className="text-sm font-medium text-[#1a472a]/75">Total intended</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex items-center gap-2">
@@ -116,21 +116,20 @@ export function LOIManager() {
         </Card>
       </div>
 
-      {/* Legacy notice. This card used to track "Fund Activation Progress"
-          toward a $20M LOI target plus land project and alliance counts. The
-          fund design and its activation targets were retired on 2026-09-27;
-          /loi now records cooperative interest (trpc.coop.submitInterest). */}
+      {/* What these are. Letters with amounts came back with the cooperative
+          treasury on 2026-10-21 (ADR-78), and this card went on saying that
+          none arrive here until 2026-12-23 (the member walk). */}
       <Card className="bg-gradient-to-r from-[#d4a574]/10 to-[#d4a574]/5 border-2 border-[#d4a574]">
         <CardHeader>
-          <CardTitle className="text-[#1a472a]">Legacy letters of intent</CardTitle>
+          <CardTitle className="text-[#1a472a]">New letters arrive here</CardTitle>
           <CardDescription>
-            These letters were sent under the retired fund design. The /loi page now records interest in
-            the cooperative, so no new letters arrive here.
+            Letters signed on /loi for the cooperative treasury land in this list. Each says what somebody
+            intends to put in, once the cooperative exists. No money has moved.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <p className="text-sm text-[#1a472a]/75">
-            The fund's activation targets were retired with it on 2026-09-27. These records are history.
+            Letters from before 21 October 2026 were written for the earlier fund design.
           </p>
         </CardContent>
       </Card>
@@ -139,10 +138,12 @@ export function LOIManager() {
       <Card className="bg-white border-2 border-[#1a472a]/10">
         <CardHeader>
           <CardTitle className="text-[#1a472a]">Letters of Intent</CardTitle>
-          <CardDescription>Every letter submitted under the retired fund design</CardDescription>
+          <CardDescription>Newest first</CardDescription>
         </CardHeader>
         <CardContent>
-          {!lois || lois.length === 0 ? (
+          {isError ? (
+            <p role="alert" className="py-12 text-center text-[#1a472a]">The letters didn't load, so there may be some waiting. Reload the page to try again.</p>
+          ) : !lois || lois.length === 0 ? (
             <div className="text-center py-12 text-[#1a472a]/80">
               <FileText className="w-12 h-12 mx-auto mb-4 opacity-50" />
               <p>No LOIs submitted yet</p>

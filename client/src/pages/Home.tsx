@@ -5,6 +5,8 @@
  * Mobile-first, enchanted forest aesthetic with glass panels
  */
 import { useAuth } from "@/_core/hooks/useAuth";
+import { WordShade, SHADE_TO_EDGES } from "@/components/WordShade";
+import { HOME_BLEND_RGB } from "@/lib/homeBlend";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 import { useState, useEffect, useLayoutEffect } from "react";
@@ -271,7 +273,8 @@ export default function Home() {
           <AmbientParticles />
           <div className="container relative z-10 max-w-5xl">
             <AnimatedSection animation="fade-in">
-              <div className="text-center">
+              <div className="relative isolate text-center">
+                <WordShade rgb={HOME_BLEND_RGB} className={SHADE_TO_EDGES} />
                 <h1
                   className="text-6xl md:text-7xl lg:text-8xl xl:text-9xl font-bold mb-8 md:mb-10 leading-[1.02] tracking-tight"
                   style={{
@@ -457,7 +460,7 @@ export default function Home() {
                   <div
                     // tap-audit-ok: the band's words over its map picture; nothing beneath to tap
                     className="absolute inset-0 flex items-center justify-center px-4">
-                    <ReadableScrim block className="w-full text-center space-y-3 py-4">
+                    <ReadableScrim block className="w-full text-center space-y-3 py-4" style={{ backgroundColor: "rgba(13,40,24,0.86)" }}>
                       <p
                         className="text-white text-sm leading-relaxed"
                         style={{
@@ -526,7 +529,8 @@ export default function Home() {
         {/* 4 Paths to Play */}
         <section className="relative py-12 md:py-16">
           <div className="container">
-            <AnimatedSection animation="fade-in" className="text-center mb-10">
+            <AnimatedSection animation="fade-in" className="relative isolate text-center mb-10">
+              <WordShade rgb={HOME_BLEND_RGB} className={SHADE_TO_EDGES} />
               <h2
                 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-4 text-shadow-strong"
                 style={{ fontFamily: "var(--font-display)" }}
@@ -642,7 +646,8 @@ export default function Home() {
         {/* From Scarcity to Regeneration - Data-driven insight cards */}
         <section className="relative py-12 md:py-16">
           <div className="container">
-            <AnimatedSection animation="fade-in" className="text-center mb-10">
+            <AnimatedSection animation="fade-in" className="relative isolate text-center mb-10">
+              <WordShade rgb={HOME_BLEND_RGB} className={SHADE_TO_EDGES} />
               <h2
                 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-4 text-shadow-strong"
                 style={{ fontFamily: "var(--font-display)" }}
@@ -678,7 +683,7 @@ export default function Home() {
                         <p className="text-white/90 text-sm md:text-base leading-relaxed mb-3" style={{ fontFamily: "var(--font-body)" }}>
                           {card.lede}
                         </p>
-                        <CollapsibleTrigger className="flex items-center gap-1 text-[#7dd87d]/80 text-xs hover:text-[#7dd87d] transition-colors cursor-pointer">
+                        <CollapsibleTrigger className="flex items-center gap-1 min-h-6 pointer-coarse:min-h-11 text-[#9de89d] text-xs hover:text-white transition-colors cursor-pointer">
                           <ChevronDown className="w-4 h-4" />
                           <span>Read more</span>
                         </CollapsibleTrigger>
@@ -763,7 +768,8 @@ export default function Home() {
         {/* Two Paths, One Vision */}
         <section className="relative py-12 md:py-16">
           <div className="container max-w-5xl">
-            <AnimatedSection animation="fade-in" className="text-center mb-10">
+            <AnimatedSection animation="fade-in" className="relative isolate text-center mb-10">
+              <WordShade rgb={HOME_BLEND_RGB} className={SHADE_TO_EDGES} />
               <h2
                 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-4 text-shadow-strong"
                 style={{ fontFamily: "var(--font-display)" }}

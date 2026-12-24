@@ -212,6 +212,10 @@ export const INTEROP_LEADER_SETTING = "interop_circle_leader";
  */
 export const INTEROP_PAUSED_SETTING = "interop_circle_paused";
 
+/** The last time the Circle came back from a break, {"id"} (shared/seasonReturn.ts), and the letter that says so. */
+export const INTEROP_RETURN_SETTING = "interop_circle_return";
+export const INTEROP_RETURN_LETTER_SETTING = "interop_circle_return_letter";
+
 export function isPausedValue(v: string | null | undefined): boolean {
   return v === "1" || v === "true";
 }

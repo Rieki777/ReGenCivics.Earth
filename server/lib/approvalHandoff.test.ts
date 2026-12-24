@@ -75,6 +75,9 @@ vi.mock("./team-user", () => ({ getOrCreateTeamUserId: async () => 1, LAND_PROJE
 // The Season 2 pause switch (Admin > Events), off unless a test turns it on.
 let seasonPaused = false;
 vi.mock("./livePause", () => ({ isSeriesPaused: async (series: string) => series === "season2" && seasonPaused }));
+// Read beside the session rows. Holding a time here means an admin set it by hand.
+const settings = new Map<string, string>();
+vi.mock("./siteSettings", async (original) => ({ ...(await original<object>()), getSiteSettings: async () => settings }));
 vi.mock("./tierDetector", () => ({ detectTierProgression: vi.fn(async () => undefined) }));
 vi.mock("./seasonSchedule", async (original) => ({
   ...(await original<typeof import("./seasonSchedule")>()),
@@ -140,6 +143,7 @@ beforeEach(() => {
   updates.length = 0;
   inserts.length = 0;
   seasonReadFails = false;
+  settings.clear();
   vi.useFakeTimers({ toFake: ["Date"] });
   running();
   sendEmail.mockReset().mockResolvedValue({ id: "e1", status: "sent" });
@@ -333,6 +337,17 @@ describe("approving a project when the calls are not paused", () => {
     const mail = await approve();
     expect(mail.text).toContain("Season Two has held its last session.");
     expect(`${mail.subject}\n${mail.text}`).not.toMatch(/vote for (?:your|a) (?:weekly )?call time/i);
+  });
+});
+
+describe("approving a project while an admin has set the weekly time by hand", () => {
+  it("gives the next session and asks for no vote, since none would count", async () => {
+    settings.set("season_schedule:season-2:held", JSON.stringify({ key: "sun", hourPT: 9 }));
+    const { subject, template, text } = await approve();
+    expect(subject).toBe("Riverbend <Farm> is accepted: welcome to Season Two");
+    expect(template).toBe(VOTE_INVITE_TEMPLATE);
+    expect(text).toContain("The next session is Week 6: Village life");
+    expect(text).not.toMatch(/vote|call moves with the group/i);
   });
 });
 

@@ -117,6 +117,7 @@ interface AlchemyHyphaEvent {
 // from hypha-dao/hypha-web packages/core/src/generated.ts.
 import { decodeEventLog, parseAbi } from "viem";
 import { clientIp } from "../../_core/client-ip";
+import { isDuplicate } from "../isDuplicate";
 
 const HYPHA_DAO_PROPOSALS_CONTRACT = (
   process.env.HYPHA_DAO_PROPOSALS_CONTRACT ?? "0x001bA7a00a259Fb12d7936455e292a60FC2bef14"
@@ -224,7 +225,7 @@ async function cascadeQuestPassed(
     artifactUrl: deliverableUrl,
     visibility: "public",
   } as any).catch((err: any) => {
-    if (err?.code !== "ER_DUP_ENTRY") {
+    if (!isDuplicate(err)) {
       log.error("createQuestCompletion failed", err);
     }
   });

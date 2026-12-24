@@ -72,9 +72,14 @@ export function AnimatedSection({
       return;
     }
 
+    // The browser can hand over several answers at once, oldest first. A link to
+    // a section jumps down right after the page draws, so on a slow phone "not in
+    // view" and "in view" arrived together. Reading only the first left the
+    // section invisible until someone scrolled past all of it and back
+    // (2026-12-23: 8 of 8 visits with the processor slowed four times).
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
           reveal();
           observer.disconnect();
         }
@@ -169,8 +174,9 @@ export function StaggeredContainer({
     }
 
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
+      (entries) => {
+        // Every answer, as in AnimatedSection.
+        if (entries.some((e) => e.isIntersecting)) {
           setIsVisible(true);
           observer.unobserve(element);
         }

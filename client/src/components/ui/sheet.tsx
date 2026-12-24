@@ -5,6 +5,7 @@ import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { RememberOpener, useOpener } from "@/components/ui/opener";
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />;
@@ -48,10 +49,12 @@ function SheetContent({
   className,
   children,
   side = "right",
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left";
 }) {
+  const opener = useOpener(onCloseAutoFocus);
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -70,7 +73,9 @@ function SheetContent({
           className
         )}
         {...props}
+        onCloseAutoFocus={opener.onCloseAutoFocus}
       >
+        <RememberOpener into={opener.into} />
         {children}
         {/* no-touch-extend: the hub's touch rule made this position: relative on
             phones, which dropped it to the foot of the sheet. size-8, as the
@@ -84,11 +89,16 @@ function SheetContent({
   );
 }
 
-function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
+function SheetHeader({ className, style, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="sheet-header"
-      className={cn("flex flex-col gap-1.5 p-4", className)}
+      // shrink-0: in a sheet that scrolls, the header was squeezed to 33px
+      // and its title, sentence and rule ran over each other. The room for
+      // the close button is a style, not pr-12: a caller's own p- or px-
+      // replaced pr-12 in 6 of 11 headers (review of PR 301).
+      className={cn("flex shrink-0 flex-col gap-1.5 p-4", className)}
+      style={{ paddingInlineEnd: "3rem", ...style }}
       {...props}
     />
   );

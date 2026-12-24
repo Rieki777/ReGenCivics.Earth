@@ -1040,13 +1040,15 @@ export default function GlobeMap({ fullPage = false }: { fullPage?: boolean }) {
   // doesn't rebuild every marker and replay the sprout animation.
   const visibleIdsKey = useMemo(() => filteredEntities.map((e) => e.id).join("|"), [filteredEntities]);
 
-  // Counts for filter tabs
+  // Counts for filter tabs: of what the list shows, so past projects count only
+  // when they are switched on. "All (29)" sat above a list of 24.
+  const countable = useMemo(() => (showInactive ? allEntities : allEntities.filter((e) => !e.inactive)), [allEntities, showInactive]);
   const counts = useMemo(() => ({
-    all: allEntities.length,
-    land_project: allEntities.filter((e) => e.type === "land_project").length,
-    organization: allEntities.filter((e) => e.type === "organization").length,
-    applicant: allEntities.filter((e) => e.type === "applicant").length,
-  }), [allEntities]);
+    all: countable.length,
+    land_project: countable.filter((e) => e.type === "land_project").length,
+    organization: countable.filter((e) => e.type === "organization").length,
+    applicant: countable.filter((e) => e.type === "applicant").length,
+  }), [countable]);
 
   // Initialize globe - re-create when isMobile changes
   useEffect(() => {
@@ -1526,7 +1528,7 @@ export default function GlobeMap({ fullPage = false }: { fullPage?: boolean }) {
               <FilterTab
                 key={f}
                 label={f === "all" ? "All" : f === "land_project" ? "Land Projects" : f === "organization" ? "Organizations" : "Applicants"}
-                count={f === "all" ? allEntities.length : allEntities.filter(e => e.type === f).length}
+                count={counts[f]}
                 active={filter === f}
                 onClick={() => setFilter(f)}
                 color={f === "all" ? "bg-white/20 text-white" : f === "land_project" ? "bg-[#4a7c59] text-white" : f === "organization" ? "bg-[#d4a574] text-[#1a472a]" : "bg-[#f0f7f0] text-[#1a472a]"}

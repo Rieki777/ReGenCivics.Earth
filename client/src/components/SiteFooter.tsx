@@ -20,9 +20,11 @@ import { FooterSearch } from "@/components/FooterSearch";
 import { PWAInstallButton } from "@/components/PWAInstallButton";
 import { NewsletterSignupInline } from "@/components/NewsletterSignup";
 import { HoverPreview } from "@/components/HoverPreview";
+import { useAuth } from "@/_core/hooks/useAuth";
 
 export default function SiteFooter() {
   const [gratitudeOpen, setGratitudeOpen] = useState(false);
+  const { user } = useAuth();
 
   // Global open hook: the mobile FAB (WizardRadialMenu) and anything else
   // can open the send-gratitude flow from any page by dispatching
@@ -55,9 +57,9 @@ export default function SiteFooter() {
         </div>
 
         {/* Primary actions nav for sitelink signals */}
-        <nav aria-label="Primary actions" className="flex flex-wrap justify-center gap-4 mb-8">
-          <Link href="/community" className="text-[#7dd87d] hover:text-white text-sm font-medium transition-colors py-1.5 px-3">
-            Sign In
+        <nav aria-label="Primary actions" className="flex flex-wrap items-center justify-center gap-4 mb-8">
+          <Link href={user ? "/profile" : "/sign-in"} className="text-[#7dd87d] hover:text-white text-sm font-medium transition-colors py-1.5 px-3">
+            {user ? "Your Profile" : "Sign In"}
           </Link>
           <Link href="/apply" className="text-[#7dd87d] hover:text-white text-sm font-medium transition-colors py-1.5 px-3">
             Apply

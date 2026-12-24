@@ -113,3 +113,26 @@ export function bioregionCentroid(slug: string | null | undefined): BioregionCen
   if (!slug) return null;
   return BIOREGION_CENTROIDS[slug] ?? null;
 }
+
+const rad = (degrees: number) => (degrees * Math.PI) / 180;
+
+/** How far apart two places are, in kilometres, over the globe. */
+function kilometres(a: BioregionCentroid, b: BioregionCentroid): number {
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/**
+ * The bioregions whose centres lie closest to a place, nearest first. The
+ * centres are rough, so these are for someone to choose from, never an answer.
+ */
+export function nearestBioregions<T extends { slug: string | null }>(all: readonly T[], here: BioregionCentroid, howMany = 4): T[] {
+  return all
+    .flatMap((b) => {
+      const centre = bioregionCentroid(b.slug);
+      return centre ? [{ b, km: kilometres(here, centre) }] : [];
+    })
+    .sort((x, y) => x.km - y.km)
+    .slice(0, howMany)
+    .map(({ b }) => b);
+}

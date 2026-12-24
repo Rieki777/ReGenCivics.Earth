@@ -124,7 +124,8 @@ export function CalendarOptionCard({
   children,
   highlight = false,
 }: {
-  step: number;
+  /** Left out when there is only one. */
+  step?: number;
   title: string;
   blurb: string;
   children: React.ReactNode;
@@ -139,9 +140,11 @@ export function CalendarOptionCard({
       }`}
     >
       <div className="flex items-center gap-2 mb-2">
-        <span className="w-6 h-6 rounded-full bg-[#7dd87d] text-[#1a472a] text-xs font-bold flex items-center justify-center flex-shrink-0">
-          {step}
-        </span>
+        {step != null && (
+          <span className="w-6 h-6 rounded-full bg-[#7dd87d] text-[#1a472a] text-xs font-bold flex items-center justify-center flex-shrink-0">
+            {step}
+          </span>
+        )}
         <h3 className="text-lg font-bold text-white">{title}</h3>
       </div>
       <p className="text-white/70 text-sm mb-4 flex-1">{blurb}</p>

@@ -6,6 +6,7 @@ import { getDb } from "../db";
 import { TRPCError } from "@trpc/server";
 import { eq, sql } from "drizzle-orm";
 import { newsletterSubscribers } from "../../drizzle/schema";
+import { ASKED_FOR_DATES, CONFIRM_LETTER, CONFIRM_SUBJECT } from "../db/newsletter";
 import { checkRateLimit } from "../rate-limit";
 import { notifyOwner } from "../_core/notification";
 import { ENV } from "../_core/env";
@@ -45,25 +46,31 @@ export const newsletterRouter = router({
     .input(z.object({
       email: z.string().email(),
       name: z.string().optional(),
-      source: z.enum(["homepage", "investor_form", "connect_form", "apply_form", "footer", "exit_intent", "other"]).default("other"),
+      // quiet_schedule: they want the next session dates, whether or not they
+      // are already on the newsletter, so the letter below is logged as theirs.
+      source: z.enum(["homepage", "investor_form", "connect_form", "apply_form", "footer", "exit_intent", "other", "quiet_schedule"]).default("other"),
     }))
     .mutation(async ({ ctx, input }) => {
       await checkRateLimit(ctx, "newsletter_subscribe");
       const subscriberId = await db.createNewsletterSubscriber({
         email: input.email,
         name: input.name || null,
-        source: input.source,
+        source: input.source === "quiet_schedule" ? "other" : input.source,
         isActive: 0, // pending email confirmation (GDPR double opt-in)
       });
+      const dates = input.source === "quiet_schedule";
 
       // Sign a 24h confirmation JWT and send email (best-effort)
       try {
-        const token = await signEmailLink({ email: input.email, purpose: "newsletter-confirm" }, "24h");
+        const token = await signEmailLink({ email: input.email, purpose: "newsletter-confirm", ...(dates ? { dates } : {}) }, "24h");
         const confirmUrl = `${ENV.appUrl}/newsletter/confirm?token=${encodeURIComponent(token)}`;
         const { sendEmail } = await import("../_core/email");
         await sendEmail({
           to: input.email,
-          subject: 'Confirm your ReGen Civics newsletter subscription',
+          // The log is how the letter about the next dates finds them (datesSignupAudience).
+          template: CONFIRM_LETTER,
+          inquiryType: dates ? ASKED_FOR_DATES : undefined,
+          subject: CONFIRM_SUBJECT,
           html: `
             <h2>Welcome to the ReGen Civics newsletter!</h2>
             <p>Click the button below to confirm your subscription and stay informed about the ReGenerative Renaissance.</p>
@@ -91,7 +98,7 @@ export const newsletterRouter = router({
         if (!payload || payload.purpose !== "newsletter-confirm" || typeof payload.email !== "string") {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid confirmation token" });
         }
-        await db.activateNewsletterSubscriber(payload.email);
+        await db.activateNewsletterSubscriber(payload.email, payload.dates === true);
         return { success: true };
       } catch (err) {
         if (err instanceof TRPCError) throw err;

@@ -62,7 +62,7 @@ describe("the form on /schedule, to hear when dates return", () => {
     fireEvent.change(field, { target: { value: "a@example.com" } });
     fireEvent.submit(field.closest("form")!);
     expect((await screen.findByRole("alert")).textContent).toBe(words);
-    expect(site.to("newsletter.subscribe")).toEqual([{ email: "a@example.com", source: "other" }]);
+    expect(site.to("newsletter.subscribe")).toEqual([{ email: "a@example.com", source: "quiet_schedule" }]);
   });
 });
 

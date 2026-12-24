@@ -12,14 +12,19 @@ import {
   MARKETING_PAUSE_DAYS,
   type EmailTopicKey,
 } from "../../shared/emailPrefs";
-import { emailsBlockingTopic, getNewsletterSubscriberByEmail, getSubscribersForTopic, updateNewsletterPrefs } from "../db/newsletter";
+import { emailsBlockingTopic, optedOut, ensurePrefsRow, getNewsletterSubscriberByEmail, getSubscribersForTopic, updateNewsletterPrefs } from "../db/newsletter";
 import { ENV } from "../_core/env";
 
 const PREFS_PURPOSE = "newsletter-prefs";
-const PREFS_TTL = "365d";
+const PREFS_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 
-export async function buildPrefsToken(email: string): Promise<string> {
-  return signEmailLink({ email, purpose: PREFS_PURPOSE }, PREFS_TTL);
+/**
+ * `from` is when the link was signed. A letter that may be sent again gives a
+ * fixed one, so the second try is the first one word for word and the mail
+ * service answers for it as it did, or should have, the first time.
+ */
+export async function buildPrefsToken(email: string, from: Date = new Date()): Promise<string> {
+  return signEmailLink({ email, purpose: PREFS_PURPOSE }, new Date(from.getTime() + PREFS_TTL_MS));
 }
 
 const LEGACY_UNSUB_PURPOSE = "newsletter-unsubscribe";
@@ -41,9 +46,9 @@ export function previewManagePreferencesUrl(opts?: { mute?: EmailTopicKey }): st
 
 export async function managePreferencesUrl(
   email: string,
-  opts?: { mute?: EmailTopicKey },
+  opts?: { mute?: EmailTopicKey; from?: Date },
 ): Promise<string> {
-  const token = await buildPrefsToken(email);
+  const token = await buildPrefsToken(email, opts?.from);
   const url = new URL("/email-preferences", ENV.appUrl);
   url.searchParams.set("token", token);
   if (opts?.mute && isEmailTopicKey(opts.mute)) url.searchParams.set("mute", opts.mute);
@@ -56,7 +61,7 @@ export async function audienceForTopic(topic: EmailTopicKey, opts?: { sources?: 
 }
 
 /** Newsletter identities that muted, paused, or unsubscribed from this topic. */
-export { emailsBlockingTopic };
+export { emailsBlockingTopic, optedOut };
 
 export type PublicPrefs = {
   email: string;
@@ -65,12 +70,29 @@ export type PublicPrefs = {
   topics: Record<EmailTopicKey, boolean>;
 };
 
+/**
+ * What someone gets who has no newsletter row: an accepted project's Season
+ * letters. Until 2026-12-23 their "Manage email preferences" link answered
+ * "invalid or has expired", so they had no way to stop them.
+ */
+const WITHOUT_A_ROW = { isActive: 1, marketingPausedUntil: null, prefSeasonal: 0, prefOpenAccess: 0, prefSeason2: 1, prefEvents: 0, notifyRecordings: 0 };
+
 export async function loadPrefsForToken(token: string): Promise<PublicPrefs | null> {
   const email = await verifyPrefsToken(token);
   if (!email) return null;
   const sub = await getNewsletterSubscriberByEmail(email);
-  if (!sub) return null;
+  // A sign-up nobody confirmed is no choice. Its page said "Community mail is
+  // off" to a project whose letters were on their way.
+  if (!sub || (sub.isActive === 0 && sub.updatedAt <= sub.createdAt)) return serializePrefs({ email, ...WITHOUT_A_ROW });
   return serializePrefs(sub);
+}
+
+/** Save a choice made through a signed link, and say what the person gets now. */
+async function choose(email: string, patch: Parameters<typeof updateNewsletterPrefs>[1]): Promise<PublicPrefs | null> {
+  await ensurePrefsRow(email);
+  await updateNewsletterPrefs(email, patch);
+  const sub = await getNewsletterSubscriberByEmail(email);
+  return sub ? serializePrefs(sub) : null;
 }
 
 function serializePrefs(sub: {
@@ -101,15 +123,13 @@ export async function saveTopicPrefs(
   email: string,
   topics: Record<EmailTopicKey, boolean>,
 ): Promise<PublicPrefs | null> {
-  await updateNewsletterPrefs(email, {
+  return choose(email, {
     prefSeasonal: topics.seasonal ? 1 : 0,
     prefOpenAccess: topics.open_access ? 1 : 0,
     prefSeason2: topics.season2 ? 1 : 0,
     prefEvents: topics.events ? 1 : 0,
     notifyRecordings: topics.recordings ? 1 : 0,
   });
-  const sub = await getNewsletterSubscriberByEmail(email);
-  return sub ? serializePrefs(sub) : null;
 }
 
 export async function muteTopic(email: string, topic: EmailTopicKey): Promise<PublicPrefs | null> {
@@ -119,28 +139,20 @@ export async function muteTopic(email: string, topic: EmailTopicKey): Promise<Pu
   if (topic === "season2") patch.prefSeason2 = 0;
   if (topic === "events") patch.prefEvents = 0;
   if (topic === "recordings") patch.notifyRecordings = 0;
-  await updateNewsletterPrefs(email, patch);
-  const sub = await getNewsletterSubscriberByEmail(email);
-  return sub ? serializePrefs(sub) : null;
+  return choose(email, patch);
 }
 
 export async function pauseCommunityMail(email: string, days: number): Promise<PublicPrefs | null> {
   const until = days > 0 ? new Date(Date.now() + days * 24 * 60 * 60 * 1000) : null;
-  await updateNewsletterPrefs(email, { marketingPausedUntil: until });
-  const sub = await getNewsletterSubscriberByEmail(email);
-  return sub ? serializePrefs(sub) : null;
+  return choose(email, { marketingPausedUntil: until });
 }
 
 export async function unsubscribeAllCommunity(email: string): Promise<PublicPrefs | null> {
-  await updateNewsletterPrefs(email, { isActive: 0 });
-  const sub = await getNewsletterSubscriberByEmail(email);
-  return sub ? serializePrefs(sub) : null;
+  return choose(email, { isActive: 0 });
 }
 
 export async function resubscribeCommunity(email: string): Promise<PublicPrefs | null> {
-  await updateNewsletterPrefs(email, { isActive: 1, marketingPausedUntil: null });
-  const sub = await getNewsletterSubscriberByEmail(email);
-  return sub ? serializePrefs(sub) : null;
+  return choose(email, { isActive: 1, marketingPausedUntil: null });
 }
 
 export const PREFS_TOPIC_KEYS = EMAIL_TOPIC_KEYS;

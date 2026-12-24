@@ -15,22 +15,8 @@ import {
 import { FOLLOW, GIVE_LEND, LINK, OFFER_FORM, OFFER_LIMIT, TOKEN_HELD_LINE, TOKEN_LINE, TOKEN_PRACTICE_LINE, LOAN_RISK_LINE } from '@shared/crowdpoolCopy';
 import { dayBefore, localToday } from '@shared/crowdpoolNeedAction';
 
-/**
- * What tRPC sends when submitContribution's input check refuses: zod's
- * issue list as JSON text (the fields and rules as campaigns.ts has them).
- */
-function zodRefusal(input: Record<string, unknown>): string {
-  const schema = z.object({
-    contributorName: z.string().min(1).max(255).optional(),
-    contributorEmail: z.string().email().optional(),
-    hoursPerWeek: z.number().int().min(1).max(168).optional(),
-    durationMonths: z.number().int().min(1).max(120).optional(),
-    estimatedValue: z.number().min(0).max(10_000_000).optional(),
-  });
-  const result = schema.safeParse(input);
-  if (result.success) throw new Error('expected a refusal');
-  return result.error.message;
-}
+/** What a page gets when submitContribution's input check refuses (server/_core/error-words.ts). */
+const refused = (field: string) => ({ message: 'Please check what you filled in, and try again.', data: { code: 'BAD_REQUEST', field } });
 
 const mockMutate = vi.fn();
 const mockMutateAsync = vi.fn();
@@ -474,14 +460,12 @@ describe('ContributionModal', () => {
       render(<ContributionModal {...defaultProps} need={seedTrays} />);
       fillContact();
       fireEvent.click(screen.getByRole('button', { name: 'Send my offer' }));
-      const zodText = zodRefusal({ contributorEmail: 'sam@mail.c' });
-      act(() => submitOnError?.({ message: zodText, data: { code: 'BAD_REQUEST' } }));
+      act(() => submitOnError?.(refused('contributorEmail')));
       expect(document.getElementById('offer-email-error')?.textContent).toBe(OFFER_FORM.emailInvalid);
       await waitFor(() => expect(screen.getByLabelText('Email *')).toHaveFocus());
       expect(screen.queryByTestId('offer-submit-error')).toBeNull();
-      expect(document.body.textContent).not.toContain('invalid_format');
       expect(toastMock.error).toHaveBeenCalledWith(OFFER_FORM.emailInvalid);
-      expect(toastMock.error).not.toHaveBeenCalledWith(zodText);
+      expect(toastMock.error).toHaveBeenCalledTimes(1);
       expect((screen.getByLabelText('Name *') as HTMLInputElement).value).toBe('Ada');
     });
 
@@ -490,10 +474,8 @@ describe('ContributionModal', () => {
       fillContact();
       fireEvent.click(screen.getByRole('button', { name: 'Send my offer' }));
       // An offer on a need has no value field.
-      const zodText = zodRefusal({ estimatedValue: MAX_OFFER_VALUE + 1 });
-      act(() => submitOnError?.({ message: zodText, data: { code: 'BAD_REQUEST' } }));
+      act(() => submitOnError?.(refused('estimatedValue')));
       expect(screen.getByTestId('offer-submit-error').textContent).toBe(OFFER_FORM.checkForm);
-      expect(document.body.textContent).not.toContain('too_big');
       expect(toastMock.error).toHaveBeenCalledWith(OFFER_FORM.checkForm);
     });
   });
@@ -510,15 +492,13 @@ describe('ContributionModal', () => {
       }
     });
 
-    it('reads a zod issue list and leaves every other refusal alone', () => {
-      expect(inputRefusal(zodRefusal({ contributorEmail: 'x@y.c' }))).toEqual({ field: 'email', message: OFFER_FORM.emailInvalid });
-      expect(inputRefusal(zodRefusal({ hoursPerWeek: 500 }))).toEqual({ field: 'hours', message: OFFER_FORM.hours(168) });
-      expect(inputRefusal(zodRefusal({ durationMonths: 500 }))).toEqual({ field: 'months', message: OFFER_FORM.months });
-      expect(inputRefusal(zodRefusal({ estimatedValue: MAX_OFFER_VALUE + 1 }))).toEqual({ field: 'value', message: OFFER_FORM.valueTooHigh });
-      expect(inputRefusal(zodRefusal({ contributorName: 'x'.repeat(300) }))).toEqual({ field: null, message: OFFER_FORM.checkForm });
-      expect(inputRefusal('[not json')).toBeNull();
-      expect(inputRefusal(OFFER_LIMIT.connection(3))).toBeNull();
-      expect(inputRefusal(GIVE_LEND.pastDate)).toBeNull();
+    it("puts the sheet's own words on the field the server names, and leaves every other refusal alone", () => {
+      expect(inputRefusal('contributorEmail')).toEqual({ field: 'email', message: OFFER_FORM.emailInvalid });
+      expect(inputRefusal('hoursPerWeek')).toEqual({ field: 'hours', message: OFFER_FORM.hours(168) });
+      expect(inputRefusal('durationMonths')).toEqual({ field: 'months', message: OFFER_FORM.months });
+      expect(inputRefusal('estimatedValue')).toEqual({ field: 'value', message: OFFER_FORM.valueTooHigh });
+      expect(inputRefusal('contributorName')).toBeNull();
+      expect(inputRefusal(undefined)).toBeNull();
     });
   });
 

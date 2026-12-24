@@ -36,15 +36,15 @@ import { logger } from "../_core/logger";
 import { applyLivePause, livePauseStatus } from "../lib/livePause";
 import { liveSeriesOf } from "@shared/livePause";
 import { buildAutoReminderHtml, reminderJoinUrl, reminderUnsubscribeUrl } from "../lib/eventReminderEmail";
-import { audienceForTopic, buildPrefsToken, emailsBlockingTopic, managePreferencesUrl } from "../lib/emailPrefs";
+import { audienceForTopic, buildPrefsToken, emailsBlockingTopic, managePreferencesUrl, optedOut } from "../lib/emailPrefs";
 import type { EmailTopicKey } from "@shared/emailPrefs";
 import { ALWAYS_INCLUDE_REMINDER_RECIPIENTS, isAlwaysIncluded } from "../lib/reminderAlwaysInclude";
+import { inSeasonTwo } from "@shared/incubatorSeason";
 import {
   audienceIncludesEventSignups,
   canEnableAutoReminders,
   defaultAudienceMode,
   dueOffsets,
-  isDuplicateKeyError,
   isOpenForUpcomingReminders,
   mergeRecipients,
   offsetSubjectFromRemaining,
@@ -54,6 +54,7 @@ import {
   type CustomAudienceConfig,
   type ReminderRecipient,
 } from "@shared/eventAutoReminders";
+import { isDuplicate } from "../lib/isDuplicate";
 
 const log = logger("event-auto-reminders");
 
@@ -174,8 +175,31 @@ export async function listEnabledAutoReminderEventIds(): Promise<Set<number>> {
   return new Set(rows.map((r) => r.eventId));
 }
 
+/**
+ * The accepted projects: those in Season Two (inSeasonTwo), and those the
+ * Season's mail leaves out because their application carries another number.
+ * Every accepted application counted until 2026-12-23, so Season 1's got
+ * Season 2's reminders. Season 1's own rows are over, not left out by mistake.
+ */
+export async function season2Projects(database: NonNullable<Awaited<ReturnType<typeof getDb>>>) {
+  const rows = await database
+    .select({
+      email: users.email, name: users.name,
+      project: applications.projectName, season: applications.season, submittedAt: applications.submittedAt, status: applications.status,
+    })
+    .from(applications)
+    .innerJoin(users, eq(users.id, applications.userId))
+    .where(inArray(applications.status, ["approved", "active"]));
+  return {
+    projects: rows.filter(inSeasonTwo).map(({ email, name }) => ({ email, name })),
+    leftOut: rows.filter((r) => !inSeasonTwo(r) && (r.status === "approved" || r.season !== 1)),
+  };
+}
+
 export async function resolveAutoReminderRecipients(opts: {
   eventId: number;
+  /** For a notice about several sessions at once: whoever signed up for any of these hears too. */
+  signupsOf?: readonly number[];
   audienceMode: AutoReminderAudienceMode;
   audienceConfig?: CustomAudienceConfig | null;
 }): Promise<ReminderRecipient[]> {
@@ -185,34 +209,35 @@ export async function resolveAutoReminderRecipients(opts: {
   const groups: Array<Array<{ email?: string | null; name?: string | null }>> = [];
 
   const loadSeason2Approved = async () => {
-    const rows = await database
-      .select({
-        email: users.email,
-        name: users.name,
-      })
-      .from(applications)
-      .leftJoin(users, eq(users.id, applications.userId))
-      .where(inArray(applications.status, ["approved", "active"]));
-    groups.push(rows);
+    groups.push((await season2Projects(database)).projects);
   };
 
   const loadOpenAccess = async () => {
     groups.push(await audienceForTopic("open_access"));
   };
 
-  const loadEventSignups = async (eventId: number) => {
-    return database
+  // Someone who has turned these emails off since they signed up gets no more
+  // of them. Signing up again after that is the newer choice, and counts.
+  const loadEventSignups = async (eventIds: readonly number[]) => {
+    const [signups, off] = await Promise.all([
+      signedUpFor(eventIds),
+      opts.audienceMode === "season2_approved" ? new Map<string, Date>() : optedOut(communityTopicForAudience(opts.audienceMode)),
+    ]);
+    return signups.filter((s) => !(off.get(s.email.trim().toLowerCase())! > s.createdAt));
+  };
+  const signedUpFor = (eventIds: readonly number[]) =>
+    database
       .select({
         email: eventSignups.email,
         name: eventSignups.name,
+        createdAt: eventSignups.createdAt,
       })
       .from(eventSignups)
       .where(and(
-        eq(eventSignups.eventId, eventId),
+        inArray(eventSignups.eventId, [...eventIds]),
         eq(eventSignups.signupType, "reminder"),
         isNull(eventSignups.cancelledAt),
       ));
-  };
 
   if (opts.audienceMode === "season2_approved") {
     await loadSeason2Approved();
@@ -261,7 +286,7 @@ export async function resolveAutoReminderRecipients(opts: {
   }
 
   if (audienceIncludesEventSignups(opts.audienceMode)) {
-    groups.push(await loadEventSignups(opts.eventId));
+    groups.push(await loadEventSignups([opts.eventId, ...(opts.signupsOf ?? [])]));
   }
 
   // Last, so a person who is also in the real audience keeps that entry.
@@ -288,7 +313,7 @@ async function acquireOffset(eventId: number, offsetMinutes: number, now: Date):
     });
     return "owned";
   } catch (err) {
-    if (!isDuplicateKeyError(err)) throw err;
+    if (!isDuplicate(err)) throw err;
   }
   const [row] = await database
     .select({
@@ -357,7 +382,7 @@ async function rememberDeliveries(eventId: number, offsetMinutes: number, emails
     try {
       await database.insert(eventAutoReminderDeliveries).values({ eventId, offsetMinutes, email });
     } catch (err) {
-      if (!isDuplicateKeyError(err)) throw err;
+      if (!isDuplicate(err)) throw err;
     }
   }
 }

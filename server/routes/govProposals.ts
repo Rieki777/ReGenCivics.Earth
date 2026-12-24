@@ -11,6 +11,8 @@ import { eq, and, or, desc, sql, count, notInArray } from "drizzle-orm";
 import { govProposals, govComments, govVotes, users } from "../../drizzle/schema";
 import { isAdminUser } from "../lib/public-projection";
 import type { TrpcContext } from "../_core/context";
+import { writingProcedure } from "../lib/mayWrite";
+import { isDuplicate } from "../lib/isDuplicate";
 
 /**
  * Statuses a proposal is not published in.
@@ -103,7 +105,7 @@ export const govProposalsRouter = router({
     }),
 
   /** Create a new proposal (starts as draft). */
-  create: protectedProcedure
+  create: writingProcedure
     .input(z.object({
       tenantId: z.number().int().positive(),
       title: z.string().min(5).max(500),
@@ -190,7 +192,7 @@ export const govProposalsRouter = router({
           weight: 1,
         } as any);
       } catch (err: any) {
-        if (err?.code === "ER_DUP_ENTRY") {
+        if (isDuplicate(err)) {
           await db.update(govVotes).set({
             stance: input.stance,
             reason: input.reason ?? null,
@@ -204,7 +206,7 @@ export const govProposalsRouter = router({
     }),
 
   /** Add a comment (threaded, one level deep). */
-  addComment: protectedProcedure
+  addComment: writingProcedure
     .input(z.object({
       proposalId: z.number().int().positive(),
       body: z.string().min(1).max(10000),

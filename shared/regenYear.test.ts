@@ -18,7 +18,7 @@ import {
   intakeStatus,
 } from "./applicationWindow";
 import { REGEN_LANDS, guessLandFromTimeZone } from "./regenYear";
-import { SEASON_2_ROLLING, currentIncubatorSeason } from "./incubatorSeason";
+import { SEASON_2_ROLLING, currentIncubatorSeason, inSeasonTwo } from "./incubatorSeason";
 import { defaultCrowdpoolOpening } from "./crowdpoolCalendar";
 
 const at = (iso: string) => new Date(`${iso}T12:00:00Z`);
@@ -234,6 +234,17 @@ describe("the intake follows the wheel", () => {
     expect(currentIncubatorSeason(at("2026-10-15"))).toBe(2);
     expect(currentIncubatorSeason(new Date("2027-03-21T06:59:59Z"))).toBe(2);
     expect(currentIncubatorSeason(new Date("2027-03-21T07:00:00Z"))).toBe(3);
+  });
+
+  it("counts the applications of the last week of September in, whatever number they carry", () => {
+    const sent = (season: number | null, submittedAt: string | null) => inSeasonTwo({ season, submittedAt: submittedAt ? new Date(submittedAt) : null });
+    expect(sent(2, "2026-08-01T12:00:00Z")).toBe(true);
+    expect(sent(3, "2026-09-25T12:00:00Z")).toBe(true);
+    // Midnight Pacific on October 1.
+    expect(sent(3, "2026-10-01T06:59:59Z")).toBe(true);
+    expect(sent(3, "2026-10-01T07:00:00Z")).toBe(false);
+    expect(sent(3, "2027-04-02T12:00:00Z")).toBe(false);
+    for (const other of [sent(1, "2026-03-14T12:00:00Z"), sent(null, "2026-09-25T12:00:00Z"), sent(3, null)]) expect(other).toBe(false);
   });
 
   it("closes the rolling window with the crowdpooling round's default opening day", () => {

@@ -4,6 +4,7 @@
  */
 
 import { trpc } from "@/lib/trpc";
+import { decodeEntities } from "@/utils/sanitize";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { SEO } from "@/components/SEO";
@@ -40,7 +41,7 @@ export default function UserForumProfile() {
   const isOwnProfile = currentUser?.id === userId;
   const data = profileQuery.data;
 
-  // Person-level mute: their mentions/replies stop notifying or emailing you.
+  // Person-level mute: their mentions/replies stop notifying or emailing you, and they can't message you.
   const utils = trpc.useUtils();
   const { data: myMutes } = trpc.notifications.mutes.listMine.useQuery(undefined, {
     enabled: isAuthenticated && !isOwnProfile,
@@ -148,7 +149,7 @@ export default function UserForumProfile() {
                 }}
                 className="border-white/20 text-white/70 hover:bg-white/10"
                 aria-pressed={isMuted}
-                title={isMuted ? 'Their mentions and replies will notify you again' : 'Their mentions and replies will stop notifying you'}
+                title={isMuted ? 'They can write to you again, and their mentions and replies will notify you' : "Their mentions and replies will stop notifying you, and they can't write to you"}
               >
                 {isMuted ? <><Volume2 className="w-3 h-3 mr-1" /> Unmute</> : <><VolumeX className="w-3 h-3 mr-1" /> Mute</>}
               </Button>
@@ -226,10 +227,10 @@ export default function UserForumProfile() {
               {data.recentPosts.map((post) => (
                 <Link
                   key={post.id}
-                  href={`/community/p/${post.id}`}
+                  href={`/community/post/${post.id}`}
                   className="block bg-white/5 hover:bg-white/8 border border-white/10 rounded-xl p-4 transition-colors"
                 >
-                  <h3 className="text-white font-medium text-sm mb-1">{post.title}</h3>
+                  <h3 className="text-white font-medium text-sm mb-1">{decodeEntities(post.title)}</h3>
                   <div className="flex items-center gap-3 text-xs text-white/60">
                     <span>{post.replyCount} replies</span>
                     <span>{post.viewCount} views</span>
@@ -251,10 +252,10 @@ export default function UserForumProfile() {
               {data.recentReplies.map((reply) => (
                 <Link
                   key={reply.id}
-                  href={`/community/p/${reply.postId}`}
+                  href={`/community/post/${reply.postId}`}
                   className="block bg-white/5 hover:bg-white/8 border border-white/10 rounded-xl p-4 transition-colors"
                 >
-                  <p className="text-white/70 text-sm line-clamp-2">{reply.content}</p>
+                  <p className="text-white/70 text-sm line-clamp-2">{decodeEntities(reply.content)}</p>
                   <div className="flex items-center gap-3 text-xs text-white/60 mt-1">
                     <span>{new Date(reply.createdAt).toLocaleDateString()}</span>
                   </div>

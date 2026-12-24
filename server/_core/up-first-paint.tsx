@@ -22,11 +22,28 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
 import { getUpQuest, upNextGameChip } from "@shared/upGame";
 import { UP_NAV, upBrandImg } from "@shared/upRoutes";
+import { NO_UP_WORDS, type UpWords } from "@shared/upWords";
 import { UpHomeHero } from "../../client/src/pages/up/UpHomeHero";
 import { UpQuestsView } from "../../client/src/pages/up/UpQuestsView";
 import { UpQuestView } from "../../client/src/pages/up/UpQuestView";
+import { UpWordsProvider } from "../../client/src/pages/up/UpWords";
 
 export const UP_FIRST_PAINT_ID = "up-first-paint";
+
+/**
+ * Draws the words again, in Averta, as soon as Averta arrives. A slow phone
+ * shows this drawing in its own font first, and a font swapped in place counts
+ * for nothing as a paint. The first Averta paint was then the app's copy, and
+ * wherever Averta set a paragraph or the heading a little larger, the page's
+ * largest paint waited for the app: 4 to 6 seconds on the Quest pages, where
+ * the words were there after 2 (2026-12-23). Nothing moves, because the font
+ * has already changed. What someone has focused or selected is left alone.
+ */
+export const UP_REPAINT_JS =
+  `document.fonts&&document.fonts.addEventListener("loadingdone",function(){` +
+  `var d=document.getElementById("${UP_FIRST_PAINT_ID}"),s=getSelection();` +
+  `if(d)d.querySelectorAll("main h1,main p").forEach(function(e){` +
+  `if(!e.contains(document.activeElement)&&!(s&&s.rangeCount&&s.containsNode(e,true)))e.replaceWith(e.cloneNode(true))})})`;
 
 /** Text and attribute escaping, as React does it. */
 function esc(s: string): string {
@@ -78,12 +95,13 @@ function pageFor(appPath: string, signedIn: boolean, now: Date): ReactElement | 
  * <main>. Undefined for a page the server doesn't draw. `appPath` is relative
  * to the UP root (upAppPath in shared/upRoutes.ts). The block says when it was
  * drawn for a visitor without a session, because the home page shows its
- * signed-out view at once to them (SERVED_SIGNED_OUT in UpHome.tsx).
+ * signed-out view at once to them (SERVED_SIGNED_OUT in UpHome.tsx). `words`
+ * are the ones an editor changed, the same set applyUpShell puts in the page.
  */
 export function upFirstPaintHtml(
   base: string,
   appPath: string,
-  { signedIn = false, now = new Date() }: { signedIn?: boolean; now?: Date } = {},
+  { signedIn = false, now = new Date(), words = NO_UP_WORDS }: { signedIn?: boolean; now?: Date; words?: UpWords } = {},
 ): string | undefined {
   const page = pageFor(appPath, signedIn, now);
   if (!page) return undefined;
@@ -91,7 +109,7 @@ export function upFirstPaintHtml(
   try {
     body = renderToStaticMarkup(
       <Router base={base} ssrPath={base + appPath}>
-        {page}
+        <UpWordsProvider value={words}>{page}</UpWordsProvider>
       </Router>,
     );
   } catch (err) {
@@ -104,6 +122,7 @@ export function upFirstPaintHtml(
     `<a href="#up-main" class="up-skip-link">Skip to main content</a>` +
     upNavHtml(base, appPath, now) +
     `<main id="up-main" class="up-main">${body}</main>` +
+    `<script nonce="{{NONCE}}">${UP_REPAINT_JS}</script>` +
     `</div>`
   );
 }

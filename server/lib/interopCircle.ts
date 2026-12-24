@@ -33,8 +33,11 @@ import { getSiteSettings } from "./siteSettings";
 import { isMissingSchema } from "./schemaTolerance";
 import { sendEmail, APP_BASE_URL } from "../_core/email";
 import { withJobLock } from "./jobLock";
+import { providerAccepted } from "./emailAttempt";
+import { anyoneReminded, letterReaders } from "./returnLetterLog";
 import { buildPrefsToken } from "./emailPrefs";
 import { SESSION_TIME_ZONE, zoneName } from "@shared/sessionClock";
+import { letterGoingOut, parseReturnLetterState, parseSeasonReturn, returnLetterWaiting } from "@shared/seasonReturn";
 import {
   INTEROP_APPLIED_SETTING,
   INTEROP_CIRCLE_DESCRIPTION,
@@ -47,6 +50,9 @@ import {
   INTEROP_PAUSED_SETTING,
   INTEROP_PIN_SETTING,
   INTEROP_REMINDER_OFFSETS,
+  INTEROP_RETURN_LETTER_SETTING,
+  INTEROP_RETURN_SETTING,
+  INTEROP_SLOTS_SETTING,
   INTEROP_SLOT_KEYS,
   isPausedValue,
 
@@ -55,6 +61,7 @@ import {
   slotStartInWeek,
   isInteropSlotKey,
   leadingSlot,
+  parseOfferedSlots,
   parseSlots,
   resolveCircleSlot,
   upcomingSlotStarts,
@@ -193,8 +200,8 @@ function circleEmailShell(heading: string, bodyHtml: string, footerHtml: string)
  * browser history, referrers and server logs. The token proves the caller read
  * mail sent to that address, and proves nothing else.
  */
-export async function unsubscribeLink(email: string): Promise<string> {
-  const token = await buildPrefsToken(email);
+export async function unsubscribeLink(email: string, from?: Date): Promise<string> {
+  const token = await buildPrefsToken(email, from);
   return `${APP_BASE_URL}/interop-sessions?leave=${encodeURIComponent(token)}`;
 }
 
@@ -257,7 +264,7 @@ async function currentMembers(database: Db, excludeIds: number[]) {
   const latest = await latestSignupRowId(database, excludeIds);
   if (latest == null) return [];
   return database
-    .select({ email: eventSignups.email, name: eventSignups.name })
+    .select({ email: eventSignups.email, name: eventSignups.name, since: eventSignups.createdAt })
     .from(eventSignups)
     .where(and(
       eq(eventSignups.eventId, latest),
@@ -266,18 +273,22 @@ async function currentMembers(database: Db, excludeIds: number[]) {
     ));
 }
 
-/** Add (or re-activate) these people on these Circle rows. */
+/**
+ * Add (or re-activate) these people on these Circle rows. `since` is when they
+ * joined, for the site's own copies to a new week: a copy is no new choice, and
+ * must not undo turning reminders off (resolveAutoReminderRecipients).
+ */
 export async function addCircleSignups(
   database: Db,
   eventIds: number[],
-  people: Array<{ email: string; name: string | null }>,
+  people: Array<{ email: string; name: string | null; since?: Date }>,
 ): Promise<void> {
   for (const eventId of eventIds) {
     for (const p of people) {
       await database
         .insert(eventSignups)
-        .values({ eventId, email: p.email, name: p.name, signupType: "reminder" })
-        .onDuplicateKeyUpdate({ set: { cancelledAt: null, signupType: "reminder" } });
+        .values({ eventId, email: p.email, name: p.name, signupType: "reminder", createdAt: p.since ?? new Date() })
+        .onDuplicateKeyUpdate({ set: { cancelledAt: null, signupType: "reminder", ...(p.since ? {} : { createdAt: new Date() }) } });
     }
   }
 }
@@ -365,6 +376,13 @@ export async function reopenCancelledWeeks(database: Db, now: Date = new Date())
   return ids.length;
 }
 
+/** Where the letter about the Circle's return stands: unsent, or on its way to the last of the members. */
+async function returnLetterStage(now: Date): Promise<{ waiting: boolean; goingOut: boolean }> {
+  const settings = await getSiteSettings([INTEROP_RETURN_SETTING, INTEROP_RETURN_LETTER_SETTING]);
+  const letter = parseReturnLetterState(settings.get(INTEROP_RETURN_LETTER_SETTING));
+  return { waiting: returnLetterWaiting(parseSeasonReturn(settings.get(INTEROP_RETURN_SETTING)), letter), goingOut: letterGoingOut(letter, now) };
+}
+
 async function runSync(now: Date): Promise<CircleSyncResult | null> {
   const database = await getDb();
   if (!database) return null;
@@ -375,8 +393,11 @@ async function runSync(now: Date): Promise<CircleSyncResult | null> {
     return { slot: applied ?? INTEROP_SLOT_KEYS[0], inserted: 0, moved: 0, notified: 0, deduplicated: 0, paused: true, cancelled };
   }
 
-  const state = await resolveCircleState(database, now);
-  const slot = interopSlot(state.slot);
+  const [state, letter] = await Promise.all([resolveCircleState(database, now), returnLetterStage(now)]);
+  // Its dates stay as they are until the last member has read them.
+  if (letter.goingOut) return { slot: state.applied ?? state.slot, inserted: 0, moved: 0, notified: 0, deduplicated: 0 };
+  // At the hour an admin offers it, as the page and the letter say.
+  const slot = interopSlot(state.slot, parseOfferedSlots(await getSiteSetting(INTEROP_SLOTS_SETTING)));
   if (state.applied !== state.slot) await setSiteSetting(INTEROP_APPLIED_SETTING, state.slot);
 
   const existing = await upcomingCircleRows(database, now);
@@ -472,7 +493,12 @@ async function runSync(now: Date): Promise<CircleSyncResult | null> {
     if (members.length) await addCircleSignups(database, insertedIds, members);
   }
 
-  const notified = movedIds.length ? await notifyMove(database, movedIds, slot.label, now) : 0;
+  // Back from a break and nobody told yet: the letter about it names the time as
+  // it stands when an admin sends it, so a move before that writes to nobody,
+  // unless a reminder, or a letter about an earlier return, has already given
+  // someone the old time.
+  const tell = movedIds.length > 0 && (!letter.waiting || (await letterReaders(database, "interop_circle")).length > 0 || (await anyoneReminded(database, movedIds)));
+  const notified = tell ? await notifyMove(database, movedIds, slot.label, now) : 0;
   return {
     slot: state.slot,
     inserted: insertedIds.length,
@@ -513,8 +539,8 @@ async function notifyMove(database: Db, movedIds: number[], slotLabel: string, n
       `You are signed up for the ${INTEROP_CIRCLE_TITLE}. <a href="${await unsubscribeLink(email)}" style="color:#999;">Leave the Circle</a>`,
     );
     try {
-      await sendEmail({ to: [email], subject: `The Interoperability Circle moved to ${slotLabel}`, html, template: "interop_circle_moved" });
-      sent += 1;
+      const result = await sendEmail({ to: [email], subject: `The Interoperability Circle moved to ${slotLabel}`, html, template: "interop_circle_moved" });
+      if (providerAccepted(result)) sent += 1;
     } catch (err) {
       console.error("[interopCircle] move notice failed:", err);
     }
@@ -537,9 +563,14 @@ export async function sendCircleWelcome(opts: { email: string; name: string | nu
   await sendEmail({ to: [opts.email], subject: "You are signed up for the Interoperability Circle", html, template: "interop_circle_welcome" });
 }
 
-/** Everyone still signed up for an upcoming week, cancelled weeks included, one row per address. */
+/**
+ * Everyone signed up for the Circle, one row per address. Read from the weeks
+ * still ahead, cancelled ones included, and the last week anyone signed up
+ * for: on a long break that is the only one left, and reading just the weeks
+ * ahead said the Circle had nobody in it.
+ */
 export async function circleMembers(database: Db, now: Date = new Date()) {
-  const ids = (await upcomingCircleRows(database, now)).map((r) => r.id);
+  const ids = await circleRosterIds(database, now);
   if (!ids.length) return [];
   const rows = await database
     .select({ email: eventSignups.email, name: eventSignups.name })

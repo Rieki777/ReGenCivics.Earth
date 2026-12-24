@@ -37,8 +37,11 @@ export function useScrollAnimation<T extends HTMLElement = HTMLDivElement>(
     if (!element) return;
 
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
+      (entries) => {
+        // Several answers can arrive at once, oldest first. Once is enough to
+        // show it for good; to follow it, only the newest counts.
+        const seen = triggerOnce ? entries.some((e) => e.isIntersecting) : entries[entries.length - 1].isIntersecting;
+        if (seen) {
           setIsVisible(true);
           if (triggerOnce) {
             observer.unobserve(element);

@@ -5,6 +5,8 @@ import Image from '@tiptap/extension-image'
 import React, { useEffect, forwardRef, useImperativeHandle, useState, useRef, useCallback, memo } from 'react'
 import { trpc } from '@/lib/trpc'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { useUnsentWork } from '@/hooks/useUnsentWork'
+import { markdownToEditorHtml, serializeDocToMarkdown } from '@/lib/editorMarkdown'
 import { ForumMarkdown } from '@/components/ForumMarkdown'
 import { resolveAssetUrl } from '@/lib/utils'
 import {
@@ -24,66 +26,11 @@ export interface RichEditorHandle {
   focus: () => void
 }
 
+// The editor's document as markdown, and markdown back into it: both in
+// lib/editorMarkdown.ts. Markdown handed to TipTap as it is would be read as
+// HTML and flattened into one paragraph (Preview then Edit, 2026-12-23).
 function serializeToMarkdown(editor: ReturnType<typeof useEditor>): string {
-  if (!editor) return ''
-  const json = editor.getJSON()
-
-  function nodeToMarkdown(
-    node: any,
-    ctx: { listType?: 'bullet' | 'ordered'; orderedIndex?: number } = {}
-  ): string {
-    if (!node) return ''
-
-    if (node.type === 'text') {
-      let text = node.text || ''
-      if (node.marks) {
-        for (const mark of node.marks) {
-          if (mark.type === 'bold') text = `**${text}**`
-          else if (mark.type === 'italic') text = `*${text}*`
-          else if (mark.type === 'link') text = `[${text}](${mark.attrs?.href || ''})`
-          else if (mark.type === 'code') text = `\`${text}\``
-        }
-      }
-      return text
-    }
-
-    if (node.type === 'bulletList') {
-      return (node.content || [])
-        .map((child: any) => nodeToMarkdown(child, { listType: 'bullet' }))
-        .join('') + '\n'
-    }
-    if (node.type === 'orderedList') {
-      const start = node.attrs?.start ?? 1
-      return (node.content || [])
-        .map((child: any, i: number) =>
-          nodeToMarkdown(child, { listType: 'ordered', orderedIndex: start + i })
-        )
-        .join('') + '\n'
-    }
-
-    const children = (node.content || []).map((c: any) => nodeToMarkdown(c)).join('')
-
-    switch (node.type) {
-      case 'doc': return children
-      case 'paragraph': return children ? `${children}\n\n` : '\n'
-      case 'heading': return `${'#'.repeat(node.attrs?.level || 1)} ${children}\n\n`
-      case 'listItem': {
-        const body = children.trim()
-        if (ctx.listType === 'ordered' && ctx.orderedIndex) {
-          return `${ctx.orderedIndex}. ${body}\n`
-        }
-        return `- ${body}\n`
-      }
-      case 'blockquote': return `> ${children.trim()}\n\n`
-      case 'codeBlock': return `\`\`\`\n${children}\n\`\`\`\n\n`
-      case 'hardBreak': return '\n'
-      case 'horizontalRule': return '---\n\n'
-      case 'image': return `![${node.attrs?.alt || ''}](${node.attrs?.src || ''})\n\n`
-      default: return children
-    }
-  }
-
-  return nodeToMarkdown(json).trimEnd()
+  return editor ? serializeDocToMarkdown(editor.getJSON() as never) : ''
 }
 
 // Slash command definitions
@@ -153,7 +100,8 @@ const stopBlur = (e: React.MouseEvent) => { e.preventDefault() }
 // Declared once: useEditor compares its options on every render and pushes them
 // into the editor when they differ, and a list rebuilt per render always does.
 const EXTENSIONS = [
-  StarterKit,
+  // The kit brings a Link of its own since version 3; two of them leave it open whose settings win.
+  StarterKit.configure({ link: false }),
   Link.configure({ openOnClick: false }),
   Image.configure({ allowBase64: false }),
 ]
@@ -411,10 +359,20 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
   // The first value only, for the same options check as EXTENSIONS. Later
   // values reach the doc through the syncing effect below.
   const [initialContent] = useState(value)
+  // The document is unsent work while it holds something the person put
+  // there: typed, pasted, dropped, or a picture alone. ProseMirror handles
+  // paste and drop itself, so no input event says so (lib/unsentWords.ts).
+  // The start is the document as first drawn, and whatever the page sets
+  // later (a template, or empty after sending).
+  const startMarkdownRef = useRef<string | null>(null)
+  useUnsentWork(() => {
+    const md = lastMarkdownRef.current
+    return md !== null && md.trim() !== '' && md !== startMarkdownRef.current
+  }, true, { drawn: editorContainerRef })
 
   const editor = useEditor({
     extensions: EXTENSIONS,
-    content: initialContent,
+    content: markdownToEditorHtml(initialContent),
     // The toolbars follow the doc through useEditorState below.
     shouldRerenderOnTransaction: false,
     onUpdate: ({ editor }) => {
@@ -492,9 +450,14 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
     if (!editor) return
     // onUpdate keeps lastMarkdownRef equal to the serialized doc (it fires on
     // every doc change), so only the very first run has to serialize.
-    if (lastMarkdownRef.current === null) lastMarkdownRef.current = serializeToMarkdown(editor)
+    if (lastMarkdownRef.current === null) {
+      lastMarkdownRef.current = serializeToMarkdown(editor)
+      startMarkdownRef.current = lastMarkdownRef.current
+    }
     if (value !== lastMarkdownRef.current) {
-      editor.commands.setContent(value)
+      editor.commands.setContent(markdownToEditorHtml(value))
+      lastMarkdownRef.current = value
+      startMarkdownRef.current = value
     }
   }, [value, editor])
 
@@ -599,7 +562,12 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
   return (
     <div
       ref={editorContainerRef}
-      className={`relative border border-white/20 rounded-lg bg-white/5 flex flex-col cursor-text ${className ?? ''}`}
+      // Both places that use the editor put it on a white card, and its white
+      // toolbar icons read 1.00:1 there on a computer (the phone toolbar has
+      // its own dark fill). The editor is white with a visible edge, and both
+      // toolbars and the link row sit on the same dark strip (UI audit,
+      // 2026-12-23).
+      className={`relative border border-[#1a472a]/60 rounded-lg bg-white flex flex-col cursor-text ${className ?? ''}`}
       onClick={(e) => {
         if (isPreview) return
         const target = e.target as HTMLElement
@@ -612,13 +580,13 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
       onKeyDown={handleSlashKeyDown}
     >
       {/* Desktop toolbar — top, hidden on mobile */}
-      <div className="hidden sm:flex gap-0.5 p-1.5 border-b border-white/10 flex-wrap items-center">
+      <div className="hidden sm:flex gap-0.5 p-1.5 border-b border-white/10 flex-wrap items-center bg-[#1a472a] rounded-t-lg">
         <ToolbarContents {...toolbarProps} />
       </div>
 
       {/* Link URL panel */}
       {linkPanelOpen && (
-        <div className="flex items-center gap-2 px-3 py-2 border-b border-white/10 bg-white/5">
+        <div className="flex items-center gap-2 px-3 py-2 border-b border-white/10 bg-[#1a472a]">
           <Link2 className="w-4 h-4 text-white/60 flex-shrink-0" />
           <input
             type="url"
@@ -643,7 +611,8 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
             <button
               type="button"
               onClick={() => { editor.chain().focus().unsetLink().run(); setLinkPanelOpen(false) }}
-              className="text-xs text-red-400 hover:text-red-300 transition-colors"
+              // red-300: red-400 read 3.67:1 on the dark strip.
+              className="text-xs text-red-300 hover:text-red-200 transition-colors"
             >
               Remove
             </button>
@@ -664,7 +633,7 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
           {previewContent.trim() ? (
             <ForumMarkdown content={previewContent} className="text-sm" />
           ) : (
-            <p className="text-white/70 text-sm italic">Nothing to preview yet.</p>
+            <p className="opacity-80 text-sm italic">Nothing to preview yet.</p>
           )}
         </div>
       ) : (

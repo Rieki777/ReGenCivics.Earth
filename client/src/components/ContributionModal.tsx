@@ -28,6 +28,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { AuthDialog } from "@/components/AuthDialog";
 import { FollowControl } from "@/components/crowdpool/FollowControl";
 import { useReturnFocus } from "@/hooks/useReturnFocus";
+import { useUnsentWork } from "@/hooks/useUnsentWork";
 import { getReferralData } from "@/components/SharePrompt";
 import {
   Leaf,
@@ -252,24 +253,13 @@ const INPUT_FIELDS: Record<string, { field: OfferField; message: string }> = {
 };
 
 /**
- * A refusal from the server's input check in words a person can act on.
- * tRPC sends that refusal's message as zod's issue list in JSON, which reads
- * as code. The first issue goes on its field when the sheet has one, or
- * becomes a plain line above Send. Null for every other refusal (the offer
- * limit, a filled need, a date), which already reads as words.
+ * Where a refusal from the server's input check belongs, with the sheet's own
+ * words for it. The server names the answer it is about (`data.field`,
+ * server/_core/error-words.ts). Null when the sheet has no words of its own
+ * for it, and for every other refusal: those read as words already.
  */
-export function inputRefusal(message: string): { field: OfferField | null; message: string } | null {
-  if (!message.trimStart().startsWith('[')) return null;
-  let issues: unknown;
-  try {
-    issues = JSON.parse(message);
-  } catch {
-    return null;
-  }
-  if (!Array.isArray(issues) || issues.length === 0) return null;
-  const first = issues[0] as { path?: unknown } | null;
-  const key = first && Array.isArray(first.path) ? String(first.path[0] ?? '') : '';
-  return INPUT_FIELDS[key] ?? { field: null, message: OFFER_FORM.checkForm };
+export function inputRefusal(field: string | undefined): { field: OfferField; message: string } | null {
+  return (field && INPUT_FIELDS[field]) || null;
 }
 
 /** The server's date refusals that belong on the until field (or, for a past start, on from). */
@@ -329,6 +319,9 @@ export function ContributionModal({
     if (sheet) sheet.scrollTop = 0;
   }, [step]);
   const [contributionType, setContributionType] = useState<ContributionType | null>(null);
+  // An offer someone has started is unsent work until it is sent, whether or
+  // not a field of it is on screen (lib/unsentWords.ts).
+  useUnsentWork(step === 'details' || contributionType !== null, isOpen && step !== 'success');
   const { user, isAuthenticated } = useAuth();
   const utils = trpc.useUtils();
   const [authOpen, setAuthOpen] = useState(false);
@@ -502,14 +495,13 @@ export function ContributionModal({
     // Every value the person typed stays on any refusal. A date refusal goes
     // on its field; anything else shows above Send. The toast stays too.
     onError: (error) => {
-      // The server's input check answers in zod's issue list: never show
-      // that. Its message goes on the field it names when the sheet shows
-      // that field, and above Send otherwise.
-      const refusal = inputRefusal(error.message || '');
+      // What the server's input check names goes on that field when the sheet
+      // shows it, and above Send otherwise.
+      const refusal = inputRefusal((error.data as { field?: string } | null | undefined)?.field);
       if (refusal) {
         const field = refusal.field;
-        const shown = !!field && FIELD_ELEMENT_IDS[field].some((id) => !!detailsRef.current?.querySelector(`[id="${id}"]`));
-        if (field && shown) {
+        const shown = FIELD_ELEMENT_IDS[field].some((id) => !!detailsRef.current?.querySelector(`[id="${id}"]`));
+        if (shown) {
           toast.error(refusal.message);
           const errors: OfferFieldErrors = { [field]: refusal.message };
           setFieldErrors((f) => ({ ...f, ...errors }));

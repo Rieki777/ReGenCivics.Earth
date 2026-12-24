@@ -18,6 +18,7 @@ import { questCrewsRouter } from "./routes/questCrews";
 import { upGameRouter } from "./routes/upGame";
 import { upCouncilRouter } from "./routes/upCouncil";
 import { upArchiveRouter } from "./routes/upArchive";
+import { upWordsRouter } from "./routes/upWords";
 import { mapLayersRouter } from "./routes/mapLayers";
 import { needsOffersRouter } from "./routes/needsOffers";
 import { companionMemoryRouter } from "./routes/companionMemory";
@@ -33,6 +34,7 @@ import { eventsRouter } from "./routes/events";
 import { interopSessionsRouter } from "./routes/interopSessions";
 import { interopSheetsRouter } from "./routes/interopSheets";
 import { seasonScheduleRouter } from "./routes/seasonSchedule";
+import { liveReturnRouter } from "./routes/liveReturn";
 import { sessionBoardRouter } from "./routes/sessionBoard";
 import { villageOsRouter } from "./routes/villageOs";
 import { villageProfileRouter } from "./routes/villageProfile";
@@ -153,6 +155,7 @@ export const appRouter = router({
   upGame: upGameRouter,
   upCouncil: upCouncilRouter,
   upArchive: upArchiveRouter,
+  upWords: upWordsRouter,
   mapLayers: mapLayersRouter,
   needsOffers: needsOffersRouter,
   companionMemory: companionMemoryRouter,
@@ -208,6 +211,7 @@ export const appRouter = router({
 
   // Season Schedule: the land projects' vote on each Season's weekly time
   seasonSchedule: seasonScheduleRouter,
+  liveReturn: liveReturnRouter,
 
   // Session boards: the live board for each weekly Season episode (ADR-68)
   sessionBoard: sessionBoardRouter,

@@ -215,7 +215,7 @@ export default function Showcase() {
       />
       
       {/* Hero Section */}
-      <section className="relative py-20 bg-gradient-to-br from-[#1a472a] via-[#2d5a3d] to-[#1a472a] overflow-hidden">
+      <section className="relative py-20 bg-gradient-to-br from-[#1a472a] via-[#214731] to-[#1a472a] overflow-hidden">
         <div className="absolute inset-0 opacity-10">
           <div className="absolute top-20 left-20 w-40 h-40 bg-[#7dd87d] rounded-full blur-3xl" />
           <div className="absolute bottom-20 right-20 w-60 h-60 bg-[#d4a574] rounded-full blur-3xl" />

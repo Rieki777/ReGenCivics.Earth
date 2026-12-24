@@ -37,6 +37,7 @@ import {
   type RobustnessKey,
 } from "@/data/playVision";
 import { getLoginUrl } from "@/const";
+import { useUnsentWork } from "@/hooks/useUnsentWork";
 
 const SECTION_HELPERS: Record<string, string> = {
   sectionIdentity: "Name, location, founding story, who this Play is for.",
@@ -176,6 +177,17 @@ export default function PlaySubmit() {
       setStep(2);
     },
   });
+
+  // The steps keep their answers in this page's state, and step 4 has no
+  // field on screen, so the page says itself that it holds unsent work until
+  // the success screen, on its first screen too, where going back leaves the
+  // answers in state (lib/unsentWords.ts).
+  useUnsentWork(
+    () =>
+      step > 1 ||
+      [analyzeInput, name, summary, creatorProjectName, websiteUrl, communityType, ...Object.values(sections)].some((v) => v.trim() !== ""),
+    step !== 5,
+  );
 
   const submitMutation = trpc.plays.submitPlay.useMutation({
     onSuccess: () => {

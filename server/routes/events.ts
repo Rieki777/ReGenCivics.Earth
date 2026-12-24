@@ -43,7 +43,6 @@ import {
   NEWSLETTER_AUDIENCE_SOURCES,
   audienceModeLabel,
   canEnableAutoReminders,
-  isDuplicateKeyError,
   defaultAudienceMode,
   parseAudienceConfig,
   parseOffsetMinutes,
@@ -65,6 +64,7 @@ import { isSeriesPaused, livePauseStatus, setSeriesPaused, upcomingSeriesSession
 import { LIVE_SERIES } from "@shared/livePause";
 import { leaveCircle } from "../lib/interopCircle";
 import { INTEROP_CIRCLE_SEASON } from "@shared/interopCircle";
+import { isDuplicate } from "../lib/isDuplicate";
 
 /**
  * The events a query reads, as they stand now. Never waits for the upkeep,
@@ -319,7 +319,7 @@ export const eventsRouter = router({
           signupType,
         });
       } catch (e: any) {
-        if (e?.code !== "ER_DUP_ENTRY") throw e;
+        if (!isDuplicate(e)) throw e;
         const [existing] = await database
           .select({
             id: eventSignups.id,
@@ -331,12 +331,17 @@ export const eventsRouter = router({
           .from(eventSignups)
           .where(and(eq(eventSignups.eventId, input.eventId), eq(eventSignups.email, input.email)))
           .limit(1);
+        // Asking again is the newer choice, also after turning reminders off
+        // (resolveAutoReminderRecipients). A place in the waitlist stays.
+        const askedAgain = existing?.signupType === "reminder" ? { createdAt: new Date() } : {};
         if (!existing || duplicateSignupNext(existing.cancelledAt) === "already") {
+          if (existing && askedAgain.createdAt) await database.update(eventSignups).set(askedAgain).where(eq(eventSignups.id, existing.id));
           return { success: true, alreadySignedUp: true, signupType: existing?.signupType ?? "reminder" };
         }
         await database
           .update(eventSignups)
           .set({
+            ...askedAgain,
             cancelledAt: null,
             signupType,
             name: input.name ?? existing.name,
@@ -1321,7 +1326,7 @@ export const eventsRouter = router({
         });
         attendanceId = (attendanceResult as { insertId?: number }).insertId ?? 0;
       } catch (err) {
-        if (isDuplicateKeyError(err)) {
+        if (isDuplicate(err)) {
           return { success: true, alreadyCheckedIn: true, tokensAwarded: 0, eventTitle: event.title };
         }
         throw err;
