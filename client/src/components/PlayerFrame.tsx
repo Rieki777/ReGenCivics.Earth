@@ -93,6 +93,10 @@ export function PlayerBox({ picture, elsewhere, children }: { picture?: string |
       tabIndex={-1}
       role={words && "group"}
       aria-label={words}
+      onKeyDown={(e) => {
+        // Space means play or pause here. Before the player can hear it, it would scroll the film away.
+        if (e.key === " " && e.target === e.currentTarget) e.preventDefault();
+      }}
       // scheme-light: on a page with a dark colour scheme Safari paints an empty frame solid white, over the still.
       className="scheme-light relative h-full w-full bg-cover bg-center"
       style={picture ? { backgroundImage: `url(${JSON.stringify(picture)})` } : undefined}

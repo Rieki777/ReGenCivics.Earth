@@ -116,6 +116,7 @@ describe("our own films", () => {
     button.focus();
     fireEvent.click(button);
     expect(document.activeElement).toBe(waiting());
+    expect(fireEvent.keyDown(waiting()!, { key: " " })).toBe(false); // Space doesn't scroll the film away
     fireEvent.load(frame()!);
     expect(document.activeElement).toBe(frame());
 
