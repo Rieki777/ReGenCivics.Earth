@@ -315,7 +315,7 @@ export default function Fund() {
               Design <span className="text-amber-400">principles</span>
             </h2>
             <p
-              className="text-white/75 text-center mb-10 max-w-2xl mx-auto text-base md:text-lg text-shadow-subtle safe-prose"
+              className="text-white/90 text-center mb-10 max-w-2xl mx-auto text-base md:text-lg text-shadow-subtle safe-prose"
               style={BODY_STYLE}
             >
               {COOP.designPrinciplesNote}

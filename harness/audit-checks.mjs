@@ -1617,9 +1617,11 @@ export function watchPictures(page) {
  * last: a picture that never answered was in neither list, and passed in
  * silence (review of PR 289, 2026-12-23).
  */
-export function missingPictures(page) {
+export async function missingPictures(page) {
   const w = watched.get(page);
   if (!w) return [];
+  // A picture asked for a moment ago gets its chance first (review of PR 301).
+  await settlePictures(page);
   const all = new Map(w.missing);
   for (const req of w.pending) if (req.resourceType() === "image") all.set(pictureName(req.url()), NO_ANSWER);
   return [...all].map(([name, why]) => `picture missing: ${name} (${why})`);

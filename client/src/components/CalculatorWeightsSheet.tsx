@@ -56,7 +56,7 @@ import {
   HeartPulse
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { TAB_ON_WHITE } from '@/components/ui/tabStyles';
+import { TAB_LIST_ON_WHITE, TAB_ON_WHITE } from '@/components/ui/tabStyles';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 
@@ -691,7 +691,7 @@ export function CalculatorWeightsSheet() {
 
         <div className="py-4">
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="grid w-full grid-cols-4 bg-[#f0f7f0]">
+            <TabsList className={`grid w-full grid-cols-4 ${TAB_LIST_ON_WHITE}`}>
               <TabsTrigger value="weights" className={TAB_ON_WHITE}>
                 <Scale className="w-3 h-3 mr-1" />
                 Weights

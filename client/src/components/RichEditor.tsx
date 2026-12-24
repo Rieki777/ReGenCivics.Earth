@@ -648,7 +648,8 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
             <button
               type="button"
               onClick={() => { editor.chain().focus().unsetLink().run(); setLinkPanelOpen(false) }}
-              className="text-xs text-red-400 hover:text-red-300 transition-colors"
+              // red-300: red-400 read 3.67:1 on the dark strip.
+              className="text-xs text-red-300 hover:text-red-200 transition-colors"
             >
               Remove
             </button>

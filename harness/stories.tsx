@@ -1405,14 +1405,16 @@ function setBountyData() {
 
 /**
  * A picture whose request never answers (harness/vite.config.ts holds it
- * open). It starts 4s after the story, once the page has loaded, so the
- * audit's wait for a quiet network isn't held up by it.
+ * open). It starts on the page's first scroll, after the page has loaded,
+ * so the audit's wait for a quiet network isn't held up by it; a timer
+ * guessed at how long the load would take (review of PR 301).
  */
 function SelfTestNeverAnswers() {
   const [on, setOn] = useState(false);
   useEffect(() => {
-    const t = setTimeout(() => setOn(true), 4000);
-    return () => clearTimeout(t);
+    const start = () => setOn(true);
+    window.addEventListener("scroll", start, { once: true, passive: true });
+    return () => window.removeEventListener("scroll", start);
   }, []);
   return on ? <img src="/__audit/never-answers.webp" alt="Bad: a picture that never answers" className="h-11 w-11" /> : null;
 }
@@ -3748,6 +3750,16 @@ export const STORIES: Record<string, Story> = {
   },
   "community-thread": {
     title: "/community/post/7: a thread of Ana's, with two replies",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["forum.postById"] = OWN_THREAD;
+      mockData["forum.replies"] = THREAD_REPLIES;
+    },
+    render: () => <div className="-m-6"><ThreadPage /></div>,
+  },
+  /** The thread with a reply's flag menu open (audit.mjs opens it). */
+  "community-reply-flag": {
+    title: "/community/post/7: flagging a reply",
     setup: () => {
       mockData["auth.me"] = SIGNED_IN;
       mockData["forum.postById"] = OWN_THREAD;

@@ -305,9 +305,10 @@ type PostCardProps = {
 const SMALL_TARGET =
   "inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium hover:bg-[#f0f7f0] transition-colors pointer-coarse:min-h-11";
 const SMALL_ACTION = `${SMALL_TARGET} text-[#1a472a]/80 hover:text-[#1a472a]`;
-/** An action shown by its icon alone, with a name for screen readers. */
-const ICON_ACTION =
-  "inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-[#1a472a]/75 hover:bg-[#f0f7f0] transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11";
+/** An action shown by its icon alone, with a name for screen readers. Colours come separately. */
+const ICON_TARGET =
+  "inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg hover:bg-[#f0f7f0] transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11";
+const ICON_ACTION = `${ICON_TARGET} text-[#1a472a]/75`;
 /** Sense the room, Raise in Assembly: the thread's way into governance, so not the smallest things here. */
 const GOVERNANCE_ACTION =
   "inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#4a7c59]/40 bg-[#f0f7f0] px-3 text-sm font-semibold text-[#1a472a] hover:bg-[#e3f0e3] transition-colors pointer-coarse:min-h-11";
@@ -414,7 +415,7 @@ const PostCard = memo(function PostCard({
             {(post as any).authorBioregion && <span className="block text-[10px] text-[#1a472a]/80">{(post as any).authorBioregion}</span>}
             <div className="flex items-center gap-3 text-[#1a472a]/80 text-xs mt-0.5" style={{ fontFamily: 'var(--font-body)' }}>
               <span>{formatDate(post.createdAt)}</span>
-              <span className="flex items-center gap-1">
+              <span className="flex items-center gap-1 whitespace-nowrap">
                 <Eye className="w-3 h-3" />
                 {post.viewCount} views
               </span>
@@ -424,7 +425,7 @@ const PostCard = memo(function PostCard({
             {canDeletePost && !editingPost && (
               <button
                 onClick={() => setEditingPost(true)}
-                className="text-[#4a7c59] hover:text-[#1a472a] p-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11 inline-flex items-center justify-center transition-colors"
+                className={`${ICON_TARGET} text-[#4a7c59] hover:text-[#1a472a]`}
                 title="Edit post"
                 aria-label="Edit post"
               >
@@ -434,7 +435,7 @@ const PostCard = memo(function PostCard({
             {canDeletePost && (
               <button
                 onClick={() => onDeletePost(post.id)}
-                className="text-red-600 hover:text-red-700 p-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11 inline-flex items-center justify-center transition-colors"
+                className={`${ICON_TARGET} text-red-600 hover:text-red-700`}
                 title="Delete post"
                 aria-label="Delete post"
               >
@@ -488,7 +489,7 @@ const PostCard = memo(function PostCard({
         <div className="px-4 md:px-6 pb-2">
           <ForumThreadDecisionBanner threadId={post.id} />
           {isAuthenticated && (
-            <div className="flex items-center justify-end gap-2 mt-1 flex-wrap">
+            <div className="flex items-center justify-start sm:justify-end gap-2 mt-1 flex-wrap">
               {inGovernance && perspectiveVoices > 0 && (
                 <span className="text-[11px] text-[#1a472a]/75">
                   {perspectiveVoices === 1 ? "1 person has" : `${perspectiveVoices} people have`} weighed in
@@ -560,6 +561,8 @@ const PostCard = memo(function PostCard({
         <div className="px-4 md:px-6 pb-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#e8e4de] pt-3">
           <button
             onClick={onLikePost}
+            aria-label={`Like this thread, ${postLikes} ${postLikes === 1 ? "like" : "likes"}`}
+            aria-pressed={likedPost}
             className={`inline-flex min-h-9 items-center gap-1.5 text-sm transition-colors pointer-coarse:min-h-11 ${
               likedPost
                 ? 'text-red-600'
@@ -613,12 +616,13 @@ const PostCard = memo(function PostCard({
                 }}
                 className={`${SMALL_TARGET} ${following ? 'bg-[#f0f7f0] text-[#1a472a]' : 'text-[#1a472a]/80 hover:text-[#1a472a]'}`}
                 title={following ? 'Following this thread. Tap to mute.' : 'Get notified about new replies'}
-                aria-pressed={following}
               >
                 {following
                   ? <BellRing className="w-4 h-4" aria-hidden="true" />
                   : <BellOff className="w-4 h-4" aria-hidden="true" />}
-                Follow
+                {/* What it is now, not what a tap does: someone who wrote or
+                    replied already follows, and "Follow" there made a tap mute. */}
+                {following ? "Following" : "Follow"}
               </button>
             )}
             {isAuthenticated && (
@@ -656,7 +660,7 @@ const PostCard = memo(function PostCard({
                         }}
                         className="w-full text-left px-3 py-2.5 hover:bg-white/5 transition-colors"
                       >
-                        <p className="text-red-400 text-sm font-medium">🚩 Hard Stop</p>
+                        <p className="text-red-300 text-sm font-medium">🚩 Hard Stop</p>
                         <p className="text-white/70 text-xs mt-0.5">Serious violation. Hides post immediately.</p>
                       </button>
                     </div>
@@ -720,7 +724,9 @@ const ReplyItem = memo(function ReplyItem({
   const flagMenuRef = usePanel(flagMenuOpen, onCloseFlagMenu);
   return (
     <AnimatedSection delay={index * 0.03}>
-      <div id={`reply-${replyId}`} className={`bg-white rounded-xl border border-[#e8e4de] overflow-hidden ${isNested ? 'ml-6 md:ml-10' : ''}`}>
+      {/* No overflow-hidden: on a phone the flag's menu reaches past the
+          card's edge, and the card cut "Tend to" and "Hard Stop" off. */}
+      <div id={`reply-${replyId}`} className={`bg-white rounded-xl border border-[#e8e4de] ${isNested ? 'ml-6 md:ml-10' : ''}`}>
         <div className="px-4 py-3 flex items-start gap-3">
           {isNested && (
             <CornerDownRight className="w-4 h-4 text-[#4a7c59]/30 flex-shrink-0 mt-1" />
@@ -826,8 +832,25 @@ const ReplyItem = memo(function ReplyItem({
                   <Trash2 className="w-4 h-4" aria-hidden="true" />
                 </button>
               )}
+              {showTranslate && !translated && (
+                <button
+                  onClick={() => onTranslate(replyId, content)}
+                  disabled={translating}
+                  className={SMALL_ACTION}
+                >
+                  {translating ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Languages className="w-3 h-3" />
+                  )}
+                  Translate
+                </button>
+              )}
+              {/* Last and pushed to the right end, so its menu, which opens
+                  leftwards, stays on the card. Wrapped alone to the left on
+                  a phone, the menu ran off the card's edge (review of PR 301). */}
               {canFlag && (
-                <div className="relative">
+                <div className="relative ml-auto">
                   <button
                     onClick={() => onToggleFlagMenu(replyId)}
                     className={`${ICON_ACTION} hover:text-[#1a472a]`}
@@ -855,27 +878,13 @@ const ReplyItem = memo(function ReplyItem({
                           onClick={() => onReport(replyId, "hard")}
                           className="w-full text-left px-3 py-2.5 hover:bg-white/5 transition-colors"
                         >
-                          <p className="text-red-400 text-sm font-medium">🚩 Hard Stop</p>
+                          <p className="text-red-300 text-sm font-medium">🚩 Hard Stop</p>
                           <p className="text-white/70 text-xs mt-0.5">Serious violation. Hides post immediately.</p>
                         </button>
                       </div>
                     </>
                   )}
                 </div>
-              )}
-              {showTranslate && !translated && (
-                <button
-                  onClick={() => onTranslate(replyId, content)}
-                  disabled={translating}
-                  className={`${SMALL_ACTION} ml-auto`}
-                >
-                  {translating ? (
-                    <Loader2 className="w-3 h-3 animate-spin" />
-                  ) : (
-                    <Languages className="w-3 h-3" />
-                  )}
-                  Translate
-                </button>
               )}
             </div>
           </div>
@@ -1272,7 +1281,7 @@ export default function CommunityPost() {
             {post.isPinned === 1 && <Pin className="w-4 h-4 text-[#d4a574] mt-1.5 flex-shrink-0" />}
             {post.isLocked === 1 && <Lock className="w-4 h-4 text-white/60 mt-1.5 flex-shrink-0" />}
             <h1
-              className="text-xl md:text-2xl font-bold text-white"
+              className="min-w-0 text-xl md:text-2xl font-bold text-white [overflow-wrap:anywhere]"
               style={{ fontFamily: 'var(--font-display)' }}
             >
               {decodeEntities(post.title)}

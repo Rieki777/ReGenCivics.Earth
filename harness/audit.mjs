@@ -353,6 +353,13 @@ const BEFORE = {
     await page.getByRole("dialog").waitFor({ timeout: 5_000 });
     await page.waitForTimeout(600);
   },
+  // A reply's flag menu, open: on a phone it ran off the reply's card, which
+  // cut both of its choices (review of PR 301, 2026-12-23).
+  "community-reply-flag": async (page) => {
+    await page.getByRole("button", { name: "Flag this reply" }).first().click();
+    await page.getByRole("dialog", { name: "Flag this reply" }).waitFor({ timeout: 5_000 });
+    await page.waitForTimeout(300);
+  },
   "community-delete-thread": async (page) => {
     const del = page.getByRole("button", { name: "Delete post" });
     await del.waitFor({ timeout: 10_000 }).catch(async () => {
@@ -450,7 +457,7 @@ for (const story of stories) {
     }
     // Last, since a control that takes another's key also acts on it.
     failures.push(...(await runKeyChecks(page, ROOT)));
-    failures.push(...missingPictures(page));
+    failures.push(...(await missingPictures(page)));
     const unique = [...new Set(failures)];
     console.log(`${unique.length ? "✗" : "✓"} ${story} (${vp.name})${unique.length ? `: ${unique.length}` : ""}`);
     for (const f of unique) console.log(`    ${f}`);

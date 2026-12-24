@@ -38,7 +38,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
-import { TAB_ON_WHITE } from '@/components/ui/tabStyles';
+import { TAB_LIST_ON_WHITE, TAB_ON_WHITE } from '@/components/ui/tabStyles';
 
 // Local storage keys
 const IDEAS_STORAGE_KEY = 'regen-civics-crowdpooling-ideas';
@@ -398,7 +398,7 @@ export default function SuggestUpgradesSheet({ onSelectRole }: SuggestUpgradesSh
 
         <div className="py-4">
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="grid w-full grid-cols-3 bg-[#f0f7f0]">
+            <TabsList className={`grid w-full grid-cols-3 ${TAB_LIST_ON_WHITE}`}>
               <TabsTrigger value="roles" className={TAB_ON_WHITE}>
                 <Briefcase className="w-3 h-3 mr-1" />
                 Role Suggestions

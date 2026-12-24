@@ -406,8 +406,9 @@ export default function Schedule() {
           {/* The veil was light in the middle, where the words are: the
               heading's green word and the line under it read 2.4 to 3.4:1 on
               the photo (UI audit, 2026-12-23). A shade behind the words was
-              cut off by the hero's own edge on phones, so the veil is darker. */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#1a472a]/80 via-[#1a472a]/75 to-[#1a472a]" />
+              cut off by the hero's own edge on phones, so the veil is darker:
+              over pure white the green word is 3.3:1 at 80%, 2.94:1 at 75%. */}
+          <div className="absolute inset-0 bg-gradient-to-b from-[#1a472a]/85 via-[#1a472a]/80 to-[#1a472a]" />
         </div>
         
         <div className="relative z-10 container mx-auto px-4 text-center">
