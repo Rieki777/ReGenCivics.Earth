@@ -13,6 +13,7 @@ import { Link } from "wouter";
 import { ExternalLink, Play, Scroll, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { articleQuests } from "@/data/articleQuests";
+import { youtubeStill } from "@/lib/youtube";
 
 /* ── Video card ─────────────────────────────────────────────────────── */
 
@@ -38,7 +39,7 @@ function VideoCard({
       <div className="flex flex-col sm:flex-row">
         <div className="relative sm:w-64 shrink-0">
           <img
-            src={`https://img.youtube.com/vi/${videoId}/hqdefault.jpg`}
+            src={youtubeStill(videoId)}
             alt={title}
             loading="lazy"
             className="w-full h-40 sm:h-full object-cover"

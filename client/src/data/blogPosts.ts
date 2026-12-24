@@ -23,6 +23,7 @@ export interface BlogPost {
   featured?: boolean;
   isVideo?: boolean;
   videoUrl?: string;
+  /** "13:09", from the film's page on YouTube. */
   videoDuration?: string;
 }
 
@@ -405,13 +406,13 @@ Many Season 1 projects continue to thrive today. Some have become mentors for ne
 To all the Season 1 land stewards: thank you for being the first to play this Game with us.`,
     author: 'ReGen Civics Team',
     date: 'Jan 30, 2025',
-    readTime: '1 hr 22 min watch',
+    readTime: '1 hr 24 min watch',
     image: cdnImg('https://assets.regencivics.earth/FKGvozofwEQExNFn.jpg'),
     tags: ['Season 1', 'Land Projects', 'Video'],
     featured: false,
     isVideo: true,
     videoUrl: 'https://www.youtube-nocookie.com/embed/AJZI0OiRPeU',
-    videoDuration: '1:22:00'
+    videoDuration: '1:23:45'
   },
   {
     id: '3',
@@ -441,13 +442,13 @@ ReGen Civics is not a replacement for SEEDS. It is part of the wider mission wit
 To everyone who was part of SEEDS: your contributions matter. Your vision lives on. The seeds you planted are still growing and we invite you to [claim some ReGen Game tokens following the process here](/game).`,
     author: 'ReGen Civics Team',
     date: 'Jan 30, 2025',
-    readTime: '27 min watch',
+    readTime: '13 min watch',
     image: cdnImg('https://assets.regencivics.earth/oOytrvQMLUZiZzfH.jpg'),
     tags: ['SEEDS', 'History', 'Video'],
     featured: false,
     isVideo: true,
     videoUrl: 'https://www.youtube-nocookie.com/embed/h2K_f-E4hJM',
-    videoDuration: '27:00'
+    videoDuration: '13:09'
   },
   {
     id: '4',
@@ -749,7 +750,7 @@ See you in the game!`,
     featured: false,
     isVideo: true,
     videoUrl: 'https://www.youtube-nocookie.com/embed/U5ZTTy0SCaA',
-    videoDuration: '6 min'
+    videoDuration: '6:26'
   },
   {
     id: '8',
