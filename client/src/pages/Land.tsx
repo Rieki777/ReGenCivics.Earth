@@ -1114,7 +1114,7 @@ export default function Land() {
               <div className="flex flex-col sm:flex-row gap-3 justify-center">
                 <Link href="/apply">
                   <Button
-                    className="bg-[#7dd87d] text-[#1a472a] hover:bg-[#9de89d] font-bold px-8 py-4 text-lg h-auto"
+                    className="bg-[#7dd87d] text-[#1a472a] hover:bg-[#9de89d] font-bold px-8 py-4 text-lg w-full sm:w-auto h-auto"
                     style={{ fontFamily: "var(--font-accent)" }}
                   >
                     {APPLY_BUTTON_LABEL}
@@ -1124,7 +1124,7 @@ export default function Land() {
                 <SessionsButton
                   ahead={sessionAhead}
                   label="Join Next Session"
-                  className="border-[#7dd87d]/40 text-[#7dd87d] hover:bg-[#7dd87d]/10"
+                  className="border-[#7dd87d]/40 text-[#7dd87d] hover:bg-[#7dd87d]/10 w-full sm:w-auto"
                 />
               </div>
               <Link href={READINESS_HREF} className={`${landLink} mt-4 justify-center`}>
