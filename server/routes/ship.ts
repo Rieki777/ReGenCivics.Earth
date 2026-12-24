@@ -380,20 +380,22 @@ export const shipRouter = router({
   // The collective-ownership story, live and provable. Cached client-side.
   stateOfShip: publicProcedure.query(async () => {
     const d = await db();
-    const free = await loadBookingStatus();
-    const [seeds] = await d
-      .select({ n: sql<number>`COUNT(*)` })
-      .from(shipSeedPlantings)
-      .where(eq(shipSeedPlantings.isVerified, true));
-    const sailed = await d
-      .select({ id: shipBookings.id })
-      .from(shipBookings)
-      .where(eq(shipBookings.status, "completed"));
+    const { getGameVariables } = await import("../game");
     // Admin-editable game variables (trees, pre-ledger baselines). The
     // community-ownership tile was retired on 15 Nov 2026 (unify decision 6).
     // Absent variables fall back to 0 so the tiles degrade gracefully.
-    const { getGameVariables } = await import("../game");
-    const vars = await getGameVariables(["ship.trees_planted", "ship.seeds_planted_base", "ship.voyages_sailed_base"]).catch(() => ({} as Record<string, number>));
+    const [free, [seeds], sailed, vars] = await Promise.all([
+      loadBookingStatus(),
+      d
+        .select({ n: sql<number>`COUNT(*)` })
+        .from(shipSeedPlantings)
+        .where(eq(shipSeedPlantings.isVerified, true)),
+      d
+        .select({ id: shipBookings.id })
+        .from(shipBookings)
+        .where(eq(shipBookings.status, "completed")),
+      getGameVariables(["ship.trees_planted", "ship.seeds_planted_base", "ship.voyages_sailed_base"]).catch(() => ({} as Record<string, number>)),
+    ]);
     // Real-world totals from before the ledger existed, added on top of live
     // counts. Overridable at runtime via game variables (no deploy needed).
     const seedsBase = vars["ship.seeds_planted_base"] ?? SEEDS_PLANTED_BASELINE;

@@ -2,10 +2,10 @@ import { useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { UP_JOIN_KEY } from "./upJoinKey";
+import { isJoinCode, rememberJoinCode, takeJoinCode } from "./upJoinKey";
 import { useUpSignIn } from "./upUi";
 
-/** A passport holder's personal link. The code is kept until the visitor is signed in, then recorded once. */
+/** A passport holder's personal link. The code is kept for an hour, until the visitor is signed in, then recorded once. */
 export default function UpJoin({ code }: { code: string }) {
   const { isAuthenticated } = useAuth();
   const signIn = useUpSignIn();
@@ -13,24 +13,20 @@ export default function UpJoin({ code }: { code: string }) {
   const utils = trpc.useUtils();
   const record = trpc.upGame.recordJoinCode.useMutation({
     onSettled: () => {
-      try {
-        localStorage.removeItem(UP_JOIN_KEY);
-      } catch {
-        /* storage blocked */
-      }
       utils.upGame.me.invalidate();
       navigate("/passport");
     },
   });
 
   useEffect(() => {
-    if (!/^[A-Za-z0-9_-]{6,24}$/.test(code)) return;
-    try {
-      localStorage.setItem(UP_JOIN_KEY, code);
-    } catch {
-      /* storage blocked: the code is recorded only if they sign in on this page */
+    if (!isJoinCode(code)) return;
+    if (!isAuthenticated) {
+      rememberJoinCode(code);
+      return;
     }
-    if (isAuthenticated && !record.isPending && !record.isSuccess) record.mutate({ code });
+    // Signed in on this page: this records it, so UpApp's own recording finds nothing waiting.
+    takeJoinCode();
+    if (!record.isPending && !record.isSuccess) record.mutate({ code });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, isAuthenticated]);
 

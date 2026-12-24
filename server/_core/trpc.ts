@@ -2,7 +2,7 @@ import { NOT_ADMIN_ERR_MSG, UNAUTHED_ERR_MSG } from '@shared/const';
 import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import type { TrpcContext } from "./context";
-import { validateCSRFToken } from "./security";
+import { fromAnotherSite } from "./our-pages";
 import { ENV } from "./env";
 import { checkKeyedLimit, waitMessage } from "../rate-limit";
 import { clientIp } from "./client-ip";
@@ -18,7 +18,7 @@ export const router = t.router;
 
 /**
  * The limits on named procedures, from the table in ./procedure-limits.ts.
- * First in every procedure kind below, so it runs before the CSRF check, the
+ * First in every procedure kind below, so it runs before the page check, the
  * sign-in check and any lookup. tRPC runs it once per call, with the
  * procedure's own name in `path`.
  */
@@ -68,34 +68,25 @@ export function rateLimited(opts: { windowMs: number; max: number }) {
 }
 
 /**
- * CSRF validation middleware for mutations.
- * Reads the x-csrf-token header and the session_id cookie,
- * then validates the token. Throws FORBIDDEN if invalid.
+ * A change made with somebody's sign-in has to come from a page of ours
+ * (./our-pages.ts). Without a sign-in there is nothing to misuse.
  */
-const csrfProtection = t.middleware(async ({ ctx, next, type }) => {
-  if (type === "mutation") {
-    // No request at all when server code calls a procedure through createCaller.
-    const req = ctx.req as TrpcContext["req"] | undefined;
-    const csrfHeader = req?.headers["x-csrf-token"] as string | undefined;
-    const sessionId = req?.cookies?.["session_id"] as string | undefined;
-
-    // Only enforce CSRF when a session cookie is present.
-    // Without a session cookie there is no credential to hijack, so no CSRF risk.
-    // This also allows server-to-server calls and test contexts that have no cookie.
-    if (sessionId) {
-      if (!csrfHeader || !(await validateCSRFToken(sessionId, csrfHeader))) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Invalid or missing CSRF token",
-        });
-      }
-    }
+const fromOurPages = t.middleware(({ ctx, next, type, path }) => {
+  // No request at all when server code calls a procedure through createCaller.
+  const headers = (ctx.req as TrpcContext["req"] | undefined)?.headers;
+  if (type === "mutation" && ctx.user && headers && fromAnotherSite(headers)) {
+    // Said in the log, so that turning away somebody honest is noticed.
+    console.warn(`[our-pages] refused ${path}: page ${String(headers.origin).slice(0, 120)}, asked at ${String(headers.host).slice(0, 120)}`);
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "This request didn't come from one of our own pages, so nothing was changed. Please open regencivics.earth and try again.",
+    });
   }
   return next();
 });
 
 /** What every procedure kind starts with. Build a new kind from this, never from t.procedure. */
-const baseProcedure = t.procedure.use(namedLimit).use(csrfProtection);
+const baseProcedure = t.procedure.use(namedLimit).use(fromOurPages);
 
 export const publicProcedure = baseProcedure;
 
@@ -114,8 +105,6 @@ const requireUser = t.middleware(async opts => {
   });
 });
 
-// Chain CSRF protection into all authenticated procedures so mutations on
-// protected/admin/superadmin endpoints are also validated.
 export const protectedProcedure = baseProcedure.use(requireUser);
 
 export const adminProcedure = baseProcedure.use(

@@ -92,7 +92,7 @@ Every image component now handles failures gracefully:
 
 2. **LazyImage**: If src fails, tries `fallbackSrc` if provided. If that also fails, shows a styled placeholder with a landscape icon instead of a broken image.
 
-3. **cdnImg() / resolveAssetUrl()**: These proxy functions route R2 URLs through `/api/img`. If R2 returns 404, the proxy returns 404, and the component-level error handling kicks in.
+3. **cdnImg() / resolveAssetUrl()**: These build `/img/<width>/<key>.webp` (ADR-95), which Cloudflare keeps at its edge. Pass the width it shows at, times two. The older `/api/img?url=` still answers. If R2 returns 404, the server returns 404, and the component-level error handling kicks in.
 
 ---
 

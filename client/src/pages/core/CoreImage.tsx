@@ -22,7 +22,7 @@ type Props = {
 };
 
 /**
- * Renders a CORE illustration as a responsive WebP served through /api/img,
+ * Renders a CORE illustration as a responsive WebP served through /img,
  * over a blurred LQIP placeholder, with the alt text from the registry. Before
  * an asset exists (empty manifest), and if the network fetch fails at runtime,
  * it renders `fallback` so the page never shows a broken image or raw alt text.

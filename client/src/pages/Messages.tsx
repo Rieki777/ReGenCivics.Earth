@@ -95,7 +95,7 @@ function Avatar({ name, avatarUrl, size = "md" }: AvatarProps) {
   if (avatarUrl) {
     return (
       <img
-        src={resolveAssetUrl(avatarUrl)}
+        src={resolveAssetUrl(avatarUrl, 128)}
         alt={name}
         className={`${sizeClass} rounded-full object-cover flex-shrink-0`}
       />

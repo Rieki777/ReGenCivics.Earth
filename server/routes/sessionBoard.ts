@@ -301,27 +301,35 @@ export const sessionBoardRouter = router({
     .query(async ({ ctx, input }) => {
       assertWeek(input.week);
       const db = await database();
-      const facilitator = await canFacilitate(db, ctx.user);
-      const board = await findBoard(db, SESSION_BOARD_SEASON, input.week);
+      const [facilitator, board, publicNotes] = await Promise.all([
+        canFacilitate(db, ctx.user),
+        findBoard(db, SESSION_BOARD_SEASON, input.week),
+        seasonPublicNotes(db, SESSION_BOARD_SEASON).catch((err: unknown): Awaited<ReturnType<typeof seasonPublicNotes>> => {
+          console.error("[sessionBoard] notes read failed:", err);
+          return [];
+        }),
+      ]);
       const state = normalizeBoardState(board?.state ?? null, input.week);
+      const notes = publicNotes
+        .filter((n) => n.week === input.week && n.topic)
+        .map((n) => ({
+          topic: cleanNoteText(n.topic, 1000) ?? "",
+          displayName: cleanName(n.displayName ?? undefined),
+          projectName: cleanName(n.projectName ?? undefined),
+        }))
+        .filter((n) => n.topic);
 
-      let notes: { topic: string; displayName: string | null; projectName: string | null }[] = [];
-      try {
-        notes = (await seasonPublicNotes(db, SESSION_BOARD_SEASON))
-          .filter((n) => n.week === input.week && n.topic)
-          .map((n) => ({
-            topic: cleanNoteText(n.topic, 1000) ?? "",
-            displayName: cleanName(n.displayName ?? undefined),
-            projectName: cleanName(n.projectName ?? undefined),
-          }))
-          .filter((n) => n.topic);
-      } catch (err) {
-        console.error("[sessionBoard] notes read failed:", err);
-      }
-
-      const rows = board
-        ? await readBoardRows(db, board.id, { includeHidden: facilitator })
-        : { projects: [], items: [], counts: new Map<string, number>() };
+      // Once it is known who is asking: the lists and the names behind the
+      // offers are read for the facilitator only.
+      const [rows, lists, offerList] = await Promise.all([
+        board
+          ? readBoardRows(db, board.id, { includeHidden: facilitator })
+          : { projects: [], items: [], counts: new Map<string, number>() },
+        facilitator ? facilitatorLists(db, SESSION_BOARD_SEASON, APPLICATION_SEASON) : null,
+        // Who offered to coach or build: names of signed-in people so they can
+        // be reached, and a count of guests.
+        facilitator && board ? offerPeople(db, board.id) : null,
+      ]);
 
       const hands: Record<number, number> = {};
       const offers: Record<string, number> = {};
@@ -335,11 +343,6 @@ export const sessionBoardRouter = router({
       const answerCounts = anonymousCounts(input.week, rows.items);
       const checkins = checkinCounts(rows.counts);
       const shownItems = rows.items.filter((i) => !isAnonymousAnswer(anon, i));
-
-      const lists = facilitator ? await facilitatorLists(db, SESSION_BOARD_SEASON, APPLICATION_SEASON) : null;
-      // Who offered to coach or build, for the facilitator only: names of
-      // signed-in people so they can be reached, and a count of guests.
-      const offerList = facilitator && board ? await offerPeople(db, board.id) : null;
 
       return {
         week: input.week,

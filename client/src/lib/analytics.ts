@@ -6,6 +6,11 @@
  * surfaced in the admin section. Player data stays on our infrastructure,
  * which matches the project's privacy posture.
  *
+ * It follows the answer in the cookie box (cookieChoice.ts). "Essential Only":
+ * nothing is counted. No answer yet: the event is counted, and nothing is kept
+ * on the person's device or sent that ties two events together. Until
+ * 2026-12-23 it never looked, and kept an id for everybody.
+ *
  * The existing `analytics.*` helper API is preserved exactly, so every call
  * site across the app keeps working; only the transport changed (it used to
  * call `window.umami`, which was never injected, so events went nowhere).
@@ -15,7 +20,8 @@
  * POST simply 404s and is ignored. Nothing here ever throws into the UI.
  */
 
-import { getCsrfToken } from "@/hooks/useCsrfToken";
+
+import { readCookieChoice } from "./cookieChoice";
 
 type EventProperties = Record<string, string | number | boolean | undefined>;
 
@@ -41,6 +47,11 @@ function sessionId(): string {
   return id;
 }
 
+/** Someone who takes their yes back, or whose yes is a year old, takes the id with it. */
+function forgetSession(): void {
+  try { localStorage.removeItem(SESSION_KEY); } catch { /* ignore */ }
+}
+
 /** Respect Do Not Track and Global Privacy Control. */
 function optedOut(): boolean {
   if (typeof navigator === "undefined") return false;
@@ -55,26 +66,24 @@ function optedOut(): boolean {
  */
 export function track(eventName: string, props?: EventProperties): void {
   if (typeof window === "undefined") return;
-  if (optedOut()) return;
+  const choice = readCookieChoice();
+  if (choice !== "accepted") forgetSession();
+  if (choice === "declined" || optedOut()) return;
 
   const payload = {
     event: eventName,
     props: props ?? {},
     path: window.location.pathname,
     ref: document.referrer || undefined,
-    sid: sessionId(),
+    sid: choice === "accepted" ? sessionId() : undefined,
     ts: Date.now(),
   };
 
   try {
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
-    const csrf = getCsrfToken();
-    if (csrf) headers["x-csrf-token"] = csrf;
-
     // keepalive lets the request survive a navigation (CTA click -> new page).
     void fetch(ENDPOINT, {
       method: "POST",
-      headers,
+      headers: { "Content-Type": "application/json" },
       credentials: "include",
       keepalive: true,
       body: JSON.stringify(payload),

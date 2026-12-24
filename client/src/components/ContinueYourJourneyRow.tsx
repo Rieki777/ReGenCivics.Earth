@@ -12,9 +12,8 @@ import { seasonalQuestsData } from "@/data/seasonalQuestsData";
 import { QUEST_MASTER_CONTENT } from "@/data/questMasterContent";
 import { QuestCarousel } from "@/components/QuestCarousel";
 import { ArrowRight, Play } from "lucide-react";
-import { cdnImg } from "@/lib/utils";
 
-const QUEST_IMG_BASE = cdnImg("https://assets.regencivics.earth/quests");
+const QUEST_IMG_BASE = "/images/quests";
 
 type ResumeEntry = {
   questId: string;

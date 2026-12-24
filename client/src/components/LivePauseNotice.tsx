@@ -19,7 +19,7 @@ const RUNNING: LivePauseStatus = { season2: false, open_access: false };
  * stays false if the request fails, for a page that would promise a call.
  */
 export function useLivePause(): LivePauseStatus & { any: boolean; loading: boolean; known: boolean } {
-  // Its own request (main.tsx splitLink): batched, it waited on events.list.
+  // Its own request (main.tsx splitLink): in a batch it waits for the slowest question beside it.
   const q = trpc.events.livePause.useQuery(undefined, {
     staleTime: 5 * 60_000,
     trpc: { context: { skipBatch: true } },

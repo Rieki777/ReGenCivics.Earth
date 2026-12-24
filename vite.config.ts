@@ -79,7 +79,13 @@ export default defineConfig(({ mode }): UserConfig => ({
             },
           },
           {
-            urlPattern: /\.(png|jpg|jpeg|webp|svg)$/,
+            // Our own pictures, once a page has shown them. People's own photos
+            // (uploads/ and campaigns/ in our storage) stay out: the server
+            // keeps those a day, and one that is taken down should leave with it.
+            urlPattern: ({ url, sameOrigin }) =>
+              sameOrigin &&
+              /\.(png|jpg|jpeg|webp|svg)$/.test(url.href) &&
+              !/^\/img\/\d+\/(?:.*\/)?(?:uploads|campaigns)\//.test(url.pathname),
             handler: "StaleWhileRevalidate",
             options: {
               // Bumped from images-v2 to invalidate any poisoned-by-503
@@ -90,13 +96,13 @@ export default defineConfig(({ mode }): UserConfig => ({
                 maxEntries: 200,
                 maxAgeSeconds: 7 * 24 * 60 * 60, // 7 days
               },
-              // Only cache successful (or opaque cross-origin) responses.
-              // Without this, a CloudFront 503 (or any 5xx) gets cached
-              // and the SW serves the broken response indefinitely.
-              // Status 0 covers opaque cross-origin responses, which we
-              // want to cache even though their bodies aren't readable.
+              // Whole answers only. Without this, a CloudFront 503 (or any
+              // 5xx) gets cached and the SW serves the broken response
+              // indefinitely. A redirect to another site arrives as status 0:
+              // /img sends one to the untouched file when it can't make a
+              // picture (ADR-95), and the next visit should ask again.
               cacheableResponse: {
-                statuses: [0, 200],
+                statuses: [200],
               },
             },
           },

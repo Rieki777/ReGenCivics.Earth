@@ -32,6 +32,7 @@ import {
 } from "../../drizzle/schema";
 import { invokeLLM } from "../_core/llm";
 import { getGameVariableOr } from "../game";
+import { outcomeForReaders } from "@shared/renewalThread";
 
 // ─── Constants ─────────────────────────────────────────────────────────────
 // These mirror the game variables seeded in 0108. Hardcoded here as the
@@ -250,7 +251,7 @@ export const governanceRouter = router({
         track: d.track,
         closesAt: d.closesAt,
         closedAt: d.closedAt,
-        outcomeSummary: d.outcomeSummary,
+        outcomeSummary: outcomeForReaders(d.outcomeSummary),
         stanceCount: d.stanceCount,
         sunsetAt: d.sunsetAt,
         hyphaBridgeId: d.hyphaBridgeId,
@@ -942,11 +943,12 @@ export const governanceRouter = router({
     .query(async ({ input }) => {
       const db = await getDb();
       if (!db) return [];
-      return db
+      const rows = await db
         .select()
         .from(forumPostDecisions)
         .where(eq(forumPostDecisions.status, "ratified"))
         .orderBy(desc(forumPostDecisions.closedAt))
         .limit(input.limit);
+      return rows.map((d) => ({ ...d, outcomeSummary: outcomeForReaders(d.outcomeSummary) }));
     }),
 });

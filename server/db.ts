@@ -173,34 +173,32 @@ export async function getUserByEmail(email: string) {
 }
 
 /**
- * Link a GitHub account to the player_profiles row for a given openId.
- * Called from the GitHub OAuth callback. De-duplicates: if another profile
- * already holds this githubId, the call returns false without updating.
+ * Link a GitHub account to this person's player_profiles row. Called from the
+ * GitHub OAuth callback, which sends the outcome on as it is
+ * (shared/githubLink.ts). A GitHub account another profile holds stays there.
  */
 export async function linkGithubToProfile(
-  openId: string,
+  userId: number,
   github: { githubId: number; githubHandle: string; githubLinkedAt: Date },
-): Promise<boolean> {
+): Promise<"linked" | "already_linked" | "no_profile" | "failed"> {
   const db = await getDb();
-  if (!db) return false;
+  if (!db) return "failed";
   const { playerProfiles } = await import("../drizzle/schema");
   const { eq, and } = await import("drizzle-orm");
-  // Find the user
-  const [user] = await db.select({ id: users.id }).from(users).where(eq(users.openId, openId)).limit(1);
-  if (!user) return false;
   // De-dup: reject if another profile already holds this githubId
   const [existing] = await db
     .select({ userId: playerProfiles.userId })
     .from(playerProfiles)
     .where(and(eq(playerProfiles.githubId, github.githubId)))
     .limit(1);
-  if (existing && existing.userId !== user.id) return false;
-  await db.update(playerProfiles).set({
+  if (existing && existing.userId !== userId) return "already_linked";
+  const [result] = await db.update(playerProfiles).set({
     githubId: github.githubId,
     githubHandle: github.githubHandle,
     githubLinkedAt: github.githubLinkedAt,
-  }).where(eq(playerProfiles.userId, user.id));
-  return true;
+  }).where(eq(playerProfiles.userId, userId));
+  // Nothing to write on: said out loud, or the page would say "linked".
+  return result.affectedRows ? "linked" : "no_profile";
 }
 
 export async function getUsersByIds(ids: number[]): Promise<Record<number, typeof users.$inferSelect>> {
@@ -1210,7 +1208,8 @@ export type CampaignProgressInputs = {
  */
 export async function getCampaignProgressInputs(
   campaignIds: number[],
-  opts: { withItems?: boolean } = {},
+  /** loanRoutesOpen: the switch, already on its way, so it is not a question of its own here. */
+  opts: { withItems?: boolean; loanRoutesOpen?: Promise<boolean> } = {},
 ): Promise<Map<number, CampaignProgressInputs>> {
   const out = new Map<number, CampaignProgressInputs>();
   const ids = Array.from(new Set(campaignIds.filter((id) => Number.isInteger(id) && id > 0)));
@@ -1221,7 +1220,7 @@ export async function getCampaignProgressInputs(
 
   const offered = ["pending", "accepted", "fulfilled", "thanked"] as const;
   const cc = campaignContributions;
-  const loanOpen = await loanRoutesOpen();
+  const loanOpen = await (opts.loanRoutesOpen ?? loanRoutesOpen());
 
   const [items, rows, lends, routes] = await Promise.all([
     opts.withItems === false

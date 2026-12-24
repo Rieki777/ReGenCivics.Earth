@@ -1,19 +1,19 @@
 /**
- * Videos must never be routed through /api/img.
+ * Videos must never be routed through /img or /api/img.
  *
- * /api/img (server/routes/global.ts) is a Sharp IMAGE proxy. Handed an .mp4 it
- * pulls the whole object out of R2 into the Node process, calls
- * sharp(buffer).metadata(), throws "Input buffer contains unsupported image
- * format", and only from the catch block does it 302 to the original URL. The
- * cost per video, per visitor:
+ * Since ADR-95 neither address takes one: cdnImg() hands a film's URL back as
+ * it is, and the server sends an old address straight to the file. Before
+ * that, /api/img pulled the whole .mp4 out of R2 into the Node process, failed
+ * to read it as a picture, and only then sent the browser to the original URL.
+ * The cost per video, per visitor:
  *
  *   - the entire file buffered in server RAM (the /land hero is 33.7 MB)
  *   - a failed Sharp parse, which was logging in production on 2026-09-03
  *   - a redirect round trip
  *   - the browser downloading the file a SECOND time, direct from R2
  *
- * and because the proxy buffers rather than streams, the browser's Range header
- * is discarded, so nothing plays progressively until all of that finishes.
+ * and because the proxy buffered rather than streamed, the browser's Range
+ * header was dropped, so nothing played until all of that finished.
  *
  * The direct R2 URL answers Range with 206 and streams straight away. This test
  * pins that: video URLs go direct, images keep using cdnImg.
@@ -68,7 +68,7 @@ describe("video asset URLs", () => {
     for (const file of files) {
       if (file.endsWith("videoUrls.test.ts")) continue;
       const text = readFileSync(file, "utf8");
-      for (const m of text.matchAll(/["'`](\/api\/img[^"'`]*)["'`]/g)) {
+      for (const m of text.matchAll(/["'`](\/(?:api\/)?img[?/][^"'`]*)["'`]/g)) {
         if (VIDEO_EXT.test(m[1])) {
           bad.push(`${file.replace(process.cwd(), "")}  ${m[1]}`);
         }

@@ -16,6 +16,7 @@ vi.mock("./db", async (orig) => ({
   upsertUser: vi.fn().mockResolvedValue(undefined),
   getUserByOpenId: vi.fn().mockResolvedValue(undefined),
   findAndConsumeEmailToken: vi.fn().mockResolvedValue(null),
+  linkGithubToProfile: vi.fn().mockResolvedValue("linked"),
   // The one read oauth.ts makes itself: where a spent link was heading.
   getDb: vi.fn(async () => ({
     select: () => ({ from: () => ({ where: () => ({ limit: async () => { store.lookups++; return store.rows; } }) }) }),
@@ -29,6 +30,8 @@ import { readFileSync } from "node:fs";
 import * as db from "./db";
 import { ENV } from "./_core/env";
 import { registerOAuthRoutes, signInBusyPage } from "./_core/oauth";
+import { sdk } from "./_core/sdk";
+import { COOKIE_NAME } from "@shared/const";
 import { rateLimitMiddleware } from "./_core/security";
 import { EMAIL_LINKS_PER_CONNECTION, SIGN_IN_STARTS_PER_CONNECTION, SIGN_IN_TRIES_WINDOW_MS } from "@shared/signInProblem";
 
@@ -132,11 +135,6 @@ beforeAll(async () => {
   app.use("/api/oauth", rateLimitMiddleware(60 * 1000, 10, signInBusyPage));
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
-  // The GitHub callback looks for a session in req.cookies.
-  app.use((req, _res, next) => {
-    if (req.headers["x-test-session"]) (req as { cookies?: unknown }).cookies = { app_session_id: "a-session" };
-    next();
-  });
   registerOAuthRoutes(app);
   await new Promise<void>((resolve) => {
     server = app.listen(0, "127.0.0.1", () => resolve());
@@ -400,6 +398,61 @@ describe("too many tries at once", () => {
 describe("linking GitHub", () => {
   const back = (params: Record<string, string>, headers: Record<string, string> = {}) =>
     call(`/api/oauth/github/callback?${new URLSearchParams(params)}`, { headers: { ...BROWSER, "X-Forwarded-For": nextIp(), ...headers } });
+  const PEOPLE: Record<string, { id: number; openId: string }> = { ana: { id: 7, openId: "ana" }, ben: { id: 8, openId: "ben" } };
+  /** The cookie a browser really sends. The test before this one invented a req.cookies that no server has, and linking never worked. */
+  const signedInAs = async (who: "ana" | "ben") => ({ Cookie: `other=1; ${COOKIE_NAME}=${await sdk.createSessionToken(who, { name: who })}` });
+  /** Sets out from the profile, and keeps the state GitHub hands back. */
+  const setOut = async (cookie: Record<string, string>) => {
+    const reply = await call("/api/oauth/github/link", { headers: { ...BROWSER, "X-Forwarded-For": nextIp(), ...cookie } });
+    return new URL(reply.location!, "https://hub.test").searchParams.get("state");
+  };
+  const githubAnswers = () => vi.stubGlobal("fetch", vi.fn(async (input: any) => {
+    const url = String(input);
+    const body = url.includes("/login/oauth/access_token") ? { access_token: "t" } : url === "https://api.github.com/user" ? { id: 4242, login: "ana-hub" } : null;
+    if (!body) throw new Error(`unexpected fetch ${url}`);
+    return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+  }));
+  let clientId: string;
+  beforeEach(() => {
+    clientId = ENV.githubClientId;
+    ENV.githubClientId = "a-client";
+    vi.mocked(db.getUserByOpenId).mockImplementation(async (openId) => PEOPLE[openId] as never);
+    vi.mocked(db.linkGithubToProfile).mockReset().mockResolvedValue("linked");
+  });
+  afterEach(() => {
+    ENV.githubClientId = clientId;
+    vi.mocked(db.getUserByOpenId).mockReset().mockResolvedValue(undefined);
+  });
+
+  it("links the person who set out, with the cookie their browser sends", async () => {
+    const ana = await signedInAs("ana");
+    const state = await setOut(ana);
+    githubAnswers();
+    const reply = await back({ code: "x", state: state! }, ana);
+    expect(reply.location).toBe("/profile?tab=tasks&github=linked");
+    expect(db.linkGithubToProfile).toHaveBeenCalledWith(7, expect.objectContaining({ githubId: 4242, githubHandle: "ana-hub" }));
+  });
+
+  it("links nobody when someone else comes back", async () => {
+    const state = await setOut(await signedInAs("ana"));
+    githubAnswers();
+    const reply = await back({ code: "x", state: state! }, await signedInAs("ben"));
+    expect(reply.location).toBe("/profile?tab=tasks&github=other_account");
+    expect(db.linkGithubToProfile).not.toHaveBeenCalled();
+  });
+
+  it("asks for a sign-in before it sends anyone to GitHub", async () => {
+    const reply = await call("/api/oauth/github/link", { headers: { ...BROWSER, "X-Forwarded-For": nextIp() } });
+    expect(reply.location).toBe("/profile?tab=tasks&github=auth_required");
+  });
+
+  it.each(["already_linked", "no_profile"] as const)("passes on that it could not write (%s)", async (outcome) => {
+    const ana = await signedInAs("ana");
+    const state = await setOut(ana);
+    githubAnswers();
+    vi.mocked(db.linkGithubToProfile).mockResolvedValue(outcome);
+    expect((await back({ code: "x", state: state! }, ana)).location).toBe(`/profile?tab=tasks&github=${outcome}`);
+  });
 
   it("says how it went in a parameter the app leaves in the address", async () => {
     const state = await begin("google");
@@ -415,9 +468,10 @@ describe("linking GitHub", () => {
   });
 
   it("keeps the cause in the log and out of the address", async () => {
-    const state = await begin("google");
+    const ana = await signedInAs("ana");
+    const state = await setOut(ana);
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("status=401 body=secret detail"); }));
-    const reply = await back({ code: "x", state }, { "X-Test-Session": "1" });
+    const reply = await back({ code: "x", state: state! }, ana);
     expect(reply.location).toBe("/profile?tab=tasks&github=failed");
     expect(vi.mocked(console.error).mock.calls.flat().map(String).join(" ")).toContain("secret detail");
   });

@@ -7,7 +7,7 @@
  * (found 2026-12-22): it never read events.livePause.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("@/lib/trpc", () => import("../../../harness/trpc-stub"));
 vi.mock("@/components/SEO", () => ({ SEO: () => null }));
@@ -87,6 +87,14 @@ describe("/interop-sessions", () => {
     expect(screen.getByRole("button", { name: /Get the reminders too/ })).toBeInTheDocument();
     expect(body()).toMatch(/Just want it on your calendar/);
     expect(screen.getByText("New, weekly")).toBeInTheDocument();
+  });
+
+  it("asks for the dates again after a vote: that hand may have moved them", () => {
+    const asked = vi.fn();
+    mockData["interopSessions.schedule.onRefetch"] = asked;
+    render(<InteropSessions />);
+    fireEvent.click(screen.getAllByRole("button", { pressed: false })[0]!);
+    expect(asked).toHaveBeenCalledTimes(1);
   });
 
   /** jsdom measures nothing, so a control's height on a touch screen is read from the classes that set it. */

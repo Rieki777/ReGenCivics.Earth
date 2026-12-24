@@ -27,6 +27,7 @@ import { cdnImg } from "@/lib/utils";
 import { waitOr } from "@/lib/requestErrors";
 import { COOP } from "@shared/fund";
 import { useUnsentWork } from "@/hooks/useUnsentWork";
+import { APPLY_BUTTON_LABEL } from "@shared/applicationWindow";
 
 // Path types matching the database enum
 type PathType = "land_partner" | "create_with_regens" | "alliance" | "finance" | "live" | "role" | "something_else";
@@ -36,7 +37,8 @@ const paths = [
   {
     id: "land_partner" as PathType,
     title: "Land Partner",
-    subtitle: "APPLY For Next Season",
+    // Names the Season that is taking applications, and turns with the window.
+    subtitle: APPLY_BUTTON_LABEL,
     description: "I (co)steward/own land and would like to explore joining the Alliance",
     icon: Leaf,
     color: "from-[#4a7c59] to-[#7dd87d]",

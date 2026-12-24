@@ -199,13 +199,15 @@ function b64urlDecode(s: string): Buffer {
  * returnTo, a random nonce, and an issued-at timestamp; the trailing segment
  * is an HMAC-SHA256 over the payload keyed by JWT_SECRET. Always call this
  * when initiating an OAuth redirect, even with no returnTo, so the callback
- * always has an anti-forgery token to verify.
+ * always has an anti-forgery token to verify. `forUser` ties a round trip that
+ * changes an account to the person who started it.
  */
-function signState(returnTo: string | null): string {
+function signState(returnTo: string | null, forUser?: number): string {
   const payload = b64url(
     Buffer.from(
       JSON.stringify({
         r: returnTo ?? "",
+        ...(forUser === undefined ? {} : { u: forUser }),
         n: crypto.randomBytes(16).toString("hex"),
         t: Date.now(),
       }),
@@ -227,8 +229,8 @@ function signState(returnTo: string | null): string {
  * with its returnTo, so the person can start again without losing their place.
  * It signs nobody in. Without our signature there is never a returnTo.
  */
-function verifyState(state: string | undefined | null): { ok: boolean; expired: boolean; returnTo: string | null } {
-  const refused = { ok: false, expired: false, returnTo: null };
+function verifyState(state: string | undefined | null): { ok: boolean; expired: boolean; returnTo: string | null; forUser: number | null } {
+  const refused = { ok: false, expired: false, returnTo: null, forUser: null };
   if (!state || typeof state !== "string") return refused;
   const dot = state.lastIndexOf(".");
   if (dot <= 0) return refused;
@@ -241,10 +243,10 @@ function verifyState(state: string | undefined | null): { ok: boolean; expired: 
     return refused;
   }
   try {
-    const data = JSON.parse(b64urlDecode(payload).toString("utf8")) as { r?: string; t?: number };
+    const data = JSON.parse(b64urlDecode(payload).toString("utf8")) as { r?: string; t?: number; u?: number };
     if (typeof data.t !== "number") return refused;
     const expired = Date.now() - data.t > STATE_TTL_MS;
-    return { ok: !expired, expired, returnTo: normalizeReturnTo(data.r ?? null) };
+    return { ok: !expired, expired, returnTo: normalizeReturnTo(data.r ?? null), forUser: typeof data.u === "number" ? data.u : null };
   } catch {
     return refused;
   }
@@ -650,11 +652,12 @@ export function registerOAuthRoutes(app: Express) {
   });
 
   // ── GitHub: Link account (requires existing session; not a login flow) ─────
-  // The player clicks "Link GitHub" on their profile. We redirect to GitHub
-  // OAuth with a state param encoding the user's session so the callback
-  // can identify them. This is NOT a login flow — the player must already
-  // be signed in. On success, we write githubHandle + githubId to player_profiles.
-  app.get("/api/oauth/github/link", (req: Request, res: Response) => {
+  // The player clicks "Link GitHub" on their profile and goes to GitHub with a
+  // signed state that names them. This is NOT a login flow: they must already
+  // be signed in, and be the same person when they come back. On success, we
+  // write githubHandle + githubId to player_profiles.
+  const signedIn = (req: Request) => sdk.authenticateRequest(req).catch(() => null);
+  app.get("/api/oauth/github/link", async (req: Request, res: Response) => {
     const redirectUri = `${ENV.appUrl}/api/oauth/github/callback`;
     if (!ENV.githubClientId) {
       // Redirect back to the profile with an error rather than dumping raw JSON,
@@ -662,14 +665,17 @@ export function registerOAuthRoutes(app: Express) {
       res.redirect(githubLinkPath("not_configured"));
       return;
     }
+    const user = await signedIn(req);
+    if (!user) {
+      res.redirect(githubLinkPath("auth_required"));
+      return;
+    }
     const params = new URLSearchParams({
       client_id: ENV.githubClientId,
       redirect_uri: redirectUri,
       scope: "read:user",
     });
-    // Signed state binds this link round-trip so the callback can reject a
-    // forged/replayed request even though this flow relies on the session cookie.
-    params.set("state", signState(null));
+    params.set("state", signState(null, user.id));
     res.redirect(`https://github.com/login/oauth/authorize?${params}`);
   });
 
@@ -681,37 +687,33 @@ export function registerOAuthRoutes(app: Express) {
       return;
     }
     // Reject forged/expired state before doing any token work.
-    const { ok: stateOk } = verifyState(getQueryParam(req, "state"));
+    const { ok: stateOk, forUser } = verifyState(getQueryParam(req, "state"));
     if (!stateOk) {
       res.redirect(githubLinkPath("bad_state"));
       return;
     }
-    // Require an existing session — this endpoint only links, not logs in
-    const sessionCookie = req.cookies?.[COOKIE_NAME];
-    if (!sessionCookie) {
+    // Only links, never signs in: the person here has to be the one who set out.
+    // (Until 2026-12-23 this looked for the sign-in in req.cookies, which
+    // nothing fills, so linking never finished for anybody.)
+    const user = await signedIn(req);
+    if (!user) {
       res.redirect(githubLinkPath("auth_required"));
+      return;
+    }
+    if (user.id !== forUser) {
+      res.redirect(githubLinkPath("other_account"));
       return;
     }
     try {
       const redirectUri = `${ENV.appUrl}/api/oauth/github/callback`;
       const tokens = await getGithubTokens(code, redirectUri);
       const ghUser = await getGithubUserInfo(tokens.access_token);
-      // Resolve the current logged-in user from the session cookie
-      const session = await sdk.verifySession(sessionCookie);
-      if (!session?.openId) {
-        res.redirect(githubLinkPath("auth_required"));
-        return;
-      }
-      const linked = await db.linkGithubToProfile(session.openId, {
+      const outcome = await db.linkGithubToProfile(user.id, {
         githubId: ghUser.id,
         githubHandle: ghUser.login,
         githubLinkedAt: new Date(),
       });
-      if (!linked) {
-        res.redirect(githubLinkPath("already_linked"));
-        return;
-      }
-      res.redirect(githubLinkPath("linked"));
+      res.redirect(githubLinkPath(outcome));
     } catch (err) {
       // The cause stays in the log. The person gets a sentence they can use.
       console.error("[OAuth] GitHub callback failed:", err);

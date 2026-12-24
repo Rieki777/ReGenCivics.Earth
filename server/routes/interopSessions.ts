@@ -52,6 +52,7 @@ import {
   upcomingCircleRows,
 } from "../lib/interopCircle";
 import { getSiteSetting, setSiteSetting } from "../db";
+import { untilRowsMoved } from "../lib/voteSync";
 import { cleanAgent, cleanRepoUrl } from "@shared/interopTools";
 import { verifyPrefsToken } from "../lib/emailPrefs";
 
@@ -150,6 +151,21 @@ export function countsFromCombos(
 }
 
 export { INTEROP_SLOT_KEYS as INTEROP_SLOTS, parseSlots, serializeSlots } from "@shared/interopCircle";
+
+/**
+ * After a vote. Reading the state starts a new leader's day in the lead. When
+ * the vote moves the Circle now, its weeks have moved before the voter hears
+ * back, so the next page anyone loads shows the new time. The vote is already
+ * saved, so nothing here can fail it.
+ */
+async function carryVote(database: NonNullable<Awaited<ReturnType<typeof getDb>>>): Promise<void> {
+  try {
+    const { slot, applied, paused } = await resolveCircleState(database, new Date());
+    if (!paused && slot !== applied) await untilRowsMoved(syncInteropCircle({ force: true }));
+  } catch (err) {
+    console.error("[interopSessions] carrying the vote failed:", err);
+  }
+}
 
 export const interopSessionsRouter = router({
   /**
@@ -283,6 +299,7 @@ export const interopSessionsRouter = router({
       const stored = serializeSlots(input.slots.filter((k) => offered.has(k)));
       if (stored.length === 0) {
         await database.delete(interopTimeVotes).where(eq(interopTimeVotes.voterKey, input.voterKey));
+        await carryVote(database);
         return { ok: true as const };
       }
 
@@ -297,7 +314,7 @@ export const interopSessionsRouter = router({
           set: { slot: stored, displayName: name, ...(ctx.user ? { userId: ctx.user.id } : {}), updatedAt: sql`CURRENT_TIMESTAMP` },
         });
 
-      void syncInteropCircle();
+      await carryVote(database);
       return { ok: true as const };
     }),
 
@@ -376,6 +393,7 @@ export const interopSessionsRouter = router({
         .onDuplicateKeyUpdate({
           set: { slot: input.slot, displayName: name, ...(ctx.user ? { userId: ctx.user.id } : {}), updatedAt: sql`CURRENT_TIMESTAMP` },
         });
+      await carryVote(database);
 
       return { ok: true as const };
     }),
@@ -415,6 +433,7 @@ export const interopSessionsRouter = router({
       if (!database) return { ok: false as const };
       await ensureTable(database);
       await database.delete(interopTimeVotes).where(eq(interopTimeVotes.voterKey, input.voterKey));
+      await carryVote(database);
       return { ok: true as const };
     }),
   /**
@@ -425,11 +444,13 @@ export const interopSessionsRouter = router({
   schedule: publicProcedure.query(async () => {
     const database = await getDb();
     if (!database) return { slot: null, pinned: false, paused: false, sessions: [] as { id: number; startTime: Date; status: string }[], members: 0 };
-    await syncInteropCircle();
     const now = new Date();
-    const paused = await isCirclePaused();
-    const state = await resolveCircleState(database, now);
-    const rows = (await upcomingCircleRows(database, now)).filter((r) => r.status !== "cancelled");
+    const [state, ahead] = await Promise.all([resolveCircleState(database, now), upcomingCircleRows(database, now)]);
+    // Beside the answer, once a minute: it adds the next week, and moves the
+    // weeks when a new leader has held its day.
+    void syncInteropCircle();
+    // On a break no week is on, whether or not its row is cancelled yet.
+    const rows = ahead.filter((r) => r.status !== "cancelled" && !state.paused);
     const nextId = rows[0]?.id;
     let members = 0;
     if (nextId) {
@@ -442,7 +463,7 @@ export const interopSessionsRouter = router({
     return {
       slot: state.slot,
       pinned: state.pinned != null,
-      paused,
+      paused: state.paused,
       sessions: rows.slice(0, SCHEDULE_PREVIEW).map((r) => ({ id: r.id, startTime: r.startTime, status: r.status })),
       members,
     };
@@ -587,7 +608,6 @@ export const interopSessionsRouter = router({
     const byId = new Map(counts.map((c) => [c.eventId, Number(c.n)]));
     return {
       ...state,
-      paused: await isCirclePaused(),
       // The offered set is a setting, so the panel edits what is live rather
       // than what happened to be compiled into the admin bundle.
       offered: await offeredSlots(),

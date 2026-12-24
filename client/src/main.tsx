@@ -89,7 +89,6 @@ import "./index.css";
 // the server draws those cards before the app loads (ADR-89), and only the
 // main stylesheet is there by then. About 2.4 KB compressed.
 import "@/components/PathCardImage.css";
-import { getCsrfToken } from "@/hooks/useCsrfToken";
 
 
 const queryClient = new QueryClient({
@@ -168,22 +167,12 @@ queryClient.getMutationCache().subscribe(event => {
 });
 
 function trpcFetch(input: RequestInfo | URL, init?: RequestInit) {
-  const csrfToken = getCsrfToken();
-  const headers = new Headers(init?.headers as HeadersInit | undefined);
-  if (csrfToken) {
-    headers.set("x-csrf-token", csrfToken);
-  }
-  return globalThis.fetch(input, {
-    ...(init ?? {}),
-    credentials: "include",
-    headers,
-  });
+  return globalThis.fetch(input, { ...(init ?? {}), credentials: "include" });
 }
 
 // A query that passes `trpc: { context: { skipBatch: true } }` goes on its
-// own. A batch answers when its slowest member does, and events.list (which
-// runs the catalog sync) takes seconds; the live-pause flag riding with it
-// left /schedule showing calendar buttons for a paused series until then.
+// own. A batch answers when its slowest member does, so anything that decides
+// what a page may show, like the live-pause flag, doesn't ride with the rest.
 //
 // Uploads always go alone: the server reads a body over 2mb only on the exact
 // path /api/trpc/files.upload (server/_core/upload-body.ts), and a batch would

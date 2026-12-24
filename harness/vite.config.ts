@@ -8,15 +8,17 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
+import { originalUrl, readPictureAddress } from "../shared/pictureAddress";
 
 const here = import.meta.dirname;
 
 /**
- * /api/img is the app server's picture proxy (server/routes/global.ts), and
- * the harness has no server. Nothing answered it, so every backdrop that comes
+ * /img and the older /api/img are the app server's pictures
+ * (server/lib/pictures.ts), and the harness has no server. Nothing answered it, so every backdrop that comes
  * through it (/fund's, /ally's) was missing, the words on it were measured
  * against a flat colour, and they passed (review of PR 283, 2026-12-23). The
- * live site's proxy returns the same picture visitors get.
+ * live site returns the same picture visitors get. Both kinds are asked for at
+ * its older address, which works whichever version is live.
  *
  * So these pictures need the network. Offline, each one is reported as a
  * missing picture (audit-checks.mjs, watchPictures) with the browser's
@@ -27,9 +29,13 @@ const livePictures: Plugin = {
   name: "harness-live-pictures",
   configureServer(server) {
     server.middlewares.use((req, res, next) => {
-      if (!req.url || !/^\/api\/img(\?|$)/.test(req.url)) return next();
+      const asked = readPictureAddress((req.url ?? "").split("?")[0]!);
+      const address = asked
+        ? `/api/img?${new URLSearchParams({ url: originalUrl(asked.key), w: String(asked.width) })}`
+        : /^\/api\/img(\?|$)/.test(req.url ?? "") && req.url;
+      if (!address) return next();
       res.statusCode = 302;
-      res.setHeader("Location", `https://regencivics.earth${req.url}`);
+      res.setHeader("Location", `https://regencivics.earth${address}`);
       res.end();
     });
   },

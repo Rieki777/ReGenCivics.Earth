@@ -8,6 +8,7 @@ import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { SEO } from "@/components/SEO";
 import { GratitudeButton } from "@/components/GratitudeButton";
+import { resolveAssetUrl } from "@/lib/utils";
 import { Sparkles, Trophy, ArrowLeft } from "lucide-react";
 
 export default function PlayerProfileByHandle() {
@@ -60,7 +61,7 @@ export default function PlayerProfileByHandle() {
         <div className="bg-white/5 border border-white/10 rounded-2xl p-6 backdrop-blur-sm">
           <div className="flex items-start gap-4">
             {profile.avatarUrl ? (
-              <img src={profile.avatarUrl} alt={profile.displayName} className="w-20 h-20 rounded-full object-cover" />
+              <img src={resolveAssetUrl(profile.avatarUrl, 240)} alt={profile.displayName} className="w-20 h-20 rounded-full object-cover" />
             ) : (
               <div className="w-20 h-20 rounded-full bg-[#7dd87d]/20 flex items-center justify-center">
                 <Sparkles className="w-8 h-8 text-[#7dd87d]" />

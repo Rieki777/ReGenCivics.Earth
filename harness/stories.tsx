@@ -45,6 +45,7 @@ import SessionBoard from "@/pages/SessionBoard";
 import AllianceApply from "@/pages/AllianceApply";
 import Apply from "@/pages/Apply";
 import Season2 from "@/pages/Season2";
+import PlayerProfile from "@/pages/PlayerProfile";
 import SignIn from "@/pages/SignIn";
 import { CommunityFeedTabs } from "@/components/CommunityFeedTabs";
 import { AdminCallTaskBoard } from "@/components/admin/AdminCallTaskBoard";
@@ -1275,6 +1276,10 @@ function upCouncil(viewer: Record<string, unknown> | null) {
   };
 }
 
+function upNoCouncil() {
+  mockData["upCouncil.council"] = { members: [], bioregional: [], standing: [], places: [], viewer: null };
+}
+
 function upCouncilManage(access: "curator" | "steward") {
   mockData["upCouncil.manage.summary"] = { waiting: { "nutritious-food": 3 } };
   mockData["upCouncil.manage.overview"] = {
@@ -1695,11 +1700,12 @@ export const STORIES: Record<string, Story> = {
           </button>
         </div>
         {/* A picture of ours that never arrives (the harness answers a
-            missing file with a page, status 200), beside one that comes
-            through /api/img from the live site. */}
+            missing file with a page, status 200), beside two that come from
+            the live site, at the new address and the old one. */}
         <div className="flex gap-3">
           <img src="/images/audit-selftest-missing.webp" alt="Bad: a picture that never arrives" className="h-11 w-11" />
           <img src="/api/img?url=https%3A%2F%2Fassets.regencivics.earth%2Fcore%2Fcore-crest-128.webp&w=128" alt="Good: a picture through the image proxy" className="h-11 w-11" />
+          <img src="/img/128/core/core-crest-128.webp" alt="Good: a picture at its own address" className="h-11 w-11" />
         </div>
         {/* A pressable card with a button inside. The bad card takes Enter and
             Space from it; the good one only acts on keys aimed at itself. */}
@@ -1936,6 +1942,12 @@ export const STORIES: Record<string, Story> = {
   "season2-no-dates": {
     title: "/season2 after the pause lifts, before new dates are set",
     setup: setSeasonWaiting,
+    render: () => <div className="-m-6"><Season2 /></div>,
+  },
+
+  "season2-unknown": {
+    title: "/season2 when neither the pause nor the sessions load",
+    setup: () => setClock("2026-12-23T18:00:00.000Z"),
     render: () => <div className="-m-6"><Season2 /></div>,
   },
 
@@ -3327,6 +3339,17 @@ export const STORIES: Record<string, Story> = {
     ),
   },
 
+  /** The site could not read the profile. It used to show the form to make one (2026-12-23). */
+  "profile-unread": {
+    title: "/profile when the profile does not load",
+    theme: "dark",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["playerProfiles.me.error"] = true;
+    },
+    render: () => <div className="-m-6"><PlayerProfile /></div>,
+  },
+
   /** Signed in on a browser that answered as a guest: the claim question, before anything moves. */
   "profile-guest-claim": {
     title: "Profile > Submissions: We found 4 answers given as a guest in this browser",
@@ -3789,13 +3812,13 @@ export const STORIES: Record<string, Story> = {
     render: () => <UpStory path="/"><UpHome /></UpStory>,
   },
   "up-quest": {
-    title: "United Planet: Nutritious Food Quest, signed in with a team",
-    setup: () => { upSignedIn(); upOverview(); },
+    title: "United Planet: Nutritious Food Quest, signed in, with a team and its first Council Members",
+    setup: () => { upSignedIn(); upOverview(); upCouncil(null); },
     render: () => <UpStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpStory>,
   },
   "up-quest-empty": {
-    title: "United Planet: a Quest with no Upgrades yet",
-    setup: () => { upSignedOut(); upOverview(); },
+    title: "United Planet: a Quest with no Upgrades and nobody on its Council yet",
+    setup: () => { upSignedOut(); upOverview(); upNoCouncil(); },
     render: () => <UpStory path="/quests/gender-harmony"><UpQuest slug="gender-harmony" /></UpStory>,
   },
   "up-quest-first": {
@@ -3803,7 +3826,17 @@ export const STORIES: Record<string, Story> = {
     setup: () => {
       upSignedOut();
       upOverview();
-      mockData["upGame.overview"] = { upgrades: UP_UPGRADES.map((u) => ({ ...u, status: "sample", teams: 0 })), gaians: 2, teams: 0 };
+      mockData["upGame.overview"] = { upgrades: UP_UPGRADES.map((u) => ({ ...u, status: "sample", teams: 0, signals: 0, waiting: 0, seats: [] })), gaians: 2, teams: 0 };
+      upNoCouncil();
+    },
+    render: () => <UpStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpStory>,
+  },
+  "up-quest-failed": {
+    title: "United Planet: a Quest whose missions and Council didn't load",
+    setup: () => {
+      upSignedOut();
+      mockData["upGame.overview.error"] = true;
+      mockData["upCouncil.council.error"] = true;
     },
     render: () => <UpStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpStory>,
   },
@@ -3882,9 +3915,14 @@ export const STORIES: Record<string, Story> = {
     title: "United Planet: a Quest's Council before anyone has said yes",
     setup: () => {
       upSignedOut();
-      mockData["upCouncil.council"] = { members: [], bioregional: [], standing: [], places: [], viewer: null };
+      upNoCouncil();
     },
     render: () => <UpStory path="/quests/gender-harmony/council"><UpCouncil slug="gender-harmony" /></UpStory>,
+  },
+  "up-council-failed": {
+    title: "United Planet: a Quest's Council that didn't load",
+    setup: () => { upSignedOut(); mockData["upCouncil.council.error"] = true; },
+    render: () => <UpStory path="/quests/nutritious-food/council"><UpCouncil slug="nutritious-food" /></UpStory>,
   },
   "up-council-standing": {
     title: "United Planet: a Quest's Council, signed in, putting yourself forward",

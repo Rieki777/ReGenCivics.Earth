@@ -5,8 +5,11 @@
  * Uploads all PNGs from generated/living-tree/ to Cloudflare R2 under the
  * key  living-tree/{stage}-{season}.png
  *
- * After uploading, images are served via the /api/img proxy:
- *   /api/img?url=https://assets.regencivics.earth/living-tree/flowering-tree-summer.png&w=600
+ * A page then asks for one at the address cdnImg() in client/src/lib/utils.ts builds:
+ *   /img/640/living-tree/flowering-tree-summer.png.webp
+ *
+ * A changed plate needs a new file name: Cloudflare and browsers keep the
+ * old one's /img addresses for a year (ADR-95).
  *
  * Usage:
  *   node scripts/upload-living-tree-plates.mjs [--dry-run]
@@ -126,10 +129,9 @@ async function main() {
 
   console.log(`\n=== ${DRY_RUN ? "Dry run" : "Upload"} complete: ${results.length}/${files.length} ===`);
   if (results.length > 0 && !DRY_RUN) {
-    console.log("\nProxy URLs (served via /api/img with w=600):");
+    console.log("\nAddresses at 640 wide:");
     for (const r of results) {
-      const proxy = `/api/img?url=${encodeURIComponent(r.publicUrl)}&w=600`;
-      console.log(`  ${proxy}`);
+      console.log(`  /img/640/${r.r2Key}.webp`);
     }
   }
 }
