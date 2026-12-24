@@ -136,8 +136,10 @@ export function securityHeadersMiddleware(_req: Request, res: Response, next: Ne
   
   // Permissions policy
   // microphone=(self): admin dictation and companion voice need the mic on
-  // this origin. camera / geolocation / payment stay off.
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), payment=()');
+  // this origin. geolocation=(self): "Use my current location" and its four
+  // sisters (client/src/lib/whereAmI.ts); the browser still asks the person.
+  // camera / payment stay off.
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(self), payment=()');
   
   // HSTS for HTTPS enforcement
   res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');

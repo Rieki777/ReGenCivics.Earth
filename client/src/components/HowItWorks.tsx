@@ -3,6 +3,8 @@
  * Animated, mobile-first, with expandable steps and a visual progress indicator.
  */
 import { useState } from "react";
+import { WordShade, SHADE_TO_EDGES } from "@/components/WordShade";
+import { HOME_BLEND_RGB } from "@/lib/homeBlend";
 import {
   Sprout, Users, Globe, ArrowRight, ChevronDown,
   Leaf, Handshake, Target, Infinity
@@ -70,7 +72,8 @@ export default function HowItWorks() {
   return (
     <section className="relative py-12 md:py-16">
       <div className="container max-w-4xl">
-        <AnimatedSection animation="fade-in" className="text-center mb-10">
+        <AnimatedSection animation="fade-in" className="relative isolate text-center mb-10">
+          <WordShade rgb={HOME_BLEND_RGB} className={SHADE_TO_EDGES} />
           <h2
             className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-4 text-shadow-strong"
             style={{ fontFamily: "var(--font-display)" }}
@@ -157,12 +160,15 @@ export default function HowItWorks() {
 
         {/* Start Your Journey Cards */}
         <AnimatedSection animation="fade-in" delay={600} className="mt-10">
-          <h3
-            className="text-center text-white/80 text-base font-semibold mb-5 uppercase tracking-wider"
-            style={{ fontFamily: 'var(--font-accent)' }}
-          >
-            Start Your Path
-          </h3>
+          <div className="relative isolate">
+            <WordShade rgb={HOME_BLEND_RGB} className={SHADE_TO_EDGES} />
+            <h3
+              className="text-center text-white text-base font-semibold mb-5 uppercase tracking-wider text-shadow-strong"
+              style={{ fontFamily: 'var(--font-accent)' }}
+            >
+              Start Your Path
+            </h3>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {[
               {

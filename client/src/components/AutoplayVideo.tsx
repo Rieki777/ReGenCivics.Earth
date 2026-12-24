@@ -278,7 +278,7 @@ export default function AutoplayVideo({
                   {durationLoading ? (
                     <DurationSkeleton />
                   ) : duration ? (
-                    <div className="flex items-center justify-center gap-1.5 mt-3 text-white/90 text-sm md:text-base font-semibold drop-shadow-lg animate-in fade-in duration-500">
+                    <div className="inline-flex items-center justify-center gap-1.5 mt-3 px-2.5 py-0.5 rounded-full bg-[#0d2818]/80 text-white text-sm md:text-base font-semibold animate-in fade-in duration-500">
                       <Clock className="w-4 h-4" />
                       <span style={{ fontFamily: "var(--font-accent)" }}>{duration}</span>
                     </div>

@@ -208,7 +208,7 @@ export default function BlogPost() {
 
   if (!post && dbArticle.isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#2d5a3d] to-[#1a472a] flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#214731] to-[#1a472a] flex items-center justify-center">
         <p className="text-white/70">Loading...</p>
       </div>
     );
@@ -216,7 +216,7 @@ export default function BlogPost() {
 
   if (!post) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#2d5a3d] to-[#1a472a] flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#214731] to-[#1a472a] flex items-center justify-center">
       <BackButton />
         <div className="text-center">
           <h1 className="text-4xl font-bold text-white mb-4">Post Not Found</h1>
@@ -237,7 +237,7 @@ export default function BlogPost() {
   const pageUrl = "https://regencivics.earth/blog/" + post.slug;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#2d5a3d] to-[#1a472a]">
+    <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#214731] to-[#1a472a]">
       <SEO
         title={pageTitle}
         description={post.excerpt || post.content?.substring(0, 155)}
