@@ -238,38 +238,7 @@ export function useGlobalRipple() {
   }, []);
 }
 
-// ─────────────────────────────────────────────────────────────
-// 25. Scroll progress ring: calls back with 0..1 once per frame while scrolling
-//     The caller writes it straight to the element; holding it in React state
-//     re-rendered on every scroll frame.
-// ─────────────────────────────────────────────────────────────
+// 25. The scroll progress ring is drawn around the back-to-top button now
+//     (components/ScrollToTop.tsx), which reads the scroll only when one starts
+//     and ends.
 
-export function useScrollProgress(onProgress: (progress: number) => void) {
-  const callback = useRef(onProgress);
-  callback.current = onProgress;
-
-  useEffect(() => {
-    const compute = () => {
-      const doc = document.documentElement;
-      const scrollTop = window.scrollY || doc.scrollTop;
-      const height = doc.scrollHeight - doc.clientHeight;
-      callback.current(height <= 0 ? 0 : Math.min(1, Math.max(0, scrollTop / height)));
-    };
-    compute();
-    let raf = 0;
-    const onScroll = () => {
-      if (raf) return;
-      raf = window.requestAnimationFrame(() => {
-        compute();
-        raf = 0;
-      });
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, []);
-}

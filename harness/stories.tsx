@@ -1656,7 +1656,12 @@ export const STORIES: Record<string, Story> = {
         <div className="fixed bottom-36 left-2 z-40">
           <a href="#end-covered" className="inline-flex h-11 w-64 items-center justify-center rounded-lg bg-[#1a472a] text-white">Bad: one end covered</a>
         </div>
-        <div className="fixed bottom-36 left-2 z-50 h-11 w-11 rounded-full border border-[#1a472a] bg-white" role="region" aria-label="Pinned square" />
+        <div className="fixed bottom-36 left-2 z-50 h-11 w-11 rounded-full border border-[#1a472a] bg-white" role="region" aria-label="Bad: a pinned square" />
+        {/* A small ring pinned at the right edge, over the words of someone
+            reading down (as the scroll ring was on phones, at the right). The back-to-top
+            button in pinned-phone-actions shows only when someone scrolls up,
+            and passes. The square above floats over words too. */}
+        <div role="img" aria-label="Bad: a ring over the words" className="fixed left-8 top-1/3 z-40 h-10 w-10 rounded-full border-4 border-[#7dd87d] bg-[#0d2818]/90" />
         {/* Words on a pinned photo that a pinned bar always lies over: they
             can't be measured anywhere, which is a finding, not a pass. The
             words on photos further up pass under the foot bar as the page
@@ -1667,7 +1672,14 @@ export const STORIES: Record<string, Story> = {
         <div className="fixed bottom-56 left-0 z-50 h-14 w-80 border-y border-[#1a472a] bg-white" role="region" aria-label="Bar over the pinned photo" />
         {/* Sections that fade in on scroll, more than a screen down: their
             words are only measured if the audit really scrolls to them. */}
-        <div className="h-screen" aria-hidden="true" />
+        {/* A screen of plain words, which also gives the floating check words
+            to find under the pinned ring and square as the page is read down
+            (an empty spacer here left them over nothing). */}
+        <div className="min-h-screen space-y-3">
+          {Array.from({ length: 14 }, (_, i) => (
+            <p key={i}>Plain words in the page's flow, line {i + 1}: a land project and its people, the circles they keep and the work they share.</p>
+          ))}
+        </div>
         <AnimatedSection>
           <p className="text-[#c9d6c9]">Bad: faint words in a section that fades in on scroll</p>
           <p>Good: clear words in it</p>
