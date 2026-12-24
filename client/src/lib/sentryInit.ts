@@ -7,13 +7,17 @@
  * compressed for the two functions used here (2026-12-17, ADR-83).
  */
 import { browserTracingIntegration, init } from "@sentry/react";
+import { readCookieChoice } from "@/lib/cookieChoice";
 import { sentryPrivacyOptions } from "@/lib/sentryScrub";
 
 export function startSentry(dsn: string, environment: string): void {
   init({
     dsn,
     sampleRate: 1.0,
-    tracesSampleRate: 0.1,
+    // How long pages take, for one visit in ten, and only after a yes to
+    // cookies, as with the page speed AnalyticsLoader reports. What breaks is
+    // always reported: that is how it gets repaired.
+    tracesSampler: () => (readCookieChoice() === "accepted" ? 0.1 : 0),
     environment,
     integrations: [browserTracingIntegration()],
     // No URL fragment ever reaches Sentry: the offer status link keeps a
