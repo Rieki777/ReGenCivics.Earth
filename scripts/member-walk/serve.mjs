@@ -68,7 +68,9 @@ await new Promise((r) => mailbox.listen(Number(new URL(MAIL).port), "127.0.0.1",
 // ── The door ────────────────────────────────────────────────────────────────
 const SERVER_PORT = 3997;
 const door = http.createServer((req, res) => {
-  if (/^\/(api\/img\?|img\/)/.test(req.url ?? "")) {
+  // Stored pictures come from the live site: there is no storage here. The
+  // site's own (/img/480/~/..., ADR-98) come from the site under test.
+  if (/^\/(api\/img\?|img\/(?!\d+\/~\/))/.test(req.url ?? "")) {
     // Handed over from here, as on the real site. A redirect looked the same to
     // a page, but the service worker may not follow one to another address, and
     // the readability audit counted 38 pictures as missing (2026-12-23).
