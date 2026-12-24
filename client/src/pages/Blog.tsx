@@ -23,6 +23,8 @@ import { toast } from 'sonner';
 import { PageWrapper } from "@/components/PageWrapper";
 import { cdnImg } from "@/lib/utils";
 import { youtubeStill } from "@/lib/youtube";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { formatPostDate, postDateTime } from "@/lib/postDate";
 
 // How-To video categories
 const howToCategories = [
@@ -287,6 +289,7 @@ function VoteDialog({ suggestionId, open, onOpenChange, onVoted }: {
 }
 
 export default function Blog() {
+  const { language } = useLanguage();
   const featuredPost = getFeaturedPost();
   const howToPosts = blogPosts.filter(post => post.tags.includes('How-To') || post.tags.includes('Tutorial') || post.tags.includes('Foundation'));
   const howToSlugs = new Set(howToPosts.map(p => p.slug));
@@ -660,8 +663,8 @@ export default function Blog() {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3 text-white/85 text-xs">
                           <span className="flex items-center gap-1">
-                            <Calendar className="w-3 h-3" />
-                            {post.date}
+                            <Calendar className="w-3 h-3" aria-hidden="true" />
+                            <time dateTime={postDateTime(post.date)}>{formatPostDate(post.date, language)}</time>
                           </span>
                           <span className="flex items-center gap-1">
                             {post.isVideo ? <Play className="w-3 h-3" /> : <Clock className="w-3 h-3" />}

@@ -79,13 +79,16 @@ export function CommandPanel({ isOpen, onClose, toggleRef }: CommandPanelProps) 
     <>
     <div
       ref={panelRef}
-      className={`fixed bottom-16 left-0 right-0 z-40 bg-gradient-to-br ${theme.gradient} backdrop-blur-md border-t border-[#7dd87d]/20 transition-transform duration-300 ${
-        isOpen ? 'translate-y-0' : 'translate-y-full pointer-events-none'
+      className={`fixed bottom-16 left-0 right-0 z-40 bg-gradient-to-br ${theme.gradient} backdrop-blur-md border-t border-[#7dd87d]/20 transition-[transform,visibility] duration-300 ${
+        isOpen ? 'translate-y-0 visible' : 'translate-y-full invisible pointer-events-none'
       }`}
       style={{ opacity: 0.98 }}
       // Closed, it waits under the bar at the foot of the screen, where its
       // ten or so controls still took the Tab key one after the other, unseen
-      // (found by the member walk, 2026-12-23).
+      // (found by the member walk, 2026-12-23). It is hidden there too, once
+      // it has slid down: drawn under the bar, its words were "always under a
+      // pinned bar" on every page with a picture behind them, so none of those
+      // pages could reach zero (live audit, 2026-12-24).
       inert={!isOpen}
     >
       <div className="max-w-lg mx-auto px-4 py-3 flex flex-col" style={{ maxHeight: '70vh' }}>
