@@ -34,7 +34,7 @@ import { FilmLoading, FilmStuck } from "@/components/PlayerFrame";
 import ReGenGuide from "@/components/ReGenGuide";
 import { ReGenGuideProvider as GuideProvider } from "@/contexts/ReGenGuideContext";
 import VideoEmbed from "@/components/VideoEmbed";
-import { QuestDetailModal, questDetailsData } from "@/components/QuestDetailModal";
+import { QuestDetailModal as QuestGuide, questDetailsData as QUEST_GUIDES } from "@/components/QuestDetailModal";
 import Ally from "@/pages/Ally";
 import ShipCrewListAction from "@/pages/ship/ShipCrewListAction";
 import VillageOs from "@/pages/VillageOs";
@@ -3718,7 +3718,7 @@ export const STORIES: Record<string, Story> = {
   },
   "quest-detail": {
     title: "A quest's guide, open on its film",
-    render: () => <QuestDetailModal quest={{ ...questDetailsData["quest-0"], imageUrl: "/images/quests/quest-00-fire.webp" }} isOpen onClose={() => undefined} />,
+    render: () => <QuestGuide quest={{ ...QUEST_GUIDES["quest-0"], imageUrl: "/images/quests/quest-00-fire.webp" }} isOpen onClose={() => undefined} />,
   },
   "ally-page": {
     title: "/ally: the alliance path",
