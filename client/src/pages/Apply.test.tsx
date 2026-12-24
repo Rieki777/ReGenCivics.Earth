@@ -17,6 +17,7 @@ vi.mock('@/lib/trpc', () => ({
         useQuery: () => ({ data: { season2: live.season2, open_access: live.season2 }, isLoading: false }),
       },
     },
+    seasonSchedule: { state: { useQuery: () => ({ data: undefined, isLoading: false }) } },
     applications: {
       myApplications: {
         useQuery: () => ({ data: myApps.data, isSuccess: true, isError: false }),
@@ -169,7 +170,7 @@ describe('gardenerContext', () => {
   const held = intakeStatus(new Date('2027-04-10T18:00:00Z'));
 
   it('tells the Gardener Season 2 is open and rolling, and never that applications are held', () => {
-    const said = gardenerContext(rolling, false);
+    const said = gardenerContext(rolling, 'running');
     expect(said).toContain('land project application for Season 2');
     expect(said).toContain(applicationCopy(rolling).status);
     expect(said).not.toMatch(/held for the next season|next incubator season/);
@@ -177,20 +178,30 @@ describe('gardenerContext', () => {
   });
 
   it('tells her about the pause while it is on, so she promises nobody a call', () => {
-    const said = gardenerContext(rolling, true);
+    const said = gardenerContext(rolling, 'paused');
     expect(said).toContain('Live sessions are on pause');
     expect(said).toMatch(/never give a date or time for a live call/i);
     expect(said).toContain('/recordings');
   });
 
+  it('has her name no date, whatever the sessions are doing', () => {
+    const between = gardenerContext(rolling, 'between');
+    expect(between).toContain("Season 2's next live sessions have no dates yet, so never give a date or time for a live call.");
+    expect(between).toContain('we will email you when the next dates are set');
+    // With sessions ahead she is not given the dates either, and would have made one up.
+    for (const calls of ['before', 'running', 'between', 'paused', 'finished', 'unknown'] as const) {
+      expect(gardenerContext(rolling, calls)).toContain('Dates and times of the live sessions are at regencivics.earth/schedule. Send people there, and never name one yourself.');
+    }
+  });
+
   it('stays well inside the 2000 characters companion.turn accepts', () => {
     for (const intake of [rolling, held]) {
-      for (const paused of [true, false]) expect(gardenerContext(intake, paused).length).toBeLessThan(1600);
+      for (const calls of ['paused', 'between', 'unknown', 'running'] as const) expect(gardenerContext(intake, calls).length).toBeLessThan(1600);
     }
   });
 
   it('says applications are held once they are', () => {
-    const said = gardenerContext(held, false);
+    const said = gardenerContext(held, 'finished');
     expect(said).toContain('land project application for the next incubator season');
     expect(said).toContain("We'll hold your application");
   });

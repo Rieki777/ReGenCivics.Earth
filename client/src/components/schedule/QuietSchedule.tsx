@@ -229,9 +229,9 @@ function WhatComesNext({ now, paused, rest }: { now: Date; paused: boolean; rest
 }
 
 /**
- * The newsletter list is the one the next dates and the how-to videos go to
- * (the live_sessions audience, server/lib/outboundAudience.ts). Joining takes a click in
- * the confirmation email, so the thank-you says that and no more.
+ * Joins the newsletter, and a list of its own for the letter that announces the
+ * next dates (server/lib/returnLetter.ts). Joining takes a click in the
+ * confirmation email, so the thank-you says that and no more.
  */
 function HearWhenDatesReturn({ seasonName }: { seasonName: string }) {
   const [email, setEmail] = useState("");
@@ -254,7 +254,7 @@ function HearWhenDatesReturn({ seasonName }: { seasonName: string }) {
   function submit(e: FormEvent) {
     e.preventDefault();
     const address = email.trim();
-    if (address) subscribe.mutate({ email: address, source: "other" });
+    if (address) subscribe.mutate({ email: address, source: "quiet_schedule" });
   }
 
   return (

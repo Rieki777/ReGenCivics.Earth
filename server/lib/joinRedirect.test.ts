@@ -101,7 +101,7 @@ describe("resolveJoinRedirectTarget", () => {
 
 describe("joinLandingHtml", () => {
   it("leads with a studio join button and keeps the other gather places", () => {
-    const html = joinLandingHtml();
+    const html = joinLandingHtml(null, { callTimeVote: true });
     expect(RIVERSIDE_ROOM_URL).toBe(
       "https://riverside.com/studio/rieki-cordon-riekis-studio/wvhy-zyit",
     );

@@ -61,6 +61,33 @@ describe("sendEmail records drops and does not burn the cap", () => {
     expect(__emailRateLimitsForTests.counts().hour).toBe(0);
   });
 
+  // A letter the provider took, whose answer was lost, was sent again at every try (review, 2026-12-23).
+  describe("a letter with a key", () => {
+    const letter = { to: "ada@example.com", subject: "Back", html: "<p>yes</p>", template: "live_sessions_back", idempotencyKey: "live_sessions_back/season2/7/abc" };
+    const logged = () => writeEmailAttempt.mock.calls.map((call) => (call[0] as { status: string }).status);
+
+    it("goes with its key, which the provider takes once", async () => {
+      await sendEmail(letter);
+      expect(resendSend).toHaveBeenCalledWith(expect.objectContaining({ to: ["ada@example.com"] }), { idempotencyKey: letter.idempotencyKey });
+      const { idempotencyKey: _key, ...plain } = letter;
+      await sendEmail(plain);
+      expect(resendSend.mock.calls[1]).toHaveLength(1);
+    });
+
+    it("counts as sent when the provider has had it from an earlier try, and not against the hour", async () => {
+      resendSend.mockResolvedValueOnce({ data: null, error: { statusCode: 409, name: "invalid_idempotent_request", message: "Same idempotency key used with a different request payload." } });
+      expect(await sendEmail(letter)).toMatchObject({ id: letter.idempotencyKey, status: "sent" });
+      expect(logged()).toEqual(["queued", "sent"]);
+      expect(__emailRateLimitsForTests.counts().hour).toBe(0);
+    });
+
+    it("is asked about again when the earlier try is still being worked on", async () => {
+      resendSend.mockResolvedValueOnce({ data: null, error: { statusCode: 409, name: "concurrent_idempotent_requests", message: "Another request with this key is in progress." } });
+      expect(await sendEmail(letter)).toMatchObject({ id: null, status: "provider_error" });
+      expect(logged()).toEqual(["queued", "failed"]);
+    });
+  });
+
   it("says when the provider refused the address itself", async () => {
     resendSend.mockResolvedValueOnce({
       data: null,

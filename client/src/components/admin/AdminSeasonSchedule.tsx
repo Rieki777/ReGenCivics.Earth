@@ -23,6 +23,9 @@ import {
   type SeasonSlotKey,
 } from "@shared/seasonSchedule";
 
+/** The admin is light and this card is dark, so an outline button brings its own colours. */
+const OUTLINE = "min-h-11 border-white/45 bg-transparent text-white hover:bg-white/10 hover:text-white";
+
 function when(d: Date | string): string {
   return new Date(d).toLocaleString("en-US", {
     timeZone: SESSION_TIME_ZONE,
@@ -72,7 +75,8 @@ function SeasonNotes({ season }: { season: string }) {
   });
   const byWeek = new Map<string, NonNullable<typeof notes.data>>();
   for (const n of notes.data ?? []) {
-    const key = n.week == null ? "After the Season" : `Before Week ${n.week}`;
+    // Filed with no week during a pause and between dates, as well as after the last one.
+    const key = n.week == null ? "While no session was ahead" : `Before Week ${n.week}`;
     byWeek.set(key, [...(byWeek.get(key) ?? []), n]);
   }
   return (
@@ -81,7 +85,7 @@ function SeasonNotes({ season }: { season: string }) {
         <MessageSquare className="w-4 h-4 text-[#e3ac4f]" />
         Notes from the cohort ({notes.data?.length ?? 0})
       </p>
-      <p className="text-white/40 text-xs mb-3">
+      <p className="text-white/70 text-xs mb-3">
         Topics they want next and feedback on the facilitation, from /season-schedule#notes. Each writer chose
         whether to share their note on the page; take a shared one down if it should not be there. Unsigned notes are
         anonymous by design: nothing ties them to a vote.
@@ -96,9 +100,9 @@ function SeasonNotes({ season }: { season: string }) {
               {list.map((n) => (
                 <li key={n.id} className="rounded-lg border border-white/10 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                    <p className="text-white/45 text-xs">
+                    <p className="text-white/70 text-xs">
                       {[n.projectName, n.displayName].filter(Boolean).join(", ") || "Anonymous"} · {when(n.createdAt)} ·{" "}
-                      <span className={n.isPublic ? "text-[#7dd87d]" : "text-white/45"}>
+                      <span className={n.isPublic ? "text-[#7dd87d]" : "text-white/70"}>
                         {n.isPublic ? "shared on the page" : "organizers only"}
                       </span>
                     </p>
@@ -153,7 +157,8 @@ export function AdminSeasonSchedule({ season = ACTIVE_SEASON }: { season?: strin
   const data = state.data;
   const offered = data?.offered ?? [];
   const busy = pin.isPending || sync.isPending || setOffered.isPending || setStart.isPending;
-  const lastResult = pin.data?.result ?? sync.data?.result ?? setOffered.data?.result ?? setStart.data?.result;
+  // Null when the change is saved and another run had the schedule (syncSeasonNow).
+  const lastResult = [pin, sync, setOffered, setStart].find((m) => m.data)?.data?.result;
 
   const [startInput, setStartInput] = useState("");
   useEffect(() => {
@@ -193,7 +198,8 @@ export function AdminSeasonSchedule({ season = ACTIVE_SEASON }: { season?: strin
           moves to it, and everyone the sessions remind gets the result by email even if nothing moved. After that the
           Season follows the vote like the Circle: a time that leads for {SEASON_LEAD_SETTLE_HOURS}h moves every
           session more than {SEASON_FREEZE_HOURS}h out, with one email per move. A session meets on the chosen day on
-          or after its week's original date. Ties keep the current time; a pin overrides the vote. The page shows only
+          or after its week's original date, or its new date once the sessions have come back from a pause. Ties keep
+          the current time; a pin overrides the vote, and the page then asks for none. The page shows only
           shares of projects until enough projects vote, then names them. Editing a session above locks it in place.
         </CardDescription>
       </CardHeader>
@@ -217,7 +223,7 @@ export function AdminSeasonSchedule({ season = ACTIVE_SEASON }: { season?: strin
                       {data.leader === t.key ? " · winning" : ""}
                       {data.scheduled.key === t.key ? " · scheduled" : ""}
                     </p>
-                    {t.names.length > 0 && <p className="text-white/45 text-xs mt-1">{t.names.join(", ")}</p>}
+                    {t.names.length > 0 && <p className="text-white/70 text-xs mt-1">{t.names.join(", ")}</p>}
                   </div>
                 );
               })}
@@ -231,8 +237,8 @@ export function AdminSeasonSchedule({ season = ACTIVE_SEASON }: { season?: strin
               ({data.tally.voters} {data.tally.voters === 1 ? "person" : "people"}); the page names them from{" "}
               {data.revealNamesAt}. Sessions follow{" "}
               <span className="text-white font-semibold">{data.scheduled.label}</span>
-              {data.pinned ? " (pinned)" : ""}.
-              {data.decidedAt && data.leader && data.leader !== data.scheduled.key && !data.pinned && data.leaderSince
+              {data.held ? " (set by hand)" : data.pinned ? " (pinned)" : ""}.
+              {data.decidedAt && data.leader && data.leader !== data.scheduled.key && !data.setByHand && data.leaderSince
                 ? ` ${offered.find((o) => o.key === data.leader)?.label ?? data.leader} leads since ${when(new Date(data.leaderSince))} and takes over after a day in front.`
                 : ""}
             </p>
@@ -247,13 +253,13 @@ export function AdminSeasonSchedule({ season = ACTIVE_SEASON }: { season?: strin
                 disabled={busy}
                 className="bg-white/5 border border-white/45 rounded-lg px-2 py-1 text-white text-base md:text-sm min-h-11"
               />
-              <Button size="sm" variant="outline" className="min-h-11" onClick={saveStart} disabled={busy || !startInput}>
+              <Button size="sm" variant="outline" className={OUTLINE} onClick={saveStart} disabled={busy || !startInput}>
                 Save
               </Button>
               <Button
                 size="sm"
                 variant="outline"
-                className="min-h-11"
+                className={OUTLINE}
                 onClick={() => setStart.mutate({ season, followsFrom: new Date().toISOString() })}
                 disabled={busy || data.decidedAt != null}
               >
@@ -273,25 +279,32 @@ export function AdminSeasonSchedule({ season = ACTIVE_SEASON }: { season?: strin
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-white/70">Pin to</span>
               <Select
-                value={data.pinned ?? "vote"}
+                value={data.held ? "held" : data.pinned ?? "vote"}
                 onValueChange={(v) => pin.mutate({ season, slot: v === "vote" ? null : (v as SeasonSlotKey) })}
                 disabled={busy}
               >
-                <SelectTrigger className="w-64 bg-white/5 border-white/45 text-white min-h-11">
+                <SelectTrigger className="w-full max-w-md bg-white/5 border-white/45 text-white min-h-11">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  {data.held && (
+                    <SelectItem value="held" disabled>A time set by hand</SelectItem>
+                  )}
                   <SelectItem value="vote">Follow the vote</SelectItem>
                   {offered.map((s) => (
                     <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              <Button size="sm" variant="outline" className="min-h-11" onClick={() => sync.mutate({ season })} disabled={busy}>
+              <Button size="sm" variant="outline" className={OUTLINE} onClick={() => sync.mutate({ season })} disabled={busy}>
                 {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
                 <span className="ml-2">Sync now</span>
               </Button>
             </div>
+
+            {data.setByHand && (
+              <p className="text-white/75">Follow the vote hands the time back to the projects. It can move every week and email them at once.</p>
+            )}
 
             <label className="flex items-center gap-3 text-white/80 min-h-11 cursor-pointer">
               <input
@@ -305,6 +318,9 @@ export function AdminSeasonSchedule({ season = ACTIVE_SEASON }: { season?: strin
               is public.
             </label>
 
+            {lastResult === null && (
+              <p className="text-white/60" role="status">Saved. The sessions follow within five minutes.</p>
+            )}
             {lastResult && (
               <p className="text-white/60">
                 Last sync: {lastResult.moved} {lastResult.moved === 1 ? "session" : "sessions"} moved, {lastResult.notified}{" "}
@@ -320,7 +336,7 @@ export function AdminSeasonSchedule({ season = ACTIVE_SEASON }: { season?: strin
 
             <div className="border-t border-white/10 pt-4">
               <p className="text-white/70 mb-1">Times on offer</p>
-              <p className="text-white/40 text-xs mb-3">
+              <p className="text-white/70 text-xs mb-3">
                 Which weekdays the projects can raise a hand for, and the Pacific hour each runs at. Votes for a day
                 you remove stop counting but are kept, so putting it back restores them. Season opened on{" "}
                 {seasonSlot(data.opening.key, data.opening.hourPT).label}.
@@ -371,7 +387,7 @@ export function AdminSeasonSchedule({ season = ACTIVE_SEASON }: { season?: strin
                     <span className="w-16 text-white/50">Week {s.week}</span>
                     <span>{when(s.startTime)}</span>
                     {s.status !== "upcoming" && <span className="text-white/50">{s.status}</span>}
-                    {s.manualOverride && <span className="text-amber-300">edited, stays put</span>}
+                    {s.staysPut && <span className="text-amber-300">edited, stays put</span>}
                   </li>
                 ))}
               </ul>

@@ -18,7 +18,7 @@ vi.mock("@/lib/trpc", () => import("../../../harness/trpc-stub"));
 vi.mock("@/components/SEO", async (orig) => ({ ...(await orig<object>()), SEO: () => null }));
 
 import { mockData } from "../../../harness/trpc-stub";
-import { PAUSED_SEASON_STATE, RUNNING_NOW, RUNNING_SEASON_STATE } from "../../../harness/seasonFixtures";
+import { BACK_NOW, BACK_SEASON_STATE, PAUSED_SEASON_STATE, RUNNING_NOW, RUNNING_SEASON_STATE } from "../../../harness/seasonFixtures";
 import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
 import { DATES_BY_EMAIL } from "@shared/seasonProgress";
 import Seasons from "./Seasons";
@@ -145,6 +145,19 @@ describe("/seasons", () => {
     expect(body()).toMatch(/Every Wednesday at 10am Pacific/);
     expect(screen.getByRole("heading", { name: /Session times for every region/ })).toBeInTheDocument();
     expect(designStop()).toHaveTextContent("Now");
+  });
+
+  it("back in January: Week 7 is next, and nothing in November is this week", () => {
+    vi.setSystemTime(new Date(BACK_NOW));
+    setPause(false, true);
+    mockData["seasonSchedule.state"] = BACK_SEASON_STATE;
+    render(<Seasons />);
+    expect(today()).toHaveTextContent("Week 7 is next: January 27");
+    expect(today()).not.toHaveTextContent("Week 6 of 13");
+    expect(today()).toHaveTextContent("Weeks 7 to 13 run January 27 through March 17, 2027. Wednesdays at 10am Pacific.");
+    fireEvent.click(screen.getByRole("button", { name: /The 13 weeks of the Design Season/ }));
+    expect(body()).not.toMatch(/This week/);
+    expect(body()).not.toContain(LIVE_PAUSE_NOTICE.heading);
   });
 
   it("every week ran: complete, and the round is open only once it is", () => {

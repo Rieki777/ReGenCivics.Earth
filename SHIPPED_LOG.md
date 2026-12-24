@@ -13,6 +13,25 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-23 (hub): Season 2's sessions can come back, and the letter the pause promised exists
+
+- **Why**: every page and letter says "We will email you when the next dates are set". Nothing sent that, and lifting the pause would have left the weeks without reminders and the vote moving nothing. ADR-97.
+- **Bring the sessions back** (Admin > Events, Season 2's card): first date, weekly time (the vote's, or one the admin sets), skip what doesn't work, one press. All seven weeks get dates and reminders and the pause ends, or nothing changes. No email.
+- **The vote** moves those weeks as it moved the first ones, counted from their new dates. With a time set by hand, or a pin, no page or letter asks for a vote or promises a move.
+- **The letter** (same card, a second press): preview, how many people and why, once each, even with two servers or a deploy half way. After a second pause it says that its dates replace the ones in the letter of that day. Accepted projects, people signed up for one of these sessions, people who asked on the quiet schedule page, and the Circle's members when the Circle returns. Dates in Pacific time, one button to the page that has them in your own time with the calendar beside them, and a stop link.
+- **Found on the way**: a week's old "in 7 days" record would have kept its new reminder from going. A page load could have cancelled the sessions while they were being saved. An unconfirmed newsletter sign-up stopped an accepted project's reminders. The stop link said "invalid" to anyone not on the newsletter. The Circle's member list read empty after a long break.
+- **From a review in Rye's place**: Pause asks a second question, as Send does. The card says when the first reminder leaves, how to put a wrong date right, and when dates are on short notice, on a holiday or past the day the round opens. It sits above the events list while there is something to do on it. `/season2` and `/schedule` no longer read as paused when only the Open Access calls are.
+- **From a review of the sending**: a mail service that is down for ten minutes used to cost everyone their letter; now the site tries again for a day, and the mail service takes each person's letter once. The letter has an hour of its own, so it holds up no confirmation or reminder. An admin can stop it and leave the sessions alone. Whoever signed up for any week that moves is told, also before the letter if a reminder has already gone out. Unsubscribing holds for someone who never confirmed the newsletter. Season reminders go to projects of Season Two only, the one from the last week of September included: Season 1's were on the list. The card names an approved project it leaves out.
+- **After the letter**: a week moved or cancelled by hand leaves people with an old date, and the card counts them and offers them the new ones. "Season Two now meets Thursdays" is finished by the timer when the mail service or a deploy cuts it short. A letter the mail service takes and then gives back goes out again an hour later.
+- **Reminders and choices**: turning event or Open Access mail off now stops the reminders someone had signed up for, until they sign up again. Stopping the Season's letters stops only those.
+- **A link to a section holds its place** on every page: the site's fonts arrived after the jump and pushed the dates 380px down on a phone (`ScrollToTop`). It lets go as soon as the person moves, also with a screen reader, and a tap on the welcome no longer counts as moving.
+- **From a walk on slow phones in four time zones**: the page behind the letter's button shows its dates (PR 317), the day and hour come first in each row, and the design audit opens that page with the processor slowed and checks that the dates can be seen. The Circle's page gives its sessions in the reader's own time zone, with its calendar, and its letter says when the hour in UTC is the next day. On the card, Stop is right under the count, the card stays where it was when the page opened, and it says how to put a wrong date right after the letter has gone.
+- **Pages from the live rows**: `/season2` and its calendar, `/seasons`, `/schedule`, `/join`, the Gardener's briefing between dates, the admin's notes label.
+- No migration. People who may have asked for the dates before this release are on a tick: the site did not note which page they used the newsletter form on.
+- Open: the public Google Calendar does not get the new dates by itself: only the subscription feeds do.
+
+---
+
 ## 2026-12-23 (hub): a new version of the site no longer reloads away typed words
 
 - **Why**: after a deploy, every page but the week board reloaded the moment someone came back to the tab, a half-written forum post included. People lost their words several times a week.

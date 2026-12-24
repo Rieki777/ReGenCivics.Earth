@@ -7,7 +7,7 @@
  * (found 2026-12-22): it never read events.livePause.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 
 vi.mock("@/lib/trpc", () => import("../../../harness/trpc-stub"));
 vi.mock("@/components/SEO", () => ({ SEO: () => null }));
@@ -16,6 +16,7 @@ vi.mock("@/components/AuthDialog", () => ({ AuthDialog: () => null }));
 
 import { mockData } from "../../../harness/trpc-stub";
 import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
+import { formatLocalDate, formatStartWithReference } from "@/lib/calendarLinks";
 import InteropSessions from "./InteropSessions";
 
 const body = () => document.body.textContent ?? "";
@@ -37,6 +38,17 @@ describe("/interop-sessions", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     for (const k of Object.keys(mockData)) delete mockData[k];
+  });
+
+  // The Circle's letter has one button, to #sessions: the page gave Pacific
+  // time only, so 4pm on a Wednesday read as Wednesday in Bali too.
+  it("shows the next sessions in the reader's own time zone, with the Circle's calendar under them", () => {
+    const starts = ["2027-01-28T00:00:00Z", "2027-02-04T00:00:00Z"].map((d) => new Date(d));
+    mockData["interopSessions.schedule"] = { slot: "wed", pinned: false, paused: false, members: 2, sessions: starts.map((startTime, id) => ({ id, startTime })) };
+    render(<InteropSessions />);
+    const sessions = within(document.getElementById("sessions")!);
+    expect(sessions.getAllByRole("listitem").map((li) => li.textContent)).toEqual(starts.map((d) => `${formatLocalDate(d)}, ${formatStartWithReference(d)}`));
+    expect(sessions.getByRole("link", { name: "Google Calendar" })).toHaveAttribute("href", expect.stringContaining("interop-circle.ics"));
   });
 
   it("while Season 2 is paused: says so, and sends people to the recordings", () => {
