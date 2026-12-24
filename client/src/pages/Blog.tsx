@@ -13,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { AnimatedSection } from '@/components/AnimatedSection';
+import AutoplayVideo from '@/components/AutoplayVideo';
 import { JsonLD } from '@/components/JsonLD';
 import { SEO } from '@/components/SEO';
 import { blogPosts, getFeaturedPost } from '@/data/blogPosts';
@@ -20,6 +21,7 @@ import { trpc } from '@/lib/trpc';
 import { toast } from 'sonner';
 import { PageWrapper } from "@/components/PageWrapper";
 import { cdnImg } from "@/lib/utils";
+import { youtubeStill } from "@/lib/youtube";
 
 // How-To video categories
 const howToCategories = [
@@ -397,17 +399,13 @@ export default function Blog() {
                 A grounded overview of ReGen Civics from the perspective of someone stewarding a land project.
               </p>
             </div>
-            <div className="relative w-full rounded-2xl overflow-hidden shadow-2xl border border-[#7dd87d]/20"
-                 style={{ paddingBottom: '56.25%' }}>
-              <iframe
-                className="absolute inset-0 w-full h-full"
-                src="https://www.youtube.com/embed/Rbwb2I7RdFM"
-                title="ReGen Civics Overview - Land Steward Perspective"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                loading="lazy"
-              />
-            </div>
+            <AutoplayVideo
+              className="rounded-2xl shadow-2xl border border-[#7dd87d]/20"
+              videoId="Rbwb2I7RdFM"
+              title="ReGen Civics Overview - Land Steward Perspective"
+              thumbnailUrl={youtubeStill("Rbwb2I7RdFM", "maxresdefault")}
+              length="51:13"
+            />
           </AnimatedSection>
         </div>
       </section>

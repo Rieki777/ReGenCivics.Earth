@@ -92,10 +92,10 @@ const archetypes = [
 const howWeWork = [
   { 
     step: 1, 
-    title: "Join Community Sessions", 
-    description: "Attend our regular gatherings to learn about the game and meet fellow players.",
+    title: "Meet Us in a Session", 
+    description: "Come to a live session when one is on the calendar, or watch the ones that ran, to learn about the game and meet fellow players.",
     link: "/schedule",
-    linkText: "View Schedule",
+    linkText: "See the Sessions",
     icon: Calendar
   },
   { 

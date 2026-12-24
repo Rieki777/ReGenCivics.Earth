@@ -8,6 +8,7 @@ import { Link, useParams, useLocation } from 'wouter';
 import { Calendar, Clock, ArrowLeft, User, Rocket, Compass, Play, Share2, List, ChevronDown, ChevronUp, Pencil, X, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AnimatedSection } from '@/components/AnimatedSection';
+import AutoplayVideo from '@/components/AutoplayVideo';
 import { SEO } from '@/components/SEO';
 import { JsonLD, schemas } from '@/components/JsonLD';
 import { getBlogPost, blogPosts } from '@/data/blogPosts';
@@ -27,6 +28,7 @@ import { NineFormsOfCapital, FraudWarningCallout, ClaimSeedsCTA } from "@/compon
 import { ShipQuestSteps, ShipArticleCTA, ShipPullQuote } from "@/components/blog/ShipArticleBlocks";
 import { WatchTgsCurrie, WatchTgsHamant, SteeringEmotions, ArticleQuestCTA } from "@/components/blog/PlaysArticleBlocks";
 import { useThrottledScroll } from "@/hooks/useThrottledScroll";
+import { extractYoutubeVideoId } from "@shared/youtubeVideoId";
 
 const SPECIAL_MARKERS: Record<string, React.ReactElement> = {
   '[FOOD_PRODUCTION_INFOGRAPHIC]': <FoodProductionInfographic />,
@@ -231,6 +233,7 @@ export default function BlogPost() {
   const relatedPosts = blogPosts.filter(p => p.id !== post.id).slice(0, 2);
   const pageTitle = post.title + " | ReGen Civics Blog";
   const pageUrl = "https://regencivics.earth/blog/" + post.slug;
+  const filmId = post.isVideo ? extractYoutubeVideoId(post.videoUrl) : null;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#214731] to-[#1a472a]">
@@ -435,25 +438,17 @@ export default function BlogPost() {
       </section>
 
       {/* Video Embed Section (if video post) */}
-      {post.isVideo && post.videoUrl && (
+      {filmId && (
         <section className="py-8 px-4">
           <div className="container mx-auto max-w-4xl">
             <AnimatedSection animation="fade-in">
-              <div className="relative w-full aspect-video rounded-2xl overflow-hidden shadow-2xl border-4 border-[#7dd87d]/30">
-                <iframe
-                  src={post.videoUrl}
-                  title={post.title}
-                  className="absolute inset-0 w-full h-full"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  allowFullScreen
-                />
-              </div>
-              <div className="mt-4 text-center">
-                <span className="inline-flex items-center gap-2 text-white/60 text-sm">
-                  <Play className="w-4 h-4" />
-                  Duration: {post.videoDuration}
-                </span>
-              </div>
+              <AutoplayVideo
+                className="rounded-2xl shadow-2xl border-4 border-[#7dd87d]/30"
+                videoId={filmId}
+                title={post.title}
+                thumbnailUrl={post.image}
+                length={post.videoDuration}
+              />
             </AnimatedSection>
           </div>
         </section>
@@ -589,7 +584,7 @@ export default function BlogPost() {
                 <Link href="/schedule">
                   <Button variant="outline" className="border-[#7dd87d]/50 text-[#9de89d] hover:bg-[#7dd87d]/10">
                     <Compass className="w-4 h-4 mr-2" />
-                    Join Open Session
+                    See the Sessions
                   </Button>
                 </Link>
               </div>

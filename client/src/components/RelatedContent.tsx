@@ -13,6 +13,10 @@ import { useFirstPaint } from "@/lib/firstPaint";
 const CROWDPOOLING_LINE =
   "Crowdpooling coordinates and accounts for what people bring to land projects: time, things, skills, land and money.";
 
+// True while sessions run, between dates and through a pause: these cards went
+// on inviting people to weekly gatherings for seven weeks without one (2026-12).
+const SESSIONS_LINE = "See when the next one is, and watch the ones that ran.";
+
 interface RelatedPage {
   href: string;
   title: string;
@@ -148,13 +152,13 @@ export const relatedContentMap: Record<string, { pages: RelatedPage[]; blog?: Re
     pages: [
       { href: "/fund", title: "The Cooperative", description: "What the cooperative is and where it stands today." },
       { href: "/loi", title: "Sign a Letter of Intent", description: COOP.loiPromise },
-      { href: "/schedule", title: "Book a Session", description: "Join an open session to ask questions and meet the team." },
+      { href: "/schedule", title: "Sessions", description: SESSIONS_LINE },
     ],
     blog: { slug: "what-makes-regen-civics-different", title: "What Makes ReGen Civics Different", excerpt: "7 unique features that set our regenerative platform apart." },
   },
   seasons: {
     pages: [
-      { href: "/schedule#follow-along", title: "Follow Along Live", description: "Watch Season 2 live, and crowdpool with the cohort if your project is ready." },
+      { href: "/schedule#follow-along", title: "Follow the Season", description: SESSIONS_LINE },
       { href: "/apply", title: APPLICATIONS.reviewing ? APPLY_BUTTON_LABEL : "Apply Anytime", description: APPLICATIONS.reviewing ? `${APPLICATIONS_SHORT}.` : "Season 2 applications are closed. Apply anytime for the next season of the incubator." },
       { href: "/game", title: "Play the Game", description: "Start contributing as a player while you prepare your application." },
     ],
@@ -163,7 +167,7 @@ export const relatedContentMap: Record<string, { pages: RelatedPage[]; blog?: Re
   blog: {
     pages: [
       { href: "/game", title: "Play the Game", description: "Put what you've learned into practice with quests and contributions." },
-      { href: "/schedule", title: "Open Sessions", description: "Join a live session to discuss topics from our blog." },
+      { href: "/schedule", title: "Sessions", description: SESSIONS_LINE },
       { href: "/community", title: "Community Forum", description: "Continue the conversation in The Gathering Grove." },
     ],
   },
@@ -178,7 +182,7 @@ export const relatedContentMap: Record<string, { pages: RelatedPage[]; blog?: Re
   team: {
     pages: [
       { href: "/connect?path=role", title: "Apply for a Role", description: "Join our self-organizing team and contribute your skills." },
-      { href: "/schedule", title: "Open Sessions", description: "Meet the team at our weekly community gatherings." },
+      { href: "/schedule", title: "Sessions", description: SESSIONS_LINE },
       { href: "/governance", title: "Governance", description: "Learn how our decentralized governance works." },
     ],
     blog: { slug: "regen-civics-runs-on-base", title: "ReGen Civics Runs on Base", excerpt: "Why we chose Coinbase's blockchain via Hypha DAO for governance." },
