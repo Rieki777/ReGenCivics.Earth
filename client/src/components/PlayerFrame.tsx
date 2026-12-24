@@ -7,7 +7,7 @@
 import { useEffect, useRef } from "react";
 import { focusFrame } from "@/lib/focusFrame";
 
-export function PlayerFrame({ src, title, className = "h-full w-full" }: { src: string; title: string; className?: string }) {
+export function PlayerFrame({ src, title }: { src: string; title: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
   useEffect(() => focusFrame(frame.current!), []);
   return (
@@ -15,7 +15,7 @@ export function PlayerFrame({ src, title, className = "h-full w-full" }: { src: 
       ref={frame}
       src={src}
       title={title}
-      className={`border-0 ${className}`}
+      className="h-full w-full border-0"
       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
       allowFullScreen
     />
