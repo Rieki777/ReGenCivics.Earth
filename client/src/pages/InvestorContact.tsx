@@ -135,7 +135,7 @@ export default function InvestorContact() {
 
   if (sentTo) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#2d5a3d] to-[#1a472a] flex items-center justify-center p-4">
+      <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#214731] to-[#1a472a] flex items-center justify-center p-4">
         <SEO title="Message sent | ReGen Civics" description="Your message has reached the ReGen Civics team." />
         <Card className="w-full max-w-lg bg-white/5 border-[#7dd87d]/30" role="status" aria-live="polite">
           <CardHeader className="text-center">
@@ -167,7 +167,7 @@ export default function InvestorContact() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#2d5a3d] to-[#1a472a] py-12 px-4">
+    <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#214731] to-[#1a472a] py-12 px-4">
       <SEO
         title="Talk with us | ReGen Civics"
         description="Land projects, partners, funders and foundations can send the ReGen Civics team a message here."

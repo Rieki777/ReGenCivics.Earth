@@ -89,6 +89,9 @@ import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import Opportunity from "@/pages/Opportunity";
 import LOI from "@/pages/LOI";
 import Fund from "@/pages/Fund";
+import Team from "@/pages/Team";
+import Connect from "@/pages/Connect";
+import Home from "@/pages/Home";
 import CookieConsent from "@/components/CookieConsent";
 import { COOKIE_CHOICE_KEY } from "@/lib/cookieChoice";
 import ShipCrew from "@/pages/ship/ShipCrew";
@@ -3605,6 +3608,35 @@ export const STORIES: Record<string, Story> = {
         <BottomNavStandIn />
       </div>
     ),
+  },
+
+  /**
+   * Whole pages from the live audit of every route (2026-12-24), so what it
+   * found on them stays fixed: /team (and /about, which sends there), /connect
+   * and the home page, signed out.
+   */
+  "team-page": {
+    title: "/team: the roles, how they work together, and how to apply",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><Team /></div>,
+  },
+  "connect-page": {
+    title: "/connect: what brings you here, and the form",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><Connect /></div>,
+  },
+  "home-page": {
+    title: "/: the home page, signed out",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><Home /></div>,
+  },
+  "home-page-full": {
+    title: "/: the full landing page, signed in, the welcome dismissed",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      try { localStorage.setItem("regen_civics_onboarding_dismissed", "true"); } catch { /* storage blocked */ }
+    },
+    render: () => <div className="-m-6"><Home /></div>,
   },
 
   /** /ship/crew before the village is up: the door reads "opening soon". */

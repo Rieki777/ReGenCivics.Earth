@@ -352,7 +352,7 @@ export default function Team() {
   const fundOnly = allRoles.filter((r) => r.kind === "fund");
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#2d5a3d] to-[#1a472a]">
+    <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#214731] to-[#1a472a]">
       <SEO {...pageSEO.team} />
       
       {/* CSS for card flip animation */}
@@ -410,9 +410,9 @@ export default function Team() {
         <div className="relative z-10 container mx-auto px-4 text-center">
           {/* Text backdrop for better readability */}
           <div className="max-w-4xl mx-auto bg-[#1a472a]/60 backdrop-blur-md rounded-3xl p-8 md:p-12">
-          <div className="inline-flex items-center gap-2 bg-[#7dd87d]/20 backdrop-blur-sm px-4 py-2 rounded-full mb-6 border border-[#7dd87d]/30">
-            <Users className="w-5 h-5 text-[#7dd87d]" />
-            <span className="text-[#7dd87d] font-medium">A Dynamic, Self-Organizing Team</span>
+          <div className="inline-flex items-center gap-2 bg-[#0d2818]/70 px-4 py-2 rounded-full mb-6 border border-[#7dd87d]/50">
+            <Users className="w-5 h-5 text-[#9de89d]" />
+            <span className="text-[#9de89d] font-medium">A Dynamic, Self-Organizing Team</span>
           </div>
 
           <h1 className="ink-reveal text-5xl md:text-7xl font-bold text-white mb-6" style={{ fontFamily: 'var(--font-display)' }}>
@@ -423,7 +423,7 @@ export default function Team() {
             We're not your average organisation. We use the same tools we help Land Projects adopt to co-create a constantly evolving organism of passionate individuals united by a shared purpose: catalyzing the ReGenerative Renaissance.
           </p>
 
-          <p className="text-base text-white/60 max-w-2xl mx-auto mb-8 leading-relaxed safe-prose">
+          <p className="text-base text-white/80 max-w-2xl mx-auto mb-8 leading-relaxed safe-prose">
             Many people have helped build this infrastructure. No single face is more important than another, so we list none.
           </p>
 
@@ -457,19 +457,17 @@ export default function Team() {
             {howWeWork.map((item) => (
               <div key={item.step} className="bg-white/5 backdrop-blur-sm rounded-2xl p-6 border border-[#7dd87d]/20">
                 <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 bg-[#7dd87d]/20 rounded-full flex items-center justify-center text-[#7dd87d] font-bold">
+                  <div className="w-10 h-10 bg-[#0d2818]/70 border border-[#7dd87d]/50 text-[#9de89d] rounded-full flex items-center justify-center font-bold">
                     {item.step}
                   </div>
                   {item.icon && <item.icon className="w-5 h-5 text-[#7dd87d]" />}
                 </div>
                 <h3 className="text-lg font-bold text-white mb-2">{item.title}</h3>
-                <p className="text-white/60 text-sm mb-4">{item.description}</p>
+                <p className="text-white/80 text-sm mb-4">{item.description}</p>
                 {item.link && (
-                  <Link href={item.link}>
-                    <span className="inline-flex items-center gap-1 text-[#7dd87d] text-sm font-medium hover:underline cursor-pointer">
-                      {item.linkText}
-                      <ArrowRight className="w-4 h-4" />
-                    </span>
+                  <Link href={item.link} className="inline-flex items-center gap-1 min-h-6 pointer-coarse:min-h-11 text-[#9de89d] text-sm font-medium hover:underline">
+                    {item.linkText}
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </Link>
                 )}
                 {item.externalLinks && (
@@ -480,7 +478,7 @@ export default function Team() {
                         href={extLink.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[#7dd87d] text-sm font-medium hover:underline"
+                        className="inline-flex items-center gap-1 min-h-6 pointer-coarse:min-h-11 text-[#9de89d] text-sm font-medium hover:underline"
                       >
                         {extLink.text}
                         <ExternalLink className="w-3 h-3" />
@@ -575,9 +573,9 @@ export default function Team() {
 
           {/* Missing Role Callout */}
           <div className="mt-4 bg-white/5 backdrop-blur-sm rounded-xl p-4 border border-[#7dd87d]/20 text-center">
-            <p className="text-white/70 text-sm">
-              <span className="text-[#7dd87d] font-semibold">See a role missing?</span>{' '}
-              <a href="/community/c/roles-dialogue" className="text-[#7dd87d] underline hover:text-[#9de89d] transition-colors">Tell us in the Roles Dialogue thread.</a>
+            <p className="text-white/80 text-sm">
+              <span className="text-[#9de89d] font-semibold">See a role missing?</span>{' '}
+              <a href="/community/c/roles-dialogue" className="inline-flex items-center min-h-6 pointer-coarse:min-h-11 text-[#9de89d] underline hover:text-white transition-colors">Tell us in the Roles Dialogue thread.</a>
             </p>
           </div>
 
@@ -601,10 +599,10 @@ export default function Team() {
                 two hundred dollars per turnover.
               </p>
               <div className="flex flex-wrap gap-3">
-                <a href="/blog/keeper-of-the-fleet" className="inline-flex items-center gap-1.5 bg-[#7dd87d] text-[#0d2818] font-semibold px-4 py-2 rounded-full hover:bg-[#9de89d] transition-colors">
+                <a href="/blog/keeper-of-the-fleet" className="inline-flex items-center gap-1.5 pointer-coarse:min-h-11 bg-[#7dd87d] text-[#0d2818] font-semibold px-4 py-2 rounded-full hover:bg-[#9de89d] transition-colors">
                   Read the full role <span aria-hidden="true">→</span>
                 </a>
-                <a href="/ship/keeper" className="inline-flex items-center gap-1.5 border border-white/30 text-white font-semibold px-4 py-2 rounded-full hover:bg-white/10 transition-colors">
+                <a href="/ship/keeper" className="inline-flex items-center gap-1.5 pointer-coarse:min-h-11 border border-white/30 text-white font-semibold px-4 py-2 rounded-full hover:bg-white/10 transition-colors">
                   Apply to keep her
                 </a>
               </div>
@@ -617,9 +615,9 @@ export default function Team() {
       <section className="py-20 px-4">
         <div className="container mx-auto max-w-6xl">
           <div className="text-center mb-10">
-            <div className="inline-flex items-center gap-2 bg-[#d4a574]/20 backdrop-blur-sm px-4 py-2 rounded-full mb-4 border border-[#d4a574]/30">
+            <div className="inline-flex items-center gap-2 bg-[#0d2818]/70 px-4 py-2 rounded-full mb-4 border border-[#d4a574]/50">
               <span className="text-lg">🌉</span>
-              <span className="text-[#d4a574] font-medium text-sm uppercase tracking-wide">How the Roles Work Together</span>
+              <span className="text-[#e8c9a0] font-medium text-sm uppercase tracking-wide">How the Roles Work Together</span>
             </div>
             <h2 className="text-4xl font-bold text-white mb-4" style={{ fontFamily: 'var(--font-display)' }}>
               Two sides of the <span className="text-[#7dd87d]">same bridge</span>
@@ -837,7 +835,7 @@ export default function Team() {
         <div className="container mx-auto max-w-4xl text-center">
           <AnimatedSection animation="slide-up">
             <div
-              className="inline-block px-5 py-2 mb-6 rounded-full bg-[#7dd87d]/20 text-[#7dd87d] border border-[#7dd87d]/30 text-base"
+              className="inline-block px-5 py-2 mb-6 rounded-full bg-[#0d2818]/70 text-[#9de89d] border border-[#7dd87d]/50 text-base"
               style={{ fontFamily: 'var(--font-accent)' }}
             >
               Transparent Governance

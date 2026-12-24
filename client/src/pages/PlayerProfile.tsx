@@ -2522,7 +2522,7 @@ export default function PlayerProfile() {
   const isLoading = authLoading || profileLoading;
 
   if (isLoading) return (
-    <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#2d5a3d] to-[#1a472a] p-8">
+    <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#214731] to-[#1a472a] p-8">
       <div className="animate-pulse max-w-2xl mx-auto mt-16">
         {/* Profile header skeleton */}
         <div className="flex space-x-4 mb-8">
@@ -2550,7 +2550,7 @@ export default function PlayerProfile() {
   );
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#2d5a3d] to-[#1a472a]">
+    <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#214731] to-[#1a472a]">
       <BackButton
         fallbackPath={activeTab !== "overview" ? "/profile" : "/"}
         label={activeTab !== "overview" ? "Overview" : "Back"}
