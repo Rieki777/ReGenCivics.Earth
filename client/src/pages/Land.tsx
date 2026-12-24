@@ -8,12 +8,16 @@
  * Crowdpooling Readiness and "Ready to Begin?" link what the review checks
  * (READINESS_HREF, the creator front door at /create-campaign#ready), the
  * example campaigns, the campaign wizard and Village OS.
+ *
+ * What the page says about live sessions follows useSessionsAhead: until 24 Dec
+ * 2026 two buttons said "Join Next Session" through six weeks of a pause.
  */
 import { useState } from "react";
 import { Link } from "wouter";
 import { ApplicationsNotice } from "@/components/ApplicationsNotice";
 import {
   APPLICATIONS,
+  APPLICATIONS_BADGE,
   APPLICATIONS_SHORT,
   APPLICATIONS_STATUS,
   APPLY_BUTTON_LABEL,
@@ -26,6 +30,7 @@ import { MONEY_ROUTE_LINE } from "@shared/crowdpoolCopy";
 import { VILLAGE_OS_PATH } from "@shared/villageOsOffer";
 import { Button } from "@/components/ui/button";
 import { analytics } from "@/lib/analytics";
+import { SessionsButton, useSessionsAhead } from "@/components/SessionsButton";
 import { ReadableScrim } from "@/components/ReadableScrim";
 import {
   ArrowRight,
@@ -68,6 +73,7 @@ import { LazyImage } from "@/components/LazyImage";
 import { RelatedContent, relatedContentMap } from "@/components/RelatedContent";
 import { StickyThumbCta } from "@/components/StickyThumbCta";
 import { cdnImg } from "@/lib/utils";
+import { youtubeStill } from "@/lib/youtube";
 
 /** A text link on the dark glass panels, at a 44px tap height. */
 const landLink = "inline-flex min-h-11 items-center font-semibold text-[#7dd87d] underline underline-offset-4 hover:text-[#a8e6a8]";
@@ -194,6 +200,9 @@ function MilestoneCard({
 export default function Land() {
   const [criteriaOpen, setCriteriaOpen] = useState(false);
   const [journeyStepsOpen, setJourneyStepsOpen] = useState(false);
+  const { season, openCall } = useSessionsAhead();
+  const sessionAhead = season || openCall;
+  const followAlong = APPLICATIONS.followAlong && sessionAhead;
 
   const heroImages = [cdnImg("https://assets.regencivics.earth/UfviEsVKlfgomHkn.webp"), cdnImg("https://assets.regencivics.earth/qpgHkSSnOsTrFhXQ.webp")];
 
@@ -226,20 +235,21 @@ export default function Land() {
       />
 
       {/* Season Banner */}
-      <div className="bg-gradient-to-r from-[#4a7c59] via-[#7dd87d] to-[#4a7c59] border-b-2 border-[#7dd87d]/50">
+      {/* Plain on a phone, where the words reach the dark ends of the gradient. */}
+      <div className="bg-[#7dd87d] sm:bg-gradient-to-r sm:from-[#4a7c59] sm:via-[#7dd87d] sm:to-[#4a7c59] border-b-2 border-[#7dd87d]/50">
         <div className="container mx-auto px-4 py-3">
           <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 text-[#1a472a]">
             <div className="flex items-center gap-2 font-bold text-sm sm:text-base">
               <Sprout className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span>{APPLICATIONS_SHORT}</span>
+              <span>{APPLICATIONS.followAlong && !followAlong ? `${APPLICATIONS_BADGE}; apply anytime for the next season` : APPLICATIONS_SHORT}</span>
             </div>
-            <span className="hidden sm:inline text-[#1a472a]/80">|</span>
-            <Link href={APPLICATIONS.followAlong ? FOLLOW_ALONG_HREF : "/apply"}>
+            <span className="hidden sm:block w-px h-4 bg-[#1a472a]" aria-hidden="true" />
+            <Link href={followAlong ? FOLLOW_ALONG_HREF : "/apply"}>
               <Button
                 size="sm"
                 className="bg-[#1a472a] hover:bg-[#0d2818] text-white text-xs sm:text-sm px-3 py-1 h-auto"
               >
-                {APPLICATIONS.followAlong ? FOLLOW_ALONG_LABEL : "Apply Now"}
+                {followAlong ? FOLLOW_ALONG_LABEL : "Apply Now"}
               </Button>
             </Link>
           </div>
@@ -252,7 +262,7 @@ export default function Land() {
 
           <AnimatedSection animation="fade-in">
             <div
-              className="inline-flex items-center gap-2 px-4 py-2 mb-6 rounded-full glass-panel-light text-[#7dd87d] text-base"
+              className="inline-flex items-center gap-2 px-4 py-2 mb-6 rounded-full glass-panel-light text-[#a8e6a8] text-base"
               style={{ fontFamily: "var(--font-accent)" }}
             >
               <Leaf className="w-5 h-5" />
@@ -267,7 +277,7 @@ export default function Land() {
                 className="ink-reveal text-2xl md:text-4xl lg:text-5xl font-bold text-white leading-tight"
                 style={{ fontFamily: "var(--font-display)" }}
               >
-                We help you design the economic, financial, and governance <span className="text-[#7dd87d]">Game</span> your land project needs to thrive and access diverse forms of capital to help you thrive!
+                We help you design the economic, financial, and governance <span className="text-[#7dd87d]">Game</span> your land project needs to thrive.
               </h1>
             </ReadableScrim>
           </AnimatedSection>
@@ -278,8 +288,7 @@ export default function Land() {
                 className="text-lg md:text-xl lg:text-2xl text-white/90 leading-relaxed"
                 style={{ fontFamily: "var(--font-body)" }}
               >
-                We help you design the economic, financial, and governance game your land project needs to
-                thrive, then gather all nine forms of capital through crowdpooling with your season cohort.
+                Then you gather all nine forms of capital through crowdpooling with your season cohort.
               </p>
             </ReadableScrim>
           </AnimatedSection>
@@ -296,20 +305,16 @@ export default function Land() {
                   {APPLY_BUTTON_LABEL}
                 </Button>
               </Link>
-              <Link href="/schedule">
-                <Button
-                  variant="outline"
-                  className="border-[#7dd87d]/60 text-white bg-[#1a472a]/60 hover:bg-[#7dd87d]/20 font-bold px-8 py-4 text-lg w-full sm:w-auto h-auto backdrop-blur-sm"
-                  style={{ fontFamily: "var(--font-accent)" }}
-                >
-                  <Calendar className="w-5 h-5 mr-2" />
-                  Join Next Session
-                </Button>
-              </Link>
+              <SessionsButton
+                ahead={sessionAhead}
+                label="Join Next Session"
+                // Said twice: the outline button has a dark: background of its own, which left white words on the bright sky.
+                className="border-[#7dd87d]/60 text-white bg-[#1a472a]/75 dark:bg-[#1a472a]/75 hover:bg-[#1a472a]/90 dark:hover:bg-[#1a472a]/90 w-full sm:w-auto backdrop-blur-sm"
+              />
             </div>
           </AnimatedSection>
 
-          {/* Hero Video - Autoplay on scroll */}
+          {/* The film, which waits for a press */}
           <AnimatedSection animation="scale-in" delay={800}>
             <div className="mt-8 max-w-3xl mx-auto">
               <AutoplayVideo
@@ -317,6 +322,7 @@ export default function Land() {
                 title="Land Projects - Stewards of Regeneration"
                 thumbnailUrl={cdnImg("https://assets.regencivics.earth/CmfDfArnSYUuTsEl.jpg")}
                 thumbnailAlt="Land Projects introduction video"
+                length="3:24"
                 playLabel="Watch Introduction"
               />
             </div>
@@ -407,9 +413,10 @@ export default function Land() {
             <AnimatedSection animation="slide-up" delay={600}>
               <CollapsibleSection title="Community of Practice" icon={Heart}>
                 <p>
-                  Join a growing network of land stewards who share knowledge, resources, and support.
-                  Seasonal gatherings, regular calls, and shared platforms keep the community connected
-                  and learning together.
+                  Join a growing network of land stewards who share knowledge, resources, and support.{" "}
+                  {sessionAhead
+                    ? "Seasonal gatherings, regular calls, and shared platforms keep the community connected and learning together."
+                    : "The forum is open, and recordings of past sessions are free to watch."}
                 </p>
               </CollapsibleSection>
             </AnimatedSection>
@@ -423,24 +430,28 @@ export default function Land() {
           <AnimatedSection animation="slide-up" className="text-center mb-10">
             <Link href="/apply">
               <div
-                className="inline-flex items-center gap-2 px-5 py-2 mb-6 rounded-full bg-[#7dd87d] text-[#1a472a] hover:bg-[#9de89d] transition-colors cursor-pointer text-base font-bold"
+                className="inline-flex min-h-11 items-center gap-2 px-5 py-2 mb-6 rounded-full bg-[#7dd87d] text-[#1a472a] hover:bg-[#9de89d] transition-colors cursor-pointer text-base font-bold"
                 style={{ fontFamily: "var(--font-accent)" }}
               >
                 <Calendar className="w-5 h-5" />
                 Apply anytime
               </div>
             </Link>
-            <h2
-              className="text-3xl md:text-5xl font-bold mb-4 text-white text-shadow-strong"
-              style={{ fontFamily: "var(--font-display)" }}
-            >
-              Apply for the Next{" "}
-              <span className="text-[#7dd87d]">Season</span>
-            </h2>
-            <p className="text-xl text-white/70 max-w-3xl mx-auto text-shadow-subtle">
-              Whether you're just starting or ready to scale, we have a path for you
-            </p>
-            <ApplicationsNotice showLink={false} className="mt-8 max-w-2xl mx-auto" />
+            <ReadableScrim block className="max-w-2xl mx-auto">
+              <h2
+                className="text-3xl md:text-5xl font-bold mb-4 text-white"
+                style={{ fontFamily: "var(--font-display)" }}
+              >
+                {APPLICATIONS.reviewing ? "Apply for " : "Apply for the Next "}
+                <span className="text-[#7dd87d]">Season{APPLICATIONS.reviewing ? ` ${APPLICATIONS.openSeason}` : ""}</span>
+              </h2>
+              <p className="text-xl text-white/85">
+                Whether you're just starting or ready to scale, we have a path for you
+              </p>
+            </ReadableScrim>
+            <div className="mt-8 max-w-2xl mx-auto rounded-2xl bg-[#0d2818]/85">
+              <ApplicationsNotice showLink={false} />
+            </div>
           </AnimatedSection>
 
           {/* What We're Looking For - Collapsible Criteria.
@@ -718,9 +729,13 @@ export default function Land() {
             </AnimatedSection>
           </div>
 
-          <p className="text-center text-white/70 mt-8 max-w-2xl mx-auto text-base">
-            Not sure which path? Apply anyway. We'll help you find the best fit.
-          </p>
+          <div className="text-center mt-8">
+            <ReadableScrim className="max-w-2xl">
+              <p className="text-white/85 text-base">
+                Not sure which path? Apply anyway. We'll help you find the best fit.
+              </p>
+            </ReadableScrim>
+          </div>
         </div>
       </section>
 
@@ -747,11 +762,11 @@ export default function Land() {
                 ariaLabel="Regenerative landscape transformation"
                 className="w-full aspect-video object-cover"
               />
-              <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-[#1a472a]/80 to-transparent p-4 md:p-6">
-                <p className="text-white/90 text-sm md:text-base font-medium" style={{ fontFamily: 'var(--font-display)' }}>
+              <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-[#0d2818]/90 via-[#0d2818]/75 to-transparent p-4 pt-10 md:p-6 md:pt-12">
+                <p className="text-white text-sm md:text-base font-medium" style={{ fontFamily: 'var(--font-display)' }}>
                   Regenerative transformation in progress
                 </p>
-                <p className="text-white/60 text-xs md:text-sm" style={{ fontFamily: 'var(--font-body)' }}>
+                <p className="text-white/90 text-xs md:text-sm" style={{ fontFamily: 'var(--font-body)' }}>
                   Every project begins with a vision. Every landscape holds potential.
                 </p>
               </div>
@@ -794,7 +809,7 @@ export default function Land() {
                         href="https://liminalvillage.com/"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="hover:text-[#7dd87d] transition-colors"
+                        className="inline-flex min-h-6 pointer-coarse:min-h-11 items-center hover:text-[#7dd87d] transition-colors"
                       >
                         Liminal Village
                       </a>
@@ -818,8 +833,9 @@ export default function Land() {
                 <AutoplayVideo
                   videoId="XdhPXocPf9g"
                   title="Liminal Village Tour"
-                  thumbnailUrl="https://img.youtube.com/vi/XdhPXocPf9g/hqdefault.jpg"
+                  thumbnailUrl={youtubeStill("XdhPXocPf9g")}
                   thumbnailAlt="Liminal Village tour video"
+                  length="5:51"
                   playLabel="Watch Tour"
                 />
               </div>
@@ -841,7 +857,7 @@ export default function Land() {
                         href="https://heartlandcollective.org/home-retreat/"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="hover:text-[#7dd87d] transition-colors"
+                        className="inline-flex min-h-6 pointer-coarse:min-h-11 items-center hover:text-[#7dd87d] transition-colors"
                       >
                         Heartland Retreat
                       </a>
@@ -880,7 +896,7 @@ export default function Land() {
                         href="https://www.traditionaldreamfactory.com/"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="hover:text-[#7dd87d] transition-colors"
+                        className="inline-flex min-h-6 pointer-coarse:min-h-11 items-center hover:text-[#7dd87d] transition-colors"
                       >
                         Traditional Dream Factory
                       </a>
@@ -916,7 +932,7 @@ export default function Land() {
                   >
                     Your Project?
                   </p>
-                  <p className="text-sm text-white/70">Apply to join the next season</p>
+                  <p className="text-sm text-white/70">{APPLY_BUTTON_LABEL}</p>
                 </div>
                 <ArrowRight className="w-5 h-5 text-[#7dd87d]" />
               </div>
@@ -929,18 +945,20 @@ export default function Land() {
       <section className="py-12 md:py-20 px-4">
         <div className="max-w-4xl mx-auto">
           <AnimatedSection animation="slide-up">
-            <h2
-              className="text-3xl md:text-5xl font-bold text-white mb-3 text-center text-shadow-strong"
-              style={{ fontFamily: "var(--font-display)" }}
-            >
-              The ReGen Game <span className="text-[#7dd87d]">Path</span>
-            </h2>
-            <p
-              className="text-white/60 text-center mb-8 max-w-xl mx-auto text-lg text-shadow-subtle"
-              style={{ fontFamily: "var(--font-body)" }}
-            >
-              We guide land projects through essential milestones to co-create your unique "Game"
-            </p>
+            <ReadableScrim block className="max-w-2xl mx-auto text-center mb-8">
+              <h2
+                className="text-3xl md:text-5xl font-bold text-white mb-3"
+                style={{ fontFamily: "var(--font-display)" }}
+              >
+                The ReGen Game <span className="text-[#7dd87d]">Path</span>
+              </h2>
+              <p
+                className="text-white/85 text-lg"
+                style={{ fontFamily: "var(--font-body)" }}
+              >
+                We guide land projects through essential milestones to co-create your unique "Game"
+              </p>
+            </ReadableScrim>
           </AnimatedSection>
 
           {/* Watch Season 1 Recap Button */}
@@ -1103,16 +1121,11 @@ export default function Land() {
                     <ArrowRight className="w-5 h-5 ml-2" />
                   </Button>
                 </Link>
-                <Link href="/schedule">
-                  <Button
-                    variant="outline"
-                    className="border-[#7dd87d]/40 text-[#7dd87d] hover:bg-[#7dd87d]/10 font-bold px-8 py-4 text-lg h-auto"
-                    style={{ fontFamily: "var(--font-accent)" }}
-                  >
-                    <Calendar className="w-5 h-5 mr-2" />
-                    Join Next Session
-                  </Button>
-                </Link>
+                <SessionsButton
+                  ahead={sessionAhead}
+                  label="Join Next Session"
+                  className="border-[#7dd87d]/40 text-[#7dd87d] hover:bg-[#7dd87d]/10"
+                />
               </div>
               <Link href={READINESS_HREF} className={`${landLink} mt-4 justify-center`}>
                 See the eight things the review checks
@@ -1124,21 +1137,21 @@ export default function Land() {
       <section id="heal-program" className="py-16 px-4">
         <div className="container mx-auto max-w-4xl">
           <AnimatedSection animation="fade-in">
-            <div className="text-center mb-10">
-              <div className="inline-flex items-center gap-2 bg-[#d4a574]/20 px-4 py-2 rounded-full mb-4 border border-[#d4a574]/30">
+            <ReadableScrim block className="max-w-2xl mx-auto text-center mb-10">
+              <div className="inline-flex items-center gap-2 bg-[#0d2818]/70 px-4 py-2 rounded-full mb-4 border border-[#d4a574]/50">
                 <span className="text-lg">🌱</span>
                 <span className="text-[#d4a574] font-medium text-sm uppercase tracking-wide">Ministry Program</span>
               </div>
               <h2 className="text-3xl md:text-4xl font-bold text-white mb-4" style={{ fontFamily: 'var(--font-display)' }}>
                 Heal the Land, <span className="text-[#7dd87d]">Heal Ourselves</span>
               </h2>
-              <p className="text-white/70 max-w-2xl mx-auto">
+              <p className="text-white/85">
                 Host the program on your land. We build a custom civic coordination game for your local food system at no cost.
               </p>
-            </div>
+            </ReadableScrim>
 
             <div className="grid md:grid-cols-2 gap-6 mb-8">
-              <div className="bg-[#0d2818]/75 backdrop-blur-sm border border-[#d4a574]/30 rounded-2xl p-6 shadow-lg shadow-black/20">
+              <div className="bg-[#0d2818]/90 backdrop-blur-sm border border-[#d4a574]/30 rounded-2xl p-6 shadow-lg shadow-black/20">
                 <h3 className="text-[#d4a574] font-bold mb-4" style={{ fontFamily: 'var(--font-display)' }}>You Bring</h3>
                 <ul className="space-y-2 text-white/85 text-sm">
                   <li className="flex items-start gap-2"><span className="text-[#d4a574]">+</span> Land and growing capacity</li>
@@ -1147,7 +1160,7 @@ export default function Land() {
                   <li className="flex items-start gap-2"><span className="text-[#d4a574]">+</span> Alignment with regenerative values</li>
                 </ul>
               </div>
-              <div className="bg-[#0d2818]/75 backdrop-blur-sm border border-[#7dd87d]/30 rounded-2xl p-6 shadow-lg shadow-black/20">
+              <div className="bg-[#0d2818]/90 backdrop-blur-sm border border-[#7dd87d]/30 rounded-2xl p-6 shadow-lg shadow-black/20">
                 <h3 className="text-[#7dd87d] font-bold mb-4" style={{ fontFamily: 'var(--font-display)' }}>We Bring</h3>
                 <ul className="space-y-2 text-white/85 text-sm">
                   <li className="flex items-start gap-2"><span className="text-[#7dd87d]">+</span> Active community and spiritual container</li>
@@ -1166,9 +1179,9 @@ export default function Land() {
                   Apply as a Land Project Partner
                 </Button>
               </Link>
-              <p className="text-white/65 text-xs mt-3">
-                <Link href="/heal-the-land" className="text-[#7dd87d] hover:underline">Learn more about the program</Link>
-              </p>
+              <ReadableScrim className="mt-3 px-4 py-0 md:py-0">
+                <Link href="/heal-the-land" className={landLink}>Learn more about the program</Link>
+              </ReadableScrim>
             </div>
           </AnimatedSection>
         </div>
