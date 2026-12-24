@@ -163,7 +163,8 @@ export function useSpeech(silent: boolean, opts: SpeechOptions = {}) {
   // Warm the Kokoro model as soon as a conversation starts un-silenced, so the
   // first reply usually finds it ready. An invitation to one is not enough: the
   // model is 90 MB or more from Hugging Face, and every form with a companion on
-  // it used to fetch it for people who never pressed anything (24 Dec 2026).
+  // it, and the closed Guide on every page, used to fetch it for people who had
+  // not pressed anything (24 Dec 2026).
   useEffect(() => {
     if (!silent && !invited) void preloadKokoro();
   }, [silent, invited]);
