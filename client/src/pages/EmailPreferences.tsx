@@ -116,7 +116,7 @@ export default function EmailPreferences() {
       <div className="container max-w-lg mx-auto px-4 pt-24 pb-16">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-white/70 hover:text-white text-sm mb-8 transition-colors"
+          className="inline-flex items-center gap-1.5 text-white/70 hover:text-white text-sm mb-8 transition-colors pointer-coarse:min-h-11"
         >
           <ArrowLeft className="w-4 h-4" />
           Back to Home

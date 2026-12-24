@@ -12,7 +12,7 @@ import { honest } from "@/components/DidNotLoad";
 import { pressFailedWords, quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { ProjectToolsPicker } from "@/components/ProjectToolsPicker";
-import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, Loader2, Save, MapPin, Map as MapIcon, HelpCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, Loader2, Save, MapPin, Map as MapIcon } from "lucide-react";
 import { useState, useRef, useCallback, useEffect, useMemo, memo, createContext, useContext, type ChangeEvent, type ComponentProps, type ReactNode } from "react";
 import { useLocation, Link } from "wouter";
 import { FormCompanion } from "@/components/companion";
@@ -611,23 +611,12 @@ const DietaryPatterns = memo(function DietaryPatterns({
 }) {
   return (
     <div className="space-y-2">
-      <div className="flex items-start gap-2">
-        <Label className="text-base font-semibold text-[#1a472a]">Dietary Patterns</Label>
-        <button
-          type="button"
-          aria-label="Dietary pattern info"
-          className="group relative cursor-help focus:outline-none"
-        >
-          <HelpCircle className="w-4 h-4 text-[#1a472a]/80 mt-0.5" />
-          <div className="absolute left-0 bottom-full mb-2 w-64 bg-[#1a472a] text-white text-xs rounded-lg p-3 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity z-10 shadow-lg pointer-events-none">
-            Dietary alignment matters for community cohesion. Shared meals are central to regenerative living. Knowing the community's dietary culture helps prospective members assess fit before applying.
-          </div>
-        </button>
-      </div>
-      <p className="text-sm text-[#1a472a]/80">Select all that apply to your community. This helps prospective members find aligned communities.</p>
-      <div className="grid grid-cols-2 gap-2">
+      <p id="dietary-patterns" className="text-base font-semibold text-[#1a472a]">Dietary Patterns</p>
+      {/* This was half behind a question mark, whose box ran off a phone's right edge. */}
+      <p className="text-sm text-[#1a472a]/80">Select all that apply to your community. You share meals, so this helps people see whether they would feel at home.</p>
+      <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby="dietary-patterns">
         {DIETARY_PATTERNS.map(({ value, label }) => (
-          <label key={value} className="flex items-center gap-2 cursor-pointer p-2 rounded-lg hover:bg-[#1a472a]/5 transition-colors">
+          <label key={value} className="flex items-center gap-2 cursor-pointer p-2 rounded-lg hover:bg-[#1a472a]/5 transition-colors pointer-coarse:min-h-11">
             <input
               type="checkbox"
               checked={patterns.includes(value)}
@@ -1755,8 +1744,9 @@ export default function Apply() {
                   onField={updateField}
                   placeholder="https://youtube.com/..."
                   className="mt-1"
+                  aria-describedby="video-hint"
                 />
-                <p className="text-sm text-[#1a472a]/80 mt-1">
+                <p id="video-hint" className="text-sm text-[#1a472a]/80 mt-1">
                   Optional: Share a video introducing your project
                 </p>
               </div>

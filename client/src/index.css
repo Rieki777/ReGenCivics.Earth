@@ -2959,6 +2959,12 @@ html[data-contrast="high"] *:focus-visible {
   color: #14331f;
   background-color: #ffffff;
 }
+/* The arrow that says a field opens was the dark theme's pale, on white. */
+.apply-form-dark [data-slot="select-trigger"] svg,
+.light-form-island [data-slot="select-trigger"] svg {
+  color: #1a472a;
+  opacity: 0.8;
+}
 .apply-form-dark input::placeholder,
 .apply-form-dark textarea::placeholder,
 .light-form-island input::placeholder,
