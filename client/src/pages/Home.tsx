@@ -323,6 +323,7 @@ export default function Home() {
                 title="Welcome to the ReGenerative Renaissance"
                 thumbnailUrl="/images/clip-01-poster.webp"
                 thumbnailAlt="Welcome to the ReGenerative Renaissance"
+                length="5:21"
               />
             </AnimatedSection>
           </div>
@@ -516,6 +517,7 @@ export default function Home() {
                 title="ReGen Civics - 4 Paths to Play"
                 thumbnailUrl={cdnImg("https://assets.regencivics.earth/nAJFMAHKUducxpdN.jpg")}
                 thumbnailAlt="4 Paths to Play: four ways into ReGen Civics"
+                length="2:06"
               />
             </AnimatedSection>
           </div>
