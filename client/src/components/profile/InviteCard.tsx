@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, ClipboardCopy, Share2 } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { unpressed } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { encodeInviteCode } from "@shared/inviteCode";
 
@@ -15,9 +16,8 @@ export function InviteCard() {
   const utils = trpc.useUtils();
   const { data: stats, isError } = trpc.sharing.myStats.useQuery(undefined, { enabled: !!user, staleTime: 5 * 60_000 });
   const trackShare = trpc.sharing.trackShare.useMutation({
+    ...unpressed, // the link is already copied, and a share we failed to count is no news to them
     onSuccess: () => { void utils.sharing.myStats.invalidate(); },
-    // The link is already copied. A share we failed to count is no news to them.
-    onError: () => {},
   });
   const [copied, setCopied] = useState(false);
   useEffect(() => {

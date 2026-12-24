@@ -150,7 +150,7 @@ export default function NotificationSettings() {
   const [, navigate] = useLocation();
   const utils = trpc.useUtils();
 
-  const prefsQuery = trpc.notifications.prefs.get.useQuery(undefined, { enabled: !!user });
+  const prefsQuery = honest(trpc.notifications.prefs.get.useQuery(undefined, { enabled: !!user }));
   const mutesQuery = honest(trpc.notifications.mutes.listMine.useQuery(undefined, { enabled: !!user }));
   const subsQuery = honest(trpc.notifications.subscriptions.listMine.useQuery(undefined, { enabled: !!user }));
 
@@ -191,7 +191,9 @@ export default function NotificationSettings() {
             Choose how each kind of notification reaches your inbox. Everything still shows in the bell.
           </p>
 
-          {!prefs ? (
+          {prefsQuery.failed ? (
+            <DidNotLoad query={prefsQuery}>Your settings didn't load. They are still as you left them.</DidNotLoad>
+          ) : !prefs ? (
             <div className="p-10 flex justify-center"><TaoSpinner /></div>
           ) : (
             <div className="space-y-4">

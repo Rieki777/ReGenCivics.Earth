@@ -282,6 +282,7 @@ function AdminDashboard() {
       onTabChange={setActiveTab}
       pendingCount={stats.pendingReview}
       onNotif={() => setNotifCenterOpen(true)}
+      hasAssistant
     >
       <AdminNotificationCenter open={notifCenterOpen} onClose={() => setNotifCenterOpen(false)} />
       <Tabs value={activeTab} onValueChange={(tab) => setActiveTab(tab)} className="space-y-6">

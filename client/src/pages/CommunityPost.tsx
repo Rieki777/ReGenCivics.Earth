@@ -19,7 +19,8 @@ import { SEO } from "@/components/SEO";
 import { SmartImagePicker } from "@/components/SmartImagePicker";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
-import { quietly } from "@/lib/pressFailed";
+import { unpressed } from "@/lib/pressFailed";
+import { leftToSend } from "@/lib/sending";
 import { getLoginUrl } from "@/const";
 import { useState, useEffect, useRef, useCallback, useMemo, memo } from "react";
 import type { inferRouterOutputs } from "@trpc/server";
@@ -178,8 +179,8 @@ const ReplyComposer = memo(function ReplyComposer({
   const { preview: replyLinkPreview, isLoading: replyLinkPreviewLoading, url: replyLinkPreviewUrl } = useLinkPreview(replyContent);
 
   const createReplyMutation = trpc.forum.createReply.useMutation({
-    onSuccess: () => {
-      setReplyContent("");
+    onSuccess: (_reply, sent) => {
+      setReplyContent((now) => leftToSend(now, sent.content));
       onPosted();
       utils.forum.replies.invalidate({ postId });
       utils.forum.postById.invalidate({ id: postId });
@@ -937,7 +938,7 @@ export default function CommunityPost() {
 
   // Read tracking (Phase 2): viewing the thread clears its unread state
   // everywhere. Fires once per visit, after replies settle.
-  const markPostRead = trpc.forumFeed.markPostRead.useMutation(quietly);
+  const markPostRead = trpc.forumFeed.markPostRead.useMutation(unpressed);
   const markedReadRef = useRef(false);
   useEffect(() => {
     if (markedReadRef.current || !user || postId <= 0 || repliesLoading) return;

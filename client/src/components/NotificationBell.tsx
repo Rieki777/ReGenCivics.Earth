@@ -8,7 +8,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { Check } from 'lucide-react';
 import { trpc } from '@/lib/trpc';
-import { quietly } from '@/lib/pressFailed';
+import { unpressed } from '@/lib/pressFailed';
 import { useAuth } from '@/_core/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { SeedOfLifeIcon } from '@/components/SeedOfLifeIcon';
@@ -94,12 +94,12 @@ export function NotificationBell() {
     );
   };
   const markReadMutation = trpc.notifications.markRead.useMutation({
-    ...quietly,
+    ...unpressed,
     onMutate: ({ id }) => markLocally((it) => it.id === id, (n) => n - 1),
     onSettled: invalidate,
   });
   const markThreadReadMutation = trpc.notifications.markThreadRead.useMutation({
-    ...quietly,
+    ...unpressed,
     onMutate: ({ postId }) => {
       const unread = items.filter((it) => it.postId === postId && !it.isRead).reduce((a, it) => a + Math.max(1, it.groupCount), 0);
       markLocally((it) => it.postId === postId, (n) => n - unread);

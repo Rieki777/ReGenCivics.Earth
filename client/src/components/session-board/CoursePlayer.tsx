@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { OFFLINE, useFilmPress } from "@/components/FilmButton";
 import { ScriptedPlayer } from "@/components/ScriptedPlayer";
-import { quietly } from "@/lib/pressFailed";
+import { unpressed } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { youtubeStill } from "@/lib/youtube";
 import {
@@ -48,7 +48,7 @@ export function useWeekCourse(week: number, stageCount: number) {
     { week },
     { enabled: !!user, retry: false, staleTime: 30_000 },
   );
-  const mark = trpc.sessionBoard.markCourseWatched.useMutation(quietly);
+  const mark = trpc.sessionBoard.markCourseWatched.useMutation(unpressed);
   const map = course.data ?? seedCourse(week);
 
   useEffect(() => {

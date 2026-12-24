@@ -4,6 +4,7 @@
  * The maturity arc draws only when both rung numbers are passed in.
  */
 import { useState } from "react";
+import { UserRound } from "lucide-react";
 import { ARCHETYPES } from "@shared/archetypes";
 import {
   arcDash,
@@ -16,6 +17,8 @@ import {
 
 export type CharacterSheetProps = {
   displayName: string;
+  /** Whose sheet this is, when that is known. The heading may be another word. */
+  person?: string | null;
   primaryKey: string | null;
   partyKeys: string[];
   portraitPresentation: PortraitPresentation | null;
@@ -36,12 +39,20 @@ export type CharacterSheetProps = {
   signInHref?: string;
 };
 
+/** The first letter of the first words that have one. Whole characters, so a picture or an accent is never cut in half. */
+function firstLetters(name: string, most: number): string {
+  return name.split(/\s+/)
+    .map((word) => Array.from(word).find((sign) => /\p{L}/u.test(sign))?.toLocaleUpperCase())
+    .filter(Boolean).slice(0, most).join("");
+}
+
 function money(value: number): string {
   return value.toLocaleString(undefined, { maximumFractionDigits: 0 });
 }
 
 export default function CharacterSheet({
   displayName,
+  person,
   primaryKey,
   partyKeys,
   portraitPresentation,
@@ -72,10 +83,8 @@ export default function CharacterSheet({
     || (primary ? null : memberPicture);
   const showPortrait = Boolean(portrait) && !broken[`hero:${portrait}`];
   const figures = standing ? visibleStanding(standing) : null;
-  // Never an empty circle: the class's first letter, or the member's own.
-  const initial = primary
-    ? primary.name.replace(/^The\s+/i, "").slice(0, 1)
-    : displayName.trim().split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase() ?? "").join("");
+  // Never an empty circle: the class's first letter, the member's own, or a figure.
+  const letters = primary ? firstLetters(primary.name.replace(/^The\s+/i, ""), 1) : firstLetters(person ?? "", 2);
 
   return (
     <section className="sheet-panel" aria-label="Character">
@@ -111,7 +120,7 @@ export default function CharacterSheet({
                 onError={() => setBroken((b) => ({ ...b, [`hero:${portrait}`]: true }))}
               />
             ) : (
-              <span className="sheet-display sheet-portrait-letter">{initial}</span>
+              <span className="sheet-display sheet-portrait-letter" aria-hidden="true">{letters || <UserRound className="h-12 w-12" />}</span>
             )}
           </div>
         </div>

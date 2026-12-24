@@ -28,7 +28,7 @@ import { PageWrapper } from '@/components/PageWrapper';
 import { BackButton } from '@/components/BackButton';
 import { AnimatedSection } from '@/components/AnimatedSection';
 import { trpc } from '@/lib/trpc';
-import { quietly } from "@/lib/pressFailed";
+import { quietly, unpressed } from "@/lib/pressFailed";
 import { seasonTwoPhase } from '@shared/seasonTwoPhase';
 import { InteropSheets } from '@/components/interop/InteropSheets';
 import { MemberBadgeChips } from '@/components/CallTimeVoteNudge';
@@ -733,7 +733,7 @@ function InteropSessionsBody() {
 
   // Signed in: attach this browser's vote to the account, so an Alliance
   // Partner's or land project's badge shows beside it (ADR-72).
-  const linkMyVote = trpc.interopSessions.linkMyVote.useMutation(quietly);
+  const linkMyVote = trpc.interopSessions.linkMyVote.useMutation(unpressed);
   const linked = useRef(false);
   useEffect(() => {
     if (!isAuthenticated || !voterKey || linked.current) return;

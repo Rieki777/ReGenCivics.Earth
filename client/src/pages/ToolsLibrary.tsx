@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
-import { quietly } from "@/lib/pressFailed";
+import { unpressed } from "@/lib/pressFailed";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { BackButton } from "@/components/BackButton";
 import { Link } from "wouter";
@@ -93,7 +93,7 @@ export default function ToolsLibrary() {
   const pills = [{ name: "All", slug: "" }, ...categories.filter((c) => Number(c.toolCount) > 0).map((c) => ({ name: String(c.name), slug: String(c.slug) }))];
 
   const aiMatch = trpc.tools.aiMatch.useMutation();
-  const trackClick = trpc.tools.trackClick.useMutation(quietly);
+  const trackClick = trpc.tools.trackClick.useMutation(unpressed);
 
   const handleMatch = () => {
     if (!matcherInput.trim()) return;

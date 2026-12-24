@@ -57,6 +57,8 @@ import { CrowdpoolReadiness } from "@/components/CrowdpoolReadiness";
 import SessionBoard from "@/pages/SessionBoard";
 import AllianceApply from "@/pages/AllianceApply";
 import Apply from "@/pages/Apply";
+import EmailPreferences from "@/pages/EmailPreferences";
+import { NO_ANSWER_MSG } from "@/lib/askServer";
 import Season2 from "@/pages/Season2";
 import PlayerProfile from "@/pages/PlayerProfile";
 import SignIn from "@/pages/SignIn";
@@ -2756,6 +2758,7 @@ export const STORIES: Record<string, Story> = {
     title: "/apply signed in: the heading follows the window (Season 2 rolling)",
     setup: () => {
       mockData["auth.me"] = SIGNED_IN;
+      mockData["applications.myApplications"] = [];
       mockData["companion.flags"] = { companion: false };
       setLivePause(true);
     },
@@ -4978,10 +4981,37 @@ export const STORIES: Record<string, Story> = {
     setup: () => { mockData["auth.me"] = SIGNED_IN; mockData["playerProfiles.me"] = { displayName: "Mara Lindqvist", avatarUrl: "/images/logos/regencivics-logo-dark-transparent-rounded.webp", primaryArchetypeKey: null, partyArchetypeKeys: "[]", portraitPresentation: null }; },
     render: () => <ProfileGround><div className="sheet-night rounded-2xl p-4"><ProfileCharacter /></div></ProfileGround>,
   },
+  "email-preferences-not-saved": {
+    title: "/email-preferences: a switch that didn't save, back where it was with the reason under it",
+    theme: "dark",
+    setup: () => {
+      window.history.replaceState({}, "", `${window.location.search}&token=a-token-from-a-letter`);
+      mockData["newsletter.getPreferences"] = {
+        email: "ana@meadow.example", isActive: true, pausedUntil: null,
+        topics: { seasonal: true, open_access: true, season2: true, events: true, recordings: false },
+      };
+      mockData["newsletter.savePreferences.refuses"] = NO_ANSWER_MSG;
+    },
+    render: () => <div className="-m-6"><EmailPreferences /></div>,
+  },
+  "apply-not-sent": {
+    title: "/apply: an application that didn't go through, with the reason above the button",
+    setup: () => {
+      window.history.replaceState({}, "", `${window.location.search}&id=42`);
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["companion.flags"] = { companion: false };
+      mockData["applications.myApplications"] = [{ id: 42, status: "draft", projectName: "Quinta do Vale", projectType: "early_stage", location: "Coimbra, Portugal", vision: "A farm that teaches.", updatedAt: "2026-12-22T16:00:00Z" }];
+      mockData["tools.options"] = [];
+      mockData["tools.projectTools"] = [];
+      mockData["applications.update.refuses"] = NO_ANSWER_MSG;
+    },
+    render: () => <div className="-m-6"><Apply /></div>,
+  },
   "apply-returning": {
     title: "/apply for a steward who comes back to a saved draft: one line, then the form",
     setup: () => {
       mockData["auth.me"] = SIGNED_IN;
+      mockData["applications.myApplications"] = [];
       mockData["companion.flags"] = { companion: false };
       localStorage.setItem("regen_apply_draft", JSON.stringify({ projectName: "Quinta do Vale", location: "Coimbra, Portugal", _savedAt: Date.UTC(2026, 11, 22, 16) }));
     },

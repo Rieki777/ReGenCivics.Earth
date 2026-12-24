@@ -39,7 +39,7 @@ import { SeasonRecordings, useSeasonWeeks } from "@/components/schedule/SeasonRe
 import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
 import { DATES_BY_EMAIL, ranLine, restLine, seasonProgress, takesTimeVotes, type SeasonPhase } from "@shared/seasonProgress";
 import { CALENDAR_FEEDS, formatLocalDate, formatLocalDateShort, formatLocalTime, formatStartWithReference } from "@/lib/calendarLinks";
-import { quietly } from "@/lib/pressFailed";
+import { quietly, unpressed } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useSeasonSchedule, type SeasonSessionView } from "@/hooks/useSeasonSchedule";
 import { usePersistFn } from "@/hooks/usePersistFn";
@@ -1133,7 +1133,7 @@ function SeasonScheduleBody() {
 
   // Signed in: attach this browser's vote to the account, so the project's
   // badge shows on the register (ADR-72).
-  const linkMyVote = trpc.seasonSchedule.linkMyVote.useMutation(quietly);
+  const linkMyVote = trpc.seasonSchedule.linkMyVote.useMutation(unpressed);
   const linkedVote = useRef(false);
   useEffect(() => {
     if (!user || !voterKey || linkedVote.current) return;

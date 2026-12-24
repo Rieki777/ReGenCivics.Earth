@@ -7,14 +7,15 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { SEO } from "@/components/SEO";
 import { PageWrapper } from "@/components/PageWrapper";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { ShipSection, ShipEyebrow, BookNowButton } from "./shipShared";
 
 export default function ShipCrewListAction({ mode }: { mode: "confirm" | "unsubscribe" }) {
-  const confirm = trpc.ship.crewList.confirm.useMutation();
-  const unsubscribe = trpc.ship.crewList.unsubscribe.useMutation();
-  const [state, setState] = useState<"working" | "done" | "error">("working");
+  const confirm = trpc.ship.crewList.confirm.useMutation(quietly);
+  const unsubscribe = trpc.ship.crewList.unsubscribe.useMutation(quietly);
+  const [state, setState] = useState<"working" | "done" | "error" | "noAnswer">("working");
   const ran = useRef(false);
 
   useEffect(() => {
@@ -23,16 +24,20 @@ export default function ShipCrewListAction({ mode }: { mode: "confirm" | "unsubs
     const token = new URLSearchParams(window.location.search).get("token") ?? "";
     if (!token) { setState("error"); return; }
     const run = mode === "confirm" ? confirm.mutateAsync({ token }) : unsubscribe.mutateAsync({ token });
-    run.then(() => setState("done")).catch(() => setState("error"));
+    run.then(() => setState("done")).catch((failure) => setState(failure?.data ? "error" : "noAnswer"));
   }, [mode]);
 
+  // A lost connection says nothing about the link, or about being off the list.
+  const noAnswer = { title: "That didn't go through.", body: "No answer came back. Check your connection, then open the link in your email again." };
   const copy = {
     confirm: {
+      noAnswer,
       working: "Confirming your spot…",
       done: { title: "You're on the crew list.", body: "We'll send word the moment a matching week opens. Fair winds." },
       error: { title: "That link didn't work.", body: "It may have expired. Join again from the booking page and we'll send a fresh one." },
     },
     unsubscribe: {
+      noAnswer,
       working: "Taking you off the list…",
       done: { title: "You're off the crew list.", body: "No more crew-list notes. You're always welcome back aboard." },
       error: { title: "We couldn't find that link.", body: "You may already be off the list. Nothing more to do." },

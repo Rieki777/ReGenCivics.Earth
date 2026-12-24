@@ -89,7 +89,7 @@ export default function ProfileCharacter({
   const portrait = (profile?.portraitPresentation === "f" || profile?.portraitPresentation === "m")
     ? profile.portraitPresentation
     : null;
-  const displayName = profile?.displayName || user?.name || "Your sheet";
+  const person = profile?.displayName || user?.name || null;
 
   const write = (next: { primary: string | null; party: string[]; portrait: PortraitPresentation | null }) => {
     setCharacter.mutate({
@@ -112,7 +112,8 @@ export default function ProfileCharacter({
   return (
     <div>
       <CharacterSheet
-        displayName={displayName}
+        displayName={person ?? "Your sheet"}
+        person={person}
         primaryKey={primaryKey}
         partyKeys={partyKeys.length > 0 ? partyKeys : (primaryKey ? [primaryKey] : [])}
         portraitPresentation={portrait}

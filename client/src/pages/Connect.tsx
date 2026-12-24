@@ -17,7 +17,10 @@ import {
   ArrowRight, ArrowLeft, Check, Loader2, Mail, Globe, Heart,
   TreePine, Handshake, Rocket, Star, MapPin
 } from "lucide-react";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
+import type { inferRouterInputs } from "@trpc/server";
+import type { AppRouter } from "../../../server/routers";
 import { Link } from "wouter";
 import { SeedOfLifeIcon } from "@/components/SeedOfLifeIcon";
 import { PageWrapper } from "@/components/PageWrapper";
@@ -32,6 +35,7 @@ import { toast } from "sonner";
 import { APPLY_BUTTON_LABEL } from "@shared/applicationWindow";
 
 // Path types matching the database enum
+type RouterInputs = inferRouterInputs<AppRouter>;
 type PathType = "land_partner" | "create_with_regens" | "alliance" | "finance" | "live" | "role" | "something_else";
 
 // Path configuration with icons and descriptions
@@ -310,14 +314,27 @@ export default function Connect() {
   }, []);
   
   const newsletterMutation = trpc.newsletter.subscribe.useMutation({
+    ...quietly, // said on the thank-you screen
     onSuccess: () => markNewsletterSubscribed(),
-    onError: () => {}, // said on the thank-you screen, so main.tsx shows no toast as well
   });
   const newsletterNote = useRef<HTMLDivElement>(null);
   const subscribeToNewsletter = () =>
     newsletterMutation.mutate({ email, name: fullName || undefined, source: "connect_form" });
   
-  const joinRequestMutation = trpc.projectJoinRequests.create.useMutation();
+  /** The projects and organizations they chose that didn't get their note. */
+  const [notReached, setNotReached] = useState<RouterInputs["projectJoinRequests"]["create"][]>([]);
+  const [sentAgain, setSentAgain] = useState(false);
+  const notReachedNote = useRef<HTMLDivElement>(null);
+  const joinRequestMutation = trpc.projectJoinRequests.create.useMutation({
+    ...quietly, // said on the thank-you screen
+    onError: (_failure, sent) => setNotReached((others) => [...others, sent]),
+  });
+  const reachThemAgain = () => {
+    notReachedNote.current?.focus();
+    setSentAgain(true);
+    setNotReached([]);
+    notReached.forEach((note) => joinRequestMutation.mutate(note));
+  };
 
   const submitMutation = trpc.generalInquiries.submit.useMutation({
     onSuccess: () => {
@@ -1244,6 +1261,27 @@ export default function Connect() {
                 based on your interests.
               </p>
               
+              {/* A project or an organization they chose that didn't get its note. */}
+              {(notReached.length > 0 || sentAgain) && (
+                <div ref={notReachedNote} role="alert" tabIndex={-1} className="mb-6 text-sm text-white/90">
+                  {notReached.length > 0 ? (
+                    <>
+                      <p>We have your inquiry, but your note to {new Intl.ListFormat("en").format(notReached.map((note) => note.targetName))} did not go through.</p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="mt-3 min-h-11 border-2 border-[#7dd87d] text-[#7dd87d] hover:bg-[#7dd87d]/10"
+                        onClick={reachThemAgain}
+                      >
+                        Send it again
+                      </Button>
+                    </>
+                  ) : (
+                    <p>{joinRequestMutation.isPending ? "Sending your note again." : "Your note has gone through."}</p>
+                  )}
+                </div>
+              )}
+
               {/* What came of the newsletter tick. It stays in place while it
                   is tried again, so the keyboard's place stays with it. */}
               {newsletterOptIn && (
@@ -1285,6 +1323,8 @@ export default function Connect() {
                     for (const clear of [setProjectProgress, setSelectedOrganizations, setSelectedProjects, setSelectedRoles,
                       setSelectedCapitalTypes, setAllianceSupportCategories, setOrganizationalCapital, setSelectedOrgRoles]) clear([]);
                     setNewsletterOptIn(false);
+                    setNotReached([]);
+                    setSentAgain(false);
                     setOrgScope("local");
                     setOrgLatitude(null);
                     setOrgLongitude(null);

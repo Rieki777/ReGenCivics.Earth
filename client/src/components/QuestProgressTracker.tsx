@@ -1,6 +1,7 @@
 import { useState, useEffect, createContext, useContext } from "react";
 import { Footprints, Coins, Vote, CheckCircle2, Circle, Sparkles, X, Check, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { pressFailed } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { toast } from "sonner";
@@ -78,9 +79,40 @@ export function useQuestProgressContext() {
   return context;
 }
 
+/** Kept in this browser as well: a visitor has nowhere else. */
+function kept(progress: QuestProgress): QuestProgress {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+  return progress;
+}
+
+/** The same progress with one quest taken out, however often it was done. */
+function without(progress: QuestProgress, questId: string): QuestProgress {
+  if (!progress.completedQuests.includes(questId)) return progress;
+  const times = progress.completionCount[questId] || 1;
+  const rewards = QUEST_REWARDS[questId] ?? { regen: 0, rvoice: 0 };
+  return {
+    completedQuests: progress.completedQuests.filter((q) => q !== questId),
+    totalRegen: progress.totalRegen - rewards.regen * times,
+    totalRVoice: progress.totalRVoice - rewards.rvoice * times,
+    completionCount: { ...progress.completionCount, [questId]: 0 },
+    completionDates: Object.fromEntries(Object.entries(progress.completionDates).filter(([id]) => id !== questId)),
+  };
+}
+
 export function QuestProgressProvider({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuth();
-  const completeMutation = trpc.quests.complete.useMutation();
+  const completeMutation = trpc.quests.complete.useMutation({
+    onSuccess: (_done, { questId }) => {
+      toast.success("Quest recorded. Submit your deliverable on Hypha to earn your reward.", {
+        description: `Your +${QUEST_REWARDS[questId]?.regen ?? 0} $ReGen arrives when the proposal is confirmed.`,
+        duration: 6000,
+      });
+    },
+    onError: (failure, { questId }) => {
+      pressFailed(failure);
+      setProgress((now) => kept(without(now, questId)));
+    },
+  });
 
   const [progress, setProgress] = useState<QuestProgress>({
     completedQuests: [],
@@ -109,11 +141,7 @@ export function QuestProgressProvider({ children }: { children: React.ReactNode 
     }
   }, []);
 
-  // Save progress to localStorage
-  const saveProgress = (newProgress: QuestProgress) => {
-    setProgress(newProgress);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(newProgress));
-  };
+  const saveProgress = (newProgress: QuestProgress) => setProgress(kept(newProgress));
 
   const isQuestCompleted = (questId: string) => progress.completedQuests.includes(questId);
   
@@ -152,33 +180,12 @@ export function QuestProgressProvider({ children }: { children: React.ReactNode 
         .replace(/\bquest\b/gi, "Quest")
         .replace(/\b\w/g, (c) => c.toUpperCase());
       completeMutation.mutate({ questId, questTitle: title });
-      toast.success("Quest recorded. Submit your deliverable on Hypha to earn your reward.", {
-        description: `Your +${rewards.regen} $ReGen arrives when the proposal is confirmed.`,
-        duration: 6000,
-      });
     }
   };
 
   const toggleQuest = (questId: string) => {
-    const isCompleted = progress.completedQuests.includes(questId);
-    const rewards = QUEST_REWARDS[questId] || { regen: 0, rvoice: 0 };
-    const currentCount = progress.completionCount[questId] || 0;
-    
-    if (isCompleted) {
-      // Remove quest completely
-      const countToRemove = currentCount || 1;
-      saveProgress({
-        completedQuests: progress.completedQuests.filter(q => q !== questId),
-        totalRegen: progress.totalRegen - (rewards.regen * countToRemove),
-        totalRVoice: progress.totalRVoice - (rewards.rvoice * countToRemove),
-        completionCount: {
-          ...progress.completionCount,
-          [questId]: 0,
-        },
-        completionDates: Object.fromEntries(
-          Object.entries(progress.completionDates).filter(([id]) => id !== questId)
-        ),
-      });
+    if (progress.completedQuests.includes(questId)) {
+      saveProgress(without(progress, questId));
     } else {
       // Add quest
       markComplete(questId);

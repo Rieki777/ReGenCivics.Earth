@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { DidNotLoad, honest } from "@/components/DidNotLoad";
-import { pressFailed, quietly } from "@/lib/pressFailed";
+import { quietly, withReason } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useAudio, PLAYLIST } from "@/contexts/AudioContext";
@@ -56,8 +56,8 @@ export default function HymnBook() {
       );
       return { prevList, prevVote };
     },
-    onError: (err, _vars, rollback) => {
-      pressFailed(err);
+    // Said above the list.
+    onError: (_err, _vars, rollback) => {
       if (rollback) {
         utils.songs.list.setData(undefined, rollback.prevList);
         utils.songs.myVote.setData(undefined, rollback.prevVote);
@@ -296,7 +296,7 @@ export default function HymnBook() {
 
             {/* Voting errors surface here instead of failing silently. */}
             {vote.error && (
-              <div className="bg-red-500/10 border border-red-400/30 rounded-xl px-4 py-3 mb-4 text-sm text-red-200">
+              <div role="alert" className="bg-red-500/10 border border-red-400/30 rounded-xl px-4 py-3 mb-4 text-sm text-red-200">
                 {vote.error.data?.code === "UNAUTHORIZED" ? (
                   <>
                     Your session expired.{" "}
@@ -304,7 +304,7 @@ export default function HymnBook() {
                     to vote.
                   </>
                 ) : (
-                  <>Your vote did not go through. {vote.error.message}</>
+                  withReason("Your vote did not go through.", vote.error)
                 )}
               </div>
             )}

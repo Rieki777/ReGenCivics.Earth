@@ -18,7 +18,8 @@ import { AnimatedSection } from "@/components/AnimatedSection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { trpc } from "@/lib/trpc";
-import { quietly } from "@/lib/pressFailed";
+import { unpressed } from "@/lib/pressFailed";
+import { leftToSend } from "@/lib/sending";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Link, useParams } from "wouter";
 import { TaoSpinner } from "@/components/TaoSpinner";
@@ -145,11 +146,11 @@ export default function ToolDetail() {
   const { data: tool, isLoading } = toolQuery;
   const mine = trpc.tools.mine.useQuery(undefined, { enabled: isAuthenticated, staleTime: 60_000 });
 
-  const trackClick = trpc.tools.trackClick.useMutation(quietly);
+  const trackClick = trpc.tools.trackClick.useMutation(unpressed);
 
   const endorseMutation = trpc.tools.endorse.useMutation({
-    onSuccess: () => {
-      setEndorseText("");
+    onSuccess: (_endorsement, sent) => {
+      setEndorseText((now) => leftToSend(now, sent.comment));
       utils.tools.getBySlug.invalidate({ slug });
     },
   });

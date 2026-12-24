@@ -11,12 +11,13 @@
 import { useEffect, useRef } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { askAgainLater } from "@/lib/requestErrors";
+import { unpressed } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { forgetInvite, recallInvite } from "./useReferralCapture";
 
 export function useReferralAttribute() {
   const { user } = useAuth();
-  const attribute = trpc.sharing.attributeSignup.useMutation({ ...askAgainLater, onSuccess: forgetInvite, onError: () => {} });
+  const attribute = trpc.sharing.attributeSignup.useMutation({ ...unpressed, ...askAgainLater, onSuccess: forgetInvite });
   const asked = useRef(false);
 
   useEffect(() => {

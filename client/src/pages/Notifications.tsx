@@ -8,7 +8,7 @@ import { useLocation } from 'wouter';
 import { Check, Settings } from 'lucide-react';
 import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from '@/lib/trpc';
-import { quietly } from '@/lib/pressFailed';
+import { unpressed } from '@/lib/pressFailed';
 import { useAuth } from '@/_core/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/BackButton';
@@ -57,7 +57,7 @@ export default function Notifications() {
     );
   };
   const markRead = trpc.notifications.markRead.useMutation({
-    ...quietly,
+    ...unpressed,
     onMutate: ({ id }) => markLocally((itemId) => itemId === id, (n) => n - 1),
     onSettled: invalidate,
   });

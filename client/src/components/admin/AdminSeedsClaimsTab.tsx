@@ -899,10 +899,7 @@ export function AdminSeedsClaimsTab({}: Props) {
                 <DollarSign className="w-5 h-5 text-[#4a7c59]" />
                 SEEDS Token Claims
               </CardTitle>
-              <CardDescription className="mt-1">
-                {totalClaims} claims total
-                {showDisputes && <span> · Custom claims only</span>}
-              </CardDescription>
+              {showDisputes && <CardDescription className="mt-1">Custom claims only</CardDescription>}
             </div>
             <Button
               variant="outline"

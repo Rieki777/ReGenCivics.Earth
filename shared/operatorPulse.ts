@@ -38,16 +38,6 @@ export const SEVERITY_RANK: Record<OperatorPulseSeverity, number> = {
 /** Stuck outbound: still "sending" longer than this. */
 export const OUTBOUND_STUCK_SENDING_MS = 60 * 60 * 1000;
 
-const OPEN_CALL_TASK_STATUSES = [
-  "proposed",
-  "open",
-  "accepted",
-  "claimed",
-  "in_review",
-] as const;
-
-const TERMINAL_CALL_TASK_STATUSES = ["completed", "declined", "expired"] as const;
-
 export function nonEmptyUrl(value: string | null | undefined): boolean {
   return Boolean((value ?? "").trim());
 }
@@ -121,30 +111,6 @@ export function isReminderCronPulseIssue(
   return status === "unconfigured" || status === "stale";
 }
 
-export type CallTaskLike = {
-  sourceType?: string | null;
-  workStatus?: string | null;
-  expiresAt?: string | Date | null;
-  roleSlug?: string | null;
-};
-
-/**
- * Open / overdue call tasks that need a human (role-holder queue).
- * Includes proposed + in-flight work, plus anything past expiresAt that is not terminal.
- */
-export function isOpenOrOverdueCallTask(
-  task: CallTaskLike,
-  nowMs: number = Date.now(),
-): boolean {
-  if ((task.sourceType || "") !== "call_task") return false;
-  const status = (task.workStatus || "").toLowerCase();
-  if ((OPEN_CALL_TASK_STATUSES as readonly string[]).includes(status)) return true;
-  if ((TERMINAL_CALL_TASK_STATUSES as readonly string[]).includes(status)) return false;
-  if (!task.expiresAt) return false;
-  const exp = new Date(task.expiresAt).getTime();
-  return Number.isFinite(exp) && exp < nowMs;
-}
-
 export type OperatorPulseCounts = {
   /** 0 or 1 — reminder cron unconfigured / stale (compose with Overview strip). */
   reminderCronIssues: number;
@@ -156,7 +122,8 @@ export type OperatorPulseCounts = {
   applicationsWaitingReview: number;
   outboundFailedOrStuck: number;
   outboundDraftsWaiting: number;
-  callTasksOpenOrOverdue: number;
+  /** What the list behind it shows: stuck, or nobody's yet (shared/callTaskBoard.ts). */
+  callTasksNeedingPeople: number;
   /** Harvest ripe ideas ready for outreach compose. */
   outreachRipe: number;
   /**
@@ -180,7 +147,9 @@ const CATALOG: Array<{
 }> = [
   {
     id: "reminder-cron",
-    label: "Reminders for sessions aren't going out",
+    // The server also sends the reminders itself, every five minutes, so this
+    // is all that is known (review of 2026-12-23).
+    label: "The hourly reminder job hasn't run",
     severity: "high",
     href: "/admin?tab=events",
     countKey: "reminderCronIssues",
@@ -208,10 +177,10 @@ const CATALOG: Array<{
   },
   {
     id: "call-tasks",
-    label: "Open tasks from calls",
+    label: "Tasks from calls that need somebody",
     severity: "high",
     href: "/admin?tab=call-tasks&filter=needs_people",
-    countKey: "callTasksOpenOrOverdue",
+    countKey: "callTasksNeedingPeople",
   },
   {
     id: "investors",
@@ -288,7 +257,7 @@ export function emptyOperatorPulseCounts(): OperatorPulseCounts {
     applicationsWaitingReview: 0,
     outboundFailedOrStuck: 0,
     outboundDraftsWaiting: 0,
-    callTasksOpenOrOverdue: 0,
+    callTasksNeedingPeople: 0,
     outreachRipe: 0,
     moneyRoutesToCheck: 0,
   };

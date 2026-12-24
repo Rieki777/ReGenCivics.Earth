@@ -23,7 +23,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { quietly } from "@/lib/pressFailed";
+import { quietly, unpressed } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import {
@@ -302,7 +302,7 @@ export function useClaimGuest(onClaimed?: (r: ClaimOutcome) => void): void {
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const claimM = trpc.sessionBoard.claimGuest.useMutation();
-  const countM = trpc.sessionBoard.guestRows.useMutation(quietly);
+  const countM = trpc.sessionBoard.guestRows.useMutation(unpressed);
   const utils = trpc.useUtils();
   const mutateRef = useRef(claimM.mutateAsync);
   mutateRef.current = claimM.mutateAsync;
@@ -504,7 +504,7 @@ export function useSessionBoard(week: number) {
   }, []);
   const [whoCheckins, setWhoCheckins] = useState<number[]>([]);
   const [whoEarlier, setWhoEarlier] = useState<CardRef[]>([]);
-  const whoami = trpc.sessionBoard.whoami.useMutation(quietly);
+  const whoami = trpc.sessionBoard.whoami.useMutation(unpressed);
   const whoamiRef = useRef(whoami.mutateAsync);
   whoamiRef.current = whoami.mutateAsync;
   // A read that came back while a tap was still saving is set aside, and read

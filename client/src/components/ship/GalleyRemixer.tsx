@@ -73,7 +73,7 @@ export function GalleyRemixer() {
   const cookMut = trpc.ship.galley.cook.useMutation(quietly);
   const publishMut = trpc.ship.galley.publishToCookbook.useMutation();
   const logMut = trpc.ship.log.create.useMutation();
-  const upload = trpc.files.upload.useMutation();
+  const upload = trpc.files.upload.useMutation(quietly);
 
   const [activeHaulId, setActiveHaulId] = useState<number | null>(null);
   const [track, setTrack] = useState<TrackId>("table");

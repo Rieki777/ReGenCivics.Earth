@@ -7,7 +7,8 @@ export function AdminSpeedDial({
   onAsk,
   onNavigate,
 }: {
-  onAsk: () => void;
+  /** None where the assistant isn't. */
+  onAsk?: (() => void) | undefined;
   onNavigate: (item: NavItem) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -37,14 +38,16 @@ export function AdminSpeedDial({
     <div className="md:hidden fixed z-50 right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col items-end gap-2">
       {open && (
         <div className="flex flex-col items-end gap-2 mb-1">
-          <button
-            type="button"
-            onClick={() => { onAsk(); setOpen(false); }}
-            className="min-h-11 pl-4 pr-3 rounded-full bg-white border border-[#1a472a]/20 shadow-lg text-[#1a472a] text-sm font-semibold inline-flex items-center gap-2"
-          >
-            <Sparkles className="w-4 h-4 text-[#4a7c59]" />
-            Ask
-          </button>
+          {onAsk && (
+            <button
+              type="button"
+              onClick={() => { onAsk(); setOpen(false); }}
+              className="min-h-11 pl-4 pr-3 rounded-full bg-white border border-[#1a472a]/20 shadow-lg text-[#1a472a] text-sm font-semibold inline-flex items-center gap-2"
+            >
+              <Sparkles className="w-4 h-4 text-[#4a7c59]" />
+              Ask
+            </button>
+          )}
           {destinations.map((item) => {
             const Icon = item.icon;
             return (

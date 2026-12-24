@@ -266,6 +266,22 @@ export default async function member(screen) {
     await mara.sees(replies.getByRole("radio", { name: "Daily summary", checked: true }), "Daily summary, still chosen");
   }, { whole: true });
 
+  // Held without a signal, a press turned for as long as somebody looked, and nothing said why.
+  await mara.step("Changes their mind where there is no signal", "that it waits, and the choice kept once the signal is back", async () => {
+    await mara.open("/settings/notifications");
+    const now = page.getByRole("radiogroup", { name: "When someone replies to you" }).or(page.getByRole("group", { name: "When someone replies to you" }))
+      .getByRole("radio", { name: "Right away" });
+    await mara.sees(now, "a choice for right away");
+    await page.context().setOffline(true);
+    try {
+      await mara.press(now, "the choice for right away");
+      await mara.sees(/^No signal\. Keep this page open/, "that it waits for the signal");
+    } finally {
+      await page.context().setOffline(false);
+    }
+    await mara.sees("Saved");
+  });
+
   // ── Forms that matter ─────────────────────────────────────────────────────
   const PROJECT = "Willow Bend Farm";
   const applying = await mara.step("Starts an application for their land", "the first page of the form", async () => {

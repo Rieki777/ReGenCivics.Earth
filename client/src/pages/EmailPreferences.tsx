@@ -10,7 +10,7 @@ import { Link } from "wouter";
 import { ArrowLeft, CheckCircle2, Mail, Pause, Shield } from "lucide-react";
 import { SeedOfLifeIcon } from "@/components/SeedOfLifeIcon";
 import { SEO } from "@/components/SEO";
-import { quietly } from "@/lib/pressFailed";
+import { quietly, withReason } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import {
   EMAIL_TOPIC_KEYS,
@@ -33,26 +33,30 @@ function readSearch(): { token: string; mute: EmailTopicKey | null } {
 
 export default function EmailPreferences() {
   const { token, mute } = useMemo(readSearch, []);
-  const [topics, setTopics] = useState<TopicMap | null>(null);
+  /** The switches as just pressed, until the server has them. Then its word counts again. */
+  const [choosing, setChoosing] = useState<TopicMap | null>(null);
+  const [pressed, setPressed] = useState<EmailTopicKey | null>(null);
   const [mutedLabel, setMutedLabel] = useState<string | null>(null);
   const [savedFlash, setSavedFlash] = useState(false);
   const [confirmUnsub, setConfirmUnsub] = useState(false);
   const muteOnce = useRef(false);
+  const utils = trpc.useUtils();
 
   const prefsQuery = trpc.newsletter.getPreferences.useQuery(
     { token },
     { enabled: token.length > 16, retry: false },
   );
 
-  useEffect(() => {
-    if (!prefsQuery.data) return;
-    setTopics(prefsQuery.data.topics);
-  }, [prefsQuery.data]);
+  const topics: TopicMap | null = choosing ?? prefsQuery.data?.topics ?? null;
+  const keep = (saved: { topics: TopicMap }) =>
+    utils.newsletter.getPreferences.setData({ token }, (old) => old && { ...old, topics: saved.topics });
 
   const saveMutation = trpc.newsletter.savePreferences.useMutation({
-    ...quietly,
+    ...quietly, // said under the switch
+    // One after the other, so the last answer is about the last press.
+    scope: { id: "email-topics" },
     onSuccess: (data) => {
-      setTopics(data.topics);
+      keep(data);
       setSavedFlash(true);
       window.setTimeout(() => setSavedFlash(false), 2500);
     },
@@ -60,7 +64,7 @@ export default function EmailPreferences() {
   const muteMutation = trpc.newsletter.muteTopic.useMutation({
     ...quietly,
     onSuccess: (data) => {
-      setTopics(data.topics);
+      keep(data);
       if (mute) setMutedLabel(EMAIL_TOPICS[mute].label);
     },
   });
@@ -87,17 +91,19 @@ export default function EmailPreferences() {
   function toggle(key: EmailTopicKey) {
     if (!topics || !token) return;
     const next = { ...topics, [key]: !topics[key] };
-    setTopics(next);
-    saveMutation.mutate({ token, topics: next });
+    setChoosing(next);
+    setPressed(key);
+    // Either way the switch goes to where the server has it.
+    saveMutation.mutate({ token, topics: next }, { onSettled: () => setChoosing(null) });
   }
 
   const prefs = prefsQuery.data;
   const pausedUntil = prefs?.pausedUntil ? new Date(prefs.pausedUntil) : null;
   const isPaused = Boolean(pausedUntil && pausedUntil.getTime() > Date.now());
-  const loading = prefsQuery.isLoading || muteMutation.isPending;
+  const loading = prefsQuery.isLoading;
   const error = !token
     ? "This page needs a link from an email we sent you."
-    : prefsQuery.error?.message || saveMutation.error?.message || muteMutation.error?.message;
+    : prefsQuery.error?.message;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#1e3a2a] to-[#0d2818]">
@@ -162,6 +168,12 @@ export default function EmailPreferences() {
                 </div>
               )}
 
+              {muteMutation.isError && mute && topics[mute] && (
+                <p role="alert" className="rounded-xl border border-amber-300/60 bg-amber-300/10 p-4 text-sm text-amber-100">
+                  {withReason(`${EMAIL_TOPICS[mute].label} is still on: the link in your email didn't reach us.`, muteMutation.error)} The switch is below.
+                </p>
+              )}
+
               {savedFlash && (
                 <p className="text-[#7dd87d] text-sm flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4" />
@@ -184,8 +196,8 @@ export default function EmailPreferences() {
                   const meta = EMAIL_TOPICS[key];
                   const on = topics[key];
                   return (
+                    <div key={key}>
                     <button
-                      key={key}
                       type="button"
                       onClick={() => toggle(key)}
                       aria-pressed={on}
@@ -208,6 +220,10 @@ export default function EmailPreferences() {
                         />
                       </span>
                     </button>
+                    {saveMutation.isError && pressed === key && (
+                      <p role="alert" className="px-3 pt-2 text-sm text-amber-200">{withReason("The switch is back where it was.", saveMutation.error)}</p>
+                    )}
+                    </div>
                   );
                 })}
               </fieldset>

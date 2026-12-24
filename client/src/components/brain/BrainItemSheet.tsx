@@ -16,6 +16,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { Loader2, X } from "lucide-react";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { BRAIN_KIND_KEYS, BRAIN_REALMS, KIND_LABEL, REALM_LABEL, STATE_LABEL, realmOf } from "./BrainList";
 import type { BrainItemView, BrainKindKey, BrainRealm } from "./BrainList";
@@ -108,10 +109,10 @@ export interface BrainItemSheetProps {
 
 export function BrainItemSheet({ id, onClose, onChanged }: BrainItemSheetProps) {
   const item = trpc.brain.get.useQuery({ id }, { retry: false, refetchOnWindowFocus: false });
-  const update = trpc.brain.update.useMutation();
-  const setState = trpc.brain.setState.useMutation();
-  const promote = trpc.brain.promote.useMutation();
-  const split = trpc.brain.split.useMutation();
+  const update = trpc.brain.update.useMutation(quietly);
+  const setState = trpc.brain.setState.useMutation(quietly);
+  const promote = trpc.brain.promote.useMutation(quietly);
+  const split = trpc.brain.split.useMutation(quietly);
 
   const [draft, setDraft] = useState<Draft | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);

@@ -27,7 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { quietly } from "@/lib/pressFailed";
+import { quietly, withReason } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Link } from "wouter";
@@ -178,6 +178,9 @@ export default function PlaySubmit() {
       setStep(2);
     },
   });
+
+  // The server answers with empty sections when it could not read the document.
+  const nothingRead = analyzeMutation.isSuccess && !Object.values(analyzeMutation.data.sections ?? {}).some((words) => typeof words === "string" && words.trim());
 
   // The steps keep their answers in this page's state, and step 4 has no
   // field on screen, so the page says itself that it holds unsent work until
@@ -471,6 +474,11 @@ export default function PlaySubmit() {
             {/* ── Step 2: Section Content ── */}
             {kind !== null && step === 2 && (
               <div className="space-y-6">
+                {(analyzeMutation.isError || nothingRead) && (
+                  <p role="alert" className="rounded-xl border border-amber-300/50 bg-amber-300/10 p-4 text-sm text-amber-100">
+                    {withReason("Nothing was read from your document.", analyzeMutation.error)} You can fill these in yourself.
+                  </p>
+                )}
                 {/* Progress bar */}
                 <div className="bg-white/5 border border-white/10 rounded-xl p-4 flex items-center justify-between">
                   <span className="text-white/70 text-sm">

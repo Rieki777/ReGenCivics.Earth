@@ -132,7 +132,8 @@ function CoverageTab({ err, ok }: Common) {
   return (
     <Section title={`Coverage — ${q.data?.verifiedCount ?? 0} verified boondocks (50-mi drive proxy)`}>
       <p className="text-sm text-muted-foreground mb-3">Green circles are a ~1-hour drive of a verified 40-ft-capable boondock. White space over the Ashland→Portland corridor is a gap to research. Faded pins are researched but not yet ground-truthed.</p>
-      <div className="rounded-2xl overflow-hidden border" style={{ height: "60vh", minHeight: 420 }}>
+      {/* isolate: the map stacks its own layers up to 1000, over the menu and the search. */}
+      <div className="isolate rounded-2xl overflow-hidden border" style={{ height: "60vh", minHeight: 420 }}>
         <MapContainer center={[43.5, -122.4]} zoom={7} minZoom={MAP_MIN_ZOOM} maxZoom={MAP_MAX_ZOOM} maxBounds={CASCADIA_MAX_BOUNDS} style={{ height: "100%", width: "100%", background: "#e9e4d6" }} scrollWheelZoom>
           <BasemapLayer />
           {verified.map((b: any) => (

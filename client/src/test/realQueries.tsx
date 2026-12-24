@@ -14,6 +14,8 @@ import superjson from "superjson";
 import { vi } from "vitest";
 import { Toaster } from "@/components/ui/sonner";
 import { LanguageProvider } from "@/contexts/LanguageContext";
+import { askServer } from "@/lib/askServer";
+import { sayWhenHeld } from "@/lib/pressFailed";
 import { queryDefaults } from "@/lib/queryDefaults";
 import { trpc } from "@/lib/trpc";
 
@@ -32,6 +34,7 @@ window.addEventListener("offline", () => { noSignal = true; });
 window.addEventListener("online", () => { noSignal = false; });
 
 const json = (body: unknown) => new Response(typeof body === "string" ? body : JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+globalThis.fetch = play as never;
 async function play(url: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const at = new URL(String(url), "http://localhost");
   if (!at.pathname.startsWith("/api/trpc/")) return json("{}");
@@ -61,9 +64,10 @@ export async function show(page: ReactNode, { fresh = true } = {}) {
     if (root) await act(async () => root!.unmount());
     document.body.innerHTML = '<main id="main-content"></main>';
     client = new QueryClient({ defaultOptions: { ...queryDefaults, queries: { ...queryDefaults.queries, retryDelay: 1 } } });
+    sayWhenHeld(client.getMutationCache());
     root = createRoot(document.getElementById("main-content")!);
   }
-  const link = trpc.createClient({ links: [httpBatchLink({ url: "http://localhost/api/trpc", transformer: superjson, fetch: play as never })] });
+  const link = trpc.createClient({ links: [httpBatchLink({ url: "http://localhost/api/trpc", transformer: superjson, fetch: askServer })] });
   await act(async () => root!.render(
     <trpc.Provider client={link} queryClient={client}>
       <QueryClientProvider client={client}>

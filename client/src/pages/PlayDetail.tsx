@@ -28,7 +28,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
-import { quietly } from "@/lib/pressFailed";
+import { quietly, unpressed } from "@/lib/pressFailed";
+import { leftToSend } from "@/lib/sending";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Link } from "wouter";
 import { TaoSpinner } from "@/components/TaoSpinner";
@@ -172,7 +173,7 @@ export default function PlayDetail() {
   ));
   const { data: play, isLoading } = playQuery;
 
-  const trackViewMutation = trpc.plays.trackView.useMutation(quietly);
+  const trackViewMutation = trpc.plays.trackView.useMutation(unpressed);
 
   useEffect(() => {
     if (play?.id && !viewTracked.current) {
@@ -190,8 +191,8 @@ export default function PlayDetail() {
   });
 
   const endorseMutation = trpc.plays.endorse.useMutation({
-    onSuccess: () => {
-      setEndorseText("");
+    onSuccess: (_endorsement, sent) => {
+      setEndorseText((now) => leftToSend(now, sent.comment));
     },
   });
 

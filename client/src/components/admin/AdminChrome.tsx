@@ -148,12 +148,15 @@ export function AdminChrome({
   children,
   pendingCount,
   onNotif,
+  hasAssistant = false,
 }: {
   activeTab: string;
   onTabChange?: (tab: string, extras?: AdminHrefExtras) => void;
   children: React.ReactNode;
   pendingCount?: number;
   onNotif?: () => void;
+  /** The assistant is on this page, so "Ask" has something to open. */
+  hasAssistant?: boolean;
 }) {
   const { logout } = useAuth();
   const [, navigate] = useLocation();
@@ -258,14 +261,16 @@ export function AdminChrome({
             >
               <Search className="w-5 h-5" />
             </button>
-            <button
-              type="button"
-              onClick={openAssistant}
-              className="md:hidden min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg text-white hover:bg-white/10"
-              aria-label="Ask"
-            >
-              <Sparkles className="w-5 h-5" />
-            </button>
+            {hasAssistant && (
+              <button
+                type="button"
+                onClick={openAssistant}
+                className="md:hidden min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg text-white hover:bg-white/10"
+                aria-label="Ask"
+              >
+                <Sparkles className="w-5 h-5" />
+              </button>
+            )}
             {onNotif && (
               <button
                 type="button"
@@ -308,7 +313,7 @@ export function AdminChrome({
           <div className="container py-6 md:py-8 pb-28">{children}</div>
         </div>
       </div>
-      <AdminSpeedDial onAsk={openAssistant} onNavigate={goItem} />
+      <AdminSpeedDial onAsk={hasAssistant ? openAssistant : undefined} onNavigate={goItem} />
     </div>
   );
 }

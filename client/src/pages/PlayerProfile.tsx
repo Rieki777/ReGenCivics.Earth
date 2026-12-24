@@ -69,7 +69,7 @@ import { FocusAreaPicker } from '@/components/FocusAreaPicker';
 import { SEO } from '@/components/SEO';
 import { SeedOfLifeIcon } from '@/components/SeedOfLifeIcon';
 import { trpc } from '@/lib/trpc';
-import { pressFailed, quietly } from "@/lib/pressFailed";
+import { unpressed } from "@/lib/pressFailed";
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useAuth } from '@/_core/hooks/useAuth';
 import { getLoginUrl } from '@/const';
@@ -1443,10 +1443,14 @@ function RssFeedManager() {
 
   function handleAdd() {
     if (!feedUrl.trim()) return;
-    addFeed.mutate({ feedUrl: feedUrl.trim(), label: feedLabel.trim() || undefined });
-    setFeedUrl("");
-    setFeedLabel("");
-    setShowAddForm(false);
+    addFeed.mutate({ feedUrl: feedUrl.trim(), label: feedLabel.trim() || undefined }, {
+      // Only now: a link that wasn't added is still there to send again.
+      onSuccess: () => {
+        setFeedUrl("");
+        setFeedLabel("");
+        setShowAddForm(false);
+      },
+    });
   }
 
   function handleDismissPrompt() {
@@ -2534,12 +2538,9 @@ export default function PlayerProfile() {
   }, [searchString]);
   const [settingsSection, setSettingsSection] = useState<"profile" | "game" | "notifications">("profile");
 
-  const syncTokensMutation = trpc.playerProfiles.forceSync.useMutation({
-    ...quietly, // it also runs by itself; the button speaks up below
-    onSuccess: () => {
-      utils.playerProfiles.me.invalidate();
-    },
-  });
+  const readBalancesAgain = { onSuccess: () => { utils.playerProfiles.me.invalidate(); } };
+  const syncTokensMutation = trpc.playerProfiles.forceSync.useMutation({ ...unpressed, ...readBalancesAgain });
+  const refreshBalances = trpc.playerProfiles.forceSync.useMutation(readBalancesAgain);
 
   useEffect(() => {
     if (!profile) return;
@@ -2758,8 +2759,8 @@ export default function PlayerProfile() {
                         profile={profile}
                         isOwner={true}
                         onUpdate={() => refetch()}
-                        onSyncTokens={() => syncTokensMutation.mutate(undefined, { onError: pressFailed })}
-                        syncIsPending={syncTokensMutation.isPending}
+                        onSyncTokens={() => refreshBalances.mutate()}
+                        syncIsPending={syncTokensMutation.isPending || refreshBalances.isPending}
                         onGoToSettings={() => setActiveTab('settings')}
                       />
                     </AnimatedSection>
@@ -2924,8 +2925,8 @@ export default function PlayerProfile() {
                       rgenBalance={profile?.rgenBalance}
                       rvoiceBalance={profile?.rvoiceBalance}
                       lastTokenSync={profile?.lastTokenSync instanceof Date ? profile.lastTokenSync.toISOString() : (profile?.lastTokenSync ?? null)}
-                      onSyncTokens={() => syncTokensMutation.mutate(undefined, { onError: pressFailed })}
-                      syncIsPending={syncTokensMutation.isPending}
+                      onSyncTokens={() => refreshBalances.mutate()}
+                      syncIsPending={syncTokensMutation.isPending || refreshBalances.isPending}
                     />
                     <FindEarlierContributions />
                   </div>

@@ -34,7 +34,7 @@ import { SEO, pageSEO } from "@/components/SEO";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { drafts, leftToSend, sendTrouble } from "@/lib/sending";
 import { trpc } from "@/lib/trpc";
-import { quietly } from "@/lib/pressFailed";
+import { saysItWaits, unpressed } from "@/lib/pressFailed";
 import { resolveAssetUrl } from "@/lib/utils";
 import React, {
   useState,
@@ -585,7 +585,7 @@ function ThreadPanel({ conversationId, currentUserId, otherUser, onBack, isMobil
   });
 
   const markRead = trpc.messages.conversations.markRead.useMutation({
-    ...quietly,
+    ...unpressed,
     onSuccess: ({ bellCleared }) => {
       utils.messages.unreadCount.invalidate();
       utils.messages.conversations.list.invalidate();
@@ -958,6 +958,7 @@ function ThreadComposer({ draftKey, conversationId, name, isMobile }: { draftKey
   const utils = trpc.useUtils();
 
   const sendMessage = trpc.messages.messages.send.useMutation({
+    ...saysItWaits,
     onMutate: () => drafts.set(draftKey, { onItsWay: true, outcome: null }),
     onSuccess: (message, sent) => {
       // In the conversation before it leaves the box, so that the words are

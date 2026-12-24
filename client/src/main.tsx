@@ -78,6 +78,8 @@ import superjson from "superjson";
 import App from "./App";
 import { ServiceWorkerRegister } from "./components/ServiceWorkerRegister";
 import { getLoginUrl } from "./const";
+import { askServer } from "@/lib/askServer";
+import { sayWhenHeld } from "@/lib/pressFailed";
 import { queryDefaults } from "@/lib/queryDefaults";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { GoogleTranslateProvider } from "@/components/GoogleTranslate";
@@ -89,6 +91,7 @@ import "@/components/PathCardImage.css";
 
 
 const queryClient = new QueryClient({ defaultOptions: queryDefaults });
+sayWhenHeld(queryClient.getMutationCache());
 
 // A save or an upload on its way to the server is unsent work: a reload now
 // would cut it off (lib/unsentWords.ts). Uploads go through tRPC mutations.
@@ -134,10 +137,6 @@ queryClient.getMutationCache().subscribe(event => {
   }
 });
 
-function trpcFetch(input: RequestInfo | URL, init?: RequestInit) {
-  return globalThis.fetch(input, { ...(init ?? {}), credentials: "include" });
-}
-
 // A query that passes `trpc: { context: { skipBatch: true } }` goes on its
 // own. A batch answers when its slowest member does, so anything that decides
 // what a page may show, like the live-pause flag, doesn't ride with the rest.
@@ -149,8 +148,8 @@ const trpcClient = trpc.createClient({
   links: [
     splitLink({
       condition: (op) => op.context.skipBatch === true || op.path === "files.upload",
-      true: httpLink({ url: "/api/trpc", transformer: superjson, fetch: trpcFetch }),
-      false: httpBatchLink({ url: "/api/trpc", transformer: superjson, fetch: trpcFetch }),
+      true: httpLink({ url: "/api/trpc", transformer: superjson, fetch: askServer }),
+      false: httpBatchLink({ url: "/api/trpc", transformer: superjson, fetch: askServer }),
     }),
   ],
 });

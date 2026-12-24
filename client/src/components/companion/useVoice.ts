@@ -19,7 +19,7 @@
  * required to follow along.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { quietly } from "@/lib/pressFailed";
+import { unpressed } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { filterVoicesForGender, sortVoices, voiceMatchesGender, type VoiceGender } from "@shared/voices";
 import {
@@ -158,7 +158,7 @@ export function useSpeech(silent: boolean, opts: SpeechOptions = {}) {
   // Invalidates awaited work (model load, synthesis) after a stop or a newer speak.
   const seqRef = useRef(0);
   // The words are on the screen, and the browser's own voice takes over.
-  const speakMut = trpc.companion.speak.useMutation(quietly);
+  const speakMut = trpc.companion.speak.useMutation(unpressed);
   const speakMutRef = useRef(speakMut);
   speakMutRef.current = speakMut;
 

@@ -3,7 +3,7 @@
  * Nodes are arranged in a loose spiral on a dark starfield background.
  * Element colors distinguish quest types. Completed quests glow.
  *
- * On a phone the same map is drawn taller, with circles a thumb can press and
+ * On a phone it is drawn taller, with circles a thumb can press and
  * the quests' names under them. Scaled down whole, its circles were 16 pixels
  * across and its numbers four (found by the member walk, 2026-12-23). Nothing
  * in it moves on its own: shapes inside an SVG animate on the main thread and
@@ -122,16 +122,29 @@ const STARS = [
 ];
 
 const HEIGHT = 510;
-/** How much taller the map is on a phone, and the room its legend takes there. */
-const PHONE_STRETCH = 1.9;
-const PHONE_LEGEND = 110;
-/** Moved apart on a phone, where each circle carries its name and they ran together. */
+/**
+ * A phone gets a map of its own shape: the same quests and the same lines,
+ * with room under each circle for its name. The letters are 36 of the 800
+ * across, which is 13 pixels on the narrowest phone; they were 9 (2026-12-23).
+ */
+const PHONE_HEIGHT = 1200;
+const PHONE_LETTERS = 36;
+const PHONE_LINE = 40;
 const PHONE_POSITIONS: Record<number, [number, number]> = {
-  9:  [315, 325],
-  10: [490, 325],
-  11: [270, 462],
-  12: [528, 462],
-  13: [400, 468],
+  0:  [400, 90],
+  1:  [190, 230],
+  2:  [610, 230],
+  3:  [100, 440],
+  4:  [698, 440],
+  5:  [100, 690],
+  6:  [700, 690],
+  7:  [300, 400],
+  8:  [500, 400],
+  9:  [310, 620],
+  10: [500, 620],
+  11: [180, 900],
+  12: [620, 900],
+  13: [400, 985],
 };
 
 export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcMapProps) {
@@ -141,9 +154,8 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
   const completedSet = new Set(completedQuestIds);
   const phone = useMediaQuery("(max-width: 639px)");
   const NODE_RADIUS = phone ? 44 : 18;
-  const at = (y: number) => (phone ? y * PHONE_STRETCH : y);
-  const place = (quest: number) => (phone && PHONE_POSITIONS[quest]) || QUEST_POSITIONS[quest];
-  const height = phone ? HEIGHT * PHONE_STRETCH + PHONE_LEGEND : HEIGHT;
+  const places = phone ? PHONE_POSITIONS : QUEST_POSITIONS;
+  const height = phone ? PHONE_HEIGHT : HEIGHT;
 
   const questIds = Object.keys(QUEST_POSITIONS).map(Number);
 
@@ -190,7 +202,7 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
             <circle
               key={`star-${i}`}
               cx={sx}
-              cy={at(sy)}
+              cy={sy * (height / HEIGHT)}
               r={r}
               fill="white"
               fillOpacity={i % 3 === 0 ? 0.7 : i % 3 === 1 ? 0.5 : 0.3}
@@ -200,9 +212,8 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
 
         {/* Connection lines */}
         {CONNECTIONS.map(([fromIdx, toIdx]) => {
-          const [x1, fromY] = place(fromIdx);
-          const [x2, toY] = place(toIdx);
-          const [y1, y2] = [at(fromY), at(toY)];
+          const [x1, y1] = places[fromIdx];
+          const [x2, y2] = places[toIdx];
           const fromColor = ELEMENT_COLORS[QUEST_ELEMENTS[fromIdx]];
           const toColor   = ELEMENT_COLORS[QUEST_ELEMENTS[toIdx]];
           const isHovered = hoveredQuest === fromIdx || hoveredQuest === toIdx;
@@ -234,8 +245,7 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
 
         {/* Quest nodes */}
         {questIds.map((qNum) => {
-          const [cx, y] = place(qNum);
-          const cy = at(y);
+          const [cx, cy] = places[qNum];
           const element = QUEST_ELEMENTS[qNum];
           const color = ELEMENT_COLORS[element];
           const questId = `quest-${qNum}`;
@@ -270,8 +280,8 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
               {/* The room between the circle and its name is pressed with them. */}
               {phone && (() => {
                 const lines = inLines(label);
-                const width = Math.max(2 * NODE_RADIUS, ...lines.map((line) => line.length * 13.5));
-                return <rect x={cx - width / 2} y={cy - NODE_RADIUS} width={width} height={2 * NODE_RADIUS + 14 + 28 * lines.length} fill="transparent" />;
+                const width = Math.max(2 * NODE_RADIUS, ...lines.map((line) => line.length * 20));
+                return <rect x={cx - width / 2} y={cy - NODE_RADIUS} width={width} height={2 * NODE_RADIUS + 14 + PHONE_LINE * lines.length} fill="transparent" />;
               })()}
               {focusedQuest === qNum && (
                 <circle cx={cx} cy={cy} r={NODE_RADIUS + (phone ? 14 : 10)} fill="none" stroke="#ffffff" strokeWidth={phone ? 6 : 3} />
@@ -344,15 +354,15 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
               {phone && (
                 <text
                   x={cx}
-                  y={cy + NODE_RADIUS + 34}
+                  y={cy + NODE_RADIUS + 44}
                   textAnchor="middle"
-                  fontSize="25"
+                  fontSize={PHONE_LETTERS}
                   fontWeight="600"
                   fill="white"
                   aria-hidden="true"
                   style={{ userSelect: "none" }}
                 >
-                  {inLines(label).map((line, i) => <tspan key={line} x={cx} dy={i ? 28 : 0}>{line}</tspan>)}
+                  {inLines(label).map((line, i) => <tspan key={line} x={cx} dy={i ? PHONE_LINE : 0}>{line}</tspan>)}
                 </text>
               )}
 
@@ -403,11 +413,11 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
         })}
 
         {/* Element legend */}
-        <g transform={phone ? `translate(60, ${height - 30})` : "translate(16, 482)"}>
+        <g transform={phone ? `translate(60, ${height - 50})` : "translate(16, 482)"}>
           {(["fire", "earth", "water", "air"] as const).map((el, i) => (
             <g key={el} transform={`translate(${i * (phone ? 185 : 110)}, 0)`}>
-              <circle cx="7" cy="7" r={phone ? 11 : 6} fill={ELEMENT_COLORS[el]} fillOpacity="0.85" />
-              <text x={phone ? 28 : 18} y={phone ? 16 : 11} fontSize={phone ? 25 : 9} fill={ELEMENT_COLORS[el]} fontWeight="500">
+              <circle cx="7" cy="7" r={phone ? 14 : 6} fill={ELEMENT_COLORS[el]} fillOpacity="0.85" />
+              <text x={phone ? 34 : 18} y={phone ? 20 : 11} fontSize={phone ? PHONE_LETTERS : 9} fill={ELEMENT_COLORS[el]} fontWeight="500">
                 {el.charAt(0).toUpperCase() + el.slice(1)}
               </text>
             </g>

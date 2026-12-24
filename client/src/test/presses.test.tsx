@@ -1,0 +1,276 @@
+/**
+ * What becomes of a press that fails or has to wait, on the real query library:
+ * the page goes back to what the server has, the words stay, and somebody is
+ * told once (two readers of PR 312, 2026-12-23).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
+import { Route } from "wouter";
+import { answers, asked, button, HANG, ME, NETWORK, press, Refused, settle, show, signal, text, type } from "./realQueries";
+import { SignalControl } from "@/components/assembly/SignalControl";
+import { OnboardingWizard } from "@/components/OnboardingWizard";
+import { ProjectToolsPicker } from "@/components/ProjectToolsPicker";
+import { MarkCompleteButton, QuestProgressProvider } from "@/components/QuestProgressTracker";
+import { NO_ANSWER_MSG } from "@/lib/askServer";
+import { NO_SIGNAL_MSG, quietly, saysItWaits, unpressed } from "@/lib/pressFailed";
+import { trpc } from "@/lib/trpc";
+import EmailPreferences from "@/pages/EmailPreferences";
+import PlayDetail from "@/pages/PlayDetail";
+import ShipCrewListAction from "@/pages/ship/ShipCrewListAction";
+
+const TOKEN = "token-of-a-letter-long-enough";
+let before = new Set<unknown>();
+const corner = () => toast.getHistory().filter((t) => !before.has(t)).map((t) => String((t as { title?: unknown }).title));
+const pressed = (name: RegExp) => button(name)?.getAttribute("aria-pressed");
+
+beforeEach(() => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  localStorage.clear();
+  window.history.replaceState({}, "", "/");
+  for (const key of Object.keys(answers)) delete answers[key];
+  answers["auth.me"] = () => ME;
+  asked.length = 0;
+  before = new Set(toast.getHistory());
+});
+afterEach(async () => { await signal(true); vi.restoreAllMocks(); });
+
+describe("the switches for our letters", () => {
+  /** What the server has. */
+  let on: Record<string, boolean>;
+  const open = async (more = "") => {
+    window.history.replaceState({}, "", `/email-preferences?token=${TOKEN}${more}`);
+    await show(<EmailPreferences />);
+  };
+  beforeEach(() => {
+    on = { seasonal: true, open_access: true, season2: true, events: true, recordings: true };
+    answers["newsletter.getPreferences"] = () => ({ email: "ada@meadow.example", isActive: true, pausedUntil: null, topics: { ...on } });
+    answers["newsletter.savePreferences"] = (input) => { on = { ...(input as { topics: typeof on }).topics }; return { success: true, topics: { ...on } }; };
+  });
+  const switches = () => [...document.querySelectorAll<HTMLElement>("fieldset button[aria-pressed]")];
+
+  it("go back when the server doesn't have it, and say so under the one that was pressed", async () => {
+    await open();
+    const save = answers["newsletter.savePreferences"]!;
+    answers["newsletter.savePreferences"] = () => NETWORK;
+    await press(switches()[1]);
+    expect(switches()[1]!.getAttribute("aria-pressed")).toBe("false");
+    await settle();
+    expect(switches().map((s) => s.getAttribute("aria-pressed"))).toEqual(["true", "true", "true", "true", "true"]);
+    expect(switches()[1]!.parentElement!.querySelector("[role=alert]")!.textContent).toBe(`The switch is back where it was. ${NO_ANSWER_MSG}`);
+    expect(corner()).toEqual([]);
+
+    answers["newsletter.savePreferences"] = save;
+    await press(switches()[1]);
+    await settle();
+    expect(switches()[1]!.getAttribute("aria-pressed")).toBe("false");
+    expect(document.querySelector("[role=alert]")).toBeNull();
+  });
+
+  it("two presses, and only the second fails: the first stays", async () => {
+    await open();
+    let presses = 0;
+    const save = answers["newsletter.savePreferences"]!;
+    answers["newsletter.savePreferences"] = (input) => (++presses === 1 ? save(input) : NETWORK);
+    await press(switches()[0]);
+    await press(switches()[1]);
+    await settle(120);
+    expect(switches().map((s) => s.getAttribute("aria-pressed"))).toEqual(["false", "true", "true", "true", "true"]);
+  });
+
+  it("the link in a letter that turns one off says when it didn't", async () => {
+    answers["newsletter.muteTopic"] = () => NETWORK;
+    await open("&mute=events");
+    expect(document.querySelector("[role=alert]")!.textContent).toMatch(/is still on: the link in your email didn't reach us\. No answer came back\./);
+    expect(text()).not.toMatch(/is now off/);
+  });
+});
+
+describe("the tools a project uses", () => {
+  let chosen: number[];
+  beforeEach(() => {
+    chosen = [2, 3];
+    answers["tools.options"] = () => [1, 2, 3].map((id) => ({ id, name: `Tool ${id}`, slug: `tool-${id}`, toolKind: null }));
+    answers["tools.projectTools"] = () => [...chosen];
+    answers["tools.setProjectTools"] = (input) => { chosen = (input as { toolIds: number[] }).toolIds; return { success: true }; };
+  });
+
+  it("can't be ticked until the list is here, because one tick saves all of it", async () => {
+    answers["tools.projectTools"] = () => NETWORK;
+    await show(<ProjectToolsPicker applicationId={3} />);
+    expect(text()).toMatch(/Your project's tools didn't load/);
+    expect(button(/Tool 1/)).toBeUndefined();
+
+    answers["tools.projectTools"] = () => [...chosen];
+    await settle(150); // it asks twice more by itself first
+    await press(button(/Try again/));
+    await settle();
+    await press(button(/Tool 1/));
+    await settle();
+    expect(chosen.sort()).toEqual([1, 2, 3]);
+  });
+
+  it("are the ones the server has, after a tick that failed and after coming back", async () => {
+    await show(<ProjectToolsPicker applicationId={3} />);
+    await press(button(/Tool 1/));
+    await settle();
+    answers["tools.setProjectTools"] = () => NETWORK;
+    await press(button(/Tool 2/));
+    await settle();
+    expect(["1", "2", "3"].map((n) => pressed(new RegExp(`Tool ${n}`)))).toEqual(["true", "true", "true"]);
+    expect(text()).toContain(`The ticks are back where they were. ${NO_ANSWER_MSG}`);
+    // The next step of the form and back again, within the minute.
+    await show(<p>Another step</p>, { fresh: false });
+    await show(<ProjectToolsPicker applicationId={3} />, { fresh: false });
+    expect(pressed(/Tool 1/)).toBe("true");
+  });
+});
+
+describe("a member's first minutes", () => {
+  it("stay on the picks until they are saved", async () => {
+    answers["userProfiles.updateProfile"] = () => NETWORK;
+    await show(<OnboardingWizard user={{ createdAt: new Date() }} />);
+    const wizard = () => document.querySelector("[role=dialog]")!;
+    await press(button(/^Next/));
+    await press([...wizard().querySelectorAll("button")].find((b) => !/Next|Skip|Close/.test(b.textContent!) && b.textContent!.trim() !== ""));
+    await press(button(/^Next/));
+    const pick = [...wizard().querySelectorAll("button")].find((b) => !/Next|Skip|Close/.test(b.textContent!) && b.textContent!.trim() !== "")!;
+    await press(pick);
+    await press(button(/^Next/));
+    await settle();
+    expect(wizard().querySelector("[role=alert]")!.textContent).toBe(`Your picks aren't saved yet. ${NO_ANSWER_MSG}`);
+    expect(pick.isConnected).toBe(true);
+
+    answers["userProfiles.updateProfile"] = () => ({ success: true });
+    await press(button(/^Next/));
+    await settle();
+    expect(button(/^Get Started/)).toBeDefined();
+  });
+});
+
+describe("a quest ticked as done", () => {
+  const quest = () => show(<QuestProgressProvider><MarkCompleteButton questId="quest-1" /></QuestProgressProvider>);
+
+  it("is said to be recorded once it is", async () => {
+    let answer: (value: unknown) => void = () => {};
+    answers["quests.complete"] = () => new Promise((ok) => { answer = ok; });
+    await quest();
+    await press(button(/I've done this/));
+    await settle();
+    expect(corner()).toEqual([]);
+    answer({ success: true });
+    await settle();
+    expect(corner()).toEqual([expect.stringMatching(/^Quest recorded/)]);
+    expect(button(/Experienced 1/)).toBeDefined();
+  });
+
+  it("loses its tick when it isn't", async () => {
+    answers["quests.complete"] = () => NETWORK;
+    await quest();
+    await press(button(/I've done this/));
+    await settle(150);
+    expect(button(/I've done this/)).toBeDefined();
+    expect(JSON.parse(localStorage.getItem("regen-civics-quest-progress")!)).toMatchObject({ completedQuests: [], totalRegen: 0 });
+    expect(corner()).toEqual([expect.stringMatching(/^That didn't go through/)]);
+  });
+});
+
+describe("words", () => {
+  it("added while the first were on their way stay in the box", async () => {
+    let answer: (value: unknown) => void = () => {};
+    answers["plays.getBySlug"] = () => ({ id: 1, slug: "p", name: "A play about soil", tags: [], endorsements: [], steps: [], adoptions: [], createdAt: new Date() });
+    answers["plays.endorse"] = () => new Promise((ok) => { answer = ok; });
+    window.history.replaceState({}, "", "/plays/p");
+    await show(<Route path="/plays/:slug"><PlayDetail /></Route>);
+    const box = () => document.querySelector<HTMLTextAreaElement>("textarea")!;
+    await type(box(), "It fed us.");
+    await press(button(/Endorse|Share|Submit/));
+    await type(box(), "It fed us. All winter.");
+    answer({ success: true });
+    await settle();
+    expect(box().value).toBe("All winter.");
+  });
+
+  it("for a signal stay until they are saved, and the trouble is said once", async () => {
+    await show(<SignalControl proposalId={5} signal={{ mySignal: null, mySignalStale: false } as never} />);
+    answers["assembly.signal"] = () => ({ success: true });
+    await press(button(/^-1$/));
+    await settle();
+    const line = () => document.querySelector<HTMLInputElement>("input[type=text]");
+    await type(line()!, "Name who waters it");
+    answers["assembly.signal"] = () => new Refused("BAD_REQUEST", "This proposal has closed.");
+    await press(button(/^Share$/));
+    await settle(150);
+    expect(line()!.value).toBe("Name who waters it");
+    expect(document.querySelectorAll("[role=alert]")).toHaveLength(1);
+    expect(corner()).toEqual([]);
+    answers["assembly.signal"] = () => ({ success: true });
+    await press(button(/^Share$/));
+    await settle();
+    expect(line()).toBeNull();
+  });
+});
+
+describe("a link in a letter from the ship", () => {
+  it("doesn't tell somebody they are off the list when no answer came", async () => {
+    window.history.replaceState({}, "", "/ship/crew-list/unsubscribe?token=abc");
+    answers["ship.crewList.unsubscribe"] = () => NETWORK;
+    await show(<ShipCrewListAction mode="unsubscribe" />);
+    expect(text()).toMatch(/That didn't go through\./);
+    expect(text()).not.toMatch(/Nothing more to do/);
+    expect(corner()).toEqual([]);
+  });
+});
+
+describe("a press without a signal", () => {
+  function Presses() {
+    const plain = trpc.songs.vote.useMutation();
+    const own = trpc.songs.submit.useMutation(quietly);
+    const nobody = trpc.plays.trackView.useMutation(unpressed);
+    const message = trpc.messages.messages.send.useMutation(saysItWaits);
+    return (
+      <>
+        <button onClick={() => plain.mutate({ submissionId: 1 })}>Vote</button>
+        <button onClick={() => own.mutate({ title: "a", artist: "b", audioUrl: "c" })}>Add song</button>
+        <button onClick={() => nobody.mutate({ playId: 1 })}>Look</button>
+        <button onClick={() => message.mutate({ conversationId: 1, content: "hi" })}>Send</button>
+        <p>{plain.isSuccess ? "Voted" : "Not yet"}</p>
+      </>
+    );
+  }
+
+  it("says that it waits, and goes by itself when the signal is back", async () => {
+    await show(<Presses />);
+    await signal(false);
+    await press(button(/Vote/));
+    await settle();
+    expect(corner()).toEqual([NO_SIGNAL_MSG]);
+    expect(asked).not.toContain("songs.vote");
+    await signal(true);
+    await settle(120);
+    expect(text()).toContain("Voted");
+  });
+
+  it("also where the page only has words for a failure, and never for what nobody pressed or what says it itself", async () => {
+    await show(<Presses />);
+    await signal(false);
+    await press(button(/Look/));
+    await press(button(/Send/));
+    await settle();
+    expect(corner()).toEqual([]);
+    await press(button(/Add song/));
+    await settle();
+    expect(corner()).toEqual([NO_SIGNAL_MSG]);
+  });
+
+  it("isn't said of a press that only waits its turn", async () => {
+    answers["newsletter.getPreferences"] = () => ({ email: "ada@meadow.example", isActive: true, pausedUntil: null, topics: { seasonal: true, open_access: true, season2: true, events: true, recordings: true } });
+    answers["newsletter.savePreferences"] = () => HANG;
+    window.history.replaceState({}, "", `/email-preferences?token=${TOKEN}`);
+    await show(<EmailPreferences />);
+    const [first, second] = document.querySelectorAll<HTMLElement>("fieldset button[aria-pressed]");
+    await press(first);
+    await press(second);
+    await settle();
+    expect(corner()).toEqual([]);
+  });
+});

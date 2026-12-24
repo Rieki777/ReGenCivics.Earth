@@ -8,7 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FileUpload } from "@/components/FileUpload";
-import { quietly } from "@/lib/pressFailed";
+import { honest } from "@/components/DidNotLoad";
+import { pressFailedWords, quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { ProjectToolsPicker } from "@/components/ProjectToolsPicker";
 import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, Loader2, Save, MapPin, Map as MapIcon, HelpCircle } from "lucide-react";
@@ -92,6 +93,8 @@ function loadDraft(): LocalDraft | null {
     const raw = localStorage.getItem(LS_KEY);
     if (!raw) return null;
     const { _savedAt, ...data } = JSON.parse(raw);
+    // An empty form isn't a draft. One used to be kept for everybody who only looked.
+    if (Object.values(data).every(isBlank)) return null;
     return { data, savedAt: typeof _savedAt === "number" ? _savedAt : null };
   } catch { return null; }
 }
@@ -803,8 +806,13 @@ export default function Apply() {
   // another device (or before the browser copy was cleared) opens where the
   // applicant left it. One application per account; ?id= comes from the
   // profile's Submissions tab and opens the review form directly.
-  const myApps = trpc.applications.myApplications.useQuery(undefined, { enabled: !!user });
-  const myAppsSettled = !user || myApps.isSuccess || myApps.isError;
+  const myApps = honest(trpc.applications.myApplications.useQuery(undefined, { enabled: !!user }));
+  const myAppsSettled = !user || myApps.data !== undefined || myApps.failed;
+  // The dates are one line for somebody who comes back to an application, and
+  // open for somebody new. Decided once a visit: decided again after the first
+  // autosave, they folded away under the fingers of whoever was filling this in.
+  const [cameBack, setCameBack] = useState<boolean | null>(null);
+  if (cameBack === null && user && myAppsSettled) setCameBack(draftRestored || !!myApps.data?.length);
   const hydratedRef = useRef(false);
   useEffect(() => {
     if (hydratedRef.current || !myApps.data) return;
@@ -847,7 +855,10 @@ export default function Apply() {
 
   // Autosave to localStorage (debounced 800ms) - docs/files excluded to avoid quota issues
   const lsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Something was written or chosen here. What the profile fills in is no draft. */
+  const typed = useRef(false);
   useEffect(() => {
+    if (!typed.current) return;
     if (lsTimerRef.current) clearTimeout(lsTimerRef.current);
     lsTimerRef.current = setTimeout(() => {
       try {
@@ -866,6 +877,7 @@ export default function Apply() {
   const totalSteps = APPLY_STEPS.length;
 
   const updateField: UpdateField = useCallback((field, value) => {
+    typed.current = true;
     setFormData(prev => ({ ...prev, [field]: value }));
   }, []);
 
@@ -1013,7 +1025,7 @@ export default function Apply() {
       if (!isLocked) await saveDraft();
     } catch (err: any) {
       // Next saves first. Without a word here a weak signal looked like a dead button.
-      setSubmitError(err?.data ? err.message : "Your answers couldn't be saved just now. They are still here, so please try again.");
+      setSubmitError(err?.data ? pressFailedWords(err) : "Your answers couldn't be saved just now. They are still here, so please try again.");
       return;
     }
     if (currentStep < totalSteps) {
@@ -1041,9 +1053,8 @@ export default function Apply() {
       try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
       navigate("/apply/success");
     } catch (err: any) {
-      const msg = err?.message || "Submission failed. Please try again.";
-      setSubmitError(msg);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      // It stands right above the button they pressed, so the page stays there.
+      setSubmitError(pressFailedWords(err));
     }
   };
 
@@ -1057,7 +1068,7 @@ export default function Apply() {
         ? "Changes saved."
         : "Draft saved. Find it any time in your profile, under Submissions.");
     } catch (err: any) {
-      setSubmitError(err?.message || "Saving failed. Please try again.");
+      setSubmitError(pressFailedWords(err));
     }
   };
 
@@ -1069,8 +1080,7 @@ export default function Apply() {
       try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
       navigate("/profile?tab=submissions");
     } catch (err: any) {
-      setSubmitError(err?.message || "Saving failed. Please try again.");
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      setSubmitError(pressFailedWords(err));
     }
   };
 
@@ -1085,7 +1095,9 @@ export default function Apply() {
   const setNeedsText = useCallback((v: string) => updateField("needsText", v), [updateField]);
   const setOffersText = useCallback((v: string) => updateField("offersText", v), [updateField]);
 
-  if (authLoading) {
+  // Also until it is known whether they have an application: that decides what
+  // stands at the top, and their answers come from it.
+  if (authLoading || !myAppsSettled) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#0d2818]">
         <ApplyHead />
@@ -1129,7 +1141,7 @@ export default function Apply() {
           </p>
         </div>
 
-        <StillApplicationsNotice tone="light" showLink={false} folded={draftRestored || !!applicationId} className={draftRestored || applicationId ? "mb-4" : "mb-8"} />
+        <StillApplicationsNotice tone="light" showLink={false} folded={!!cameBack} className={cameBack ? "mb-4" : "mb-8"} />
 
         {/* Chat-first: the Gardener leads the application. */}
         {mode === "talk" && (
@@ -1794,7 +1806,7 @@ export default function Apply() {
 
           {/* Submit error summary */}
           {submitError && (
-            <div role="alert" className="mt-6 bg-red-900/30 border border-red-500/40 rounded-lg p-3 text-sm text-red-400">
+            <div role="alert" className="mt-6 rounded-lg border border-red-700/50 bg-red-50 p-3 text-sm text-red-900">
               {submitError}
             </div>
           )}

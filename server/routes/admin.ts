@@ -4,6 +4,8 @@ import { z } from "zod";
 import * as db from "../db";
 import { getDb } from "../db";
 import { TRPCError } from "@trpc/server";
+import { isCallTaskNeedsPeople } from "../../shared/callTaskBoard";
+import { callTaskOwners } from "../lib/callTaskOwners";
 import { executableActionCatalog } from "./adminActions";
 import { eq, sql, count, like, gte, and, inArray, ne } from "drizzle-orm";
 import { applicationEvents, adminNotifications, forumPosts, forumReplies, forumReports, campaigns as campaignsTable, campaignPartnerLinks, gifts, playerProfiles, govProposals, events as eventsTable, recordings, newsletterSubscribers, newsletterIssues, bounties, harvestIdeas, eventAutoReminders, eventAutoReminderSends } from "../../drizzle/schema";
@@ -14,7 +16,6 @@ import {
   eventHasWatchPath,
   isApplicationWaitingReview,
   isInvestorNeedsActionStatus,
-  isOpenOrOverdueCallTask,
   isOutboundFailedOrStuck,   isOutboundDraftWaiting,   isReminderCronPulseIssue,
   recordingNeedsCut,
   type OperatorPulseResult,
@@ -225,6 +226,8 @@ export async function computeOperatorPulse(nowMs: number = Date.now()): Promise<
         workStatus: bounties.workStatus,
         expiresAt: bounties.expiresAt,
         roleSlug: bounties.roleSlug,
+        createdAt: bounties.createdAt,
+        updatedAt: bounties.updatedAt,
       })
       .from(bounties)
       .where(and(eq(bounties.sourceType, "call_task"), isRealBounty())),
@@ -296,16 +299,10 @@ export async function computeOperatorPulse(nowMs: number = Date.now()): Promise<
       nowMs,
     ),
   ).length;
-  const callTasksOpenOrOverdue = bountyRows.filter((r) =>
-    isOpenOrOverdueCallTask(
-      {
-        sourceType: r.sourceType,
-        workStatus: r.workStatus,
-        expiresAt: r.expiresAt,
-        roleSlug: r.roleSlug,
-      },
-      nowMs,
-    ),
+  // Counted the way the board it opens counts them.
+  const taskOwners = await callTaskOwners(drizzleDb, bountyRows);
+  const callTasksNeedingPeople = bountyRows.filter((r) =>
+    isCallTaskNeedsPeople({ ...r, ownerUserId: taskOwners.get(r.id)?.userId ?? null }, nowMs),
   ).length;
 
   const moneyRoutesToCheck = await countMoneyRoutesToCheck(drizzleDb);
@@ -321,7 +318,7 @@ export async function computeOperatorPulse(nowMs: number = Date.now()): Promise<
       investorsNeedsAction,
       applicationsWaitingReview,
       outboundFailedOrStuck,
-      callTasksOpenOrOverdue,       outboundDraftsWaiting,       outreachRipe,
+      callTasksNeedingPeople,       outboundDraftsWaiting,       outreachRipe,
       moneyRoutesToCheck,
     }),
     deferred,
