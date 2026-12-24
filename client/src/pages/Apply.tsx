@@ -613,7 +613,7 @@ const DietaryPatterns = memo(function DietaryPatterns({
     <div className="space-y-2">
       <p id="dietary-patterns" className="text-base font-semibold text-[#1a472a]">Dietary Patterns</p>
       {/* This was half behind a question mark, whose box ran off a phone's right edge. */}
-      <p className="text-sm text-[#1a472a]/80">Select all that apply to your community. You share meals, so this helps people see whether they would feel at home.</p>
+      <p className="text-sm text-[#1a472a]/80">Select all that apply to your community. Meals are often shared, so this helps people see whether they would feel at home.</p>
       <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby="dietary-patterns">
         {DIETARY_PATTERNS.map(({ value, label }) => (
           <label key={value} className="flex items-center gap-2 cursor-pointer p-2 rounded-lg hover:bg-[#1a472a]/5 transition-colors pointer-coarse:min-h-11">
