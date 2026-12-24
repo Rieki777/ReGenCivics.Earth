@@ -10,6 +10,7 @@
  */
 import { useState } from "react";
 import { useParams } from "wouter";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { SEO } from "@/components/SEO";
@@ -29,9 +30,9 @@ const STATUS_LABEL: Record<string, string> = {
 export default function GovBackField() {
   const { slug } = useParams<{ slug: string }>();
   const { isAuthenticated } = useAuth();
-  const tenantQuery = trpc.governance.getTenantBySlug.useQuery({ slug: slug ?? "" }, { enabled: !!slug });
+  const tenantQuery = honest(trpc.governance.getTenantBySlug.useQuery({ slug: slug ?? "" }, { enabled: !!slug }));
   const tenantId = tenantQuery.data?.id;
-  const listQuery = trpc.governance.listBackField.useQuery({ tenantId: tenantId ?? 0 }, { enabled: !!tenantId });
+  const listQuery = honest(trpc.governance.listBackField.useQuery({ tenantId: tenantId ?? 0 }, { enabled: !!tenantId }));
   const utils = trpc.useContext();
   const parkMutation = trpc.governance.parkInBackField.useMutation({
     onSuccess: () => {
@@ -48,6 +49,13 @@ export default function GovBackField() {
   const [summary, setSummary] = useState("");
   const [reason, setReason] = useState("");
 
+  if (tenantQuery.failed) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0d2818]">
+        <DidNotLoad className="text-white" query={tenantQuery}>The Back Field didn't load.</DidNotLoad>
+      </div>
+    );
+  }
   if (!tenantQuery.data) {
     return <div className="min-h-screen bg-gradient-to-b from-[#0d2818] via-[#1a472a] to-[#0d2818] flex items-center justify-center text-white/65">Loading...</div>;
   }
@@ -108,6 +116,8 @@ export default function GovBackField() {
       <section className="px-4 max-w-3xl mx-auto pb-16">
         {listQuery.isLoading ? (
           <p className="text-white/70 text-sm">Loading...</p>
+        ) : listQuery.failed ? (
+          <DidNotLoad className="text-white" query={listQuery}>The ideas didn't load.</DidNotLoad>
         ) : (listQuery.data?.length ?? 0) === 0 ? (
           <div className="bg-white/5 border border-white/10 rounded-2xl p-8 text-center">
             <p className="text-white/65 text-sm">The Back Field is empty. Park the first idea above.</p>

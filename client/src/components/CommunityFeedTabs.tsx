@@ -9,6 +9,7 @@
 import { memo, useMemo, useState } from 'react';
 import { Link } from 'wouter';
 import { MessageCircle, Info, Sparkles } from 'lucide-react';
+import { didNotLoad } from "@/components/DidNotLoad";
 import { trpc } from '@/lib/trpc';
 import { useAuth } from '@/_core/hooks/useAuth';
 import { FEED_REASON_LABELS, type FeedTab } from '@shared/forumFeed';
@@ -155,7 +156,7 @@ export function CommunityFeedTabs() {
       {tab === 'latest' ? (
         <LatestThreadList />
       ) : !query.data ? (
-        query.isError ? (
+        didNotLoad(query) ? (
           <div className="overflow-hidden rounded-2xl bg-[#f8f5f0] text-[#1a472a]">
             <LoadMore
               loading={query.isFetching}

@@ -16,6 +16,7 @@
  */
 import { useState } from "react";
 import { Link } from "wouter";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
@@ -28,7 +29,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { TaoSpinner } from "@/components/TaoSpinner";
 import {
-  AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, ChevronUp, Clock, ExternalLink,
+  ArrowLeft, CheckCircle2, ChevronDown, ChevronUp, Clock, ExternalLink,
   GitFork, Loader2, Plus, RefreshCw, XCircle,
 } from "lucide-react";
 
@@ -66,19 +67,6 @@ function deliveryState(d: { deliveredAt: Date | null; attempts: number }) {
   return { label: "queued", classes: "bg-blue-100 text-blue-800" };
 }
 
-function SectionError({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div className="p-6 text-center text-[#1a472a]/80">
-      <AlertTriangle className="w-8 h-8 mx-auto mb-2 text-amber-600" />
-      <p className="text-sm">{message}</p>
-      <Button variant="outline" size="sm" className={`mt-3 ${OUTLINE_BTN}`} onClick={onRetry}>
-        <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
-        Retry
-      </Button>
-    </div>
-  );
-}
-
 export default function AdminGovernanceForks() {
   const { user, loading: authLoading } = useAuth();
   const isAdmin = isAdminRole(user?.role);
@@ -88,18 +76,10 @@ export default function AdminGovernanceForks() {
   const [form, setForm] = useState(defaultForm);
   const [openForkId, setOpenForkId] = useState<number | null>(null);
 
-  const {
-    data: forks = [],
-    isLoading,
-    isError: forksError,
-    refetch: refetchForks,
-  } = trpc.governanceForks.list.useQuery(undefined, { enabled: isAdmin });
-  const {
-    data: deliveries = [],
-    isLoading: deliveriesLoading,
-    isError: deliveriesError,
-    refetch: refetchDeliveries,
-  } = trpc.governanceForks.deliveries.useQuery({ forkId: openForkId! }, { enabled: openForkId !== null });
+  const forksQuery = honest(trpc.governanceForks.list.useQuery(undefined, { enabled: isAdmin }));
+  const { data: forks = [], isLoading } = forksQuery;
+  const deliveriesQuery = honest(trpc.governanceForks.deliveries.useQuery({ forkId: openForkId! }, { enabled: openForkId !== null }));
+  const { data: deliveries = [], isLoading: deliveriesLoading } = deliveriesQuery;
 
   const closeForm = () => {
     setShowCreate(false);
@@ -320,8 +300,8 @@ export default function AdminGovernanceForks() {
         )}
 
         {/* Roster */}
-        {forksError ? (
-          <SectionError message="Could not load the fork roster — this is an error, not an empty roster." onRetry={() => refetchForks()} />
+        {forksQuery.failed ? (
+          <DidNotLoad query={forksQuery}>The fork roster didn't load, so there may be forks.</DidNotLoad>
         ) : forks.length === 0 ? (
           <div className="p-8 text-center text-[#1a472a]/75">
             <GitFork className="w-12 h-12 mx-auto mb-4 opacity-30" />
@@ -398,8 +378,8 @@ export default function AdminGovernanceForks() {
                         <div className="flex items-center justify-center py-6">
                           <Loader2 className="w-5 h-5 animate-spin text-[#1a472a]/80" />
                         </div>
-                      ) : deliveriesError ? (
-                        <SectionError message="Could not load deliveries for this fork." onRetry={() => refetchDeliveries()} />
+                      ) : deliveriesQuery.failed ? (
+                        <DidNotLoad query={deliveriesQuery}>The deliveries didn't load.</DidNotLoad>
                       ) : deliveries.length === 0 ? (
                         <p className="text-center text-[#1a472a]/70 text-sm py-4">
                           No outcomes relayed to this fork yet.

@@ -16,6 +16,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { inferRouterOutputs } from "@trpc/server";
 import { Loader2, Paperclip, Search, X } from "lucide-react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
+import { withReason } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import type { AppRouter } from "../../../../server/routers";
 
@@ -243,7 +245,7 @@ export function BrainList({
     [kinds, states, q, limit],
   );
 
-  const list = trpc.brain.list.useQuery(input, { retry: false, refetchOnWindowFocus: false });
+  const list = honest(trpc.brain.list.useQuery(input, { retry: false, refetchOnWindowFocus: false }));
 
   const rows = list.data ?? [];
   const shown = realmFilter ? rows.filter((r) => realmOf(r) === realm) : rows;
@@ -332,16 +334,11 @@ export function BrainList({
         </div>
       ) : null}
 
-      {list.isError ? (
-        <p
-          data-testid="brain-list-error"
-          className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-900"
-        >
-          The list could not load. {list.error.message}
-        </p>
+      {list.failed ? (
+        <div data-testid="brain-list-error"><DidNotLoad query={list}>{withReason("The list didn't load.", list.error)}</DidNotLoad></div>
       ) : null}
 
-      {!list.isLoading && !list.isError && shown.length === 0 ? (
+      {list.data && shown.length === 0 ? (
         <p data-testid="brain-list-empty" className="py-6 text-sm text-[#2d5a3d]">
           {hiddenByRealm > 0
             ? `Nothing in ${REALM_LABEL[realm]}. ${hiddenByRealm} ${

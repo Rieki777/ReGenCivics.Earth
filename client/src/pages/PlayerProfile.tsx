@@ -122,11 +122,12 @@ const badgeDefinitions: Record<string, { name: string; icon: string; description
  * Data comes from playerProfiles.getMyTokens.
  */
 function OwnerTokenGrid() {
-  const tokens = trpc.playerProfiles.getMyTokens.useQuery();
+  const tokens = honest(trpc.playerProfiles.getMyTokens.useQuery());
   // While loading, keep the 2-box-ish skeleton so the panel doesn't jump
   // the layout. Four pulsing cards gives the right footprint for the
   // populated grid.
-  if (tokens.isLoading || !tokens.data) {
+  if (tokens.failed) return <DidNotLoad query={tokens}>Your balances didn't load. They are safe.</DidNotLoad>;
+  if (!tokens.data) {
     return (
       <div className="grid grid-cols-2 gap-3">
         {[0, 1, 2, 3].map((i) => (

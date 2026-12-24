@@ -3,6 +3,7 @@ import { PieceBoundary } from "@/components/PieceBoundary";
 import SEO from "@/components/SEO";
 import { AdminAIAssistant, type AdminAIAction } from "@/components/AdminAIAssistant";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { AdminOverviewTab } from "@/components/admin/AdminOverviewTab";
@@ -220,10 +221,19 @@ function AdminDashboard() {
     return () => window.removeEventListener("keydown", handler);
   }, []);
 
-  const { data: applications } = trpc.applications.list.useQuery(undefined, { retry: false });
-  const { data: draftApplications } = trpc.applications.listDrafts.useQuery(undefined, { retry: false });
-  const { data: investors } = trpc.investorInquiries.list.useQuery(undefined, { retry: false });
-  const { data: inquiries } = trpc.generalInquiries.list.useQuery(undefined, { retry: false });
+  const applicationsQuery = honest(trpc.applications.list.useQuery(undefined, { retry: false }));
+  const draftsQuery = honest(trpc.applications.listDrafts.useQuery(undefined, { retry: false }));
+  const investorsQuery = honest(trpc.investorInquiries.list.useQuery(undefined, { retry: false }));
+  const inquiriesQuery = honest(trpc.generalInquiries.list.useQuery(undefined, { retry: false }));
+  const { data: applications } = applicationsQuery;
+  const { data: draftApplications } = draftsQuery;
+  const { data: investors } = investorsQuery;
+  const { data: inquiries } = inquiriesQuery;
+  /** "None" was all an admin read when a list failed, while people waited for an answer. */
+  const notLoaded = (words: string, ...lists: Array<typeof applicationsQuery | typeof draftsQuery | typeof investorsQuery | typeof inquiriesQuery>) => {
+    const missing = lists.find((list) => list.failed);
+    return missing ? <DidNotLoad query={missing}>{words}</DidNotLoad> : null;
+  };
 
   const utils = trpc.useUtils();
   const auditNote = trpc.contactNotes.create.useMutation();
@@ -291,6 +301,7 @@ function AdminDashboard() {
         <PieceBoundary key={activeTab} label="This tab">
         <Suspense fallback={<div className="py-20 text-center text-[#1a472a]/75 text-sm">Loading section…</div>}>
           <TabsContent value="overview">
+            {notLoaded("Part of this didn't load, so some numbers here are too low.", applicationsQuery, investorsQuery, inquiriesQuery)}
             <AdminOverviewTab
               stats={stats}
               applications={applications}
@@ -303,6 +314,7 @@ function AdminDashboard() {
           </TabsContent>
 
           <TabsContent value="applications">
+            {notLoaded("Applications didn't load, so this list isn't complete.", applicationsQuery, draftsQuery)}
             <AdminApplicationsSection
               openId={activeTab === "applications" ? openRecordId : null}
               onOpenIdChange={setOpenRecordId}
@@ -330,7 +342,7 @@ function AdminDashboard() {
           </TabsContent>
 
           <TabsContent value="investors">
-            <AdminInvestorsTab
+            {notLoaded("The investors didn't load. Some may be waiting for an answer.", investorsQuery) ?? <AdminInvestorsTab
               investors={investors}
               filteredInvestors={filteredInvestors}
               investorSearch={investorSearch}
@@ -350,15 +362,17 @@ function AdminDashboard() {
               AssigneeSelectComp={AssigneeSelect}
               openId={activeTab === "investors" ? openRecordId : null}
               onOpenIdChange={setOpenRecordId}
-            />
+            />}
           </TabsContent>
 
           <TabsContent value="alliance">
+            {notLoaded("The inquiries didn't load, so this list isn't complete.", inquiriesQuery)}
             <AdminAllianceTab inquiries={inquiries} InquirySectionComp={InquirySection} />
           </TabsContent>
 
           <TabsContent value="inquiries">
-            <AdminInquiriesHub
+            {notLoaded("Part of this didn't load. People may be waiting for an answer.", inquiriesQuery, investorsQuery, applicationsQuery)}
+            {!inquiriesQuery.failed && <AdminInquiriesHub
               inquiries={inquiries}
               investors={investors}
               applications={applications}
@@ -366,7 +380,7 @@ function AdminDashboard() {
               initialType={inquiryType}
               onOpenIdChange={setOpenRecordId}
               onTypeChange={setInquiryType}
-            />
+            />}
           </TabsContent>
 
           <TabsContent value="roles">

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { quietly } from "@/lib/pressFailed";
-import { DidNotLoad, honest } from "@/components/DidNotLoad";
+import { askFirst, DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
@@ -216,6 +216,7 @@ export default function Proposals() {
       window.location.href = getLoginUrl();
       return;
     }
+    if (askFirst(myVotesQuery, "Your earlier votes haven't loaded yet.")) return;
     if (myVotes.has(proposalId)) {
       removeVoteMutation.mutate({ proposalId });
     } else {

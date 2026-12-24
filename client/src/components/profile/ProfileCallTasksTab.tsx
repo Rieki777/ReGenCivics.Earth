@@ -219,7 +219,7 @@ function RoleCard({ role, onChanged }: { role: Role; onChanged: () => void }) {
 
 export function ProfileCallTasksTab() {
   const query = honest(trpc.bounties.listMine.useQuery({ limit: 100 }, { staleTime: 30_000 }));
-  const githubQuery = trpc.playerProfiles.getMyGithub.useQuery(undefined, { staleTime: 60_000 });
+  const githubQuery = honest(trpc.playerProfiles.getMyGithub.useQuery(undefined, { staleTime: 60_000 }));
   const unlinkGithub = trpc.playerProfiles.unlinkGithub.useMutation({ onSuccess: () => githubQuery.refetch() });
 
   const roles = (query.data ?? []) as Role[];
@@ -262,8 +262,8 @@ export function ProfileCallTasksTab() {
           <p className="text-white/60 text-xs inline-flex items-center gap-1.5">
             <Loader2 className="w-3 h-3 animate-spin" /> loading
           </p>
-        ) : githubQuery.isError ? (
-          <p className="text-sm text-white/70">We couldn't check your GitHub just now. Reload the page to try again.</p>
+        ) : githubQuery.failed ? (
+          <DidNotLoad className="text-white" query={githubQuery}>We couldn't check your GitHub just now.</DidNotLoad>
         ) : gh?.linked ? (
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <p className="text-sm text-white">

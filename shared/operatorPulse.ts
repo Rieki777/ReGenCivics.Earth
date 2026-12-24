@@ -149,7 +149,7 @@ const CATALOG: Array<{
     id: "reminder-cron",
     // The server also sends the reminders itself, every five minutes, so this
     // is all that is known (review of 2026-12-23).
-    label: "The hourly reminder job hasn't run",
+    label: "The hourly reminder job has stopped",
     severity: "high",
     href: "/admin?tab=events",
     countKey: "reminderCronIssues",

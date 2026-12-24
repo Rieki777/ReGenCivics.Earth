@@ -4,8 +4,10 @@ import {
   mayReloadForMissingFile,
   offerCanLoseWork,
   quietMomentReload,
+  refreshWhenOnline,
   reloadWouldCost,
   shouldReloadOnControllerChange,
+  UPDATE_READY_EVENT,
 } from "./serviceWorkerReload";
 
 const idle = { fieldFocused: false, dictationListening: false, unsentWords: false, losableWork: false };
@@ -73,6 +75,18 @@ describe("a file that is gone since a deploy", () => {
     signal.mockReturnValue(true);
     expect(mayReloadForMissingFile("/apply/status", 100_500)).toBe(true);
     signal.mockRestore();
+  });
+
+  it("missed without a signal, asks for a refresh once it is back, and once", () => {
+    const asks = vi.fn();
+    window.addEventListener(UPDATE_READY_EVENT, asks);
+    refreshWhenOnline();
+    refreshWhenOnline();
+    expect(asks).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event("online"));
+    window.dispatchEvent(new Event("online"));
+    expect(asks).toHaveBeenCalledTimes(1);
+    window.removeEventListener(UPDATE_READY_EVENT, asks);
   });
 
   it("still reloads where the browser blocks storage", () => {

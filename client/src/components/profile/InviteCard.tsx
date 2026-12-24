@@ -8,13 +8,14 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, ClipboardCopy, Share2 } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { unpressed } from "@/lib/pressFailed";
+import { honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { encodeInviteCode } from "@shared/inviteCode";
 
 export function InviteCard() {
   const { user } = useAuth();
   const utils = trpc.useUtils();
-  const { data: stats, isError } = trpc.sharing.myStats.useQuery(undefined, { enabled: !!user, staleTime: 5 * 60_000 });
+  const { data: stats, failed } = honest(trpc.sharing.myStats.useQuery(undefined, { enabled: !!user, staleTime: 5 * 60_000 }));
   const trackShare = trpc.sharing.trackShare.useMutation({
     ...unpressed, // the link is already copied, and a share we failed to count is no news to them
     onSuccess: () => { void utils.sharing.myStats.invalidate(); },
@@ -27,7 +28,7 @@ export function InviteCard() {
   }, [copied]);
 
   const shareUrl = user?.id ? `https://regencivics.earth/?ref=${encodeInviteCode(user.id)}` : "";
-  const noNumbers = isError || stats?.available === false;
+  const noNumbers = failed || stats?.available === false;
 
   const handleCopy = async () => {
     if (!shareUrl) return;

@@ -7,6 +7,7 @@
  * site's dark --card painted under the dark green figures and headings at
  * 1.86:1 (bundle 1, section 16.3, A5-01).
  */
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -33,14 +34,15 @@ function getDeviceIcon(device: string) {
 }
 
 export function CampaignAnalyticsPanel({ campaignId }: { campaignId: number }) {
-  const { data: analytics, isLoading, error } = trpc.campaigns.getAnalytics.useQuery(
+  const numbers = honest(trpc.campaigns.getAnalytics.useQuery(
     { campaignId },
     { enabled: campaignId > 0, retry: false }
-  );
+  ));
+  const { data: analytics, isLoading, error, failed } = numbers;
 
   if (isLoading) return <TaoSpinner size={48} />;
 
-  if (error?.data?.code === 'FORBIDDEN' || error?.data?.code === 'UNAUTHORIZED') {
+  if (failed && (error?.data?.code === 'FORBIDDEN' || error?.data?.code === 'UNAUTHORIZED')) {
     return (
       <Card className="max-w-md mx-auto bg-white text-[#1a472a] light-form-island">
         <CardHeader>
@@ -53,9 +55,7 @@ export function CampaignAnalyticsPanel({ campaignId }: { campaignId: number }) {
       </Card>
     );
   }
-  if (error && !analytics) {
-    return <p className="text-center text-red-700">{error.message || "Couldn't load the numbers. Try again."}</p>;
-  }
+  if (failed) return <DidNotLoad query={numbers}>The numbers didn't load.</DidNotLoad>;
 
   // Calculate max views for chart scaling
   const maxViews = analytics?.viewsByDate?.length

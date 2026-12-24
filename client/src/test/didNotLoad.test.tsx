@@ -13,6 +13,7 @@ import { GratitudeButton } from "@/components/GratitudeButton";
 import { HarvestNoteComposer } from "@/components/HarvestNoteComposer";
 import { useSessionBoard } from "@/components/session-board/useSessionBoard";
 import { trpc } from "@/lib/trpc";
+import { NOT_ADMIN_ERR_MSG } from "@shared/const";
 import ApplyStatus from "@/pages/ApplyStatus";
 import CommunityCategory from "@/pages/CommunityCategory";
 import CommunityPost from "@/pages/CommunityPost";
@@ -20,6 +21,7 @@ import EventDetail from "@/pages/EventDetail";
 import GovTenant from "@/pages/GovTenant";
 import Notifications from "@/pages/Notifications";
 import PlayDetail from "@/pages/PlayDetail";
+import PlayerProfile from "@/pages/PlayerProfile";
 import PlayerProfileByHandle from "@/pages/PlayerProfileByHandle";
 import Quest from "@/pages/Quest";
 import ToolDetail from "@/pages/ToolDetail";
@@ -175,6 +177,43 @@ describe("Try again", () => {
     expect(text()).toBe("one letter");
     expect(document.activeElement?.tagName).toBe("SECTION");
   });
+  it("asks again for everything on the page that got no answer, and for nothing else", async () => {
+    const Page = () => {
+      const list = honest(trpc.notifications.list.useQuery({} as never));
+      const likes = trpc.forum.likes.useQuery({ postId: 4 });
+      const post = trpc.forum.postById.useQuery({ id: 4 });
+      return <section>{list.failed && <DidNotLoad query={list}>The letters didn't load.</DidNotLoad>}<p>{likes.data ? `${likes.data.postLikes} likes` : "no likes known"}</p><p>{post.data?.title}</p></section>;
+    };
+    answers["notifications.list"] = answers["forum.likes"] = () => new Refused("INTERNAL_SERVER_ERROR", "Trouble.");
+    await show(<Page />);
+    await settle(150);
+    expect(text()).toContain("no likes known");
+    answers["notifications.list"] = () => [];
+    answers["forum.likes"] = () => ({ likedPost: false, likedReplies: [], postLikes: 12, replyLikes: {} });
+    asked.length = 0;
+    await press(button(/^Try again$/));
+    await settle(100);
+    expect(text()).toContain("12 likes");
+    expect([...asked].sort()).toEqual(["forum.likes", "notifications.list"]);
+  });
+
+  it("isn't offered for a failure from a page before, while this one loads", async () => {
+    answers["notifications.list"] = () => NETWORK;
+    await show(<List />);
+    await settle(100);
+    expect(text()).toContain("didn't load");
+    await show(<p>Another page</p>, { fresh: false });
+    answers["notifications.list"] = () => HANG;
+    await show(<List />, { fresh: false });
+    expect(text()).toBe("loading");
+  });
+
+  it("never shows a code meant for the site itself", async () => {
+    answers["notifications.list"] = () => new Refused("FORBIDDEN", NOT_ADMIN_ERR_MSG);
+    await show(<List />);
+    expect(text()).toBe("Your account can't do that.");
+  });
+
   it("is on the notifications page too", async () => {
     answers["notifications.list"] = () => NETWORK;
     await show(<Notifications />);
@@ -222,6 +261,18 @@ describe("a press that didn't go through", () => {
     await press(button(/Do it/));
     await settle(150);
     expect(corner()).toEqual(["Sensing on this thread has closed."]);
+  });
+});
+
+describe("signing in while the server is in trouble", () => {
+  it("asks a few times and not without end, and the profile stays where it is", async () => {
+    answers["auth.me"] = () => new Refused("INTERNAL_SERVER_ERROR", "Something went wrong on our side.");
+    window.history.replaceState({}, "", "/profile");
+    await show(<PlayerProfile />);
+    await settle(600);
+    // Before, "loading" took the page away, putting it back asked again, and
+    // that went round about 50 times a second.
+    expect(asked.filter((path) => path === "auth.me").length).toBeLessThan(6);
   });
 });
 

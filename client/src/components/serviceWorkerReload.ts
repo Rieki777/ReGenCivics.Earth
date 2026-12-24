@@ -79,6 +79,22 @@ export const UPDATE_READY_EVENT = "regen:update-ready";
  */
 export const PAGE_GONE_EVENT = "regen:page-gone";
 
+let waitsForSignal = false;
+/**
+ * A file that was missed because there was no signal. The piece it belongs to
+ * stays dead for the rest of the visit, because React.lazy keeps the failure:
+ * the Home menu's button did nothing any more (2026-12-24). Back online, the
+ * page offers the refresh and takes it at the next quiet moment.
+ */
+export function refreshWhenOnline(): void {
+  if (waitsForSignal) return;
+  waitsForSignal = true;
+  window.addEventListener("online", () => {
+    waitsForSignal = false;
+    window.dispatchEvent(new Event(UPDATE_READY_EVENT));
+  }, { once: true });
+}
+
 /**
  * Whether the page may reload for a file that is gone: once per page in half a
  * minute. A file that stays missing (a copy of the page that names old files)

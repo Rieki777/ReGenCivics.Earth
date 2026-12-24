@@ -45,7 +45,8 @@ export default function Marketplace() {
 
   const entriesQuery = honest(trpc.marketplace.list.useQuery(
     { category: category || undefined, collaborationStatus: collabStatus || undefined },
-    { staleTime: 30_000 }
+    // The last list stays while a filter is asked about, and so does the filter.
+    { staleTime: 30_000, placeholderData: (prev) => prev }
   ));
   const { data, isLoading, failed: entriesFailed } = entriesQuery;
 

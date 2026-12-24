@@ -11,6 +11,7 @@ import { ArrowLeft, CheckCircle2, Mail, Pause, Shield } from "lucide-react";
 import { SeedOfLifeIcon } from "@/components/SeedOfLifeIcon";
 import { SEO } from "@/components/SEO";
 import { quietly, withReason } from "@/lib/pressFailed";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import {
   EMAIL_TOPIC_KEYS,
@@ -42,10 +43,10 @@ export default function EmailPreferences() {
   const muteOnce = useRef(false);
   const utils = trpc.useUtils();
 
-  const prefsQuery = trpc.newsletter.getPreferences.useQuery(
+  const prefsQuery = honest(trpc.newsletter.getPreferences.useQuery(
     { token },
     { enabled: token.length > 16, retry: false },
-  );
+  ));
 
   const topics: TopicMap | null = choosing ?? prefsQuery.data?.topics ?? null;
   const keep = (saved: { topics: TopicMap }) =>
@@ -145,7 +146,9 @@ export default function EmailPreferences() {
             </p>
           )}
 
-          {error && !prefs && (
+          {prefsQuery.unanswered && <DidNotLoad className="text-white" query={prefsQuery}>Your choices didn't load. They are as you left them.</DidNotLoad>}
+
+          {error && !prefs && !prefsQuery.unanswered && (
             <div className="text-center space-y-4">
               <p className="text-white/80 text-sm leading-relaxed">{error}</p>
               <p className="text-white/60 text-sm leading-relaxed">

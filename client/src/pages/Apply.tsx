@@ -8,7 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FileUpload } from "@/components/FileUpload";
-import { honest } from "@/components/DidNotLoad";
+import { DidNotLoad } from "@/components/DidNotLoad";
+import { readNow, useSavedRow } from "@/hooks/useSavedRow";
 import { pressFailedWords, quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { ProjectToolsPicker } from "@/components/ProjectToolsPicker";
@@ -710,7 +711,10 @@ const FormNav = memo(function FormNav({
             className="bg-[#7dd87d] hover:bg-[#9de89d] text-[#1a472a] w-full sm:w-auto"
           >
             {isLoading ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
+                Saving
+              </>
             ) : (
               <>
                 Next
@@ -725,7 +729,10 @@ const FormNav = memo(function FormNav({
             className="bg-gradient-to-r from-[#ffd700] to-[#7dd87d] hover:from-[#ffed4e] hover:to-[#9de89d] text-[#1a472a] w-full sm:w-auto"
           >
             {isLoading ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
+                {isSentEdit ? "Saving" : "Sending"}
+              </>
             ) : (
               <>
                 {isSentEdit ? "Save changes" : "Submit Application"}
@@ -739,6 +746,15 @@ const FormNav = memo(function FormNav({
     </div>
   );
 });
+
+const STARTED_ELSEWHERE = Object.assign(
+  new Error("You have an application already. Refresh this page to bring the two together. Your words here are kept."),
+  { data: { code: "CONFLICT" } },
+);
+/** For a save nobody pressed: this one the page can't put right by itself. */
+const sayStartedElsewhere = (failure: unknown) => {
+  if (failure === STARTED_ELSEWHERE) toast.error(STARTED_ELSEWHERE.message, { id: "apply-elsewhere", duration: 60_000 });
+};
 
 export default function Apply() {
   const { user, loading: authLoading } = useAuth();
@@ -795,13 +811,13 @@ export default function Apply() {
   // another device (or before the browser copy was cleared) opens where the
   // applicant left it. One application per account; ?id= comes from the
   // profile's Submissions tab and opens the review form directly.
-  const myApps = honest(trpc.applications.myApplications.useQuery(undefined, { enabled: !!user }));
-  const myAppsSettled = !user || myApps.data !== undefined || myApps.failed;
+  const myApps = useSavedRow(trpc.applications.myApplications.useQuery(undefined, { ...readNow, enabled: !!user }));
+  const myAppsRead = myApps.data !== undefined;
   // The dates are one line for somebody who comes back to an application, and
   // open for somebody new. Decided once a visit: decided again after the first
   // autosave, they folded away under the fingers of whoever was filling this in.
   const [cameBack, setCameBack] = useState<boolean | null>(null);
-  if (cameBack === null && user && myAppsSettled) setCameBack(draftRestored || !!myApps.data?.length);
+  if (cameBack === null && myApps.data) setCameBack(draftRestored || myApps.data.length > 0);
   const hydratedRef = useRef(false);
   useEffect(() => {
     if (hydratedRef.current || !myApps.data) return;
@@ -870,29 +886,26 @@ export default function Apply() {
     setFormData(prev => ({ ...prev, [field]: value }));
   }, []);
 
+  /** The application being made. Two saves at once make one. */
+  const started = useRef<Promise<number> | null>(null);
+
   const saveDraft = async () => {
-    let id = applicationId;
-    if (!id) {
-      // Create new application. The server returns the user's existing
-      // application if they already have one, so check its status: the talk
-      // autosave must never silently rewrite a submitted application.
-      const result = await createMutation.mutateAsync({
-        projectName: formData.projectName || "Untitled Project",
-        projectType: formData.projectType || "early_stage",
-        location: formData.location || "TBD",
-      });
+    // Whatever starts it: the talk, a button, or moving on to the review.
+    if (!myAppsRead) throw new Error("The saved application hasn't been read.");
+    // A new draft carries only these three fields. Everything else typed so far
+    // is saved right after, not on the next save.
+    const id = applicationId ?? await (started.current ??= createMutation.mutateAsync({
+      projectName: formData.projectName || "Untitled Project",
+      projectType: formData.projectType || "early_stage",
+      location: formData.location || "TBD",
+    }).then((made) => {
+      // Not made just now, but on another device since this page opened. Written
+      // over it, this page would replace it; read again, the two come together.
+      if ("alreadyThere" in made || made.status !== "draft") throw STARTED_ELSEWHERE;
       analytics.applyStarted();
-      id = result.id;
-      setApplicationId(id);
-      const status = (result as any).status as string | undefined;
-      if (status && status !== "draft") {
-        setExistingAppStatus(status);
-        setExistingAppName((result as any).projectName ?? "");
-        return id;
-      }
-      // A new draft carries only the three create fields; fall through so
-      // everything else typed so far is saved now, not on the next save.
-    }
+      setApplicationId(made.id);
+      return made.id;
+    }).catch((failure) => { started.current = null; throw failure; }));
     // Update the application - filter out empty strings
     const updateData: any = {};
     Object.entries(formData).forEach(([key, value]) => {
@@ -981,7 +994,7 @@ export default function Apply() {
     setMode("form");
     setCurrentStep(1);
     window.scrollTo({ top: 0, behavior: "smooth" });
-    void saveDraft().catch(() => { /* autosave retries on next change */ });
+    void saveDraft().catch(sayStartedElsewhere); // anything else the next change tries again
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formData, transcript, applicationId]);
 
@@ -992,7 +1005,7 @@ export default function Apply() {
     if (mode !== "talk") return;
     // Wait for the saved application to load, so a draft from another device
     // is merged in before anything here can write over it.
-    if (!myAppsSettled) return;
+    if (!myAppsRead) return;
     // Never autosave over an application that is already in review or beyond.
     if (existingAppStatus && !["draft", "changes_requested"].includes(existingAppStatus)) return;
     const hasContent = Object.keys(companionCollected).length > 0 || transcript.length > 1;
@@ -1001,12 +1014,12 @@ export default function Apply() {
     talkSaveTimer.current = setTimeout(async () => {
       if (talkSaveBusy.current) return;
       talkSaveBusy.current = true;
-      try { await saveDraft(); } catch { /* transient; next change retries */ }
+      try { await saveDraft(); } catch (err) { sayStartedElsewhere(err); } // anything else the next change tries again
       finally { talkSaveBusy.current = false; }
     }, 3000);
     return () => { if (talkSaveTimer.current) clearTimeout(talkSaveTimer.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [companionCollected, transcript, mode, myAppsSettled]);
+  }, [companionCollected, transcript, mode, myAppsRead]);
 
   const handleNext = async () => {
     setSubmitError(null);
@@ -1084,9 +1097,19 @@ export default function Apply() {
   const setNeedsText = useCallback((v: string) => updateField("needsText", v), [updateField]);
   const setOffersText = useCallback((v: string) => updateField("offersText", v), [updateField]);
 
-  // Also until it is known whether they have an application: that decides what
-  // stands at the top, and their answers come from it.
-  if (authLoading || !myAppsSettled) {
+  if (user && myApps.failed) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f0ebe3]">
+        <ApplyHead />
+        <BackButton />
+        <DidNotLoad query={myApps}>Your application didn't load. What you have written is safe.</DidNotLoad>
+      </div>
+    );
+  }
+
+  // No form before the saved application has been read: what stands at the top
+  // and every answer come from it, and this page saves by itself.
+  if (authLoading || (user && !myAppsRead)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#0d2818]">
         <ApplyHead />

@@ -7,7 +7,7 @@
 import { useState, useMemo, useRef, useEffect, type MutableRefObject } from "react";
 import { Link } from "wouter";
 import { ArrowLeft, ChevronUp, MessageCircle, Plus, X, Send, Shield, CheckCircle2, Clock } from "lucide-react";
-import { DidNotLoad, honest } from "@/components/DidNotLoad";
+import { askFirst, DidNotLoad, honest } from "@/components/DidNotLoad";
 import { SEO } from "@/components/SEO";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
@@ -149,7 +149,7 @@ export default function CommunityGuidelines() {
       window.location.href = getLoginUrl();
       return;
     }
-    voteMutation.mutate({ agreementId });
+    if (!askFirst(myVotesQuery, "Your earlier votes haven't loaded yet.")) voteMutation.mutate({ agreementId });
   };
 
   const ratified = ratifiedQuery.data || [];

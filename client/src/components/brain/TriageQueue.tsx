@@ -25,7 +25,8 @@
  */
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
-import { quietly } from "@/lib/pressFailed";
+import { quietly, withReason } from "@/lib/pressFailed";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import type { BrainItemView } from "./BrainList";
 
@@ -54,10 +55,10 @@ export interface TriageQueueProps {
 }
 
 export function TriageQueue({ limit = 5, onAnswered }: TriageQueueProps) {
-  const queue = trpc.brain.triageNext.useQuery(
+  const queue = honest(trpc.brain.triageNext.useQuery(
     { limit },
     { retry: false, refetchOnWindowFocus: false },
-  );
+  ));
   // How many are left behind these five. Optional by design: if the count
   // fails or the procedure is not there, the heading simply drops the total
   // rather than the section dropping out.
@@ -104,15 +105,15 @@ export function TriageQueue({ limit = 5, onAnswered }: TriageQueueProps) {
         </div>
       ) : null}
 
-      {queue.isError ? (
-        <p data-testid="brain-triage-error" className="text-sm text-[#2d5a3d]">
+      {queue.failed ? (
+        <div data-testid="brain-triage-error" className="text-sm text-[#2d5a3d]">
           {isMissingProcedure(queue.error)
             ? "The done-triage queue is not wired on the server yet, so nothing can be asked here today."
-            : `The triage queue could not load. ${queue.error?.message ?? ""}`}
-        </p>
+            : <DidNotLoad query={queue}>{withReason("The triage queue didn't load.", queue.error)}</DidNotLoad>}
+        </div>
       ) : null}
 
-      {!queue.isLoading && !queue.isError && rows.length === 0 ? (
+      {queue.data && rows.length === 0 ? (
         <p data-testid="brain-triage-empty" className="text-sm text-[#2d5a3d]">
           Nothing waiting a done-check. Old build and to-do items land here when the importer thinks
           they may already have shipped.

@@ -4,7 +4,7 @@
  * Ranked by vote count, creating a community-driven quest priority list
  */
 
-import { DidNotLoad, honest } from "@/components/DidNotLoad";
+import { askFirst, DidNotLoad, honest } from "@/components/DidNotLoad";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -188,7 +188,7 @@ export default function QuestSuggestions() {
       window.location.href = getLoginUrl();
       return;
     }
-    voteMutation.mutate({ suggestionId });
+    if (!askFirst(myVotesQuery, "Your earlier votes haven't loaded yet.")) voteMutation.mutate({ suggestionId });
   };
 
   return (

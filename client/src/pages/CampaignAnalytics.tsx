@@ -9,6 +9,7 @@
  */
 
 import { useAuth } from "@/_core/hooks/useAuth";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useParams, Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -27,10 +28,11 @@ export default function CampaignAnalytics() {
   const { user, loading: authLoading } = useAuth();
   const [location] = useLocation();
 
-  const { data: campaign, isLoading: campaignLoading } = trpc.campaigns.getById.useQuery(
+  const campaignQuery = honest(trpc.campaigns.getById.useQuery(
     { id: campaignId },
     { enabled: campaignId > 0 }
-  );
+  ));
+  const { data: campaign, isLoading: campaignLoading } = campaignQuery;
 
   if (!authLoading && !user) {
     return (
@@ -60,6 +62,14 @@ export default function CampaignAnalytics() {
 
   if (authLoading || campaignLoading) {
     return <TaoSpinner fullPage size={72} />;
+  }
+
+  if (campaignQuery.unanswered) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f8f5f0]">
+        <DidNotLoad query={campaignQuery}>This campaign didn't load.</DidNotLoad>
+      </div>
+    );
   }
 
   if (!campaign) {

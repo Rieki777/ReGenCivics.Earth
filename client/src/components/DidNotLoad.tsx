@@ -9,7 +9,10 @@
  *
  * United Planet draws the same thing in its own clothes (pages/up/UpDidNotLoad.tsx).
  */
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useContext, useLayoutEffect, useRef, type ReactNode } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { pressFailedWords } from "@/lib/pressFailed";
 
 /** What these need from a query. */
 export type Question = {
@@ -22,6 +25,7 @@ export type Question = {
   isLoading?: boolean;
   isPending?: boolean;
   errorUpdateCount?: number;
+  isFetchedAfterMount?: boolean;
 };
 
 /**
@@ -29,10 +33,12 @@ export type Question = {
  * With something to show it is false, whatever became of the last try: a page
  * somebody is reading, or writing in, stays. It stays true while trying again,
  * so that what is under it doesn't come and go. React Query's own `isError` and
- * `isLoading` get both of these wrong for a page.
+ * `isLoading` get both of these wrong for a page. A failure from before this
+ * page opened doesn't count: somebody who comes back sees it load.
  */
 export function didNotLoad(query: Question): boolean {
-  return query.data === undefined && (!!query.isError || (query.errorUpdateCount ?? 0) > 0 || !!query.isPaused);
+  const failedHere = !!query.isFetchedAfterMount && (query.errorUpdateCount ?? 0) > 0;
+  return query.data === undefined && (!!query.isError || failedHere || !!query.isPaused);
 }
 
 /** The last failure of each query. React Query forgets it the moment it tries again. */
@@ -76,6 +82,7 @@ export function honest<Q extends Question>(query: Q): Q & Honest {
  */
 export function useTryAgain(query: Question, focusId?: string) {
   const ref = useRef<HTMLButtonElement>(null);
+  const client = useContext(QueryClientContext);
   useLayoutEffect(() => {
     const button = ref.current;
     const around: HTMLElement[] = [];
@@ -97,9 +104,28 @@ export function useTryAgain(query: Question, focusId?: string) {
     ref,
     type: "button" as const,
     "aria-disabled": !!query.isFetching,
-    onClick: () => { if (!query.isFetching) query.refetch(); },
+    onClick: () => {
+      if (query.isFetching) return;
+      query.refetch();
+      // And whatever else on the page got no answer, or it stays dead beside
+      // what came back: a heart at 0 likes, a grey button without a reason.
+      void client?.refetchQueries({ type: "active", predicate: ({ state }) => state.data === undefined && state.errorUpdateCount > 0 }, { cancelRefetch: false });
+    },
     children: query.isFetching ? "Trying again" : "Try again",
   };
+}
+
+/**
+ * For a press that turns something on or off, such as a like or a vote. Until
+ * the page knows which way it stands, it would turn it the wrong way: pressing
+ * a heart whose likes hadn't loaded took an earlier like back. So the first
+ * press asks. True when that is all it did.
+ */
+export function askFirst(query: Question, words: string): boolean {
+  if (query.data !== undefined) return false;
+  query.refetch();
+  toast(`${words} Please press again in a moment.`, { id: "ask-first" });
+  return true;
 }
 
 export function DidNotLoad({ query, children, className = "text-[#1a472a]" }: {
@@ -116,13 +142,13 @@ export function DidNotLoad({ query, children, className = "text-[#1a472a]" }: {
   if (saidNo(query)) {
     return (
       <div role="status" className={box}>
-        <p>{failure?.message && failure.message !== failure.data?.code ? failure.message : "Your account can't see this."}</p>
+        <p>{(failure?.message !== failure?.data?.code && pressFailedWords(failure)) || "Your account can't see this."}</p>
       </div>
     );
   }
   return (
     <div className={box}>
-      <p role="alert">{children}</p>
+      <p role="alert">{children}{query.isPaused && " There is no signal just now. It comes by itself when there is."}</p>
       <button
         {...button}
         className="min-h-11 rounded-full border border-current px-5 font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current aria-disabled:cursor-wait"

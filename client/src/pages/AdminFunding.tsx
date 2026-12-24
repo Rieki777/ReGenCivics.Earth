@@ -315,7 +315,11 @@ export default function AdminFunding() {
     [priority, appStatus, category, search]
   );
 
-  const fundersQuery = honest(trpc.adminFunding.list.useQuery(filters, { enabled: isAdmin }));
+  const fundersQuery = honest(trpc.adminFunding.list.useQuery(filters, {
+    enabled: isAdmin,
+    // The last list stays while a letter is asked about: the page became a spinner after each one.
+    placeholderData: (prev) => prev,
+  }));
   const { data: rows, isLoading, failed: fundersFailed } = fundersQuery;
   const { data: stats } = trpc.adminFunding.stats.useQuery(undefined, { enabled: isAdmin });
   const { data: categories } = trpc.adminFunding.categories.useQuery(undefined, { enabled: isAdmin });

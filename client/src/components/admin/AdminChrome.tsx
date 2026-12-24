@@ -8,6 +8,7 @@ import { AdminCommandPalette } from "@/components/admin/AdminCommandPalette";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { navItemById, writeAdminContinue, writeAdminContinueFromTab, adminTabHref, type AdminHrefExtras, type NavItem } from "@/lib/adminNav";
 import { recordAdminVisit } from "@/lib/adminUsage";
+import { honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { inquiryTypeForPath } from "@/lib/adminInquiry";
 
@@ -32,10 +33,10 @@ function AdminChromeSearch({
   const { data: applications } = trpc.applications.list.useQuery(undefined, { retry: false });
   const { data: investors } = trpc.investorInquiries.list.useQuery(undefined, { retry: false });
   const { data: inquiries } = trpc.generalInquiries.list.useQuery(undefined, { retry: false });
-  const { data: trpcSearchResults, isError: searchFailed } = trpc.globalSearch.query.useQuery(
+  const { data: trpcSearchResults, failed: searchFailed } = honest(trpc.globalSearch.query.useQuery(
     { q: debounced },
     { enabled: debounced.length >= 2 },
-  );
+  ));
 
   const needle = q.trim().toLowerCase();
   const searching = needle.length >= 2;

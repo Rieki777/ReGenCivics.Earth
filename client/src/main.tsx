@@ -1,5 +1,5 @@
 import { dictationListening, hasUnsentWords, registerUnsentWords, watchTypedWords, writingFieldFocused } from "@/lib/unsentWords";
-import { mayReloadForMissingFile, UPDATE_READY_EVENT } from "@/components/serviceWorkerReload";
+import { mayReloadForMissingFile, refreshWhenOnline, UPDATE_READY_EVENT } from "@/components/serviceWorkerReload";
 
 // What someone types, pastes or chooses from here on, so no reload throws it
 // away: the update rule in ServiceWorkerRegister and the reload below both ask.
@@ -23,7 +23,10 @@ window.addEventListener("vite:preloadError", (e: Event) => {
   }
   // Reloaded for this page a moment ago and the file is still missing: let the
   // import fail, so the page says what is wrong.
-  if (!mayReloadForMissingFile(window.location.pathname)) return;
+  if (!mayReloadForMissingFile(window.location.pathname)) {
+    if (!navigator.onLine) refreshWhenOnline();
+    return;
+  }
   window.location.reload();
   e.preventDefault();           // suppress the uncaught error in Sentry
 });

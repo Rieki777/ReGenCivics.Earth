@@ -6,8 +6,11 @@
  * and the Guide only reads them while the toggle is on.
  */
 
+import { onlineManager } from "@tanstack/react-query";
 import { Brain, Download, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { DidNotLoad, honest } from "@/components/DidNotLoad";
+import { withReason } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 
@@ -25,8 +28,10 @@ export function MemorySettings() {
   const facts = settingsQuery.data?.facts ?? [];
 
   const download = async () => {
+    // Without a signal it would wait, and the button would say nothing.
+    if (!onlineManager.isOnline()) return void toast.error("No signal, so there is no file yet. Try again when you're back online.");
     const result = await exportQuery.refetch();
-    if (!result.data) return;
+    if (!result.data) return void toast.error(withReason("The file wasn't made.", result.error));
     const blob = new Blob([JSON.stringify(result.data, null, 2)], { type: "application/json" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);

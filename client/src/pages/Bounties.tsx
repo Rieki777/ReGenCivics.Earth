@@ -6,6 +6,7 @@
  */
 import { useEffect, useId, useRef, useState, type MutableRefObject } from "react";
 import { Link } from "wouter";
+import { honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { toast } from "sonner";
@@ -147,7 +148,7 @@ function ProposeBountyDialog({ quiet = false }: { quiet?: boolean }) {
 export default function Bounties() {
   const { isAuthenticated } = useAuth();
   const [sort, setSort] = useState<BountySort>("newest");
-  const board = trpc.bounties.listBoard.useQuery({ sort, limit: 100 }, { staleTime: 30_000, placeholderData: (prev) => prev });
+  const board = honest(trpc.bounties.listBoard.useQuery({ sort, limit: 100 }, { staleTime: 30_000, placeholderData: (prev) => prev }));
   const bounties = board.data as unknown as BoardBounty[] | undefined;
   const mine = trpc.bounties.listMine.useQuery({}, { enabled: isAuthenticated, staleTime: 60_000 });
   const activeMine = (mine.data ?? []).filter((r: any) => ["filled", "payable", "held"].includes(r.payStatus)).length;
@@ -192,7 +193,7 @@ export default function Bounties() {
 
       <div className="max-w-6xl mx-auto px-4 pb-12">
         {!bounties ? (
-          board.isError ? (
+          board.failed ? (
             <div className="mx-auto max-w-xl rounded-2xl bg-[#f8f5f0] px-5 py-8 text-center text-[#1a472a]">
               <p role="alert">The board didn't load. Check your connection, then try again.</p>
               <Button type="button" onClick={() => board.refetch()} className="mt-4 bg-[#1a472a] text-white hover:bg-[#2d5a3d]">Try again</Button>

@@ -110,10 +110,8 @@ class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
-      if (this.props.fallback) {
-        return this.props.fallback;
-      }
       if (!navigator.onLine && STALE_PIECE.test(String(this.state.error?.message ?? this.state.error))) return <NoSignal />;
+      if (this.props.fallback) return this.props.fallback;
       return <DefaultFallback />;
     }
 

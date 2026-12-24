@@ -60,10 +60,13 @@ const dialogOpen = () =>
   ) !== null;
 
 let refreshing = false;
-function reload() {
-  if (refreshing) return;
+/** False with no signal: the browser's own "no internet" would take the page's place. */
+function reload(): boolean {
+  if (!navigator.onLine) return false;
+  if (refreshing) return true;
   refreshing = true;
   window.location.reload();
+  return true;
 }
 
 /**
@@ -142,21 +145,18 @@ export function ServiceWorkerRegister() {
 
   // The page was replaced by the error screen because its file is gone:
   // reload as soon as nothing is held, once per page and half-minute, so a
-  // page that can't load (offline) doesn't reload over and over. A new path
-  // starts clean.
-  const pageGone = useRef(false);
+  // page that can't load doesn't reload over and over. It is about that page
+  // alone: tied to its path, because a flag cleared on every change of page was
+  // cleared in the same breath when somebody opened a missing page twice.
+  const pageGone = useRef<string | null>(null);
   useEffect(() => {
     const onGone = () => {
-      pageGone.current = true;
+      pageGone.current = window.location.pathname;
       setUpdateReady(true);
     };
     window.addEventListener(PAGE_GONE_EVENT, onGone);
     return () => window.removeEventListener(PAGE_GONE_EVENT, onGone);
   }, []);
-  useEffect(() => {
-    pageGone.current = false;
-  }, [location]);
-
   useEffect(() => {
     // A piece of the page that failed to load after a deploy (main.tsx) asks
     // for the same offer when reloading would cost someone their words.
@@ -193,7 +193,9 @@ export function ServiceWorkerRegister() {
         setUpdateReady(true);
         return;
       }
-      reload();
+      if (reload()) return;
+      held = true;
+      setUpdateReady(true);
     };
     navigator.serviceWorker.addEventListener("controllerchange", onChange);
     cleanups.push(() => navigator.serviceWorker.removeEventListener("controllerchange", onChange));
@@ -237,7 +239,7 @@ export function ServiceWorkerRegister() {
       setCanLoseWork(offerCanLoseWork(now));
       // With no signal a refresh would lose the page, so the offer waits as well.
       setWaitingOnDialog(dialogOpen() || !navigator.onLine);
-      if (pageGone.current && !reloadWouldCost(now) && mayReloadForMissingFile(window.location.pathname)) reload();
+      if (pageGone.current === window.location.pathname && !reloadWouldCost(now) && mayReloadForMissingFile(window.location.pathname)) reload();
     };
     look();
     const timer = window.setInterval(look, 1000);
@@ -245,9 +247,12 @@ export function ServiceWorkerRegister() {
       if (document.visibilityState === "hidden" && quietMomentReload("hidden", holding())) reload();
     };
     document.addEventListener("visibilitychange", onHide);
+    // A tab put away without a signal takes the update once there is one.
+    window.addEventListener("online", onHide);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("online", onHide);
     };
   }, [updateReady]);
 

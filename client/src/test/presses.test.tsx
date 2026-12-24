@@ -14,6 +14,9 @@ import { MarkCompleteButton, QuestProgressProvider } from "@/components/QuestPro
 import { NO_ANSWER_MSG } from "@/lib/askServer";
 import { NO_SIGNAL_MSG, quietly, saysItWaits, unpressed } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
+import AllianceApply from "@/pages/AllianceApply";
+import Apply from "@/pages/Apply";
+import CommunityPost from "@/pages/CommunityPost";
 import EmailPreferences from "@/pages/EmailPreferences";
 import PlayDetail from "@/pages/PlayDetail";
 import ShipCrewListAction from "@/pages/ship/ShipCrewListAction";
@@ -118,10 +121,22 @@ describe("the tools a project uses", () => {
     await settle();
     expect(["1", "2", "3"].map((n) => pressed(new RegExp(`Tool ${n}`)))).toEqual(["true", "true", "true"]);
     expect(text()).toContain(`The ticks are back where they were. ${NO_ANSWER_MSG}`);
-    // The next step of the form and back again, within the minute.
+  });
+
+  it("all stay after Back and Next, when one more is ticked", async () => {
+    const save = answers["tools.setProjectTools"]!;
+    chosen = [];
+    await show(<ProjectToolsPicker applicationId={3} />);
+    for (const n of [2, 3]) { await press(button(new RegExp(`Tool ${n}`))); await settle(); }
+    // The step before and back again, within the minute: nothing is read anew.
+    asked.length = 0;
     await show(<p>Another step</p>, { fresh: false });
     await show(<ProjectToolsPicker applicationId={3} />, { fresh: false });
-    expect(pressed(/Tool 1/)).toBe("true");
+    expect(asked).not.toContain("tools.projectTools");
+    answers["tools.setProjectTools"] = save;
+    await press(button(/Tool 1/));
+    await settle();
+    expect(chosen.sort()).toEqual([1, 2, 3]);
   });
 });
 
@@ -171,6 +186,99 @@ describe("a quest ticked as done", () => {
     expect(button(/I've done this/)).toBeDefined();
     expect(JSON.parse(localStorage.getItem("regen-civics-quest-progress")!)).toMatchObject({ completedQuests: [], totalRegen: 0 });
     expect(corner()).toEqual([expect.stringMatching(/^That didn't go through/)]);
+
+    // With the tick left there, pressing again asked the server nothing.
+    answers["quests.complete"] = () => ({ ok: true });
+    asked.length = 0;
+    await press(button(/I've done this/));
+    await settle();
+    expect(asked).toContain("quests.complete");
+    expect(button(/Experienced 1/)).toBeDefined();
+  });
+});
+
+describe("a heart whose likes haven't loaded", () => {
+  it("shows no number, and the first press asks instead of taking a like back", async () => {
+    const day = new Date("2026-12-20T10:00:00Z");
+    Object.assign(answers, {
+      "forum.postById": () => ({ id: 4, title: "Seeds for spring", content: "Who has seeds?", authorId: 9, authorName: "Aiko", authorAvatar: null, authorBadges: [], createdAt: day, updatedAt: day, viewCount: 3, replyCount: 0, categorySlug: "general", categoryName: "General", postType: "general", tags: [], generatedImageUrl: null, isLocked: false, isPinned: false, governanceStage: null }),
+      "forum.replies": () => [], "forum.categories": () => [],
+      "forum.likes": () => new Refused("INTERNAL_SERVER_ERROR", "Something went wrong on our side."),
+      "forum.toggleLike": () => ({ liked: false }),
+    });
+    window.history.replaceState({}, "", "/community/post/4");
+    await show(<Route path="/community/post/:id"><CommunityPost /></Route>);
+    await settle(200);
+    const heart = () => button(/^Like this thread/)!;
+    expect(heart().getAttribute("aria-label")).toBe("Like this thread");
+    expect(heart().textContent).toBe("");
+
+    answers["forum.likes"] = () => ({ likedPost: true, likedReplies: [], postLikes: 12, replyLikes: {} });
+    await press(heart());
+    await settle();
+    expect(asked).not.toContain("forum.toggleLike");
+    expect(heart().getAttribute("aria-label")).toBe("Like this thread, 12 likes");
+    await press(heart());
+    await settle();
+    expect(asked).toContain("forum.toggleLike");
+  });
+});
+
+describe("a land project's application", () => {
+  const row = { id: 42, status: "draft", projectName: "Quinta do Vale", projectType: "early_stage", location: "Coimbra", vision: "Written on the phone, today.", landStatus: "seeking", teamSize: 3, mixedUse: '["farm"]', dietaryPatterns: null, documentsUrl: '[{"name":"plan.pdf","url":"https://x/plan.pdf","size":1,"type":"application/pdf"}]', updatedAt: new Date() };
+  const written = vi.fn();
+  beforeEach(() => {
+    written.mockReset();
+    Object.assign(answers, {
+      "companion.flags": () => ({ companion: false }),
+      "applications.update": (input) => { written(input); return { success: true }; },
+      "tools.options": () => [], "tools.projectTools": () => [],
+    });
+    // An older copy, from before the words on the phone.
+    localStorage.setItem("regen_apply_draft", JSON.stringify({ projectName: "Quinta do Vale", vision: "An older sentence.", _savedAt: Date.now() - 864e5 }));
+    window.history.replaceState({}, "", "/apply?id=42");
+  });
+
+  it("has no form until the saved one has been read, and then keeps its words and its documents", async () => {
+    answers["applications.myApplications"] = () => NETWORK;
+    await show(<Apply />);
+    await settle(150);
+    expect(text()).toMatch(/Your application didn't load\. What you have written is safe\./);
+    expect(button(/Submit Application|Save Draft/)).toBeUndefined();
+
+    answers["applications.myApplications"] = () => [row];
+    await press(button(/Try again/));
+    await settle(150);
+    await press(button(/Save Draft/));
+    await settle();
+    expect(written).toHaveBeenCalledTimes(1);
+    expect(written.mock.calls[0]![0]).toMatchObject({ id: 42, data: { vision: "Written on the phone, today.", mixedUse: '["farm"]', documentsUrl: row.documentsUrl } });
+  });
+
+  it("is read again when the page opens, whatever a page before remembered", async () => {
+    const Before = () => <p>{trpc.applications.myApplications.useQuery().data?.length ?? "…"}</p>;
+    answers["applications.myApplications"] = () => [{ ...row, vision: "What it said an hour ago." }];
+    localStorage.clear();
+    await show(<Before />);
+    answers["applications.myApplications"] = () => [row];
+    await settle(20);
+    await show(<Apply />, { fresh: false });
+    await settle(150);
+    expect((document.getElementById("vision") as HTMLTextAreaElement).value).toBe("Written on the phone, today.");
+  });
+});
+
+describe("a partner's application", () => {
+  it("is never saved empty over the one that didn't load", async () => {
+    answers["allianceApplications.mine"] = () => NETWORK;
+    await show(<AllianceApply />);
+    await settle(150);
+    expect(text()).toMatch(/Your application didn't load/);
+    expect(document.querySelector("input")).toBeNull();
+    answers["allianceApplications.mine"] = () => [{ id: 1, status: "draft", organizationName: "Seed Commons", contactName: "Aiko", roles: [], tools: [] }];
+    await press(button(/Try again/));
+    await settle();
+    expect([...document.querySelectorAll("input")].map((i) => i.value)).toContain("Seed Commons");
   });
 });
 

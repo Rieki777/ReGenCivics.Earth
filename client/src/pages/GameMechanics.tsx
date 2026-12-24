@@ -335,10 +335,11 @@ function LiveVariablesDashboard() {
   const { user } = useAuth();
   const canEdit = user?.email === SUPER_ADMIN_EMAIL;
 
-  const { data: variables = [], isLoading, isError, refetch } = trpc.game.listVariables.useQuery(
+  const variablesQuery = honest(trpc.game.listVariables.useQuery(
     undefined,
     { retry: 1 }
-  );
+  ));
+  const { data: variables = [], isLoading, failed, refetch } = variablesQuery;
 
   const updateMutation = trpc.game.updateVariable.useMutation({
     onSuccess: () => {
@@ -395,17 +396,7 @@ function LiveVariablesDashboard() {
     return map;
   }, [filtered]);
 
-  if (isError && variables.length === 0) {
-    return (
-      <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
-        <CardContent className="py-12 text-center">
-          <p className="text-white/70 text-sm">
-            Couldn't load the live variables right now. Try refreshing the page.
-          </p>
-        </CardContent>
-      </Card>
-    );
-  }
+  if (failed) return <DidNotLoad className="text-white" query={variablesQuery}>The live variables didn't load.</DidNotLoad>;
 
   return (
     <div className="space-y-6">

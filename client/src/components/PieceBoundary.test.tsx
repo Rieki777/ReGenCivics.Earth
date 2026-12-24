@@ -32,6 +32,15 @@ describe("PieceBoundary", () => {
     signal.mockRestore();
   });
 
+  it("knows a missing stylesheet for a missing file, and says it before the page's own error screen", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const signal = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    render(<ErrorBoundary fallback={<p>Something went wrong</p>}><Broken message="Unable to preload CSS for /assets/Map-old.css" /></ErrorBoundary>);
+    expect(screen.getByRole("status").textContent).toContain("opens by itself when the signal is back");
+    expect(screen.queryByText("Something went wrong")).toBeNull();
+    signal.mockRestore();
+  });
+
   it("says plainly when a piece failed for another reason", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     render(

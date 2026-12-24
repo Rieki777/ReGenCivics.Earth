@@ -32,10 +32,10 @@ export default function BridgeHypha() {
   const [redirecting, setRedirecting] = useState(false);
 
   const bridgeQuery = honest(trpc.hyphaBridge.get.useQuery({ bridgeKey }, { enabled: bridgeKey.length >= 6 }));
-  const redirectQuery = trpc.hyphaBridge.buildRedirectUrl.useQuery(
+  const redirectQuery = honest(trpc.hyphaBridge.buildRedirectUrl.useQuery(
     { bridgeKey },
     { enabled: bridgeKey.length >= 6 },
-  );
+  ));
   const markSent = trpc.hyphaBridge.markHandoffSent.useMutation(unpressed);
   // The balance line is extra: asked for only when there is someone to ask about.
   const { isAuthenticated } = useAuth();
@@ -214,7 +214,8 @@ export default function BridgeHypha() {
           )}
 
           {/* Continue button */}
-          <button
+          {redirectQuery.failed && <DidNotLoad className="text-white" query={redirectQuery}>The way to Hypha didn't load. What you were carrying over is safe.</DidNotLoad>}
+          {!redirectQuery.failed && <button
             onClick={handleContinue}
             disabled={redirecting || !redirectQuery.data?.url}
             className="w-full inline-flex items-center justify-center gap-2 bg-[#7dd87d] hover:bg-[#9de89d] text-[#1a472a] font-bold py-3 rounded-xl transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
@@ -222,7 +223,7 @@ export default function BridgeHypha() {
             {redirecting ? "Redirecting..." : "Continue to Hypha"}
             <ArrowRight className="w-4 h-4" />
             <ExternalLink className="w-3 h-3 opacity-70" />
-          </button>
+          </button>}
 
           <p className="text-white/70 text-[11px] text-center mt-3">
             Bridge key <code className="font-mono">{bridgeKey}</code> · Source <code className="font-mono">{(bridge as any).source}</code>

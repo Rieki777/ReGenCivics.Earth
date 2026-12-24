@@ -106,7 +106,7 @@ export default function CaptainsBook() {
   // The page is public, so a signed-out visitor asks for nothing private: a
   // refused read would send them to Google's sign-in before they read a word.
   const { isAuthenticated, loading: authLoading } = useAuth();
-  const voyage = trpc.ship.myVoyage.useQuery(undefined, { enabled: isAuthenticated });
+  const voyage = honest(trpc.ship.myVoyage.useQuery(undefined, { enabled: isAuthenticated }));
   const cases = honest(trpc.ship.shipwright.myCases.useQuery(undefined, { enabled: isAuthenticated }));
   const logPreSail = trpc.ship.voyage.logPreSail.useMutation();
 
@@ -156,6 +156,8 @@ export default function CaptainsBook() {
         </h1>
         {authLoading || voyage.isLoading ? (
           <p className="text-muted-foreground">Opening the book…</p>
+        ) : voyage.failed ? (
+          <DidNotLoad className="text-foreground" query={voyage}>Your voyage didn't load, so the book stays closed for now.</DidNotLoad>
         ) : !booking ? (
           <div className="max-w-2xl rounded-2xl border border-[#d4a574]/50 bg-[#d4a574]/10 p-5">
             <p className="text-foreground/85">The Captain's Book opens once you have a voyage aboard her. When your booking is confirmed, come back here for the Shipwright, the pre-sail checklist, your crew roles, and your log.</p>

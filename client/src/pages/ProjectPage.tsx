@@ -325,11 +325,13 @@ export default function ProjectPage() {
     { enabled: !!front },
   );
 
-  // The steward bar's count shares its queries with the tools below.
-  const { data: ownerContributions, isError: ownerContributionsFailed } = trpc.campaigns.getContributionsForOwner.useQuery(
+  // The steward bar's count shares its queries with the tools below. When the
+  // offers can't be read (a network error, or a steward of another linked
+  // campaign), the pill opens the tools instead of checking forever.
+  const { data: ownerContributions, failed: waitingFailed } = honest(trpc.campaigns.getContributionsForOwner.useQuery(
     { campaignId: front?.id ?? 0 },
     { enabled: !!front && isSteward, retry: false },
-  );
+  ));
   // The Ready to crowdpool ticks: the same query key StewardTools and the
   // list read, so no extra request. "Waiting on you" lists a row for them.
   const readinessOpen = !!front && isSteward && READINESS_STATUSES.includes(front.status);
@@ -346,9 +348,6 @@ export default function ProjectPage() {
     const queue = buildStewardQueue({ contributions: ownerContributions, items: front.items, campaignStatus: front.status });
     return stewardWaitingTotal(queue, readyTickedCount(front.status, readinessTicks));
   }, [front, ownerContributions, readinessOpen, readinessLoading, readinessTicks]);
-  // The offers could not be read (a network error, or a steward of another
-  // linked campaign): the pill opens the tools instead of checking forever.
-  const waitingFailed = ownerContributionsFailed && !ownerContributions;
 
   const utils = trpc.useUtils();
   const refreshAll = useCallback(() => {

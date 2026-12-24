@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 const myApps = vi.hoisted(() => ({ data: [] as any[] }));
 const updateSpy = vi.hoisted(() => ({ fn: null as any }));
 const submitSpy = vi.hoisted(() => ({ fn: null as any }));
+const createSpy = vi.hoisted(() => ({ fn: null as any }));
 
 // The Season 2 pause switch (Admin > Events).
 const live = vi.hoisted(() => ({ season2: true }));
@@ -21,11 +22,11 @@ vi.mock('@/lib/trpc', () => ({
     seasonSchedule: { state: { useQuery: () => ({ data: undefined, isLoading: false }) } },
     applications: {
       myApplications: {
-        useQuery: () => ({ data: myApps.data, isSuccess: true, isError: false }),
+        useQuery: () => ({ data: myApps.data, dataUpdatedAt: Date.now(), isSuccess: true, isError: false }),
       },
       create: {
         useMutation: () => ({
-          mutateAsync: vi.fn().mockResolvedValue({ id: 1 }),
+          mutateAsync: (createSpy.fn ??= vi.fn().mockResolvedValue({ id: 1, status: 'draft' })),
           isPending: false,
         }),
       },
@@ -87,6 +88,7 @@ vi.mock('@/components/ProjectToolsPicker', () => ({ ProjectToolsPicker: () => nu
 
 vi.mock('@/components/SEO', () => ({
   SEO: () => null,
+  pageSEO: {},
 }));
 
 vi.mock('@/components/BackButton', () => ({
@@ -214,6 +216,7 @@ describe('Apply form', () => {
     myApps.data = [];
     updateSpy.fn = null;
     submitSpy.fn = null;
+    createSpy.fn = null;
     localStorage.clear();
     window.history.replaceState(null, '', '/apply');
   });
@@ -289,6 +292,16 @@ describe('Apply form', () => {
     render(<Apply />);
     expect(foldedDates()).not.toBeNull();
     expect(screen.getByText(/Draft restored/)).toBeDefined();
+  });
+
+  it('writes nothing over an application that was started on another device meanwhile', async () => {
+    createSpy.fn = vi.fn().mockResolvedValue({ ...savedDraft, alreadyThere: true });
+    updateSpy.fn = vi.fn().mockResolvedValue({});
+    render(<Apply />);
+    await userEvent.type(await screen.findByLabelText(/Project Name/), 'Quinta do Vale');
+    await userEvent.click(screen.getByText('Save Draft'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^You have an application already\. Refresh this page/);
+    expect(updateSpy.fn).not.toHaveBeenCalled();
   });
 
   it('keeps no draft for somebody who only looks, and calls an empty one nothing', async () => {

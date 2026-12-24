@@ -243,12 +243,15 @@ export const forumRouter = router({
   search: publicProcedure
     .input(z.object({ q: z.string().min(1).max(200) }))
     .query(async ({ input }) => {
+      // Signs MySQL reads as commands. An email address or a word that ends in a
+      // dash was a mistake in them, so that search failed every time.
+      const words = input.q.replace(/[+\-<>()~*"@]/g, " ").trim();
       const db2 = await getDb();
-      if (!db2) return [];
+      if (!db2 || !words) return [];
       const rows = await db2.select().from(forumPosts)
         .where(and(
           eq(forumPosts.isHidden, false),
-          sql`MATCH(${forumPosts.title}, ${forumPosts.content}) AGAINST(${input.q} IN BOOLEAN MODE)`,
+          sql`MATCH(${forumPosts.title}, ${forumPosts.content}) AGAINST(${words} IN BOOLEAN MODE)`,
         ))
         .limit(20);
       const authorsMap = await db.getUsersByIds(rows.map(p => p.authorId));

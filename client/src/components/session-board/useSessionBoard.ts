@@ -24,6 +24,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { quietly, unpressed } from "@/lib/pressFailed";
+import { didNotLoad } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import {
@@ -380,7 +381,7 @@ export function useCheckInTiles(week: number, version: number | undefined) {
     tiles: q.data?.tiles ?? [],
     loading: q.isLoading,
     /** True when the tiles couldn't load and none are cached, so the page says so instead of "nobody's here". */
-    failed: q.isError && !q.data,
+    failed: didNotLoad(q),
     retry: () => void refetchRef.current(),
   };
 }
@@ -1156,20 +1157,22 @@ export function useSessionBoard(week: number) {
     curateProjectM, promoteM, importM, statusM, answerM, checkInM, mergeProjectM, confirmCarryM,
   ]);
 
+  const carryFailed = didNotLoad(carryQ);
   const carry = useMemo<BoardCarry>(() => ({
     on: carries,
     data: carryQ.data ?? null,
     loading: carries && carryQ.isLoading,
-    failed: carries && carryQ.isError && !carryQ.data,
+    failed: carries && carryFailed,
     retry: () => void carryRefetch.current(),
     earlier: whoEarlier,
     last: readLastProject(week),
-  }), [carries, carryQ.data, carryQ.isLoading, carryQ.isError, whoEarlier, week]);
+  }), [carries, carryQ.data, carryQ.isLoading, carryFailed, whoEarlier, week]);
 
   return {
     board: boardQ.data ?? null,
     loading: boardQ.isLoading,
-    error: boardQ.error,
+    /** No board, and none on its way: no answer, or no signal. */
+    error: didNotLoad(boardQ),
     serverNow,
     mine,
     actions,

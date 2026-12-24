@@ -132,6 +132,7 @@ const CommunitySearch = memo(function CommunitySearch({ query, onQueryChange }: 
           handle={searchBox}
           placeholder="Search posts and topics..."
           aria-label="Search posts and topics"
+          maxLength={200}
           value={query}
           onChange={onQueryChange}
           delay={300}

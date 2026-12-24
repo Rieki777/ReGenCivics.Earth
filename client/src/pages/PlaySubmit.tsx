@@ -93,6 +93,9 @@ function sectionStateKey(shortName: string): string {
   );
 }
 
+/** What plays.analyzeDocument takes. */
+const DOCUMENT_LIMIT = 50_000;
+
 export default function PlaySubmit() {
   const { isAuthenticated } = useAuth();
 
@@ -420,9 +423,16 @@ export default function PlaySubmit() {
                   <Textarea
                     value={analyzeInput}
                     onChange={(e) => setAnalyzeInput(e.target.value)}
+                    maxLength={DOCUMENT_LIMIT}
+                    aria-describedby={analyzeInput.length >= DOCUMENT_LIMIT ? "document-full" : undefined}
                     placeholder="Paste your community's documentation here..."
                     className="bg-white/5 border-white/45 text-white placeholder:text-white/70 min-h-[150px] mb-3"
                   />
+                  {analyzeInput.length >= DOCUMENT_LIMIT && (
+                    <p id="document-full" role="status" className="text-amber-200 text-sm mb-3">
+                      The box is full at {DOCUMENT_LIMIT.toLocaleString("en-US")} characters. Anything after that isn't in it.
+                    </p>
+                  )}
                   <Button
                     onClick={handleAnalyze}
                     disabled={

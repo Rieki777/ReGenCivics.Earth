@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { DidNotLoad, honest } from "@/components/DidNotLoad";
-import { quietly, withReason } from "@/lib/pressFailed";
+import { pressFailed, quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useAudio, PLAYLIST } from "@/contexts/AudioContext";
@@ -56,8 +56,8 @@ export default function HymnBook() {
       );
       return { prevList, prevVote };
     },
-    // Said above the list.
-    onError: (_err, _vars, rollback) => {
+    onError: (err, _vars, rollback) => {
+      pressFailed(err);
       if (rollback) {
         utils.songs.list.setData(undefined, rollback.prevList);
         utils.songs.myVote.setData(undefined, rollback.prevVote);
@@ -293,21 +293,6 @@ export default function HymnBook() {
             <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
               <ListMusic className="w-5 h-5 text-[#7dd87d]" /> This season's submissions
             </h2>
-
-            {/* Voting errors surface here instead of failing silently. */}
-            {vote.error && (
-              <div role="alert" className="bg-red-500/10 border border-red-400/30 rounded-xl px-4 py-3 mb-4 text-sm text-red-200">
-                {vote.error.data?.code === "UNAUTHORIZED" ? (
-                  <>
-                    Your session expired.{" "}
-                    <a href="/api/auth/login" className="text-[#7dd87d] underline">Sign in again</a>{" "}
-                    to vote.
-                  </>
-                ) : (
-                  withReason("Your vote did not go through.", vote.error)
-                )}
-              </div>
-            )}
 
             {list.isLoading ? (
               <p className="text-white/60">Loading…</p>
