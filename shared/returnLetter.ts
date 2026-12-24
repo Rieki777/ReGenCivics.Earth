@@ -15,7 +15,7 @@ import {
   EMAIL_HEADER_TEXT,
 } from "./emailChrome";
 import { textForEmail as esc } from "./htmlText";
-import { INTEROP_CIRCLE_TITLE } from "./interopCircle";
+import { INTEROP_CIRCLE_TITLE, pacificYmd } from "./interopCircle";
 import { listLegalFooterHtml, type ListFooter } from "./letterHtml";
 import { sessionDay, weekList } from "./seasonProgress";
 import type { LetterFacts } from "./seasonReturn";
@@ -64,9 +64,15 @@ const link = (href: string, label: string) =>
  * "18:00 UTC, and 17:00 UTC from March 17". Pacific time alone sent a steward
  * in Bali to the wrong day; the Pacific clock moves in March and November, and
  * UTC does not. With sessions at several hours, the first one stands for them.
+ *
+ * From 4pm Pacific on, the hour in UTC belongs to the next day, and the letter
+ * says so: "Wednesday 4:00 PM PST (00:00 UTC)" brought anyone who counts from
+ * UTC a day early.
  */
 export function utcNote(starts: readonly Date[]): string {
-  const clock = (d: Date) => `${d.toISOString().slice(11, 16)} UTC`;
+  const nextDay = (d: Date) => d.toISOString().slice(0, 10) !== pacificYmd(d);
+  const late = starts.some(nextDay);
+  const clock = (d: Date) => `${d.toISOString().slice(11, 16)} UTC${nextDay(d) ? " the next day" : late ? " the same day" : ""}`;
   const runs = starts.filter((d, i) => i === 0 || clock(d) !== clock(starts[i - 1]));
   if (runs.length === 2) return `${clock(runs[0])}, and ${clock(runs[1])} from ${sessionDay(runs[1])}`;
   return runs.length === 1 ? clock(runs[0]) : `the first at ${clock(runs[0])}`;
@@ -110,7 +116,7 @@ function letter(opts: {
   const starts = opts.facts.sessions.map((s) => new Date(s.start));
   const europe = europeNote(starts);
   const dates = opts.facts.sessions
-    .map((s, i) => `<li style="margin:0 0 12px 0;line-height:1.5;"><strong>${esc(sessionWhen(starts[i]))}</strong><br/>${esc(s.title)}</li>`)
+    .map((s, i) => `<li style="margin:0 0 12px 0;line-height:1.5;"><strong>${esc(sessionWhen(starts[i]))}</strong>${s.week == null ? "" : `<br/>${esc(s.title)}`}</li>`)
     .join("");
   const subject = (replaces: Date | null) => (replaces ? `New dates for ${opts.what}: ${opts.facts.slotLabel}` : opts.fresh.subject);
   const html = (person: ReturnLetterPerson) => emailDocumentHtml(`
@@ -123,7 +129,7 @@ function letter(opts: {
         <p ${P}>${esc(opts.who)} on ${starts.length === 1 ? "this date" : "these dates"}, in Pacific time (${esc(utcNote(starts))}):</p>
         <ul class="rc-text" style="color:${EMAIL_BODY_TEXT};font-size:16px;padding:0;margin:0 0 20px 0;list-style:none;">${dates}</ul>
         ${europe ? `<p ${P}>${esc(europe)}</p>` : ""}
-        <p style="margin:0 0 12px 0;">${button(opts.page, "See these in your own time")}</p>
+        <p style="margin:0 0 12px 0;">${button(opts.page, "See these in your time zone")}</p>
         <p ${P}>You can add them to your calendar there, and it keeps up if a date changes.</p>
         ${opts.after.map((line) => `<p ${P}>${line}</p>`).join("")}
         <p ${P}>The ReGen Civics Team</p>
@@ -151,7 +157,7 @@ export function seasonReturnLetter(seasonName: string, facts: LetterFacts): Retu
     who: `${weeks || "The next sessions"} ${facts.sessions.length === 1 ? "meets" : "meet"}`,
     page: `${SITE_ORIGIN}/season-schedule#weeks`,
     after: [
-      `Projects in the Season, and anyone who asked for one, get a reminder with the link before each session. Anyone can watch live: ${link(`${SITE_ORIGIN}/schedule`, "see the schedule")}.`,
+      `Projects in the Season get a reminder with the link before each session. So does anyone who asked for one, for the session they chose. Anyone can watch live: ${link(`${SITE_ORIGIN}/schedule`, "see the schedule")}.`,
       ...(facts.voteOpen
         ? [`The projects choose the weekly time together, so it can still move, and we will write to you if it does. If your project can't make this one, ${link(`${SITE_ORIGIN}/season-schedule`, "change your picks")}.`]
         : []),
@@ -171,7 +177,7 @@ export function circleReturnLetter(facts: LetterFacts): ReturnLetter {
     },
     eyebrow: INTEROP_CIRCLE_TITLE,
     who: `The Circle meets ${facts.slotLabel}, every week. The next ${facts.sessions.length === 1 ? "session is" : "sessions are"}`,
-    page: `${SITE_ORIGIN}/interop-sessions`,
+    page: `${SITE_ORIGIN}/interop-sessions#sessions`,
     after: [
       "You are still signed up, so there is nothing to do. A reminder comes the day before and an hour before.",
       ...(facts.voteOpen

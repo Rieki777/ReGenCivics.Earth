@@ -43,7 +43,6 @@ import {
   NEWSLETTER_AUDIENCE_SOURCES,
   audienceModeLabel,
   canEnableAutoReminders,
-  isDuplicateKeyError,
   defaultAudienceMode,
   parseAudienceConfig,
   parseOffsetMinutes,
@@ -65,6 +64,7 @@ import { isSeriesPaused, livePauseStatus, setSeriesPaused, upcomingSeriesSession
 import { LIVE_SERIES } from "@shared/livePause";
 import { leaveCircle } from "../lib/interopCircle";
 import { INTEROP_CIRCLE_SEASON } from "@shared/interopCircle";
+import { isDuplicate } from "../lib/isDuplicate";
 
 /**
  * The events a query reads, as they stand now. Never waits for the upkeep,
@@ -319,7 +319,7 @@ export const eventsRouter = router({
           signupType,
         });
       } catch (e: any) {
-        if (e?.code !== "ER_DUP_ENTRY") throw e;
+        if (!isDuplicate(e)) throw e;
         const [existing] = await database
           .select({
             id: eventSignups.id,
@@ -1326,7 +1326,7 @@ export const eventsRouter = router({
         });
         attendanceId = (attendanceResult as { insertId?: number }).insertId ?? 0;
       } catch (err) {
-        if (isDuplicateKeyError(err)) {
+        if (isDuplicate(err)) {
           return { success: true, alreadyCheckedIn: true, tokensAwarded: 0, eventTitle: event.title };
         }
         throw err;

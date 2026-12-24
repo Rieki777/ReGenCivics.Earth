@@ -1,7 +1,11 @@
 /** Mara, a member of some months: posts, thanks, messages, picks up work, votes, applies, signs, shares a tool. */
 import { PEOPLE } from "./people.mjs";
 import { BOUNTY, THREAD } from "./story.mjs";
+import { BASE } from "./settings.mjs";
 import { arrive } from "./walker.mjs";
+
+/** Everything a careless cleaner would change on its way. */
+const ANSWER = "Saturday works. I'll bring the jars & lids <3";
 
 export default async function member(screen) {
   const mara = await arrive({ walk: "member", screen, openId: PEOPLE.member.openId });
@@ -91,13 +95,77 @@ export default async function member(screen) {
     await mara.press(page.getByText(PEOPLE.neighbour.name), "the conversation");
     const box = page.getByPlaceholder(/^Write a message/);
     await mara.sees(box, "the place to write");
-    await mara.writes(box, "Saturday works. I will bring the bean jars.");
+    await mara.writes(box, ANSWER);
     await mara.inReach(mara.button("Send", { exact: true }), "Send");
     await mara.press(mara.button("Send", { exact: true }), "Send");
-    await mara.seesAtOnce(page.locator("p, div, span").filter({ hasText: /^Saturday works\. I will bring the bean jars\.$/ }).last(), "the message they sent");
+    await mara.seesAtOnce(page.getByText(ANSWER, { exact: true }).last(), "the message, exactly as they typed it");
     const height = async (words) => (await page.getByText(words, { exact: true }).last().boundingBox())?.y ?? 0;
-    if ((await height("I have the sieve for you. Is Saturday morning good?")) > (await height("Saturday works. I will bring the bean jars."))) throw new Error("the new message sits above the older one");
+    if ((await height("I have the sieve for you. Is Saturday morning good?")) > (await height(ANSWER))) throw new Error("the new message sits above the older one");
     await page.waitForFunction((el) => el.value === "", await box.elementHandle(), { timeout: 5000 }).catch(() => { throw new Error("the box still holds the words after sending"); });
+  }, { after: inbox });
+
+  if (mara.onPhone) {
+    await mara.step("Turns the phone in the middle of a letter, and looks at the inbox", "their words, still in the box", async () => {
+      const box = page.getByPlaceholder(/^Write a message/).filter({ visible: true });
+      const words = "Dear Lena, I have been thinking about the seed swap";
+      const kept = async (when) => { if ((await box.first().inputValue()) !== words) throw new Error(`the letter was gone ${when}`); };
+      await mara.writes(box, words);
+      const upright = page.viewportSize();
+      await page.setViewportSize({ width: upright.height, height: upright.width });
+      await kept("on its side");
+      await page.setViewportSize(upright);
+      await kept("after turning back");
+      await mara.press(mara.button("Back to inbox"), "Back to inbox");
+      await mara.press(page.getByText(PEOPLE.neighbour.name), "the conversation");
+      await kept("after a look at the inbox");
+      await box.fill("");
+    }, { after: inbox });
+  }
+
+  // The other person, on a screen of her own. What she does here is only there
+  // for Mara to meet.
+  const lena = (await arrive({ walk: "member", screen, openId: PEOPLE.neighbour.openId })).page;
+  const lenaWrites = async (words) => {
+    await lena.goto(`${BASE}/messages`);
+    await lena.getByText(PEOPLE.member.name).filter({ visible: true }).first().click();
+    await lena.getByPlaceholder(/^Write a message/).fill(words);
+    await lena.getByRole("button", { name: "Send", exact: true }).click();
+  };
+
+  await mara.step("Is written to while they are away, and looks under the bell", "who wrote, and one press to the message", async () => {
+    await mara.open("/community");
+    await lenaWrites("Bring a coat, the barn is cold.");
+    await lena.getByText("Bring a coat, the barn is cold.", { exact: true }).last().waitFor();
+    // The bell gives somebody who is reading along five seconds.
+    await page.waitForTimeout(7000);
+    await mara.open("/community");
+    await mara.press(mara.button(/^Notifications, \d+ unread/), "the bell");
+    await mara.press(page.getByText(`${PEOPLE.neighbour.name} wrote to you`), `${PEOPLE.neighbour.name} wrote to you`);
+    await mara.seesAtOnce(page.getByText("Bring a coat, the barn is cold.", { exact: true }).last(), "the message");
+  }, { after: inbox });
+
+  const muted = await mara.step("Mutes that person", "a line that says they can't answer", async () => {
+    await mara.press(mara.button(/^More about your conversation with/), "the conversation's menu");
+    await mara.press(page.getByRole("menuitem", { name: "Mute this person" }), "Mute this person");
+    await mara.seesAtOnce(/^You muted Lena Brandt/, "the line about the mute");
+    await lenaWrites("Are you there?");
+    await lena.getByText("This person isn't taking messages from you.").waitFor().catch(() => { throw new Error("the muted person was not told kindly that their message can't be sent"); });
+  }, { after: inbox });
+
+  await mara.step("Unmutes them", "the line is gone", async () => {
+    await mara.press(mara.button(/^More about your conversation with/), "the conversation's menu");
+    await mara.press(page.getByRole("menuitem", { name: "Unmute this person" }), "Unmute this person");
+    await mara.noLongerSees(/^You muted Lena Brandt/, "the line about the mute");
+  }, { after: muted });
+
+  await mara.step("Reports them", "a word that the report arrived", async () => {
+    await mara.press(mara.button(/^More about your conversation with/), "the conversation's menu");
+    await mara.press(page.getByRole("menuitem", { name: "Report" }), "Report");
+    const box = mara.dialog(/^Report Lena Brandt/);
+    await mara.press(box.getByText("Something else"), "Something else");
+    await mara.writes(box.getByLabel(/^What happened/), "This is a walk, and Lena is lovely.");
+    await mara.press(box.getByRole("button", { name: "Send report" }), "Send report");
+    await mara.seesAtOnce(/^Thank you\. Your report is with/, "the thanks");
   }, { after: inbox });
 
   await mara.step("Starts a conversation with someone new", "an open conversation with them", async () => {

@@ -61,6 +61,8 @@ export const PROCEDURE_LIMITS: Readonly<Record<string, ProcedureLimit>> = {
   "forum.deleteReply": perMinute(10),
   "forum.toggleLike": perMinute(30),
   "messages.messages.send": perMinute(50),
+  // Each one holds a line to the database while it waits for the last.
+  "messages.conversations.getOrCreate": perMinute(20),
 
   // Profiles
   "forum.updateProfile": perMinute(10),

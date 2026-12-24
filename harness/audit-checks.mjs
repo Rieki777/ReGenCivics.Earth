@@ -1198,13 +1198,57 @@ export function installAuditLib() {
     const r = layer.getBoundingClientRect();
     return !!layer.closest("[aria-modal='true'], [data-sonner-toaster]") || modalDialog(layer) || (r.width >= innerWidth * 0.95 && r.height >= innerHeight * 0.95);
   };
+  /**
+   * A control that something of its own page or window lies over. Miss that
+   * taught this: the crest's box in the phone's Home menu moved up over the
+   * cross, "Your profile" and "Sign In". They looked perfect and did nothing,
+   * and the check below only asked about other bars (review of PR 298,
+   * 2026-12-23). Asked at the middle and halfway to each side, so a badge on
+   * a corner or a mark on one end passes.
+   */
+  const coveredInPlace = (el, r, own) => {
+    if (el.matches("input[type=radio], input[type=checkbox], input[type=file]") || r.width < 8 || r.height < 8) return null;
+    let over = null;
+    for (const at of [0.25, 0.5, 0.75]) {
+      const x = r.left + r.width * at, y = r.top + r.height / 2;
+      if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return null;
+      for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+        const cs = getComputedStyle(n);
+        const b = n.getBoundingClientRect();
+        if ((cs.overflowY !== "visible" && (y < b.top || y > b.bottom)) || (cs.overflowX !== "visible" && (x < b.left || x > b.right))) return null;
+      }
+      const hit = document.elementFromPoint(x, y);
+      if (!hit || el.contains(hit) || hit.contains(el) || pinnedBy(hit) !== own || hit.closest("label")?.contains(el) || hit.closest("label")?.control === el) return null;
+      over = hit;
+    }
+    return `covered: "${label(el)}" lies under "${label(over)}" in its own place, so a tap on it does nothing`;
+  };
+  /** Every control on the page and in what is open over it, each brought onto the screen first. */
+  function coveredInPlaces() {
+    const from = scrollY;
+    const failures = [];
+    for (const el of document.querySelectorAll(PRESSABLE)) {
+      if (!visible(el) || el.matches(":disabled, [aria-disabled='true']") || el.closest("[aria-hidden='true'], [inert]") || opacityOf(el) < 0.05) continue;
+      const own = pinnedBy(el);
+      let r = el.getBoundingClientRect();
+      if (!own && (r.top < innerHeight * 0.2 || r.bottom > innerHeight * 0.8)) {
+        window.scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight / 2, behavior: "instant" });
+        r = el.getBoundingClientRect();
+      }
+      const under = coveredInPlace(el, r, own);
+      if (under) failures.push(under);
+    }
+    window.scrollTo({ top: from, behavior: "instant" });
+    return failures;
+  }
   function coveredControls() {
     const failures = [];
     for (const el of document.querySelectorAll(PRESSABLE)) {
       if (!visible(el) || el.matches(":disabled, [aria-disabled='true']") || el.closest("[aria-hidden='true'], [inert]")) continue;
       const own = pinnedBy(el);
-      if (!own || opacityOf(el) < 0.05) continue;
+      if (opacityOf(el) < 0.05) continue;
       const r = el.getBoundingClientRect();
+      if (!own) continue;
       // The middle and a point near each end of the long side. Miss that
       // taught this: Scroll to top lay on the left end of the full-width
       // Apply button on phones, the middle was clear, and the check passed
@@ -1441,7 +1485,7 @@ export function installAuditLib() {
     ...(it.missed ? [it.missed] : []),
   ]);
 
-  window.__audit = { auditPage, snapFocusables, checkActiveFocus, coveredControls, keysTaken, scorePictureShot, pictureLines, picturesLeft, bringPicture, pictureMissed, pictureFindings };
+  window.__audit = { auditPage, snapFocusables, checkActiveFocus, coveredControls, coveredInPlaces, keysTaken, scorePictureShot, pictureLines, picturesLeft, bringPicture, pictureMissed, pictureFindings };
   window.__audit.floatingOverWords = floatingOverWords;
 }
 
@@ -1703,6 +1747,7 @@ export async function runPageChecks(page, rootSel) {
   await settlePictures(page);
   const failures = await page.evaluate((sel) => window.__audit.auditPage(sel), rootSel);
   failures.push(...(await sampleOverPictures(page)));
+  failures.push(...(await page.evaluate(() => window.__audit.coveredInPlaces())));
   // Pinned controls come and go with scrolling (the sticky main button shows
   // after 400px), so look for covered ones at the top, middle and foot.
   for (const at of [0, 0.5, 1]) {

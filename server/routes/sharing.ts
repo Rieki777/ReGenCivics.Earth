@@ -15,6 +15,7 @@ import { shareEvents, referrals, users } from "../../drizzle/schema";
 import { eq, and, desc, sql, isNull, gte, lte } from "drizzle-orm";
 import { decodeInviteCode } from "@shared/inviteCode";
 import { isMissingSchema } from "../lib/schemaTolerance";
+import { isDuplicate } from "../lib/isDuplicate";
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -39,12 +40,6 @@ async function whenTablesExist<T>(fallback: T, work: () => Promise<T>): Promise<
     if (isMissingSchema(err)) return fallback;
     throw err;
   }
-}
-
-/** Drizzle wraps the driver's error, so the code can sit on its cause. */
-function isDuplicate(err: unknown): boolean {
-  const own = err as { code?: string; cause?: { code?: string } } | null;
-  return own?.code === "ER_DUP_ENTRY" || own?.cause?.code === "ER_DUP_ENTRY";
 }
 
 export const sharingRouter = router({

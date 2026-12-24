@@ -2,7 +2,7 @@
  * A page opened at a section (/season-schedule#weeks) stops there, and stays
  * there while it settles, until the person moves.
  */
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { ScrollToTop } from "./ScrollToTop";
 
@@ -43,6 +43,37 @@ it("waits for the section, then goes back to it each time the page changes heigh
   // The page has settled. A list someone opens later moves nothing.
   vi.advanceTimersByTime(5_000);
   expect(grow).toBeNull();
+});
+
+it("a tap before the section is there is a first visitor closing the welcome: the page still opens at it", () => {
+  render(<ScrollToTop />);
+  fireEvent(window, new Event("pointerdown"));
+  section();
+  vi.advanceTimersByTime(100);
+  expect(jump).toHaveBeenCalledTimes(1);
+});
+
+describe("when the page has moved with no input event", () => {
+  const scrolledTo = (y: number) => Object.defineProperty(window, "scrollY", { value: y, configurable: true });
+  const sectionAt = (top: number) => vi.spyOn(document.getElementById("weeks")!, "getBoundingClientRect").mockReturnValue({ top } as DOMRect);
+  afterEach(() => scrolledTo(0));
+  beforeEach(() => { section(); scrolledTo(900); sectionAt(96); render(<ScrollToTop />); });
+
+  it("lets go when a screen reader took the reader elsewhere", () => {
+    scrolledTo(1_400);
+    sectionAt(-404);
+    grow!();
+    expect(jump).toHaveBeenCalledTimes(1);
+    expect(grow).toBeNull();
+  });
+
+  it("holds on when the browser moved it to keep the section in place", () => {
+    scrolledTo(1_280);
+    grow!();
+    expect(jump).toHaveBeenCalledTimes(1);
+    grow!();
+    expect(jump).toHaveBeenCalledTimes(2);
+  });
 });
 
 it.each([["wheel", () => fireEvent.wheel(window)], ["touch", () => fireEvent.touchMove(window)], ["press", () => fireEvent(window, new Event("pointerdown"))], ["key", () => fireEvent.keyDown(window, { key: "Tab" })]])(

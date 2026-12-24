@@ -161,10 +161,14 @@ export async function setSeriesPaused(series: LiveSeries, paused: boolean, now: 
       if (!ids.length) {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "The old dates have passed. Pick new ones under Bring the sessions back." });
       }
-      // The pause promised a letter, and this is a return like any other.
+      // The pause promised a letter, so the first time this is a return like
+      // any other. After that the dates are the ones people had: the return
+      // stays the same one, whoever has its letter is not written to again,
+      // and a letter the pause cut short can go on with the rest.
       const key = seasonSettingKey(ACTIVE_SEASON, "return");
-      const before = parseSeasonReturn(await lockSetting(tx, key));
-      await saveSetting(tx, key, JSON.stringify({ id: Math.floor(now.getTime() / 1000), weeks: before?.weeks ?? {} }));
+      if (!parseSeasonReturn(await lockSetting(tx, key))) {
+        await saveSetting(tx, key, JSON.stringify({ id: Math.floor(now.getTime() / 1000), weeks: {} }));
+      }
     }
     if (ids.length) {
       await tx.update(events).set({ status: "upcoming" }).where(inArray(events.id, ids));

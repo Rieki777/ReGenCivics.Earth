@@ -89,6 +89,7 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
   /** Had the letter, and an admin has moved or cancelled a week in it since. */
   const outdated = data.sending ? 0 : list.filter((p) => p.outdated).length;
   const unheard = left - outdated - data.cameBack;
+  const holders = data.sent + outdated;
   const open = chosen === undefined ? (pressed && !outdated ? null : "letter") : chosen;
   // Afterwards, the letters shown are for the people still to be written to.
   const readers = pressed && left > 0 ? list.filter((p) => !p.fate) : list;
@@ -115,13 +116,24 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
         ) : pressed ? (
           <p className="flex items-start gap-2">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#7dd87d]" aria-hidden="true" />
-            Sent to {people(data.sent + outdated)}.
+            Sent to {people(holders)}.
             {unheard > 0 ? ` ${unheard === 1 ? "One person" : `${countWord(unheard)} people`} on the list ${unheard === 1 ? "has" : "have"} not had it yet.` : ""}
           </p>
         ) : (
           <p>Nobody has been told about these dates yet. This letter goes to {people(list.length)}, once each, when you send it.</p>
         )}
       </div>
+      {/* Right under the count: on a phone it sat below the screen, with the
+          button that pauses every session still on it. */}
+      {data.sending && (
+        <div className="mt-3">
+          <Button type="button" size="sm" variant="outline" className={OUTLINE_ON_DARK} disabled={stop.isPending} onClick={() => stop.mutate({ series })}>
+            <Square className="mr-2 h-3.5 w-3.5 fill-current" aria-hidden="true" />
+            {stop.isPending ? "Stopping" : "Stop sending"}
+          </Button>
+          <p className="mt-2 text-white/75">The sessions stay as they are. You can send it to the rest later.</p>
+        </div>
+      )}
       {outdated > 0 && (
         <p className="mt-2 text-amber-300">
           {outdated === 1 ? "One of them holds an old date" : `${countWord(outdated)} of them hold an old date`}: {weekList(data.outdatedWeeks)}{" "}
@@ -145,6 +157,12 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
         <p className="mt-2 text-white/85">
           {series === "season2" && "Wrong date? Pause Season 2 and pick again; that writes to nobody. "}
           {data.reminders.next && `The ${data.reminders.started ? "next" : "first"} reminder goes out ${dayName(data.reminders.next)}, so send this before then.`}
+        </p>
+      )}
+      {pressed && !data.sending && series === "season2" && holders > 0 && (
+        <p className="mt-2 text-white/85">
+          Wrong date? Pause Season 2 and pick again. {holders === 1 ? "The one person who has this letter then gets" : `The ${holders} who have this letter then get`}{" "}
+          one that says the new dates replace it. For a single week, change that session in the events list: this card then offers them its new date.
         </p>
       )}
       {data.failed.length > 0 && <p className="mt-2 text-amber-300">The mail service would not deliver to {data.failed.join(", ")}.</p>}
@@ -222,15 +240,6 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
         ))}
       </ul>
 
-      {data.sending && (
-        <div className="mt-4">
-          <Button type="button" size="sm" variant="outline" className={OUTLINE_ON_DARK} disabled={stop.isPending} onClick={() => stop.mutate({ series })}>
-            <Square className="mr-2 h-3.5 w-3.5 fill-current" aria-hidden="true" />
-            {stop.isPending ? "Stopping" : "Stop sending"}
-          </Button>
-          <p className="mt-2 text-white/75">The sessions stay as they are. You can send it to the rest later.</p>
-        </div>
-      )}
       {!data.sending && left > 0 && (
         <div className="mt-4">
           <AskFirst

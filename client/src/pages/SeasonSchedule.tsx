@@ -706,14 +706,13 @@ const WeeksSection = memo(function WeeksSection({
         ) : (
           <ol className="divide-y divide-white/10 mt-5">
             {upcoming.map((s) => (
-              <li key={s.week} className="py-3 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
-                <span className="flex flex-col">
-                  <span className="text-white font-medium">{s.title ?? `Week ${s.week}`}</span>
-                  <SessionBoardLink week={s.week} status={s.status} />
-                </span>
-                <span className="text-white/65 text-sm tabular-nums sm:text-right">
+              <li key={s.week} className="py-3">
+                {/* The day and hour first: they are what someone opens this list for. */}
+                <p className="text-white font-medium tabular-nums">
                   {formatLocalDate(s.start)}, {formatStartWithReference(s.start)}
-                </span>
+                </p>
+                <p className="text-white/85">{s.title ?? `Week ${s.week}`}</p>
+                <SessionBoardLink week={s.week} status={s.status} />
               </li>
             ))}
           </ol>

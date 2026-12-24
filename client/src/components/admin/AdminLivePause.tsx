@@ -38,24 +38,28 @@ const DESCRIPTION: Record<LiveSeries, string> = {
 
 /** What a pause does to people, said before it happens. On a phone the button sits right above the letter. */
 const PAUSE_QUESTION: Record<LiveSeries, string> = {
-  season2: "Pause Season 2? Every upcoming session is cancelled and its reminders stop. Coming back takes new dates and another letter.",
-  open_access: "Pause the Open Access sessions? Every upcoming session is cancelled and its reminders stop.",
+  season2: "Pause Season 2? Every upcoming session is cancelled and its reminders stop. Coming back takes new dates",
+  open_access: "Pause the Open Access sessions? Every upcoming session is cancelled and its reminders stop",
 };
 
 /**
- * Whether these cards belong above the events list: while Season 2 is paused,
- * until its letter has gone, and when a date in it has changed since, they are
- * what an admin came for. Seven new
- * event cards pushed them eight phone screens down. Once first they stay first,
- * so the card does not leave from under the admin who has just pressed Send.
+ * Whether these cards belong above the events list: while Season 2 is paused
+ * and while its letter still has someone to reach, they are what an admin came
+ * for. Seven new event cards pushed them eight phone screens down.
+ *
+ * Decided once, when both answers are in, and kept for the visit. A card that
+ * moved up when Pause was pressed left the Circle's Pause button under the
+ * same thumb, as if the press had failed.
  */
 export function useLivePauseFirst(): boolean {
   const pause = trpc.events.adminLivePause.useQuery({ series: "season2" });
   const letter = trpc.liveReturn.adminLetter.useQuery({ series: "season2" });
-  const now = !!pause.data?.paused || (!!letter.data?.ready && (letter.data.pressedAt == null || letter.data.outdatedWeeks.length > 0));
-  const [first, setFirst] = useState(false);
-  useEffect(() => { if (now) setFirst(true); }, [now]);
-  return first || now;
+  const [first, setFirst] = useState<boolean | null>(null);
+  const answered = !pause.isLoading && !letter.isLoading;
+  const data = letter.data?.ready ? letter.data : null;
+  const now = !!pause.data?.paused || (data != null && (data.pressedAt == null || data.sending || data.left > 0));
+  useEffect(() => { if (answered) setFirst((place) => place ?? now); }, [answered, now]);
+  return first ?? false;
 }
 
 function SeriesCard({ series }: { series: LiveSeries }) {
@@ -64,6 +68,9 @@ function SeriesCard({ series }: { series: LiveSeries }) {
   const standing = useRef<HTMLParagraphElement>(null);
   const isSeason = series === "season2";
   const state = trpc.events.adminLivePause.useQuery({ series });
+  const told = trpc.liveReturn.adminLetter.useQuery({ series: "season2" }, { enabled: isSeason });
+  /** Someone has the letter, so changing the dates takes another one. */
+  const letterOut = isSeason && !!told.data?.ready && told.data.sent > 0;
   const refresh = () => {
     void utils.events.adminLivePause.invalidate();
     void utils.events.livePause.invalidate();
@@ -116,7 +123,7 @@ function SeriesCard({ series }: { series: LiveSeries }) {
               ) : (
                 <AskFirst
                   label={`Pause ${label}`}
-                  question={PAUSE_QUESTION[series]}
+                  question={`${PAUSE_QUESTION[series]}${letterOut ? " and another letter" : ""}.`}
                   yes="Yes, pause"
                   pending={setPaused.isPending}
                   onYes={() => setPaused.mutate({ series, paused: true })}
@@ -136,7 +143,13 @@ function SeriesCard({ series }: { series: LiveSeries }) {
             )}
             {isSeason && (
               <>
-                <AdminSeasonReturn onBack={() => { refresh(); letter.current?.focus(); }} />
+                <AdminSeasonReturn
+                  onBack={() => {
+                    setPaused.reset(); // "Cancelled 7 upcoming sessions" is over: these have dates
+                    refresh();
+                    letter.current?.focus();
+                  }}
+                />
                 <AdminReturnLetter ref={letter} series="season2" />
               </>
             )}

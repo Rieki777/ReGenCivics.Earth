@@ -108,7 +108,7 @@ export default function EventDetail() {
   if (isLoading) {
     return (
       <PageWrapper>
-        <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#2d5a3d] to-[#1a472a] flex items-center justify-center">
+        <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#214731] to-[#1a472a] flex items-center justify-center">
           <Loader2 className="w-10 h-10 text-[#7dd87d] animate-spin" />
         </div>
       </PageWrapper>
@@ -118,7 +118,7 @@ export default function EventDetail() {
   if (error || !event) {
     return (
       <PageWrapper>
-        <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#2d5a3d] to-[#1a472a] flex items-center justify-center px-4">
+        <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#214731] to-[#1a472a] flex items-center justify-center px-4">
           <div className="text-center">
             <h1 className="text-2xl font-bold text-white mb-3">Event not found</h1>
             <p className="text-white/60 mb-6">This event may have been removed or the link is incorrect.</p>
@@ -152,7 +152,7 @@ export default function EventDetail() {
         title={`${event.title} | ReGen Civics`}
         description={event.description ?? `Join ${event.title} with ReGen Civics.`}
       />
-      <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#2d5a3d] to-[#1a472a]">
+      <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#214731] to-[#1a472a]">
         {/* Back nav */}
         <div className="container mx-auto max-w-3xl px-4 pt-6">
           <Link href="/schedule" className="inline-flex items-center gap-2 text-white/60 hover:text-[#7dd87d] transition-colors text-sm">
@@ -313,6 +313,9 @@ export default function EventDetail() {
                       {signupMutation.isPending ? '...' : 'Get Reminder'}
                     </button>
                   </form>
+                )}
+                {signupMutation.isError && (
+                  <p role="alert" className="mt-3 text-sm text-white">{signupMutation.error.message || "That didn't go through."} Your address is still here.</p>
                 )}
               </div>
             )}

@@ -56,6 +56,14 @@ import { AdminCallTaskBoard } from "@/components/admin/AdminCallTaskBoard";
 import Bounties from "@/pages/Bounties";
 import BountyDetail from "@/pages/BountyDetail";
 import Community from "@/pages/Community";
+import Messages from "@/pages/Messages";
+import { MobileMoreMenu } from "@/components/mobile/MobileMoreMenu";
+import { AudioProvider } from "@/contexts/AudioContext";
+import { ReGenGuideProvider } from "@/contexts/ReGenGuideContext";
+import { ConversationReport } from "@/components/ConversationReport";
+import { FocusAreaPicker } from "@/components/FocusAreaPicker";
+import { ProfileEditForm } from "@/components/ProfileEditForm";
+import { QuestDetailModal, questDetailsData } from "@/components/QuestDetailModal";
 import AllianceApplyStatus from "@/pages/AllianceApplyStatus";
 import ApplySuccess from "@/pages/ApplySuccess";
 import { AdminAllianceApplications } from "@/components/admin/AdminAllianceApplications";
@@ -94,6 +102,9 @@ import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import Opportunity from "@/pages/Opportunity";
 import LOI from "@/pages/LOI";
 import Fund from "@/pages/Fund";
+import Team from "@/pages/Team";
+import Connect from "@/pages/Connect";
+import Home from "@/pages/Home";
 import CookieConsent from "@/components/CookieConsent";
 import { COOKIE_CHOICE_KEY } from "@/lib/cookieChoice";
 import ShipCrew from "@/pages/ship/ShipCrew";
@@ -377,6 +388,22 @@ const ALLIANCE_APP = {
 
 const SIGNED_IN = { id: 1, name: "Ana Ribeiro", email: "ana@seedcommons.org", role: "user" };
 
+/** Two people writing to each other, the conversation already open. */
+const inConversation = (muted: boolean) => {
+  mockData["auth.me"] = SIGNED_IN;
+  const said = (id: number, senderId: number, content: string, more = {}) => ({ id, conversationId: 7, senderId, senderName: senderId === 1 ? "Ana Ribeiro" : "Lena Brandt", content, createdAt: new Date(Date.UTC(2026, 11, 21 + Math.floor(id / 3), 16, id)), deletedAt: null, ...more });
+  const talk = (id: number, name: string, content: string, senderId: number, unreadCount: number, isMuted = false) => ({ id, otherUser: { id, name, avatarUrl: null, muted: isMuted }, lastMessage: { content, senderId, createdAt: new Date(Date.UTC(2026, 11, 22, 16)) }, unreadCount, updatedAt: new Date(Date.UTC(2026, 11, 22, 16)) });
+  mockData["messages.conversations.list"] = [talk(7, "Lena Brandt", "Q&A on Saturday, and love the jars <3", 7, 0, muted), talk(8, "Joao Pereira", "The rye is up on the hill.", 1, 0), talk(9, "Aiko Mori", "Could the school have some of the bean seed?", 9, 3)];
+  mockData["messages.messages.list"] = { nextCursor: null, messages: [
+    said(5, 7, "Q&A on Saturday, and love the jars <3"),
+    said(4, 1, "Saturday works. I'll bring the jars & lids.\nThe big box is with Joao."),
+    said(3, 1, "", { deletedAt: new Date(Date.UTC(2026, 11, 22, 16)) }),
+    said(2, 7, "Here is how they dry them: https://seeds.example/how-we-dry-and-keep-bean-seed-through-a-wet-autumn?part=2&from=lena"),
+    said(1, 7, "I have the sieve for you. Is Saturday morning good?"),
+  ] };
+  window.history.replaceState({}, "", `${window.location.pathname}${window.location.search}${window.location.search ? "&" : "?"}conversation=7${window.location.hash}`);
+};
+
 /** The pause switches on Admin > Events, as the site reads them. */
 const setLivePause = (paused: boolean) => { mockData["events.livePause"] = { season2: paused, open_access: paused }; };
 const setCirclePause = (paused: boolean) => {
@@ -486,6 +513,25 @@ function setReturnLetter(over: Record<string, unknown> = {}) {
 }
 
 const AdminPanel = ({ children }: { children: ReactNode }) => <div className="bg-[#f0ebe3] p-4">{children}</div>;
+
+/** The page as a link to one of its sections opens it. */
+function openAt(id: string) {
+  history.replaceState(null, "", `${location.pathname}${location.search}#${id}`);
+}
+
+/**
+ * The app opening such a link: the page's own code arrives while ScrollToTop
+ * is waiting for the section. Drawn together, the jump came first and the
+ * sections that then stayed invisible were never seen here (2026-12-23).
+ */
+function Late({ children }: { children: ReactNode }) {
+  const [here, setHere] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setHere(true), 500);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return <div className="-m-6"><ScrollToTop />{here && children}</div>;
+}
 
 /** A finished letter's own styles and body, inside the harness, so the audit reads its words too. */
 function Letter({ html }: { html: string }) {
@@ -1824,6 +1870,11 @@ export const STORIES: Record<string, Story> = {
             missing file with a page, status 200), beside two that come from
             the live site, at the new address and the old one. */}
         <div className="flex gap-3">
+          <div className="relative h-20 w-64 border">
+            <button type="button" className="absolute right-1 top-1 h-11 w-24 bg-white text-black">Bad: under a box</button>
+            <button type="button" className="absolute left-1 top-1 z-20 h-11 w-24 bg-white text-black">Good: over a box</button>
+            <div className="absolute inset-0 z-10" />
+          </div>
           <img src="/images/audit-selftest-missing.webp" alt="Bad: a picture that never arrives" className="h-11 w-11" />
           <SelfTestNeverAnswers />
           <img src="/api/img?url=https%3A%2F%2Fassets.regencivics.earth%2Fcore%2Fcore-crest-128.webp&w=128" alt="Good: a picture through the image proxy" className="h-11 w-11" />
@@ -2960,9 +3011,23 @@ export const STORIES: Record<string, Story> = {
     render: () => <div className="-m-6"><SeasonSchedule /></div>,
   },
   "season-schedule-from-letter": {
-    title: "/season-schedule as the button in the letter about new dates opens it, at #weeks",
-    setup: () => { setSeasonBack(); history.replaceState(null, "", `${location.pathname}${location.search}#weeks`); },
-    render: () => <div className="-m-6"><ScrollToTop /><SeasonSchedule /></div>,
+    title: "/season-schedule as the button in the letter about new dates opens it, at #weeks, on a slow phone",
+    setup: () => { setSeasonBack(); openAt("weeks"); },
+    render: () => <Late><SeasonSchedule /></Late>,
+  },
+  "interop-from-letter": {
+    title: "/interop-sessions as the button in the Circle's letter opens it, at #sessions, on a slow phone",
+    setup: () => {
+      setClock(BACK_NOW);
+      setInteropData();
+      mockData["events.livePause"] = { season2: false, open_access: true };
+      mockData["interopSessions.schedule"] = {
+        slot: "wed", pinned: false, paused: false, members: 2,
+        sessions: CIRCLE_FACTS.sessions.map((s, i) => ({ id: 160 + i, startTime: s.start })),
+      };
+      openAt("sessions");
+    },
+    render: () => <Late><InteropSessions /></Late>,
   },
   "season-schedule-by-hand": {
     title: "/season-schedule with a time the organizers set: no vote",
@@ -3853,6 +3918,35 @@ export const STORIES: Record<string, Story> = {
     ),
   },
 
+  /**
+   * Whole pages from the live audit of every route (2026-12-24), so what it
+   * found on them stays fixed: /team (and /about, which sends there), /connect
+   * and the home page, signed out.
+   */
+  "team-page": {
+    title: "/team: the roles, how they work together, and how to apply",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><Team /></div>,
+  },
+  "connect-page": {
+    title: "/connect: what brings you here, and the form",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><Connect /></div>,
+  },
+  "home-page": {
+    title: "/: the home page, signed out",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><Home /></div>,
+  },
+  "home-page-full": {
+    title: "/: the full landing page, signed in, the welcome dismissed",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      try { localStorage.setItem("regen_civics_onboarding_dismissed", "true"); } catch { /* storage blocked */ }
+    },
+    render: () => <div className="-m-6"><Home /></div>,
+  },
+
   /** /ship/crew before the village is up: the door reads "opening soon". */
   "ship-crew-shut": {
     title: "/ship/crew: Join the Crew, door shut",
@@ -4416,6 +4510,84 @@ export const STORIES: Record<string, Story> = {
     title: "/sign-in: the words stay on the page when the dialog is closed",
     setup: signInAt({ problem: "busy", returnTo: SIGN_IN_PLACE }),
     render: () => <CloseDialogOnce><SignIn /></CloseDialogOnce>,
+  },
+  /** /messages: a conversation with somebody they muted, links, a deleted message and a long word. */
+  "messages-thread": {
+    title: "/messages: a conversation, with somebody they muted",
+    theme: "dark",
+    setup: () => inConversation(true),
+    render: () => <div className="-m-6"><Toaster /><Messages /></div>,
+  },
+  // The next two are opened by a step in audit.mjs.
+  "messages-search": {
+    title: "/messages: words found in the messages",
+    theme: "dark",
+    setup: () => {
+      inConversation(false);
+      mockData["messages.messages.search"] = [{ messageId: 5, conversationId: 7, senderName: "Lena Brandt", snippet: "Q&A on Saturday, and love the jars <3", createdAt: new Date(Date.UTC(2026, 11, 22, 16)) }];
+    },
+    render: () => <div className="-m-6"><Messages /></div>,
+  },
+  "messages-menu": {
+    title: "/messages: the menu of a conversation",
+    theme: "dark",
+    setup: () => inConversation(false),
+    render: () => <div className="-m-6"><Messages /></div>,
+  },
+  "messages-not-loaded": {
+    title: "/messages: neither the list nor the conversation loaded",
+    theme: "dark",
+    setup: () => {
+      inConversation(false);
+      mockData["messages.conversations.list.error"] = true;
+      mockData["messages.messages.list.error"] = true;
+    },
+    render: () => <div className="-m-6"><Messages /></div>,
+  },
+  "quest-window": {
+    title: "/quest: the first quest's window",
+    theme: "dark",
+    render: () => <QuestDetailModal quest={questDetailsData["quest-0"]!} isOpen onClose={() => {}} />,
+  },
+  "profile-settings": {
+    title: "/profile, Settings: the form and the focus areas",
+    theme: "dark",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["userProfiles.getMe"] = { displayName: "Ana Ribeiro", bio: JSON.stringify({ role: "Seed keeper", soul: "What the soil remembers.", desires: "", gifts: "" }), location: "Coimbra, Portugal", website: "https://seedcommons.example", questInterests: "Food, beekeeping, Water Systems", path: "player" };
+      mockData["playerProfiles.getFocusAreas"] = ["water-systems"];
+    },
+    render: () => <ProfileGround><div className="glass-panel rounded-xl p-6"><ProfileEditForm /></div><FocusAreaPicker /></ProfileGround>,
+  },
+  "messages-report": {
+    title: "/messages: reporting the other person",
+    theme: "dark",
+    setup: () => { mockData["auth.me"] = SIGNED_IN; },
+    render: () => <ConversationReport conversationId={7} name="Lena Brandt" onClose={() => {}} />,
+  },
+
+  // The phone's Home menu: its cross and Sign In lay under the crest (2026-12-23).
+  "home-menu": {
+    title: "The Home menu on a phone, for a visitor",
+    theme: "dark",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <AudioProvider><ReGenGuideProvider><MobileMoreMenu open onClose={() => {}} /></ReGenGuideProvider></AudioProvider>,
+  },
+  "home-menu-member": {
+    title: "The Home menu on a phone, signed in",
+    theme: "dark",
+    setup: () => { mockData["auth.me"] = SIGNED_IN; },
+    render: () => <AudioProvider><ReGenGuideProvider><MobileMoreMenu open onClose={() => {}} /></ReGenGuideProvider></AudioProvider>,
+  },
+  "messages-refused": {
+    title: "/messages: Message pressed beside somebody who muted them",
+    theme: "dark",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      window.history.replaceState({}, "", `${window.location.search}&userId=9004`);
+      mockData["messages.conversations.getOrCreate.refuses"] = "This person isn't taking messages from you.";
+    },
+    render: () => <div className="-m-6"><Messages /></div>,
   },
   // The next four are finished by a step in audit.mjs: an email typed and sent.
   "sign-in-sent": {

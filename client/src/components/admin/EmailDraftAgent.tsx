@@ -82,7 +82,10 @@ export function EmailDraftAgent({
   const starters = variant === "newsletter" ? NEWSLETTER_STARTERS : APPLICATION_STARTERS;
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    // Nothing said yet: opening Outbound used to glide down to this empty chat,
+    // past the letter people came to write.
+    if (!turns.length && !draft.isPending) return;
+    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [turns, draft.isPending]);
 
   const send = async (text: string) => {

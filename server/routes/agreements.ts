@@ -6,6 +6,7 @@ import { getDb } from "../db";
 import { eq } from "drizzle-orm";
 import { communityAgreements, forumCategories } from "../../drizzle/schema";
 import { sanitizeInput } from "../_core/security";
+import { writingProcedure } from "../lib/mayWrite";
 
 export const agreementsRouter = router({
   // List agreements (public)
@@ -31,7 +32,7 @@ export const agreementsRouter = router({
   }),
 
   // Submit a new agreement proposal (authenticated)
-  create: protectedProcedure
+  create: writingProcedure
     .input(z.object({
       title: z.string().min(3).max(300),
       description: z.string().min(10).max(5000),

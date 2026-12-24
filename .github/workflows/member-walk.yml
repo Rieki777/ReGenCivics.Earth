@@ -84,7 +84,7 @@ jobs:
     if: ${{ !inputs.audit }}
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -131,6 +131,12 @@ jobs:
         run: |
           node scripts/member-walk/fresh.mjs
           node scripts/member-walk/serve.mjs node scripts/member-walk/run.mjs --walk ${{ matrix.who }} --screen phone
+
+      - name: On a phone with its browser's bars showing
+        if: ${{ !cancelled() }}
+        run: |
+          node scripts/member-walk/fresh.mjs
+          node scripts/member-walk/serve.mjs node scripts/member-walk/run.mjs --walk ${{ matrix.who }} --screen short
 
       - name: On a computer
         if: ${{ !cancelled() }}

@@ -39,7 +39,7 @@ describe("the Season's letter", () => {
   });
 
   it("says who writes, who gets a reminder, and where to answer, since nobody reads replies", () => {
-    expect(said).toContain("Projects in the Season, and anyone who asked for one, get a reminder");
+    expect(said).toContain("Projects in the Season get a reminder with the link before each session. So does anyone who asked for one, for the session they chose.");
     expect(said).toContain("The ReGen Civics Team");
     expect(said).toContain("Questions? Use our Connect form . We don't read replies to this address.");
     expect(html(person)).toContain('href="https://regencivics.earth/connect?path=something_else"');
@@ -47,7 +47,7 @@ describe("the Season's letter", () => {
 
   it("has one button, to the dates in the reader's own time with the calendar beside them, and this person's own way to stop", () => {
     expect(html(person).match(/class="rc-button" href="[^"]+"/g)).toEqual(['class="rc-button" href="https://regencivics.earth/season-schedule#weeks"']);
-    expect(said).toContain("See these in your own time You can add them to your calendar there, and it keeps up if a date changes.");
+    expect(said).toContain("See these in your time zone You can add them to your calendar there, and it keeps up if a date changes.");
     expect(html(person)).not.toMatch(/calendar\.google|webcal|\.ics|Outlook/);
     expect(html(person)).toContain('href="https://regencivics.earth/email-preferences?token=a&amp;mute=season2"');
     expect(said).toContain("Your project is in the Season. Stop these emails");
@@ -75,13 +75,18 @@ it("the Circle's letter keeps its own promise: the new time, first", () => {
   expect(said).toContain("The Circle meets Wednesdays, 4:00pm PT, every week. The next sessions are on these dates, in Pacific time");
   expect(said).toContain("We said we would write to you first with the new time, and here it is.");
   expect(said).toContain("Leave the Circle");
-  expect(html(person)).toContain('class="rc-button" href="https://regencivics.earth/interop-sessions"');
+  expect(html(person)).toContain('class="rc-button" href="https://regencivics.earth/interop-sessions#sessions"');
+  // Every date is the Circle's, so its name is not under each one.
+  expect(said.match(/Interoperability Circle/g)!.length).toBeLessThan(5);
 });
 
 it("UTC is given once, however the sessions fall", () => {
   const at = (...iso: string[]) => utcNote(iso.map((d) => new Date(d)));
   expect(at("2027-01-27T18:00:00Z")).toBe("18:00 UTC");
   expect(at("2027-01-27T18:00:00Z", "2027-02-04T20:00:00Z", "2027-02-10T18:00:00Z")).toBe("the first at 18:00 UTC");
+  // The Circle's Wednesdays at 4pm Pacific are Thursdays in UTC, until the clocks change.
+  expect(at("2027-01-28T00:00:00Z", "2027-02-04T00:00:00Z")).toBe("00:00 UTC the next day");
+  expect(at("2027-03-11T00:00:00Z", "2027-03-17T23:00:00Z")).toBe("00:00 UTC the next day, and 23:00 UTC the same day from March 17");
 });
 
 it("names the sessions that start an hour off in Europe, also when they are the last ones", () => {

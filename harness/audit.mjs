@@ -75,6 +75,38 @@ const showLetter = (words, title = "The letter as people will read it") => async
   await page.waitForTimeout(500);
 };
 
+/**
+ * A letter's one button promises the dates in your own time with the calendar
+ * beside them, so both are on the first screen, above the bottom bar of a
+ * short phone, and can be SEEN. Two misses taught this. The page stopped at a
+ * list drawn before the vote above it. And on a slow phone it opened on an
+ * empty dark screen: the dates were in place at opacity 0, which a check of
+ * positions passes (reveal.test.tsx). Hence SLOWED below.
+ */
+const opensAt = (id, story) => async (page) => {
+  const { width, height } = page.viewportSize();
+  const section = page.locator(`#${id}`);
+  await section.waitFor({ state: "attached", timeout: 60_000 });
+  const seen = await section.evaluate(async (el) => {
+    const shown = () => {
+      for (let node = el; node; node = node.parentElement) if (Number(getComputedStyle(node).opacity) < 0.99) return false;
+      return true;
+    };
+    for (let i = 0; i < 60 && !shown(); i++) await new Promise((r) => setTimeout(r, 100));
+    return shown();
+  });
+  await page.screenshot({ path: path.join(SHOTS, `${story}.arrival.${width < 768 ? "mobile" : "desktop"}.png`) });
+  if (!seen) throw new Error(`#${id} is there and stays invisible`);
+  const bottom = width < 768 ? 599 : height - 80;
+  // A row opens with its date, so the first 40px of the first one hold it.
+  for (const [what, el] of [["calendar button", section.getByRole("link", { name: "Google Calendar" })], ["first date", section.getByRole("listitem").first()]]) {
+    const box = await el.boundingBox();
+    if (!box || box.y < 0 || box.y + 40 > bottom) throw new Error(`the ${what} is not on the screen the letter's button opens: ${JSON.stringify(box)}`);
+  }
+};
+/** Stories opened as a slow phone opens them: how many times slower than this machine. */
+const SLOWED = { "season-schedule-from-letter": 4, "interop-from-letter": 4 };
+
 /** Story-specific steps before measuring (e.g. try to send so the errors show). */
 const BEFORE = {
   // Bringing Season 2 back (ADR-97): a time the admin sets, on an evening that
@@ -90,18 +122,8 @@ const BEFORE = {
     await page.getByLabel("First date").fill("");
     await page.getByText("Pick the first date.").waitFor();
   },
-  // The letter's one button promises the dates in your own time with the
-  // calendar beside them, so both are on the first screen, above the phone's
-  // bottom bar. The page used to stop at a list drawn before the vote above it.
-  "season-schedule-from-letter": async (page) => {
-    const { width, height } = page.viewportSize();
-    await page.screenshot({ path: path.join(SHOTS, `season-schedule-from-letter.arrival.${width < 768 ? "mobile" : "desktop"}.png`) });
-    const weeks = page.locator("#weeks");
-    for (const [what, el] of [["calendar button", weeks.getByRole("link", { name: "Google Calendar" })], ["first date", weeks.getByRole("listitem").first()]]) {
-      const box = await el.boundingBox();
-      if (!box || box.y < 0 || box.y + box.height > height - 80) throw new Error(`the ${what} is not on the screen the letter's button opens: ${JSON.stringify(box)}`);
-    }
-  },
+  "season-schedule-from-letter": opensAt("weeks", "season-schedule-from-letter"),
+  "interop-from-letter": opensAt("sessions", "interop-from-letter"),
   "admin-return-letter": showLetter("Wednesday, March 17 at 10:00 AM PDT"),
   "admin-circle-return-letter": showLetter("The Circle is back"),
   "admin-return-letter-again": showLetter("These dates replace the ones in our letter of January 15.", "The letter for people who had an earlier one"),
@@ -121,6 +143,18 @@ const BEFORE = {
     await page.getByRole("checkbox", { name: /may have asked/ }).check();
     await page.getByRole("button", { name: "Send to 8 people" }).click();
     await page.getByRole("button", { name: "Yes, send it" }).waitFor();
+  },
+  "messages-search": async (page) => {
+    // On a phone the conversation covers the list, and the way back is its arrow.
+    const back = page.getByRole("button", { name: "Back to inbox" });
+    if (await back.isVisible()) await back.click();
+    await page.getByPlaceholder("Search messages").fill("Saturday");
+    await page.getByRole("button", { name: /love the jars/ }).waitFor();
+  },
+  // /messages: the menu with Mute and Report.
+  "messages-menu": async (page) => {
+    await page.getByRole("button", { name: /^More about your conversation with/ }).click();
+    await page.getByRole("menuitem", { name: "Report" }).waitFor();
   },
   // /bounties: the proposal sent blank, so its messages show, and a filter
   // nothing matches.
@@ -512,11 +546,19 @@ for (const story of stories) {
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     watchPictures(page);
+    const slow = async (rate) => (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate });
+    if (SLOWED[story]) await slow(SLOWED[story]);
     await page.goto(`http://localhost:${port}/?story=${story}`, { waitUntil: "networkidle", timeout: LOAD_MS });
     await page.waitForSelector(`[data-harness-story="${story}"]`, { timeout: LOAD_MS, state: "attached" });
     await useStoryTheme(page);
     await page.waitForTimeout(400);
-    if (BEFORE[story]) await BEFORE[story](page);
+    // A story that crashed is a readable box of code, and passed. Miss that
+    // taught this: the Home menu's story had no music provider, and its crash
+    // read fine on a computer (review of PR 298, 2026-12-23).
+    const crash = await page.locator("[data-harness-crash]").first().textContent({ timeout: 100 }).catch(() => null);
+    if (crash) errors.push(`the story crashed: ${crash.split("\n")[0].slice(0, 160)}`);
+    if (!crash && BEFORE[story]) await BEFORE[story](page);
+    if (SLOWED[story]) await slow(1);
     await revealAll(page);
     const failures = [...errors.map((e) => `page error: ${e}`), ...(await runPageChecks(page, ROOT))];
     // Keyboard focus is checked once, at desktop width.

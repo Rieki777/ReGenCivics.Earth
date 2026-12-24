@@ -76,6 +76,9 @@ export function WizardRadialMenu() {
   const currentPath = location.split("?")[0].replace(/\/$/, "") || "/";
   const onCommunity = currentPath === "/community" || currentPath.startsWith("/community/");
   const onQuest = currentPath === "/quest" || currentPath.startsWith("/quest/");
+  // The box to write in sits right above the tab bar there, and this button
+  // covered its Send.
+  const onMessages = currentPath === "/messages" || currentPath.startsWith("/messages/");
   const onProfile = currentPath === "/profile" || currentPath.startsWith("/profile/");
   // Land-steward and investor routes get a Tools shortcut in the command
   // center, since the tools library is most useful to those two journeys.
@@ -256,7 +259,7 @@ export function WizardRadialMenu() {
           sheet's send button (useModalOpen). */}
       <div
         data-testid="shortcuts-dock"
-        className={`fixed right-4 z-[60] md:hidden flex flex-col items-end pointer-events-none ${modalOpen ? "hidden" : ""}`}
+        className={`fixed right-4 z-[60] md:hidden flex flex-col items-end pointer-events-none ${modalOpen || onMessages ? "hidden" : ""}`}
         style={{
           bottom: "calc(env(safe-area-inset-bottom, 0px) + 3.5rem)",
         }}

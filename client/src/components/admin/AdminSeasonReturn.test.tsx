@@ -284,7 +284,10 @@ describe("the letter", () => {
     expect(letter().queryByRole("button", { name: /Send to|Yes, send it/ })).toBeNull();
     // The decision is made, so the letter folds away. It is one press from here.
     expect(letter().getByRole("button", { name: "Read the letter" })).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(letter().getByRole("button", { name: "Stop sending" }));
+    // Right under the count, before the list of who gets it.
+    const stop = letter().getByRole("button", { name: "Stop sending" });
+    expect(stop.compareDocumentPosition(letter().getByText("Accepted projects in the Season")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(stop);
     expect(sent("liveReturn.adminStopLetter")).toEqual([{ series: "season2" }]);
     expect(sent("events.adminSetLivePause")).toEqual([]);
   });
@@ -292,6 +295,7 @@ describe("the letter", () => {
   it("afterwards, or once stopped, it says who has it, who can't get it, and offers the ones left", () => {
     show({ pressedAt: "2026-12-23T17:00:00Z", sent: 1, left: 1, failed: ["old@example.org"] });
     expect(text()).toContain("Sent to 1 person. One person on the list has not had it yet.");
+    expect(text()).toContain("Wrong date? Pause Season 2 and pick again. The one person who has this letter then gets one that says the new dates replace it. For a single week, change that session in the events list");
     expect(letter().queryByRole("button", { name: "Stop sending" })).toBeNull();
     expect(text()).toContain("The mail service would not deliver to old@example.org.");
     expect(letter().getByRole("button", { name: "Send to 1 person" })).toBeInTheDocument();
@@ -304,22 +308,61 @@ it("pausing asks first: on a phone the button sits right above the letter", () =
   render(<AdminLivePause />);
   fireEvent.click(screen.getByRole("button", { name: "Pause Season 2" }));
   expect(sent("events.adminSetLivePause")).toEqual([]);
-  expect(text()).toContain("Coming back takes new dates and another letter.");
+  // No letter has gone out, so pausing writes to nobody and costs no letter.
+  expect(text()).toContain("Coming back takes new dates.");
   fireEvent.click(screen.getByRole("button", { name: "Yes, pause" }));
   expect(sent("events.adminSetLivePause")).toEqual([{ series: "season2", paused: true }]);
 });
 
-it("the card goes above the events list while Season 2 is paused or its letter waits, and stays there", () => {
-  const { result, rerender } = renderHook(() => useLivePauseFirst());
-  expect(result.current).toBe(true);
-  mockData["events.adminLivePause"] = { paused: false, sessions: [] };
-  mockData["liveReturn.adminLetter"] = { ...LETTER, pressedAt: "2026-12-23T17:00:00Z" };
-  rerender();
-  // It does not leave from under the admin who has just pressed Send.
-  expect(result.current).toBe(true);
-  expect(renderHook(() => useLivePauseFirst()).result.current).toBe(false);
-  mockData["liveReturn.adminLetter"] = LETTER;
-  expect(renderHook(() => useLivePauseFirst()).result.current).toBe(true);
+it("pausing once the letter is out says that coming back takes another", () => {
+  mockData["events.adminLivePause"] = { paused: false, sessions: [{ id: 1, title: "Week 7", startTime: "2027-01-06T18:00:00Z", status: "upcoming" }] };
+  mockData["liveReturn.adminState"] = { ...RETURN_STATE, canReturn: false };
+  mockData["liveReturn.adminLetter"] = { ...LETTER, pressedAt: "2026-12-23T17:00:00Z", sent: 3, left: 0 };
+  render(<AdminLivePause />);
+  fireEvent.click(screen.getByRole("button", { name: "Pause Season 2" }));
+  expect(text()).toContain("Coming back takes new dates and another letter.");
+});
+
+describe("where the card sits", () => {
+  const place = () => renderHook(() => useLivePauseFirst()).result.current;
+  const running = { paused: false, sessions: [] };
+  const done = { ...LETTER, pressedAt: "2026-12-23T17:00:00Z", sent: 3, left: 0 };
+
+  it("above the events list while Season 2 is paused, and while its letter has someone to reach", () => {
+    expect(place()).toBe(true);
+    mockData["events.adminLivePause"] = running;
+    for (const letter of [LETTER, { ...done, sending: true, left: 2 }, { ...done, left: 2 }]) {
+      mockData["liveReturn.adminLetter"] = letter;
+      expect(place()).toBe(true);
+    }
+    mockData["liveReturn.adminLetter"] = done;
+    expect(place()).toBe(false);
+  });
+
+  it("where it was when the page opened, whatever is pressed on it", () => {
+    const above = renderHook(() => useLivePauseFirst());
+    mockData["events.adminLivePause"] = running;
+    mockData["liveReturn.adminLetter"] = done;
+    above.rerender();
+    expect(above.result.current).toBe(true);
+    // Paused from its lower place: it does not leave from under the thumb.
+    const below = renderHook(() => useLivePauseFirst());
+    expect(below.result.current).toBe(false);
+    mockData["events.adminLivePause"] = PAUSED;
+    below.rerender();
+    expect(below.result.current).toBe(false);
+  });
+
+  it("not decided before both answers are in", () => {
+    mockData["events.adminLivePause"] = running;
+    mockData["liveReturn.adminLetter"] = LETTER;
+    mockData["liveReturn.adminLetter.loading"] = true;
+    const { result, rerender } = renderHook(() => useLivePauseFirst());
+    expect(result.current).toBe(false);
+    delete mockData["liveReturn.adminLetter.loading"];
+    rerender();
+    expect(result.current).toBe(true);
+  });
 });
 
 it("notes filed while no session was ahead are not called after the Season", () => {

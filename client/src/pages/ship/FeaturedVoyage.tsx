@@ -54,7 +54,7 @@ function InteractiveMapView({ active, onSelect, onExpand }: { active: number | n
             aria-label={`${s.name}${s.kind === "spring" ? ", hot spring" : ""}${isActive ? ", selected" : ""}`}
             aria-pressed={isActive}
             style={{ left: `${s.x * 100}%`, top: `${s.y * 100}%`, width: `${wPct}%`, height: "3.6%" }}
-            className={`absolute -translate-x-1/2 -translate-y-1/2 z-10 rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd700] ${isActive ? "z-20 ring-2 ring-[#ffd700] bg-[#ffd700]/15" : "hover:ring-1 hover:ring-white/60 hover:bg-white/5"}`}
+            className={`no-touch-extend pointer-coarse:min-h-0 pointer-coarse:min-w-0 absolute -translate-x-1/2 -translate-y-1/2 z-10 rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd700] ${isActive ? "z-20 ring-2 ring-[#ffd700] bg-[#ffd700]/15" : "hover:ring-1 hover:ring-white/60 hover:bg-white/5"}`}
           >
             {/* Extra sites the art did not print get their own dark pill label. */}
             {!s.baked && (

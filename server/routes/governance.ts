@@ -33,6 +33,8 @@ import {
 import { invokeLLM } from "../_core/llm";
 import { getGameVariableOr } from "../game";
 import { outcomeForReaders } from "@shared/renewalThread";
+import { writingProcedure } from "../lib/mayWrite";
+import { isDuplicate } from "../lib/isDuplicate";
 
 // ─── Constants ─────────────────────────────────────────────────────────────
 // These mirror the game variables seeded in 0108. Hardcoded here as the
@@ -272,7 +274,7 @@ export const governanceRouter = router({
         } as any);
       } catch (err: any) {
         // Ignore unique-key collisions: idempotent watcher add
-        if (err?.code !== "ER_DUP_ENTRY") throw err;
+        if (!isDuplicate(err)) throw err;
       }
       return { ok: true };
     }),
@@ -476,7 +478,7 @@ export const governanceRouter = router({
           role: "member",
         } as any);
       } catch (err: any) {
-        if (err?.code !== "ER_DUP_ENTRY") throw err;
+        if (!isDuplicate(err)) throw err;
       }
       return { ok: true };
     }),
@@ -496,7 +498,7 @@ export const governanceRouter = router({
       try {
         await db.insert(decisionLineage).values(input as any);
       } catch (err: any) {
-        if (err?.code !== "ER_DUP_ENTRY") throw err;
+        if (!isDuplicate(err)) throw err;
       }
       return { ok: true };
     }),
@@ -621,7 +623,7 @@ export const governanceRouter = router({
 
   // ─── Phase 2: Forum straw polls ──────────────────────────────────────────
 
-  createStrawPoll: protectedProcedure
+  createStrawPoll: writingProcedure
     .input(z.object({
       forumPostId: z.number().int().positive(),
       forumReplyId: z.number().int().positive().optional(),
@@ -666,7 +668,7 @@ export const governanceRouter = router({
           choice: input.choice,
         } as any);
       } catch (err: any) {
-        if (err?.code === "ER_DUP_ENTRY") {
+        if (isDuplicate(err)) {
           await db
             .update(forumStrawPollVotes)
             .set({ choice: input.choice } as any)
@@ -714,7 +716,7 @@ export const governanceRouter = router({
 
   // ─── Phase 2: Pre-mortem concerns ────────────────────────────────────────
 
-  postPreMortemConcern: protectedProcedure
+  postPreMortemConcern: writingProcedure
     .input(z.object({ forumPostDecisionId: z.number().int().positive(), concernText: z.string().min(10).max(800) }))
     .mutation(async ({ ctx, input }) => {
       const db = await getDb();

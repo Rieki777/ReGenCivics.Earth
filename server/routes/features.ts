@@ -6,6 +6,7 @@ import { getDb } from "../db";
 import { eq, and, desc, sql } from "drizzle-orm";
 import { featureSuggestions, featureSuggestionVotes, forumCategories } from "../../drizzle/schema";
 import { sanitizeInput } from "../_core/security";
+import { writingProcedure } from "../lib/mayWrite";
 
 const CATEGORIES = ["Site", "Quests", "Forum", "Map", "Fund", "Game", "Events", "Other"] as const;
 
@@ -44,7 +45,7 @@ export const featuresRouter = router({
   }),
 
   // Propose a feature (auth)
-  create: protectedProcedure
+  create: writingProcedure
     .input(z.object({
       title: z.string().min(3).max(300),
       description: z.string().min(10).max(5000),

@@ -177,7 +177,9 @@ export default function TakePartJourney({ shadeRgb }: { shadeRgb?: string } = {}
                     isCompleted ? "border-[#7dd87d]/40 opacity-80" : "border-white/10"
                   }`}
                 >
-                  <div className="flex items-center gap-4">
+                  {/* On a phone the button drops under the words. Beside them it
+                      left a column one word wide. */}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:flex-nowrap">
                     {/* Completion toggle */}
                     <button
                       type="button"
@@ -200,7 +202,7 @@ export default function TakePartJourney({ shadeRgb }: { shadeRgb?: string } = {}
                     </button>
 
                     {/* Content */}
-                    <div className="flex-1 min-w-0">
+                    <div className="flex-1 min-w-[60%] sm:min-w-0">
                       <h3
                         className={`text-base font-bold ${
                           isCompleted ? "text-white/70 line-through" : "text-white"
@@ -217,7 +219,7 @@ export default function TakePartJourney({ shadeRgb }: { shadeRgb?: string } = {}
                       <Button
                         asChild
                         size="sm"
-                        className="text-xs border border-white/20 text-white/80 hover:text-white hover:bg-white/10 bg-transparent rounded-lg flex-shrink-0"
+                        className="ml-[60px] text-xs border border-white/20 text-white/80 hover:text-white hover:bg-white/10 bg-transparent rounded-lg flex-shrink-0 sm:ml-0"
                       >
                         <Link href={step.href}>
                           {step.action}

@@ -19,7 +19,7 @@ import { Calendar, CheckCircle2, Clock, ExternalLink, Mail, PauseCircle, UserRou
 import { LIVE_PAUSE_NOTICE } from '@shared/livePause';
 import { INTEROP_PAUSED_NOTICE, INTEROP_SLOTS, interopSlot, isInteropSlotKey, type InteropSlot, type InteropSlotKey } from '@shared/interopCircle';
 import { repoLabel } from '@shared/interopTools';
-import { CALENDAR_FEEDS } from '@/lib/calendarLinks';
+import { CALENDAR_FEEDS, formatLocalDate, formatStartWithReference } from '@/lib/calendarLinks';
 import { SubscribeButtons } from '@/components/CalendarCta';
 import { AuthDialog } from '@/components/AuthDialog';
 import { useAuth } from '@/_core/hooks/useAuth';
@@ -93,11 +93,9 @@ function writeStored(key: string, value: string) {
   }
 }
 
+/** In the reader's own zone, with the Pacific time beside it when that is another one. */
 function formatSession(d: Date | string): string {
-  return new Date(d).toLocaleString('en-US', {
-    weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit',
-    timeZone: 'America/Los_Angeles', timeZoneName: 'short',
-  });
+  return `${formatLocalDate(new Date(d))}, ${formatStartWithReference(new Date(d))}`;
 }
 
 type SlotCount = { count: number; names: string[]; members: { name: string; badges: MemberBadge[] }[] };
@@ -418,9 +416,14 @@ const VoteStatus = memo(function VoteStatus({
         <p className="text-white/50 text-sm mb-1">The organizers have set this time for now. The vote keeps counting.</p>
       )}
       {sessions.length > 0 && (
-        <ul className="text-white/60 text-sm mt-2 space-y-0.5 tabular-nums">
-          {sessions.map((s) => <li key={s.id}>{formatSession(s.startTime)}</li>)}
-        </ul>
+        // The letter about the Circle's new dates opens here, so its calendar is here too.
+        <div id="sessions" className="mt-5 scroll-mt-24">
+          <h3 className="text-white font-semibold mb-2">The next sessions, in your own time zone</h3>
+          <ul className="text-white mb-4 space-y-1.5 tabular-nums">
+            {sessions.map((s) => <li key={s.id}>{formatSession(s.startTime)}</li>)}
+          </ul>
+          <SubscribeButtons feed={CALENDAR_FEEDS.interopCircle} />
+        </div>
       )}
     </>
   );

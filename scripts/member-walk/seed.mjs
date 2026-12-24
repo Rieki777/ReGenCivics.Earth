@@ -56,7 +56,7 @@ const lives = {
   [applicant.handle]: "Fishes in winter, grazes sheep in summer.",
 };
 for (const p of Object.values(PEOPLE)) {
-  await add("users", { id: p.id, openId: p.openId, name: p.name, email: p.email, loginMethod: "email", role: p.role, handle: p.handle, createdAt: ago(p.daysAgo), lastSignedIn: ago(1) });
+  await add("users", { id: p.id, openId: p.openId, name: p.accountName === undefined ? p.name : p.accountName, email: p.email, loginMethod: "email", role: p.role, handle: p.handle, createdAt: ago(p.daysAgo), lastSignedIn: ago(1) });
   await add("userProfiles", { userId: p.id, displayName: p.name, bio: lives[p.handle], onboardingComplete: 1, path: "player", createdAt: ago(p.daysAgo) });
   await add("player_profiles", { userId: p.id, displayName: p.name, email: p.email, bio: lives[p.handle], onboardingComplete: 1, questsCompleted: JSON.stringify(p === member ? ["quest-0", "quest-1"] : []), badges: "[]", createdAt: ago(p.daysAgo) });
 }

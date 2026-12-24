@@ -364,14 +364,13 @@ describe("the vote after that", () => {
     });
   });
 
-  it("after a pause by mistake it still tells everyone who had the first letter", async () => {
+  it("after another return, whose letter has not gone yet, it still tells everyone who had the first one", async () => {
     await putPeople();
     await bringBack();
     await pressAndSend();
-    const events2 = eventsRouter.createCaller(ctx("admin"));
-    await events2.adminSetLivePause({ series: "season2", paused: true });
+    await eventsRouter.createCaller(ctx("admin")).adminSetLivePause({ series: "season2", paused: true });
     goTo("2027-01-15T18:02:00Z");
-    await events2.adminSetLivePause({ series: "season2", paused: false });
+    await bringBack();
     h.sendEmail.mockClear();
     await saturdayLeadsFor(25);
     await syncSeasonSchedules({ force: true });
@@ -899,16 +898,30 @@ describe("the letter", () => {
     }
   });
 
-  it("pausing by mistake and resuming at once does not read as if nobody had been told", async () => {
+  it("pausing and resuming with the same dates writes to nobody twice, and a letter it cut short goes on with the rest", async () => {
     await bringBack();
-    await pressAndSend();
     const events2 = eventsRouter.createCaller(ctx("admin"));
-    await events2.adminSetLivePause({ series: "season2", paused: true });
-    goTo("2027-01-15T18:02:00Z");
+    const real = h.sendEmail.getMockImplementation()!;
+    h.sendEmail.mockImplementation(async (m) => {
+      const result = await real(m);
+      if (letters().length === 2) await events2.adminSetLivePause({ series: "season2", paused: true });
+      return result;
+    });
+    await pressAndSend();
+    expect(letters()).toHaveLength(2);
+    const had = reached();
+    h.sendEmail.mockReset().mockImplementation(real);
+    goTo("2027-01-15T18:10:00Z");
     await events2.adminSetLivePause({ series: "season2", paused: false });
-    const card = await letterCard();
-    expect(card.people.every((p) => p.earlier != null)).toBe(true);
-    expect(card.replacing!.letterOf).toBeInstanceOf(Date);
+    expect(await letterCard()).toMatchObject({ sent: 2, left: 3, outdatedWeeks: [], pressedAt: expect.any(String), sending: false });
+    await pressAndSend();
+    expect([...had, ...reached()].sort()).toEqual(everybody);
+    expect(letters().every((l) => l.subject === "Season Two is back: Wednesdays at 10am Pacific")).toBe(true);
+    // Once everyone has it, another pause and resume leaves nobody to write to.
+    await events2.adminSetLivePause({ series: "season2", paused: true });
+    goTo("2027-01-15T18:20:00Z");
+    await events2.adminSetLivePause({ series: "season2", paused: false });
+    expect(await letterCard()).toMatchObject({ sent: 5, left: 0 });
   });
 });
 

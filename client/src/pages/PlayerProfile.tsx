@@ -2481,6 +2481,8 @@ export default function PlayerProfile() {
   const { data: profile, isLoading: profileLoading, refetch } = trpc.playerProfiles.me.useQuery(undefined, {
     enabled: isAuthenticated,
   });
+  /** Signed out, or signed in with no profile yet. Still loading counts as neither, so the header doesn't jump. */
+  const newHere = !isAuthenticated || profile === null;
   const _validTabs: ProfileTab[] = ["overview", "submissions", "quests", "crews", "tasks", "gratitude", "contributions", "settings"];
   const _tabParam = new URLSearchParams(window.location.search).get("tab") as ProfileTab | null;
   const [activeTab, setActiveTab] = useState<ProfileTab>(
@@ -2496,7 +2498,6 @@ export default function PlayerProfile() {
     if (t && _validTabs.includes(t)) setActiveTab(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchString]);
-  const [questFilter, setQuestFilter] = useState<"completed" | "in-progress" | "proposed">("completed");
   const [settingsSection, setSettingsSection] = useState<"profile" | "game" | "notifications">("profile");
 
   const syncTokensMutation = trpc.playerProfiles.forceSync.useMutation({
@@ -2522,7 +2523,7 @@ export default function PlayerProfile() {
   const isLoading = authLoading || profileLoading;
 
   if (isLoading) return (
-    <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#2d5a3d] to-[#1a472a] p-8">
+    <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#214731] to-[#1a472a] p-8">
       <div className="animate-pulse max-w-2xl mx-auto mt-16">
         {/* Profile header skeleton */}
         <div className="flex space-x-4 mb-8">
@@ -2550,7 +2551,7 @@ export default function PlayerProfile() {
   );
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#2d5a3d] to-[#1a472a]">
+    <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#214731] to-[#1a472a]">
       <BackButton
         fallbackPath={activeTab !== "overview" ? "/profile" : "/"}
         label={activeTab !== "overview" ? "Overview" : "Back"}
@@ -2561,23 +2562,25 @@ export default function PlayerProfile() {
         url="https://regencivics.earth/profile"
       />
       
-      {/* Hero Section */}
-      <section className="relative py-16 px-4">
+      {/* Hero. Once somebody has a profile the page is a tool they come back to:
+          the introduction filled a phone's screen, and pressing a tab changed
+          only what was below it. */}
+      <section className={`relative px-4 ${newHere ? "py-16" : "pt-8 md:pt-12"}`}>
         <div className="container mx-auto max-w-4xl">
           <AnimatedSection animation="slide-up">
-            <div className="text-center mb-8">
-              <div className="inline-flex items-center gap-2 bg-[#0d2818]/70 backdrop-blur-sm px-4 py-2 rounded-full mb-6 border border-[#7dd87d]/30">
+            <div className={`text-center ${newHere ? "mb-8" : ""}`}>
+              {newHere && <div className="inline-flex items-center gap-2 bg-[#0d2818]/70 backdrop-blur-sm px-4 py-2 rounded-full mb-6 border border-[#7dd87d]/30">
                 <SeedOfLifeIcon className="w-5 h-5 text-[#7dd87d]" />
                 <span className="text-[#7dd87d] font-medium">Game Profile</span>
-              </div>
+              </div>}
               
-              <h1 className="text-4xl md:text-5xl font-bold text-white mb-4" style={{ fontFamily: 'var(--font-display)' }}>
+              <h1 className={`font-bold text-white ${newHere ? "text-4xl md:text-5xl mb-4" : "text-3xl md:text-4xl"}`} style={{ fontFamily: 'var(--font-display)' }}>
                 Your <span className="text-[#7dd87d]">Player</span> Profile
               </h1>
               
-              <p className="text-xl text-white/80 max-w-2xl mx-auto">
+              {newHere && <p className="text-xl text-white/80 max-w-2xl mx-auto">
                 Complete quests to earn $ReGen, see the gratitude you receive, and connect your Base account to verify your on-chain identity.
-              </p>
+              </p>}
             </div>
           </AnimatedSection>
         </div>
@@ -2802,22 +2805,6 @@ export default function PlayerProfile() {
                         {/* Your Paths: actionable hub for tier progression. */}
                         <YourPaths />
 
-                        {/* Quest filter buttons */}
-                        <div className="flex gap-2">
-                          {(["completed", "in-progress", "proposed"] as const).map((f) => (
-                            <button
-                              key={f}
-                              onClick={() => setQuestFilter(f)}
-                              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                                questFilter === f
-                                  ? "bg-[#1a472a] text-white border border-[#7dd87d]/30"
-                                  : "bg-white/5 text-white/70 border border-white/10 hover:text-white/80"
-                              }`}
-                            >
-                              {f === "completed" ? "Completed" : f === "in-progress" ? "In Progress" : "Proposed"}
-                            </button>
-                          ))}
-                        </div>
                         {/* Completed quests first if any exist */}
                         {hasCompleted && (
                           <div className="glass-panel p-6 rounded-xl">

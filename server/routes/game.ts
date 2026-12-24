@@ -14,6 +14,7 @@ import {
   buildGameMechanicsSnapshot,
   type GameMechanicsSnapshot,
 } from "@shared/gameMechanics";
+import { assertTakesWordsFrom, writingProcedure } from "../lib/mayWrite";
 
 export const gameRouter = router({
   /**
@@ -169,7 +170,7 @@ export const gameRouter = router({
 
   // ─── Endorsements ─────────────────────────────────────────────────────
 
-  endorse: protectedProcedure
+  endorse: writingProcedure
     .input(z.object({
       endorsedType: z.enum(["player", "project"]),
       endorsedId: z.number(),
@@ -181,6 +182,7 @@ export const gameRouter = router({
       }
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Database unavailable" });
+      if (input.endorsedType === "player") await assertTakesWordsFrom(db, input.endorsedId, ctx.user.id);
       // Capture endorser's citizenship tier at time of endorsement
       let endorserTier: string | null = null;
       try {

@@ -28,8 +28,9 @@ export function TypewriterText({
   useEffect(() => {
     // Use Intersection Observer to start animation when visible
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !hasStarted) {
+      (entries) => {
+        // Every answer, not the first: on a busy phone "not in view" and "in view" arrive together, oldest first.
+        if (entries.some((e) => e.isIntersecting) && !hasStarted) {
           setHasStarted(true);
         }
       },

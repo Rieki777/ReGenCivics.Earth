@@ -18,7 +18,7 @@ import { recordEmailClick, recordEmailOpen, updateEmailStatus } from "../emailTr
 import { getDb } from "../db";
 import { emailLogs, emailWebhookEvents } from "../../drizzle/schema";
 import { eq } from "drizzle-orm";
-import { isDuplicateKeyError } from "@shared/eventAutoReminders";
+import { isDuplicate } from "../lib/isDuplicate";
 import { logger } from "../_core/logger";
 import { dispatchResendEvent, type ProviderEventAction } from "../lib/resendEvent";
 
@@ -100,14 +100,6 @@ function verifyWebhookSignature(
     const sigBuf = Buffer.from(sig);
     return sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
   });
-}
-
-function isDuplicate(err: unknown): boolean {
-  if (isDuplicateKeyError(err)) return true;
-  const cause = (err as { cause?: { code?: string } } | null)?.cause;
-  if (cause?.code === "ER_DUP_ENTRY") return true;
-  const msg = err instanceof Error ? err.message : String(err);
-  return /ER_DUP_ENTRY|duplicate/i.test(msg);
 }
 
 /** Exact Resend message id. Never the recipient's latest other letter. */
