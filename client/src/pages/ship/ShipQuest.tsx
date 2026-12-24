@@ -75,7 +75,7 @@ function ActionRow({ action, myStatus, onSubmitted }: { action: any; myStatus?: 
   const verified = myStatus === "verified";
   const pending = myStatus === "pending";
   const auto = action.verificationType === "auto";
-  const threadUrl = action.forumPostId ? `/community/${action.forumPostId}` : null;
+  const threadUrl = action.forumPostId ? `/community/post/${action.forumPostId}` : null;
   // Multi-submission quests stay actionable after the first verify (up to the cap).
   const canAct = !verified || (action.maxSubmissions ?? 1) > 1;
 

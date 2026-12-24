@@ -238,6 +238,7 @@ export default function Schedule() {
           setReminderPhone('');
           setTimeout(() => setReminderSuccess(null), 8000);
         },
+        onError: (error) => { toast.error(`${error.message || "That didn't go through."} Your address is still here.`); },
       }
     );
   };

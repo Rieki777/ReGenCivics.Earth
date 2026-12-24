@@ -104,7 +104,7 @@ class Person {
 
   constructor({ walk, screen, context, page }) {
     Object.assign(this, { walk, screen, context, page });
-    this.onPhone = screen === "phone";
+    this.onPhone = screen !== "computer";
     this.shots = path.join(OUT, "pictures");
     fs.mkdirSync(this.shots, { recursive: true });
     context.on("page", (p) => this.#listen(p));
@@ -300,6 +300,25 @@ class Person {
       return !!top && (el.contains(top) || top.contains(el));
     }).catch(() => false);
     if (!clear) this.#problem("covered", `something lies over ${name}`);
+  }
+
+  /**
+   * Words they came to read have room for reading: `least` pixels of the
+   * screen's height, once scrolled to. Pinned bars around a box that scrolls can
+   * leave a slit, and everything in it still counts as visible.
+   */
+  async hasRoom(locator, name, least = 200) {
+    const target = await this.sees(locator, name);
+    const room = await target.evaluate((el) => {
+      const first = el.querySelector("p, li, h3") ?? el;
+      first.scrollIntoView({ block: "start", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      const x = Math.max(1, Math.min(innerWidth - 2, r.left + r.width / 2));
+      let rows = 0;
+      for (let y = 2; y < innerHeight; y += 4) if (el.contains(document.elementFromPoint(x, y))) rows += 4;
+      return rows;
+    });
+    if (room < least) this.#problem("little room", `${name} has ${room} pixels of the screen's height`);
   }
 
   /**

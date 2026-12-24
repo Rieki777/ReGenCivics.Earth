@@ -1002,7 +1002,14 @@ export default function Apply() {
   }, [companionCollected, transcript, mode, myAppsSettled]);
 
   const handleNext = async () => {
-    if (!isLocked) await saveDraft();
+    setSubmitError(null);
+    try {
+      if (!isLocked) await saveDraft();
+    } catch (err: any) {
+      // Next saves first. Without a word here a weak signal looked like a dead button.
+      setSubmitError(err?.data ? err.message : "Your answers couldn't be saved just now. They are still here, so please try again.");
+      return;
+    }
     if (currentStep < totalSteps) {
       analytics.applyStepAdvanced(currentStep + 1);
       setCurrentStep(currentStep + 1);
@@ -1022,6 +1029,8 @@ export default function Apply() {
     try {
       const id = await saveDraft();
       await submitMutation.mutateAsync({ id });
+      // Or the next page still calls it a draft for a minute.
+      void utils.applications.myApplications.invalidate();
       analytics.applyFormSubmitted();
       try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
       navigate("/apply/success");
@@ -1779,7 +1788,7 @@ export default function Apply() {
 
           {/* Submit error summary */}
           {submitError && (
-            <div className="mt-6 bg-red-900/30 border border-red-500/40 rounded-lg p-3 text-sm text-red-400">
+            <div role="alert" className="mt-6 bg-red-900/30 border border-red-500/40 rounded-lg p-3 text-sm text-red-400">
               {submitError}
             </div>
           )}

@@ -355,8 +355,3 @@ export function mergeRecipients(groups: Array<Array<{ email?: string | null; nam
   }
   return out;
 }
-
-export function isDuplicateKeyError(err: unknown): boolean {
-  const code = (err as { code?: string } | null)?.code;
-  return code === "ER_DUP_ENTRY";
-}

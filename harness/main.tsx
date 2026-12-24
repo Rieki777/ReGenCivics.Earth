@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import "./harness.css";
 import { STORIES } from "./stories";
 
-/** One broken story must not take the whole harness down with it. */
+/** One broken story must not take the whole harness down with it. The audit fails on data-harness-crash. */
 class Boundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state: { error: Error | null } = { error: null };
   static getDerivedStateFromError(error: Error) {
@@ -16,7 +16,7 @@ class Boundary extends Component<{ children: ReactNode }, { error: Error | null 
   render() {
     if (this.state.error) {
       return (
-        <pre className="whitespace-pre-wrap rounded-lg border border-red-300 bg-red-50 p-4 text-xs text-red-900">
+        <pre data-harness-crash className="whitespace-pre-wrap rounded-lg border border-red-300 bg-red-50 p-4 text-xs text-red-900">
           {this.state.error.stack ?? String(this.state.error)}
         </pre>
       );

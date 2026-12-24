@@ -209,7 +209,7 @@ export function CommandPalette() {
                   <Command.Item
                     key={`u-${p.id}`}
                     value={`person ${p.handle ?? ''} ${p.displayName ?? ''} ${p.name ?? ''}`}
-                    onSelect={() => p.handle && runCommand(`/profile/${p.handle}`)}
+                    onSelect={() => runCommand(p.handle ? `/profile/${p.handle}` : `/community/user/${p.id}`)}
                     className="flex items-center gap-3 px-3 py-2.5 mx-1 rounded-lg cursor-pointer text-sm text-white/80 hover:text-white data-[selected=true]:bg-[#1a472a] data-[selected=true]:text-white transition-colors"
                   >
                     {p.avatarUrl ? (

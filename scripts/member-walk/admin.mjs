@@ -1,6 +1,7 @@
 /** Ines, who runs the back office: every tab, an approval and the letter it sends, events, claims, offers. */
 import { PEOPLE } from "./people.mjs";
 import { BOUNTY, CLAIM, EVENT, LAND, NEEDS, WAITING } from "./story.mjs";
+import { BASE } from "./settings.mjs";
 import { arrive } from "./walker.mjs";
 
 /** Every tab, with something on it that the seed put there (or the tab's own title where it lists nothing). */
@@ -118,6 +119,26 @@ export default async function admin(screen) {
     await page.locator("#claims").scrollIntoViewIfNeeded();
     await ines.sees(page.locator("#claims").getByText(NEEDS.offerer), "who offered");
   }, { whole: true });
+
+  const banned = await ines.step("Bans somebody", "their name on the list, and a kind sentence where they try to write", async () => {
+    await ines.open("/admin/moderation");
+    await ines.press(ines.button(/^Banned Users/), "Banned Users");
+    await ines.writes(page.getByPlaceholder("User ID"), String(PEOPLE.neighbour.id));
+    await ines.writes(page.getByPlaceholder("Reason for ban"), "Only for this walk");
+    await ines.press(ines.button("Ban User", { exact: true }), "Ban User");
+    await ines.sees(ines.button("Unban"), "Unban");
+    const lena = (await arrive({ walk: "admin", screen, openId: PEOPLE.neighbour.openId })).page;
+    await lena.goto(`${BASE}/messages`);
+    await lena.getByText(PEOPLE.member.name).filter({ visible: true }).first().click();
+    await lena.getByPlaceholder(/^Write a message/).fill("Hello?");
+    await lena.getByRole("button", { name: "Send", exact: true }).click();
+    await lena.getByText(/^Your account can't write to other members right now/).waitFor().catch(() => { throw new Error("the banned person could write, or was not told why they can't"); });
+  });
+
+  await ines.step("Lifts the ban", "nobody on the list", async () => {
+    await ines.press(ines.button("Unban"), "Unban");
+    await ines.sees("No banned users");
+  }, { after: banned });
 
   return ines;
 }

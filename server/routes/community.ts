@@ -7,6 +7,7 @@ import { TRPCError } from "@trpc/server";
 import { eq, sql } from "drizzle-orm";
 import { sanitizeInput } from "../_core/security";
 import { gifts, needs, upcomingAmas, playerProfiles, projectConnections, applications as applicationsTable } from "../../drizzle/schema";
+import { writingProcedure } from "../lib/mayWrite";
 
 // ─── Marketplace (Gifts / Needs registry) ──────────────────────────────────────
 export const marketplaceRouter = router({
@@ -90,7 +91,7 @@ export const marketplaceRouter = router({
     }),
 
   // Add a gift for the current user
-  addGift: protectedProcedure
+  addGift: writingProcedure
     .input(z.object({
       type: z.enum(["skill", "resource", "time", "knowledge", "land", "capital"]),
       description: z.string().min(1).max(500),
@@ -115,7 +116,7 @@ export const marketplaceRouter = router({
     }),
 
   // Add a need for the current user
-  addNeed: protectedProcedure
+  addNeed: writingProcedure
     .input(z.object({
       type: z.enum(["skill", "resource", "time", "knowledge", "land", "capital"]),
       description: z.string().min(1).max(500),

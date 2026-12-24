@@ -27,6 +27,22 @@ export default async function visitor(screen) {
     await noor.noLongerSees(box, "the cookie question");
   });
 
+  if (noor.onPhone) {
+    const menu = noor.dialog("More menu");
+    const menuOpen = await noor.step("Opens the Home menu, and closes it with the cross", "the page again", async () => {
+      await noor.press(noor.button("Home menu"), "Home");
+      await noor.sees(menu, "the menu");
+      await noor.press(menu.getByRole("button", { name: "Close menu" }), "the cross");
+      await noor.noLongerSees(menu, "the menu");
+    });
+    await noor.step("Opens it again, and presses Sign In", "a place to write an email address", async () => {
+      await noor.press(noor.button("Home menu"), "Home");
+      await noor.press(menu.getByRole("button", { name: "Sign In" }), "Sign In");
+      await noor.sees(page.getByRole("textbox", { name: "Email address" }), "the email field");
+      await noor.open("/");
+    }, { after: menuOpen });
+  }
+
   const paths = [
     ["/fund", "The Cooperative"],
     ["/land", "Land Projects"],
@@ -135,6 +151,13 @@ export default async function visitor(screen) {
   const fire = await noor.step("Opens the first quest", "what the quest asks, and a way to finish it", async () => {
     await noor.press(page.locator('g[aria-label="Quest 0: Fire"]'), "Quest 0: Fire", { moving: true });
     await noor.sees(noor.dialog("Quest 0: Fire").getByRole("button", { name: "Finish this Quest" }), "Finish this Quest");
+    await noor.hasRoom(noor.dialog("Quest 0: Fire").locator("[data-quest-words]"), "what the quest asks");
+    if (noor.onPhone) {
+      const upright = page.viewportSize();
+      await page.setViewportSize({ width: upright.height, height: upright.width });
+      await noor.hasRoom(noor.dialog("Quest 0: Fire").locator("[data-quest-words]"), "what the quest asks, with the phone on its side");
+      await page.setViewportSize(upright);
+    }
   }, { after: map });
 
   const panel = await noor.step("Says they have finished it", "a place for the link to their video", async () => {

@@ -65,6 +65,18 @@ async function askForLink(page, label, email) {
 
 /** Story-specific steps before measuring (e.g. try to send so the errors show). */
 const BEFORE = {
+  "messages-search": async (page) => {
+    // On a phone the conversation covers the list, and the way back is its arrow.
+    const back = page.getByRole("button", { name: "Back to inbox" });
+    if (await back.isVisible()) await back.click();
+    await page.getByPlaceholder("Search messages").fill("Saturday");
+    await page.getByRole("button", { name: /love the jars/ }).waitFor();
+  },
+  // /messages: the menu with Mute and Report.
+  "messages-menu": async (page) => {
+    await page.getByRole("button", { name: /^More about your conversation with/ }).click();
+    await page.getByRole("menuitem", { name: "Report" }).waitFor();
+  },
   // /bounties: the proposal sent blank, so its messages show, and a filter
   // nothing matches.
   "bounties-propose": async (page) => {
@@ -459,7 +471,12 @@ for (const story of stories) {
     await page.waitForSelector(`[data-harness-story="${story}"]`, { timeout: LOAD_MS, state: "attached" });
     await useStoryTheme(page);
     await page.waitForTimeout(400);
-    if (BEFORE[story]) await BEFORE[story](page);
+    // A story that crashed is a readable box of code, and passed. Miss that
+    // taught this: the Home menu's story had no music provider, and its crash
+    // read fine on a computer (review of PR 298, 2026-12-23).
+    const crash = await page.locator("[data-harness-crash]").first().textContent({ timeout: 100 }).catch(() => null);
+    if (crash) errors.push(`the story crashed: ${crash.split("\n")[0].slice(0, 160)}`);
+    if (!crash && BEFORE[story]) await BEFORE[story](page);
     await revealAll(page);
     const failures = [...errors.map((e) => `page error: ${e}`), ...(await runPageChecks(page, ROOT))];
     // Keyboard focus is checked once, at desktop width.

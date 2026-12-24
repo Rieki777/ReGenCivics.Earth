@@ -177,7 +177,7 @@ export function QuestStoryDetailModal({ story, onClose }: QuestStoryDetailModalP
             {story.userId && (
               <>
                 <Link
-                  href={`/u/${story.userId}`}
+                  href={`/community/user/${story.userId}`}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f0f7f0] text-[#1a472a] text-sm font-semibold hover:bg-[#e0eee0] transition-colors"
                   onClick={onClose}
                 >

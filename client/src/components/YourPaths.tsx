@@ -87,7 +87,7 @@ export function YourPaths() {
         {undeclared.length > 0 && (
           <button
             onClick={() => setAddOpen((o) => !o)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-white/80 text-sm hover:bg-white/10 transition-colors"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-white/80 text-sm hover:bg-white/10 transition-colors"
           >
             <Plus className="w-3.5 h-3.5" /> Add a path
           </button>

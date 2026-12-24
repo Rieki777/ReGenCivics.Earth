@@ -302,15 +302,16 @@ export function AdminApplicationsReview({
             }
             return (
               <>
-                <SheetHeader className="text-left">
+                <SheetHeader className="shrink-0 pb-0 text-left">
                   <SheetTitle className="text-[#1a472a]">{app.projectName}</SheetTitle>
                   <SheetDescription className="text-[#1a472a]/80">
                     {app.location} · {app.projectType?.replace("_", " ")}
                   </SheetDescription>
                 </SheetHeader>
-                <div className="px-1 pt-4 space-y-4">
+                <div className="shrink-0 px-4 pb-6 space-y-4">
                   <ApplicationAnswersPanel application={app} />
-                  <AdminApplicationReviewForm applicationId={app.id} />
+                  {/* It closes once saved: left open, the form read "Pending" again, as if nothing had happened. */}
+                  <AdminApplicationReviewForm applicationId={app.id} onSaved={() => onOpenIdChange?.(null)} />
                 </div>
               </>
             );

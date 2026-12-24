@@ -18,18 +18,6 @@ import { Link } from "wouter";
 import { TaoSpinner } from "@/components/TaoSpinner";
 import { EXTERNAL_TOOLS, type ExternalTool } from "@/config/externalTools";
 
-const CATEGORIES = [
-  "All",
-  "Land Management",
-  "Governance",
-  "Finance",
-  "Community",
-  "Mapping",
-  "Education",
-  "Communication",
-  "Data & Research",
-];
-
 const PRICING_OPTIONS = [
   { value: "", label: "Any pricing" },
   { value: "free", label: "Free" },
@@ -79,7 +67,8 @@ function ToolLogo({ tool }: { tool: ExternalTool }) {
 
 export default function ToolsLibrary() {
   const { isAuthenticated } = useAuth();
-  const [activeCategory, setActiveCategory] = useState("All");
+  // A category's slug, or "" for all of them.
+  const [activeCategory, setActiveCategory] = useState("");
   const [pricing, setPricing] = useState("");
   const [toolType, setToolType] = useState("");
   const [sortBy, setSortBy] = useState("popular");
@@ -88,13 +77,17 @@ export default function ToolsLibrary() {
 
   const { data: tools = [], isLoading } = trpc.tools.list.useQuery(
     {
-      categorySlug: activeCategory === "All" ? undefined : activeCategory,
+      categorySlug: activeCategory || undefined,
       pricingModel: pricing || undefined,
       isPhysical: toolType === "physical" ? true : toolType === "digital" ? false : undefined,
       sort: sortBy === "popular" ? "clicks" : sortBy === "newest" ? "newest" : "alpha",
     },
     { staleTime: 30_000 }
   );
+
+  // Only categories with a tool in them, so no choice leads to an empty page.
+  const { data: categories = [] } = trpc.tools.categories.useQuery(undefined, { staleTime: 300_000 });
+  const pills = [{ name: "All", slug: "" }, ...categories.filter((c) => Number(c.toolCount) > 0).map((c) => ({ name: String(c.name), slug: String(c.slug) }))];
 
   const aiMatch = trpc.tools.aiMatch.useMutation();
   const trackClick = trpc.tools.trackClick.useMutation();
@@ -226,17 +219,18 @@ export default function ToolsLibrary() {
       <section className="max-w-5xl mx-auto px-4 mb-8">
         {/* Category pills */}
         <div className="flex flex-wrap gap-2 mb-4">
-          {CATEGORIES.map((cat) => (
+          {pills.map((cat) => (
             <button
-              key={cat}
-              onClick={() => setActiveCategory(cat)}
+              key={cat.slug}
+              onClick={() => setActiveCategory(cat.slug)}
+              aria-pressed={activeCategory === cat.slug}
               className={`min-h-11 px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                activeCategory === cat
+                activeCategory === cat.slug
                   ? "bg-[#7dd87d] text-[#1a472a]"
                   : "bg-white/5 text-white/60 border border-white/10 hover:text-white hover:border-white/20"
               }`}
             >
-              {cat}
+              {cat.name}
             </button>
           ))}
         </div>
@@ -279,10 +273,10 @@ export default function ToolsLibrary() {
             ))}
           </select>
 
-          {(activeCategory !== "All" || pricing || toolType) && (
+          {(activeCategory || pricing || toolType) && (
             <button
               onClick={() => {
-                setActiveCategory("All");
+                setActiveCategory("");
                 setPricing("");
                 setToolType("");
               }}

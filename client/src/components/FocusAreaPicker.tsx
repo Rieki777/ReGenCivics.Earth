@@ -1,7 +1,7 @@
 /**
  * FocusAreaPicker — chip-style multi-select for a player's focus areas.
- * Persists to playerProfiles.questInterests (JSON-stringified string array)
- * via trpc.playerProfiles.updateFocusAreas.
+ * Saved among the member's interests (shared/focusAreas.ts) via
+ * trpc.playerProfiles.updateFocusAreas.
  *
  * Mounted inside the profile Settings > Profile panel so the
  * "Focus areas selected" link from the Profile Strength widget lands here.
@@ -11,21 +11,7 @@ import { useEffect, useState } from "react";
 import { Check, Compass, Loader2 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
-
-export const FOCUS_AREAS = [
-  { slug: "regenerative-agriculture", label: "Regenerative Agriculture" },
-  { slug: "water-systems", label: "Water Systems" },
-  { slug: "local-food-economy", label: "Local Food Economy" },
-  { slug: "bioregional-governance", label: "Bioregional Governance" },
-  { slug: "community-health", label: "Community Health" },
-  { slug: "education", label: "Education" },
-  { slug: "storytelling-media", label: "Storytelling & Media" },
-  { slug: "technology-tools", label: "Technology & Tools" },
-  { slug: "finance-capital", label: "Finance & Capital" },
-  { slug: "legal-structures", label: "Legal Structures" },
-  { slug: "land-access", label: "Land Access" },
-  { slug: "indigenous-stewardship", label: "Indigenous Stewardship" },
-] as const;
+import { FOCUS_AREAS } from "@shared/focusAreas";
 
 export function FocusAreaPicker() {
   const utils = trpc.useUtils();
@@ -43,9 +29,12 @@ export function FocusAreaPicker() {
     }
   }, [loaded.data, initialized]);
 
+  // The rest of the page reads the member's interests too, so it is told. The
+  // profile form keeps what somebody is typing there.
   const saveMutation = trpc.playerProfiles.updateFocusAreas.useMutation({
     onSuccess: () => {
       utils.playerProfiles.getFocusAreas.invalidate();
+      utils.userProfiles.getMe.invalidate();
       toast.success("Focus areas saved");
     },
     onError: (e) => toast.error(e.message),

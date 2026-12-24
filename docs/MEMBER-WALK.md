@@ -1,6 +1,6 @@
 # The member walk
 
-Invented people walk through ReGen Civics the way real ones do, in a real browser, on a phone and on a computer. The walk finds what only shows when somebody signs in and does things: a form that doesn't save, a page that errors for a new member, an admin screen that says "nothing here" when it was refused.
+Invented people walk through ReGen Civics the way real ones do, in a real browser: on a phone, on the same phone with its browser's bars showing, and on a computer. The walk finds what only shows when somebody signs in and does things: a form that doesn't save, a page that errors for a new member, an admin screen that says "nothing here" when it was refused.
 
 It runs on GitHub's machines, against the production build and a database made for the run. Nothing it does touches the real site, and no letter leaves the machine.
 
@@ -10,7 +10,7 @@ It runs on GitHub's machines, against the production build and a database made f
 - **From a terminal:** `git push origin HEAD:walk/<name>`
 - **By itself:** on every push to `main`. It is not a required check.
 
-It takes about eight minutes. Read the table on the run's page. The pictures of every step are in the download at the foot of that page; open `index.html` in it.
+It takes about ten minutes. Read the table on the run's page. The pictures of every step are in the download at the foot of that page; open `index.html` in it.
 
 "Run workflow" also has a tick box for the readability audit (`pnpm ui:audit:live`) of every page, signed in as a member and as an admin, in the same setup.
 
@@ -36,6 +36,7 @@ Each step says what the person did and what they should see. It fails when they 
 - a wait longer than 5 seconds
 - a control they need with something else lying over it (`inReach`)
 - the Tab key going somewhere the screen doesn't show, or the page sliding away to follow it (`tabsThrough`)
+- words they came to read with less than 200 pixels of the screen's height (`hasRoom`)
 - a page wider than the screen
 
 `selftest.mjs` has a small bad page for each of these and runs before the visitor's walk: a new check gets a bad case there.

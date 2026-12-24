@@ -183,14 +183,14 @@ export function registerOidcRoutes(app: Express) {
       const cookieHeader = req.headers.cookie ?? "";
       const cookieValue = cookieHeader.split(";").map((c) => c.trim()).find((c) => c.startsWith(COOKIE_NAME + "="))?.slice(COOKIE_NAME.length + 1);
       if (!cookieValue) {
-        // No session: bounce to login. The site's existing OAuth handles login.
-        const returnTo = encodeURIComponent(`${req.protocol}://${req.get("host")}${req.originalUrl}`);
-        return res.redirect(`/login?returnTo=${returnTo}`);
+        // Nobody is signed in here yet. /sign-in never returns to an /api
+        // address (shared/oauthReturnTo.ts), so it isn't handed this one: they
+        // sign in, and press the governance app's button again.
+        return res.redirect("/sign-in");
       }
       const session = await sdk.verifySession(decodeURIComponent(cookieValue));
       if (!session) {
-        const returnTo = encodeURIComponent(`${req.protocol}://${req.get("host")}${req.originalUrl}`);
-        return res.redirect(`/login?returnTo=${returnTo}`);
+        return res.redirect("/sign-in");
       }
 
       // Resolve user ID
@@ -217,7 +217,7 @@ export function registerOidcRoutes(app: Express) {
       return res.redirect(url.toString());
     } catch (err: any) {
       console.error("[oidc] authorize error", err);
-      return res.status(500).json({ error: "server_error", description: err.message });
+      return res.status(500).json({ error: "server_error" });
     }
   });
 
@@ -292,7 +292,7 @@ export function registerOidcRoutes(app: Express) {
       });
     } catch (err: any) {
       console.error("[oidc] token error", err);
-      return res.status(500).json({ error: "server_error", description: err.message });
+      return res.status(500).json({ error: "server_error" });
     }
   });
 
@@ -316,7 +316,7 @@ export function registerOidcRoutes(app: Express) {
       return res.json(claims);
     } catch (err: any) {
       console.warn("[oidc] userinfo failed", err.message);
-      return res.status(401).json({ error: "invalid_token", description: err.message });
+      return res.status(401).json({ error: "invalid_token" });
     }
   });
 }
