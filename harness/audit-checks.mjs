@@ -1720,10 +1720,15 @@ export async function runPageChecks(page, rootSel) {
     }, rootSel);
     await page.evaluate((y) => window.scrollTo({ top: Math.max(0, y), behavior: "instant" }), top - 400);
     await page.waitForTimeout(300);
+    // Each pinned thing once, with the first words it was found over.
+    const named = new Set();
     for (const at of [0.25, 0.5, 0.75]) {
       await page.evaluate((y) => window.scrollTo({ top: Math.max(0, y), behavior: "instant" }), top + at * Math.max(0, height - 400));
       await page.waitForTimeout(600);
-      failures.push(...(await page.evaluate((sel) => window.__audit.floatingOverWords(sel), rootSel)));
+      for (const f of await page.evaluate((sel) => window.__audit.floatingOverWords(sel), rootSel)) {
+        const who = f.slice(0, f.indexOf(" lies over"));
+        if (!named.has(who)) { named.add(who); failures.push(f); }
+      }
     }
   }
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
