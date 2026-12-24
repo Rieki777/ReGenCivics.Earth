@@ -52,7 +52,7 @@ const QUEST_ELEMENTS: Record<number, string> = {
 const questName = (quest: number) => (questDetailsData[`quest-${quest}`]?.title ?? "").replace(/^Quest \d+: /, "");
 
 /** A name in lines short enough to stand between two circles on a phone. */
-function inLines(name: string, most = 13): string[] {
+function inLines(name: string, most = 11): string[] {
   const lines: string[] = [];
   for (const word of name.split(" ")) {
     const last = lines.at(-1);
@@ -124,14 +124,14 @@ const STARS = [
 const HEIGHT = 510;
 /** How much taller the map is on a phone, and the room its legend takes there. */
 const PHONE_STRETCH = 1.9;
-const PHONE_LEGEND = 70;
+const PHONE_LEGEND = 110;
 /** Moved apart on a phone, where each circle carries its name and they ran together. */
 const PHONE_POSITIONS: Record<number, [number, number]> = {
   9:  [315, 325],
   10: [490, 325],
-  11: [250, 440],
-  12: [550, 440],
-  13: [400, 466],
+  11: [270, 462],
+  12: [528, 462],
+  13: [400, 468],
 };
 
 export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcMapProps) {
@@ -267,6 +267,12 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
                 onSelectQuest(questId);
               }}
             >
+              {/* The room between the circle and its name is pressed with them. */}
+              {phone && (() => {
+                const lines = inLines(label);
+                const width = Math.max(2 * NODE_RADIUS, ...lines.map((line) => line.length * 13.5));
+                return <rect x={cx - width / 2} y={cy - NODE_RADIUS} width={width} height={2 * NODE_RADIUS + 14 + 28 * lines.length} fill="transparent" />;
+              })()}
               {focusedQuest === qNum && (
                 <circle cx={cx} cy={cy} r={NODE_RADIUS + (phone ? 14 : 10)} fill="none" stroke="#ffffff" strokeWidth={phone ? 6 : 3} />
               )}

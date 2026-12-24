@@ -25,6 +25,18 @@ function clearCacheAndReload() {
   }
 }
 
+/** The page's own file couldn't be fetched. It comes by itself (ServiceWorkerRegister), and clearing the cache now would lose the rest. */
+function NoSignal() {
+  return (
+    <section role="status" className="w-full min-h-[40vh] flex items-center justify-center bg-[#f0ebe3] px-4 py-16 text-center">
+      <div className="max-w-md">
+        <h2 className="text-2xl font-bold text-[#1a472a] mb-3" style={{ fontFamily: "var(--font-display)" }}>No signal</h2>
+        <p className="text-[#1a472a]">This page opens by itself when the signal is back.</p>
+      </div>
+    </section>
+  );
+}
+
 function DefaultFallback() {
   return (
     <section className="w-full min-h-[40vh] flex items-center justify-center bg-[#f0ebe3]/80 px-4 py-16">
@@ -101,6 +113,7 @@ class ErrorBoundary extends Component<Props, State> {
       if (this.props.fallback) {
         return this.props.fallback;
       }
+      if (!navigator.onLine && STALE_PIECE.test(String(this.state.error?.message ?? this.state.error))) return <NoSignal />;
       return <DefaultFallback />;
     }
 

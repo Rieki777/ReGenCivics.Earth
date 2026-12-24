@@ -235,7 +235,8 @@ export function ServiceWorkerRegister() {
     const look = () => {
       const now = holding();
       setCanLoseWork(offerCanLoseWork(now));
-      setWaitingOnDialog(dialogOpen());
+      // With no signal a refresh would lose the page, so the offer waits as well.
+      setWaitingOnDialog(dialogOpen() || !navigator.onLine);
       if (pageGone.current && !reloadWouldCost(now) && mayReloadForMissingFile(window.location.pathname)) reload();
     };
     look();

@@ -22,6 +22,16 @@ describe("PieceBoundary", () => {
     expect((screen.getByLabelText("Your post") as HTMLTextAreaElement).value).toBe("Half a forum post");
   });
 
+  it("says that it is the signal, when it is", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const signal = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const gone = "Failed to fetch dynamically imported module: /assets/Page.js";
+    render(<><PieceBoundary label="This tab"><Broken message={gone} /></PieceBoundary><ErrorBoundary><Broken message={gone} /></ErrorBoundary></>);
+    expect(screen.getAllByRole("status").map((s) => s.textContent)).toEqual([expect.stringContaining("This tab needs a signal"), expect.stringContaining("opens by itself when the signal is back")]);
+    expect(screen.queryByRole("button", { name: /reload/i })).toBeNull();
+    signal.mockRestore();
+  });
+
   it("says plainly when a piece failed for another reason", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     render(

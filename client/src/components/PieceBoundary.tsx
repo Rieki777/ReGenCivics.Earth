@@ -40,7 +40,9 @@ export class PieceBoundary extends Component<Props, State> {
     const what = this.props.label ?? "This part";
     return (
       <div role="status" className="rounded-xl border border-[#7dd87d]/40 bg-[#0a1f14] px-4 py-3 text-[15px] text-[#f0ebe3]">
-        {this.state.stale
+        {this.state.stale && !navigator.onLine
+          ? `${what} needs a signal. It comes on the next page you open with one.`
+          : this.state.stale
           ? `${what} needs the new version of the site. It comes on the next page, or with the refresh at the top.`
           : `${what} could not load. Try again on the next page.`}
       </div>

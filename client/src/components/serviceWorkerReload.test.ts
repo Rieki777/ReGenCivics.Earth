@@ -67,6 +67,14 @@ describe("a file that is gone since a deploy", () => {
     expect(mayReloadForMissingFile("/fund", 51_500)).toBe(true);
   });
 
+  it("waits with no signal, and remembers nothing about it", () => {
+    const signal = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    expect(mayReloadForMissingFile("/apply/status", 100_000)).toBe(false);
+    signal.mockReturnValue(true);
+    expect(mayReloadForMissingFile("/apply/status", 100_500)).toBe(true);
+    signal.mockRestore();
+  });
+
   it("still reloads where the browser blocks storage", () => {
     const blocked = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new DOMException("blocked", "SecurityError"); });
     expect(mayReloadForMissingFile("/fund")).toBe(true);

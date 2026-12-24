@@ -81,11 +81,15 @@ export const PAGE_GONE_EVENT = "regen:page-gone";
 
 /**
  * Whether the page may reload for a file that is gone: once per page in half a
- * minute. A file that stays missing (no connection, or a copy of the page that
- * names old files) then ends on the error screen, and the page doesn't reload
- * over and over.
+ * minute. A file that stays missing (a copy of the page that names old files)
+ * then ends on the error screen, and the page doesn't reload over and over.
+ *
+ * Never with no signal: that swapped a page that was mostly there for the
+ * browser's own "no internet" (the member walk, 2026-12-23). ServiceWorkerRegister
+ * asks again every second, so a page that is gone comes back with the signal.
  */
 export function mayReloadForMissingFile(path: string, now = Date.now()): boolean {
+  if (!navigator.onLine) return false;
   const key = "regen-missing-file-reload";
   try {
     const [lastPath, at] = (sessionStorage.getItem(key) ?? "").split("|");
