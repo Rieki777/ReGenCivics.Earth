@@ -36,6 +36,7 @@
     "ui:audit:up-hub-css": "node harness/up-hub-css.mjs",
     "perf:typing": "node harness/typing-bench.mjs",
     "perf:live": "node harness/perf-live.mjs",
+    "perf:pictures": "node harness/perf-pictures.mjs",
     "perf:renders": "node harness/perf-renders.mjs",
     "gate": "node scripts/gate.mjs",
     "check:foundations": "node scripts/check-migration-numbers.mjs && node scripts/check-env-example.mjs",

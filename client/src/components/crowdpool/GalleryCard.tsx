@@ -23,7 +23,7 @@ import { TwoLineBar } from "@/components/crowdpool/TwoLineBar";
 import { SeedOfLifeIcon } from "@/components/SeedOfLifeIcon";
 import { copyToClipboard } from "@/lib/clipboard";
 import { makeCurrencyFormatter } from "@/lib/needDisplay";
-import { cdnImg } from "@/lib/utils";
+import { cdnImg, pictureSet } from "@/lib/utils";
 import { progressLines, shareLine, type CampaignProgressSummary } from "@shared/campaignProgress";
 import { GALLERY } from "@shared/crowdpoolCopy";
 import { decodeBasicEntities } from "@shared/htmlText";
@@ -305,7 +305,7 @@ export function GalleryCard({ campaign, now }: { campaign: GalleryCampaign; now?
       <div className="relative h-40 sm:h-48 overflow-hidden bg-gradient-to-br from-[#1a472a] to-[#2d5a3d]">
         {campaign.image ? (
           <img
-            src={campaign.image}
+            {...pictureSet(campaign.image, { phone: "100vw", computer: "390px" })}
             alt=""
             width="400"
             height="192"

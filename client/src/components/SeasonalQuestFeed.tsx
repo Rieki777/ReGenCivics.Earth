@@ -10,6 +10,7 @@ import { useQuestUnlocks } from "@/hooks/useQuestUnlocks";
 import { SeasonProgressRing } from "@/components/SeasonProgressRing";
 import { seasonalQuestsData } from "@/data/seasonalQuestsData";
 import type { Season } from "@/hooks/useHemisphere";
+import { pictureSet } from "@/lib/utils";
 
 // Season color palettes
 const SEASON_COLORS: Record<string, {
@@ -168,7 +169,7 @@ export function SeasonalQuestFeed({ forceSeason }: SeasonalQuestFeedProps = {}) 
                   {/* Hero image */}
                   <div className={`h-32 -mx-5 -mt-5 mb-1 overflow-hidden rounded-t-2xl ${colors.bg} flex items-center justify-center`}>
                     <img
-                      src={`/quest-images/seasonal/${quest.id}.webp`}
+                      {...pictureSet(`/quest-images/seasonal/${quest.id}.webp`, { phone: "100vw", computer: "380px" })}
                       alt={quest.title}
                       width={640}
                       height={480}

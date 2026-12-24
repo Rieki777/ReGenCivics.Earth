@@ -61,7 +61,7 @@ import { cdnImg } from "@/lib/utils";
 /**
  * The top of each painting, cut from it as /img serves it (ADR-89, ADR-95): the
  * first screen's part, which paints well before the whole one arrives (42 KB
- * against 625 KB on a phone, 172 KB against 1,133 KB on a computer). The share
+ * against 419 KB on a phone, 172 KB against 1,133 KB on a computer). The share
  * is rows cut over the painting's rows. Re-cut both if a painting changes;
  * client/index.html preloads the same addresses.
  */
@@ -184,7 +184,7 @@ export default function Fund() {
   }, []);
   const heroImages = [
     cdnImg("https://assets.regencivics.earth/OfqiIKxSsWfMhFwN.webp", 1920),
-    cdnImg("https://assets.regencivics.earth/AxJkbpktjcGvTnJs.webp", 900),
+    cdnImg("https://assets.regencivics.earth/AxJkbpktjcGvTnJs.webp", 640),
   ];
 
   return (
@@ -192,7 +192,7 @@ export default function Fund() {
     <PageWrapper>
     <PageBackground
       backgroundImage={cdnImg("https://assets.regencivics.earth/OfqiIKxSsWfMhFwN.webp", 1920)}
-      mobileBackgroundImage={cdnImg("https://assets.regencivics.earth/AxJkbpktjcGvTnJs.webp", 900)}
+      mobileBackgroundImage={cdnImg("https://assets.regencivics.earth/AxJkbpktjcGvTnJs.webp", 640)}
       blurPlaceholder={cdnImg("https://assets.regencivics.earth/mCYNtInTzAALMYmI.webp")}
       mobileBlurPlaceholder={cdnImg("https://assets.regencivics.earth/CPfORGmZXXuBnUvg.webp")}
       topImage={FUND_BG_TOP}

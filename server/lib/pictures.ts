@@ -2,6 +2,7 @@
  * Pictures at the size a page shows them (ADR-95).
  *
  *   GET /img/<width>/<storage key>.webp   always WebP, kept by Cloudflare
+ *   GET /img/<width>/~/<file>.webp        the same for a file of this site (ADR-98)
  *   GET /api/img?url=...&w=...            the old address, still in letters,
  *                                         saved pages and other sites
  *
@@ -10,6 +11,9 @@
  * It never makes AVIF: that took up to 30 seconds a picture on production,
  * against about one for WebP (2026-12-23).
  */
+import fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { Express, Request, Response } from "express";
 import { LRUCache } from "lru-cache";
 import sharp from "sharp";
@@ -17,6 +21,7 @@ import {
   PICTURE_HOST,
   isPictureKey,
   originalUrl,
+  ownPath,
   pictureWidth,
   readPictureAddress,
   storageKeyOf,
@@ -25,8 +30,8 @@ import { ENV } from "../_core/env";
 import { ALLOWED_IMG_HOSTS, checkAllowlistedHost } from "../_core/ssrf";
 import { storageStream } from "../storage";
 
-/** Where a picture comes from: our storage, or a page of an allowlisted site. */
-export type Source = { key: string } | { url: string };
+/** Where a picture comes from: our storage, this site's own files, or a page of an allowlisted site. */
+export type Source = { key: string } | { file: string } | { url: string };
 
 /** "plain" is JPEG, or PNG when it is see-through: for link previews and mail readers. */
 export type Format = "webp" | "plain";
@@ -113,6 +118,23 @@ async function readStored(key: string): Promise<Buffer> {
   throw new PictureMissing(key);
 }
 
+const here = path.dirname(fileURLToPath(import.meta.url));
+/** The site's own files: beside the built server, or in the source while developing. */
+const OWN_FOLDERS = [path.join(here, "public"), path.join(here, "../../client/public")];
+
+/** One of the site's own files. readPictureAddress has refused every name that leads out of the folder. */
+async function readOwn(file: string): Promise<Buffer> {
+  for (const folder of OWN_FOLDERS) {
+    try {
+      return await fs.readFile(path.join(folder, file));
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code !== "ENOENT" && code !== "ENOTDIR" && code !== "EISDIR") throw err;
+    }
+  }
+  throw new PictureMissing(file);
+}
+
 /**
  * An original from an allowlisted site. Redirects are not followed: an open
  * redirect there could otherwise send this server anywhere.
@@ -124,7 +146,8 @@ async function readFromSite(url: string): Promise<Buffer> {
 }
 
 export async function readOriginal(source: Source): Promise<Buffer> {
-  return "key" in source ? readStored(source.key) : readFromSite(source.url);
+  if ("key" in source) return readStored(source.key);
+  return "file" in source ? readOwn(source.file) : readFromSite(source.url);
 }
 
 /** Resizes and encodes. Never enlarges, keeps the shape, and drops the camera's notes (place included). */
@@ -153,9 +176,10 @@ const READY_MADE = /^core\/[^/]+\.webp$/i;
 /** People's own photos: kept a day, so one taken down does not live on for a year. */
 const PERSONAL = /(?:^|\/)(?:uploads|campaigns)\//;
 
-/** The key or the address, to name a picture by. */
+/** The key, the file or the address, to name a picture by. A file's starts with a slash and a key never does. */
 function placeOf(source: Source): string {
-  return "key" in source ? source.key : source.url;
+  if ("key" in source) return source.key;
+  return "file" in source ? ownPath(source.file) : source.url;
 }
 
 /** Stored for one person only (telegram-brain.ts, quick-notes.ts, worldview.ts). Never a picture on a page. */
@@ -182,7 +206,7 @@ export function createPictures({
 
   return async function picture(source: Source, width: number, format: Format): Promise<Picture> {
     const readyMade = "key" in source && READY_MADE.test(source.key);
-    // An address always starts with http, so it can't be mistaken for a key.
+    // An address starts with http and a file with a slash, so neither can be mistaken for a key.
     const id = readyMade ? source.key : `${width} ${format} ${placeOf(source)}`;
 
     const known = kept.get(id) ?? underway.get(id);
@@ -206,6 +230,7 @@ export function createPictures({
   };
 }
 
+/** A picture of this site changes its name or its ?v= when it changes, like the file it is made from. */
 function cacheFor(where: string): string {
   return PERSONAL.test(where) ? "public, max-age=86400" : "public, max-age=31536000, immutable";
 }
@@ -228,14 +253,14 @@ export function registerPictures(app: Express, picture = createPictures()): void
       // The untouched file still shows. Nothing keeps this answer, so the
       // next visitor gets the small one.
       res.set("Cache-Control", "no-store");
-      res.redirect(302, "key" in source ? originalUrl(source.key) : source.url);
+      res.redirect(302, "key" in source ? originalUrl(source.key) : where);
     }
   };
 
   app.get(/^\/img\//, async (req: Request, res: Response) => {
     const asked = readPictureAddress(req.path);
-    if (!asked || isPrivate(asked.key)) return missing(res);
-    await answer(res, { key: asked.key }, asked.width, "webp");
+    if (!asked || ("key" in asked && isPrivate(asked.key))) return missing(res);
+    await answer(res, "key" in asked ? { key: asked.key } : { file: asked.file }, asked.width, "webp");
   });
 
   // The height (h) and quality (q) old addresses may carry are ignored: no

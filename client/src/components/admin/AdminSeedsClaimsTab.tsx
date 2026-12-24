@@ -231,7 +231,7 @@ export function SeedsClaimDetail({
                     >
                       {isOwnImage(url) && (
                         <img
-                          src={cdnImg(url)}
+                          src={cdnImg(url, 480)}
                           alt=""
                           loading="lazy"
                           className="h-40 w-40 rounded-lg border border-[#1a472a]/20 bg-white object-cover object-top"

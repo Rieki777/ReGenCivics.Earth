@@ -8,6 +8,7 @@ import { Play } from 'lucide-react';
 import AutoplayVideo from '@/components/AutoplayVideo';
 import { youtubeStill } from '@/lib/youtube';
 import { extractYoutubeVideoId } from '@shared/youtubeVideoId';
+import { pictureSet } from "@/lib/utils";
 
 // Reuse the existing quest image helpers
 function questImageUrl(id: number, slug: string) {
@@ -62,7 +63,7 @@ export function QuestTier3Media({ questId, slug, videoUrl, videoLength, picture,
   return (
     <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-[#1a472a]/10">
       <img
-        src={imgError ? questImageFallback(questId, slug) : questImageUrl(questId, slug)}
+        {...pictureSet(imgError ? questImageFallback(questId, slug) : questImageUrl(questId, slug), { phone: "100vw", computer: "900px" })}
         alt={title}
         className="w-full h-full object-cover opacity-70"
         loading="lazy"

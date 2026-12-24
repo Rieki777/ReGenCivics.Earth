@@ -50,7 +50,7 @@ import { SeedOfLifeIcon } from "@/components/SeedOfLifeIcon";
 import AutoplayVideo from "@/components/AutoplayVideo";
 import { RelatedContent, relatedContentMap } from "@/components/RelatedContent";
 import { pageCopy } from "@/data/pageCopy";
-import { cdnImg } from "@/lib/utils";
+import { cdnImg, pictureSet } from "@/lib/utils";
 import { Concept } from "@/components/Concept";
 // Calculator moved to separate page at /calculator
 
@@ -443,7 +443,7 @@ export default function Game() {
                   {/* Images */}
                   <div className="grid md:grid-cols-2 gap-4 mt-6">
                     <img
-                      src="/game-infinite-forest.webp"
+                      {...pictureSet("/game-infinite-forest.webp", { phone: "100vw", computer: "480px" })}
                       alt="A dreamlike regenerative forest village at dusk"
                       width="800"
                       height="600"
@@ -451,7 +451,7 @@ export default function Game() {
                       loading="lazy"
                     />
                     <img
-                      src="/game-bridge-worlds.webp"
+                      {...pictureSet("/game-bridge-worlds.webp", { phone: "100vw", computer: "480px" })}
                       alt="Two worlds connected by a bridge of light"
                       width="800"
                       height="600"
@@ -1048,7 +1048,7 @@ export default function Game() {
             </div>
             <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
               <TokenInfoCard
-                iconSrc={cdnImg("https://assets.regencivics.earth/dWhwxPMVWDYiuDpF.png")}
+                iconSrc={cdnImg("https://assets.regencivics.earth/dWhwxPMVWDYiuDpF.png", 240)}
                 title="RGVoice"
                 subtitle="Game Governance Token"
                 description="RGVoice represents how much 'weight your voice carries' in game decisions. We believe that the more you contribute, the wiser your decisions become."
@@ -1061,7 +1061,7 @@ export default function Game() {
                 color="border-purple-500/50"
               />
               <TokenInfoCard
-                iconSrc={cdnImg("https://assets.regencivics.earth/ZWOtkRNjdCWfFFed.png")}
+                iconSrc={cdnImg("https://assets.regencivics.earth/ZWOtkRNjdCWfFFed.png", 240)}
                 title="$ReGen"
                 subtitle="The Game's Token"
                 description="$ReGen is the Game's token. It records what you contribute to the Game and the movement."
@@ -1520,7 +1520,7 @@ export default function Game() {
             {/* Journey Image */}
             <div className="max-w-4xl mx-auto mb-12">
               <img
-                src={cdnImg("https://assets.regencivics.earth/LbIXEUcDdcOLOHmP.jpg")}
+                {...pictureSet("https://assets.regencivics.earth/LbIXEUcDdcOLOHmP.jpg", { phone: "100vw", computer: "896px" })}
                 alt="ReGen Game path map"
                 width="1200"
                 height="800"

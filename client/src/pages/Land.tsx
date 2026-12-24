@@ -75,6 +75,7 @@ import { RelatedContent, relatedContentMap } from "@/components/RelatedContent";
 import { StickyThumbCta } from "@/components/StickyThumbCta";
 import { cdnImg } from "@/lib/utils";
 import { youtubeStill } from "@/lib/youtube";
+import { PATH_PAINTINGS, topsOf } from "@/lib/pathPaintings";
 
 /** A text link on the dark glass panels, at a 44px tap height. */
 const landLink = "inline-flex min-h-11 items-center font-semibold text-[#7dd87d] underline underline-offset-4 hover:text-[#a8e6a8]";
@@ -198,6 +199,8 @@ function MilestoneCard({
   );
 }
 
+const HERO_IMAGES = topsOf("land");
+
 export default function Land() {
   const [criteriaOpen, setCriteriaOpen] = useState(false);
   const [journeyStepsOpen, setJourneyStepsOpen] = useState(false);
@@ -206,13 +209,10 @@ export default function Land() {
   const paused = useSessionsPaused();
   const followAlong = APPLICATIONS.followAlong && sessionAhead;
 
-  const heroImages = [cdnImg("https://assets.regencivics.earth/UfviEsVKlfgomHkn.webp"), cdnImg("https://assets.regencivics.earth/qpgHkSSnOsTrFhXQ.webp")];
-
   return (
-    <HeroPageLoader images={heroImages}>
+    <HeroPageLoader images={HERO_IMAGES}>
     <PageBackground
-      backgroundImage={cdnImg("https://assets.regencivics.earth/UfviEsVKlfgomHkn.webp")}
-      mobileBackgroundImage={cdnImg("https://assets.regencivics.earth/qpgHkSSnOsTrFhXQ.webp")}
+      {...PATH_PAINTINGS.land}
       blurPlaceholder={cdnImg("https://assets.regencivics.earth/BXOcRMdYlfNoEQcm.webp")}
       mobileBlurPlaceholder={cdnImg("https://assets.regencivics.earth/CFqunDldTPTGuURs.webp")}
       overlayOpacity={0.65}
@@ -821,12 +821,12 @@ export default function Land() {
                 </div>
                 <div className="grid grid-cols-2 gap-2 mb-3">
                   <LazyImage
-                    src={cdnImg("https://assets.regencivics.earth/akMLmQzqqlUsisDu.webp")}
+                    src="https://assets.regencivics.earth/akMLmQzqqlUsisDu.webp" drawn={{ phone: "195px", computer: "195px" }}
                     alt="Liminal Village aerial view"
                     className="w-full h-28 object-cover rounded-lg border border-white/10"
                   />
                   <LazyImage
-                    src={cdnImg("https://assets.regencivics.earth/yyyxPsMbwSGiMHEp.webp")}
+                    src="https://assets.regencivics.earth/yyyxPsMbwSGiMHEp.webp" drawn={{ phone: "195px", computer: "195px" }}
                     alt="Liminal Village sunset"
                     className="w-full h-28 object-cover rounded-lg border border-white/10"
                   />
@@ -869,12 +869,12 @@ export default function Land() {
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <LazyImage
-                    src={cdnImg("https://assets.regencivics.earth/xHHoWlRQHaZwWmCV.webp")}
+                    src="https://assets.regencivics.earth/xHHoWlRQHaZwWmCV.webp" drawn={{ phone: "195px", computer: "195px" }}
                     alt="Heartland glamping tent"
                     className="w-full h-28 object-cover rounded-lg border border-white/10"
                   />
                   <LazyImage
-                    src={cdnImg("https://assets.regencivics.earth/eHZRDmAdPefGZGgJ.webp")}
+                    src="https://assets.regencivics.earth/eHZRDmAdPefGZGgJ.webp" drawn={{ phone: "195px", computer: "195px" }}
                     alt="Heartland wellness"
                     className="w-full h-28 object-cover rounded-lg border border-white/10"
                   />
@@ -908,12 +908,12 @@ export default function Land() {
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <LazyImage
-                    src={cdnImg("https://assets.regencivics.earth/rmKnVnHXVDidptKc.jpg")}
+                    src="https://assets.regencivics.earth/rmKnVnHXVDidptKc.jpg" drawn={{ phone: "195px", computer: "195px" }}
                     alt="Traditional Dream Factory greenhouse"
                     className="w-full h-28 object-cover rounded-lg border border-white/10"
                   />
                   <LazyImage
-                    src={cdnImg("https://assets.regencivics.earth/ezyQpMhwRnDAKylV.jpg")}
+                    src="https://assets.regencivics.earth/ezyQpMhwRnDAKylV.jpg" drawn={{ phone: "195px", computer: "195px" }}
                     alt="Traditional Dream Factory aerial view"
                     className="w-full h-28 object-cover rounded-lg border border-white/10"
                   />
