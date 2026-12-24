@@ -122,7 +122,7 @@ export function QuestArtifactsGallery() {
                                 href={c.artifactUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-[#7dd87d] text-xs flex items-center gap-1 hover:underline"
+                                className="text-[#9de89d] text-xs flex items-center gap-1 min-h-6 pointer-coarse:min-h-11 hover:underline"
                               >
                                 View artifact <ExternalLink className="w-3 h-3" />
                               </a>

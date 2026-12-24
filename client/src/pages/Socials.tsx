@@ -154,7 +154,8 @@ export default function Socials() {
       </div>
 
       {/* Header */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-[#1a472a]/80 backdrop-blur-md border-b border-[#7dd87d]/20">
+      {/* In the flow under the site's navigation: pinned at the top, it lay over that navigation (live audit, 2026-12-24). */}
+      <header className="relative z-20 bg-[#1a472a]/80 backdrop-blur-md border-b border-[#7dd87d]/20">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2 text-white hover:text-[#7dd87d] transition-colors">
             <ArrowLeft className="w-5 h-5" />
@@ -183,7 +184,7 @@ export default function Socials() {
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 pt-24 pb-16 min-h-screen flex flex-col items-center justify-center">
+      <main className="relative z-10 pt-6 pb-16 min-h-screen flex flex-col items-center justify-center">
         <div className="container mx-auto px-4 max-w-3xl">
           {/* Success Message */}
           <div className="text-center mb-12">

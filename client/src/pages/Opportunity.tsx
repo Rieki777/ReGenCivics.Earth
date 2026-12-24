@@ -925,9 +925,10 @@ export default function Opportunity() {
         <MobileTableOfContents sections={SECTIONS} actions={MOBILE_ACTIONS} />
       )}
 
-      {/* Fixed header. 44px targets on phones; the tighter padding there keeps
-          the bar the same 56px height the mobile contents are pinned under. */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-[#1a472a]/95 backdrop-blur-md border-b border-[#ffd700]/30">
+      {/* The page's own bar, in the flow under the site's navigation. Pinned at
+          the top, it lay over that navigation and took its taps (live audit,
+          2026-12-24). 44px targets on phones. */}
+      <header className="relative z-10 bg-[#1a472a]/95 backdrop-blur-md border-b border-[#ffd700]/30">
         <div className="container mx-auto px-4 py-1.5 md:py-3 flex items-center justify-between">
           <Link
             href="/"
@@ -954,7 +955,7 @@ export default function Opportunity() {
       <CoopStatusBanner />
 
       {/* Main Content */}
-      <section className="pt-28 md:pt-24 pb-16">
+      <section className="pt-14 md:pt-10 pb-16">
         <div className="container mx-auto px-4">
           {/* On large screens, shift content left to make room for TOC sidebar (w-72 + 2rem gap = ~320px) */}
           <div className="max-w-4xl mx-auto lg:mr-80 xl:mr-80 min-w-0">

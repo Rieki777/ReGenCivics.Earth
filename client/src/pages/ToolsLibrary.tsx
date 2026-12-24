@@ -291,7 +291,7 @@ export default function ToolsLibrary() {
         <div className="mt-4 flex justify-end">
           <Link href="/tools/submit">
             <Button
-              className="min-h-11 bg-[#7dd87d]/20 text-[#7dd87d] border border-[#7dd87d]/30 hover:bg-[#7dd87d]/30"
+              className="min-h-11 bg-[#0d2818]/70 text-[#9de89d] border border-[#7dd87d]/50 hover:bg-[#0d2818]/85"
             >
               Submit a Tool
             </Button>
@@ -350,11 +350,11 @@ export default function ToolsLibrary() {
                       <div className="flex items-center gap-2 mt-1">
                         <Badge className={`text-[10px] ${
                           pricingModel === "free"
-                            ? "bg-[#7dd87d]/10 text-[#7dd87d] border-[#7dd87d]/20"
+                            ? "bg-[#7dd87d]/10 text-[#9de89d] border-[#7dd87d]/30"
                             : pricingModel === "open_source"
                             ? "bg-blue-500/10 text-blue-300 border-blue-500/20"
                             : pricingModel === "freemium"
-                            ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
+                            ? "bg-amber-500/10 text-amber-300 border-amber-500/30"
                             : "bg-purple-500/10 text-purple-300 border-purple-500/20"
                         }`}>
                           {pricingLabel}
@@ -385,7 +385,7 @@ export default function ToolsLibrary() {
                     {categories.slice(0, 3).map((cat, i) => (
                       <span
                         key={cat.slug ?? `${cat.name}-${i}`}
-                        className="text-[10px] px-2 py-0.5 rounded-full bg-white/5 text-white/65 border border-white/10"
+                        className="text-[10px] px-2 py-0.5 rounded-full bg-white/5 text-white/80 border border-white/15"
                       >
                         {cat.name}
                       </span>

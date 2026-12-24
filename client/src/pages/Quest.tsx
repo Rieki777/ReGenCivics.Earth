@@ -125,7 +125,7 @@ function SignInCTA() {
   return (
     <div className="mt-8 pt-6 border-t border-[#1a472a]/20">
       <BackButton />
-      <p className="text-[#1a472a]/75 mb-4">Sign in to track your quest progress and earn rewards</p>
+      <p className="text-[#1a472a] mb-4">Sign in to track your quest progress and earn rewards</p>
       <Button
         size="lg"
         className="rounded-xl bg-[#1a472a] hover:bg-[#0d2818] text-white"

@@ -71,7 +71,7 @@ const C = {
   greenSoft: "#a8e6a8",
   amber: "#d4a574",
   gold: "#ffd700",
-  teal: "#4a9f9f",
+  teal: "#6cc4b8",
   deep: "#0d2818",
   forest: "#1a472a",
   earth: "#3a2818",
@@ -324,7 +324,7 @@ function BFFTypeCard({
       <p className="text-white/85 text-sm leading-relaxed mb-4 flex-1">{expression}</p>
       <Link
         href={link}
-        className="inline-flex items-center gap-1.5 text-sm font-semibold hover:gap-2.5 transition-all"
+        className="inline-flex items-center gap-1.5 min-h-6 pointer-coarse:min-h-11 text-sm font-semibold hover:gap-2.5 transition-all"
         style={{ color: accent }}
       >
         {linkLabel} <ArrowRight className="w-4 h-4" />
@@ -450,7 +450,7 @@ function P2PFoodEconomyImage() {
           loading="lazy"
           onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
         />
-        <figcaption className="mt-2 text-xs text-center text-white/70 italic">
+        <figcaption className="mt-2 text-xs text-center text-white/85 italic">
           The original 2017 sketch that started the whole idea.
         </figcaption>
       </figure>
@@ -939,14 +939,14 @@ export default function Bionomics() {
                 <div className="pt-2 flex flex-wrap gap-5">
                   <Link
                     href="/tokenomics"
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold hover:gap-2.5 transition-all"
+                    className="inline-flex items-center gap-1.5 min-h-6 pointer-coarse:min-h-11 text-sm font-semibold hover:gap-2.5 transition-all"
                     style={{ color: C.amber }}
                   >
                     See the tokens and the cooperative on Tokenomics <ArrowRight className="w-4 h-4" />
                   </Link>
                   <Link
                     href="/governance"
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold hover:gap-2.5 transition-all"
+                    className="inline-flex items-center gap-1.5 min-h-6 pointer-coarse:min-h-11 text-sm font-semibold hover:gap-2.5 transition-all"
                     style={{ color: C.green }}
                   >
                     See how we make decisions in Governance <ArrowRight className="w-4 h-4" />
@@ -1067,7 +1067,7 @@ export default function Bionomics() {
               <div className="mt-6 text-center">
                 <Link
                   href="/game-mechanics"
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#7dd87d] hover:gap-2.5 transition-all"
+                  className="inline-flex items-center gap-1.5 min-h-6 pointer-coarse:min-h-11 text-sm font-semibold text-[#7dd87d] hover:gap-2.5 transition-all"
                 >
                   See how the Game measures all four <ArrowRight className="w-4 h-4" />
                 </Link>
