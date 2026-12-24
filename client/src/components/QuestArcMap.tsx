@@ -20,9 +20,9 @@ interface QuestArcMapProps {
 
 const ELEMENT_COLORS: Record<string, string> = {
   earth: "#7dd87d",
-  water: "#7dd87d",
+  water: "#7cc4f0",
   fire:  "#fb923c",
-  air:   "#7dd87d",
+  air:   "#f0e29a",
 };
 
 // Element per quest index (0-13)
@@ -135,6 +135,8 @@ const PHONE_POSITIONS: Record<number, [number, number]> = {
 
 export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcMapProps) {
   const [hoveredQuest, setHoveredQuest] = useState<number | null>(null);
+  /** The one the keyboard is on. The site's own ring is dark green, on near black here. */
+  const [focusedQuest, setFocusedQuest] = useState<number | null>(null);
   const completedSet = new Set(completedQuestIds);
   const phone = useMediaQuery("(max-width: 639px)");
   const NODE_RADIUS = phone ? 44 : 18;
@@ -251,14 +253,22 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
               onClick={() => onSelectQuest(questId)}
               onMouseEnter={() => setHoveredQuest(qNum)}
               onMouseLeave={() => setHoveredQuest(null)}
-              style={{ cursor: "pointer" }}
+              onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) { setFocusedQuest(qNum); setHoveredQuest(qNum); } }}
+              onBlur={() => { setFocusedQuest(null); setHoveredQuest(null); }}
+              style={{ cursor: "pointer", outline: "none" }}
               role="button"
-              aria-label={`Quest ${qNum}: ${label}`}
+              aria-label={`Quest ${qNum}: ${label}${isCompleted ? ", done" : ""}`}
               tabIndex={0}
               onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") onSelectQuest(questId);
+                if (e.key !== "Enter" && e.key !== " ") return;
+                e.preventDefault();
+                onSelectQuest(questId);
               }}
             >
+              {focusedQuest === qNum && (
+                <circle cx={cx} cy={cy} r={NODE_RADIUS + (phone ? 14 : 10)} fill="none" stroke="#ffffff" strokeWidth={phone ? 6 : 3} />
+              )}
+
               {/* Outer ring for uncompleted nodes */}
               {!isCompleted && (
                 <circle
@@ -344,8 +354,8 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
                   x={cx + NODE_RADIUS - 5}
                   y={cy - NODE_RADIUS + 5}
                   textAnchor="middle"
-                  fontSize={phone ? 22 : 8}
-                  fill="#0d1f10"
+                  fontSize={phone ? 40 : 16}
+                  fill="#ffffff"
                   fontWeight="bold"
                   style={{ userSelect: "none", pointerEvents: "none" }}
                 >

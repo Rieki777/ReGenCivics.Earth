@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState } from "react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -144,7 +145,7 @@ export function AdminApplicationsReview({
   const autoPicked = useRef(Boolean(statusFromSearch()));
   const [emailOpen, setEmailOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const { data: applications, isLoading } = trpc.applications.list.useQuery();
+  const { data: applications, isLoading, isError, isFetching, refetch } = trpc.applications.list.useQuery();
 
   const statusCounts =
     applications?.reduce(
@@ -205,7 +206,8 @@ export function AdminApplicationsReview({
         >
           {STATUS_KEYS.map((status) => {
             const config = STATUS_CONFIG[status];
-            const count = statusCounts[status] || 0;
+            // A question mark until they have loaded: a 0 would be an answer.
+            const count = applications ? statusCounts[status] || 0 : "?";
             const StatusIcon = config.icon;
             return (
               <TabsTrigger
@@ -255,7 +257,7 @@ export function AdminApplicationsReview({
 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
           <p className="text-sm md:text-base text-[#1a472a] font-medium">
-            {STATUS_CONFIG[activeTab].label}: {statusCounts[activeTab] || 0}
+            {STATUS_CONFIG[activeTab].label}: {applications ? statusCounts[activeTab] || 0 : "?"}
             {needle ? ` matching "${search.trim()}"` : ""}
           </p>
           <Button
@@ -273,7 +275,11 @@ export function AdminApplicationsReview({
 
         {STATUS_KEYS.map((status) => (
           <TabsContent key={status} value={status} className="space-y-4">
-            {filterByStatus(status).length === 0 ? (
+            {isError && !applications ? (
+              <Card className="bg-white">
+                <DidNotLoad onRetry={() => refetch()} retrying={isFetching}>The applications didn't load, so the numbers above say nothing yet.</DidNotLoad>
+              </Card>
+            ) : filterByStatus(status).length === 0 ? (
               <Card className="p-12 text-center bg-white">
                 <FileText className="w-16 h-16 text-[#1a472a]/75 mx-auto mb-4" />
                 <p className="text-[#1a472a]/75">

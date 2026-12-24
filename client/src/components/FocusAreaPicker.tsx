@@ -9,6 +9,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, Compass, Loader2 } from "lucide-react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { FOCUS_AREAS } from "@shared/focusAreas";
@@ -66,6 +67,8 @@ export function FocusAreaPicker() {
         <div className="flex items-center gap-2 text-white/60 text-sm">
           <Loader2 className="w-4 h-4 animate-spin" /> Loading your picks…
         </div>
+      ) : loaded.isError && !loaded.data ? (
+        <DidNotLoad className="text-white" onRetry={() => loaded.refetch()} retrying={loaded.isFetching}>Your picks didn't load. They are safe.</DidNotLoad>
       ) : (
         <>
           <div className="flex flex-wrap gap-2 mb-5">

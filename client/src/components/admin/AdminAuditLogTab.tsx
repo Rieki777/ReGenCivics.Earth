@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ClipboardList, ChevronDown, Loader2 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
@@ -26,7 +27,7 @@ export function AdminAuditLogTab() {
   const [dateRangeDays, setDateRangeDays] = useState<number>(30);
   const [expandedRow, setExpandedRow] = useState<number | null>(null);
 
-  const { data: entries, isLoading } = trpc.admin.auditLog.useQuery({ limit: 100 });
+  const { data: entries, isLoading, isError: logFailed, isFetching: logTrying, refetch: logAgain } = trpc.admin.auditLog.useQuery({ limit: 100 });
 
   const now = Date.now();
   const filtered = (entries ?? []).filter((entry: any) => {
@@ -77,7 +78,10 @@ export function AdminAuditLogTab() {
             <Loader2 className="w-6 h-6 animate-spin text-[#1a472a]/80" />
           </div>
         )}
-        {!isLoading && filtered.length === 0 && (
+        {logFailed && !entries && (
+          <DidNotLoad onRetry={() => logAgain()} retrying={logTrying}>The log didn't load.</DidNotLoad>
+        )}
+        {!logFailed && !isLoading && filtered.length === 0 && (
           <p className="text-center text-[#1a472a]/80 text-sm py-12">No admin actions recorded yet.</p>
         )}
         {!isLoading && filtered.length > 0 && (

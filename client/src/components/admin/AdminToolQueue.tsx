@@ -7,6 +7,7 @@
  * with the partner; it shows here too, so it can be decided on its own when
  * the application is declined or the admin unticked it.
  */
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { trpc } from "@/lib/trpc";
@@ -45,6 +46,8 @@ export function AdminToolQueue() {
       <CardContent className="p-0">
         {pending.isLoading ? (
           <div className="p-6"><Loader2 className="h-5 w-5 animate-spin text-[#1a472a]" /></div>
+        ) : pending.isError && !pending.data ? (
+          <DidNotLoad onRetry={() => pending.refetch()} retrying={pending.isFetching}>The queue didn't load, so there may be a tool waiting.</DidNotLoad>
         ) : rows.length === 0 ? (
           <p className="p-6 text-sm text-[#1a472a]/75">Nothing is waiting.</p>
         ) : (

@@ -24,6 +24,8 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import { ChapterJumpList } from "@/components/recording/ChapterJumpList";
+import { DidNotLoad, loadFailed } from '@/components/DidNotLoad';
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from '@/lib/trpc';
 import { SEO } from '@/components/SEO';
 import { PageWrapper } from '@/components/PageWrapper';
@@ -33,7 +35,7 @@ export default function EventDetail() {
   const params = useParams<{ id: string }>();
   const eventId = parseInt(params.id ?? '0', 10);
 
-  const { data: event, isLoading, error } = trpc.events.getById.useQuery(
+  const { data: event, isLoading, error, isFetching, refetch } = trpc.events.getById.useQuery(
     { id: eventId },
     { enabled: eventId > 0 }
   );
@@ -43,6 +45,7 @@ export default function EventDetail() {
   const [copied, setCopied] = useState(false);
 
   const signupMutation = trpc.events.signup.useMutation({
+    ...quietly, // said under the field
     onSuccess: () => {
       setSignupSuccess(true);
       setEmail('');
@@ -110,6 +113,16 @@ export default function EventDetail() {
       <PageWrapper>
         <div className="min-h-screen bg-gradient-to-b from-[#1a472a] via-[#214731] to-[#1a472a] flex items-center justify-center">
           <Loader2 className="w-10 h-10 text-[#7dd87d] animate-spin" />
+        </div>
+      </PageWrapper>
+    );
+  }
+
+  if (loadFailed(error)) {
+    return (
+      <PageWrapper>
+        <div className="flex min-h-screen items-center justify-center bg-[#1a472a]">
+          <DidNotLoad className="text-white" onRetry={() => refetch()} retrying={isFetching}>This event didn't load.</DidNotLoad>
         </div>
       </PageWrapper>
     );

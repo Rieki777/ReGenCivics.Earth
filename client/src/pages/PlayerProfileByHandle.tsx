@@ -4,6 +4,7 @@
  * badges, quest count). For your own profile, links to /profile for editing.
  */
 import { useParams, Link } from "wouter";
+import { DidNotLoad, loadFailed } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { SEO } from "@/components/SEO";
@@ -28,6 +29,14 @@ export default function PlayerProfileByHandle() {
   }
 
   const profile = profileQuery.data;
+  if (loadFailed(profileQuery.error)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0d2818]">
+        <DidNotLoad className="text-white" onRetry={() => profileQuery.refetch()} retrying={profileQuery.isFetching}>This profile didn't load.</DidNotLoad>
+      </div>
+    );
+  }
+
   if (!profile) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-[#0d2818] via-[#1a472a] to-[#0d2818] flex flex-col items-center justify-center text-center px-4">

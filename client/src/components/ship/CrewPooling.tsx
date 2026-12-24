@@ -7,6 +7,7 @@
  * Open weeks come from the live voyage grid, so a week that books up drops off.
  */
 import { useEffect, useState } from "react";
+import { DidNotLoad, loadFailed } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,10 @@ export function CrewPooling() {
     }
   }, [s, hydrated]);
 
+  // Without a word the whole section was gone, their crew with it.
+  if (isAuthenticated && !s && loadFailed(status.error)) {
+    return <DidNotLoad className="text-foreground" onRetry={() => status.refetch()} retrying={status.isFetching}>Your crew and your open weeks didn't load.</DidNotLoad>;
+  }
   if (!isAuthenticated || !s) return null;
 
   function refresh() {

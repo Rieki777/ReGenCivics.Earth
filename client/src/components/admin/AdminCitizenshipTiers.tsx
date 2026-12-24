@@ -3,6 +3,7 @@
  * 4-column comparison grid, override buttons, grace period dashboard, run nightly job.
  */
 import { memo, useState } from "react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -82,8 +83,8 @@ const ManualTierOverrideForm = memo(function ManualTierOverrideForm() {
 });
 
 export function AdminCitizenshipTiers() {
-  const { data: graceList = [] } = trpc.batchJobs.getGracePeriodPlayers.useQuery();
-  const { data: jobHistory = [] } = trpc.batchJobs.getJobHistory.useQuery({ limit: 5 });
+  const { data: graceList = [], isError: graceFailed, isFetching: graceTrying, refetch: graceAgain } = trpc.batchJobs.getGracePeriodPlayers.useQuery();
+  const { data: jobHistory = [], isError: jobsFailed, isFetching: jobsTrying, refetch: jobsAgain } = trpc.batchJobs.getJobHistory.useQuery({ limit: 5 });
 
   const runJobMutation = trpc.batchJobs.runNightly.useMutation({
     onSuccess: (result) => {
@@ -140,7 +141,9 @@ export function AdminCitizenshipTiers() {
           </Button>
         </CardHeader>
         <CardContent>
-          {jobHistory.length > 0 ? (
+          {jobsFailed && jobHistory.length === 0 ? (
+            <DidNotLoad className="text-white" onRetry={() => jobsAgain()} retrying={jobsTrying}>The jobs didn't load.</DidNotLoad>
+          ) : jobHistory.length > 0 ? (
             <div className="space-y-2">
               {(jobHistory as any[]).map((job: any) => (
                 <div key={job.id} className="flex items-center justify-between text-sm px-3 py-2 bg-white/5 rounded-lg">
@@ -169,7 +172,9 @@ export function AdminCitizenshipTiers() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {(graceList as any[]).length > 0 ? (
+          {graceFailed && graceList.length === 0 ? (
+            <DidNotLoad className="text-white" onRetry={() => graceAgain()} retrying={graceTrying}>The players in their grace period didn't load.</DidNotLoad>
+          ) : (graceList as any[]).length > 0 ? (
             <div className="space-y-2">
               {(graceList as any[]).map((p: any) => (
                 <div key={p.userId} className="flex items-center justify-between text-sm px-3 py-2 bg-white/5 rounded-lg">

@@ -13,6 +13,7 @@ import {
   User,
 } from "lucide-react";
 import { toast } from "sonner";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -214,6 +215,8 @@ export function AdminRecordingCloseoutQueue() {
           <div className="flex items-center gap-2 text-sm text-stone-500 py-6">
             <Loader2 className="w-4 h-4 animate-spin" /> Loading closeout queue…
           </div>
+        ) : queue.isError && !queue.data ? (
+          <DidNotLoad onRetry={() => queue.refetch()} retrying={queue.isFetching}>The queue didn't load, so there may be something in it.</DidNotLoad>
         ) : rows.length === 0 ? (
           <div className="rounded-lg border border-dashed border-stone-200 bg-stone-50 px-4 py-8 text-center">
             <p className="text-sm font-medium text-stone-800">Nothing in this filter</p>

@@ -322,6 +322,18 @@ export default async function member(screen) {
     await mara.sees(page.locator('[aria-current="step"]', { hasText: "Submitted" }), "that it is submitted");
   }, { after: filled, whole: true });
 
+  await mara.step("Looks again with no signal, and tries once more when it is back", "that it didn't load, and then their application", async () => {
+    const lost = (url) => url.pathname.startsWith("/api/trpc/") && url.pathname.includes("applications.myApplications");
+    await page.route(lost, (route) => route.abort("internetdisconnected"));
+    await mara.open("/apply/status");
+    // The page asks three times before it gives up.
+    await page.getByText(/^Your application didn't load/).waitFor({ timeout: 20_000 });
+    if (await mara.notices(page.getByText("No application yet"), 100)) throw new Error("the page said there is no application");
+    await page.unroute(lost);
+    await mara.press(mara.button("Try again"), "Try again");
+    await mara.sees(page.locator('[aria-current="step"]', { hasText: "Submitted" }), "that it is submitted");
+  }, { after: filled });
+
   await mara.step("Finds the letter about the application", "a copy of the next steps in their inbox", async () => {
     const letter = await mara.letterTo(PEOPLE.member.email, /Application Received/i);
     await mara.reads(letter);
@@ -342,6 +354,15 @@ export default async function member(screen) {
     await mara.seesAtOnce(mara.heading(/^Thank you/), "thanks");
     await mara.sees(/letter of intent for \$500 is signed/, "the amount");
   }, { after: loi, whole: true });
+
+  await mara.step("Opens the map of the first quests, and a quest with the Enter key", "the two they finished marked done, and the quest's window", async () => {
+    await mara.open("/quest");
+    await mara.press(mara.button("View Rites of Passage Quest Arc"), "View Rites of Passage Quest Arc");
+    await mara.sees(page.locator('g[aria-label="Quest 0: Fire, done"]'), "their first quest, marked done");
+    await page.locator('g[aria-label="Quest 0: Fire, done"]').focus();
+    await page.keyboard.press("Enter");
+    await mara.sees(mara.dialog("Quest 0: Fire"), "the quest's window");
+  });
 
   const tool = await mara.step("Shares a tool with the library", "a form to describe it", async () => {
     await mara.open("/tools/submit");

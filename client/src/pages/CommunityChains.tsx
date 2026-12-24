@@ -5,6 +5,7 @@
 import { Link, useLocation } from "wouter";
 import { useEffect } from "react";
 import { MessageCircle, ArrowLeft, Clock, Eye, ChevronRight } from "lucide-react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { TaoSpinner } from "@/components/TaoSpinner";
 import { Badge } from "@/components/ui/badge";
 import { BackButton } from "@/components/BackButton";
@@ -42,7 +43,7 @@ export default function CommunityChains() {
   useEffect(() => {
     if (!loading && !isAuthenticated) navigate("/community", { replace: true });
   }, [loading, isAuthenticated, navigate]);
-  const { data: posts, isLoading } = trpc.forum.chainFeed.useQuery({ limit: 50 });
+  const { data: posts, isLoading, isError: postsFailed, isFetching: postsTrying, refetch: postsAgain } = trpc.forum.chainFeed.useQuery({ limit: 50 });
 
   if (!isAuthenticated) return null;
 
@@ -70,6 +71,8 @@ export default function CommunityChains() {
         <section className="container px-4 max-w-4xl mx-auto py-6">
           {isLoading ? (
             <TaoSpinner fullPage size={48} />
+          ) : postsFailed && !posts ? (
+            <DidNotLoad onRetry={() => postsAgain()} retrying={postsTrying}>The thread chains didn't load.</DidNotLoad>
           ) : !posts || posts.length === 0 ? (
             <div className="text-center py-12">
               <MessageCircle className="w-12 h-12 text-[#4a7c59]/30 mx-auto mb-3" />

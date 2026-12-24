@@ -7,6 +7,7 @@
  */
 import { useState } from "react";
 import { Link } from "wouter";
+import { DidNotLoad, loadFailed } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -82,6 +83,13 @@ export default function AdminVoiceRules() {
 
   if (rules.isLoading) {
     return <div className="min-h-screen flex items-center justify-center bg-[#f8f5f0]"><Loader2 className="w-6 h-6 animate-spin text-[#1a472a]" /></div>;
+  }
+  if (loadFailed(rules.error)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f8f5f0]">
+        <DidNotLoad onRetry={() => rules.refetch()} retrying={rules.isFetching}>The voice rules didn't load.</DidNotLoad>
+      </div>
+    );
   }
   if (rules.isError || !rules.data) {
     return (

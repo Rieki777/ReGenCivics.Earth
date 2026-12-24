@@ -22,6 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { formatExactNumber } from "@/lib/utils";
 import type { TokenKey } from "./TokenBox";
@@ -274,6 +275,8 @@ export function TokenDetailDialog({
             <p className="text-[10px] uppercase tracking-widest text-white/70 mb-2">Private ledger history</p>
             {ledger.isLoading ? (
               <p className="text-white/70 text-xs">Loading ledger…</p>
+            ) : ledger.isError && !ledger.data ? (
+              <DidNotLoad className="text-white" onRetry={() => ledger.refetch()} retrying={ledger.isFetching}>The ledger didn't load. Your tokens are safe.</DidNotLoad>
             ) : rows.length === 0 ? (
               <p className="text-white/70 text-xs">No private-ledger entries yet for this token. Earn some by receiving gratitude or submitting a SEEDS claim.</p>
             ) : (

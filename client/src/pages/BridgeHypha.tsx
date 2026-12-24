@@ -12,7 +12,9 @@
  */
 import { useParams, Link } from "wouter";
 import { useState } from "react";
+import { DidNotLoad, loadFailed } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
+import { quietly } from "@/lib/pressFailed";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { SEO } from "@/components/SEO";
 import { ArrowRight, ExternalLink, AlertCircle, ArrowLeft, Sparkles, FileText, Wallet, Coins, Zap } from "lucide-react";
@@ -34,7 +36,7 @@ export default function BridgeHypha() {
     { bridgeKey },
     { enabled: bridgeKey.length >= 6 },
   );
-  const markSent = trpc.hyphaBridge.markHandoffSent.useMutation();
+  const markSent = trpc.hyphaBridge.markHandoffSent.useMutation(quietly);
   // The balance line is extra: asked for only when there is someone to ask about.
   const { isAuthenticated } = useAuth();
   const claimQuery = trpc.governance.getClaimEligibility.useQuery(undefined, {
@@ -46,6 +48,14 @@ export default function BridgeHypha() {
     return (
       <div className="min-h-screen bg-gradient-to-b from-[#0d2818] via-[#1a472a] to-[#0d2818] flex items-center justify-center text-white/65">
         Loading bridge...
+      </div>
+    );
+  }
+
+  if (loadFailed(bridgeQuery.error)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0d2818]">
+        <DidNotLoad className="text-white" onRetry={() => bridgeQuery.refetch()} retrying={bridgeQuery.isFetching}>This page didn't load. What you were carrying over to Hypha is safe.</DidNotLoad>
       </div>
     );
   }

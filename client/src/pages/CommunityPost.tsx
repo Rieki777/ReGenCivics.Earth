@@ -9,6 +9,7 @@ import {
   AlertCircle, Flag, Shield, User, Globe2, Languages, Check, Pencil, X, Save, Link2, Sparkles,
   BellRing, BellOff, MoreHorizontal, Hand, type LucideIcon
 } from "lucide-react";
+import { DidNotLoad, loadFailed } from "@/components/DidNotLoad";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,6 +19,7 @@ import { SEO } from "@/components/SEO";
 import { SmartImagePicker } from "@/components/SmartImagePicker";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
+import { quietly } from "@/lib/pressFailed";
 import { getLoginUrl } from "@/const";
 import { useState, useEffect, useRef, useCallback, useMemo, memo } from "react";
 import type { inferRouterOutputs } from "@trpc/server";
@@ -898,12 +900,12 @@ export default function CommunityPost() {
     setTranslatedReplies(prev => { const n = {...prev}; delete n[replyId]; return n; });
   }, []);
 
-  const { data: post, isLoading: postLoading } = trpc.forum.postById.useQuery(
+  const { data: post, isLoading: postLoading, error: postError, isFetching: postTrying, refetch: postAgain } = trpc.forum.postById.useQuery(
     { id: postId },
     { enabled: postId > 0 }
   );
 
-  const { data: replies, isLoading: repliesLoading } = trpc.forum.replies.useQuery(
+  const { data: replies, isLoading: repliesLoading, isError: repliesFailed, isFetching: repliesTrying, refetch: repliesAgain } = trpc.forum.replies.useQuery(
     { postId },
     { enabled: postId > 0 }
   );
@@ -933,7 +935,7 @@ export default function CommunityPost() {
 
   // Read tracking (Phase 2): viewing the thread clears its unread state
   // everywhere. Fires once per visit, after replies settle.
-  const markPostRead = trpc.forumFeed.markPostRead.useMutation();
+  const markPostRead = trpc.forumFeed.markPostRead.useMutation(quietly);
   const markedReadRef = useRef(false);
   useEffect(() => {
     if (markedReadRef.current || !user || postId <= 0 || repliesLoading) return;
@@ -1130,6 +1132,14 @@ export default function CommunityPost() {
     );
   }
 
+  if (loadFailed(postError)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0d2818]">
+        <DidNotLoad className="text-white" onRetry={() => postAgain()} retrying={postTrying}>This thread didn't load.</DidNotLoad>
+      </div>
+    );
+  }
+
   if (!post) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-[#0a1f12] via-[#0d2818] to-[#122e1c]">
@@ -1299,7 +1309,9 @@ export default function CommunityPost() {
             That reply is no longer here.
           </div>
         )}
-        {repliesLoading ? (
+        {repliesFailed && !replies ? (
+          <DidNotLoad className="text-white" onRetry={() => repliesAgain()} retrying={repliesTrying}>The replies didn't load.</DidNotLoad>
+        ) : repliesLoading ? (
           <div className="space-y-3">
             {[1, 2].map(i => (
               <div key={i} className="bg-white rounded-xl p-4 animate-pulse">

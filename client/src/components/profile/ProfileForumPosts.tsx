@@ -4,6 +4,7 @@
  * Uses tRPC to load posts for the given userId.
  */
 import React from "react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MessageSquare } from "lucide-react";
@@ -14,7 +15,7 @@ interface ProfileForumPostsProps {
 }
 
 export function ProfileForumPosts({ userId }: ProfileForumPostsProps) {
-  const { data: profile, isLoading } = trpc.forum.userProfile.useQuery(
+  const { data: profile, isLoading, isError: postsFailed, isFetching: postsTrying, refetch: postsAgain } = trpc.forum.userProfile.useQuery(
     { userId },
     { enabled: !!userId }
   );
@@ -23,6 +24,14 @@ export function ProfileForumPosts({ userId }: ProfileForumPostsProps) {
   if (isLoading) {
     return (
       <div className="py-8 text-center text-white/70 text-sm">Loading forum activity...</div>
+    );
+  }
+
+  if (postsFailed && !profile) {
+    return (
+      <div>
+        <DidNotLoad className="text-white" onRetry={() => postsAgain()} retrying={postsTrying}>The forum posts didn't load.</DidNotLoad>
+      </div>
     );
   }
 

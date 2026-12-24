@@ -5,6 +5,7 @@
  * for morning pulse / recording-ready / event announces (server/_core/notify.ts).
  */
 import { useState, type ReactNode } from "react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useLocation } from "wouter";
 import {
@@ -133,7 +134,7 @@ export function AdminNeedsYou({
   investors?: unknown[];
   onInvestorFilter?: (filter: string) => void;
 }) {
-  const { data, isLoading } = trpc.admin.operatorPulse.useQuery(undefined, { staleTime: 60_000 });
+  const { data, isLoading, isError: pulseFailed, isFetching: pulseTrying, refetch: pulseAgain } = trpc.admin.operatorPulse.useQuery(undefined, { staleTime: 60_000 });
   const { data: notifyStatus } = trpc.admin.opsNotifyStatus.useQuery(undefined, { staleTime: 120_000 });
   const [, navigate] = useLocation();
   const [setupOpen, setSetupOpen] = useState(false);
@@ -218,7 +219,9 @@ export function AdminNeedsYou({
         Morning ops arc — reminders → closeout → live runbook → tasks → investors → outbound → outreach. Tap a row to jump in.
       </p>
 
-      {items.length === 0 ? (
+      {pulseFailed && !data ? (
+        <DidNotLoad onRetry={() => pulseAgain()} retrying={pulseTrying}>This didn't load, so something may be waiting on you.</DidNotLoad>
+      ) : items.length === 0 ? (
         <div className="flex items-center gap-2 text-[#1a472a]/75 text-sm py-3" data-testid="admin-operator-pulse-clear">
           <CheckCircle2 className="w-5 h-5 text-[#4a7c59] flex-shrink-0" />
           You're clear — nothing waiting.

@@ -10,6 +10,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
+import { DidNotLoad } from '@/components/DidNotLoad';
 import { trpc } from '@/lib/trpc';
 import { useAuth } from '@/_core/hooks/useAuth';
 import { Button } from '@/components/ui/button';
@@ -236,7 +237,9 @@ export default function NotificationSettings() {
                 <p className="text-xs text-[#1a472a]/75 mb-3">
                   Their mentions and replies stay out of your notifications and inbox, and they can't write to you. Mute someone from their profile, or from a conversation with them.
                 </p>
-                {(mutesQuery.data ?? []).length === 0 ? (
+                {mutesQuery.isError && !mutesQuery.data ? (
+                  <DidNotLoad onRetry={() => mutesQuery.refetch()} retrying={mutesQuery.isFetching}>The people you muted didn't load.</DidNotLoad>
+                ) : (mutesQuery.data ?? []).length === 0 ? (
                   <p className="text-sm text-[#1a472a]/75">No one muted.</p>
                 ) : (
                   <ul className="space-y-2">
@@ -262,7 +265,9 @@ export default function NotificationSettings() {
                 <p className="text-xs text-[#1a472a]/75 mb-3">
                   Threads you follow but silenced. Direct mentions still reach you.
                 </p>
-                {mutedThreads.length === 0 ? (
+                {subsQuery.isError && !subsQuery.data ? (
+                  <DidNotLoad onRetry={() => subsQuery.refetch()} retrying={subsQuery.isFetching}>Your muted threads didn't load.</DidNotLoad>
+                ) : mutedThreads.length === 0 ? (
                   <p className="text-sm text-[#1a472a]/75">No muted threads.</p>
                 ) : (
                   <ul className="space-y-2">

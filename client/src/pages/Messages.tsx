@@ -34,6 +34,7 @@ import { SEO, pageSEO } from "@/components/SEO";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { drafts, leftToSend, sendTrouble } from "@/lib/sending";
 import { trpc } from "@/lib/trpc";
+import { quietly } from "@/lib/pressFailed";
 import { resolveAssetUrl } from "@/lib/utils";
 import React, {
   useState,
@@ -583,6 +584,7 @@ function ThreadPanel({ conversationId, currentUserId, otherUser, onBack, isMobil
   });
 
   const markRead = trpc.messages.conversations.markRead.useMutation({
+    ...quietly,
     onSuccess: ({ bellCleared }) => {
       utils.messages.unreadCount.invalidate();
       utils.messages.conversations.list.invalidate();

@@ -5,6 +5,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { AlertTriangle, Loader2, ScrollText } from "lucide-react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { trpc } from "@/lib/trpc";
 import {
@@ -130,6 +131,8 @@ export function AdminCallTaskBoard() {
           <div className="text-sm text-[#1a472a]/70 inline-flex items-center gap-2 py-6">
             <Loader2 className="w-4 h-4 animate-spin" /> loading board
           </div>
+        ) : board.isError && !board.data ? (
+          <DidNotLoad onRetry={() => board.refetch()} retrying={board.isFetching}>The board didn't load.</DidNotLoad>
         ) : rows.length === 0 ? (
           <p className="text-sm text-[#1a472a]/85 py-6 text-center">
             No call tasks in this filter.

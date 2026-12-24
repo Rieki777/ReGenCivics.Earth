@@ -4,6 +4,7 @@
  * Route: /marketplace
  */
 import { useState } from "react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { TaoSpinner } from "@/components/TaoSpinner";
 import { Badge } from "@/components/ui/badge";
@@ -42,7 +43,7 @@ export default function Marketplace() {
   const [category, setCategory] = useState("");
   const [collabStatus, setCollabStatus] = useState("");
 
-  const { data, isLoading } = trpc.marketplace.list.useQuery(
+  const { data, isLoading, isError: entriesFailed, isFetching: entriesTrying, refetch: entriesAgain } = trpc.marketplace.list.useQuery(
     { category: category || undefined, collaborationStatus: collabStatus || undefined },
     { staleTime: 30_000 }
   );
@@ -124,7 +125,10 @@ export default function Marketplace() {
         </div>
 
         {/* Empty state */}
-        {items.length === 0 && (
+        {entriesFailed && items.length === 0 && (
+          <DidNotLoad className="text-white" onRetry={() => entriesAgain()} retrying={entriesTrying}>The marketplace didn't load.</DidNotLoad>
+        )}
+        {!entriesFailed && items.length === 0 && (
           <div className="text-center py-20 border border-white/8 rounded-2xl bg-white/2">
             <p className="text-white/70 text-lg mb-2">No entries yet</p>
             <p className="text-white/60 text-sm mb-6">

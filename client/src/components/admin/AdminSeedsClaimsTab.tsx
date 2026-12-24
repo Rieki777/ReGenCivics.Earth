@@ -1,4 +1,5 @@
 import React, { memo, useRef, useState } from "react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -1011,6 +1012,8 @@ export function AdminSeedsClaimsTab({}: Props) {
               <Loader2 className="w-6 h-6 mx-auto mb-3 animate-spin opacity-50" />
               <p>Loading claims</p>
             </div>
+          ) : claimsQuery.isError && !claimsQuery.data ? (
+            <DidNotLoad onRetry={() => claimsQuery.refetch()} retrying={claimsQuery.isFetching}>The claims didn't load, so there may be some waiting.</DidNotLoad>
           ) : claims.length > 0 ? (
             <div className="divide-y divide-[#1a472a]/10">
               {claims.map((claim) => (

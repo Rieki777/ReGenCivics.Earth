@@ -6,6 +6,7 @@
 
 import React, { useState, useMemo, useEffect, useRef, useCallback, memo } from 'react';
 import { useLocation, useSearch } from 'wouter';
+import { DidNotLoad } from '@/components/DidNotLoad';
 import { useAuth } from '@/_core/hooks/useAuth';
 import { trpc } from '@/lib/trpc';
 import { getLoginUrl } from '@/const';
@@ -1802,6 +1803,8 @@ export default function CrowdPoolingTool({
             </DialogHeader>
             {savedContributionsQuery.isLoading ? (
               <p className="text-[#1a472a]/80 text-center py-8">Loading...</p>
+            ) : savedContributionsQuery.isError && !savedContributionsQuery.data ? (
+              <DidNotLoad onRetry={() => savedContributionsQuery.refetch()} retrying={savedContributionsQuery.isFetching}>Your saved forms didn't load.</DidNotLoad>
             ) : savedContributionsQuery.data?.length === 0 ? (
               <p className="text-[#1a472a]/80 text-center py-8">No saved forms yet. Create one by clicking "Save to Profile".</p>
             ) : (

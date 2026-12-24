@@ -7,6 +7,7 @@
  * chart styling are derived from those three payloads.
  */
 import { useId, useMemo, useState, type ElementType } from "react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import {
   Area,
@@ -424,6 +425,8 @@ export function AdminEventAnalytics() {
 
       {loading ? (
         <LoadingSkeleton />
+      ) : volume.isError && !volume.data ? (
+        <DidNotLoad onRetry={() => volume.refetch()} retrying={volume.isFetching}>The events didn't load.</DidNotLoad>
       ) : !hasData ? (
         <div className={`${CARD} py-12 text-center text-[#1a472a]/80`}>
           <Activity className="w-8 h-8 mx-auto mb-3 text-[#1a472a]/30" aria-hidden />

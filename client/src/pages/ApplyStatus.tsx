@@ -13,6 +13,7 @@
  * (section 13).
  */
 import type { ReactNode } from "react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { SEO } from "@/components/SEO";
@@ -133,7 +134,7 @@ function CreatorPath({ app, now }: { app: StatusApplication & { id: number }; no
 
 export default function ApplyStatus({ now }: { now?: Date } = {}) {
   const { user, loading } = useAuth();
-  const { data: applications, isLoading } = trpc.applications.myApplications.useQuery(undefined, {
+  const { data: applications, isLoading, isError, isFetching, refetch } = trpc.applications.myApplications.useQuery(undefined, {
     enabled: !!user,
   });
 
@@ -173,7 +174,11 @@ export default function ApplyStatus({ now }: { now?: Date } = {}) {
           Application Status
         </h1>
 
-        {!application ? (
+        {isError && !applications ? (
+          <div className="rounded-2xl border border-[#1a472a]/10 bg-white">
+            <DidNotLoad onRetry={() => refetch()} retrying={isFetching}>Your application didn't load. It is safe, and this page couldn't reach it just now.</DidNotLoad>
+          </div>
+        ) : !application ? (
           <div className="bg-white rounded-2xl p-8 text-center border border-[#1a472a]/10">
             <Circle className="w-12 h-12 text-[#7dd87d]/75 mx-auto mb-4" />
             <h2 className="text-xl font-semibold text-[#1a472a] mb-2">No application yet</h2>

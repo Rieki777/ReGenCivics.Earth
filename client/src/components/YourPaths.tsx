@@ -16,6 +16,7 @@
  */
 
 import { useState } from "react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Sprout, Droplets, Wind, Flame, ArrowRight, CheckCircle2, Plus, Sparkles } from "lucide-react";
 import { Link } from "wouter";
@@ -50,7 +51,7 @@ const PATH_META: Record<PathSlug, { label: string; tagline: string; Icon: React.
 
 export function YourPaths() {
   const utils = trpc.useUtils();
-  const { data: paths, isLoading } = trpc.playerPaths.getMyPaths.useQuery(undefined, {
+  const { data: paths, isLoading, isError: pathsFailed, isFetching: pathsTrying, refetch: pathsAgain } = trpc.playerPaths.getMyPaths.useQuery(undefined, {
     staleTime: 30_000,
   });
   const declareMutation = trpc.playerPaths.declarePath.useMutation({
@@ -123,7 +124,10 @@ export function YourPaths() {
         </div>
       )}
 
-      {(paths ?? []).length === 0 && !addOpen && (
+      {pathsFailed && !paths && (
+        <DidNotLoad className="text-white" onRetry={() => pathsAgain()} retrying={pathsTrying}>Your paths didn't load.</DidNotLoad>
+      )}
+      {!pathsFailed && (paths ?? []).length === 0 && !addOpen && (
         <div className="border border-dashed border-white/10 rounded-lg p-6 text-center">
           <div className="text-white/60 text-sm">No paths yet. Add your first path to start earning toward Co-Creator.</div>
         </div>

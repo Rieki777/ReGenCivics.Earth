@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -41,7 +42,7 @@ function transcriptSourceLabel(source: string | null | undefined): string | null
 }
 
 export function AdminRecordingsTab() {
-  const { data: recs = [], refetch, isLoading } = trpc.recordings.adminList.useQuery();
+  const { data: recs = [], refetch, isLoading, isError: recsFailed, isFetching: recsTrying } = trpc.recordings.adminList.useQuery();
   const youtube = trpc.recordings.youtubeConnection.useQuery();
   const updateMutation = trpc.recordings.update.useMutation({ onSuccess: () => refetch() });
   const sendEmailMutation = trpc.recordings.sendEmail.useMutation({
@@ -179,7 +180,10 @@ export function AdminRecordingsTab() {
 
       {isLoading && <div className="text-[#1a472a]/85">Loading recordings…</div>}
 
-      {!isLoading && recs.length === 0 && (
+      {recsFailed && recs.length === 0 && (
+        <DidNotLoad onRetry={() => refetch()} retrying={recsTrying}>The recordings didn't load.</DidNotLoad>
+      )}
+      {!recsFailed && !isLoading && recs.length === 0 && (
         <Card>
           <CardContent className="py-12 text-center">
             <Radio className="w-12 h-12 mx-auto text-[#1a472a]/85 mb-4" />

@@ -8,13 +8,14 @@
  *
  * Spec: archive/FORUM_LOOMIO_HYPHA_FLOW_SPEC_2026-04-09.md section 2.5 (superseded by ADR-23)
  */
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { SEO } from "@/components/SEO";
 import { BackButton } from "@/components/BackButton";
 import { BookOpen, Sparkles } from "lucide-react";
 
 export default function StorytellerStories() {
-  const { data: narratives, isLoading } = trpc.governance.listPublishedNarratives.useQuery({ limit: 30 });
+  const { data: narratives, isLoading, isError: storiesFailed, isFetching: storiesTrying, refetch: storiesAgain } = trpc.governance.listPublishedNarratives.useQuery({ limit: 30 });
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#0d2818] via-[#1a472a] to-[#0d2818]">
@@ -36,6 +37,8 @@ export default function StorytellerStories() {
       <section className="px-4 max-w-3xl mx-auto pb-16">
         {isLoading ? (
           <p className="text-white/70 text-sm">Loading...</p>
+        ) : storiesFailed && !narratives ? (
+          <DidNotLoad className="text-white" onRetry={() => storiesAgain()} retrying={storiesTrying}>The stories didn't load.</DidNotLoad>
         ) : (narratives?.length ?? 0) === 0 ? (
           <div className="bg-white/5 border border-white/10 rounded-2xl p-8 text-center">
             <Sparkles className="w-10 h-10 text-amber-300/60 mx-auto mb-3" />

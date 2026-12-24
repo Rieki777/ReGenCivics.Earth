@@ -22,6 +22,7 @@
 
 import { Link } from "wouter";
 import { Coins, Moon } from "lucide-react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { SEO } from "@/components/SEO";
 import { AnimatedSection } from "@/components/AnimatedSection";
 import { BackButton } from "@/components/BackButton";
@@ -92,7 +93,9 @@ export default function BuildersPool() {
           </p>
         </AnimatedSection>
 
-        {statement ? (
+        {current.isError && !statement ? (
+          <DidNotLoad className="text-white" onRetry={() => current.refetch()} retrying={current.isFetching}>This cycle didn't load.</DidNotLoad>
+        ) : statement ? (
           <AnimatedSection>
             <section className="mt-10 bg-white/5 border border-[#7dd87d]/20 rounded-2xl p-6 md:p-8">
               <div className="flex flex-wrap items-center gap-3 mb-2">

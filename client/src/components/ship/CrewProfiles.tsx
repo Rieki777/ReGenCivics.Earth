@@ -10,6 +10,7 @@
  *    door, paid by a friend). Partial gifts are welcome.
  */
 import { useState } from "react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -261,7 +262,9 @@ export function CrewsSection({ sponsorEnabled }: { sponsorEnabled: boolean }) {
       <ShipEyebrow>The crews</ShipEyebrow>
       <h2 className="text-2xl font-bold mb-2">Gift a crew their rented week</h2>
       <p className="text-foreground/80 mb-6 max-w-2xl">Any crew can raise a card. Put something toward their rented week and help them sail.</p>
-      {list.length === 0 ? (
+      {crews.isError && !crews.data ? (
+        <DidNotLoad className="text-foreground" onRetry={() => crews.refetch()} retrying={crews.isFetching}>The crew cards didn't load.</DidNotLoad>
+      ) : list.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[#4a7c59]/40 bg-[#4a7c59]/5 p-8 text-center">
           <p className="text-muted-foreground">No crew cards yet. Publish yours and it sails here.</p>
         </div>

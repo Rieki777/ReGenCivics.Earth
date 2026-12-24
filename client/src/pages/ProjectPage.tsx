@@ -28,6 +28,7 @@ import { Link, useLocation, useParams, useSearch } from "wouter";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../server/routers";
 import { trpc } from "@/lib/trpc";
+import { quietly } from "@/lib/pressFailed";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { ChevronDown, ShieldCheck } from "lucide-react";
@@ -359,7 +360,7 @@ export default function ProjectPage() {
 
   // A visit, for /campaign/:id/analytics: once per front campaign per page
   // load, never for the previous campaign's placeholder data.
-  const trackView = trpc.campaigns.trackView.useMutation();
+  const trackView = trpc.campaigns.trackView.useMutation(quietly);
   const tracked = useRef<Set<number>>(new Set());
   useEffect(() => {
     if (!front || isPlaceholderData || tracked.current.has(front.id)) return;

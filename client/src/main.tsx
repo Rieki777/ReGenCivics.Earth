@@ -71,7 +71,7 @@ if (import.meta.env.VITE_SENTRY_DSN) {
 }
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
-import { CANT_WRITE_MSG, UNAUTHED_ERR_MSG } from '@shared/const';
+import { UNAUTHED_ERR_MSG } from '@shared/const';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { httpBatchLink, httpLink, splitLink, TRPCClientError } from "@trpc/client";
 import { createRoot } from "react-dom/client";
@@ -79,6 +79,7 @@ import superjson from "superjson";
 import App from "./App";
 import { ServiceWorkerRegister } from "./components/ServiceWorkerRegister";
 import { getLoginUrl } from "./const";
+import { pressFailed } from "@/lib/pressFailed";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { GoogleTranslateProvider } from "@/components/GoogleTranslate";
 import "./index.css";
@@ -104,20 +105,8 @@ const queryClient = new QueryClient({
       },
     },
     mutations: {
-      onError: (error: any) => {
-        if (error?.data?.code === 'TOO_MANY_REQUESTS') {
-          // Extract time remaining from error message if possible
-          const match = error?.message?.match(/(\d+) minute/);
-          const minutes = match ? match[1] : 'a few';
-          toast.error(`The garden needs a moment to breathe. Try again in about ${minutes} minute${minutes !== '1' ? 's' : ''}.`, {
-            duration: 8000,
-            icon: '🌱',
-          });
-        } else if (error?.message === CANT_WRITE_MSG) {
-          // A reaction that quietly went back would look like a dead button.
-          toast.error(CANT_WRITE_MSG, { duration: 8000 });
-        }
-      },
+      // Only for presses that bring no onError of their own.
+      onError: pressFailed,
     },
   },
 });

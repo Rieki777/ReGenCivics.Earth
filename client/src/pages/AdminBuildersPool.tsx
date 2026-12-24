@@ -20,6 +20,7 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { toast } from "sonner";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
@@ -135,7 +136,9 @@ export default function AdminBuildersPool() {
         </CardContent>
       </Card>
 
-      {!s ? (
+      {query.isError && !query.data ? (
+        <DidNotLoad onRetry={() => query.refetch()} retrying={query.isFetching}>The statement didn't load.</DidNotLoad>
+      ) : !s ? (
         <Card>
           <CardHeader>
             <CardTitle>No statement yet</CardTitle>

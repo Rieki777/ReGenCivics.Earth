@@ -32,7 +32,7 @@ function AdminChromeSearch({
   const { data: applications } = trpc.applications.list.useQuery(undefined, { retry: false });
   const { data: investors } = trpc.investorInquiries.list.useQuery(undefined, { retry: false });
   const { data: inquiries } = trpc.generalInquiries.list.useQuery(undefined, { retry: false });
-  const { data: trpcSearchResults } = trpc.globalSearch.query.useQuery(
+  const { data: trpcSearchResults, isError: searchFailed } = trpc.globalSearch.query.useQuery(
     { q: debounced },
     { enabled: debounced.length >= 2 },
   );
@@ -107,7 +107,7 @@ function AdminChromeSearch({
       {open && searching && results && (
         <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-[#1a472a]/20 rounded-xl shadow-xl z-50 overflow-hidden max-h-[60vh] overflow-y-auto">
           {results.investors.length === 0 && results.applications.length === 0 && results.inquiries.length === 0 && results.forumPosts.length === 0 && results.campaigns.length === 0 ? (
-            <p className="p-4 text-sm text-[#1a472a]/75 text-center">No results for "{q}"</p>
+            <p className="p-4 text-sm text-[#1a472a]/75 text-center">{searchFailed ? "Part of the search didn't go through. Please try again in a moment." : `No results for "${q}"`}</p>
           ) : (
             <div className="divide-y divide-[#1a472a]/10">
               {results.inquiries.map((i: any) => (

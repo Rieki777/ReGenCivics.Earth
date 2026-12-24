@@ -10,6 +10,7 @@
 
 import React, { useRef, useState } from "react";
 import { X, MapPin, ChevronsUpDown, Check, Plus } from "lucide-react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { BioregionListbox } from "@/components/BioregionListbox";
 import { nearestBioregions } from "@shared/bioregionCentroids";
@@ -40,7 +41,7 @@ export function BioregionMultiSelect({
   const [geoDetecting, setGeoDetecting] = useState(false);
   const [geoSuggestions, setGeoSuggestions] = useState<typeof bioregions>([]);
   const [geoProblem, setGeoProblem] = useState("");
-  const { data: bioregions = [], isLoading } = trpc.bioregions.list.useQuery();
+  const { data: bioregions = [], isLoading, isError: bioregionsFailed, isFetching: bioregionsTrying, refetch: bioregionsAgain } = trpc.bioregions.list.useQuery();
   const suggestMut = trpc.bioregions.suggest.useMutation({
     onSuccess: () => { setSuggestDone(true); setSuggestPending(false); },
     onError: () => setSuggestPending(false),
@@ -181,7 +182,9 @@ export function BioregionMultiSelect({
             onPick={handleToggle}
             search={searchValue}
             onSearchChange={(v) => { setSearchValue(v); setSuggestDone(false); }}
-            renderEmpty={() => (
+            renderEmpty={() => bioregionsFailed && bioregions.length === 0 ? (
+                  <DidNotLoad className="text-foreground" onRetry={() => bioregionsAgain()} retrying={bioregionsTrying}>The bioregions didn't load.</DidNotLoad>
+                ) : (
                 <div className="px-3 py-3 space-y-2 text-center">
                   <p className="text-sm text-muted-foreground">No bioregion found.</p>
                   {searchValue.length >= 2 && (

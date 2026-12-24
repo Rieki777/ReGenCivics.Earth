@@ -56,6 +56,8 @@ import Messages from "@/pages/Messages";
 import { MobileMoreMenu } from "@/components/mobile/MobileMoreMenu";
 import { AudioProvider } from "@/contexts/AudioContext";
 import { ReGenGuideProvider } from "@/contexts/ReGenGuideContext";
+import AdminModeration from "@/pages/AdminModeration";
+import { QuestArcMap } from "@/components/QuestArcMap";
 import { ConversationReport } from "@/components/ConversationReport";
 import { FocusAreaPicker } from "@/components/FocusAreaPicker";
 import { ProfileEditForm } from "@/components/ProfileEditForm";
@@ -4264,6 +4266,38 @@ export const STORIES: Record<string, Story> = {
       mockData["messages.messages.list.error"] = true;
     },
     render: () => <div className="-m-6"><Messages /></div>,
+  },
+  "messages-signed-out": {
+    title: "/messages, signed out: the way to sign in",
+    theme: "dark",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><Messages /></div>,
+  },
+  "apply-status-not-loaded": {
+    title: "/apply/status when the application did not load",
+    theme: "dark",
+    setup: () => { mockData["auth.me"] = SIGNED_IN; mockData["applications.myApplications.error"] = true; },
+    render: () => <div className="-m-6"><ApplyStatus /></div>,
+  },
+  "admin-moderation": {
+    title: "Admin, Forum Moderation: reports about a thread, a reply and a person",
+    theme: "light",
+    setup: () => {
+      mockData["auth.me"] = { id: 2, name: "Rye", email: "rye@example.org", role: "admin" };
+      const report = (id: number, more: object) => ({ id, reporterId: 1, reporterName: "Ana Ribeiro", postId: null, replyId: null, reason: "other", details: null, severity: "soft", status: "pending", createdAt: new Date(Date.UTC(2026, 11, 22, 16, id)), ...more });
+      mockData["moderation.reports"] = [
+        report(1, { postId: 4, details: "Is this in the right topic?" }),
+        report(2, { reason: "harassment", severity: "hard", details: "About Lena Brandt (user ID 9004), in private messages. They won't stop writing after I asked them to." }),
+        report(3, { postId: 4, replyId: 12, reason: "misinformation", status: "dismissed" }),
+      ];
+      mockData["moderation.moderators.error"] = true;
+    },
+    render: () => <AdminModeration />,
+  },
+  "quest-map": {
+    title: "/quest: the map of the first quests, two of them done",
+    theme: "dark",
+    render: () => <QuestArcMap completedQuestIds={["quest-0", "quest-1"]} onSelectQuest={() => {}} />,
   },
   "quest-window": {
     title: "/quest: the first quest's window",

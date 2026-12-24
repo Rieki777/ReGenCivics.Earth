@@ -11,6 +11,7 @@
  * via the global search router (no new server surface needed).
  */
 import { useMemo, useState } from "react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -285,6 +286,8 @@ export function AdminRoleHoldersTab() {
           <div className="text-sm text-[#1a472a]/75 flex items-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin" /> loading
           </div>
+        ) : list.isError && !list.data ? (
+          <DidNotLoad onRetry={() => list.refetch()} retrying={list.isFetching}>The role holders didn't load.</DidNotLoad>
         ) : (list.data ?? []).length === 0 ? (
           <div className="rounded-lg border border-dashed border-[#1a472a]/20 p-6 text-center text-sm text-[#1a472a]/75">
             No roleHolders rows yet. Run <code className="px-1 bg-[#1a472a]/5 rounded">npx tsx scripts/seed-role-holders.ts</code> on your machine to seed from gameRoles.ts.

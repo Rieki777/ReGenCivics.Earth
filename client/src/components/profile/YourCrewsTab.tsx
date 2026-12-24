@@ -6,6 +6,7 @@
 
 import { Link } from "wouter";
 import { CheckCircle2, MessageSquare, Users } from "lucide-react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 
 const STATUS_LABELS: Record<string, string> = {
@@ -26,6 +27,14 @@ export function YourCrewsTab() {
   }
 
   const crews = myCrewsQuery.data ?? [];
+  if (myCrewsQuery.isError && !myCrewsQuery.data) {
+    return (
+      <div className="rounded-2xl border border-white/10 bg-white/5">
+        <DidNotLoad className="text-white" onRetry={() => myCrewsQuery.refetch()} retrying={myCrewsQuery.isFetching}>Your crews didn't load.</DidNotLoad>
+      </div>
+    );
+  }
+
   if (crews.length === 0) {
     return (
       <div className="rounded-2xl bg-white/5 border border-white/10 p-6 text-center">

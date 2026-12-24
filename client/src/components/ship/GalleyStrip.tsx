@@ -5,6 +5,7 @@
  * favorite remix to the shared cookbook for review.
  */
 import { Link } from "wouter";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -43,7 +44,9 @@ export function GalleyStrip({ bookingId }: { bookingId?: number | null }) {
         your best dishes can join the ship's cookbook.
       </p>
 
-      {voyageRemixes.length === 0 ? (
+      {remixes.isError && !remixes.data ? (
+        <DidNotLoad className="text-foreground" onRetry={() => remixes.refetch()} retrying={remixes.isFetching}>Your remixes didn't load.</DidNotLoad>
+      ) : voyageRemixes.length === 0 ? (
         <p className="text-sm text-muted-foreground">No remixes yet. Log a market haul in the Galley and remix it into your first dish.</p>
       ) : (
         <div className="space-y-2">

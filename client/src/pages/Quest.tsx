@@ -801,6 +801,11 @@ export default function Quest() {
   const [activeSeasonFilter, setActiveSeasonFilter] = useState<"spring" | "summer" | "fall" | "winter" | "routine" | "epic" | null>(null);
   const { currentSeason, hemisphere, loading: hemisphereLoading } = useHemisphere();
   const { isAuthenticated: user } = useAuth();
+  // The map marks what they have finished.
+  const { data: mine } = trpc.playerProfiles.me.useQuery(undefined, { enabled: Boolean(user) && showQuestArc });
+  const doneQuests = React.useMemo<string[]>(() => {
+    try { return JSON.parse((mine?.questsCompleted as string) || "[]"); } catch { return []; }
+  }, [mine?.questsCompleted]);
   const hasEntered = typeof localStorage !== 'undefined' && localStorage.getItem("regen_game_entered") === "true";
   const [showIntro, setShowIntro] = useState(!hasEntered);
   const featuredQuestRef = useRef<HTMLDivElement>(null);
@@ -1077,7 +1082,7 @@ export default function Quest() {
               >
                 Quest Arc for the Rites of Passage: the full arc!
               </h2>
-              <QuestArcMap onSelectQuest={openQuestDetails} />
+              <QuestArcMap completedQuestIds={doneQuests} onSelectQuest={openQuestDetails} />
             </div>
           </div>
         </section>

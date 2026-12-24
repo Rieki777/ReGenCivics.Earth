@@ -21,12 +21,14 @@ import {
   Rocket,
   Loader2,
 } from "lucide-react";
+import { DidNotLoad, loadFailed } from "@/components/DidNotLoad";
 import { SEO } from "@/components/SEO";
 import { AnimatedSection } from "@/components/AnimatedSection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
+import { quietly } from "@/lib/pressFailed";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Link } from "wouter";
 import { TaoSpinner } from "@/components/TaoSpinner";
@@ -164,12 +166,12 @@ export default function PlayDetail() {
   const [adopted, setAdopted] = useState(false);
   const viewTracked = useRef(false);
 
-  const { data: play, isLoading } = trpc.plays.getBySlug.useQuery(
+  const { data: play, isLoading, error: playError, isFetching: playTrying, refetch: playAgain } = trpc.plays.getBySlug.useQuery(
     { slug: slug! },
     { enabled: !!slug, staleTime: 30_000 }
   );
 
-  const trackViewMutation = trpc.plays.trackView.useMutation();
+  const trackViewMutation = trpc.plays.trackView.useMutation(quietly);
 
   useEffect(() => {
     if (play?.id && !viewTracked.current) {
@@ -212,6 +214,14 @@ export default function PlayDetail() {
     return (
       <div className="min-h-screen bg-gradient-to-b from-[#0d2818] via-[#1a472a] to-[#0d2818] flex items-center justify-center">
         <TaoSpinner size={48} />
+      </div>
+    );
+  }
+
+  if (loadFailed(playError)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0d2818]">
+        <DidNotLoad className="text-white" onRetry={() => playAgain()} retrying={playTrying}>This play didn't load.</DidNotLoad>
       </div>
     );
   }

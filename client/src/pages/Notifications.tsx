@@ -6,7 +6,9 @@
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { Check, Settings } from 'lucide-react';
+import { DidNotLoad } from '@/components/DidNotLoad';
 import { trpc } from '@/lib/trpc';
+import { quietly } from '@/lib/pressFailed';
 import { useAuth } from '@/_core/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/BackButton';
@@ -55,6 +57,7 @@ export default function Notifications() {
     );
   };
   const markRead = trpc.notifications.markRead.useMutation({
+    ...quietly,
     onMutate: ({ id }) => markLocally((itemId) => itemId === id, (n) => n - 1),
     onSettled: invalidate,
   });
@@ -116,6 +119,8 @@ export default function Notifications() {
           <div className="bg-white rounded-xl border border-[#e8e4de] overflow-hidden">
             {query.isLoading ? (
               <div className="p-10 flex justify-center"><TaoSpinner /></div>
+            ) : query.isError && !query.data ? (
+              <DidNotLoad onRetry={() => query.refetch()} retrying={query.isFetching}>Your notifications didn't load.</DidNotLoad>
             ) : items.length === 0 ? (
               <div className="p-10 text-center text-[#1a472a]/80">
                 <FlowerOfLifeIcon size={40} className="mx-auto mb-3 opacity-30 text-[#1a472a]" />

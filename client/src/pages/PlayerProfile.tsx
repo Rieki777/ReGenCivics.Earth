@@ -5,6 +5,7 @@
  */
 
 import React, { useState, useRef, useEffect, useCallback, memo } from 'react';
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { LIGHT_CARD_FIELD } from "@/lib/fieldStyles";
 import { Link, useSearch } from 'wouter';
 import { projectPathForApplication, projectPathForCampaignFocus } from '@shared/projectKey';
@@ -68,6 +69,7 @@ import { FocusAreaPicker } from '@/components/FocusAreaPicker';
 import { SEO } from '@/components/SEO';
 import { SeedOfLifeIcon } from '@/components/SeedOfLifeIcon';
 import { trpc } from '@/lib/trpc';
+import { quietly } from '@/lib/pressFailed';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useAuth } from '@/_core/hooks/useAuth';
 import { getLoginUrl } from '@/const';
@@ -1529,6 +1531,8 @@ function RssFeedManager() {
             </div>
           ))}
         </div>
+      ) : feedsQuery.isError && !feedsQuery.data ? (
+        <DidNotLoad className="text-white" onRetry={() => feedsQuery.refetch()} retrying={feedsQuery.isFetching}>Your feeds didn't load.</DidNotLoad>
       ) : feedsQuery.data?.length === 0 ? (
         <p className="text-white/70 text-xs">No RSS feeds connected yet.</p>
       ) : (
@@ -2103,7 +2107,7 @@ function SubmissionCard({
 }
 
 function SubmissionsSection<T>({
-  title, icon: Icon, items, renderItem, emptyMessage, emptyAction
+  title, icon: Icon, items, renderItem, emptyMessage, emptyAction, question
 }: {
   title: string;
   icon: React.ElementType;
@@ -2111,15 +2115,22 @@ function SubmissionsSection<T>({
   renderItem: (item: T) => React.ReactNode;
   emptyMessage: string;
   emptyAction?: { label: string; href: string };
+  /** The query the items come from, for when it goes unanswered. */
+  question?: { data?: unknown; isError: boolean; isFetching: boolean; refetch: () => unknown };
 }) {
+  const failed = !!question?.isError && !question.data;
   return (
     <div>
       <div className="flex items-center gap-2 mb-3">
         <Icon className="w-4 h-4 text-[#7dd87d]" />
         <h3 className="text-white font-semibold text-sm uppercase tracking-wider">{title}</h3>
-        <span className="text-white/60 text-xs">({items.length})</span>
+        {!failed && <span className="text-white/60 text-xs">({items.length})</span>}
       </div>
-      {items.length === 0 ? (
+      {failed ? (
+        <div className="rounded-lg bg-white/5">
+          <DidNotLoad className="text-white" onRetry={() => question?.refetch()} retrying={question?.isFetching}>This list didn't load. What you sent is safe.</DidNotLoad>
+        </div>
+      ) : items.length === 0 ? (
         <div className="bg-white/5 rounded-lg px-4 py-5 text-center">
           <p className="text-white/60 text-sm">{emptyMessage}</p>
           {emptyAction && (
@@ -2280,12 +2291,16 @@ function OrgClaimsSection({ orgClaims }: { orgClaims: any[] }) {
 function SubmissionsTab() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin' || user?.role === 'superadmin';
-  const { data: applications = [] } = trpc.applications.myApplications.useQuery();
-  const { data: campaigns = [] } = trpc.campaigns.myCampaigns.useQuery(undefined, { staleTime: 5 * 60_000 });
-  const { data: savedCalcs = [] } = trpc.savedContributions.list.useQuery();
+  const applicationsQuery = trpc.applications.myApplications.useQuery();
+  const applications = applicationsQuery.data ?? [];
+  const campaignsQuery = trpc.campaigns.myCampaigns.useQuery(undefined, { staleTime: 5 * 60_000 });
+  const campaigns = campaignsQuery.data ?? [];
+  const savedCalcsQuery = trpc.savedContributions.list.useQuery();
+  const savedCalcs = savedCalcsQuery.data ?? [];
   const { data: investorInquiry } = trpc.investorInquiries.mine.useQuery(undefined, { enabled: isAdmin });
   const { data: orgClaims = [] } = trpc.orgClaims.mine.useQuery();
-  const { data: allianceApps = [] } = trpc.allianceApplications.mine.useQuery();
+  const allianceQuery = trpc.allianceApplications.mine.useQuery();
+  const allianceApps = allianceQuery.data ?? [];
 
   return (
     <div className="space-y-8 py-2">
@@ -2293,6 +2308,7 @@ function SubmissionsTab() {
         title="Land Project Applications"
         icon={MapPin}
         items={applications}
+        question={applicationsQuery}
         renderItem={(app: any) => (
           <SubmissionCard
             key={app.id}
@@ -2312,6 +2328,7 @@ function SubmissionsTab() {
         title="Alliance Partner Applications"
         icon={Handshake}
         items={allianceApps}
+        question={allianceQuery}
         renderItem={(app: any) => (
           <SubmissionCard
             key={app.id}
@@ -2330,6 +2347,7 @@ function SubmissionsTab() {
         title="Incubator Season Campaigns"
         icon={Layers}
         items={campaigns}
+        question={campaignsQuery}
         renderItem={(campaign: any) => (
           <SubmissionCard
             key={campaign.id}
@@ -2349,6 +2367,7 @@ function SubmissionsTab() {
         title="Saved Contribution Profiles"
         icon={CalculatorIcon}
         items={savedCalcs}
+        question={savedCalcsQuery}
         renderItem={(sc: any) => (
           <SubmissionCard
             key={sc.id}
@@ -2501,6 +2520,7 @@ export default function PlayerProfile() {
   const [settingsSection, setSettingsSection] = useState<"profile" | "game" | "notifications">("profile");
 
   const syncTokensMutation = trpc.playerProfiles.forceSync.useMutation({
+    ...quietly,
     onSuccess: () => {
       utils.playerProfiles.me.invalidate();
     },
@@ -2912,7 +2932,7 @@ export default function PlayerProfile() {
                         <button
                           key={key}
                           onClick={() => setSettingsSection(key)}
-                          className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
+                          className={`flex shrink-0 items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
                             settingsSection === key
                               ? "bg-[#7dd87d]/15 text-[#7dd87d] border border-[#7dd87d]/30"
                               : "text-white/70 hover:text-white/80 hover:bg-white/5 border border-transparent"

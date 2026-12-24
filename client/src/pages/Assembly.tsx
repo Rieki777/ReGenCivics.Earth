@@ -15,6 +15,7 @@
  *
  * Spec: docs/planning/ASSEMBLY_PAGE_SPEC.md
  */
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { SEO } from "@/components/SEO";
@@ -112,6 +113,8 @@ export default function Assembly() {
         <SectionShell icon={<Vote className="w-4 h-4 text-[#7dd87d]" />} title="Needs you">
           {queueQuery.isLoading ? (
             <p className="text-white/70 text-sm">Loading...</p>
+          ) : queueQuery.isError && !queueQuery.data ? (
+            <DidNotLoad className="text-white" onRetry={() => queueQuery.refetch()} retrying={queueQuery.isFetching}>This didn't load, so something may be waiting on you.</DidNotLoad>
           ) : (queueQuery.data?.length ?? 0) === 0 ? (
             <p className="text-white/65 text-sm">
               Nothing is waiting on you right now. When a decision opens that needs your voice, it lands here.
@@ -154,6 +157,8 @@ export default function Assembly() {
       <SectionShell icon={<Users className="w-4 h-4 text-[#7dd87d]" />} title="Forming">
         {formingQuery.isLoading ? (
           <p className="text-white/70 text-sm">Loading...</p>
+        ) : formingQuery.isError && !formingQuery.data ? (
+          <DidNotLoad className="text-white" onRetry={() => formingQuery.refetch()} retrying={formingQuery.isFetching}>What is forming didn't load.</DidNotLoad>
         ) : forming.length === 0 ? (
           <div className="text-white/65 text-sm safe-prose space-y-2">
             <p>

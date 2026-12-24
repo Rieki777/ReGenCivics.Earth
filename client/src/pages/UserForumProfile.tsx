@@ -3,6 +3,7 @@
  * Shows user's forum activity, stats, and profile info
  */
 
+import { DidNotLoad, loadFailed } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { decodeEntities } from "@/utils/sanitize";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -53,6 +54,14 @@ export default function UserForumProfile() {
 
   if (profileQuery.isLoading) {
     return <TaoSpinner fullPage size={72} />;
+  }
+
+  if (loadFailed(profileQuery.error)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0d2818]">
+        <DidNotLoad className="text-white" onRetry={() => profileQuery.refetch()} retrying={profileQuery.isFetching}>This profile didn't load.</DidNotLoad>
+      </div>
+    );
   }
 
   if (!data?.user) {

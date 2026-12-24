@@ -28,6 +28,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useCallback, useRef, memo } from 'react';
+import { DidNotLoad } from "@/components/DidNotLoad";
 import SEO, { pageSEO } from '@/components/SEO';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -627,6 +628,17 @@ export const formatFullCurrency = (amount: number, symbol: string) =>
 
 // Using imported estimateLandPrice from regionalCostData
 
+/** What a campaign can't be sent without and doesn't have yet: "the DAO link", or all three. */
+function missingFrom(values: { campaignName: string; campaignDescription: string; daoLink: string }): string {
+  const missing = [
+    !values.campaignName && "the campaign's name",
+    !values.campaignDescription && "its description",
+    !values.daoLink && "the DAO link",
+  ].filter((word): word is string => !!word);
+  return new Intl.ListFormat("en").format(missing);
+}
+const ALL_DETAILS = missingFrom({ campaignName: "", campaignDescription: "", daoLink: "" });
+
 export default function CreateCampaign() {
   const { user, loading: authLoading } = useAuth();
   // ?application=<id> (from a project page or a status page) opens the
@@ -655,7 +667,7 @@ export default function CreateCampaign() {
   const hasAnyApplicant = (allApplicants ?? []).length > 0;
 
   // Fetch user's own applications for quick access
-  const { data: userApplications, isLoading: userAppsLoading } = trpc.applications.myApplications.useQuery(
+  const { data: userApplications, isLoading: userAppsLoading, isError: userAppsFailed, isFetching: userAppsTrying, refetch: userAppsAgain } = trpc.applications.myApplications.useQuery(
     undefined,
     { enabled: !!user }
   );
@@ -690,7 +702,9 @@ export default function CreateCampaign() {
   const { data: myCampaigns, isLoading: myCampaignsLoading } = trpc.campaigns.myCampaigns.useQuery(undefined, { enabled: !!user, staleTime: 60_000 });
   const myCampaignsRef = useRef<any[] | undefined>(undefined);
   myCampaignsRef.current = myCampaigns as any[] | undefined;
-  const [detailsComplete, setDetailsComplete] = useState(false);
+  /** What the details above still need before the campaign can be sent, as a sentence would list it. */
+  const [missingDetails, setMissingDetails] = useState<string>(ALL_DETAILS);
+  const detailsComplete = missingDetails === "";
   const [companionText, setCompanionText] = useState<CompanionText>(EMPTY_COMPANION_TEXT);
   // What the details card starts from: the application, or a draft kept in
   // this browser (lib/campaignDraft.ts). Set when a project is picked, and
@@ -1330,6 +1344,15 @@ export default function CreateCampaign() {
 
   // Project selection screen (replaces password)
   if (!selectedApplication) {
+    // Without their applications the door would tell an accepted steward to
+    // apply first.
+    if (userAppsFailed && !userApplications) {
+      return doorShell(
+        <div className="rounded-2xl bg-white">
+          <DidNotLoad onRetry={() => userAppsAgain()} retrying={userAppsTrying}>Your projects didn't load. They are safe, and this page couldn't reach them just now.</DidNotLoad>
+        </div>,
+      );
+    }
     // The door's state comes from the person's own applications and the
     // unfiltered applicants read, never the search-filtered list, so a
     // steward whose search matches nothing keeps the picker and its search box.
@@ -1529,7 +1552,7 @@ export default function CreateCampaign() {
           key={`${selectedApplication.id}-${draftRound}`}
           initial={initialDetails}
           valuesRef={detailsRef}
-          onCompleteChange={setDetailsComplete}
+          onMissingChange={setMissingDetails}
           onCompanionText={handleCompanionText}
           currency={currency}
           onCurrencyChange={setCurrency}
@@ -1715,7 +1738,7 @@ export default function CreateCampaign() {
           <p className="text-xs text-[#1a472a]/80 mt-3 text-center">
             {detailsComplete
               ? "Your campaign will be reviewed before going live"
-              : "To send it, fill in the campaign's name, its description and the DAO link at the top of this page."}
+              : `To send it, fill in ${missingDetails} at the top of this page.`}
           </p>
         )}
       </div>
@@ -1845,13 +1868,13 @@ const MemoTextarea = memo(Textarea);
  * re-renders this card and nothing else on the page, and inside the card only
  * the field that changed (STEERING.md section 13).
  * The page reads the values when it sends (valuesRef), hears when the three
- * required fields fill or empty (onCompleteChange), and gets the name, place
+ * required fields fill or empty (onMissingChange), and gets the name, place
  * and vision the design companion reads once typing pauses (onCompanionText).
  */
 const CampaignDetails = memo(function CampaignDetails({
   initial,
   valuesRef,
-  onCompleteChange,
+  onMissingChange,
   onCompanionText,
   currency,
   onCurrencyChange,
@@ -1860,7 +1883,7 @@ const CampaignDetails = memo(function CampaignDetails({
 }: {
   initial: CampaignDetailsValues;
   valuesRef: React.RefObject<CampaignDetailsValues>;
-  onCompleteChange: (complete: boolean) => void;
+  onMissingChange: (missing: string) => void;
   onCompanionText: (text: CompanionText) => void;
   currency: string;
   onCurrencyChange: (code: string) => void;
@@ -1901,10 +1924,10 @@ const CampaignDetails = memo(function CampaignDetails({
     valuesRef.current = values;
   }, [values, valuesRef]);
 
-  const complete = !!(values.campaignName && values.campaignDescription && values.daoLink);
+  const missing = missingFrom(values);
   useEffect(() => {
-    onCompleteChange(complete);
-  }, [complete, onCompleteChange]);
+    onMissingChange(missing);
+  }, [missing, onMissingChange]);
 
   const projectName = useDebouncedValue(values.campaignName, 400);
   const location = useDebouncedValue(values.projectLocation, 400);

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { RewardAmount } from "@/components/bounty/RewardAmount";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -341,7 +342,10 @@ export function AdminTasksTab() {
                 {heldRoles.map((r) => <HeldPayoutCard key={r.id} role={r} onChanged={refetch} />)}
               </section>
             )}
-            {proposals.length === 0 && heldRoles.length === 0 && reviewBounties.length === 0 && (
+            {queue.isError && !queue.data && (
+              <DidNotLoad onRetry={() => queue.refetch()} retrying={queue.isFetching}>The queue didn't load, so there may be something in it.</DidNotLoad>
+            )}
+            {!queue.isError && proposals.length === 0 && heldRoles.length === 0 && reviewBounties.length === 0 && (
               <p className="text-sm text-[#1a472a]/75 py-6 text-center">
                 Nothing in the queue. Proposed bounties from players appear here for review.
               </p>

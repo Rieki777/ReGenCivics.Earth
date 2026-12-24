@@ -7,6 +7,7 @@
  */
 import { useState } from "react";
 import { Gamepad2, Users, X, Download, ChevronDown, ChevronUp, Scale } from "lucide-react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { SEO } from "@/components/SEO";
 import { AnimatedSection } from "@/components/AnimatedSection";
 import { Button } from "@/components/ui/button";
@@ -120,7 +121,7 @@ export default function PlaysLibrary() {
   const [sortBy, setSortBy] = useState("popular");
   const [criteriaOpen, setCriteriaOpen] = useState(false);
 
-  const { data: plays = [], isLoading } = trpc.plays.list.useQuery(
+  const { data: plays = [], isLoading, isError: playsFailed, isFetching: playsTrying, refetch: playsAgain } = trpc.plays.list.useQuery(
     {
       categorySlug: activeCategory === "All" ? undefined : activeCategory,
       pricingModel: pricing || undefined,
@@ -334,6 +335,8 @@ export default function PlaysLibrary() {
           <div className="flex justify-center py-20">
             <TaoSpinner size={48} />
           </div>
+        ) : playsFailed && plays.length === 0 ? (
+          <DidNotLoad className="text-white" onRetry={() => playsAgain()} retrying={playsTrying}>The plays didn't load.</DidNotLoad>
         ) : plays.length === 0 ? (
           <div className="text-center py-20 border border-white/8 rounded-2xl bg-white/[0.02]">
             <Gamepad2 className="w-10 h-10 text-white/70 mx-auto mb-3" />

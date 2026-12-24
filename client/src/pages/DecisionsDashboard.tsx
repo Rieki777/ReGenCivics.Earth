@@ -11,6 +11,7 @@
  *
  * Spec: archive/FORUM_LOOMIO_HYPHA_FLOW_SPEC_2026-04-09.md section 2.9 (superseded by ADR-23)
  */
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { SEO } from "@/components/SEO";
@@ -99,6 +100,8 @@ export default function DecisionsDashboard() {
             </div>
             {queueQuery.isLoading ? (
               <p className="text-white/70 text-sm">Loading...</p>
+            ) : queueQuery.isError && !queueQuery.data ? (
+              <DidNotLoad className="text-white" onRetry={() => queueQuery.refetch()} retrying={queueQuery.isFetching}>Your queue didn't load, so something may be waiting on you.</DidNotLoad>
             ) : (queueQuery.data?.length ?? 0) === 0 ? (
               <p className="text-white/65 text-sm">No decisions waiting on you right now.</p>
             ) : (
@@ -135,6 +138,8 @@ export default function DecisionsDashboard() {
           </div>
           {recentlyRatifiedQuery.isLoading ? (
             <p className="text-white/70 text-sm">Loading...</p>
+          ) : recentlyRatifiedQuery.isError && !recentlyRatifiedQuery.data ? (
+            <DidNotLoad className="text-white" onRetry={() => recentlyRatifiedQuery.refetch()} retrying={recentlyRatifiedQuery.isFetching}>The ratified decisions didn't load.</DidNotLoad>
           ) : (recentlyRatifiedQuery.data?.length ?? 0) === 0 ? (
             <p className="text-white/65 text-sm">No ratified decisions yet. Promote a forum thread to start the pipeline.</p>
           ) : (

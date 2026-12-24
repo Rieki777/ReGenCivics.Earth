@@ -26,6 +26,7 @@
  *    en-dashes ("$250K-$5M+") and STEERING section 1.1 bans them on screen.
  */
 import { useMemo, useState } from "react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { BackButton } from "@/components/BackButton";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -314,7 +315,7 @@ export default function AdminFunding() {
     [priority, appStatus, category, search]
   );
 
-  const { data: rows, isLoading } = trpc.adminFunding.list.useQuery(filters, { enabled: isAdmin });
+  const { data: rows, isLoading, isError: fundersFailed, isFetching: fundersTrying, refetch: fundersAgain } = trpc.adminFunding.list.useQuery(filters, { enabled: isAdmin });
   const { data: stats } = trpc.adminFunding.stats.useQuery(undefined, { enabled: isAdmin });
   const { data: categories } = trpc.adminFunding.categories.useQuery(undefined, { enabled: isAdmin });
 
@@ -512,7 +513,9 @@ export default function AdminFunding() {
           </div>
         </Card>
 
-        {list.length === 0 ? (
+        {fundersFailed && !rows ? (
+          <DidNotLoad onRetry={() => fundersAgain()} retrying={fundersTrying}>The funders didn't load.</DidNotLoad>
+        ) : list.length === 0 ? (
           <Card className="p-12 text-center bg-white">
             <p className="text-[#1a472a]/80">No funders match these filters.</p>
           </Card>
@@ -842,11 +845,19 @@ function ApplicationsPanel({
   onGenerate: () => void;
   generating: boolean;
 }) {
-  const { data, isLoading } = trpc.adminFunding.getApplications.useQuery({ pipelineId });
+  const { data, isLoading, isError: positioningFailed, isFetching: positioningTrying, refetch: positioningAgain } = trpc.adminFunding.getApplications.useQuery({ pipelineId });
   const generations = (data ?? []) as Generation[];
 
   if (isLoading) {
     return <p className="text-sm text-[#1a472a]/75">Loading positioning history.</p>;
+  }
+
+  if (positioningFailed && !data) {
+    return (
+      <div>
+        <DidNotLoad onRetry={() => positioningAgain()} retrying={positioningTrying}>The positioning didn't load.</DidNotLoad>
+      </div>
+    );
   }
 
   if (generations.length === 0) {

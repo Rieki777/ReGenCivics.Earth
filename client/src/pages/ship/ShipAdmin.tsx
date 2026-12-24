@@ -7,6 +7,7 @@ import { useState } from "react";
 import { MapContainer, Circle, Marker, Popup } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { DidNotLoad, loadFailed } from "@/components/DidNotLoad";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { trpc } from "@/lib/trpc";
@@ -70,6 +71,7 @@ function BookingsTab({ utils, err, ok }: Common) {
   const setStatus = trpc.ship.admin.setBookingStatus.useMutation();
   const [refs, setRefs] = useState<Record<number, string>>({});
   const refresh = () => utils.ship.admin.listBookings.invalidate();
+  if (loadFailed(q.error)) return <DidNotLoad onRetry={() => q.refetch()} retrying={q.isFetching}>This part didn't load.</DidNotLoad>;
   if (q.isError) return <p className="text-amber-700 dark:text-amber-400">Admin access required.</p>;
   return (
     <Section title="Bookings">
@@ -98,6 +100,7 @@ function MapTab({ utils, err, ok }: Common) {
   const q = trpc.ship.admin.listLocations.useQuery();
   const verify = trpc.ship.admin.verifyLocation.useMutation();
   const refresh = () => utils.ship.admin.listLocations.invalidate();
+  if (loadFailed(q.error)) return <DidNotLoad onRetry={() => q.refetch()} retrying={q.isFetching}>This part didn't load.</DidNotLoad>;
   if (q.isError) return <p className="text-amber-700 dark:text-amber-400">Admin access required.</p>;
   return (
     <Section title="Locations">
@@ -118,6 +121,7 @@ function MapTab({ utils, err, ok }: Common) {
 // targeted. Unverified (research-target) boondocks show as faded pins.
 function CoverageTab({ err, ok }: Common) {
   const q = trpc.ship.admin.coverage.useQuery();
+  if (loadFailed(q.error)) return <DidNotLoad onRetry={() => q.refetch()} retrying={q.isFetching}>This part didn't load.</DidNotLoad>;
   if (q.isError) return <p className="text-amber-700 dark:text-amber-400">Admin access required.</p>;
   const boondocks = q.data?.boondocks ?? [];
   const verified = boondocks.filter((b: any) => b.isVerified);
@@ -151,6 +155,7 @@ function FlagsTab({ utils, err, ok }: Common) {
   const q = trpc.ship.admin.listFlags.useQuery();
   const resolve = trpc.ship.admin.resolveFlag.useMutation();
   const refresh = () => utils.ship.admin.listFlags.invalidate();
+  if (loadFailed(q.error)) return <DidNotLoad onRetry={() => q.refetch()} retrying={q.isFetching}>This part didn't load.</DidNotLoad>;
   if (q.isError) return <p className="text-amber-700 dark:text-amber-400">Admin access required.</p>;
   return (
     <Section title="Field-verification flags">
@@ -176,6 +181,7 @@ function QuestTab({ utils, err, ok }: Common) {
   const q = trpc.ship.admin.listPendingCompletions.useQuery();
   const review = trpc.ship.admin.reviewCompletion.useMutation();
   const refresh = () => utils.ship.admin.listPendingCompletions.invalidate();
+  if (loadFailed(q.error)) return <DidNotLoad onRetry={() => q.refetch()} retrying={q.isFetching}>This part didn't load.</DidNotLoad>;
   if (q.isError) return <p className="text-amber-700 dark:text-amber-400">Admin access required.</p>;
   return (
     <>
@@ -203,6 +209,7 @@ function PlantingsTab({ utils, err, ok }: Common) {
   const q = trpc.ship.admin.listPendingPlantings.useQuery();
   const verify = trpc.ship.admin.verifyPlanting.useMutation();
   const refresh = () => utils.ship.admin.listPendingPlantings.invalidate();
+  if (loadFailed(q.error)) return <DidNotLoad onRetry={() => q.refetch()} retrying={q.isFetching}>This part didn't load.</DidNotLoad>;
   if (q.isError) return <p className="text-amber-700 dark:text-amber-400">Admin access required.</p>;
   return (
     <Section title="Pending seed plantings">
@@ -222,6 +229,7 @@ function PlantingsTab({ utils, err, ok }: Common) {
 // Nominations were retired on 15 Nov 2026 (Rye, Q-RG1). Old rows stay readable.
 function NominationsTab(_: Common) {
   const q = trpc.ship.admin.listNominations.useQuery();
+  if (loadFailed(q.error)) return <DidNotLoad onRetry={() => q.refetch()} retrying={q.isFetching}>This part didn't load.</DidNotLoad>;
   if (q.isError) return <p className="text-amber-700 dark:text-amber-400">Admin access required.</p>;
   return (
     <Section title="Nominations (retired, read-only)">
@@ -241,6 +249,7 @@ function NominationsTab(_: Common) {
 function ApplicationsTab({ err, ok, utils }: Common) {
   const [kind, setKind] = useState<"keeper" | "fleet" | "winter">("keeper");
   const q = trpc.ship.admin.listApplications.useQuery({ kind });
+  if (loadFailed(q.error)) return <DidNotLoad onRetry={() => q.refetch()} retrying={q.isFetching}>This part didn't load.</DidNotLoad>;
   if (q.isError) return <p className="text-amber-700 dark:text-amber-400">Admin access required.</p>;
   return (
     <Section title="Applications">
@@ -291,6 +300,7 @@ function DatasetsTab({ utils, err, ok }: Common) {
   const q = trpc.ship.admin.listDatasetOffers.useQuery();
   const setStatus = trpc.ship.admin.setDatasetOfferStatus.useMutation();
   const refresh = () => utils.ship.admin.listDatasetOffers.invalidate();
+  if (loadFailed(q.error)) return <DidNotLoad onRetry={() => q.refetch()} retrying={q.isFetching}>This part didn't load.</DidNotLoad>;
   if (q.isError) return <p className="text-amber-700 dark:text-amber-400">Admin access required.</p>;
   const STATUSES = ["submitted", "reviewing", "imported", "declined"] as const;
   return (
@@ -347,6 +357,7 @@ function PricingTab({ utils, err, ok }: Common) {
   const [b, setB] = useState({ startDate: "", endDate: "", reason: "" });
   const rWin = () => utils.ship.admin.listPricingWindows.invalidate();
   const rBk = () => utils.ship.admin.listBlackouts.invalidate();
+  if (loadFailed(windows.error)) return <DidNotLoad onRetry={() => windows.refetch()} retrying={windows.isFetching}>This part didn't load.</DidNotLoad>;
   if (windows.isError) return <p className="text-amber-700 dark:text-amber-400">Admin access required.</p>;
   return (
     <>
@@ -394,6 +405,7 @@ function ShipwrightTab({ utils, err, ok }: Common) {
   const [resolution, setResolution] = useState<Record<number, string>>({});
   const rChunks = () => utils.ship.admin.listKnowledgeChunks.invalidate();
   const rCases = () => utils.ship.admin.listMaintenanceCases.invalidate();
+  if (loadFailed(chunks.error)) return <DidNotLoad onRetry={() => chunks.refetch()} retrying={chunks.isFetching}>This part didn't load.</DidNotLoad>;
   if (chunks.isError) return <p className="text-amber-700 dark:text-amber-400">Admin access required.</p>;
   return (
     <>
@@ -480,6 +492,7 @@ function GalleyTab({ utils, err, ok }: Common) {
   const subs = trpc.ship.admin.listCookbookSubmissions.useQuery();
   const review = trpc.ship.admin.reviewCookbookSubmission.useMutation();
   const refresh = () => utils.ship.admin.listCookbookSubmissions.invalidate();
+  if (loadFailed(subs.error)) return <DidNotLoad onRetry={() => subs.refetch()} retrying={subs.isFetching}>This part didn't load.</DidNotLoad>;
   if (subs.isError) return <p className="text-amber-700 dark:text-amber-400">Admin access required.</p>;
   const rows = subs.data ?? [];
   return (

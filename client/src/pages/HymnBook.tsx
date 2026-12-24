@@ -4,6 +4,7 @@
  * highest-voted song is added to the Hymn Book.
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useAudio, PLAYLIST } from "@/contexts/AudioContext";
@@ -307,6 +308,8 @@ export default function HymnBook() {
 
             {list.isLoading ? (
               <p className="text-white/60">Loading…</p>
+            ) : list.isError && !list.data ? (
+              <DidNotLoad className="text-white" onRetry={() => list.refetch()} retrying={list.isFetching}>The songs didn't load.</DidNotLoad>
             ) : (list.data?.length ?? 0) === 0 ? (
               <p className="text-white/60">No submissions yet. Be the first.</p>
             ) : (

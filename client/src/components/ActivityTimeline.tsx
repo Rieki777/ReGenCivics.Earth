@@ -4,6 +4,7 @@
  */
 
 import { useState } from "react";
+import { DidNotLoad } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Mail, MessageSquare, ChevronRight, Clock, CheckCircle, XCircle, MousePointer } from "lucide-react";
 
@@ -26,7 +27,7 @@ function statusIcon(status: string) {
 export function ActivityTimeline({ email, contactType, contactId }: ActivityTimelineProps) {
   const [open, setOpen] = useState(false);
 
-  const { data: logs, isLoading: logsLoading } = trpc.email.getLogsForEmail.useQuery(
+  const { data: logs, isLoading: logsLoading, isError: logsFailed, isFetching: logsTrying, refetch: logsAgain } = trpc.email.getLogsForEmail.useQuery(
     { email },
     { enabled: open && !!email }
   );
@@ -73,7 +74,10 @@ export function ActivityTimeline({ email, contactType, contactId }: ActivityTime
       {open && (
         <div className="mt-3 space-y-2 pl-2 border-l-2 border-[#1a472a]/10">
           {isLoading && <p className="text-xs text-[#1a472a]/80 py-2">Loading…</p>}
-          {!isLoading && items.length === 0 && (
+          {logsFailed && !logs && (
+            <DidNotLoad onRetry={() => logsAgain()} retrying={logsTrying}>The history didn't load.</DidNotLoad>
+          )}
+          {!logsFailed && !isLoading && items.length === 0 && (
             <p className="text-xs text-[#1a472a]/80 py-2">No activity yet.</p>
           )}
           {items.map((item) => (

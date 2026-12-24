@@ -79,7 +79,7 @@ export function CommandPalette() {
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
   }, [query]);
 
-  const { data: liveResults } = trpc.globalSearch.query.useQuery(
+  const { data: liveResults, isError: searchFailed } = trpc.globalSearch.query.useQuery(
     { q: debouncedQ },
     { enabled: debouncedQ.length >= 2, staleTime: 30_000 }
   );
@@ -180,7 +180,7 @@ export function CommandPalette() {
           {/* Results */}
           <Command.List className="max-h-[60vh] overflow-y-auto py-2">
             <Command.Empty className="py-8 text-center text-white/60 text-sm">
-              No results found.
+              {searchFailed ? "The search didn't go through. Please try again in a moment." : "No results found."}
             </Command.Empty>
 
             {/* Dynamic: Blog results */}

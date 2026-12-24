@@ -12,11 +12,13 @@
  */
 import { useState } from "react";
 import { Wrench, ExternalLink, ArrowLeft, ThumbsUp, Users, Globe, Tag, Loader2, Handshake, Sprout, Pencil } from "lucide-react";
+import { DidNotLoad, loadFailed } from "@/components/DidNotLoad";
 import { SEO } from "@/components/SEO";
 import { AnimatedSection } from "@/components/AnimatedSection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { trpc } from "@/lib/trpc";
+import { quietly } from "@/lib/pressFailed";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Link, useParams } from "wouter";
 import { TaoSpinner } from "@/components/TaoSpinner";
@@ -136,13 +138,13 @@ export default function ToolDetail() {
   const [endorseText, setEndorseText] = useState("");
   const utils = trpc.useUtils();
 
-  const { data: tool, isLoading } = trpc.tools.getBySlug.useQuery(
+  const { data: tool, isLoading, error: toolError, isFetching: toolTrying, refetch: toolAgain } = trpc.tools.getBySlug.useQuery(
     { slug },
     { enabled: !!slug, staleTime: 30_000 }
   );
   const mine = trpc.tools.mine.useQuery(undefined, { enabled: isAuthenticated, staleTime: 60_000 });
 
-  const trackClick = trpc.tools.trackClick.useMutation();
+  const trackClick = trpc.tools.trackClick.useMutation(quietly);
 
   const endorseMutation = trpc.tools.endorse.useMutation({
     onSuccess: () => {
@@ -160,6 +162,14 @@ export default function ToolDetail() {
     return (
       <div className="min-h-screen bg-gradient-to-b from-[#0d2818] via-[#1a472a] to-[#0d2818] flex items-center justify-center">
         <TaoSpinner size={48} />
+      </div>
+    );
+  }
+
+  if (loadFailed(toolError)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0d2818]">
+        <DidNotLoad className="text-white" onRetry={() => toolAgain()} retrying={toolTrying}>This tool didn't load.</DidNotLoad>
       </div>
     );
   }

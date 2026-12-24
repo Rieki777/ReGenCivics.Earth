@@ -25,3 +25,13 @@ export function DidNotLoad({ children, onRetry, retrying = false, className = "t
     </div>
   );
 }
+
+/**
+ * Whether a page's own question went unanswered. "There is no such thread" is an
+ * answer, and the page has words for it. A question that got none is something
+ * else: telling somebody their thread was removed because the signal dropped
+ * isn't true.
+ */
+export function loadFailed(error: { data?: { code?: string } | null } | null | undefined): boolean {
+  return !!error && !["NOT_FOUND", "FORBIDDEN", "BAD_REQUEST", "UNAUTHORIZED"].includes(error.data?.code ?? "");
+}
