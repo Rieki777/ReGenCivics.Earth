@@ -1,5 +1,7 @@
 # Contrast Audit: 2026-05-29
 
+> Superseded 2026-12-24. The contrast workflow and scripts described below are gone. The readability check (`.github/workflows/live-audit.yml`, `harness/audit-live.mjs --pr`) replaced them on every pull request: it reads the same 26 routes on the running site, signed out, measures words on pictures from the screen, and holds a route at zero once main is clean there.
+
 Full-scale automated color-contrast audit of regencivics.earth.
 
 ## Method
