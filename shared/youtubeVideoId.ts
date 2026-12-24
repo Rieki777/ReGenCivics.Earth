@@ -14,7 +14,7 @@ export function extractYoutubeVideoId(raw: string | null | undefined): string | 
       const id = u.pathname.split("/").filter(Boolean)[0] ?? "";
       return /^[\w-]{11}$/.test(id) ? id : null;
     }
-    if (host === "youtube.com" || host === "m.youtube.com" || host === "music.youtube.com") {
+    if (["youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com"].includes(host)) {
       const v = u.searchParams.get("v");
       if (v && /^[\w-]{11}$/.test(v)) return v;
       const m = u.pathname.match(/\/(?:embed|shorts|live|v)\/([\w-]{11})/);

@@ -47,6 +47,8 @@ export default function ReGenGuide() {
   const { speak, stop: stopSpeaking } = useSpeech(silent || !voiceEnabled, {
     gender: guideGender,
     voiceURI: guideVoiceURI,
+    // This sits on every page. Its voice is a big download, so it waits until the Guide is opened.
+    invited: !isOpen,
   });
   const [designOpen, setDesignOpen] = useState(false);
 

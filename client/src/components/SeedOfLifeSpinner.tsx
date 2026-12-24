@@ -32,14 +32,8 @@ export function SeedOfLifeSpinner({ size = 48, className = '' }: SeedOfLifeSpinn
         stroke="currentColor" 
         strokeWidth="1.5"
       >
-        {/* Center circle - pulses */}
-        <circle 
-          cx="50" cy="50" r="16" 
-          className="text-current"
-          style={{ 
-            animation: 'pulse 1.5s ease-in-out infinite',
-          }}
-        />
+        {/* Center circle. It used to pulse forever, which runs on the main thread inside an SVG; the whole mark spins instead. */}
+        <circle cx="50" cy="50" r="16" className="text-current" />
         
         {/* Six surrounding circles - staggered opacity animation */}
         <circle cx="50" cy="34" r="16" className="text-current" style={{ opacity: 0.9 }} />

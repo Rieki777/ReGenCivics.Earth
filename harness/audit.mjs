@@ -18,6 +18,7 @@ import { fileURLToPath } from "url";
 import path from "path";
 import fs from "fs";
 import { missingPictures, revealAll, runFocusChecks, runFocusReturnChecks, runKeyChecks, runPageChecks, watchPictures } from "./audit-checks.mjs";
+import { outsideContacts, watchOutsideHosts } from "./outside-hosts.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SHOTS = path.join(here, "shots");
@@ -595,6 +596,7 @@ for (const story of stories) {
   for (const vp of VIEWPORTS) {
     const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height }, hasTouch: !!vp.touch, isMobile: !!vp.touch });
     try {
+    await watchOutsideHosts(page);
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     watchPictures(page);
@@ -634,6 +636,7 @@ for (const story of stories) {
         if (BEFORE[story]) await BEFORE[story](page);
       })));
     }
+    failures.push(...(await outsideContacts(page)));
     // Last, since a control that takes another's key also acts on it.
     failures.push(...(await runKeyChecks(page, ROOT)));
     failures.push(...(await missingPictures(page)));

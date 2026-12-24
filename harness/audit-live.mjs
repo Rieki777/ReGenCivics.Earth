@@ -25,6 +25,7 @@ import { fileURLToPath } from "url";
 import path from "path";
 import fs from "fs";
 import { missingPictures, revealAll, runFocusChecks, runKeyChecks, runPageChecks, watchPictures } from "./audit-checks.mjs";
+import { outsideContacts, watchOutsideHosts } from "./outside-hosts.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = Object.fromEntries(
@@ -47,8 +48,9 @@ const SAMPLES = {
   "/tools/:slug": "/tools/hylo",
   "/season2/week/:week": "/season2/week/2",
   "/series/:season": "/series/2",
-  "/blog/:slug": "/blog/what-steers-civilization",
+  "/blog/:slug": ["/blog/what-steers-civilization", "/blog/remembering-our-roots"], // words, and a film
   "/learn/:slug": "/learn/nine-forms-of-capital",
+  "/watch/:videoId": "/watch/U5ZTTy0SCaA",
 };
 
 /**
@@ -79,7 +81,7 @@ function routes() {
   const block = (src.match(/export const APP_ROUTE_PATTERNS[^=]*=\s*\[([\s\S]*?)\n\](?: as const)?;/) || [])[1] || "";
   const all = [...block.matchAll(/"(\/[^"]*)"/g)].map((m) => m[1]);
   const admin = all.filter((r) => r.startsWith("/admin") && !r.includes(":"));
-  const publicRoutes = all.filter((r) => !r.startsWith("/admin")).map((r) => (r.includes(":") ? SAMPLES[r] : r)).filter(Boolean);
+  const publicRoutes = all.filter((r) => !r.startsWith("/admin")).flatMap((r) => (r.includes(":") ? SAMPLES[r] ?? [] : r));
   const adminTsx = fs.readFileSync(path.join(here, "..", "client", "src", "pages", "Admin.tsx"), "utf8");
   const tabs = [...adminTsx.matchAll(/TabsContent value="([^"]+)"/g)].map((m) => `/admin?tab=${m[1]}`);
   const list = AS === "admin" ? [...new Set([...tabs, ...admin.filter((r) => r !== "/admin")])] : [...new Set(publicRoutes)];
@@ -112,6 +114,7 @@ async function auditRoute(browser, route) {
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e).split("\n")[0]));
     watchPictures(page);
+    await watchOutsideHosts(page);
     let failures = [];
     try {
       await page.goto(BASE + route, { waitUntil: "networkidle", timeout: 30_000 }).catch(() => page.waitForLoadState("load"));
@@ -130,6 +133,7 @@ async function auditRoute(browser, route) {
         const file = path.join(OUT, "shots", `${AS}${route.replace(/[^a-z0-9]+/gi, "_")}.png`);
         await page.screenshot({ path: file, fullPage: false });
       }
+      failures.push(...(await outsideContacts(page)));
       // Last, since a control that takes another's key also acts on it.
       failures.push(...(await runKeyChecks(page, "body")));
       failures.push(...(await missingPictures(page)));

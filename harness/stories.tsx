@@ -33,6 +33,15 @@ import { circleReturnLetter, seasonReturnLetter, type ReturnLetterPerson } from 
 import MyApplications from "@/pages/MyApplications";
 import ProjectComparison from "@/pages/ProjectComparison";
 import Blog from "@/pages/Blog";
+import Land from "@/pages/Land";
+import Play from "@/pages/Play";
+import Watch from "@/pages/Watch";
+import AutoplayVideo from "@/components/AutoplayVideo";
+import { FilmLoading, FilmStuck } from "@/components/PlayerFrame";
+import ReGenGuide from "@/components/ReGenGuide";
+import { ReGenGuideProvider as GuideProvider } from "@/contexts/ReGenGuideContext";
+import VideoEmbed from "@/components/VideoEmbed";
+import { QuestDetailModal as QuestGuide, questDetailsData as QUEST_GUIDES } from "@/components/QuestDetailModal";
 import Ally from "@/pages/Ally";
 import ShipCrewListAction from "@/pages/ship/ShipCrewListAction";
 import VillageOs from "@/pages/VillageOs";
@@ -105,6 +114,13 @@ import Fund from "@/pages/Fund";
 import Team from "@/pages/Team";
 import Connect from "@/pages/Connect";
 import Home from "@/pages/Home";
+import ReGenCoCreatorsGuide from "@/pages/ReGenCoCreatorsGuide";
+import Showcase from "@/pages/Showcase";
+import HymnBook from "@/pages/HymnBook";
+import BlogPost from "@/pages/BlogPost";
+import Quest from "@/pages/Quest";
+import NotFound from "@/pages/NotFound";
+import Socials from "@/pages/Socials";
 import CookieConsent from "@/components/CookieConsent";
 import { COOKIE_CHOICE_KEY } from "@/lib/cookieChoice";
 import ShipCrew from "@/pages/ship/ShipCrew";
@@ -258,6 +274,16 @@ function ThreadPage() {
         <Route path="/community/post/:id"><CommunityPost /></Route>
       </Router>
     </LanguageProvider>
+  );
+}
+
+/** A blog post at its own address: the live audit's busiest post (2026-12-24). */
+function BlogPostPage() {
+  const { hook } = memoryLocation({ path: "/blog/what-steers-civilization", static: true });
+  return (
+    <Router hook={hook}>
+      <Route path="/blog/:slug"><BlogPost /></Route>
+    </Router>
   );
 }
 
@@ -574,6 +600,18 @@ function JoinPage({ pause }: { pause: Parameters<typeof joinLandingHtml>[0] }) {
   const css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
   const body = html.match(/<body>([\s\S]*?)<\/body>/)?.[1] ?? "";
   return <div className="-m-6"><style>{css}</style><div dangerouslySetInnerHTML={{ __html: body }} /></div>;
+}
+
+/** The hero pages open on a quote the first time in a visit; a story shows the page (HeroPageLoader). */
+function skipHeroQuote() {
+  sessionStorage.setItem("hero-quote-seen", "1");
+}
+
+/** Its one button, pressed as the story opens. */
+function Pressed({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.querySelector("button")?.click(), []);
+  return <div ref={box}>{children}</div>;
 }
 
 /** Two tools an applicant brings: one fine, one still missing its sentence (ADR-73). */
@@ -1001,11 +1039,13 @@ function SelfTestGoesAway() {
   const [bad, setBad] = useState(true);
   const [good, setGood] = useState(true);
   const headRef = useRef<HTMLHeadingElement>(null);
+  /** The run presses these two, so what they ask for is the visitor's own wish (harness/outside-hosts.mjs). */
+  const askOutside = () => void fetch("https://after-a-press.example/").catch(() => undefined);
   return (
     <section>
       <h3 ref={headRef} tabIndex={-1}>Controls that go away</h3>
       {bad ? (
-        <button type="button" className="min-h-11 rounded border border-[#1a472a] px-4 focus-visible:ring-2 focus-visible:ring-[#1a472a]" onClick={() => setBad(false)}>Cancel</button>
+        <button type="button" className="min-h-11 rounded border border-[#1a472a] px-4 focus-visible:ring-2 focus-visible:ring-[#1a472a]" onClick={() => { askOutside(); setBad(false); }}>Cancel</button>
       ) : (
         <p>Bad: Cancel went, and focus went to the page.</p>
       )}
@@ -1014,6 +1054,7 @@ function SelfTestGoesAway() {
           type="button"
           className="min-h-11 rounded border border-[#1a472a] px-4 focus-visible:ring-2 focus-visible:ring-[#1a472a]"
           onClick={() => {
+            askOutside();
             setGood(false);
             requestAnimationFrame(() => headRef.current?.focus());
           }}
@@ -1025,6 +1066,24 @@ function SelfTestGoesAway() {
       )}
     </section>
   );
+}
+
+/**
+ * A thing that asks an outside company once it is nearly on screen, which is
+ * how the hidden player under each film on /land asked YouTube.
+ */
+function SelfTestAsksWhenNear() {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      void fetch("https://asked-when-near.example/player").catch(() => undefined);
+    }, { rootMargin: "250px" });
+    if (ref.current) io.observe(ref.current);
+    return () => io.disconnect();
+  }, []);
+  return <p ref={ref}>Bad: asks an outside company as it comes near</p>;
 }
 
 /* ------------------------------------------------ bioregion pickers */
@@ -1874,6 +1933,22 @@ export const STORIES: Record<string, Story> = {
             button in pinned-phone-actions shows only when someone scrolls up,
             and passes. The square above floats over words too. */}
         <div role="img" aria-label="Bad: a ring over the words" className="fixed left-8 top-1/3 z-40 h-10 w-10 rounded-full border-4 border-[#7dd87d] bg-[#0d2818]/90" />
+        {/* A pill and a ring in one bare pinned wrapper, as a blog post's Share
+            button and reading ring were on phones: the wrapper is too big to
+            count, so what is inside it is measured. "Good: above the bar" is
+            wider than a third of a phone, a pinned action left to the covered
+            check, and passes this one. */}
+        <div className="pointer-events-none fixed right-2 top-1/2 z-40 flex flex-col items-end gap-3">
+          <a href="#pill" className="pointer-events-auto inline-flex h-11 items-center rounded-full bg-[#7dd87d] px-5 font-semibold text-[#0d2818]">Bad: a pill</a>
+          <span role="img" aria-label="Bad: a ring in a wrapper" className="h-10 w-10 rounded-full border-4 border-[#7dd87d] bg-[#0d2818]/90" />
+        </div>
+        {/* A clamped line with a white picture under where its hidden lines
+            would be, as a blog card's excerpt sat over the next card's picture
+            on phones. Only the line that shows is measured, and passes. */}
+        <div className="w-72 rounded bg-[#0d2818] p-2">
+          <p className="line-clamp-1 text-white">Good: a clamped line, and the words it hides run on past the edge, under the white picture below, where nobody sees them.</p>
+          <img alt="" className="block h-24 w-full" src={"data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#ffffff"/></svg>')} />
+        </div>
         {/* Words on a pinned photo that a pinned bar always lies over: they
             can't be measured anywhere, which is a finding, not a pass. The
             words on photos further up pass under the foot bar as the page
@@ -1897,6 +1972,7 @@ export const STORIES: Record<string, Story> = {
           <p>Good: clear words in it</p>
         </AnimatedSection>
         <div style={{ opacity: 0 }}><p>Bad: words that never fade in</p></div>
+        <SelfTestAsksWhenNear />
         {/* Reading order on a phone: the reversed box shows its second line
             first, while a screen reader reads the first line first. */}
         <div className="flex flex-col-reverse gap-1">
@@ -1966,6 +2042,14 @@ export const STORIES: Record<string, Story> = {
           <SelfTestNeverAnswers />
           <img src="/api/img?url=https%3A%2F%2Fassets.regencivics.earth%2Fcore%2Fcore-crest-128.webp&w=128" alt="Good: a picture through the image proxy" className="h-11 w-11" />
           <img src="/img/128/core/core-crest-128.webp" alt="Good: a picture at its own address" className="h-11 w-11" />
+        </div>
+        {/* Outside companies (harness/outside-hosts.mjs): a picture from one that
+            isn't on the list, asked as the story loads, beside a film's still,
+            which is. The other bad case sits below the tall gap, and the good
+            one that waits for a press is Cancel and Take back above. */}
+        <div className="flex gap-3">
+          <img src="https://asked-on-load.example/picture.webp" alt="Bad: a picture from an outside company" className="h-11 w-11" />
+          <img src="https://i.ytimg.com/vi/XdhPXocPf9g/default.jpg" alt="Good: a film's still picture" className="h-11 w-11" />
         </div>
         {/* A pressable card with a button inside. The bad card takes Enter and
             Space from it; the good one only acts on keys aimed at itself. */}
@@ -4025,6 +4109,42 @@ export const STORIES: Record<string, Story> = {
     setup: () => { mockData["auth.me"] = null; },
     render: () => <div className="-m-6"><Home /></div>,
   },
+  "co-creators-guide-page": {
+    title: "/co-creators-guide: how to play the game in Hypha",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><ReGenCoCreatorsGuide /></div>,
+  },
+  "showcase-page": {
+    title: "/showcase: search, filters and the two tabs on a white sheet",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><Showcase /></div>,
+  },
+  "hymn-book-page": {
+    title: "/hymn-book: the songbook, its player and the submit form, signed in",
+    setup: () => { mockData["auth.me"] = SIGNED_IN; },
+    render: () => <div className="-m-6"><AudioProvider><HymnBook /></AudioProvider></div>,
+  },
+  "blog-post-page": {
+    title: "/blog/what-steers-civilization: a post, its share links and related posts",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><BlogPostPage /></div>,
+  },
+  "not-found-page": {
+    title: "/404: the lost path and where to go instead",
+    render: () => <div className="-m-6"><NotFound /></div>,
+  },
+  "socials-page": {
+    title: "/socials: where the community gathers",
+    render: () => <div className="-m-6"><Socials /></div>,
+  },
+  "quest-page": {
+    title: "/quest: the seasons' rites and quests, signed in, past the intro",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      try { localStorage.setItem("regen_game_entered", "true"); } catch { /* storage blocked */ }
+    },
+    render: () => <div className="-m-6"><Quest /></div>,
+  },
   "home-page-full": {
     title: "/: the full landing page, signed in, the welcome dismissed",
     setup: () => {
@@ -4160,6 +4280,91 @@ export const STORIES: Record<string, Story> = {
     title: "/blog: the banner and the first posts",
     setup: () => { mockData["blog.listPublished"] = []; mockData["videoSuggestions.list"] = []; },
     render: () => <div className="-m-6"><Blog /></div>,
+  },
+  /** Every face a film can wear before it is pressed. Nothing here asks its service for anything yet. */
+  "film-faces": {
+    title: "Films before a press: ours, a member's from each service, one that isn't ready, and one we can only link to",
+    render: () => (
+      <div className="grid max-w-4xl gap-6 md:grid-cols-2">
+        <AutoplayVideo
+          videoId="slsblbvYHUk"
+          title="Land Projects - Stewards of Regeneration"
+          thumbnailUrl="https://i.ytimg.com/vi/slsblbvYHUk/hqdefault.jpg"
+          length="3:24"
+          playLabel="Watch Introduction"
+        />
+        <AutoplayVideo videoId="C9U0JTsqKv8" title="A film whose length we could not confirm" thumbnailUrl="https://i.ytimg.com/vi/C9U0JTsqKv8/hqdefault.jpg" />
+        <AutoplayVideo videoId="" comingSoon title="A film still being made" thumbnailUrl="/images/quests/quest-00-fire.webp" />
+        <VideoEmbed url="https://www.youtube.com/watch?v=jxKR-WneJp0" title="Hill Farm in spring" />
+        <VideoEmbed url="https://vimeo.com/76979871" title="A walk around the lower pond" />
+        <VideoEmbed url="https://www.loom.com/share/0123456789abcdef0123456789abcdef" />
+        <VideoEmbed url="https://example.wistia.com/medias/abcde12345" title="The barn raising" />
+        <VideoEmbed url="https://films.example/hill-farm.mp4" title="Hill Farm, a year on" />
+        <VideoEmbed url="https://www.dailymotion.com/video/x84sh87" title="A film that opens on its own site" />
+      </div>
+    ),
+  },
+  "film-pressed": {
+    title: "A film just after a press: on its way over a bright still, stopped by a content blocker, and offline",
+    // What a browser says without a connection; the harness itself still has one.
+    setup: () => { Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false }); },
+    render: () => (
+      <div className="grid max-w-4xl gap-6 md:grid-cols-2">
+        {[<FilmLoading />, <FilmStuck elsewhere={{ name: "YouTube", href: "https://www.youtube.com/watch?v=XdhPXocPf9g" }} />].map((says, i) => (
+          <div key={i} className="relative aspect-video overflow-hidden rounded-xl bg-cover bg-center" style={{ backgroundImage: "url(https://i.ytimg.com/vi/XdhPXocPf9g/hqdefault.jpg)" }}>
+            {says}
+          </div>
+        ))}
+        <Pressed>
+          <AutoplayVideo videoId="slsblbvYHUk" title="Land Projects" thumbnailUrl="https://i.ytimg.com/vi/slsblbvYHUk/hqdefault.jpg" length="3:24" playLabel="Watch Introduction" />
+        </Pressed>
+      </div>
+    ),
+  },
+  /** The outside-company check listens here: the Guide's voice is a big download, and she sits on every page. */
+  "guide-closed": {
+    title: "Any page, for a member whose Guide speaks: the Guide closed, nothing pressed",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["guide.mine"] = { guideName: "Fern", portraitKey: "grandmother", tone: "warm", voiceEnabled: true };
+    },
+    render: () => (
+      <GuideProvider>
+        <p>A page nobody has pressed anything on.</p>
+        <ReGenGuide />
+      </GuideProvider>
+    ),
+  },
+  "watch-page": {
+    title: "/watch: a film with the guide beside it, before anybody presses play",
+    setup: () => { mockData["videoTutor.status"] = { configured: true, hasTranscript: true }; },
+    render: () => {
+      const { hook } = memoryLocation({ path: "/watch/U5ZTTy0SCaA", static: true });
+      return (
+        <Router hook={hook}>
+          <Route path="/watch/:videoId"><Watch /></Route>
+        </Router>
+      );
+    },
+  },
+  "land-page": {
+    title: "/land while the live sessions are paused",
+    setup: () => { skipHeroQuote(); setSeasonPaused(); },
+    render: () => <div className="-m-6"><Land /></div>,
+  },
+  "land-session-ahead": {
+    title: "/land with a session on the calendar",
+    setup: () => { skipHeroQuote(); setSeasonRunning(); },
+    render: () => <div className="-m-6"><Land /></div>,
+  },
+  "play-page": {
+    title: "/play: ways to play, with its film",
+    setup: skipHeroQuote,
+    render: () => <div className="-m-6"><Play /></div>,
+  },
+  "quest-detail": {
+    title: "A quest's guide, open on its film",
+    render: () => <QuestGuide quest={{ ...QUEST_GUIDES["quest-0"], imageUrl: "/images/quests/quest-00-fire.webp" }} isOpen onClose={() => undefined} />,
   },
   "ally-page": {
     title: "/ally: the alliance path",

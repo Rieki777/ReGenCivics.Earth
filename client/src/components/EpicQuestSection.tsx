@@ -262,7 +262,7 @@ export function EpicQuestSection() {
             Land transformation paths. Long-form challenges for committed regenerators. These are seasons of real work.
           </p>
           <div className="mt-4 flex items-center justify-center gap-3">
-            <SeasonProgressRing completedSeasons={unlocks?.completedSeasons ?? []} compact />
+            <SeasonProgressRing completedSeasons={unlocks?.completedSeasons ?? []} compact tone="dark" />
             <span className="text-white/70 text-sm">
               {unlocks?.completedRitesCount ?? 0}/13 Rites Complete
             </span>

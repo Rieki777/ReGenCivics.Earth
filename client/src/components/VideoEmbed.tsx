@@ -1,10 +1,20 @@
 /**
  * VideoEmbed - Multi-platform video embed component
- * Supports: YouTube, Vimeo, Dailymotion, Wistia, Loom, and direct .mp4 links
+ * Supports: YouTube, Vimeo, Wistia, Loom, and direct .mp4 links. Any other
+ * address is a link that opens on its own site. Dailymotion's is one: its
+ * player moved to an address our content policy refuses, and that one said
+ * "Forbidden" when tried without the policy (24 Dec 2026).
+ *
+ * The link is a member's, so its host can be anybody. Nothing is asked of it
+ * until someone presses play (FilmButton.tsx). A Loom link in a forum post used
+ * to ask nine hosts for things as soon as anyone opened the thread.
  */
 
 import { Play, ExternalLink } from 'lucide-react';
 import { useState } from 'react';
+import { FilmButton } from '@/components/FilmButton';
+import { PlayerFrame } from '@/components/PlayerFrame';
+import { youtubePlayerUrl, youtubeStill } from '@/lib/youtube';
 
 interface VideoEmbedProps {
   url: string;
@@ -13,8 +23,10 @@ interface VideoEmbedProps {
 }
 
 type VideoSource = {
-  type: 'youtube' | 'vimeo' | 'dailymotion' | 'wistia' | 'loom' | 'mp4' | 'unknown';
+  type: 'youtube' | 'vimeo' | 'wistia' | 'loom' | 'mp4' | 'unknown';
+  /** The film itself, set to start as soon as it is on the page. */
   embedUrl: string | null;
+  /** A still picture we can show without telling the service who is looking. */
   thumbnailUrl: string | null;
 };
 
@@ -31,8 +43,8 @@ function parseVideoUrl(url: string): VideoSource {
     const id = ytMatch[1];
     return {
       type: 'youtube',
-      embedUrl: `https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1`,
-      thumbnailUrl: `https://img.youtube.com/vi/${id}/hqdefault.jpg`,
+      embedUrl: youtubePlayerUrl(id),
+      thumbnailUrl: youtubeStill(id),
     };
   }
 
@@ -42,19 +54,8 @@ function parseVideoUrl(url: string): VideoSource {
     const id = vimeoMatch[1];
     return {
       type: 'vimeo',
-      embedUrl: `https://player.vimeo.com/video/${id}?byline=0&portrait=0`,
+      embedUrl: `https://player.vimeo.com/video/${id}?byline=0&portrait=0&autoplay=1`,
       thumbnailUrl: null, // Vimeo thumbnails require API call
-    };
-  }
-
-  // Dailymotion: dailymotion.com/video/ID
-  const dmMatch = trimmed.match(/dailymotion\.com\/video\/([a-zA-Z0-9]+)/);
-  if (dmMatch) {
-    const id = dmMatch[1];
-    return {
-      type: 'dailymotion',
-      embedUrl: `https://www.dailymotion.com/embed/video/${id}`,
-      thumbnailUrl: `https://www.dailymotion.com/thumbnail/video/${id}`,
     };
   }
 
@@ -64,7 +65,7 @@ function parseVideoUrl(url: string): VideoSource {
     const id = wistiaMatch[1];
     return {
       type: 'wistia',
-      embedUrl: `https://fast.wistia.net/embed/iframe/${id}`,
+      embedUrl: `https://fast.wistia.net/embed/iframe/${id}?autoPlay=true`,
       thumbnailUrl: null,
     };
   }
@@ -75,7 +76,7 @@ function parseVideoUrl(url: string): VideoSource {
     const id = loomMatch[1];
     return {
       type: 'loom',
-      embedUrl: `https://www.loom.com/embed/${id}`,
+      embedUrl: `https://www.loom.com/embed/${id}?autoplay=1`,
       thumbnailUrl: null,
     };
   }
@@ -92,19 +93,40 @@ function parseVideoUrl(url: string): VideoSource {
   return { type: 'unknown', embedUrl: null, thumbnailUrl: null };
 }
 
-const platformLabels: Record<string, string> = {
+/** Who a press asks for the film. A file on somebody's own server has no name to give. */
+const platformLabels: Partial<Record<VideoSource['type'], string>> = {
   youtube: 'YouTube',
   vimeo: 'Vimeo',
-  dailymotion: 'Dailymotion',
   wistia: 'Wistia',
   loom: 'Loom',
-  mp4: 'Video',
-  unknown: 'Video',
 };
 
-export default function VideoEmbed({ url, title, className = '' }: VideoEmbedProps) {
+/** "vimeo.com/76979871": what to call a film nobody gave a title. */
+function addressOf(url: string): string {
+  try {
+    const { host, pathname } = new URL(url);
+    return host.replace(/^www\./, '') + pathname;
+  } catch {
+    return url;
+  }
+}
+
+/** A file of ours, which can show its first frame at once: nobody else hears of it. */
+const isOurs = (src: string) => /^(\/(?!\/)|https:\/\/([\w-]+\.)*regencivics\.earth\/)/i.test(src);
+
+/** For the <video> a press put there: the button that had the focus is gone. */
+const takeFocus = (el: HTMLVideoElement | null) => el?.focus({ preventScroll: true });
+
+export default function VideoEmbed(props: VideoEmbedProps) {
+  // Another film in the same place waits for its own press.
+  return <Film key={props.url} {...props} />;
+}
+
+function Film({ url, title, className = '' }: VideoEmbedProps) {
   const [isPlaying, setIsPlaying] = useState(false);
   const video = parseVideoUrl(url);
+  // Without a picture, words have to say which film it is.
+  const which = title || addressOf(url);
 
   // If we can't parse the URL, show a link-out button
   if (video.type === 'unknown' || !video.embedUrl) {
@@ -116,25 +138,32 @@ export default function VideoEmbed({ url, title, className = '' }: VideoEmbedPro
         className={`block rounded-xl overflow-hidden bg-[#1a472a] ${className}`}
       >
         <div className="flex items-center justify-center gap-3 py-12 px-6 text-white">
-          <Play className="w-8 h-8 text-[#7dd87d]" />
-          <span className="text-lg font-medium">Watch Video</span>
-          <ExternalLink className="w-4 h-4 text-white/60" />
+          <Play className="w-8 h-8 shrink-0 text-[#7dd87d]" aria-hidden="true" />
+          <span className="min-w-0">
+            <span className="block text-lg font-medium">Watch Video</span>
+            <span className="line-clamp-2 break-words text-sm text-white/85">{which}</span>
+          </span>
+          <ExternalLink className="w-4 h-4 shrink-0 text-white/60" aria-hidden="true" />
         </div>
       </a>
     );
   }
 
-  // Direct video file
-  if (video.type === 'mp4') {
+  const platform = platformLabels[video.type];
+
+  if (video.type === 'mp4' && (isPlaying || isOurs(video.embedUrl))) {
     return (
       <div className={`rounded-xl overflow-hidden bg-black ${className}`}>
         <video
+          ref={isPlaying ? takeFocus : undefined}
+          tabIndex={0}
           src={video.embedUrl}
           controls
+          autoPlay={isPlaying}
           playsInline
           preload="metadata"
           className="w-full aspect-video"
-          title={title || 'Campaign video'}
+          title={title || 'Video'}
         >
           Your browser does not support the video tag.
         </video>
@@ -142,51 +171,25 @@ export default function VideoEmbed({ url, title, className = '' }: VideoEmbedPro
     );
   }
 
-  // Thumbnail with play button (lazy-load iframe on click)
-  if (!isPlaying && video.thumbnailUrl) {
-    return (
-      <div className={`rounded-xl overflow-hidden bg-black relative ${className}`}>
-        <button
-          onClick={() => setIsPlaying(true)}
-          className="w-full aspect-video relative group cursor-pointer"
-          aria-label={`Play ${title || 'video'}`}
-        >
-          <img
-            src={video.thumbnailUrl}
-            alt={title || 'Video thumbnail'}
-            className="w-full h-full object-cover"
-            width="1280"
-            height="720"
-            loading="lazy"
-          />
-          <div className="absolute inset-0 bg-black/30 group-hover:bg-black/20 transition-colors flex items-center justify-center">
-            <div className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-[#7dd87d] flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
-              <Play className="w-8 h-8 md:w-10 md:h-10 text-[#1a472a] ml-1" fill="currentColor" />
-            </div>
-          </div>
-          <div className="absolute bottom-3 left-3 bg-black/60 text-white text-xs px-2 py-1 rounded">
-            {platformLabels[video.type]}
-          </div>
-        </button>
-      </div>
-    );
-  }
-
-  // Iframe embed (either auto-play after thumbnail click, or direct for platforms without thumbnails)
-  const autoplaySuffix = isPlaying
-    ? (video.embedUrl.includes('?') ? '&autoplay=1' : '?autoplay=1')
-    : '';
-
   return (
-    <div className={`rounded-xl overflow-hidden bg-black ${className}`}>
-      <iframe
-        src={`${video.embedUrl}${autoplaySuffix}`}
-        title={title || 'Campaign video'}
-        className="w-full aspect-video"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-        allowFullScreen
-        loading="lazy"
-      />
+    <div className={`aspect-video overflow-hidden rounded-xl bg-black ${className}`}>
+      {isPlaying ? (
+        <PlayerFrame
+          src={video.embedUrl}
+          title={title || 'Video'}
+          picture={video.thumbnailUrl}
+          elsewhere={{ name: platform ?? 'its own site', href: url }}
+        />
+      ) : (
+        <FilmButton
+          name={`Play ${video.thumbnailUrl ? title || 'video' : which}${platform ? ` on ${platform}` : ''}`}
+          picture={video.thumbnailUrl}
+          onPress={() => setIsPlaying(true)}
+        >
+          {!video.thumbnailUrl && <span className="mt-3 line-clamp-2 max-w-[85%] break-words text-center text-sm font-semibold text-white">{which}</span>}
+          <span className="absolute bottom-3 left-3 rounded bg-black/60 px-2 py-1 text-xs text-white">{platform ?? 'Video'}</span>
+        </FilmButton>
+      )}
     </div>
   );
 }

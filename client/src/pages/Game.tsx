@@ -505,6 +505,7 @@ export default function Game() {
               title="ReGen Civics Overview"
               thumbnailUrl={cdnImg("https://assets.regencivics.earth/NnpPOudclSlFoAuh.png")}
               thumbnailAlt="Watch the ReGen Civics Overview"
+              length="1:42"
               playLabel={pageCopy.game.overview.playLabel}
             />
           </div>

@@ -104,7 +104,8 @@ describe("/apply before signing in", () => {
     unmount();
     mockData["events.livePause"] = { season2: true, open_access: true };
     render(<Apply />);
-    expect(body()).toContain(LIVE_PAUSE_NOTICE.heading);
+    expect(body().split(LIVE_PAUSE_NOTICE.heading)).toHaveLength(2); // said once
+    expect(body()).toContain(LIVE_PAUSE_NOTICE.ifAccepted);
     expect(screen.getByRole("link", { name: LIVE_PAUSE_NOTICE.recordingsLabel })).toHaveAttribute("href", "/recordings");
   });
 
