@@ -18,6 +18,7 @@ import { fileURLToPath } from "url";
 import path from "path";
 import fs from "fs";
 import { missingPictures, revealAll, runFocusChecks, runFocusReturnChecks, runKeyChecks, runPageChecks, watchPictures } from "./audit-checks.mjs";
+import { outsideContacts, watchOutsideHosts } from "./outside-hosts.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SHOTS = path.join(here, "shots");
@@ -423,6 +424,7 @@ for (const story of stories) {
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     watchPictures(page);
+    await watchOutsideHosts(page);
     await page.goto(`http://localhost:${port}/?story=${story}`, { waitUntil: "networkidle", timeout: LOAD_MS });
     await page.waitForSelector(`[data-harness-story="${story}"]`, { timeout: LOAD_MS, state: "attached" });
     await useStoryTheme(page);
@@ -446,6 +448,7 @@ for (const story of stories) {
     // Last, since a control that takes another's key also acts on it.
     failures.push(...(await runKeyChecks(page, ROOT)));
     failures.push(...missingPictures(page));
+    failures.push(...(await outsideContacts(page)));
     const unique = [...new Set(failures)];
     console.log(`${unique.length ? "✗" : "✓"} ${story} (${vp.name})${unique.length ? `: ${unique.length}` : ""}`);
     for (const f of unique) console.log(`    ${f}`);
