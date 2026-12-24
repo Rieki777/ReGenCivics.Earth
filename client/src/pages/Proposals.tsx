@@ -8,6 +8,8 @@ import { SEO } from "@/components/SEO";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { quietly } from "@/lib/pressFailed";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
@@ -153,14 +155,15 @@ export default function Proposals() {
 
   const draft = useRef<ProposalDraft>(EMPTY_DRAFT);
 
-  const proposalsQuery = trpc.proposals.list.useQuery({
+  const proposalsQuery = honest(trpc.proposals.list.useQuery({
     category: categoryFilter || undefined,
     status: statusFilter || undefined,
     limit: 50,
-  });
+  }));
   const myVotesQuery = trpc.proposals.myVotes.useQuery(undefined, { enabled: isAuthenticated });
 
   const createMutation = trpc.proposals.create.useMutation({
+    ...quietly,
     onSuccess: () => {
       draft.current = EMPTY_DRAFT;
       setDialogOpen(false);
@@ -339,6 +342,8 @@ export default function Proposals() {
         <div className="max-w-3xl mx-auto px-4 pb-20">
           {proposalsQuery.isLoading ? (
             <div className="text-center py-12 text-white/60">Loading proposals...</div>
+          ) : proposalsQuery.failed ? (
+            <DidNotLoad className="text-white" query={proposalsQuery}>The proposals didn't load.</DidNotLoad>
           ) : proposals.length === 0 ? (
             <div className="text-center py-12 text-white/60">
               No proposals yet. Be the first to submit one.

@@ -20,7 +20,7 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { toast } from "sonner";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
@@ -48,7 +48,7 @@ export default function AdminBuildersPool() {
   const isAdmin = isAdminRole(user?.role);
   const [note, setNote] = useState("");
 
-  const query = trpc.modulePool.adminStatement.useQuery(undefined, { enabled: isAdmin });
+  const query = honest(trpc.modulePool.adminStatement.useQuery(undefined, { enabled: isAdmin }));
   const s = query.data?.statement ?? null;
   const poolVariable = query.data?.poolVariable ?? null;
   const cycleNumber = s?.cycleNumber;
@@ -136,8 +136,8 @@ export default function AdminBuildersPool() {
         </CardContent>
       </Card>
 
-      {query.isError && !query.data ? (
-        <DidNotLoad onRetry={() => query.refetch()} retrying={query.isFetching}>The statement didn't load.</DidNotLoad>
+      {query.failed ? (
+        <DidNotLoad query={query}>The statement didn't load.</DidNotLoad>
       ) : !s ? (
         <Card>
           <CardHeader>

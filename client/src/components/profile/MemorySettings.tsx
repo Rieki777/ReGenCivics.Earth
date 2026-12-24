@@ -7,12 +7,13 @@
  */
 
 import { Brain, Download, Trash2 } from "lucide-react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 
 export function MemorySettings() {
   const utils = trpc.useUtils();
-  const settingsQuery = trpc.companionMemory.settings.useQuery();
+  const settingsQuery = honest(trpc.companionMemory.settings.useQuery());
   const exportQuery = trpc.companionMemory.exportMemory.useQuery(undefined, { enabled: false });
 
   const refresh = () => utils.companionMemory.settings.invalidate();
@@ -57,7 +58,9 @@ export function MemorySettings() {
         <span className="text-white/80 text-sm">Let the Guide remember my play</span>
       </label>
 
-      {facts.length > 0 ? (
+      {settingsQuery.failed ? (
+        <DidNotLoad className="text-white" query={settingsQuery}>Your settings didn't load, so we can't say what is stored.</DidNotLoad>
+      ) : facts.length > 0 ? (
         <>
           <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
             {facts.map((f) => (

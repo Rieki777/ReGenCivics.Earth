@@ -13,7 +13,7 @@
  * (section 13).
  */
 import type { ReactNode } from "react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { SEO } from "@/components/SEO";
@@ -134,9 +134,10 @@ function CreatorPath({ app, now }: { app: StatusApplication & { id: number }; no
 
 export default function ApplyStatus({ now }: { now?: Date } = {}) {
   const { user, loading } = useAuth();
-  const { data: applications, isLoading, isError, isFetching, refetch } = trpc.applications.myApplications.useQuery(undefined, {
+  const applicationsQuery = honest(trpc.applications.myApplications.useQuery(undefined, {
     enabled: !!user,
-  });
+  }));
+  const { data: applications, isLoading, failed } = applicationsQuery;
 
   if (loading || isLoading) return <div className="min-h-screen flex items-center justify-center"><div className="animate-spin w-8 h-8 border-4 border-[#7dd87d] border-t-transparent rounded-full" /></div>;
 
@@ -174,9 +175,9 @@ export default function ApplyStatus({ now }: { now?: Date } = {}) {
           Application Status
         </h1>
 
-        {isError && !applications ? (
+        {failed ? (
           <div className="rounded-2xl border border-[#1a472a]/10 bg-white">
-            <DidNotLoad onRetry={() => refetch()} retrying={isFetching}>Your application didn't load. It is safe, and this page couldn't reach it just now.</DidNotLoad>
+            <DidNotLoad query={applicationsQuery}>Your application didn't load. If you sent one, it is safe.</DidNotLoad>
           </div>
         ) : !application ? (
           <div className="bg-white rounded-2xl p-8 text-center border border-[#1a472a]/10">

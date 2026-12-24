@@ -22,7 +22,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { formatExactNumber } from "@/lib/utils";
 import type { TokenKey } from "./TokenBox";
@@ -97,14 +98,14 @@ export function TokenDetailDialog({
   // partner is also above threshold (Hypha claims RGVoice+$ReGen
   // together, RCVoice+$RCivics together).
   const utils = trpc.useUtils();
-  const ledger = trpc.playerProfiles.myTokenLedger.useQuery({ limit: 100 }, { enabled: open });
+  const ledger = honest(trpc.playerProfiles.myTokenLedger.useQuery({ limit: 100 }, { enabled: open }));
   const claim = trpc.governance.getClaimEligibility.useQuery(undefined, { enabled: open });
   const pending = trpc.playerProfiles.myPendingClaims.useQuery(undefined, {
     enabled: open,
     refetchInterval: 15_000, // poll while open so the indicator clears once the chain confirms
   });
-  const requestClaim = trpc.playerProfiles.requestClaim.useMutation();
-  const cancelClaim = trpc.playerProfiles.cancelClaim.useMutation();
+  const requestClaim = trpc.playerProfiles.requestClaim.useMutation(quietly);
+  const cancelClaim = trpc.playerProfiles.cancelClaim.useMutation(quietly);
   const [claimError, setClaimError] = useState<string | null>(null);
 
   const rows = (ledger.data ?? []).filter((e: any) => e.tokenType === tokenKey);
@@ -275,8 +276,8 @@ export function TokenDetailDialog({
             <p className="text-[10px] uppercase tracking-widest text-white/70 mb-2">Private ledger history</p>
             {ledger.isLoading ? (
               <p className="text-white/70 text-xs">Loading ledger…</p>
-            ) : ledger.isError && !ledger.data ? (
-              <DidNotLoad className="text-white" onRetry={() => ledger.refetch()} retrying={ledger.isFetching}>The ledger didn't load. Your tokens are safe.</DidNotLoad>
+            ) : ledger.failed ? (
+              <DidNotLoad className="text-white" query={ledger}>The ledger didn't load. Your tokens are safe.</DidNotLoad>
             ) : rows.length === 0 ? (
               <p className="text-white/70 text-xs">No private-ledger entries yet for this token. Earn some by receiving gratitude or submitting a SEEDS claim.</p>
             ) : (

@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from "react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -145,7 +145,8 @@ export function AdminApplicationsReview({
   const autoPicked = useRef(Boolean(statusFromSearch()));
   const [emailOpen, setEmailOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const { data: applications, isLoading, isError, isFetching, refetch } = trpc.applications.list.useQuery();
+  const applicationsQuery = honest(trpc.applications.list.useQuery());
+  const { data: applications, isLoading, failed } = applicationsQuery;
 
   const statusCounts =
     applications?.reduce(
@@ -275,9 +276,9 @@ export function AdminApplicationsReview({
 
         {STATUS_KEYS.map((status) => (
           <TabsContent key={status} value={status} className="space-y-4">
-            {isError && !applications ? (
+            {failed ? (
               <Card className="bg-white">
-                <DidNotLoad onRetry={() => refetch()} retrying={isFetching}>The applications didn't load, so the numbers above say nothing yet.</DidNotLoad>
+                <DidNotLoad query={applicationsQuery}>The applications didn't load, so the numbers above say nothing yet.</DidNotLoad>
               </Card>
             ) : filterByStatus(status).length === 0 ? (
               <Card className="p-12 text-center bg-white">

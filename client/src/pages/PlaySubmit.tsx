@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Link } from "wouter";
@@ -190,6 +191,7 @@ export default function PlaySubmit() {
   );
 
   const submitMutation = trpc.plays.submitPlay.useMutation({
+    ...quietly,
     onSuccess: () => {
       setStep(5); // success screen
     },

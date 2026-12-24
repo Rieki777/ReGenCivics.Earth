@@ -10,6 +10,7 @@ import { Link } from "wouter";
 import { ArrowLeft, CheckCircle2, Mail, Pause, Shield } from "lucide-react";
 import { SeedOfLifeIcon } from "@/components/SeedOfLifeIcon";
 import { SEO } from "@/components/SEO";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import {
   EMAIL_TOPIC_KEYS,
@@ -49,6 +50,7 @@ export default function EmailPreferences() {
   }, [prefsQuery.data]);
 
   const saveMutation = trpc.newsletter.savePreferences.useMutation({
+    ...quietly,
     onSuccess: (data) => {
       setTopics(data.topics);
       setSavedFlash(true);
@@ -56,6 +58,7 @@ export default function EmailPreferences() {
     },
   });
   const muteMutation = trpc.newsletter.muteTopic.useMutation({
+    ...quietly,
     onSuccess: (data) => {
       setTopics(data.topics);
       if (mute) setMutedLabel(EMAIL_TOPICS[mute].label);

@@ -29,6 +29,7 @@ import { ArrowRight, CheckCircle2, ClipboardList, ExternalLink, Loader2, LogIn, 
 import { SEO } from "@/components/SEO";
 import { PageWrapper } from "@/components/PageWrapper";
 import { AnimatedSection } from "@/components/AnimatedSection";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { getLoginUrl } from "@/const";
 import type { AppRouter } from "../../../server/routers";
@@ -473,6 +474,7 @@ function HostingForm({
   const wasSent = useRef(sent);
 
   const request = trpc.villageOs.request.useMutation({
+    ...quietly,
     onSuccess: () => {
       setSent(true);
       setGiftDismissed(false);
@@ -855,6 +857,7 @@ function AdminRow({ row }: { row: AdminQueueRow }) {
     setChosen(status);
   }, [status]);
   const save = trpc.villageOs.adminSetStatus.useMutation({
+    ...quietly,
     onSuccess: () => {
       void utils.villageOs.adminQueue.invalidate();
     },

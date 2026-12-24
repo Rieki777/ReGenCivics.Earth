@@ -4,7 +4,7 @@
  * badges, quest count). For your own profile, links to /profile for editing.
  */
 import { useParams, Link } from "wouter";
-import { DidNotLoad, loadFailed } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { SEO } from "@/components/SEO";
@@ -18,7 +18,7 @@ export default function PlayerProfileByHandle() {
   const handle = rawHandle.startsWith("@") ? rawHandle.slice(1) : rawHandle;
   const { user: currentUser } = useAuth();
 
-  const profileQuery = trpc.playerProfiles.getByHandle.useQuery({ handle }, { enabled: handle.length >= 3 });
+  const profileQuery = honest(trpc.playerProfiles.getByHandle.useQuery({ handle }, { enabled: handle.length >= 3 }));
 
   if (profileQuery.isLoading) {
     return (
@@ -29,10 +29,10 @@ export default function PlayerProfileByHandle() {
   }
 
   const profile = profileQuery.data;
-  if (loadFailed(profileQuery.error)) {
+  if (profileQuery.unanswered) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#0d2818]">
-        <DidNotLoad className="text-white" onRetry={() => profileQuery.refetch()} retrying={profileQuery.isFetching}>This profile didn't load.</DidNotLoad>
+        <DidNotLoad className="text-white" query={profileQuery}>This profile didn't load.</DidNotLoad>
       </div>
     );
   }

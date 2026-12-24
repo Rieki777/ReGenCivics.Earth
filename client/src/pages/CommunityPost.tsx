@@ -9,7 +9,7 @@ import {
   AlertCircle, Flag, Shield, User, Globe2, Languages, Check, Pencil, X, Save, Link2, Sparkles,
   BellRing, BellOff, MoreHorizontal, Hand, type LucideIcon
 } from "lucide-react";
-import { DidNotLoad, loadFailed } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -900,15 +900,17 @@ export default function CommunityPost() {
     setTranslatedReplies(prev => { const n = {...prev}; delete n[replyId]; return n; });
   }, []);
 
-  const { data: post, isLoading: postLoading, error: postError, isFetching: postTrying, refetch: postAgain } = trpc.forum.postById.useQuery(
+  const postQuery = honest(trpc.forum.postById.useQuery(
     { id: postId },
     { enabled: postId > 0 }
-  );
+  ));
+  const { data: post, isLoading: postLoading } = postQuery;
 
-  const { data: replies, isLoading: repliesLoading, isError: repliesFailed, isFetching: repliesTrying, refetch: repliesAgain } = trpc.forum.replies.useQuery(
+  const repliesQuery = honest(trpc.forum.replies.useQuery(
     { postId },
     { enabled: postId > 0 }
-  );
+  ));
+  const { data: replies, isLoading: repliesLoading, failed: repliesFailed } = repliesQuery;
 
   const { data: likes } = trpc.forum.likes.useQuery(
     { postId, userId: user?.id },
@@ -1132,10 +1134,10 @@ export default function CommunityPost() {
     );
   }
 
-  if (loadFailed(postError)) {
+  if (postQuery.unanswered) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#0d2818]">
-        <DidNotLoad className="text-white" onRetry={() => postAgain()} retrying={postTrying}>This thread didn't load.</DidNotLoad>
+        <DidNotLoad className="text-white" query={postQuery}>This thread didn't load.</DidNotLoad>
       </div>
     );
   }
@@ -1309,8 +1311,8 @@ export default function CommunityPost() {
             That reply is no longer here.
           </div>
         )}
-        {repliesFailed && !replies ? (
-          <DidNotLoad className="text-white" onRetry={() => repliesAgain()} retrying={repliesTrying}>The replies didn't load.</DidNotLoad>
+        {repliesFailed ? (
+          <DidNotLoad className="text-white" query={repliesQuery}>The replies didn't load.</DidNotLoad>
         ) : repliesLoading ? (
           <div className="space-y-3">
             {[1, 2].map(i => (

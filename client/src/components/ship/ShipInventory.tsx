@@ -10,7 +10,7 @@
  */
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -55,7 +55,8 @@ function buildDescendantCounts(items: InventoryItem[]): Map<number, number> {
 }
 
 export function ShipInventory() {
-  const { data, isLoading, isError: bagFailed, isFetching: bagTrying, refetch: bagAgain } = trpc.ship.inventory.list.useQuery();
+  const bagQuery = honest(trpc.ship.inventory.list.useQuery());
+  const { data, isLoading, failed: bagFailed } = bagQuery;
   const [query, setQuery] = useState("");
   const [activity, setActivity] = useState<string | null>(null);
   const [open, setOpen] = useState<InventoryItem | null>(null);
@@ -133,8 +134,8 @@ export function ShipInventory() {
 
       {isLoading ? (
         <p className="text-sm text-muted-foreground py-8 text-center">Opening the bag…</p>
-      ) : bagFailed && !data ? (
-        <DidNotLoad className="text-foreground" onRetry={() => bagAgain()} retrying={bagTrying}>The bag didn't open.</DidNotLoad>
+      ) : bagFailed ? (
+        <DidNotLoad className="text-foreground" query={bagQuery}>The bag didn't open.</DidNotLoad>
       ) : filtered.length === 0 ? (
         <p className="text-sm text-muted-foreground py-8 text-center">Nothing in the bag for that. Try another search.</p>
       ) : (

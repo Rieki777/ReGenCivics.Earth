@@ -22,7 +22,7 @@
 
 import { Link } from "wouter";
 import { Coins, Moon } from "lucide-react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { SEO } from "@/components/SEO";
 import { AnimatedSection } from "@/components/AnimatedSection";
 import { BackButton } from "@/components/BackButton";
@@ -51,7 +51,7 @@ const day = (value: string | Date | null | undefined) =>
   value ? new Date(value).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : "";
 
 export default function BuildersPool() {
-  const current = trpc.modulePool.current.useQuery();
+  const current = honest(trpc.modulePool.current.useQuery());
   const history = trpc.modulePool.history.useQuery({ limit: 12 });
   const terms = trpc.modulePool.terms.useQuery();
 
@@ -93,8 +93,8 @@ export default function BuildersPool() {
           </p>
         </AnimatedSection>
 
-        {current.isError && !statement ? (
-          <DidNotLoad className="text-white" onRetry={() => current.refetch()} retrying={current.isFetching}>This cycle didn't load.</DidNotLoad>
+        {current.failed ? (
+          <DidNotLoad className="text-white" query={current}>This cycle didn't load.</DidNotLoad>
         ) : statement ? (
           <AnimatedSection>
             <section className="mt-10 bg-white/5 border border-[#7dd87d]/20 rounded-2xl p-6 md:p-8">

@@ -322,15 +322,37 @@ export default async function member(screen) {
     await mara.sees(page.locator('[aria-current="step"]', { hasText: "Submitted" }), "that it is submitted");
   }, { after: filled, whole: true });
 
-  await mara.step("Looks again with no signal, and tries once more when it is back", "that it didn't load, and then their application", async () => {
-    const lost = (url) => url.pathname.startsWith("/api/trpc/") && url.pathname.includes("applications.myApplications");
-    await page.route(lost, (route) => route.abort("internetdisconnected"));
-    await mara.open("/apply/status");
-    // The page asks three times before it gives up.
+  const theirs = (url) => url.pathname.startsWith("/api/trpc/") && url.pathname.includes("applications.myApplications");
+  const didntLoad = async () => {
     await page.getByText(/^Your application didn't load/).waitFor({ timeout: 20_000 });
     if (await mara.notices(page.getByText("No application yet"), 100)) throw new Error("the page said there is no application");
-    await page.unroute(lost);
+  };
+  await mara.step("Looks again while the answer is lost, and tries once more", "that it didn't load, and then their application", async () => {
+    await page.route(theirs, (route) => route.abort("connectionreset"));
+    await mara.open("/apply/status");
+    // The page asks three times before it gives up.
+    await didntLoad();
+    await page.unroute(theirs);
     await mara.press(mara.button("Try again"), "Try again");
+    await mara.sees(page.locator('[aria-current="step"]', { hasText: "Submitted" }), "that it is submitted");
+  }, { after: filled });
+
+  // The phone itself knows here. React Query holds its questions back then, and
+  // a page that only asks whether one failed says "No application yet".
+  await mara.step("Loses the signal while the page opens, and gets it back", "that it didn't load, and then their application, with nothing pressed", async () => {
+    const waiting = [];
+    await page.route(theirs, (route) => { waiting.push(route); });
+    await mara.open("/apply/status");
+    for (let i = 0; i < 100 && !waiting.length; i++) await page.waitForTimeout(100);
+    if (!waiting.length) throw new Error("the page never asked for their application");
+    await page.context().setOffline(true);
+    try {
+      await page.unroute(theirs);
+      for (const route of waiting) await route.abort("internetdisconnected").catch(() => {});
+      await didntLoad();
+    } finally {
+      await page.context().setOffline(false);
+    }
     await mara.sees(page.locator('[aria-current="step"]', { hasText: "Submitted" }), "that it is submitted");
   }, { after: filled });
 

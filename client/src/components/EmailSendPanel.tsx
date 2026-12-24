@@ -8,6 +8,7 @@
  * target. Same harvest.sendPreview / confirmSend path. Zero new sender.
  */
 import { useState } from "react";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Loader2, Mail, Send } from "lucide-react";
@@ -16,8 +17,8 @@ export function EmailSendPanel({ itemId, onSent }: { itemId: number; onSent: () 
   const [preview, setPreview] = useState<{ subject: string; recipientCount: number; confirmToken: string } | null>(null);
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [result, setResult] = useState<string | null>(null);
-  const sendPreview = trpc.harvest.sendPreview.useMutation();
-  const confirmSend = trpc.harvest.confirmSend.useMutation();
+  const sendPreview = trpc.harvest.sendPreview.useMutation(quietly);
+  const confirmSend = trpc.harvest.confirmSend.useMutation(quietly);
 
   if (result) return <p className="text-xs text-[#2d5a3d] font-medium py-1">{result}</p>;
 

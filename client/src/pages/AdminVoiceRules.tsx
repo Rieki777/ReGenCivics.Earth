@@ -7,7 +7,8 @@
  */
 import { useState } from "react";
 import { Link } from "wouter";
-import { DidNotLoad, loadFailed } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
+import { pressFailed } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -27,7 +28,8 @@ function RuleRow({ rule, onChanged }: {
 }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(rule.rule);
-  const update = trpc.harvest.updateRule.useMutation();
+  // While they edit, the reason stands under the box.
+  const update = trpc.harvest.updateRule.useMutation({ onError: (error) => { if (!editing) pressFailed(error); } });
   const remove = trpc.harvest.deleteRule.useMutation();
 
   return (
@@ -77,21 +79,21 @@ function RuleRow({ rule, onChanged }: {
 }
 
 export default function AdminVoiceRules() {
-  const rules = trpc.harvest.listRules.useQuery(undefined, { retry: false, refetchOnWindowFocus: false });
+  const rules = honest(trpc.harvest.listRules.useQuery(undefined, { retry: false, refetchOnWindowFocus: false }));
   const utils = trpc.useUtils();
   const onChanged = () => void utils.harvest.listRules.invalidate();
 
   if (rules.isLoading) {
     return <div className="min-h-screen flex items-center justify-center bg-[#f8f5f0]"><Loader2 className="w-6 h-6 animate-spin text-[#1a472a]" /></div>;
   }
-  if (loadFailed(rules.error)) {
+  if (rules.unanswered) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#f8f5f0]">
-        <DidNotLoad onRetry={() => rules.refetch()} retrying={rules.isFetching}>The voice rules didn't load.</DidNotLoad>
+        <DidNotLoad query={rules}>The voice rules didn't load.</DidNotLoad>
       </div>
     );
   }
-  if (rules.isError || !rules.data) {
+  if (rules.failed || !rules.data) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#f8f5f0] p-6 text-center">
         <div>

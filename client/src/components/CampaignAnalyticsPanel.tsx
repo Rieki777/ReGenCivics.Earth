@@ -53,7 +53,7 @@ export function CampaignAnalyticsPanel({ campaignId }: { campaignId: number }) {
       </Card>
     );
   }
-  if (error) {
+  if (error && !analytics) {
     return <p className="text-center text-red-700">{error.message || "Couldn't load the numbers. Try again."}</p>;
   }
 

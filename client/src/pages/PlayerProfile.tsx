@@ -5,7 +5,7 @@
  */
 
 import React, { useState, useRef, useEffect, useCallback, memo } from 'react';
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, didNotLoad, honest, type Question } from "@/components/DidNotLoad";
 import { LIGHT_CARD_FIELD } from "@/lib/fieldStyles";
 import { Link, useSearch } from 'wouter';
 import { projectPathForApplication, projectPathForCampaignFocus } from '@shared/projectKey';
@@ -69,7 +69,7 @@ import { FocusAreaPicker } from '@/components/FocusAreaPicker';
 import { SEO } from '@/components/SEO';
 import { SeedOfLifeIcon } from '@/components/SeedOfLifeIcon';
 import { trpc } from '@/lib/trpc';
-import { quietly } from '@/lib/pressFailed';
+import { pressFailed, quietly } from "@/lib/pressFailed";
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useAuth } from '@/_core/hooks/useAuth';
 import { getLoginUrl } from '@/const';
@@ -1121,7 +1121,8 @@ function OrgClaimSection({ userId }: { userId: number; questsCompleted?: string 
   const [orgForm, setOrgForm] = useState<AllianceOrgFormData>(EMPTY_ORG_FORM);
 
   const { data: claims, refetch: refetchClaims } = trpc.orgClaims.mine.useQuery(undefined, { staleTime: 5 * 60_000 });
-  const { data: joinRequests, refetch: refetchJoinRequests } = trpc.projectJoinRequests.myRequests.useQuery(undefined, { staleTime: 5 * 60_000 });
+  const joinRequestsQuery = honest(trpc.projectJoinRequests.myRequests.useQuery(undefined, { staleTime: 5 * 60_000 }));
+  const { data: joinRequests, refetch: refetchJoinRequests } = joinRequestsQuery;
   const claimMutation = trpc.orgClaims.claim.useMutation({
     onSuccess: () => {
       refetchClaims();
@@ -1362,7 +1363,9 @@ function OrgClaimSection({ userId }: { userId: number; questsCompleted?: string 
                   />
                 )}
 
-                {requests.length === 0 ? (
+                {joinRequestsQuery.failed ? (
+                  <DidNotLoad className="text-white" query={joinRequestsQuery}>Your join requests didn't load.</DidNotLoad>
+                ) : requests.length === 0 ? (
                   <p className="text-white/60 text-sm">No join requests yet.</p>
                 ) : (
                   <div className="space-y-2">
@@ -1427,7 +1430,7 @@ function OrgClaimSection({ userId }: { userId: number; questsCompleted?: string 
 }
 
 function RssFeedManager() {
-  const feedsQuery = trpc.rssFeed.list.useQuery(undefined, { staleTime: 5 * 60_000 });
+  const feedsQuery = honest(trpc.rssFeed.list.useQuery(undefined, { staleTime: 5 * 60_000 }));
   const addFeed = trpc.rssFeed.add.useMutation({ onSuccess: () => feedsQuery.refetch() });
   const removeFeed = trpc.rssFeed.remove.useMutation({ onSuccess: () => feedsQuery.refetch() });
   const promptQuery = trpc.rssFeed.checkPrompt.useQuery(undefined, { staleTime: 5 * 60_000 });
@@ -1531,8 +1534,8 @@ function RssFeedManager() {
             </div>
           ))}
         </div>
-      ) : feedsQuery.isError && !feedsQuery.data ? (
-        <DidNotLoad className="text-white" onRetry={() => feedsQuery.refetch()} retrying={feedsQuery.isFetching}>Your feeds didn't load.</DidNotLoad>
+      ) : feedsQuery.failed ? (
+        <DidNotLoad className="text-white" query={feedsQuery}>Your feeds didn't load.</DidNotLoad>
       ) : feedsQuery.data?.length === 0 ? (
         <p className="text-white/70 text-xs">No RSS feeds connected yet.</p>
       ) : (
@@ -2116,9 +2119,9 @@ function SubmissionsSection<T>({
   emptyMessage: string;
   emptyAction?: { label: string; href: string };
   /** The query the items come from, for when it goes unanswered. */
-  question?: { data?: unknown; isError: boolean; isFetching: boolean; refetch: () => unknown };
+  question?: Question;
 }) {
-  const failed = !!question?.isError && !question.data;
+  const failed = !!question && didNotLoad(question);
   return (
     <div>
       <div className="flex items-center gap-2 mb-3">
@@ -2126,9 +2129,9 @@ function SubmissionsSection<T>({
         <h3 className="text-white font-semibold text-sm uppercase tracking-wider">{title}</h3>
         {!failed && <span className="text-white/60 text-xs">({items.length})</span>}
       </div>
-      {failed ? (
+      {question && failed ? (
         <div className="rounded-lg bg-white/5">
-          <DidNotLoad className="text-white" onRetry={() => question?.refetch()} retrying={question?.isFetching}>This list didn't load. What you sent is safe.</DidNotLoad>
+          <DidNotLoad className="text-white" query={question}>This list didn't load. What you sent is safe.</DidNotLoad>
         </div>
       ) : items.length === 0 ? (
         <div className="bg-white/5 rounded-lg px-4 py-5 text-center">
@@ -2146,7 +2149,8 @@ function SubmissionsSection<T>({
   );
 }
 
-function OrgClaimsSection({ orgClaims }: { orgClaims: any[] }) {
+function OrgClaimsSection({ question }: { question: Question & { data: any[] | undefined } }) {
+  const orgClaims = question.data ?? [];
   const [showClaimForm, setShowClaimForm] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedOrg, setSelectedOrg] = useState<{ id: string; name: string; type: "land_project" | "alliance_org" } | null>(null);
@@ -2281,7 +2285,9 @@ function OrgClaimsSection({ orgClaims }: { orgClaims: any[] }) {
           </div>
         </div>
       )}
-      {orgClaims.length === 0 && !showClaimForm && (
+      {didNotLoad(question) ? (
+        <DidNotLoad className="text-white" query={question}>Your claims didn't load. They are safe.</DidNotLoad>
+      ) : orgClaims.length === 0 && !showClaimForm && (
         <p className="text-white/70 text-xs text-center py-2">No claims yet. If you steward a listed project or organisation, you can claim it above.</p>
       )}
     </div>
@@ -2298,9 +2304,16 @@ function SubmissionsTab() {
   const savedCalcsQuery = trpc.savedContributions.list.useQuery();
   const savedCalcs = savedCalcsQuery.data ?? [];
   const { data: investorInquiry } = trpc.investorInquiries.mine.useQuery(undefined, { enabled: isAdmin });
-  const { data: orgClaims = [] } = trpc.orgClaims.mine.useQuery();
+  const claimsQuery = trpc.orgClaims.mine.useQuery();
   const allianceQuery = trpc.allianceApplications.mine.useQuery();
   const allianceApps = allianceQuery.data ?? [];
+  // With no signal none of the five loads. Said once, with one way to ask again.
+  const asked = [applicationsQuery, allianceQuery, campaignsQuery, savedCalcsQuery, claimsQuery];
+  const nothingCame: Question | null = asked.every(didNotLoad)
+    ? { data: undefined, isError: true, isFetching: asked.some((q) => q.isFetching), refetch: () => asked.forEach((q) => void q.refetch()) }
+    : null;
+
+  if (nothingCame) return <DidNotLoad className="text-white" query={nothingCame}>What you sent didn't load. It is safe.</DidNotLoad>;
 
   return (
     <div className="space-y-8 py-2">
@@ -2395,7 +2408,7 @@ function SubmissionsTab() {
           />
         )} emptyMessage="" />
       )}
-      <OrgClaimsSection orgClaims={orgClaims} />
+      <OrgClaimsSection question={claimsQuery} />
     </div>
   );
 }
@@ -2426,7 +2439,7 @@ function NoteField({ completionId, initialNote }: { completionId: number; initia
 
 // ─── Quest Journal ────────────────────────────────────────────────────────────
 function QuestJournal({ userId }: { userId: number }) {
-  const completionsQuery = trpc.quest.myCompletions.useQuery(undefined, { staleTime: 5 * 60_000 });
+  const completionsQuery = honest(trpc.quest.myCompletions.useQuery(undefined, { staleTime: 5 * 60_000 }));
 
   function formatDate(date: Date | string) {
     return new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -2451,6 +2464,8 @@ function QuestJournal({ userId }: { userId: number }) {
             </div>
           ))}
         </div>
+      ) : completionsQuery.failed ? (
+        <DidNotLoad className="text-white" query={completionsQuery}>Your finished quests didn't load. They are safe.</DidNotLoad>
       ) : completionsQuery.data?.length === 0 ? (
         <p className="text-white/70 text-sm">No quest completions yet. <a href="/quest" className="text-[#7dd87d] hover:underline">Explore quests →</a></p>
       ) : (
@@ -2520,7 +2535,7 @@ export default function PlayerProfile() {
   const [settingsSection, setSettingsSection] = useState<"profile" | "game" | "notifications">("profile");
 
   const syncTokensMutation = trpc.playerProfiles.forceSync.useMutation({
-    ...quietly,
+    ...quietly, // it also runs by itself; the button speaks up below
     onSuccess: () => {
       utils.playerProfiles.me.invalidate();
     },
@@ -2743,7 +2758,7 @@ export default function PlayerProfile() {
                         profile={profile}
                         isOwner={true}
                         onUpdate={() => refetch()}
-                        onSyncTokens={() => syncTokensMutation.mutate()}
+                        onSyncTokens={() => syncTokensMutation.mutate(undefined, { onError: pressFailed })}
                         syncIsPending={syncTokensMutation.isPending}
                         onGoToSettings={() => setActiveTab('settings')}
                       />
@@ -2909,7 +2924,7 @@ export default function PlayerProfile() {
                       rgenBalance={profile?.rgenBalance}
                       rvoiceBalance={profile?.rvoiceBalance}
                       lastTokenSync={profile?.lastTokenSync instanceof Date ? profile.lastTokenSync.toISOString() : (profile?.lastTokenSync ?? null)}
-                      onSyncTokens={() => syncTokensMutation.mutate()}
+                      onSyncTokens={() => syncTokensMutation.mutate(undefined, { onError: pressFailed })}
                       syncIsPending={syncTokensMutation.isPending}
                     />
                     <FindEarlierContributions />

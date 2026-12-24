@@ -4,7 +4,7 @@
  * Uses tRPC to load posts for the given userId.
  */
 import React from "react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MessageSquare } from "lucide-react";
@@ -15,10 +15,11 @@ interface ProfileForumPostsProps {
 }
 
 export function ProfileForumPosts({ userId }: ProfileForumPostsProps) {
-  const { data: profile, isLoading, isError: postsFailed, isFetching: postsTrying, refetch: postsAgain } = trpc.forum.userProfile.useQuery(
+  const postsQuery = honest(trpc.forum.userProfile.useQuery(
     { userId },
     { enabled: !!userId }
-  );
+  ));
+  const { data: profile, isLoading, failed: postsFailed } = postsQuery;
   const posts = profile?.recentPosts;
 
   if (isLoading) {
@@ -27,10 +28,10 @@ export function ProfileForumPosts({ userId }: ProfileForumPostsProps) {
     );
   }
 
-  if (postsFailed && !profile) {
+  if (postsFailed) {
     return (
       <div>
-        <DidNotLoad className="text-white" onRetry={() => postsAgain()} retrying={postsTrying}>The forum posts didn't load.</DidNotLoad>
+        <DidNotLoad className="text-white" query={postsQuery}>The forum posts didn't load.</DidNotLoad>
       </div>
     );
   }

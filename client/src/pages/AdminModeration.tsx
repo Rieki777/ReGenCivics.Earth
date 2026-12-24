@@ -13,7 +13,7 @@ import { Link } from "wouter";
 import { useState } from "react";
 import { AdminAuthGate } from "@/components/admin/AdminAuthGate";
 import { AdminChrome } from "@/components/admin/AdminChrome";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { isAdminRole } from "@shared/adminRole";
 import {
   Shield, Flag, Ban, ArrowLeft, Plus,
@@ -34,10 +34,10 @@ function AdminModerationPanel() {
 
   const isAuthorized = userAuthenticated && isAdminRole(user?.role);
 
-  const reportsQuery = trpc.moderation.reports.useQuery({ status: reportFilter }, { enabled: isAuthorized });
-  const moderatorsQuery = trpc.moderation.moderators.useQuery(undefined, { enabled: isAuthorized });
-  const bannedUsersQuery = trpc.moderation.bannedUsers.useQuery(undefined, { enabled: isAuthorized });
-  const hiddenQuery = trpc.moderation.hidden.useQuery(undefined, { enabled: isAuthorized });
+  const reportsQuery = honest(trpc.moderation.reports.useQuery({ status: reportFilter }, { enabled: isAuthorized }));
+  const moderatorsQuery = honest(trpc.moderation.moderators.useQuery(undefined, { enabled: isAuthorized }));
+  const bannedUsersQuery = honest(trpc.moderation.bannedUsers.useQuery(undefined, { enabled: isAuthorized }));
+  const hiddenQuery = honest(trpc.moderation.hidden.useQuery(undefined, { enabled: isAuthorized }));
 
   const updateReportMutation = trpc.moderation.updateReport.useMutation({
     onSuccess: () => reportsQuery.refetch(),
@@ -159,8 +159,8 @@ function AdminModerationPanel() {
             <div className="space-y-3">
               {reportsQuery.isLoading ? (
                 <div className="text-white/65 text-center py-8">Loading reports...</div>
-              ) : reportsQuery.isError ? (
-                <DidNotLoad className="text-white" onRetry={() => reportsQuery.refetch()} retrying={reportsQuery.isFetching}>The reports didn't load, so there may be some we can't see.</DidNotLoad>
+              ) : reportsQuery.failed ? (
+                <DidNotLoad className="text-white" query={reportsQuery}>The reports didn't load, so there may be some we can't see.</DidNotLoad>
               ) : displayedReports.length === 0 ? (
                 <div className="text-center py-12">
                   <Check className="w-12 h-12 text-[#7dd87d]/75 mx-auto mb-3" />
@@ -261,7 +261,7 @@ function AdminModerationPanel() {
 
             {/* Moderator List */}
             <div className="space-y-2">
-              {moderatorsQuery.isError ? <DidNotLoad className="text-white" onRetry={() => moderatorsQuery.refetch()} retrying={moderatorsQuery.isFetching}>The moderators didn't load, so there may be some we can't see.</DidNotLoad> : moderatorsQuery.data?.length === 0 ? (
+              {moderatorsQuery.failed ? <DidNotLoad className="text-white" query={moderatorsQuery}>The moderators didn't load, so there may be some we can't see.</DidNotLoad> : moderatorsQuery.data?.length === 0 ? (
                 <div className="text-center py-8">
                   <Shield className="w-10 h-10 text-white/60 mx-auto mb-3" />
                   <p className="text-white/65 text-sm">No moderators assigned yet</p>
@@ -334,7 +334,7 @@ function AdminModerationPanel() {
 
             {/* Banned Users List */}
             <div className="space-y-2">
-              {bannedUsersQuery.isError ? <DidNotLoad className="text-white" onRetry={() => bannedUsersQuery.refetch()} retrying={bannedUsersQuery.isFetching}>The banned users didn't load, so there may be some we can't see.</DidNotLoad> : bannedUsersQuery.data?.length === 0 ? (
+              {bannedUsersQuery.failed ? <DidNotLoad className="text-white" query={bannedUsersQuery}>The banned users didn't load, so there may be some we can't see.</DidNotLoad> : bannedUsersQuery.data?.length === 0 ? (
                 <div className="text-center py-8">
                   <Check className="w-10 h-10 text-[#7dd87d]/75 mx-auto mb-3" />
                   <p className="text-white/65 text-sm">No banned users</p>
@@ -374,7 +374,7 @@ function AdminModerationPanel() {
             <div>
               <h2 className="text-white font-semibold mb-3">Posts</h2>
               <div className="space-y-3">
-                {hiddenQuery.isError ? <DidNotLoad className="text-white" onRetry={() => hiddenQuery.refetch()} retrying={hiddenQuery.isFetching}>The hidden posts didn't load, so there may be some we can't see.</DidNotLoad> : (hiddenQuery.data?.posts.length ?? 0) === 0 ? (
+                {hiddenQuery.failed ? <DidNotLoad className="text-white" query={hiddenQuery}>The hidden posts didn't load, so there may be some we can't see.</DidNotLoad> : (hiddenQuery.data?.posts.length ?? 0) === 0 ? (
                   <div className="bg-white/5 border border-white/10 rounded-xl p-6 text-center">
                     <p className="text-white/65 text-sm">No hidden posts</p>
                   </div>
@@ -399,7 +399,7 @@ function AdminModerationPanel() {
             <div>
               <h2 className="text-white font-semibold mb-3">Replies</h2>
               <div className="space-y-3">
-                {hiddenQuery.isError ? <DidNotLoad className="text-white" onRetry={() => hiddenQuery.refetch()} retrying={hiddenQuery.isFetching}>The hidden replies didn't load, so there may be some we can't see.</DidNotLoad> : (hiddenQuery.data?.replies.length ?? 0) === 0 ? (
+                {hiddenQuery.failed ? <DidNotLoad className="text-white" query={hiddenQuery}>The hidden replies didn't load, so there may be some we can't see.</DidNotLoad> : (hiddenQuery.data?.replies.length ?? 0) === 0 ? (
                   <div className="bg-white/5 border border-white/10 rounded-xl p-6 text-center">
                     <p className="text-white/65 text-sm">No hidden replies</p>
                   </div>

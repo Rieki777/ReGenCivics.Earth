@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -13,7 +13,8 @@ function truncateAddr(addr: string): string {
 }
 
 export function AdminPlayersTab() {
-  const { data: players, isLoading, refetch, isError: playersFailed, isFetching: playersTrying } = trpc.playerProfiles.list.useQuery();
+  const playersQuery = honest(trpc.playerProfiles.list.useQuery());
+  const { data: players, isLoading, refetch, failed: playersFailed } = playersQuery;
   const [playerFilter, setPlayerFilter] = useState<'all' | 'verified' | 'unverified' | 'banned'>('all');
   const verifyMut = trpc.playerProfiles.verify.useMutation({ onSuccess: () => { refetch(); toast.success('Player verified'); } });
   const unverifyMut = trpc.playerProfiles.unverify.useMutation({ onSuccess: () => { refetch(); toast.success('Player unverified'); } });
@@ -51,8 +52,8 @@ export function AdminPlayersTab() {
       <CardContent className="p-0">
         {isLoading ? (
           <div className="p-8 text-center text-[#1a472a]/80">Loading players...</div>
-        ) : playersFailed && !players ? (
-          <DidNotLoad onRetry={() => refetch()} retrying={playersTrying}>The players didn't load.</DidNotLoad>
+        ) : playersFailed ? (
+          <DidNotLoad query={playersQuery}>The players didn't load.</DidNotLoad>
         ) : filtered.length === 0 ? (
           <div className="p-8 text-center text-[#1a472a]/80">No players found</div>
         ) : (

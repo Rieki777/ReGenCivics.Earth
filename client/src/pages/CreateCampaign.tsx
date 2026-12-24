@@ -28,7 +28,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useCallback, useRef, memo } from 'react';
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import SEO, { pageSEO } from '@/components/SEO';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -667,10 +667,11 @@ export default function CreateCampaign() {
   const hasAnyApplicant = (allApplicants ?? []).length > 0;
 
   // Fetch user's own applications for quick access
-  const { data: userApplications, isLoading: userAppsLoading, isError: userAppsFailed, isFetching: userAppsTrying, refetch: userAppsAgain } = trpc.applications.myApplications.useQuery(
+  const userAppsQuery = honest(trpc.applications.myApplications.useQuery(
     undefined,
     { enabled: !!user }
-  );
+  ));
+  const { data: userApplications, isLoading: userAppsLoading, failed: userAppsFailed } = userAppsQuery;
   // The server starts a campaign only for an application that is approved
   // or active (campaigns.create). Offer those; name the ones still in review.
   const campaignReadyApps = (userApplications ?? []).filter((app: any) => ['approved', 'active'].includes(app.status));
@@ -1346,10 +1347,10 @@ export default function CreateCampaign() {
   if (!selectedApplication) {
     // Without their applications the door would tell an accepted steward to
     // apply first.
-    if (userAppsFailed && !userApplications) {
+    if (userAppsFailed) {
       return doorShell(
         <div className="rounded-2xl bg-white">
-          <DidNotLoad onRetry={() => userAppsAgain()} retrying={userAppsTrying}>Your projects didn't load. They are safe, and this page couldn't reach them just now.</DidNotLoad>
+          <DidNotLoad query={userAppsQuery}>Your projects didn't load. If you sent an application, it is safe.</DidNotLoad>
         </div>,
       );
     }

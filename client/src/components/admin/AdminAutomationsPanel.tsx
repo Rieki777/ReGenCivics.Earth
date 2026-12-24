@@ -5,7 +5,7 @@
  * update for the CEO on a cadence; nothing mutates on a timer. The admin can
  * add a routine, toggle it, run it now, see its last result, and remove it.
  */
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Clock, Play, Trash2, Plus, Power, Loader2, CalendarClock, AlertTriangle } from "lucide-react";
 import { getRunFreshness } from "@/lib/adminFreshness";
@@ -18,7 +18,7 @@ const TYPE_LABEL: Record<string, string> = {
 
 export function AdminAutomationsPanel() {
   const utils = trpc.useUtils();
-  const list = trpc.adminAutomations.list.useQuery(undefined, { staleTime: 60_000 });
+  const list = honest(trpc.adminAutomations.list.useQuery(undefined, { staleTime: 60_000 }));
   const invalidate = () => utils.adminAutomations.list.invalidate();
 
   const create = trpc.adminAutomations.create.useMutation({ onSuccess: invalidate });
@@ -78,8 +78,8 @@ export function AdminAutomationsPanel() {
       </div>
       <p className="text-[#1a472a]/75 text-xs mb-3">Updates your assistants prepare for you on a schedule. Read-only, never auto-changes data.</p>
 
-      {list.isError && !list.data ? (
-        <DidNotLoad onRetry={() => list.refetch()} retrying={list.isFetching}>The routines didn't load.</DidNotLoad>
+      {list.failed ? (
+        <DidNotLoad query={list}>The routines didn't load.</DidNotLoad>
       ) : rows.length === 0 ? (
         <p className="text-[#1a472a] text-sm py-4 text-center">No routines yet. Add one above and it runs on its cadence.</p>
       ) : (

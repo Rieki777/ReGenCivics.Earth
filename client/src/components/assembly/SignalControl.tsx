@@ -14,6 +14,7 @@
  * Individual scores are never shown.
  */
 import { useState } from "react";
+import { pressFailed } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
@@ -98,7 +99,8 @@ export function SignalControl({ proposalId, signal }: SignalControlProps) {
       );
       return { prev };
     },
-    onError: (_e, _v, ctxData) => {
+    onError: (e, _v, ctxData) => {
+      pressFailed(e);
       if (ctxData?.prev) utils.assembly.forming.setData(undefined, ctxData.prev);
     },
     onSettled: () => {

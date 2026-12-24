@@ -12,6 +12,7 @@ import { CalendarClock, Loader2, MessageSquare, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { SESSION_TIME_ZONE, wallTimeInZoneToUtc } from "@shared/sessionClock";
 import {
@@ -148,10 +149,10 @@ export function AdminSeasonSchedule({ season = ACTIVE_SEASON }: { season?: strin
     void utils.seasonSchedule.state.invalidate();
     void utils.events.adminList.invalidate();
   };
-  const pin = trpc.seasonSchedule.adminPin.useMutation({ onSuccess: refresh });
-  const sync = trpc.seasonSchedule.adminSync.useMutation({ onSuccess: refresh });
-  const setOffered = trpc.seasonSchedule.adminSetOffered.useMutation({ onSuccess: refresh });
-  const setStart = trpc.seasonSchedule.adminSetFollowsFrom.useMutation({ onSuccess: refresh });
+  const pin = trpc.seasonSchedule.adminPin.useMutation({ ...quietly, onSuccess: refresh });
+  const sync = trpc.seasonSchedule.adminSync.useMutation({ ...quietly, onSuccess: refresh });
+  const setOffered = trpc.seasonSchedule.adminSetOffered.useMutation({ ...quietly, onSuccess: refresh });
+  const setStart = trpc.seasonSchedule.adminSetFollowsFrom.useMutation({ ...quietly, onSuccess: refresh });
   const setVideos = trpc.seasonSchedule.adminSetSelectionVideos.useMutation({ onSuccess: refresh });
 
   const data = state.data;

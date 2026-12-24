@@ -7,7 +7,7 @@
  */
 import type { ReactNode } from "react";
 import { Link } from "wouter";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { SEO } from "@/components/SEO";
@@ -72,7 +72,7 @@ function message(status: string, org: string, circle: CallsState): ReactNode {
 
 export default function AllianceApplyStatus() {
   const { user, loading } = useAuth();
-  const mine = trpc.allianceApplications.mine.useQuery(undefined, { enabled: !!user });
+  const mine = honest(trpc.allianceApplications.mine.useQuery(undefined, { enabled: !!user }));
   const app = mine.data?.[0];
   const approved = app && (app.status === "approved" || app.status === "active");
   const circle = useCircleCalls(!!approved);
@@ -106,9 +106,9 @@ export default function AllianceApplyStatus() {
           Alliance Partner application
         </h1>
 
-        {mine.isError && !mine.data ? (
+        {mine.failed ? (
           <div className="rounded-2xl border border-[#1a472a]/10 bg-white">
-            <DidNotLoad onRetry={() => mine.refetch()} retrying={mine.isFetching}>Your application didn't load. It is safe, and this page couldn't reach it just now.</DidNotLoad>
+            <DidNotLoad query={mine}>Your application didn't load. If you sent one, it is safe.</DidNotLoad>
           </div>
         ) : !app ? (
           <div className="bg-white rounded-2xl p-8 text-center border border-[#1a472a]/10">

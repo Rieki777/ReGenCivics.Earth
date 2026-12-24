@@ -7,7 +7,7 @@
  * chart styling are derived from those three payloads.
  */
 import { useId, useMemo, useState, type ElementType } from "react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import {
   Area,
@@ -360,8 +360,8 @@ export function AdminEventAnalytics() {
   const [days, setDays] = useState<(typeof RANGES)[number]>(30);
 
   const funnel = trpc.analytics.funnel.useQuery({ days }, { staleTime: 60_000 });
-  const top = trpc.analytics.top.useQuery({ days, limit: 12 }, { staleTime: 60_000 });
-  const volume = trpc.analytics.volume.useQuery({ days }, { staleTime: 60_000 });
+  const top = honest(trpc.analytics.top.useQuery({ days, limit: 12 }, { staleTime: 60_000 }));
+  const volume = honest(trpc.analytics.volume.useQuery({ days }, { staleTime: 60_000 }));
 
   const volumeSeries = useMemo(
     () => pivotVolumeByDay(volume.data ?? [], days),
@@ -425,8 +425,8 @@ export function AdminEventAnalytics() {
 
       {loading ? (
         <LoadingSkeleton />
-      ) : volume.isError && !volume.data ? (
-        <DidNotLoad onRetry={() => volume.refetch()} retrying={volume.isFetching}>The events didn't load.</DidNotLoad>
+      ) : volume.failed ? (
+        <DidNotLoad query={volume}>The events didn't load.</DidNotLoad>
       ) : !hasData ? (
         <div className={`${CARD} py-12 text-center text-[#1a472a]/80`}>
           <Activity className="w-8 h-8 mx-auto mb-3 text-[#1a472a]/30" aria-hidden />
@@ -495,7 +495,9 @@ export function AdminEventAnalytics() {
                   Most frequent events in the last {days} days
                 </p>
               </header>
-              {topRows.length === 0 ? (
+              {top.failed ? (
+                <DidNotLoad query={top}>The most frequent events didn't load.</DidNotLoad>
+              ) : topRows.length === 0 ? (
                 <p className="text-sm text-[#1a472a]/75 py-12 text-center">
                   No named events in this range.
                 </p>

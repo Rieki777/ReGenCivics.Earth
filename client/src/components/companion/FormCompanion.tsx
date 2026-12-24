@@ -14,6 +14,7 @@
  * visible focus states, and animations respect prefers-reduced-motion.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,7 +62,7 @@ export default function FormCompanion(props: FormCompanionProps) {
   const persona = form ? COMPANION_PERSONAS[form.personaId] : null;
 
   const flags = trpc.companion.flags.useQuery(undefined, { staleTime: 60_000 });
-  const turnMut = trpc.companion.turn.useMutation();
+  const turnMut = trpc.companion.turn.useMutation(quietly);
   const transcribeMut = trpc.companion.transcribe.useMutation();
 
   const [mode, setMode] = useState<"invitation" | "talking" | "typed">("invitation");

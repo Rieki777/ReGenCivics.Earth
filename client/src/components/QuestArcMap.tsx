@@ -11,6 +11,7 @@
  */
 
 import { useState } from "react";
+import { questDetailsData } from "@/components/QuestDetailModal";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 interface QuestArcMapProps {
@@ -31,35 +32,35 @@ const QUEST_ELEMENTS: Record<number, string> = {
   1:  "earth",
   2:  "water",
   3:  "earth",
-  4:  "earth",
-  5:  "air",
-  6:  "water",
-  7:  "fire",
-  8:  "earth",
-  9:  "water",
+  4:  "air",
+  5:  "water",
+  6:  "fire",
+  7:  "earth",
+  8:  "water",
+  9:  "earth",
   10: "air",
   11: "air",
   12: "air",
   13: "fire",
 };
 
-// Short display labels for each quest number
-const QUEST_LABELS: Record<number, string> = {
-  0:  "Fire",
-  1:  "Potions",
-  2:  "Seeds",
-  3:  "Healing Whole",
-  4:  "Food Foresting",
-  5:  "Dreaming",
-  6:  "Love",
-  7:  "Healing Circles",
-  8:  "Wild Foraging",
-  9:  "Medicine Path",
-  10: "NVC",
-  11: "Coordination",
-  12: "Breathplay",
-  13: "Fasting",
-};
+/**
+ * What a quest is called, from the quest itself. The map kept a list of its own
+ * from before Food Foresting moved, so six circles opened another quest than
+ * the one they named: "Quest 5: Dreaming" opened Rites of Love (2026-12-23).
+ */
+const questName = (quest: number) => (questDetailsData[`quest-${quest}`]?.title ?? "").replace(/^Quest \d+: /, "");
+
+/** A name in lines short enough to stand between two circles on a phone. */
+function inLines(name: string, most = 13): string[] {
+  const lines: string[] = [];
+  for (const word of name.split(" ")) {
+    const last = lines.at(-1);
+    if (last !== undefined && `${last} ${word}`.length <= most) lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
+  }
+  return lines;
+}
 
 // Node positions as percentages of viewBox 800x500
 const QUEST_POSITIONS: Record<number, [number, number]> = {
@@ -128,9 +129,9 @@ const PHONE_LEGEND = 70;
 const PHONE_POSITIONS: Record<number, [number, number]> = {
   9:  [315, 325],
   10: [490, 325],
-  11: [262, 458],
-  12: [538, 458],
-  13: [400, 468],
+  11: [250, 440],
+  12: [550, 440],
+  13: [400, 466],
 };
 
 export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcMapProps) {
@@ -240,7 +241,8 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
           const questId = `quest-${qNum}`;
           const isCompleted = completedSet.has(questId);
           const isHovered = hoveredQuest === qNum;
-          const label = QUEST_LABELS[qNum];
+          const label = questName(qNum);
+          const labelWidth = Math.max(120, label.length * 5.4 + 16);
 
           // Tooltip position: flip to left if node is far right, up if near bottom
           const tooltipX = cx > 650 ? cx - 8 : cx < 150 ? cx + 8 : cx;
@@ -344,7 +346,7 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
                   aria-hidden="true"
                   style={{ userSelect: "none" }}
                 >
-                  {label}
+                  {inLines(label).map((line, i) => <tspan key={line} x={cx} dy={i ? 28 : 0}>{line}</tspan>)}
                 </text>
               )}
 
@@ -367,9 +369,9 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
               {isHovered && !phone && (
                 <g>
                   <rect
-                    x={tooltipAnchor === "end" ? tooltipX - 120 : tooltipAnchor === "start" ? tooltipX : tooltipX - 60}
+                    x={tooltipAnchor === "end" ? tooltipX - labelWidth : tooltipAnchor === "start" ? tooltipX : tooltipX - labelWidth / 2}
                     y={tooltipY - 20}
-                    width="120"
+                    width={labelWidth}
                     height="22"
                     rx="5"
                     fill="#0d1f10"
@@ -378,7 +380,7 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
                     fillOpacity="0.92"
                   />
                   <text
-                    x={tooltipAnchor === "end" ? tooltipX - 60 : tooltipAnchor === "start" ? tooltipX + 60 : tooltipX}
+                    x={tooltipAnchor === "end" ? tooltipX - labelWidth / 2 : tooltipAnchor === "start" ? tooltipX + labelWidth / 2 : tooltipX}
                     y={tooltipY - 5}
                     textAnchor="middle"
                     fontSize="9"

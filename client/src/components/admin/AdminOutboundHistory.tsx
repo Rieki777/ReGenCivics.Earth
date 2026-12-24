@@ -4,7 +4,7 @@
 import { useMemo, useState } from "react";
 import { History, Loader2, Download } from "lucide-react";
 import { toast } from "sonner";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -128,7 +128,7 @@ export function AdminOutboundHistory({
   onDuplicate: (draft: OutboundWritePrefill) => void;
   onWrite: () => void;
 }) {
-  const history = trpc.outbound.listHistory.useQuery();
+  const history = honest(trpc.outbound.listHistory.useQuery());
   const utils = trpc.useUtils();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [exportingId, setExportingId] = useState<number | null>(null);
@@ -169,8 +169,8 @@ export function AdminOutboundHistory({
           <div className="flex items-center justify-center py-8">
             <Loader2 className="w-8 h-8 animate-spin text-[#7dd87d]" />
           </div>
-        ) : history.isError && !history.data ? (
-          <DidNotLoad onRetry={() => history.refetch()} retrying={history.isFetching}>The history didn't load.</DidNotLoad>
+        ) : history.failed ? (
+          <DidNotLoad query={history}>The history didn't load.</DidNotLoad>
         ) : rows.length === 0 ? (
           <p className="text-sm text-[#1a472a]/80">Nothing sent or scheduled from Outbound yet.</p>
         ) : (

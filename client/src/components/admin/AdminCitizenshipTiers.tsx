@@ -3,7 +3,7 @@
  * 4-column comparison grid, override buttons, grace period dashboard, run nightly job.
  */
 import { memo, useState } from "react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -83,8 +83,10 @@ const ManualTierOverrideForm = memo(function ManualTierOverrideForm() {
 });
 
 export function AdminCitizenshipTiers() {
-  const { data: graceList = [], isError: graceFailed, isFetching: graceTrying, refetch: graceAgain } = trpc.batchJobs.getGracePeriodPlayers.useQuery();
-  const { data: jobHistory = [], isError: jobsFailed, isFetching: jobsTrying, refetch: jobsAgain } = trpc.batchJobs.getJobHistory.useQuery({ limit: 5 });
+  const graceQuery = honest(trpc.batchJobs.getGracePeriodPlayers.useQuery());
+  const { data: graceList = [], failed: graceFailed } = graceQuery;
+  const jobsQuery = honest(trpc.batchJobs.getJobHistory.useQuery({ limit: 5 }));
+  const { data: jobHistory = [], failed: jobsFailed } = jobsQuery;
 
   const runJobMutation = trpc.batchJobs.runNightly.useMutation({
     onSuccess: (result) => {
@@ -141,8 +143,8 @@ export function AdminCitizenshipTiers() {
           </Button>
         </CardHeader>
         <CardContent>
-          {jobsFailed && jobHistory.length === 0 ? (
-            <DidNotLoad className="text-white" onRetry={() => jobsAgain()} retrying={jobsTrying}>The jobs didn't load.</DidNotLoad>
+          {jobsFailed ? (
+            <DidNotLoad className="text-white" query={jobsQuery}>The jobs didn't load.</DidNotLoad>
           ) : jobHistory.length > 0 ? (
             <div className="space-y-2">
               {(jobHistory as any[]).map((job: any) => (
@@ -172,8 +174,8 @@ export function AdminCitizenshipTiers() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {graceFailed && graceList.length === 0 ? (
-            <DidNotLoad className="text-white" onRetry={() => graceAgain()} retrying={graceTrying}>The players in their grace period didn't load.</DidNotLoad>
+          {graceFailed ? (
+            <DidNotLoad className="text-white" query={graceQuery}>The players in their grace period didn't load.</DidNotLoad>
           ) : (graceList as any[]).length > 0 ? (
             <div className="space-y-2">
               {(graceList as any[]).map((p: any) => (

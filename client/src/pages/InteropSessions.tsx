@@ -759,12 +759,15 @@ function InteropSessionsBody() {
   const schedule = trpc.interopSessions.schedule.useQuery(undefined, { refetchInterval: 60_000 });
   const directory = trpc.interopSessions.directory.useQuery(undefined, { refetchInterval: 60_000 });
   const join = trpc.interopSessions.join.useMutation({
+    ...quietly,
     onSuccess: () => { void schedule.refetch(); void directory.refetch(); },
   });
   const setTool = trpc.interopSessions.setTool.useMutation({
+    ...quietly,
     onSuccess: () => { void directory.refetch(); },
   });
   const leave = trpc.interopSessions.leave.useMutation({
+    ...quietly,
     onSuccess: () => { setLeftCircle(true); void schedule.refetch(); },
   });
 

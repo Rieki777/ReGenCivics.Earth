@@ -9,6 +9,7 @@ import { Link } from "wouter";
 import { SEO } from "@/components/SEO";
 import { Button } from "@/components/ui/button";
 import { PageWrapper } from "@/components/PageWrapper";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { Check, Share2 } from "lucide-react";
@@ -132,7 +133,7 @@ export default function ShipQuest() {
   // which would bounce public visitors of this shareable page to sign-in.
   const { isAuthenticated } = useAuth();
   const actions = trpc.ship.quest.actions.useQuery();
-  const leaderboard = trpc.ship.quest.leaderboard.useQuery();
+  const leaderboard = honest(trpc.ship.quest.leaderboard.useQuery());
   const myProgress = trpc.ship.quest.myProgress.useQuery(undefined, { enabled: isAuthenticated, retry: false });
   const flags = useShipFlags();
   const utils = trpc.useUtils();
@@ -225,7 +226,9 @@ export default function ShipQuest() {
               <span className="text-sm font-semibold text-[#2f5d3a] dark:text-[#9de89d]">{s.verifiedPoints} pts</span>
             </div>
           ))}
-          {(leaderboard.data?.standings?.length ?? 0) === 0 && <p className="text-sm text-muted-foreground">No crews yet. Be the first on the board.</p>}
+          {leaderboard.failed ? (
+            <DidNotLoad className="text-foreground" query={leaderboard}>The board didn't load.</DidNotLoad>
+          ) : (leaderboard.data?.standings?.length ?? 0) === 0 && <p className="text-sm text-muted-foreground">No crews yet. Be the first on the board.</p>}
         </div>
       </ShipSection>
 

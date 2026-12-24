@@ -1,5 +1,5 @@
 import React from "react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { GitCommitHorizontal, Mail, StickyNote, Zap } from "lucide-react";
 
@@ -32,16 +32,17 @@ interface Props {
 }
 
 export function ApplicationTimeline({ applicationId }: Props) {
-  const { data: events, isLoading, isError: eventsFailed, isFetching: eventsTrying, refetch: eventsAgain } = trpc.admin.getApplicationEvents.useQuery({ applicationId });
+  const eventsQuery = honest(trpc.admin.getApplicationEvents.useQuery({ applicationId }));
+  const { data: events, isLoading, failed: eventsFailed } = eventsQuery;
 
   if (isLoading) {
     return <div className="text-xs text-[#1a472a]/80 py-2">Loading timeline...</div>;
   }
 
-  if (eventsFailed && !events) {
+  if (eventsFailed) {
     return (
       <div>
-        <DidNotLoad onRetry={() => eventsAgain()} retrying={eventsTrying}>The timeline didn't load.</DidNotLoad>
+        <DidNotLoad query={eventsQuery}>The timeline didn't load.</DidNotLoad>
       </div>
     );
   }

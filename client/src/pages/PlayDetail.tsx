@@ -21,7 +21,7 @@ import {
   Rocket,
   Loader2,
 } from "lucide-react";
-import { DidNotLoad, loadFailed } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { SEO } from "@/components/SEO";
 import { AnimatedSection } from "@/components/AnimatedSection";
 import { Button } from "@/components/ui/button";
@@ -166,10 +166,11 @@ export default function PlayDetail() {
   const [adopted, setAdopted] = useState(false);
   const viewTracked = useRef(false);
 
-  const { data: play, isLoading, error: playError, isFetching: playTrying, refetch: playAgain } = trpc.plays.getBySlug.useQuery(
+  const playQuery = honest(trpc.plays.getBySlug.useQuery(
     { slug: slug! },
     { enabled: !!slug, staleTime: 30_000 }
-  );
+  ));
+  const { data: play, isLoading } = playQuery;
 
   const trackViewMutation = trpc.plays.trackView.useMutation(quietly);
 
@@ -182,6 +183,7 @@ export default function PlayDetail() {
   }, [play?.id]);
 
   const adoptMutation = trpc.plays.adopt.useMutation({
+    ...quietly,
     onSuccess: () => {
       setAdopted(true);
     },
@@ -194,6 +196,7 @@ export default function PlayDetail() {
   });
 
   const launchCampaignMutation = trpc.plays.launchCampaign.useMutation({
+    ...quietly,
     onSuccess: (data) => {
       // The campaign key is enough: the project page fills in the slug, and
       // moves to the application key if the campaign has one.
@@ -218,10 +221,10 @@ export default function PlayDetail() {
     );
   }
 
-  if (loadFailed(playError)) {
+  if (playQuery.unanswered) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#0d2818]">
-        <DidNotLoad className="text-white" onRetry={() => playAgain()} retrying={playTrying}>This play didn't load.</DidNotLoad>
+        <DidNotLoad className="text-white" query={playQuery}>This play didn't load.</DidNotLoad>
       </div>
     );
   }

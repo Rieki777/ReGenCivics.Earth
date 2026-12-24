@@ -20,7 +20,7 @@
  * admin gets whole rows) reads "Sent back", as status 'rejected' does.
  */
 import { useState } from 'react';
-import { DidNotLoad } from '@/components/DidNotLoad';
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from '@/lib/trpc';
 import { resolveAssetUrl } from "@/lib/utils";
 import { Button } from '@/components/ui/button';
@@ -598,7 +598,8 @@ export function AdminCampaignApproval() {
   const utils = trpc.useUtils();
   
   // Fetch all campaigns (no status filter to get everything)
-  const { data: allCampaigns, isLoading, isError: campaignsFailed, isFetching: campaignsTrying, refetch: campaignsAgain } = trpc.campaigns.list.useQuery({});
+  const campaignsQuery = honest(trpc.campaigns.list.useQuery({}));
+  const { data: allCampaigns, isLoading, failed: campaignsFailed } = campaignsQuery;
   
   const campaigns = allCampaigns?.filter(c => {
     if (statusFilter === 'all') return true;
@@ -675,8 +676,8 @@ export function AdminCampaignApproval() {
               <Loader2 className="w-8 h-8 animate-spin text-[#4a7c59] mx-auto" />
               <p className="mt-2 text-sm text-[#1a472a]/80">Loading campaigns...</p>
             </div>
-          ) : campaignsFailed && !allCampaigns ? (
-            <DidNotLoad onRetry={() => campaignsAgain()} retrying={campaignsTrying}>The campaigns didn't load, so there may be some waiting.</DidNotLoad>
+          ) : campaignsFailed ? (
+            <DidNotLoad query={campaignsQuery}>The campaigns didn't load, so there may be some waiting.</DidNotLoad>
           ) : campaigns.length === 0 ? (
             <div className="text-center py-8">
               <FileText className="w-12 h-12 text-[#1a472a]/20 mx-auto mb-3" />

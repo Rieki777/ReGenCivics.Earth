@@ -25,6 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
@@ -78,6 +79,7 @@ export function SendGratitudeModal({ open, onOpenChange }: Props) {
   );
 
   const sendMutation = trpc.gratitude.send.useMutation({
+    ...quietly,
     onSuccess: () => {
       setSent(true);
       setMessage("");

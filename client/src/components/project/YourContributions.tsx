@@ -17,6 +17,7 @@
  *     account or by the offer's email without case).
  */
 import { useMemo, useState, useRef } from "react";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { ChevronDown, Gift, HandHeart, MapPin } from "lucide-react";
@@ -59,7 +60,7 @@ export function YourContributions({
   const utils = trpc.useUtils();
   const { data } = trpc.campaigns.myContributions.useQuery(undefined, { staleTime: 30_000 });
   const { data: arrival } = trpc.campaigns.myArrivalNotes.useQuery(undefined, { staleTime: 30_000 });
-  const withdraw = trpc.campaigns.withdrawContribution.useMutation();
+  const withdraw = trpc.campaigns.withdrawContribution.useMutation(quietly);
 
   const ids = useMemo(() => new Set(campaignIds), [campaignIds]);
   const hoursItems = useMemo(() => new Set(items.filter((it) => isHoursNeed(it)).map((it) => it.id)), [items]);

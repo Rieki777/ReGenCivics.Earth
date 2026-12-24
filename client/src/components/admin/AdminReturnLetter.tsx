@@ -14,6 +14,7 @@ import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } f
 import { CheckCircle2, Loader2, Mail, Send, Square } from "lucide-react";
 import { AskFirst, OUTLINE_ON_DARK } from "@/components/admin/AskFirst";
 import { Button } from "@/components/ui/button";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { RETURN_REASONS, type ReturnReason, type ReturnSeries } from "@shared/returnLetter";
 import { countWord, sessionDay, weekList } from "@shared/seasonProgress";
@@ -60,8 +61,8 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
     heading.current?.focus();
     void letter.refetch();
   };
-  const send = trpc.liveReturn.adminSendLetter.useMutation({ onSettled });
-  const stop = trpc.liveReturn.adminStopLetter.useMutation({ onSettled });
+  const send = trpc.liveReturn.adminSendLetter.useMutation({ ...quietly, onSettled });
+  const stop = trpc.liveReturn.adminStopLetter.useMutation({ ...quietly, onSettled });
   const data = letter.data?.ready ? letter.data : null;
 
   // The dates form leaves once it has saved them; this is the next step, and it
@@ -78,7 +79,7 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
     heading.current?.focus();
   }, [data]);
 
-  if (letter.error) return <p className="text-red-300" role="alert">The letter did not load: {letter.error.message}</p>;
+  if (letter.error && !data) return <p className="text-red-300" role="alert">The letter did not load: {letter.error.message}</p>;
   if (!data) return null;
 
   const pressed = data.pressedAt != null;

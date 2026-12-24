@@ -5,7 +5,7 @@
  * membership or a contribution.
  */
 import { useState } from "react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { Card } from "@/components/ui/card";
 import { trpc } from "@/lib/trpc";
 import { useToast } from "@/hooks/use-toast";
@@ -46,7 +46,8 @@ export function CoopInterestPanel() {
   const { toast } = useToast();
   const utils = trpc.useUtils();
   const [filter, setFilter] = useState<Status | "">("");
-  const { data, isLoading, isError: interestFailed, isFetching: interestTrying, refetch: interestAgain } = trpc.coop.listInterest.useQuery(filter ? { status: filter } : undefined);
+  const interestQuery = honest(trpc.coop.listInterest.useQuery(filter ? { status: filter } : undefined));
+  const { data, isLoading, failed: interestFailed } = interestQuery;
   const setStatus = trpc.coop.setInterestStatus.useMutation({
     onSuccess: () => utils.coop.listInterest.invalidate(),
     onError: (err) => toast({ title: "Could not save", description: err.message, variant: "destructive" }),
@@ -76,8 +77,8 @@ export function CoopInterestPanel() {
 
       {isLoading ? (
         <TaoSpinner size={48} />
-      ) : interestFailed && !data ? (
-        <DidNotLoad onRetry={() => interestAgain()} retrying={interestTrying}>The list didn't load, so there may be somebody on it.</DidNotLoad>
+      ) : interestFailed ? (
+        <DidNotLoad query={interestQuery}>The list didn't load, so there may be somebody on it.</DidNotLoad>
       ) : rows.length === 0 ? (
         <Card className="p-8 text-center bg-white">
           <p className="text-[#1a472a]/80">No one yet.</p>

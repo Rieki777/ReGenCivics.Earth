@@ -10,7 +10,7 @@ import {
   Leaf, Sparkles, TrendingUp, Search, Trees, Vote, Gamepad2,
   Heart, MapPin, Pencil, Trash2, X, Check, Building2, Globe
 } from "lucide-react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -110,10 +110,11 @@ const CommunitySearch = memo(function CommunitySearch({ query, onQueryChange }: 
 
   // Full-text post search (only when the query is >= 2 chars)
   const isSearching = query.length >= 2;
-  const { data: searchResults, isFetching: isSearchFetching, isError: searchFailed, refetch: searchAgain } = trpc.forum.search.useQuery(
+  const theSearchQuery = honest(trpc.forum.search.useQuery(
     { q: query },
     { enabled: isSearching, staleTime: 30 * 1000 }
-  );
+  ));
+  const { data: searchResults, isFetching: isSearchFetching, failed: searchFailed } = theSearchQuery;
 
   const clearSearch = () => {
     setHasText(false);
@@ -157,8 +158,8 @@ const CommunitySearch = memo(function CommunitySearch({ query, onQueryChange }: 
               <span className="w-3 h-3 rounded-full border-2 border-[#7dd87d] border-t-transparent animate-spin" />
               Searching...
             </div>
-          ) : searchFailed && !searchResults ? (
-            <DidNotLoad onRetry={() => searchAgain()} retrying={isSearchFetching}>The search didn't go through.</DidNotLoad>
+          ) : searchFailed ? (
+            <DidNotLoad query={theSearchQuery}>The search didn't go through.</DidNotLoad>
           ) : !searchResults || searchResults.length === 0 ? (
             <div className="px-4 py-4 text-sm text-[#1a472a]/80 text-center">
               No results found for &ldquo;{query}&rdquo;
@@ -280,10 +281,12 @@ export default function Community() {
   }, []);
 
   const FIVE_MIN = 5 * 60 * 1000;
-  const { data: categories, isLoading, isError: topicsFailed, isFetching: topicsTrying, refetch: topicsAgain } = trpc.forum.categories.useQuery(undefined, { staleTime: FIVE_MIN });
+  const topicsQuery = honest(trpc.forum.categories.useQuery(undefined, { staleTime: FIVE_MIN }));
+  const { data: categories, isLoading, failed: topicsFailed } = topicsQuery;
   const { data: landProjectThreads } = trpc.forum.activeProjectThreads.useQuery(undefined, { staleTime: FIVE_MIN });
   const { data: organisationThreads } = trpc.forum.activeOrganisationThreads.useQuery(undefined, { staleTime: FIVE_MIN });
-  const { data: airThreads, isLoading: airLoading, isError: airFailed, isFetching: airTrying, refetch: airAgain } = trpc.forum.activeAirThreads.useQuery(undefined, { staleTime: FIVE_MIN });
+  const airQuery = honest(trpc.forum.activeAirThreads.useQuery(undefined, { staleTime: FIVE_MIN }));
+  const { data: airThreads, isLoading: airLoading, failed: airFailed } = airQuery;
   const { data: questThreads } = trpc.forum.activeQuestThreads.useQuery(undefined, { staleTime: FIVE_MIN });
   const { data: alliancePartnerThreads } = trpc.forum.activeAlliancePartnerThreads.useQuery(undefined, { staleTime: FIVE_MIN });
   const { data: pulseData, isLoading: pulseLoading } = trpc.forum.communityPulse.useQuery(undefined, { staleTime: FIVE_MIN });
@@ -597,8 +600,8 @@ export default function Community() {
                   </div>
                 ))}
               </div>
-            ) : topicsFailed && !categories ? (
-              <DidNotLoad onRetry={() => topicsAgain()} retrying={topicsTrying}>The topics didn't load.</DidNotLoad>
+            ) : topicsFailed ? (
+              <DidNotLoad query={topicsQuery}>The topics didn't load.</DidNotLoad>
             ) : filteredCategories.length === 0 ? (
               <div className="text-center py-16">
                 <Trees className="w-16 h-16 text-[#7dd87d]/75 mx-auto mb-4" />
@@ -1193,8 +1196,8 @@ export default function Community() {
                   </div>
                 ))}
               </div>
-            ) : airFailed && !airThreads ? (
-              <DidNotLoad className="text-white" onRetry={() => airAgain()} retrying={airTrying}>These threads didn't load.</DidNotLoad>
+            ) : airFailed ? (
+              <DidNotLoad className="text-white" query={airQuery}>These threads didn't load.</DidNotLoad>
             ) : !airThreads || airThreads.length === 0 ? (
               <div className="flex items-center justify-between gap-3 bg-[#f8f5f0] rounded-xl p-4 border border-slate-200/60">
                 <p className="text-[#1a472a]/80 text-sm min-w-0" style={{ fontFamily: 'var(--font-body)' }}>

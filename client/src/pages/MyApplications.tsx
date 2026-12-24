@@ -1,5 +1,5 @@
 import type { MouseEvent } from "react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -91,10 +91,11 @@ function statusConfigFor(status: string) {
 export default function MyApplications() {
   const { user, loading: authLoading } = useAuth();
   const [, navigate] = useLocation();
-  const { data: applications, isLoading, isError, isFetching, refetch } = trpc.applications.myApplications.useQuery(
+  const applicationsQuery = honest(trpc.applications.myApplications.useQuery(
     undefined,
     { enabled: !!user }
-  );
+  ));
+  const { data: applications, isLoading, failed } = applicationsQuery;
 
   if (authLoading || isLoading) {
     return <TaoSpinner fullPage size={72} />;
@@ -151,9 +152,9 @@ export default function MyApplications() {
         </div>
 
         {/* Applications List */}
-        {isError && !applications ? (
+        {failed ? (
           <Card className="bg-white">
-            <DidNotLoad onRetry={() => refetch()} retrying={isFetching}>Your applications didn't load. They are safe, and this page couldn't reach them just now.</DidNotLoad>
+            <DidNotLoad query={applicationsQuery}>Your applications didn't load. If you sent any, they are safe.</DidNotLoad>
           </Card>
         ) : !applications || applications.length === 0 ? (
           <Card className="p-12 text-center bg-white">

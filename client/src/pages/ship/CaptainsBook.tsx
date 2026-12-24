@@ -8,7 +8,7 @@
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { SEO } from "@/components/SEO";
 import { PageWrapper } from "@/components/PageWrapper";
 import { trpc } from "@/lib/trpc";
@@ -107,7 +107,7 @@ export default function CaptainsBook() {
   // refused read would send them to Google's sign-in before they read a word.
   const { isAuthenticated, loading: authLoading } = useAuth();
   const voyage = trpc.ship.myVoyage.useQuery(undefined, { enabled: isAuthenticated });
-  const cases = trpc.ship.shipwright.myCases.useQuery(undefined, { enabled: isAuthenticated });
+  const cases = honest(trpc.ship.shipwright.myCases.useQuery(undefined, { enabled: isAuthenticated }));
   const logPreSail = trpc.ship.voyage.logPreSail.useMutation();
 
   const booking = voyage.data?.booking ?? null;
@@ -195,8 +195,8 @@ export default function CaptainsBook() {
             <div className="max-w-2xl space-y-2">
               {cases.isLoading ? (
                 <p className="text-sm text-muted-foreground">Reading the log…</p>
-              ) : cases.isError && !cases.data ? (
-                <DidNotLoad className="text-foreground" onRetry={() => cases.refetch()} retrying={cases.isFetching}>The log didn't load.</DidNotLoad>
+              ) : cases.failed ? (
+                <DidNotLoad className="text-foreground" query={cases}>The log didn't load.</DidNotLoad>
               ) : (cases.data ?? []).length === 0 ? (
                 <p className="text-sm text-muted-foreground">Nothing logged yet. She is running clean.</p>
               ) : (

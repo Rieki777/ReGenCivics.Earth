@@ -5,7 +5,7 @@
  */
 
 import { useState, useMemo } from "react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -68,7 +68,8 @@ export function RoleSubmissionsView() {
   const [isDetailDialogOpen, setIsDetailDialogOpen] = useState(false);
 
   // Fetch role submissions (general inquiries with pathType = "role")
-  const { data: allInquiries = [], isError: rolesFailed, isFetching: rolesTrying, refetch: rolesAgain } = trpc.generalInquiries.list.useQuery();
+  const rolesQuery = honest(trpc.generalInquiries.list.useQuery());
+  const { data: allInquiries = [], failed: rolesFailed } = rolesQuery;
   
   const roleSubmissions = useMemo(() => {
     return allInquiries
@@ -234,8 +235,8 @@ export function RoleSubmissionsView() {
           <CardTitle>Applications ({filteredSubmissions.length})</CardTitle>
         </CardHeader>
         <CardContent>
-          {rolesFailed && allInquiries.length === 0 ? (
-            <DidNotLoad onRetry={() => rolesAgain()} retrying={rolesTrying}>The submissions didn't load, so there may be some waiting.</DidNotLoad>
+          {rolesFailed ? (
+            <DidNotLoad query={rolesQuery}>The submissions didn't load, so there may be some waiting.</DidNotLoad>
           ) : filteredSubmissions.length === 0 ? (
             <div className="text-center py-8 text-[#1a472a]/85">
               <Filter className="w-8 h-8 mx-auto mb-2 opacity-50" />

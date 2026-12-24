@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import {
   Radio, Loader2, RefreshCw, Mail, Handshake, Plus, Trash2, BookOpen, Clock, Send, Calendar, Users, X, Shield,
 } from "lucide-react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { formatClaimant } from "@/lib/adminContrast";
@@ -194,7 +195,8 @@ export function ReviewerEmailManager() {
   const [selectedProjects, setSelectedProjects] = useState<string[]>([]);
   const [selectedOrganizations, setSelectedOrganizations] = useState<string[]>([]);
 
-  const { data: reviewers, isLoading, refetch } = trpc.reviewerEmails.list.useQuery();
+  const reviewersQuery = honest(trpc.reviewerEmails.list.useQuery());
+  const { data: reviewers, isLoading, refetch } = reviewersQuery;
   const createMutation = trpc.reviewerEmails.create.useMutation({
     onSuccess: () => {
       toast.success("Reviewer added successfully");
@@ -444,6 +446,8 @@ export function ReviewerEmailManager() {
           <div className="flex items-center justify-center py-8">
             <Loader2 className="w-8 h-8 animate-spin text-[#7dd87d]" />
           </div>
+        ) : reviewersQuery.failed ? (
+          <DidNotLoad query={reviewersQuery}>The reviewers didn't load.</DidNotLoad>
         ) : reviewers && reviewers.length > 0 ? (
           <div className="space-y-3">
             {reviewers.map((reviewer: any) => (
@@ -517,7 +521,8 @@ export function ReviewerEmailManager() {
 
 export function ScheduledEmailsManager() {
   const utils = trpc.useUtils();
-  const { data: scheduled, isLoading } = trpc.scheduledEmails.list.useQuery();
+  const scheduledQuery = honest(trpc.scheduledEmails.list.useQuery());
+  const { data: scheduled, isLoading } = scheduledQuery;
   const cancel = trpc.scheduledEmails.cancel.useMutation({
     onSuccess: () => {
       utils.scheduledEmails.list.invalidate();
@@ -540,7 +545,9 @@ export function ScheduledEmailsManager() {
       </CardHeader>
       <CardContent>
         {isLoading && <p className="text-sm text-[#1a472a]/75">Loading…</p>}
-        {!isLoading && scheduled?.length === 0 && (
+        {scheduledQuery.failed ? (
+          <DidNotLoad query={scheduledQuery}>The scheduled emails didn't load, so there may be some waiting.</DidNotLoad>
+        ) : !isLoading && scheduled?.length === 0 && (
           <p className="text-sm text-[#1a472a]/75">No scheduled emails. Use "Send Later" when composing to schedule.</p>
         )}
         {pending.length > 0 && (
@@ -589,7 +596,8 @@ export function ScheduledEmailsManager() {
 
 export function AdminAMAPanel() {
   const utils = trpc.useUtils();
-  const { data: amas, isLoading } = trpc.amas.list.useQuery();
+  const amasQuery = honest(trpc.amas.list.useQuery());
+  const { data: amas, isLoading } = amasQuery;
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({
     projectName: "",
@@ -622,7 +630,9 @@ export function AdminAMAPanel() {
       </CardHeader>
       <CardContent className="space-y-4">
         {isLoading && <Loader2 className="w-4 h-4 animate-spin text-[#1a472a]/70" />}
-        {!isLoading && amas && amas.length === 0 && (
+        {amasQuery.failed ? (
+          <DidNotLoad query={amasQuery}>The AMAs didn't load.</DidNotLoad>
+        ) : !isLoading && amas && amas.length === 0 && (
           <p className="text-[#1a472a]/75 text-sm">No AMAs scheduled.</p>
         )}
         {amas?.map(ama => (
@@ -707,7 +717,8 @@ export function AdminAMAPanel() {
 
 export function OrgClaimsAdminPanel() {
   const utils = trpc.useUtils();
-  const { data: claims, isLoading } = trpc.orgClaims.listAll.useQuery();
+  const claimsQuery = honest(trpc.orgClaims.listAll.useQuery());
+  const { data: claims, isLoading } = claimsQuery;
   const approveMutation = trpc.orgClaims.approve.useMutation({
     onSuccess: () => { utils.orgClaims.listAll.invalidate(); toast.success("Claim approved  -  join requests routed to steward"); },
     onError: (err) => { utils.orgClaims.listAll.invalidate(); toast.error(err.message); },
@@ -733,7 +744,9 @@ export function OrgClaimsAdminPanel() {
       </CardHeader>
       <CardContent>
         {isLoading && <p className="text-sm text-[#1a472a]/75">Loading…</p>}
-        {!isLoading && !claims?.length && (
+        {claimsQuery.failed ? (
+          <DidNotLoad query={claimsQuery}>The claims didn't load, so there may be some waiting.</DidNotLoad>
+        ) : !isLoading && !claims?.length && (
           <p className="text-sm text-[#1a472a]/75">No stewardship claims yet.</p>
         )}
         <div className="space-y-3 mb-4">
@@ -858,7 +871,8 @@ export function OrgClaimsAdminPanel() {
 
 
 export function JoinRequestsAdminPanel() {
-  const { data: requests, isLoading } = trpc.projectJoinRequests.listAll.useQuery();
+  const requestsQuery = honest(trpc.projectJoinRequests.listAll.useQuery());
+  const { data: requests, isLoading } = requestsQuery;
 
   return (
     <Card className="bg-white border-[#1a472a]/10">
@@ -871,7 +885,9 @@ export function JoinRequestsAdminPanel() {
       </CardHeader>
       <CardContent>
         {isLoading && <p className="text-sm text-[#1a472a]/75">Loading…</p>}
-        {!isLoading && !requests?.length && (
+        {requestsQuery.failed ? (
+          <DidNotLoad query={requestsQuery}>The requests didn't load, so there may be some waiting.</DidNotLoad>
+        ) : !isLoading && !requests?.length && (
           <p className="text-sm text-[#1a472a]/75">No join requests yet.</p>
         )}
         <div className="space-y-2 max-h-80 overflow-y-auto">
@@ -914,7 +930,8 @@ const SHORTCUTS = [
 
 export function ProjectConnectionsAdmin() {
   const utils = trpc.useUtils();
-  const { data: connections, isLoading } = trpc.projectConnections.listAll.useQuery();
+  const connectionsQuery = honest(trpc.projectConnections.listAll.useQuery());
+  const { data: connections, isLoading } = connectionsQuery;
   const [postAId, setPostAId] = useState("");
   const [postBId, setPostBId] = useState("");
   const [connType, setConnType] = useState<"needs_each_other" | "similar">("needs_each_other");
@@ -977,6 +994,8 @@ export function ProjectConnectionsAdmin() {
 
         {isLoading ? (
           <p className="text-sm text-[#1a472a]/75">Loading...</p>
+        ) : connectionsQuery.failed ? (
+          <DidNotLoad query={connectionsQuery}>The connections didn't load.</DidNotLoad>
         ) : connections && connections.length > 0 ? (
           <div className="space-y-2 mt-2">
             {connections.map(c => (
@@ -1013,7 +1032,8 @@ export function truncateAddr(addr: string): string {
 }
 export function GlossaryAdminPanel() {
   const utils = trpc.useUtils();
-  const { data: terms, isLoading } = trpc.glossary.listAll.useQuery();
+  const termsQuery = honest(trpc.glossary.listAll.useQuery());
+  const { data: terms, isLoading } = termsQuery;
   const [newTerm, setNewTerm] = useState("");
   const [newDef, setNewDef] = useState("");
   const [newSource, setNewSource] = useState("");
@@ -1111,7 +1131,9 @@ export function GlossaryAdminPanel() {
         )}
 
         {isLoading && <p className="text-sm text-[#1a472a]/75">Loading glossary...</p>}
-        {!isLoading && (terms || []).length === 0 && (
+        {termsQuery.failed ? (
+          <DidNotLoad query={termsQuery}>The glossary didn't load.</DidNotLoad>
+        ) : !isLoading && (terms || []).length === 0 && (
           <p className="text-sm text-[#1a472a]/75 italic">No terms yet. AI will propose terms weekly based on forum activity.</p>
         )}
       </CardContent>

@@ -5,7 +5,7 @@
 import { useMemo, useState } from "react";
 import { FileText, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -54,7 +54,7 @@ const EMPTY_DRAFT = {
 
 export function AdminOutboundTemplates() {
   const utils = trpc.useUtils();
-  const savedQuery = trpc.email.getCustomTemplates.useQuery();
+  const savedQuery = honest(trpc.email.getCustomTemplates.useQuery());
   const save = trpc.email.saveCustomTemplate.useMutation();
   const remove = trpc.email.deleteCustomTemplate.useMutation();
 
@@ -187,8 +187,8 @@ export function AdminOutboundTemplates() {
         <CardContent>
           {savedQuery.isLoading ? (
             <Loader2 className="w-6 h-6 animate-spin text-[#7dd87d]" />
-          ) : savedQuery.isError && !savedQuery.data ? (
-            <DidNotLoad onRetry={() => savedQuery.refetch()} retrying={savedQuery.isFetching}>The templates didn't load.</DidNotLoad>
+          ) : savedQuery.failed ? (
+            <DidNotLoad query={savedQuery}>The templates didn't load.</DidNotLoad>
           ) : letters.length === 0 ? (
             <p className="text-sm text-[#1a472a]/80">
               No newsletter templates yet. Create one here or save a letter from Write.

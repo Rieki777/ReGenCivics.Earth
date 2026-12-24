@@ -5,13 +5,14 @@
  * ticked; only accepted projects count toward the public number.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { Check, Plus, Search } from "lucide-react";
 
 export function ProjectToolsPicker({ applicationId, tone = "light" }: { applicationId: number | null; tone?: "light" | "dark" }) {
   const options = trpc.tools.options.useQuery(undefined, { staleTime: 5 * 60_000 });
   const current = trpc.tools.projectTools.useQuery({ applicationId: applicationId ?? 0 }, { enabled: !!applicationId });
-  const save = trpc.tools.setProjectTools.useMutation();
+  const save = trpc.tools.setProjectTools.useMutation(quietly);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [query, setQuery] = useState("");
   const loaded = useRef(false);

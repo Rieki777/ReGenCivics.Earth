@@ -6,7 +6,7 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { Search, Leaf, MessageSquare, User } from "lucide-react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { SEO } from "@/components/SEO";
 import { BackButton } from "@/components/BackButton";
@@ -179,7 +179,7 @@ export default function MemberDirectory() {
   // Search once typing pauses, not on every key, and keep the current cards
   // on screen while the next results load.
   const debouncedSearch = useDebouncedValue(search, 250);
-  const { data, isLoading, isError: membersFailed, isFetching: membersTrying, refetch: membersAgain } = trpc.userProfiles.list.useQuery(
+  const membersQuery = honest(trpc.userProfiles.list.useQuery(
     {
       search: debouncedSearch.trim() || undefined,
       interests: selectedInterest ?? undefined,
@@ -187,7 +187,8 @@ export default function MemberDirectory() {
       cursor,
     },
     { placeholderData: (prev) => prev },
-  );
+  ));
+  const { data, isLoading, failed: membersFailed } = membersQuery;
 
   const members = data?.members ?? [];
   const nextCursor = data?.nextCursor ?? null;
@@ -285,8 +286,8 @@ export default function MemberDirectory() {
             <div style={{ textAlign: "center", padding: "60px 0", color: "rgba(255,255,255,0.4)", fontSize: "14px" }}>
               Loading members...
             </div>
-          ) : membersFailed && !data ? (
-            <DidNotLoad className="text-white" onRetry={() => membersAgain()} retrying={membersTrying}>The members didn't load.</DidNotLoad>
+          ) : membersFailed ? (
+            <DidNotLoad className="text-white" query={membersQuery}>The members didn't load.</DidNotLoad>
           ) : members.length === 0 ? (
             <div
               style={{

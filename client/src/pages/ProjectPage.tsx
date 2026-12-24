@@ -27,6 +27,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearch } from "wouter";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../server/routers";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { quietly } from "@/lib/pressFailed";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -299,10 +300,11 @@ export default function ProjectPage() {
   const { isAuthenticated } = useAuth();
   const [cancelNotice, setCancelNotice] = useState<string | null>(null);
 
-  const { data, isLoading, error, refetch, isPlaceholderData } = trpc.projects.getPublic.useQuery(
+  const projectQuery = honest(trpc.projects.getPublic.useQuery(
     { key: key ?? "", ...(focusCampaign ? { campaign: focusCampaign } : {}) },
     { enabled: !!key, retry: false, placeholderData: (prev) => prev },
-  );
+  ));
+  const { data, isLoading, refetch, isPlaceholderData } = projectQuery;
   const front = data?.front ?? null;
   const isSteward = !!data?.isSteward;
 
@@ -370,7 +372,14 @@ export default function ProjectPage() {
   }, [front?.id, isPlaceholderData]);
 
   if (isLoading && !data) return <TaoSpinner fullPage size={72} />;
-  if (error || !data) return <NotFound />;
+  if (projectQuery.unanswered) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0d2818]">
+        <DidNotLoad className="text-white" query={projectQuery}>This project didn't load.</DidNotLoad>
+      </div>
+    );
+  }
+  if (!data) return <NotFound />;
 
   const name = decodeBasicEntities(data.project.name || front?.title || "Land project");
   const cancelledMessage = front?.status === "cancelled" && updates && updates[0]

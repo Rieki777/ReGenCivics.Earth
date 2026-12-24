@@ -12,7 +12,7 @@
  */
 import { useState } from "react";
 import { Wrench, ExternalLink, ArrowLeft, ThumbsUp, Users, Globe, Tag, Loader2, Handshake, Sprout, Pencil } from "lucide-react";
-import { DidNotLoad, loadFailed } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { SEO } from "@/components/SEO";
 import { AnimatedSection } from "@/components/AnimatedSection";
 import { Button } from "@/components/ui/button";
@@ -138,10 +138,11 @@ export default function ToolDetail() {
   const [endorseText, setEndorseText] = useState("");
   const utils = trpc.useUtils();
 
-  const { data: tool, isLoading, error: toolError, isFetching: toolTrying, refetch: toolAgain } = trpc.tools.getBySlug.useQuery(
+  const toolQuery = honest(trpc.tools.getBySlug.useQuery(
     { slug },
     { enabled: !!slug, staleTime: 30_000 }
-  );
+  ));
+  const { data: tool, isLoading } = toolQuery;
   const mine = trpc.tools.mine.useQuery(undefined, { enabled: isAuthenticated, staleTime: 60_000 });
 
   const trackClick = trpc.tools.trackClick.useMutation(quietly);
@@ -166,10 +167,10 @@ export default function ToolDetail() {
     );
   }
 
-  if (loadFailed(toolError)) {
+  if (toolQuery.unanswered) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#0d2818]">
-        <DidNotLoad className="text-white" onRetry={() => toolAgain()} retrying={toolTrying}>This tool didn't load.</DidNotLoad>
+        <DidNotLoad className="text-white" query={toolQuery}>This tool didn't load.</DidNotLoad>
       </div>
     );
   }

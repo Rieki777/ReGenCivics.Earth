@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import {
   courseModes,
@@ -77,7 +78,7 @@ export function useWeekCourse(week: number, stageCount: number) {
     { week },
     { enabled: !!user, retry: false, staleTime: 30_000 },
   );
-  const mark = trpc.sessionBoard.markCourseWatched.useMutation();
+  const mark = trpc.sessionBoard.markCourseWatched.useMutation(quietly);
   const map = course.data ?? seedCourse(week);
 
   useEffect(() => {

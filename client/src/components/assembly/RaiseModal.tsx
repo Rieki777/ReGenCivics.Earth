@@ -7,6 +7,7 @@
  * or the minor lazy-consent lane for small changes).
  */
 import { useState } from "react";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { Link } from "wouter";
 import { Landmark, Loader2, CheckCircle2 } from "lucide-react";
@@ -68,6 +69,7 @@ export function RaiseModal({ threadId, threadTitle, open, onClose }: Props) {
       : undefined;
 
   const raise = trpc.assembly.raiseFromThread.useMutation({
+    ...quietly,
     onSuccess: () => setDone(true),
   });
 

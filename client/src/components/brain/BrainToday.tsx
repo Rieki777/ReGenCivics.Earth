@@ -13,6 +13,7 @@
  */
 import { useState } from "react";
 import { Loader2, Sprout } from "lucide-react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { HeartbeatStrip } from "./HeartbeatStrip";
 import { BrainRow, type BrainItemView } from "./BrainList";
@@ -89,14 +90,14 @@ export function BrainToday({ onGoToCreate }: BrainTodayProps) {
   const utils = trpc.useUtils();
 
   const today = trpc.brain.today.useQuery(undefined, { retry: false, refetchOnWindowFocus: false });
-  const inFlight = trpc.brain.list.useQuery(
+  const inFlight = honest(trpc.brain.list.useQuery(
     { states: ["in_flight", "done_claimed"], limit: 20 },
     { retry: false, refetchOnWindowFocus: false },
-  );
-  const rawItems = trpc.brain.list.useQuery(
+  ));
+  const rawItems = honest(trpc.brain.list.useQuery(
     { state: "raw", limit: 200 },
     { retry: false, refetchOnWindowFocus: false },
-  );
+  ));
   const feed = trpc.harvest.listFeed.useQuery(
     { tier: "ideas" },
     { retry: false, refetchOnWindowFocus: false },
@@ -182,7 +183,9 @@ export function BrainToday({ onGoToCreate }: BrainTodayProps) {
       </Section>
 
       <Section title="In flight" count={inFlight.data?.length ?? 0}>
-        {(inFlight.data?.length ?? 0) === 0 ? (
+        {inFlight.failed ? (
+          <DidNotLoad query={inFlight}>This didn't load, so something may be in flight.</DidNotLoad>
+        ) : (inFlight.data?.length ?? 0) === 0 ? (
           <p className="text-sm text-[#2d5a3d]">
             Nothing handed to a session yet. Batches land here once the Forge exists.
           </p>
@@ -200,7 +203,9 @@ export function BrainToday({ onGoToCreate }: BrainTodayProps) {
       </Section>
 
       <Section title="Shape three" count={shapeThree.length}>
-        {shapeThree.length === 0 ? (
+        {rawItems.failed ? (
+          <DidNotLoad query={rawItems}>The raw items didn't load, so there may be some waiting.</DidNotLoad>
+        ) : shapeThree.length === 0 ? (
           <p className="text-sm text-[#2d5a3d]">No raw items waiting. Everything captured has a shape.</p>
         ) : (
           <>

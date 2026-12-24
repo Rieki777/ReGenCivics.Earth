@@ -25,6 +25,7 @@
  */
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import type { BrainItemView } from "./BrainList";
 
@@ -64,7 +65,7 @@ export function TriageQueue({ limit = 5, onAnswered }: TriageQueueProps) {
     retry: false,
     refetchOnWindowFocus: false,
   });
-  const answer = trpc.brain.triageAnswer.useMutation();
+  const answer = trpc.brain.triageAnswer.useMutation(quietly);
 
   const [busyId, setBusyId] = useState<number | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);

@@ -16,7 +16,7 @@
  */
 
 import { useState } from "react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Sprout, Droplets, Wind, Flame, ArrowRight, CheckCircle2, Plus, Sparkles } from "lucide-react";
 import { Link } from "wouter";
@@ -51,9 +51,10 @@ const PATH_META: Record<PathSlug, { label: string; tagline: string; Icon: React.
 
 export function YourPaths() {
   const utils = trpc.useUtils();
-  const { data: paths, isLoading, isError: pathsFailed, isFetching: pathsTrying, refetch: pathsAgain } = trpc.playerPaths.getMyPaths.useQuery(undefined, {
+  const pathsQuery = honest(trpc.playerPaths.getMyPaths.useQuery(undefined, {
     staleTime: 30_000,
-  });
+  }));
+  const { data: paths, isLoading, failed: pathsFailed } = pathsQuery;
   const declareMutation = trpc.playerPaths.declarePath.useMutation({
     onSuccess: () => {
       void utils.playerPaths.getMyPaths.invalidate();
@@ -124,8 +125,8 @@ export function YourPaths() {
         </div>
       )}
 
-      {pathsFailed && !paths && (
-        <DidNotLoad className="text-white" onRetry={() => pathsAgain()} retrying={pathsTrying}>Your paths didn't load.</DidNotLoad>
+      {pathsFailed && (
+        <DidNotLoad className="text-white" query={pathsQuery}>Your paths didn't load.</DidNotLoad>
       )}
       {!pathsFailed && (paths ?? []).length === 0 && !addOpen && (
         <div className="border border-dashed border-white/10 rounded-lg p-6 text-center">

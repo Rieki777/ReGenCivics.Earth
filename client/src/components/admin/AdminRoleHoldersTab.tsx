@@ -11,7 +11,8 @@
  * via the global search router (no new server surface needed).
  */
 import { useMemo, useState } from "react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -35,10 +36,10 @@ function AssignBlock({
   onSaved: () => void;
 }) {
   const [search, setSearch] = useState("");
-  const lookup = trpc.roleHolders.findUsers.useQuery(
+  const lookup = honest(trpc.roleHolders.findUsers.useQuery(
     { q: search },
     { enabled: search.length >= 2, staleTime: 30_000 },
-  );
+  ));
   const setHolder = trpc.roleHolders.setHolder.useMutation({
     onSuccess: () => {
       setSearch("");
@@ -76,6 +77,8 @@ function AssignBlock({
             <div className="p-3 text-sm text-[#1a472a]/75 flex items-center gap-2">
               <Loader2 className="w-3.5 h-3.5 animate-spin" /> searching
             </div>
+          ) : lookup.failed ? (
+            <DidNotLoad query={lookup}>The search didn't go through.</DidNotLoad>
           ) : candidates.length === 0 ? (
             <div className="p-3 text-sm text-[#1a472a]/75">No matches.</div>
           ) : (
@@ -145,7 +148,7 @@ function HoldersOverviewPanel({
 }) {
   const coverage = trpc.roleHolders.coverage.useQuery(undefined, { staleTime: 30_000 });
   const pending = trpc.roleHolders.listPending.useQuery(undefined, { staleTime: 30_000 });
-  const audit = trpc.roleHolders.auditLog.useQuery({ limit: 20 }, { staleTime: 30_000 });
+  const audit = honest(trpc.roleHolders.auditLog.useQuery({ limit: 20 }, { staleTime: 30_000 }));
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -156,9 +159,11 @@ function HoldersOverviewPanel({
   const [newRoleKind, setNewRoleKind] = useState<"game" | "fund">("game");
 
   const invite = trpc.roleHolders.invite.useMutation({
+    ...quietly,
     onSuccess: () => { setName(""); setEmail(""); setRoleHolderId(""); void pending.refetch(); onChanged(); },
   });
   const createRole = trpc.roles.create.useMutation({
+    ...quietly,
     onSuccess: () => { setNewRoleTitle(""); setNewRoleCircle(""); onChanged(); },
   });
 
@@ -249,7 +254,9 @@ function HoldersOverviewPanel({
                 {new Date(a.createdAt).toLocaleString()} · {a.action} · {a.roleSlug}{a.targetLabel ? ` → ${a.targetLabel}` : ""}
               </li>
             ))}
-            {auditRows.length === 0 && <li className="text-[#1a472a]/75">No assignments yet.</li>}
+            {audit.failed ? (
+              <DidNotLoad query={audit}>The assignments didn't load.</DidNotLoad>
+            ) : auditRows.length === 0 && <li className="text-[#1a472a]/75">No assignments yet.</li>}
           </ul>
         )}
       </div>
@@ -258,7 +265,7 @@ function HoldersOverviewPanel({
 }
 
 export function AdminRoleHoldersTab() {
-  const list = trpc.roleHolders.list.useQuery(undefined, { staleTime: 30_000 });
+  const list = honest(trpc.roleHolders.list.useQuery(undefined, { staleTime: 30_000 }));
   const setPrefs = trpc.roleHolders.setNotificationPrefs.useMutation({ onSuccess: () => list.refetch() });
   const updateMeta = trpc.roleHolders.updateMeta.useMutation({ onSuccess: () => list.refetch() });
 
@@ -286,8 +293,8 @@ export function AdminRoleHoldersTab() {
           <div className="text-sm text-[#1a472a]/75 flex items-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin" /> loading
           </div>
-        ) : list.isError && !list.data ? (
-          <DidNotLoad onRetry={() => list.refetch()} retrying={list.isFetching}>The role holders didn't load.</DidNotLoad>
+        ) : list.failed ? (
+          <DidNotLoad query={list}>The role holders didn't load.</DidNotLoad>
         ) : (list.data ?? []).length === 0 ? (
           <div className="rounded-lg border border-dashed border-[#1a472a]/20 p-6 text-center text-sm text-[#1a472a]/75">
             No roleHolders rows yet. Run <code className="px-1 bg-[#1a472a]/5 rounded">npx tsx scripts/seed-role-holders.ts</code> on your machine to seed from gameRoles.ts.

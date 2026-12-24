@@ -20,6 +20,8 @@ describe("a press that failed", () => {
     expect(pressFailedWords({ message: "You already voted.", data: { code: "BAD_REQUEST" } })).toBe("You already voted.");
     expect(pressFailedWords({ message: "Failed to fetch" })).toMatch(/^That didn't go through\. Check your connection/);
     expect(pressFailedWords({ message: "Please try again in about 12 minutes.", data: { code: "TOO_MANY_REQUESTS" } })).toMatch(/about 12 minutes/);
+    // A limit that waiting won't lift keeps its own reason.
+    expect(pressFailedWords({ message: "You have used your 10 refreshes for today.", data: { code: "TOO_MANY_REQUESTS" } })).toBe("You have used your 10 refreshes for today.");
     expect(pressFailedWords({ message: CANT_WRITE_MSG, data: { code: "FORBIDDEN" } })).toBe(CANT_WRITE_MSG);
   });
 
@@ -43,7 +45,8 @@ describe("a press that failed", () => {
   });
 
   it("leaves what nobody pressed alone", () => {
-    expect(pressFailedWords({ message: "x", data: { code: "INTERNAL_SERVER_ERROR", path: "sessionBoard.markCourseWatched" } })).toBeNull();
     expect(quietly.onError()).toBeUndefined();
+    vi.runAllTimers();
+    expect(said).toEqual([]);
   });
 });

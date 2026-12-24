@@ -5,7 +5,7 @@
  * favorite remix to the shared cookbook for review.
  */
 import { Link } from "wouter";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -13,7 +13,7 @@ import { UtensilsCrossed, BookOpen, Sparkles, ChefHat } from "lucide-react";
 
 export function GalleyStrip({ bookingId }: { bookingId?: number | null }) {
   const hauls = trpc.ship.galley.myHauls.useQuery(undefined, { retry: false });
-  const remixes = trpc.ship.galley.myRemixes.useQuery(undefined, { retry: false });
+  const remixes = honest(trpc.ship.galley.myRemixes.useQuery(undefined, { retry: false }));
   const publish = trpc.ship.galley.publishToCookbook.useMutation();
   const utils = trpc.useUtils();
 
@@ -44,8 +44,8 @@ export function GalleyStrip({ bookingId }: { bookingId?: number | null }) {
         your best dishes can join the ship's cookbook.
       </p>
 
-      {remixes.isError && !remixes.data ? (
-        <DidNotLoad className="text-foreground" onRetry={() => remixes.refetch()} retrying={remixes.isFetching}>Your remixes didn't load.</DidNotLoad>
+      {remixes.failed ? (
+        <DidNotLoad className="text-foreground" query={remixes}>Your remixes didn't load.</DidNotLoad>
       ) : voyageRemixes.length === 0 ? (
         <p className="text-sm text-muted-foreground">No remixes yet. Log a market haul in the Galley and remix it into your first dish.</p>
       ) : (

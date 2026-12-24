@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { GITHUB_LINK_PARAM, GITHUB_LINKING_WORKS, readGithubLink } from "@shared/githubLink";
 import { Button } from "@/components/ui/button";
@@ -217,7 +218,7 @@ function RoleCard({ role, onChanged }: { role: Role; onChanged: () => void }) {
 }
 
 export function ProfileCallTasksTab() {
-  const query = trpc.bounties.listMine.useQuery({ limit: 100 }, { staleTime: 30_000 });
+  const query = honest(trpc.bounties.listMine.useQuery({ limit: 100 }, { staleTime: 30_000 }));
   const githubQuery = trpc.playerProfiles.getMyGithub.useQuery(undefined, { staleTime: 60_000 });
   const unlinkGithub = trpc.playerProfiles.unlinkGithub.useMutation({ onSuccess: () => githubQuery.refetch() });
 
@@ -305,7 +306,9 @@ export function ProfileCallTasksTab() {
         </p>
       )}
 
-      {!query.isLoading && roles.length === 0 && (
+      {query.failed ? (
+        <DidNotLoad className="text-white" query={query}>Your roles didn't load. They are safe.</DidNotLoad>
+      ) : !query.isLoading && roles.length === 0 && (
         <div className="rounded-xl border border-dashed border-white/15 p-8 text-center text-white/70 text-sm">
           No bounty roles yet. Claim an open role from the Opportunity board, or propose a bounty to get started.
         </div>

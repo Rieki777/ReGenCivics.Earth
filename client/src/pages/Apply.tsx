@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FileUpload } from "@/components/FileUpload";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { ProjectToolsPicker } from "@/components/ProjectToolsPicker";
 import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, Loader2, Save, MapPin, Map as MapIcon, HelpCircle } from "lucide-react";
@@ -858,9 +859,9 @@ export default function Apply() {
   }, [formData]);
 
   const utils = trpc.useUtils();
-  const createMutation = trpc.applications.create.useMutation();
-  const updateMutation = trpc.applications.update.useMutation();
-  const submitMutation = trpc.applications.submit.useMutation();
+  const createMutation = trpc.applications.create.useMutation(quietly);
+  const updateMutation = trpc.applications.update.useMutation(quietly);
+  const submitMutation = trpc.applications.submit.useMutation(quietly);
 
   const totalSteps = APPLY_STEPS.length;
 

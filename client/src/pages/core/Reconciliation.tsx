@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Link } from "wouter";
+import { quietly } from "@/lib/pressFailed";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useCoreSeo } from "./useCoreSeo";
 import CoreImage from "./CoreImage";
@@ -26,9 +28,10 @@ export default function Reconciliation() {
   const canAccept = roles.data?.canAcceptPayments === true;
   const canMake = roles.data?.canMakePayments === true;
 
-  const recon = trpc.churchDonations.getReconciliation.useQuery(undefined, { enabled: canAccept });
+  const recon = honest(trpc.churchDonations.getReconciliation.useQuery(undefined, { enabled: canAccept }));
   const utils = trpc.useUtils();
   const recordPayout = trpc.churchDonations.recordPayout.useMutation({
+    ...quietly,
     onSuccess: () => {
       setAmount(""); setPurpose(""); setDest("");
       utils.churchDonations.getReconciliation.invalidate();
@@ -133,7 +136,9 @@ export default function Reconciliation() {
                 </span>
               </div>
             ))}
-            {(recon.data?.donations ?? []).length === 0 && <div className="row"><span className="v">No donations yet.</span></div>}
+            {recon.failed ? (
+              <DidNotLoad className="" query={recon}>The donations didn't load.</DidNotLoad>
+            ) : (recon.data?.donations ?? []).length === 0 && <div className="row"><span className="v">No donations yet.</span></div>}
           </div>
 
           <h2 className="center" style={{ marginTop: 40 }}>Payouts</h2>
@@ -144,7 +149,9 @@ export default function Reconciliation() {
                 <span className="v">{p.purpose} · {p.status}</span>
               </div>
             ))}
-            {(recon.data?.payouts ?? []).length === 0 && <div className="row"><span className="v">No payouts recorded yet.</span></div>}
+            {recon.failed ? (
+              <DidNotLoad className="" query={recon}>The payouts didn't load.</DidNotLoad>
+            ) : (recon.data?.payouts ?? []).length === 0 && <div className="row"><span className="v">No payouts recorded yet.</span></div>}
           </div>
         </div>
       </section>

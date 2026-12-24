@@ -5,6 +5,7 @@
  */
 
 import React, { useState } from 'react';
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from '@/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { 
@@ -73,7 +74,7 @@ export default function ContributionAggregation({
   const currencySymbol = currencySymbols[currency] || '$';
   
   // Fetch proposals for this project
-  const proposalsQuery = trpc.crowdPoolingProposals.getByProject.useQuery({ projectId });
+  const proposalsQuery = honest(trpc.crowdPoolingProposals.getByProject.useQuery({ projectId }));
   const updateStatusMutation = trpc.crowdPoolingProposals.updateStatus.useMutation({
     onSuccess: () => {
       toast.success('Proposal status updated');
@@ -303,7 +304,9 @@ export default function ContributionAggregation({
       
       {/* Proposals List */}
       <div className="space-y-3">
-        {filteredProposals.length === 0 ? (
+        {proposalsQuery.failed ? (
+          <DidNotLoad query={proposalsQuery}>The proposals didn't load.</DidNotLoad>
+        ) : filteredProposals.length === 0 ? (
           <div className="text-center py-8 text-[#1a472a]/80">
             No {filterStatus === 'all' ? '' : filterStatus} proposals yet.
           </div>

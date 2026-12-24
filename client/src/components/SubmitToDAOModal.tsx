@@ -13,6 +13,7 @@ import { PanelLayer } from "@/components/PanelLayer";
 import { usePanel } from "@/hooks/usePanel";
 import { useLocation } from "wouter";
 import { X, ExternalLink, Link2, Leaf, AlertCircle, LogIn, Video, FileText } from "lucide-react";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
@@ -70,6 +71,7 @@ export function SubmitToDAOModal({
   const logCompletion = trpc.quest.logCompletion.useMutation();
 
   const createBridge = trpc.hyphaBridge.createFromQuest.useMutation({
+    ...quietly,
     onSuccess(data) {
       onClose();
       navigate(data.bridgeUrl.replace(window.location.origin, ""));

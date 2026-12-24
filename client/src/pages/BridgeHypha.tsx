@@ -12,7 +12,7 @@
  */
 import { useParams, Link } from "wouter";
 import { useState } from "react";
-import { DidNotLoad, loadFailed } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { quietly } from "@/lib/pressFailed";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -31,7 +31,7 @@ export default function BridgeHypha() {
   const bridgeKey = params.bridgeKey ?? "";
   const [redirecting, setRedirecting] = useState(false);
 
-  const bridgeQuery = trpc.hyphaBridge.get.useQuery({ bridgeKey }, { enabled: bridgeKey.length >= 6 });
+  const bridgeQuery = honest(trpc.hyphaBridge.get.useQuery({ bridgeKey }, { enabled: bridgeKey.length >= 6 }));
   const redirectQuery = trpc.hyphaBridge.buildRedirectUrl.useQuery(
     { bridgeKey },
     { enabled: bridgeKey.length >= 6 },
@@ -52,15 +52,15 @@ export default function BridgeHypha() {
     );
   }
 
-  if (loadFailed(bridgeQuery.error)) {
+  if (bridgeQuery.unanswered) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#0d2818]">
-        <DidNotLoad className="text-white" onRetry={() => bridgeQuery.refetch()} retrying={bridgeQuery.isFetching}>This page didn't load. What you were carrying over to Hypha is safe.</DidNotLoad>
+        <DidNotLoad className="text-white" query={bridgeQuery}>This page didn't load. What you were carrying over to Hypha is safe.</DidNotLoad>
       </div>
     );
   }
 
-  if (bridgeQuery.isError || !bridgeQuery.data) {
+  if (bridgeQuery.failed || !bridgeQuery.data) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-[#0d2818] via-[#1a472a] to-[#0d2818] flex flex-col items-center justify-center text-center px-4">
         <AlertCircle className="w-10 h-10 text-amber-400 mb-3" />

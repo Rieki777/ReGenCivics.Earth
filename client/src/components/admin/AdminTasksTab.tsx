@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { RewardAmount } from "@/components/bounty/RewardAmount";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -265,7 +265,7 @@ function ReviewCard({ bounty, onChanged }: { bounty: ReviewBounty; onChanged: ()
 export function AdminTasksTab() {
   const [filter, setFilter] = useState<"proposals" | "held_payouts" | "review" | "all">("proposals");
 
-  const queue = trpc.bounties.adminQueue.useQuery({ filter, limit: 50 }, { staleTime: 30_000 });
+  const queue = honest(trpc.bounties.adminQueue.useQuery({ filter, limit: 50 }, { staleTime: 30_000 }));
   const data = queue.data ?? { bounties: [], heldRoles: [], reviewBounties: [] };
   const { bounties: proposals, heldRoles, reviewBounties } = data as {
     bounties: Bounty[];
@@ -342,10 +342,10 @@ export function AdminTasksTab() {
                 {heldRoles.map((r) => <HeldPayoutCard key={r.id} role={r} onChanged={refetch} />)}
               </section>
             )}
-            {queue.isError && !queue.data && (
-              <DidNotLoad onRetry={() => queue.refetch()} retrying={queue.isFetching}>The queue didn't load, so there may be something in it.</DidNotLoad>
+            {queue.failed && (
+              <DidNotLoad query={queue}>The queue didn't load, so there may be something in it.</DidNotLoad>
             )}
-            {!queue.isError && proposals.length === 0 && heldRoles.length === 0 && reviewBounties.length === 0 && (
+            {!queue.failed && proposals.length === 0 && heldRoles.length === 0 && reviewBounties.length === 0 && (
               <p className="text-sm text-[#1a472a]/75 py-6 text-center">
                 Nothing in the queue. Proposed bounties from players appear here for review.
               </p>

@@ -5,7 +5,7 @@
  */
 import { useState, useEffect } from "react";
 import { Users, X, ExternalLink, Leaf } from "lucide-react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { PanelLayer } from "@/components/PanelLayer";
 import { usePanel } from "@/hooks/usePanel";
 import { trpc } from "@/lib/trpc";
@@ -41,7 +41,7 @@ export function QuestArtifactsGallery() {
     return () => window.removeEventListener('open-quest-gallery', handler);
   }, []);
 
-  const completions = trpc.quest.recentCompletions.useQuery({ limit: 20 }, { enabled: open });
+  const completions = honest(trpc.quest.recentCompletions.useQuery({ limit: 20 }, { enabled: open }));
   const activeCounts = trpc.quest.activeCountPerQuest.useQuery(undefined, { enabled: open });
 
   const totalActive = Object.values(activeCounts.data ?? {}).reduce((a, b) => a + b, 0);
@@ -98,8 +98,8 @@ export function QuestArtifactsGallery() {
                 <p className="text-white/70 text-xs font-semibold uppercase tracking-wider mb-3">Recent completions</p>
                 {completions.isLoading ? (
                   <p className="text-white/70 text-sm text-center py-6">Loading...</p>
-                ) : completions.isError && !completions.data ? (
-                  <DidNotLoad className="text-white" onRetry={() => completions.refetch()} retrying={completions.isFetching}>The completions didn't load.</DidNotLoad>
+                ) : completions.failed ? (
+                  <DidNotLoad className="text-white" query={completions}>The completions didn't load.</DidNotLoad>
                 ) : completions.data?.length === 0 ? (
                   <div className="text-center py-8">
                     <p className="text-white/60 text-sm">No completions yet.</p>

@@ -4,7 +4,8 @@
  * highest-voted song is added to the Hymn Book.
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
+import { pressFailed, quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useAudio, PLAYLIST } from "@/contexts/AudioContext";
@@ -19,13 +20,14 @@ export default function HymnBook() {
   const { isAuthenticated } = useAuth();
   const audio = useAudio();
   const utils = trpc.useUtils();
-  const list = trpc.songs.list.useQuery(undefined, { staleTime: 60_000 });
+  const list = honest(trpc.songs.list.useQuery(undefined, { staleTime: 60_000 }));
   const myVote = trpc.songs.myVote.useQuery(undefined, {
     enabled: isAuthenticated,
     staleTime: 60_000,
   });
 
   const submit = trpc.songs.submit.useMutation({
+    ...quietly,
     onSuccess: () => {
       utils.songs.list.invalidate();
       setForm({ title: "", artist: "", audioUrl: "", description: "" });
@@ -54,7 +56,8 @@ export default function HymnBook() {
       );
       return { prevList, prevVote };
     },
-    onError: (_err, _vars, rollback) => {
+    onError: (err, _vars, rollback) => {
+      pressFailed(err);
       if (rollback) {
         utils.songs.list.setData(undefined, rollback.prevList);
         utils.songs.myVote.setData(undefined, rollback.prevVote);
@@ -308,8 +311,8 @@ export default function HymnBook() {
 
             {list.isLoading ? (
               <p className="text-white/60">Loading…</p>
-            ) : list.isError && !list.data ? (
-              <DidNotLoad className="text-white" onRetry={() => list.refetch()} retrying={list.isFetching}>The songs didn't load.</DidNotLoad>
+            ) : list.failed ? (
+              <DidNotLoad className="text-white" query={list}>The songs didn't load.</DidNotLoad>
             ) : (list.data?.length ?? 0) === 0 ? (
               <p className="text-white/60">No submissions yet. Be the first.</p>
             ) : (

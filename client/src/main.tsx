@@ -69,7 +69,6 @@ if (import.meta.env.VITE_SENTRY_DSN) {
   window.addEventListener("keydown", initSentry, { once: true });
   setTimeout(initSentry, 10_000);
 }
-import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { UNAUTHED_ERR_MSG } from '@shared/const';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -79,7 +78,7 @@ import superjson from "superjson";
 import App from "./App";
 import { ServiceWorkerRegister } from "./components/ServiceWorkerRegister";
 import { getLoginUrl } from "./const";
-import { pressFailed } from "@/lib/pressFailed";
+import { queryDefaults } from "@/lib/queryDefaults";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { GoogleTranslateProvider } from "@/components/GoogleTranslate";
 import "./index.css";
@@ -89,27 +88,7 @@ import "./index.css";
 import "@/components/PathCardImage.css";
 
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      // Keep data fresh for 60s, prevents redundant refetches on tab switch / navigation
-      staleTime: 60_000,
-      // Keep unused query data in cache for 5 minutes
-      gcTime: 5 * 60_000,
-      // Don't retry on 4xx errors (auth failures, not-found), only on network errors
-      retry: (failureCount, error: unknown) => {
-        if (error instanceof Error && error.message.includes("UNAUTHORIZED")) return false;
-        if (error instanceof Error && error.message.includes("FORBIDDEN")) return false;
-        if (error instanceof Error && error.message.includes("NOT_FOUND")) return false;
-        return failureCount < 2;
-      },
-    },
-    mutations: {
-      // Only for presses that bring no onError of their own.
-      onError: pressFailed,
-    },
-  },
-});
+const queryClient = new QueryClient({ defaultOptions: queryDefaults });
 
 // A save or an upload on its way to the server is unsent work: a reload now
 // would cut it off (lib/unsentWords.ts). Uploads go through tRPC mutations.

@@ -93,8 +93,8 @@ export default function OfferStatus() {
   }, []);
 
   const viewMutation = trpc.offerStatus.view.useMutation(quietly);
-  const withdrawMutation = trpc.offerStatus.withdraw.useMutation();
-  const replyMutation = trpc.offerStatus.reply.useMutation();
+  const withdrawMutation = trpc.offerStatus.withdraw.useMutation(quietly);
+  const replyMutation = trpc.offerStatus.reply.useMutation(quietly);
 
   const [state, setState] = useState<"loading" | "ready" | "bad" | "error">(wellFormed ? "loading" : "bad");
   const [view, setView] = useState<OfferView | null>(null);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,7 +42,8 @@ function transcriptSourceLabel(source: string | null | undefined): string | null
 }
 
 export function AdminRecordingsTab() {
-  const { data: recs = [], refetch, isLoading, isError: recsFailed, isFetching: recsTrying } = trpc.recordings.adminList.useQuery();
+  const recsQuery = honest(trpc.recordings.adminList.useQuery());
+  const { data: recs = [], refetch, isLoading, failed: recsFailed } = recsQuery;
   const youtube = trpc.recordings.youtubeConnection.useQuery();
   const updateMutation = trpc.recordings.update.useMutation({ onSuccess: () => refetch() });
   const sendEmailMutation = trpc.recordings.sendEmail.useMutation({
@@ -180,8 +181,8 @@ export function AdminRecordingsTab() {
 
       {isLoading && <div className="text-[#1a472a]/85">Loading recordings…</div>}
 
-      {recsFailed && recs.length === 0 && (
-        <DidNotLoad onRetry={() => refetch()} retrying={recsTrying}>The recordings didn't load.</DidNotLoad>
+      {recsFailed && (
+        <DidNotLoad query={recsQuery}>The recordings didn't load.</DidNotLoad>
       )}
       {!recsFailed && !isLoading && recs.length === 0 && (
         <Card>

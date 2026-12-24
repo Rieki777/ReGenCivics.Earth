@@ -3,7 +3,7 @@
  * Full CRUD for game_variables with categories, search, inline editing, history log.
  */
 import { useState } from "react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,9 +18,10 @@ export function AdminGameVariables() {
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
 
-  const { data: variables = [], refetch, isLoading, isError: variablesFailed, isFetching: variablesTrying } = trpc.game.listVariables.useQuery(
+  const variablesQuery = honest(trpc.game.listVariables.useQuery(
     selectedCategory ? { category: selectedCategory } : undefined
-  );
+  ));
+  const { data: variables = [], refetch, isLoading, failed: variablesFailed } = variablesQuery;
 
   const updateMutation = trpc.game.updateVariable.useMutation({
     onSuccess: () => {
@@ -74,8 +75,8 @@ export function AdminGameVariables() {
       <CardContent>
         {isLoading ? (
           <p className="text-white/60 text-sm text-center py-8">Loading variables...</p>
-        ) : variablesFailed && variables.length === 0 ? (
-          <DidNotLoad className="text-white" onRetry={() => refetch()} retrying={variablesTrying}>The variables didn't load.</DidNotLoad>
+        ) : variablesFailed ? (
+          <DidNotLoad className="text-white" query={variablesQuery}>The variables didn't load.</DidNotLoad>
         ) : filtered.length === 0 ? (
           <p className="text-white/60 text-sm text-center py-8">No variables found</p>
         ) : (

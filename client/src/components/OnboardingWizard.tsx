@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -282,7 +283,7 @@ export function OnboardingWizard({ user }: OnboardingWizardProps) {
   const [role, setRole] = useState<Role | null>(null);
   const [focusAreas, setFocusAreas] = useState<FocusArea[]>([]);
 
-  const updateProfileMutation = trpc.userProfiles.updateProfile.useMutation();
+  const updateProfileMutation = trpc.userProfiles.updateProfile.useMutation(quietly);
 
   // Determine visibility on mount
   useEffect(() => {

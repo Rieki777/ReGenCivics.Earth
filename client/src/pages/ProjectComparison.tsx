@@ -19,7 +19,7 @@ import { formatCloseDate, progressLines, type CampaignProgressSummary } from '@s
 import { defaultCrowdpoolOpening } from '@shared/crowdpoolCalendar';
 import { campaignRedirectTarget } from '@shared/projectKey';
 import { decodeBasicEntities } from '@shared/htmlText';
-import { DidNotLoad } from '@/components/DidNotLoad';
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { makeCurrencyFormatter } from '@/lib/needDisplay';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -71,7 +71,8 @@ export default function ProjectComparison() {
   const [selectedProjects, setSelectedProjects] = useState<number[]>([]);
   const [showProjectSelector, setShowProjectSelector] = useState(false);
 
-  const { data: campaignRows, isLoading, isError: campaignsFailed, isFetching: campaignsTrying, refetch: campaignsAgain } = trpc.campaigns.list.useQuery({});
+  const campaignsQuery = honest(trpc.campaigns.list.useQuery({}));
+  const { data: campaignRows, isLoading, failed: campaignsFailed } = campaignsQuery;
 
   const campaigns = useMemo<CompareCampaign[]>(() => {
     return (campaignRows ?? [])
@@ -196,8 +197,8 @@ export default function ProjectComparison() {
         )}
 
         {/* Empty state: no campaigns in the database yet */}
-        {campaignsFailed && !campaignRows && (
-          <DidNotLoad onRetry={() => campaignsAgain()} retrying={campaignsTrying}>The campaigns didn't load.</DidNotLoad>
+        {campaignsFailed && (
+          <DidNotLoad query={campaignsQuery}>The campaigns didn't load.</DidNotLoad>
         )}
         {!campaignsFailed && !isLoading && campaigns.length === 0 && (
           <Card className="p-12 text-center bg-white border-[#7dd87d]/30">

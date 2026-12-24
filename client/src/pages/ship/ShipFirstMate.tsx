@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { FormCompanion } from "@/components/companion";
@@ -93,8 +94,8 @@ export function FirstMateQuickCustomize({
   /** Fires when a real chart lands, so the host can retire its rough chart. */
   onItinerary?: (itinerary: Itinerary) => void;
 }) {
-  const start = trpc.ship.concierge.start.useMutation();
-  const generate = trpc.ship.concierge.generate.useMutation();
+  const start = trpc.ship.concierge.start.useMutation(quietly);
+  const generate = trpc.ship.concierge.generate.useMutation(quietly);
   const chat = trpc.ship.concierge.chat.useMutation();
 
   const [sessionId, setSessionId] = useState<number | null>(null);

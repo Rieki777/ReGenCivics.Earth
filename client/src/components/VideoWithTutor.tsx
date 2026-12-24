@@ -9,6 +9,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, MessageCircleQuestion, Send, Sparkles } from "lucide-react";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import VideoEmbed from "@/components/VideoEmbed";
 
@@ -78,7 +79,7 @@ export default function VideoWithTutor({ url, title, className = "" }: VideoWith
     { videoId: videoId ?? "" },
     { enabled: Boolean(videoId), staleTime: 10 * 60 * 1000 }
   );
-  const askMutation = trpc.videoTutor.ask.useMutation();
+  const askMutation = trpc.videoTutor.ask.useMutation(quietly);
 
   useEffect(() => {
     if (!videoId || !playerHostRef.current) return;

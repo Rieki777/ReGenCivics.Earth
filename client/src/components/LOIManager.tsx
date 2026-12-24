@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +15,8 @@ export function LOIManager() {
   const [selectedLOI, setSelectedLOI] = useState<any>(null);
   const [detailOpen, setDetailOpen] = useState(false);
 
-  const { data: lois, isLoading, isError, isFetching, refetch } = trpc.loi.list.useQuery();
+  const loisQuery = honest(trpc.loi.list.useQuery());
+  const { data: lois, isLoading, failed, refetch } = loisQuery;
   const { data: stats } = trpc.loi.stats.useQuery();
   const updateStatus = trpc.loi.updateStatus.useMutation({
     onSuccess: () => {
@@ -142,8 +143,8 @@ export function LOIManager() {
           <CardDescription>Newest first</CardDescription>
         </CardHeader>
         <CardContent>
-          {isError ? (
-            <DidNotLoad onRetry={() => refetch()} retrying={isFetching}>The letters didn't load, so there may be some waiting.</DidNotLoad>
+          {failed ? (
+            <DidNotLoad query={loisQuery}>The letters didn't load, so there may be some waiting.</DidNotLoad>
           ) : !lois || lois.length === 0 ? (
             <div className="text-center py-12 text-[#1a472a]/80">
               <FileText className="w-12 h-12 mx-auto mb-4 opacity-50" />

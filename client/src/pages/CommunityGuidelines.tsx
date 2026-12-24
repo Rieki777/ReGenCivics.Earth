@@ -7,7 +7,7 @@
 import { useState, useMemo, useRef, useEffect, type MutableRefObject } from "react";
 import { Link } from "wouter";
 import { ArrowLeft, ChevronUp, MessageCircle, Plus, X, Send, Shield, CheckCircle2, Clock } from "lucide-react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { SEO } from "@/components/SEO";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
@@ -107,7 +107,7 @@ export default function CommunityGuidelines() {
   const draft = useRef<AgreementDraft>(EMPTY_DRAFT);
 
   const ratifiedQuery = trpc.agreements.list.useQuery({ status: 'ratified', sortBy: 'newest' });
-  const proposalsQuery = trpc.agreements.list.useQuery({ status: 'open', sortBy });
+  const proposalsQuery = honest(trpc.agreements.list.useQuery({ status: 'open', sortBy }));
   const myVotesQuery = trpc.agreements.myVotes.useQuery(undefined, { enabled: isAuthenticated });
 
   const createMutation = trpc.agreements.create.useMutation({
@@ -306,8 +306,8 @@ export default function CommunityGuidelines() {
                 </div>
               ))}
             </div>
-          ) : proposalsQuery.isError && !proposalsQuery.data ? (
-            <DidNotLoad className="text-white" onRetry={() => proposalsQuery.refetch()} retrying={proposalsQuery.isFetching}>The open proposals didn't load.</DidNotLoad>
+          ) : proposalsQuery.failed ? (
+            <DidNotLoad className="text-white" query={proposalsQuery}>The open proposals didn't load.</DidNotLoad>
           ) : proposals.length === 0 ? (
             <div className="text-center py-12 bg-white/5 rounded-2xl border border-white/10">
               <Shield className="w-10 h-10 text-white/70 mx-auto mb-3" />

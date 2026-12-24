@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,7 +36,8 @@ export function CrowdPoolingProjectsManager() {
   });
 
   const utils = trpc.useUtils();
-  const { data: projects, isLoading, isError: projectsFailed, isFetching: projectsTrying, refetch: projectsAgain } = trpc.crowdPoolingProjects.list.useQuery();
+  const projectsQuery = honest(trpc.crowdPoolingProjects.list.useQuery());
+  const { data: projects, isLoading, failed: projectsFailed } = projectsQuery;
   const createMutation = trpc.crowdPoolingProjects.create.useMutation({
     onSuccess: () => {
       utils.crowdPoolingProjects.list.invalidate();
@@ -306,8 +307,8 @@ export function CrowdPoolingProjectsManager() {
           <div className="flex items-center justify-center py-12">
             <Loader2 className="w-8 h-8 animate-spin text-[#1a472a]" />
           </div>
-        ) : projectsFailed && !projects ? (
-          <DidNotLoad onRetry={() => projectsAgain()} retrying={projectsTrying}>The projects didn't load.</DidNotLoad>
+        ) : projectsFailed ? (
+          <DidNotLoad query={projectsQuery}>The projects didn't load.</DidNotLoad>
         ) : !projects || projects.length === 0 ? (
           <div className="text-center py-12 text-[#1a472a]/80">
             <Users className="w-12 h-12 mx-auto mb-4 opacity-30" />

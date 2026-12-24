@@ -3,7 +3,7 @@
  * Shows user's forum activity, stats, and profile info
  */
 
-import { DidNotLoad, loadFailed } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { decodeEntities } from "@/utils/sanitize";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -31,7 +31,7 @@ export default function UserForumProfile() {
   const [location, setLocationVal] = useState('');
   const [website, setWebsite] = useState('');
 
-  const profileQuery = trpc.forum.userProfile.useQuery({ userId }, { enabled: userId > 0 });
+  const profileQuery = honest(trpc.forum.userProfile.useQuery({ userId }, { enabled: userId > 0 }));
   const updateProfileMutation = trpc.forum.updateProfile.useMutation({
     onSuccess: () => {
       setIsEditing(false);
@@ -56,10 +56,10 @@ export default function UserForumProfile() {
     return <TaoSpinner fullPage size={72} />;
   }
 
-  if (loadFailed(profileQuery.error)) {
+  if (profileQuery.unanswered) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#0d2818]">
-        <DidNotLoad className="text-white" onRetry={() => profileQuery.refetch()} retrying={profileQuery.isFetching}>This profile didn't load.</DidNotLoad>
+        <DidNotLoad className="text-white" query={profileQuery}>This profile didn't load.</DidNotLoad>
       </div>
     );
   }

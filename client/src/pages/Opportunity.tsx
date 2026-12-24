@@ -65,6 +65,7 @@ import {
 import { COOP, COOP_LINEAGE_HEADING } from "@shared/fund";
 import { CAPITAL_TYPES, type CapitalType } from "@shared/capitals";
 import { CAPITAL_COLORS } from "@shared/crowdpoolingTaxonomy";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useThrottledScroll } from "@/hooks/useThrottledScroll";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -844,6 +845,7 @@ function CoopUpdates() {
   const [email, setEmail] = useState("");
   const [done, setDone] = useState(false);
   const subscribeMutation = trpc.newsletter.subscribe.useMutation({
+    ...quietly,
     onSuccess: () => setDone(true),
   });
 

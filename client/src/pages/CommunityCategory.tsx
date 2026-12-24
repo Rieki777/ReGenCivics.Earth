@@ -7,7 +7,7 @@ import {
   MessageCircle, ArrowLeft, Plus, Eye, Clock, Heart,
   ChevronRight, Pin, Lock, UserPlus, BookOpen, Users, MapPin
 } from "lucide-react";
-import { DidNotLoad, loadFailed } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { TaoSpinner } from "@/components/TaoSpinner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -106,15 +106,17 @@ export default function CommunityCategory() {
   const [, navigate] = useLocation();
   const [alreadySubscribed] = useState(() => isNewsletterSubscribed());
 
-  const { data: category, isLoading: catLoading, error: catError, isFetching: catTrying, refetch: catAgain } = trpc.forum.categoryBySlug.useQuery(
+  const catQuery = honest(trpc.forum.categoryBySlug.useQuery(
     { slug: slug || '' },
     { enabled: !!slug }
-  );
+  ));
+  const { data: category, isLoading: catLoading } = catQuery;
 
-  const { data: postsResult, isLoading: postsLoading, isError: postsFailed, isFetching: postsTrying, refetch: postsAgain } = trpc.forum.posts.useQuery(
+  const postsQuery = honest(trpc.forum.posts.useQuery(
     { categoryId: category?.id, limit: 50 },
     { enabled: !!category?.id }
-  );
+  ));
+  const { data: postsResult, isLoading: postsLoading, failed: postsFailed } = postsQuery;
   const posts = postsResult?.posts;
 
   const isAdmin = user?.role === 'admin' || user?.role === 'superadmin';
@@ -171,10 +173,10 @@ export default function CommunityCategory() {
     return <TaoSpinner fullPage size={72} />;
   }
 
-  if (loadFailed(catError)) {
+  if (catQuery.unanswered) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#0d2818]">
-        <DidNotLoad className="text-white" onRetry={() => catAgain()} retrying={catTrying}>This topic didn't load.</DidNotLoad>
+        <DidNotLoad className="text-white" query={catQuery}>This topic didn't load.</DidNotLoad>
       </div>
     );
   }
@@ -298,8 +300,8 @@ export default function CommunityCategory() {
               </div>
             ))}
           </div>
-        ) : postsFailed && !posts?.length ? (
-          <DidNotLoad onRetry={() => postsAgain()} retrying={postsTrying}>The threads didn't load.</DidNotLoad>
+        ) : postsFailed ? (
+          <DidNotLoad query={postsQuery}>The threads didn't load.</DidNotLoad>
         ) : !posts || posts.length === 0 ? (
           <div className="text-center py-16">
             <MessageCircle className="w-16 h-16 text-[#4a7c59]/20 mx-auto mb-4" />

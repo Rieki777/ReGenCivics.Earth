@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { Wrench, Sparkles, ExternalLink, Loader2, Users, Search, X, Handshake, Sprout } from "lucide-react";
 import { usedByLine } from "@shared/toolLibrary";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { SEO } from "@/components/SEO";
 import { AnimatedSection } from "@/components/AnimatedSection";
 import { Button } from "@/components/ui/button";
@@ -77,7 +77,7 @@ export default function ToolsLibrary() {
   const [matcherInput, setMatcherInput] = useState("");
   const [showMatcher, setShowMatcher] = useState(false);
 
-  const { data: tools = [], isLoading, isError: toolsFailed, isFetching: toolsTrying, refetch: toolsAgain } = trpc.tools.list.useQuery(
+  const toolsQuery = honest(trpc.tools.list.useQuery(
     {
       categorySlug: activeCategory || undefined,
       pricingModel: pricing || undefined,
@@ -85,7 +85,8 @@ export default function ToolsLibrary() {
       sort: sortBy === "popular" ? "clicks" : sortBy === "newest" ? "newest" : "alpha",
     },
     { staleTime: 30_000 }
-  );
+  ));
+  const { data: tools = [], isLoading, failed: toolsFailed } = toolsQuery;
 
   // Only categories with a tool in them, so no choice leads to an empty page.
   const { data: categories = [] } = trpc.tools.categories.useQuery(undefined, { staleTime: 300_000 });
@@ -307,8 +308,8 @@ export default function ToolsLibrary() {
           <div className="flex justify-center py-20">
             <TaoSpinner size={48} />
           </div>
-        ) : toolsFailed && tools.length === 0 ? (
-          <DidNotLoad className="text-white" onRetry={() => toolsAgain()} retrying={toolsTrying}>The tools didn't load.</DidNotLoad>
+        ) : toolsFailed ? (
+          <DidNotLoad className="text-white" query={toolsQuery}>The tools didn't load.</DidNotLoad>
         ) : tools.length === 0 ? (
           <div className="text-center py-20 border border-white/8 rounded-2xl bg-white/[0.02]">
             <Wrench className="w-10 h-10 text-white/70 mx-auto mb-3" />

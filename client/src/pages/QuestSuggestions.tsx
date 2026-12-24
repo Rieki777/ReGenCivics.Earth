@@ -4,7 +4,7 @@
  * Ranked by vote count, creating a community-driven quest priority list
  */
 
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -147,7 +147,7 @@ export default function QuestSuggestions() {
     category: '',
   });
 
-  const suggestionsQuery = trpc.quests.suggestions.useQuery({ sortBy });
+  const suggestionsQuery = honest(trpc.quests.suggestions.useQuery({ sortBy }));
   const myVotesQuery = trpc.quests.myVotes.useQuery(undefined, { enabled: isAuthenticated });
   const createMutation = trpc.quests.create.useMutation({
     onSuccess: () => {
@@ -292,8 +292,8 @@ export default function QuestSuggestions() {
                 </div>
               ))}
             </div>
-          ) : suggestionsQuery.isError && !suggestionsQuery.data ? (
-            <DidNotLoad className="text-white" onRetry={() => suggestionsQuery.refetch()} retrying={suggestionsQuery.isFetching}>The suggestions didn't load.</DidNotLoad>
+          ) : suggestionsQuery.failed ? (
+            <DidNotLoad className="text-white" query={suggestionsQuery}>The suggestions didn't load.</DidNotLoad>
           ) : suggestionsQuery.data?.length === 0 ? (
             <div className="text-center py-16">
               <Sparkles className="w-12 h-12 text-[#7dd87d]/75 mx-auto mb-4" />
