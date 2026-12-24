@@ -20,7 +20,7 @@ interface SeasonalDepthCardProps {
 export function SeasonalDepthCard({ quest, isLocked }: SeasonalDepthCardProps) {
   if (isLocked) {
     return (
-      <div className="relative bg-white/60 rounded-xl border-2 border-[#1a472a]/5 shadow-sm opacity-60 pointer-events-none">
+      <div className="relative bg-white/95 rounded-xl border-2 border-dashed border-[#1a472a]/25 shadow-sm pointer-events-none">
         <div className={`relative w-full h-36 bg-gradient-to-br ${ELEMENT_GRADIENTS[quest.element as keyof typeof ELEMENT_GRADIENTS] ?? DEFAULT_ELEMENT_GRADIENT} rounded-t-xl overflow-hidden flex items-center justify-center`}>
           <Lock className="w-8 h-8 text-white/60" />
         </div>

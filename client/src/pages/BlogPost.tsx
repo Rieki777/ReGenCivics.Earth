@@ -26,7 +26,6 @@ import { ShareButton } from "@/components/ShareButton";
 import { NineFormsOfCapital, FraudWarningCallout, ClaimSeedsCTA } from "@/components/blog/SeedsContributionBlocks";
 import { ShipQuestSteps, ShipArticleCTA, ShipPullQuote } from "@/components/blog/ShipArticleBlocks";
 import { WatchTgsCurrie, WatchTgsHamant, SteeringEmotions, ArticleQuestCTA } from "@/components/blog/PlaysArticleBlocks";
-import { ReadingProgressRing, type ReadingProgressRingHandle } from "@/components/blog/ReadingProgressRing";
 import { useThrottledScroll } from "@/hooks/useThrottledScroll";
 
 const SPECIAL_MARKERS: Record<string, React.ReactElement> = {
@@ -149,7 +148,6 @@ export default function BlogPost() {
     tags: Array.isArray(dbArticle.data.tags) ? (dbArticle.data.tags as string[]) : [],
   } : undefined);
   const progressBarRef = useRef<HTMLDivElement>(null);
-  const progressRingRef = useRef<ReadingProgressRingHandle>(null);
   const [tocOpen, setTocOpen] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [editContent, setEditContent] = useState('');
@@ -194,15 +192,13 @@ export default function BlogPost() {
     return headers;
   }, [post, activeContent]);
 
-  // Track scroll progress: measured once a frame, written straight to the bar
-  // and the ring. Kept in state, every scroll event re-rendered the article.
+  // Track scroll progress: measured once a frame, written straight to the bar. Kept in state, every scroll event re-rendered the article.
   const updateScrollProgress = useCallback(() => {
     const windowHeight = window.innerHeight;
     const documentHeight = document.documentElement.scrollHeight;
     const scrollTop = window.scrollY;
     const progress = Math.min(100, Math.max(0, (scrollTop / (documentHeight - windowHeight)) * 100));
     if (progressBarRef.current) progressBarRef.current.style.width = `${progress}%`;
-    progressRingRef.current?.setProgress(progress);
   }, []);
   useThrottledScroll(updateScrollProgress);
 
@@ -272,11 +268,13 @@ export default function BlogPost() {
       </div>
 
       {/* Floating Share button, pinned top-right just below the top nav
-          (z-40, safe-area aware). On mobile a circular reading-progress ring
-          sits directly below it. The flower-of-life command menu is a separate
-          global element (bottom-right) and is intentionally left untouched. */}
+          (z-40, safe-area aware), on screens wide enough that it sits in the
+          margin. Narrower, it lay over every line read past it (live audit,
+          2026-12-24), so there the Share button sits with the post's date and
+          author instead. The reading ring that sat under it on phones went:
+          the back-to-top button carries the page's progress. */}
       <div
-        className="fixed right-4 z-40 flex flex-col items-end gap-3 pointer-events-none"
+        className="fixed right-4 z-40 hidden xl:flex flex-col items-end gap-3 pointer-events-none"
         style={{ top: "calc(env(safe-area-inset-top, 0px) + 73px)" }}
       >
         <ShareButton
@@ -288,8 +286,6 @@ export default function BlogPost() {
           label="Share"
           className="shadow-lg pointer-events-auto"
         />
-        {/* Reading-progress ring — mobile only (desktop uses the TOC panel). */}
-        <ReadingProgressRing ref={progressRingRef} className="md:hidden" />
       </div>
 
       {/* Table of Contents - Collapsible. Sits below the floating Share button
@@ -340,7 +336,7 @@ export default function BlogPost() {
                       href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(post.title)}&url=${encodeURIComponent(pageUrl)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-[#1da1f2]/20 hover:bg-[#1da1f2]/30 text-[#1da1f2] rounded-lg border border-[#1da1f2]/30 hover:border-[#1da1f2]/50 transition-all duration-200 text-xs font-medium"
+                      className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-[#1da1f2]/20 hover:bg-[#1da1f2]/30 text-white rounded-lg border border-[#1da1f2]/30 hover:border-[#1da1f2]/50 transition-all duration-200 text-xs font-medium"
                       title="Share on Twitter"
                     >
                       <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
@@ -352,7 +348,7 @@ export default function BlogPost() {
                       href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(pageUrl)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-[#0a66c2]/20 hover:bg-[#0a66c2]/30 text-[#0a66c2] rounded-lg border border-[#0a66c2]/30 hover:border-[#0a66c2]/50 transition-all duration-200 text-xs font-medium"
+                      className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-[#0a66c2]/20 hover:bg-[#0a66c2]/30 text-white rounded-lg border border-[#0a66c2]/30 hover:border-[#0a66c2]/50 transition-all duration-200 text-xs font-medium"
                       title="Share on LinkedIn"
                     >
                       <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
@@ -380,14 +376,14 @@ export default function BlogPost() {
             decoding="async"
             placeholderColor="#1a472a"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#1a472a] via-[#1a472a]/60 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#1a472a] via-[#1a472a]/80 to-[#1a472a]/45" />
         </div>
         
         <div className="relative z-10 container mx-auto px-4 pb-12">
           <AnimatedSection animation="slide-up">
             <button 
               onClick={() => setLocation('/blog')}
-              className="inline-flex items-center gap-2 text-white/70 hover:text-white mb-6 transition-colors"
+              className="inline-flex items-center gap-2 min-h-6 pointer-coarse:min-h-11 text-white/90 hover:text-white mb-6 transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
               Back to Blog
@@ -401,7 +397,7 @@ export default function BlogPost() {
                 </span>
               )}
               {post.tags.map(tag => (
-                <span key={tag} className="bg-[#7dd87d]/20 backdrop-blur-sm text-[#7dd87d] text-sm font-medium px-3 py-1 rounded-full border border-[#7dd87d]/30">
+                <span key={tag} className="bg-[#0d2818]/80 text-[#9de89d] text-sm font-medium px-3 py-1 rounded-full border border-[#7dd87d]/50">
                   {tag}
                 </span>
               ))}
@@ -411,7 +407,7 @@ export default function BlogPost() {
               {post.title}
             </h1>
             
-            <div className="flex flex-wrap items-center gap-6 text-white/60">
+            <div className="flex flex-wrap items-center gap-6 text-white/85">
               <span className="flex items-center gap-2">
                 <Calendar className="w-5 h-5" />
                 {post.date}
@@ -424,6 +420,15 @@ export default function BlogPost() {
                 <User className="w-5 h-5" />
                 By {post.author}
               </span>
+              <ShareButton
+                where="blog_post"
+                title={post.title}
+                text={post.excerpt}
+                url={pageUrl}
+                variant="soft"
+                label="Share"
+                className="xl:hidden"
+              />
             </div>
           </AnimatedSection>
         </div>
@@ -527,7 +532,7 @@ export default function BlogPost() {
                     href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(post.title)}&url=${encodeURIComponent(pageUrl)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-2 px-4 py-2 bg-[#1da1f2]/20 hover:bg-[#1da1f2]/30 text-[#1da1f2] rounded-lg border border-[#1da1f2]/30 hover:border-[#1da1f2]/50 transition-all duration-200 font-medium text-sm"
+                    className="flex items-center gap-2 pointer-coarse:min-h-11 px-4 py-2 bg-[#1da1f2]/20 hover:bg-[#1da1f2]/30 text-white rounded-lg border border-[#1da1f2]/30 hover:border-[#1da1f2]/50 transition-all duration-200 font-medium text-sm"
                   >
                     <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                       <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
@@ -538,7 +543,7 @@ export default function BlogPost() {
                     href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(pageUrl)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-2 px-4 py-2 bg-[#0a66c2]/20 hover:bg-[#0a66c2]/30 text-[#0a66c2] rounded-lg border border-[#0a66c2]/30 hover:border-[#0a66c2]/50 transition-all duration-200 font-medium text-sm"
+                    className="flex items-center gap-2 pointer-coarse:min-h-11 px-4 py-2 bg-[#0a66c2]/20 hover:bg-[#0a66c2]/30 text-white rounded-lg border border-[#0a66c2]/30 hover:border-[#0a66c2]/50 transition-all duration-200 font-medium text-sm"
                   >
                     <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                       <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
@@ -549,7 +554,7 @@ export default function BlogPost() {
                     href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(pageUrl)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-2 px-4 py-2 bg-[#1da1f2]/20 hover:bg-[#1da1f2]/30 text-[#1da1f2] rounded-lg border border-[#1da1f2]/30 hover:border-[#1da1f2]/50 transition-all duration-200 font-medium text-sm"
+                    className="flex items-center gap-2 pointer-coarse:min-h-11 px-4 py-2 bg-[#1da1f2]/20 hover:bg-[#1da1f2]/30 text-white rounded-lg border border-[#1da1f2]/30 hover:border-[#1da1f2]/50 transition-all duration-200 font-medium text-sm"
                   >
                     <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                       <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
@@ -582,7 +587,7 @@ export default function BlogPost() {
                   </Button>
                 </Link>
                 <Link href="/schedule">
-                  <Button variant="outline" className="border-[#7dd87d]/50 text-[#7dd87d] hover:bg-[#7dd87d]/10">
+                  <Button variant="outline" className="border-[#7dd87d]/50 text-[#9de89d] hover:bg-[#7dd87d]/10">
                     <Compass className="w-4 h-4 mr-2" />
                     Join Open Session
                   </Button>
@@ -626,7 +631,7 @@ export default function BlogPost() {
                         <h3 className="text-lg font-bold text-white mb-2 group-hover:text-[#7dd87d] transition-colors line-clamp-2">
                           {relatedPost.title}
                         </h3>
-                        <p className="text-white/60 text-sm line-clamp-2">{relatedPost.excerpt}</p>
+                        <p className="text-white/80 text-sm line-clamp-2">{relatedPost.excerpt}</p>
                       </div>
                     </div>
                   </Link>
