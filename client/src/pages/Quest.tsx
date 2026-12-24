@@ -618,7 +618,6 @@ type SeasonCarouselProps = {
   unlocks: ReturnType<typeof useQuestUnlocks> | null;
   shouldShowQuest: (id: string) => boolean;
   openQuestDetails: (id: string) => void;
-  hemisphereLoading: boolean;
   currentSeason: string;
   activeSeasonFilter: SeasonKey | "routine" | "epic" | null;
   /** Quest activity state */
@@ -633,7 +632,7 @@ type SeasonCarouselProps = {
 };
 
 function SeasonCarousels({
-  unlocks, shouldShowQuest, openQuestDetails, hemisphereLoading, currentSeason,
+  unlocks, shouldShowQuest, openQuestDetails, currentSeason,
   activeSeasonFilter, activity,
 }: SeasonCarouselProps) {
   const { isQuestCompleted: checkCompleted } = useQuestProgressContext();
@@ -750,7 +749,7 @@ function SeasonCarousels({
                         quest={quest}
                         colorClass={`${palette.cardBorder} bg-white/95 backdrop-blur-sm border-amber-400/40`}
                         onOpenDetails={openQuestDetails}
-                        isGreatNow={!hemisphereLoading && (QUEST_BEST_SEASONS[`quest-${quest.id}`]?.includes(currentSeason) || QUEST_BEST_SEASONS[`quest-${quest.id}`]?.includes("any"))}
+                        isGreatNow={QUEST_BEST_SEASONS[`quest-${quest.id}`]?.includes(currentSeason) || QUEST_BEST_SEASONS[`quest-${quest.id}`]?.includes("any")}
                         activePlayers={activity.counts[`quest-${quest.id}`] ?? 0}
                         isActive={activity.myActiveIds.has(`quest-${quest.id}`)}
                         isAuthenticated={activity.isAuthenticated}
@@ -799,7 +798,7 @@ export default function Quest() {
   const [whyQuestsExpanded, setWhyQuestsExpanded] = useState(false);
   const [showQuestArc, setShowQuestArc] = useState(false);
   const [activeSeasonFilter, setActiveSeasonFilter] = useState<"spring" | "summer" | "fall" | "winter" | "routine" | "epic" | null>(null);
-  const { currentSeason, hemisphere, loading: hemisphereLoading } = useHemisphere();
+  const { currentSeason, hemisphere } = useHemisphere();
   const { isAuthenticated: user } = useAuth();
   const hasEntered = typeof localStorage !== 'undefined' && localStorage.getItem("regen_game_entered") === "true";
   const [showIntro, setShowIntro] = useState(!hasEntered);
@@ -927,9 +926,7 @@ export default function Quest() {
       <section
         className="py-16 text-white"
         style={{
-          background: hemisphereLoading
-            ? "linear-gradient(to bottom, #1a472a, #2d5a3d)"
-            : (SEASON_HERO[currentSeason]?.gradient ?? "linear-gradient(to bottom, #1a472a, #2d5a3d)"),
+          background: SEASON_HERO[currentSeason]?.gradient ?? "linear-gradient(to bottom, #1a472a, #2d5a3d)",
         }}
       >
         <AnimatedSection animation="fade-in" className="container text-center">
@@ -955,43 +952,29 @@ export default function Quest() {
             {pageCopy.quest.hero.line3}
           </p>
 
-          {/* Seasonal tagline + hemisphere toggle.
-              Wrapper has a fixed min-height so the section above doesn't
-              jump when hemisphere data finishes loading. The italic tagline
-              + 8px gap + 44px buttons total ~84px; we reserve 92px to
-              include the bottom margin. Prevents the mobile CLS where the
-              "Welcome to the Quest" badge dropped down once the hemisphere
-              query resolved. */}
-          <div className="mb-8 min-h-[92px] flex items-center justify-center">
-            {!hemisphereLoading && (
-              <div className="flex flex-col items-center gap-2">
-                <p className="text-white/60 text-sm italic">
-                  {pageCopy.quest.hero.seasonalTagline}
-                </p>
-                <div className="flex items-center gap-2.5">
-                  <button
-                    onClick={() => { setHemisphereOverride("northern"); window.location.reload(); }}
-                    className={`text-xs px-4 py-2.5 min-h-[44px] rounded-full border transition-colors ${
-                      hemisphere === "northern"
-                        ? "bg-[#7dd87d] text-[#1a472a] border-[#7dd87d]"
-                        : "bg-white/10 text-white/60 border-white/20 hover:bg-white/20"
-                    }`}
-                  >
-                    {pageCopy.quest.hero.hemisphere.northern}
-                  </button>
-                  <button
-                    onClick={() => { setHemisphereOverride("southern"); window.location.reload(); }}
-                    className={`text-xs px-4 py-2.5 min-h-[44px] rounded-full border transition-colors ${
-                      hemisphere === "southern"
-                        ? "bg-[#7dd87d] text-[#1a472a] border-[#7dd87d]"
-                        : "bg-white/10 text-white/60 border-white/20 hover:bg-white/20"
-                    }`}
-                  >
-                    {pageCopy.quest.hero.hemisphere.southern}
-                  </button>
-                </div>
-              </div>
-            )}
+          {/* Seasonal tagline + hemisphere toggle */}
+          <div className="mb-8 flex flex-col items-center gap-2">
+            <p className="text-white/60 text-sm italic">
+              {pageCopy.quest.hero.seasonalTagline}
+            </p>
+            <div className="flex items-center gap-2.5">
+              {(["northern", "southern"] as const).map((half) => (
+                <button
+                  key={half}
+                  type="button"
+                  aria-pressed={hemisphere === half}
+                  onClick={() => setHemisphereOverride(half)}
+                  className={`inline-flex items-center gap-1.5 text-xs px-4 py-2.5 min-h-[44px] rounded-full border transition-colors ${
+                    hemisphere === half
+                      ? "bg-[#7dd87d] text-[#1a472a] border-[#7dd87d]"
+                      : "bg-white/10 text-white/60 border-white/20 hover:bg-white/20"
+                  }`}
+                >
+                  {hemisphere === half && <Check className="w-3 h-3" aria-hidden="true" />}
+                  {pageCopy.quest.hero.hemisphere[half]}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Quest Spotlight - improvement 18 */}
@@ -1446,7 +1429,6 @@ export default function Quest() {
         unlocks={unlocks}
         shouldShowQuest={shouldShowQuest}
         openQuestDetails={openQuestDetails}
-        hemisphereLoading={hemisphereLoading}
         currentSeason={currentSeason}
         activeSeasonFilter={activeSeasonFilter}
         activity={{
