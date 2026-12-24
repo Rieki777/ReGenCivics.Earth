@@ -1,8 +1,8 @@
 import { PanelLayer } from "@/components/PanelLayer";
 import { usePanel } from "@/hooks/usePanel";
 import { tappedEarly } from "@/lib/firstPaint";
-import { useState, useCallback } from 'react';
-import { ChevronUp, Compass, X } from 'lucide-react';
+import { useState, useCallback, useEffect } from 'react';
+import { ArrowUpRight, ChevronUp, Compass, X } from 'lucide-react';
 import { useThrottledScroll } from '@/hooks/useThrottledScroll';
 
 export interface TocSection {
@@ -12,6 +12,8 @@ export interface TocSection {
 
 export interface TocAction {
   label: string;
+  /** The first action's word on the bar ("Sign"); its full label stays its name for screen readers. */
+  shortLabel?: string;
   href: string;
   icon: React.ElementType;
   external?: boolean;
@@ -33,6 +35,17 @@ export function MobileTableOfContents({ sections, fallbackTitle = 'Sections', ac
   const [isOpen, setIsOpen] = useState(() => tappedEarly("sections"));
   const [currentSection, setCurrentSection] = useState<string>('');
   const panelRef = usePanel(isOpen, () => setIsOpen(false));
+  // The first action sits on the bar beside the section menu; the rest are
+  // the menu's last entries.
+  const [primary, ...more] = actions ?? [];
+
+  // A jump to a section lands below the header and this bar, not under them
+  // (--toc-bar in index.css is the bar's height on a phone, 0 above).
+  useEffect(() => {
+    const els = sections.map((s) => document.getElementById(s.id)).filter((el): el is HTMLElement => !!el);
+    for (const el of els) el.style.scrollMarginTop = "calc(env(safe-area-inset-top, 0px) + var(--top-nav-height, 56px) + var(--toc-bar, 0px) + 0.75rem)";
+    return () => { for (const el of els) el.style.scrollMarginTop = ""; };
+  }, [sections]);
 
   // Detect current section as user scrolls
   const handleScroll = useCallback(() => {
@@ -65,44 +78,40 @@ export function MobileTableOfContents({ sections, fallbackTitle = 'Sections', ac
 
   return (
     <>
-      {/* Sticky Current Section Pill - Mobile Only.
-          Actions stack below the Sections pill on their own row so a
-          page-level floating CTA (e.g. "Tell us you're interested" on
-          /opportunity) can't collide with the pill or get cut off at the
-          right edge. */}
+      {/* The section menu and the first action, in one row on a phone. Three
+          full-width bars (the menu, "Sign a letter of intent", "Book a call")
+          took 156 of 844 pixels under the header, over the headings people
+          were looking for (/fund, 2026-12-23); the rest of the actions are the
+          menu's last entries, and the full buttons are in the page anyway. */}
       <div
         className="fixed left-0 right-0 z-40 md:hidden bg-[#0d2818]/95 backdrop-blur-sm border-b border-[#7dd87d]/20"
         style={{ top: "calc(env(safe-area-inset-top, 0px) + var(--top-nav-height, 56px))" }}
       >
-        <div className="px-4 py-2 space-y-2">
+        <div className="flex items-center gap-2 px-3 py-1">
           <button
             onClick={() => setIsOpen(true)}
             data-fp-tap="sections"
-            className="w-full bg-[#7dd87d]/90 hover:bg-[#7dd87d] backdrop-blur-sm text-[#1a472a] px-4 py-2 rounded-full text-sm font-semibold transition-colors flex items-center justify-center gap-2 min-h-[44px]"
+            className="min-w-0 flex-1 bg-[#7dd87d]/90 hover:bg-[#7dd87d] backdrop-blur-sm text-[#1a472a] px-4 rounded-full text-sm font-semibold transition-colors flex items-center justify-center gap-2 min-h-[44px]"
           >
-            <Compass className="w-4 h-4" />
+            <Compass className="w-4 h-4 shrink-0" />
             <span className="truncate">{currentSectionTitle}</span>
-            <ChevronUp className="w-4 h-4" />
+            <ChevronUp className="w-4 h-4 shrink-0" />
           </button>
-          {actions && actions.length > 0 && (
-            <div className="grid grid-cols-1 gap-2">
-              {actions.map((action) => {
-                const ActionIcon = action.icon;
-                return (
-                  <a
-                    key={action.href}
-                    href={action.href}
-                    target={action.external ? "_blank" : undefined}
-                    rel={action.external ? "noopener noreferrer" : undefined}
-                    className="bg-amber-400 hover:bg-amber-300 text-[#1a472a] px-4 py-2 rounded-full text-sm font-bold transition-colors flex items-center justify-center gap-2 min-h-[44px]"
-                  >
-                    <ActionIcon className="w-4 h-4" />
-                    <span className="truncate">{action.label}</span>
-                  </a>
-                );
-              })}
-            </div>
-          )}
+          {primary && (() => {
+            const PrimaryIcon = primary.icon;
+            return (
+              <a
+                href={primary.href}
+                target={primary.external ? "_blank" : undefined}
+                rel={primary.external ? "noopener noreferrer" : undefined}
+                aria-label={primary.label}
+                className="shrink-0 bg-amber-400 hover:bg-amber-300 text-[#1a472a] px-4 rounded-full text-sm font-bold transition-colors flex items-center justify-center gap-1.5 min-h-[44px]"
+              >
+                <PrimaryIcon className="w-4 h-4" aria-hidden="true" />
+                <span>{primary.shortLabel ?? primary.label}</span>
+              </a>
+            );
+          })()}
         </div>
       </div>
 
@@ -132,28 +141,6 @@ export function MobileTableOfContents({ sections, fallbackTitle = 'Sections', ac
               </button>
             </div>
 
-            {/* Quick Actions */}
-            {actions && actions.length > 0 && (
-              <div className="px-4 pt-3 pb-1 flex gap-2">
-                {actions.map((action, i) => {
-                  const Icon = action.icon;
-                  return (
-                    <a
-                      key={i}
-                      href={action.href}
-                      target={action.external ? '_blank' : undefined}
-                      rel={action.external ? 'noopener noreferrer' : undefined}
-                      className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg bg-amber-400/20 text-amber-300 font-semibold text-sm hover:bg-amber-400/30 transition-colors border border-amber-400/30"
-                      onClick={() => setIsOpen(false)}
-                    >
-                      <Icon className="w-4 h-4" />
-                      {action.label}
-                    </a>
-                  );
-                })}
-              </div>
-            )}
-
             {/* Section List */}
             <div className="px-4 py-3 space-y-2 pb-8">
               {sections.map((section) => (
@@ -169,6 +156,28 @@ export function MobileTableOfContents({ sections, fallbackTitle = 'Sections', ac
                   {section.title}
                 </button>
               ))}
+              {more.map((action) => {
+                const Icon = action.icon;
+                return (
+                  <a
+                    key={action.href}
+                    href={action.href}
+                    target={action.external ? '_blank' : undefined}
+                    rel={action.external ? 'noopener noreferrer' : undefined}
+                    onClick={() => setIsOpen(false)}
+                    className="w-full px-4 py-3 rounded-lg flex items-center gap-2 bg-amber-400/15 text-amber-200 font-semibold border border-amber-400/30 hover:bg-amber-400/25 transition-colors"
+                  >
+                    <Icon className="w-4 h-4" aria-hidden="true" />
+                    {action.label}
+                    {action.external && (
+                      <>
+                        <ArrowUpRight className="ml-auto w-4 h-4" aria-hidden="true" />
+                        <span className="sr-only">(opens in a new tab)</span>
+                      </>
+                    )}
+                  </a>
+                );
+              })}
             </div>
           </div>
         </PanelLayer>
