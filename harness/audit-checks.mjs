@@ -1268,10 +1268,11 @@ export function installAuditLib() {
       if (r.width < 4 || r.height < 4 || r.width > 72 || r.height > 72) continue;
       if (getComputedStyle(el).visibility === "hidden" || opacityOf(el) < 0.05) continue;
       if (el.closest("[aria-modal='true'], [data-sonner-toaster], [role=dialog], [role=alertdialog]")) continue;
+      // Every 8px across it: a handful of points fell between lines and missed
+      // the words a ring sat on (first run, 2026-12-23).
       let words = null;
-      for (const fx of [0.2, 0.5, 0.8]) {
-        for (const fy of [0.2, 0.5, 0.8]) {
-          const [x, y] = [r.left + r.width * fx, r.top + r.height * fy];
+      for (let x = r.left + 2; x < r.right - 1; x += 8) {
+        for (let y = r.top + 2; y < r.bottom - 1; y += 8) {
           if (words || x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
           words = document.elementsFromPoint(x, y).find((under) => root.contains(under) && !el.contains(under) && !pinnedBy(under) && wordsAt(under, x, y)) ?? null;
         }
