@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cdnImg } from "@/lib/utils";
 import { PathCardImage } from "./PathCardImage";
@@ -27,6 +27,17 @@ function card() {
   );
   return screen.getByAltText("The Cooperative") as HTMLImageElement;
 }
+
+it("leaves a tap to the card's link, and shows the other picture only while More is open", () => {
+  const img = card();
+  const tap = createEvent.touchEnd(img);
+  fireEvent(img, tap);
+  // Cancelled, the browser sends no click, and the link never opens.
+  expect(tap.defaultPrevented).toBe(false);
+  expect(img.closest(".path-card-image")).not.toHaveClass("is-tapped");
+  render(<PathCardImage cardId="play" image="/a.png" activatedImage="/b.png" title="ReGen Players" accentColor="#fff" forceActivated />);
+  expect(screen.getByAltText("ReGen Players").closest(".path-card-image")).toHaveClass("is-tapped");
+});
 
 describe("PathCardImage", () => {
   beforeEach(() => window.addEventListener("error", guard, true));
