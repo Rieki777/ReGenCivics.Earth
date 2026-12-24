@@ -337,12 +337,12 @@ type MoreAction =
 
 const MENU_ROW = "min-h-9 gap-2 rounded-md px-2.5 text-sm text-white focus:bg-white/10 focus:text-white pointer-coarse:min-h-11";
 
-function MoreMenu({ what, actions }: { what: string; actions: MoreAction[] }) {
+function MoreMenu({ what, actions, className = "" }: { what: string; actions: MoreAction[]; className?: string }) {
   if (!actions.some((a) => a.kind === "item" || a.kind === "check")) return null;
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <button type="button" className={`${SMALL_ACTION} shrink-0 justify-center max-sm:min-w-9 max-sm:px-0 max-sm:pointer-coarse:min-w-11`} aria-label={`More actions for ${what}`}>
+        <button type="button" className={`${SMALL_ACTION} shrink-0 justify-center max-sm:min-w-9 max-sm:px-0 max-sm:pointer-coarse:min-w-11 ${className}`} aria-label={`More actions for ${what}`}>
           <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
           <span className="max-sm:sr-only">More</span>
         </button>
@@ -722,7 +722,7 @@ const ReplyItem = memo(function ReplyItem({
     <AnimatedSection delay={index * 0.03}>
       {/* No overflow-hidden: on a phone the flag's menu reaches past the
           card's edge, and the card cut "Tend to" and "Hard Stop" off. */}
-      <div id={`reply-${replyId}`} className={`bg-white rounded-xl border border-[#e8e4de] ${isNested ? 'ml-6 md:ml-10' : ''}`}>
+      <div id={`reply-${replyId}`} className={`relative bg-white rounded-xl border border-[#e8e4de] ${isNested ? 'ml-6 md:ml-10' : ''}`}>
         <div className="px-4 py-3 flex items-start gap-3">
           {isNested && (
             <CornerDownRight className="w-4 h-4 text-[#4a7c59]/30 flex-shrink-0 mt-1" />
@@ -734,7 +734,7 @@ const ReplyItem = memo(function ReplyItem({
             size={32}
           />
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-1">
+            <div className="flex items-center gap-2 mb-1 pr-10">
               <span className="font-semibold text-[#1a472a] text-xs" style={{ fontFamily: 'var(--font-display)' }}>
                 {authorName}
               </span>
@@ -823,8 +823,11 @@ const ReplyItem = memo(function ReplyItem({
               )}
             </div>
           </div>
+          {/* Pinned in the card's corner (no-touch-extend keeps it there on
+              phones), so it takes no width from the row of actions below. */}
           <MoreMenu
             what="this reply"
+            className="no-touch-extend absolute right-2 top-2"
             actions={[
               ...(showTranslate && !translated
                 ? [{ kind: "item" as const, label: translating ? "Translating..." : "Translate", icon: Languages, onSelect: () => onTranslate(replyId, content), disabled: translating }]
