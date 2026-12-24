@@ -7,6 +7,8 @@
 import { useState } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Route, Router } from "wouter";
+import { memoryLocation } from "wouter/memory-location";
 
 vi.mock("@/lib/trpc", () => import("../../../harness/trpc-stub"));
 vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => ({ user: null, isAuthenticated: false, loading: false }) }));
@@ -14,6 +16,7 @@ vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => ({ user: null, isAuthen
 import AutoplayVideo from "./AutoplayVideo";
 import VideoEmbed from "./VideoEmbed";
 import { QuestTier3Media } from "./QuestTier3Media";
+import { defaultBoardState } from "@shared/sessionBoard";
 import type { CourseMap } from "@shared/sessionCourse";
 
 const frame = () => document.querySelector("iframe");
@@ -252,6 +255,7 @@ describe("players the page talks to", () => {
     made = [];
   });
   afterEach(() => {
+    vi.unstubAllGlobals();
     delete (window as any).YT;
     delete (window as any).onYouTubeIframeAPIReady;
     vi.useRealTimers();
@@ -421,6 +425,38 @@ describe("players the page talks to", () => {
     expect(made[0].destroyed).toBe(true);
     expect(document.activeElement).toBe(onward);
   });
+
+  it("a clip's own Next leads to the next clip, or to the stage's heading where there is none", async () => {
+    const { mockData } = (await import("@/lib/trpc")) as unknown as typeof import("../../../harness/trpc-stub");
+    Object.assign(mockData, {
+      "sessionBoard.get": {
+        week: 2, status: "open", version: 1, serverNow: Date.now(), state: defaultBoardState(2), canFacilitate: true,
+        notes: [], hands: {}, offers: {}, offerPeople: null, projects: [], items: [],
+      },
+      "sessionBoard.version": { version: 1, status: "open" },
+      "sessionBoard.course": MAP,
+    });
+    // jsdom has none of these.
+    Element.prototype.scrollTo ??= () => undefined;
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));
+    const { default: SessionBoard } = await import("@/pages/SessionBoard");
+    render(
+      <Router hook={memoryLocation({ path: "/season2/week/2", static: true }).hook}>
+        <Route path="/season2/week/:week"><SessionBoard /></Route>
+      </Router>,
+    );
+    for (const [clip, leadsTo] of [["Welcome", "button"], ["Drop in", "heading"]] as const) {
+      fireEvent.click(screen.getByRole("button", { name: new RegExp(`^Play clip: ${clip}`) }));
+      if (made.length === 0) scriptArrives();
+      await waitFor(() => expect(frame()).not.toBeNull());
+      act(() => made.at(-1)!.opts.events.onStateChange({ data: 0 }));
+      const next = screen.getByTestId("course-next");
+      next.focus();
+      fireEvent.click(next);
+      expect(document.activeElement).toBe(leadsTo === "button" ? screen.getByTestId("course-play") : document.querySelector(".sb-stage h1, .sb-stage h2"));
+    }
+  }, 60_000);
 
   it("a script that came too late for one clip plays the next one at once", async () => {
     await boardClip();
