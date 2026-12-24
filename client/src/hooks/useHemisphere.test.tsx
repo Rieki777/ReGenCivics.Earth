@@ -1,8 +1,8 @@
 /**
  * /quest knows which half of the Earth it is read in without asking anybody.
  *
- * Until 24 Dec 2026 it sent every visitor's address to a location service and
- * waited for the answer; a failed one was remembered as "northern".
+ * Until 24 Dec 2026 it asked an outside location service and waited for the
+ * answer; a failed one was remembered as "northern".
  */
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

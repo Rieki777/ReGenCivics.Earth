@@ -3,8 +3,8 @@
  * season there now. Worked out on this device from the browser's own time zone
  * (lib/hemisphere.ts), so the first render already has the answer.
  *
- * It used to send every visitor's address to an outside location service, and
- * kept "northern" for the whole visit when that didn't answer (24 Dec 2026).
+ * It used to ask an outside location service, and kept "northern" for the
+ * whole visit when that didn't answer (until 24 Dec 2026).
  *
  * Somebody who says otherwise is right: setHemisphereOverride keeps their
  * choice for the visit, and everything on the page follows at once.

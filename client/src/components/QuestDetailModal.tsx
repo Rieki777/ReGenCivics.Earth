@@ -626,7 +626,7 @@ export function QuestDetailModal({ quest, isOpen, onClose }: QuestDetailModalPro
               <div className="space-y-4">
                 {quest.steps.map((step) => (
                   <div key={step.step} className="flex gap-4">
-                    <div className="flex-shrink-0 w-8 h-8 rounded-full bg-[#7dd87d]/20 flex items-center justify-center text-[#1a472a] font-bold text-sm">
+                    <div className="flex-shrink-0 w-8 h-8 rounded-full bg-[#7dd87d]/20 flex items-center justify-center text-[#2d5a3d] font-bold text-sm">
                       {step.step}
                     </div>
                     <div>
@@ -639,7 +639,7 @@ export function QuestDetailModal({ quest, isOpen, onClose }: QuestDetailModalPro
                   <a
                     href={`/quest-guides/${QUEST_PDF_SLUGS[quest.id]}.pdf`}
                     download
-                    className="inline-flex items-center gap-2 px-4 py-2 pointer-coarse:min-h-11 bg-[#4a7c59]/10 hover:bg-[#4a7c59]/20 text-[#1a472a] rounded-lg text-sm font-medium transition-colors"
+                    className="inline-flex items-center gap-2 px-4 py-2 pointer-coarse:min-h-11 bg-[#4a7c59]/10 hover:bg-[#4a7c59]/20 text-[#2d5a3d] rounded-lg text-sm font-medium transition-colors"
                   >
                     <Download className="w-4 h-4" />
                     Prefer to read? Download the field guide
@@ -684,7 +684,7 @@ export function QuestDetailModal({ quest, isOpen, onClose }: QuestDetailModalPro
                     href={resource.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-2 px-3 py-2 pointer-coarse:min-h-11 bg-[#4a7c59]/10 hover:bg-[#4a7c59]/20 rounded-lg text-sm text-[#1a472a] transition-colors"
+                    className="flex items-center gap-2 px-3 py-2 pointer-coarse:min-h-11 bg-[#4a7c59]/10 hover:bg-[#4a7c59]/20 rounded-lg text-sm text-[#2d5a3d] transition-colors"
                   >
                     <ExternalLink className="w-4 h-4" />
                     {resource.title}
