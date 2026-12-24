@@ -134,8 +134,11 @@ export function QuestStoryDetailModal({ story, onClose }: QuestStoryDetailModalP
           )}
           {isText && (
             <div className="bg-gradient-to-br from-[#1a472a] to-[#4a7c59] text-white text-center px-8 py-12">
-              <p className="text-sm uppercase tracking-widest text-white/60 mb-3">Reflection</p>
-              <p className="text-lg italic leading-relaxed max-w-xl mx-auto">"{reflection}"</p>
+              {/* Some stories were sent without a word: then the quest speaks, not a pair of empty quotation marks. */}
+              <p className="text-sm uppercase tracking-widest text-white/80 mb-3">{reflection.trim() ? "Reflection" : "Quest story"}</p>
+              <p className={`text-lg leading-relaxed max-w-xl mx-auto ${reflection.trim() ? "italic" : "font-semibold"}`}>
+                {reflection.trim() ? `"${reflection}"` : (story.questTitle ?? "A finished quest")}
+              </p>
             </div>
           )}
         </div>
