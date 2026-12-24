@@ -5,10 +5,9 @@
  * pause from the live-session switch (shared/livePause.ts).
  */
 import { Link } from "wouter";
-import { ArrowRight, CalendarClock, PauseCircle } from "lucide-react";
+import { ArrowRight, CalendarClock } from "lucide-react";
 import { trpc } from "@/lib/trpc";
-import { ApplicationsNotice } from "@/components/ApplicationsNotice";
-import { useLivePause } from "@/components/LivePauseNotice";
+import { ApplicationsNotice, useSessionsPaused } from "@/components/ApplicationsNotice";
 import { ApplyWelcome, WelcomeSection, WELCOME_CTA, WELCOME_LINK } from "@/components/apply/ApplyWelcome";
 import { APPLICATIONS, APPLICATIONS_BADGE, APPLICATION_TIME_LINE, COHORT_SIZE } from "@shared/applicationWindow";
 import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
@@ -25,7 +24,7 @@ export function ApplySignedOut({
   requiredCount: number;
   onSignIn: () => void;
 }) {
-  const pause = useLivePause();
+  const paused = useSessionsPaused();
   const gardener = trpc.companion.flags.useQuery(undefined, { staleTime: 60_000 }).data?.companion === true;
 
   return (
@@ -101,16 +100,11 @@ export function ApplySignedOut({
 
       <WelcomeSection id="apply-after" title="What happens after you apply">
         <ApplicationsNotice showLink={false} className="mt-3" />
-        {pause.season2 && APPLICATIONS.openSeason === 2 && (
-          <div className="mt-4 flex items-start gap-3">
-            <PauseCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#e3ac4f]" aria-hidden="true" />
-            <div className="min-w-0">
-              <p className="font-semibold text-white">{LIVE_PAUSE_NOTICE.heading}</p>
-              <Link href={LIVE_PAUSE_NOTICE.recordingsHref} className={WELCOME_LINK}>
-                {LIVE_PAUSE_NOTICE.recordingsLabel}
-              </Link>
-            </div>
-          </div>
+        {paused && (
+          <Link href={LIVE_PAUSE_NOTICE.recordingsHref} className={`mt-2 ${WELCOME_LINK}`}>
+            {LIVE_PAUSE_NOTICE.recordingsLabel}
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
         )}
       </WelcomeSection>
     </ApplyWelcome>

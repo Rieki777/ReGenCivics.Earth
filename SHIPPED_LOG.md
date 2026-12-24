@@ -13,6 +13,18 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-24 (hub): films wait for a press, and /quest asks nobody where you are
+
+- **Why**: `/land`, `/play` and `/blog` loaded YouTube's player with the page, 1.3 to 2.7 MB of it, on the first two only to print how long the film runs. `/quest` asked an outside location service which half of the Earth it was read in, and waited for the answer.
+- **Films wait for a press**: a film is its still picture and a real button (`FilmButton.tsx`), and the player takes its place when somebody presses it (`PlayerFrame.tsx`), always from youtube-nocookie.com for YouTube. That covers our own films, blog posts, quest guides, `/campaigns`, `/watch`, the week boards, and members' links to Vimeo, Loom, Wistia and files elsewhere. A Dailymotion link opens on Dailymotion; its player never got past our content policy.
+- **After the press**: on a slow line the still stays and says it is loading. When a content blocker stops the player, or nothing comes, the box links to the film's own page. The keyboard goes along: keys and Tab reach the player, and on the week boards it stays where it was when somebody moves on to another stage.
+- **Lengths** are written beside each film, looked up once on YouTube. The blog said 27 minutes for a film that runs 13.
+- **`/quest` works it out itself** from the browser's time zone (`client/src/lib/hemisphere.ts`, 150 southern names from IANA's tables), so the first screen is right. Choosing the other half no longer reloads the page.
+- **`/land` says it once**, and tells the truth about sessions: its second button offers the Season 2 recordings until a session is on the calendar (`SessionsButton.tsx`, on `/play` too), and it says "Apply for Season 2" while Season 2 takes applications. Wherever a page says that accepted projects watch the sessions, it now says they are on pause and that we email when the next dates are set (`ApplicationsNotice.tsx`: `/land`, `/apply`, `/season2`, `/seasons`, `/campaigns`). Words that sat straight on the paintings of `/land` and `/play` have a dark ground now; on a phone some could hardly be seen.
+- **It stays that way**: `client/src/lib/outsideCompanies.test.ts` reads the source in CI, and the design audit reports every outside company a page asks before a press (`harness/outside-hosts.mjs`). Both were seen failing on the old pages.
+- **Found along the way**: every form with a companion on it (applications, the ship's bookings), and the closed Guide on every page for a member who turned her voice on, began to download that voice, 90 MB or more from Hugging Face, before anybody had talked with them. They wait for the conversation now. Every page also opened a line to a CloudFront address nothing uses any more. Gone.
+- Open: before any press, a film's still picture may come from YouTube's picture host (`i.ytimg.com`, no cookies), Cloudflare adds its own speed-measuring script to every page on the live site (that switch is in its dashboard), and an error on the page is reported to Sentry. `/watch` and the week boards need YouTube's script to know where the film is; it is fetched after the press, and it exists only on www.youtube.com, which sets cookies. Other pages still invite people to sessions during the pause: `/team`, the steps on `/fund`, the foot of blog posts and some "related" cards.
+
 ## 2026-12-23 (hub): Season 2's sessions can come back, and the letter the pause promised exists
 
 - **Why**: every page and letter says "We will email you when the next dates are set". Nothing sent that, and lifting the pause would have left the weeks without reminders and the vote moving nothing. ADR-97.
@@ -41,6 +53,7 @@ Add new entries to the top. Format per entry:
 - **The week board**: its half-written cards live in the page's memory only, on purpose, so they hold it, on the week board only.
 - **Forum formatting**: Preview and then Edit no longer flattens a post into one paragraph. The editor read its own markdown back as HTML; `client/src/lib/editorMarkdown.ts` now reads it as markdown, tested on a round trip through the editor.
 - **Checks**: unit tests for the rule, the tracker, the draft and the boundaries; stories for both offers; `scripts/check-sw-upgrade.mjs` step 5 in Chromium on GitHub: a pasted forum post through a deploy, a hidden tab, Later and Preview; a step form; a missing piece answering 404 while someone types; a post sent after a deploy nobody noticed; a first-visit tab.
+
 
 ---
 

@@ -293,7 +293,7 @@ export default function ReGenCoCreatorsGuide() {
                         <Icon className={`w-5 h-5 ${s.iconColor}`} />
                       </div>
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-wide text-gray-300 mb-1">When</p>
+                        <p className="text-xs font-semibold uppercase tracking-wide text-gray-600 mb-1">When</p>
                         <h3 className="font-bold text-gray-900 text-lg leading-snug">{s.scenario}</h3>
                       </div>
                     </div>
@@ -301,7 +301,7 @@ export default function ReGenCoCreatorsGuide() {
                     <p className="text-gray-600 text-sm leading-relaxed mb-4 safe-prose">{s.explanation}</p>
 
                     <div className="bg-white/70 rounded-xl px-4 py-3 mb-4 border border-gray-200">
-                      <p className="text-xs font-semibold text-gray-300 mb-1">Example</p>
+                      <p className="text-xs font-semibold text-gray-600 mb-1">Example</p>
                       <p className="text-sm text-gray-700 italic">{s.example}</p>
                     </div>
 
@@ -309,7 +309,7 @@ export default function ReGenCoCreatorsGuide() {
                       href={s.routeHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className={`inline-flex items-center gap-2 text-sm font-semibold ${s.iconColor} hover:underline`}
+                      className={`inline-flex items-center gap-2 min-h-6 pointer-coarse:min-h-11 text-sm font-semibold ${s.iconColor} hover:underline`}
                     >
                       Go to {s.route} on Hypha
                       <ExternalLink className="w-4 h-4 opacity-60" />
@@ -560,7 +560,7 @@ export default function ReGenCoCreatorsGuide() {
                   href={HYPHA_BASE}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-teal-500 text-white text-sm font-medium hover:bg-teal-400 transition-colors"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-teal-700 text-white text-sm font-medium hover:bg-teal-600 transition-colors"
                 >
                   Open ReGen Civics on Hypha
                   <ExternalLink className="w-4 h-4" />
@@ -618,7 +618,7 @@ export default function ReGenCoCreatorsGuide() {
                       href={action.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 text-sm font-medium text-gray-900 hover:underline"
+                      className="inline-flex items-center gap-2 min-h-6 pointer-coarse:min-h-11 text-sm font-medium text-gray-900 hover:underline"
                     >
                       {action.cta}
                       <ExternalLink className="w-4 h-4 opacity-50" />

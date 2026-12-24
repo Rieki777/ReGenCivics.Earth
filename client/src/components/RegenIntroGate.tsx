@@ -8,7 +8,9 @@
 import { useEffect, useState } from "react";
 import { Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PlayerFrame } from "@/components/PlayerFrame";
 import { introSeen, tappedEarly, useFirstPaint, useServerFirstPaint } from "@/lib/firstPaint";
+import { onYouTube, youtubePlayerUrl, youtubeStill } from "@/lib/youtube";
 
 const STORAGE_KEY = "regen-intro-seen";
 const VIDEO_ID = "GMLyhJw4Bps";
@@ -75,14 +77,11 @@ export function RegenIntroGate() {
         {showVideo ? (
           <div className="p-4 md:p-6">
             <div className="aspect-video w-full rounded-xl overflow-hidden bg-black mb-4">
-              <iframe
-                width="100%"
-                height="100%"
-                src={`https://www.youtube.com/embed/${VIDEO_ID}?autoplay=1&rel=0&playsinline=1`}
+              <PlayerFrame
+                src={youtubePlayerUrl(VIDEO_ID)}
                 title="What is Regeneration?"
-                frameBorder="0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
+                picture={youtubeStill(VIDEO_ID)}
+                elsewhere={onYouTube(VIDEO_ID)}
               />
             </div>
             <div className="flex justify-end">

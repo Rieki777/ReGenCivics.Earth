@@ -44,9 +44,9 @@ const journeySteps: JourneyStep[] = [
   },
   {
     id: "session",
-    title: "Come to an open session",
-    description: "Meet the team at an open community session.",
-    action: "See the schedule",
+    title: "Meet the team",
+    description: "Come to an open session when one is on the calendar, or watch a recording.",
+    action: "See the sessions",
     href: "/schedule",
     icon: MessageSquare,
     color: "#7dd87d",

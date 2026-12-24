@@ -26,6 +26,7 @@ interface QuestDetails {
   resources?: { title: string; url: string }[];
   tips?: string[];
   videoUrl?: string; // YouTube video URL for the quest tutorial
+  videoLength?: string; // How long it runs, from its page on YouTube
   imageUrl?: string; // Absolute lead-art URL, forwarded to the Hypha bridge on submit
 }
 
@@ -67,6 +68,7 @@ export const questDetailsData: Record<string, QuestDetails> = {
     deliverable: "A video/article sharing your fire and passion",
     estimatedTime: "2-4 hours",
     videoUrl: "https://www.youtube.com/watch?v=U5ZTTy0SCaA",
+    videoLength: "6:26",
     steps: [
       { step: 1, title: "Reflect", description: "Spend time in quiet reflection. What issues, causes, or activities make you feel most alive? What would you do even if you weren't paid?" },
       { step: 2, title: "Journal", description: "Write freely about your passions, dreams, and what you want to contribute to the world. Don't edit yourself." },
@@ -94,6 +96,7 @@ export const questDetailsData: Record<string, QuestDetails> = {
     deliverable: "A 'Showcasing my Potions' video/article",
     estimatedTime: "3-5 hours",
     videoUrl: "https://www.youtube.com/watch?v=pbhGgg2GZUM",
+    videoLength: "1:11:11",
     steps: [
       { step: 1, title: "Make Your Potion", description: "Follow along with the video to make your potion!" },
       { step: 2, title: "Select Your Potions", description: "Select 1-3 potions you want to showcase." },
@@ -350,6 +353,7 @@ export const questDetailsData: Record<string, QuestDetails> = {
     deliverable: "A written reflection, video, or recorded conversation showing your NVC practice",
     estimatedTime: "1-2 hours initial, ongoing practice",
     videoUrl: "https://www.youtube.com/watch?v=nWb2B2uPfMo",
+    videoLength: "3:05:57",
     steps: [
       { step: 1, title: "Take the NVC course", description: "Find the recommended NVC materials and watch the attached course. Online courses, Rosenberg's books, and free recordings of his workshops are all valid starting points." },
       { step: 2, title: "Practice the four components", description: "Observation, Feeling, Need, Request. Apply them in your daily conversations. Start with low-stakes situations before bringing them into high-stakes ones." },
@@ -517,7 +521,7 @@ export function QuestDetailModal({ quest, isOpen, onClose }: QuestDetailModalPro
           <button
             onClick={onClose}
             aria-label="Close quest details"
-            className="absolute top-4 right-4 p-2 hover:bg-white/20 rounded-full transition-colors"
+            className="no-touch-extend absolute top-4 right-4 inline-flex items-center justify-center p-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 hover:bg-white/20 rounded-full transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -577,6 +581,8 @@ export function QuestDetailModal({ quest, isOpen, onClose }: QuestDetailModalPro
                 questId={parseInt(quest.id.replace('quest-', '').replace('food-foresting', '4')) || 0}
                 slug={quest.id.replace('quest-', '').replace(/^\d+-?/, '') || 'quest'}
                 videoUrl={quest.videoUrl}
+                videoLength={quest.videoLength}
+                picture={quest.imageUrl}
                 title={quest.title}
               />
             </div>

@@ -15,11 +15,14 @@ interface SeasonProgressRingProps {
   completedSeasons: Season[];
   className?: string;
   compact?: boolean;
+  /** "dark" on a dark section: its words were dark green on dark, 1.46:1 under Epic Quests. */
+  tone?: "light" | "dark";
 }
 
-export function SeasonProgressRing({ completedSeasons, className = "", compact = false }: SeasonProgressRingProps) {
+export function SeasonProgressRing({ completedSeasons, className = "", compact = false, tone = "light" }: SeasonProgressRingProps) {
   const completed = completedSeasons.length;
   const allDone = completed === 4;
+  const quiet = tone === "dark" ? "text-white/80" : "text-[#1a472a]/80";
 
   return (
     <div className={`flex items-center gap-3 ${className}`}>
@@ -43,7 +46,7 @@ export function SeasonProgressRing({ completedSeasons, className = "", compact =
                 }`}
               />
               {!compact && (
-                <span className={`text-[9px] font-medium ${done ? "text-[#7dd87d]" : "text-[#1a472a]/80"}`}>
+                <span className={`text-[9px] font-medium ${done ? "text-[#7dd87d]" : quiet}`}>
                   {season.label}
                 </span>
               )}
@@ -51,7 +54,7 @@ export function SeasonProgressRing({ completedSeasons, className = "", compact =
           );
         })}
       </div>
-      <span className={`text-xs ${allDone ? "text-[#7dd87d] font-semibold" : "text-[#1a472a]/80"}`}>
+      <span className={`text-xs ${allDone ? "text-[#7dd87d] font-semibold" : quiet}`}>
         {allDone ? "All seasons complete" : `${completed} of 4 seasons`}
       </span>
     </div>

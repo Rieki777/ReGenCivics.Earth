@@ -1,9 +1,13 @@
 /**
  * QuestTier3Media: renders the hero media for tier 3 quest detail.
- * Three paths: YouTube embed, direct video, or "coming soon" placeholder.
+ * Three paths: a YouTube film that waits for a press, direct video, or
+ * "coming soon" placeholder.
  */
 import { useState } from 'react';
 import { Play } from 'lucide-react';
+import AutoplayVideo from '@/components/AutoplayVideo';
+import { youtubeStill } from '@/lib/youtube';
+import { extractYoutubeVideoId } from '@shared/youtubeVideoId';
 
 // Reuse the existing quest image helpers
 function questImageUrl(id: number, slug: string) {
@@ -14,39 +18,29 @@ function questImageFallback(id: number, slug: string) {
   return `/images/quests/quest-${String(id).padStart(2, '0')}-${slug}.webp`;
 }
 
-export function extractYouTubeId(url: string): string | null {
-  // youtube.com/watch?v=X
-  const watchMatch = url.match(/youtube\.com\/watch\?v=([^&]+)/);
-  if (watchMatch) return watchMatch[1];
-  // youtu.be/X
-  const shortMatch = url.match(/youtu\.be\/([^?]+)/);
-  if (shortMatch) return shortMatch[1];
-  // youtube.com/embed/X
-  const embedMatch = url.match(/youtube\.com\/embed\/([^?]+)/);
-  if (embedMatch) return embedMatch[1];
-  return null;
-}
-
 interface Props {
   questId: number;
   slug: string;
   videoUrl?: string;
+  /** How long the film runs, "6:26". */
+  videoLength?: string;
+  /** The quest's own art, shown until the film is pressed. */
+  picture?: string;
   title: string;
 }
 
-export function QuestTier3Media({ questId, slug, videoUrl, title }: Props) {
+export function QuestTier3Media({ questId, slug, videoUrl, videoLength, picture, title }: Props) {
   const [imgError, setImgError] = useState(false);
 
   if (videoUrl) {
-    const ytId = extractYouTubeId(videoUrl);
+    const ytId = extractYoutubeVideoId(videoUrl);
     if (ytId) {
       return (
-        <iframe
-          src={`https://www.youtube-nocookie.com/embed/${ytId}`}
+        <AutoplayVideo
+          videoId={ytId}
           title={`${title} walkthrough`}
-          className="w-full aspect-video rounded-xl bg-black"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-          allowFullScreen
+          thumbnailUrl={picture ?? youtubeStill(ytId)}
+          length={videoLength}
         />
       );
     }

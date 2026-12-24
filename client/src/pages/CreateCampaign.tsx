@@ -2065,7 +2065,7 @@ const CampaignDetails = memo(function CampaignDetails({
                     placeholder="https://youtube.com/watch?v=... or https://vimeo.com/..."
                     className="bg-white dark:bg-white text-[#14331f] placeholder:text-[#4a7c59] border-[#7dd87d]/60"
                   />
-                  <p className="text-xs text-[#1a472a]/75 mt-1">Supports YouTube, Vimeo, Dailymotion, Wistia, Loom, and direct .mp4 links</p>
+                  <p className="text-xs text-[#1a472a]/75 mt-1">Supports YouTube, Vimeo, Wistia, Loom, and direct .mp4 links</p>
                 </div>
               </div>
             </div>
@@ -2508,7 +2508,7 @@ const LandSection = memo(function LandSection({
                   className="bg-white dark:bg-white text-[#14331f] placeholder:text-[#4a7c59] border-[#7dd87d]/60"
                 />
               </div>
-              <p className="text-xs text-[#1a472a]/75 mt-1 ml-6">Supports YouTube, Vimeo, Dailymotion, Wistia, Loom, and direct .mp4 links</p>
+              <p className="text-xs text-[#1a472a]/75 mt-1 ml-6">Supports YouTube, Vimeo, Wistia, Loom, and direct .mp4 links</p>
             </div>
             
             {/* Estimated Value */}
