@@ -67,7 +67,10 @@ describe("seasonProgress", () => {
   it("resumed in January: running again by itself, and the old weeks still count", () => {
     const rows = [...SIX, row(7, "2027-01-20T18:00:00Z", "upcoming")];
     const p = seasonProgress({ rows, paused: false, now: at("2027-01-14T18:00:00Z"), total: 13 });
-    expect(p).toMatchObject({ phase: "running", week: 6, next: { week: 7 } });
+    // Week 6 met in November. In January it is nobody's "this week".
+    expect(p).toMatchObject({ phase: "running", week: null, next: { week: 7 } });
+    const days = (n: number) => seasonProgress({ rows, paused: false, now: new Date(Date.parse("2026-11-04T18:00:00Z") + n * 86_400_000), total: 13 }).week;
+    expect([days(1), days(6.9), days(7.1)]).toEqual([6, 6, null]);
   });
 
   it("a session on now is running, and has not run yet", () => {

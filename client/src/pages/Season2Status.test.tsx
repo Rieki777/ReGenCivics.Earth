@@ -21,12 +21,12 @@ vi.mock("@/components/LivePauseNotice", () => ({
   LivePauseNotice: () => null,
 }));
 /** Where the sessions stand while the pause is off. */
-const season = vi.hoisted(() => ({ phase: "running", setByHand: false, span: null as string | null }));
+const season = vi.hoisted(() => ({ phase: "running", setByHand: false, span: null as string | null, back: null as string | null }));
 vi.mock("@/components/CallTimeVoteNudge", () => {
   const phase = () => (pause.season2 ? "paused" : season.phase);
   return {
     useSeasonCalls: phase,
-    useSeasonStanding: () => ({ phase: phase(), voteOpen: !season.setByHand && ["before", "running", "between"].includes(phase()), setByHand: season.setByHand, span: season.span }),
+    useSeasonStanding: () => ({ phase: phase(), voteOpen: !season.setByHand && ["before", "running", "between"].includes(phase()), setByHand: season.setByHand, span: season.span, back: season.back }),
   };
 });
 vi.mock("@/components/StickyThumbCta", () => ({ StickyThumbCta: () => null }));
@@ -59,6 +59,7 @@ describe("/season2 today", () => {
     season.phase = "running";
     season.setByHand = false;
     season.span = null;
+    season.back = null;
   });
   afterEach(() => {
     cleanup();
@@ -118,10 +119,12 @@ describe("/season2 today", () => {
     expect(screen.queryAllByRole("link", { name: /Vote on call times/ })).toHaveLength(phase === "between" ? 1 : 0);
   }, 30_000);
 
-  it("back after a pause: the dates are the live ones, with both their years, and never the published ones", async () => {
-    season.span = "September 26, 2026 through March 17, 2027";
+  it("back after a pause: names the weeks that came back, and never six months of weekly calls", async () => {
+    season.back = "Weeks 7 to 13 run January 27 through March 17, 2027.";
     await show("2027-01-20T18:00:00Z");
-    expect(body().match(/Thirteen (live )?weekly sessions, September 26, 2026 through March 17, 2027/g)).toHaveLength(2);
+    expect(body()).toContain("Thirteen weekly sessions. Weeks 7 to 13 run January 27 through March 17, 2027. Plan for");
+    expect(body()).toContain("Thirteen weeks. Weeks 7 to 13 run January 27 through March 17, 2027. Thirteen live weekly sessions, plus");
+    expect(body()).not.toMatch(/September 26/);
     expect(body()).not.toMatch(/December 19/);
     expect(screen.getAllByRole("link", { name: /Vote on call times/ })).toHaveLength(1);
   }, 30_000);

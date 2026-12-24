@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { formatLocalDateShort, formatLocalTime, viewerIsPacific } from "@/lib/calendarLinks";
 import { trpc } from "@/lib/trpc";
 import { pacificYmd } from "@shared/interopCircle";
-import { isYmd, returnDates, returnPlanProblem, suggestedFirstDay } from "@shared/seasonReturn";
+import { isYmd, returnDates, returnPlanProblem, returnPlanWarnings, suggestedFirstDay } from "@shared/seasonReturn";
 import { sessionSpan, weekList } from "@shared/seasonProgress";
 import { SEASON_SLOT_KEYS, seasonSlot, weekdayOfYmd, type SeasonSlotTime } from "@shared/seasonSchedule";
 import { SESSION_TIME_ZONE } from "@shared/sessionClock";
@@ -64,6 +64,8 @@ export function AdminSeasonReturn({ onBack }: { onBack: () => void }) {
     : usable
       ? returnPlanProblem({ slot, byHand, weeks }, remaining, voted, now)
       : "Pick the first date.";
+
+  const warnings = slot && !problem ? returnPlanWarnings({ slot, byHand, weeks }, now) : [];
 
   if (!data?.canReturn || !voted || !slot) return null;
 
@@ -137,8 +139,10 @@ export function AdminSeasonReturn({ onBack }: { onBack: () => void }) {
       </div>
       <p className="mt-2 text-white/75">
         {byHand
-          ? `The day of the week comes from the first date${usable ? `: ${seasonSlot(slot.key, slot.hourPT).label}` : ""}. While you set the time, the pages ask for no votes. To hand it back, choose Follow the vote under Season Schedule.`
-          : `${voted.label}. The vote keeps moving these weeks, counted from the dates below.`}
+          ? `The day of the week comes from the first date${usable ? `: ${seasonSlot(slot.key, slot.hourPT).label}` : ""}. While you set the time, the pages ask for no votes. To hand it back, choose Follow the vote under Season Schedule. That can move every week and email the projects at once.`
+          : data.votedBy === "pin"
+            ? `${voted.label}. It is pinned, so there is no vote on it. To hand it back, choose Follow the vote under Season Schedule.`
+            : `${voted.label}. The vote keeps moving these weeks, counted from the dates below.`}
       </p>
 
       {dates.length > 0 && (
@@ -184,6 +188,12 @@ export function AdminSeasonReturn({ onBack }: { onBack: () => void }) {
             {weekList(remaining)}: {sessionSpan(met[0].start, met[met.length - 1].start)}.
           </p>
         )}
+        {!problem && dates.length > met.length && !byHand && data.votedBy !== "pin" && (
+          <p className="text-white/75">
+            If the vote picks another day, a session can land in a week you skipped. To hold these dates, choose A time I set.
+          </p>
+        )}
+        {warnings.map((w) => <p key={w} className="text-amber-300">{w}</p>)}
         {problem && <p id={`${ids}-problem`} className="text-amber-300">{problem}</p>}
         <Button
           type="button"
@@ -198,6 +208,7 @@ export function AdminSeasonReturn({ onBack }: { onBack: () => void }) {
           {data.paused ? "Save the dates and end the pause" : "Save the dates"}
         </Button>
         {bringBack.error && <p className="text-red-300" role="alert">{bringBack.error.message}</p>}
+        <p className="text-white/75">Calendars people subscribed to get the new dates by themselves. The old public Google Calendar does not.</p>
       </div>
     </section>
   );

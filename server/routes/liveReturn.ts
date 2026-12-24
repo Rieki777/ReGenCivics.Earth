@@ -40,11 +40,17 @@ export const liveReturnRouter = router({
   adminSendLetter: adminProcedure
     .input(seriesInput.extend({
       returnId: z.number().int().positive(),
+      /** The dates in the letter on screen. If they have moved since, nothing is sent. */
+      facts: z.object({
+        slotLabel: z.string().max(100),
+        voteOpen: z.boolean(),
+        sessions: z.array(z.object({ title: z.string().max(300), week: z.number().int().nullable(), start: z.string().max(40) })).min(1).max(60),
+      }),
       /** Also to the newsletter members who may have asked for the dates. */
       maybe: z.boolean().default(false),
     }))
     .mutation(async ({ ctx, input }) => {
-      await pressSend(input.series, { returnId: input.returnId, maybe: input.maybe, adminId: ctx.user.id });
+      await pressSend(input.series, { returnId: input.returnId, facts: input.facts, maybe: input.maybe, adminId: ctx.user.id });
       void runReturnLetter(input.series).catch((err) => log.error("letter run failed; the timer goes on with it", err));
       return { ok: true as const };
     }),

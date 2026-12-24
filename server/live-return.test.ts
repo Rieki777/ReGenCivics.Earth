@@ -137,8 +137,8 @@ async function letItSend(work: Promise<unknown> = Promise.resolve()): Promise<vo
 }
 /** Press Send, and see it through. */
 async function pressAndSend(series: "season2" | "interop_circle" = "season2", maybe = false): Promise<void> {
-  const { returnId } = await letterCard(series);
-  await admin().adminSendLetter({ series, returnId, maybe });
+  const { returnId, facts } = await letterCard(series);
+  await admin().adminSendLetter({ series, returnId, facts, maybe });
   await letItSend();
 }
 
@@ -247,12 +247,12 @@ describe("bringing the sessions back", () => {
   });
 });
 
-describe("the vote after that", () => {
-  const saturdayLeadsFor = (hours: number) => Promise.all([
-    put(seasonScheduleVotes, [{ season: "Season 2", voterKey: "voter-a-1234", slots: "sat", projectName: "A" }, { season: "Season 2", voterKey: "voter-b-1234", slots: "sat", projectName: "B" }]),
-    set("season_schedule:season-2:leader", JSON.stringify({ slot: "sat", since: now - hours * HOUR })),
-  ]);
+const saturdayLeadsFor = (hours: number) => Promise.all([
+  put(seasonScheduleVotes, [{ season: "Season 2", voterKey: "voter-a-1234", slots: "sat", projectName: "A" }, { season: "Season 2", voterKey: "voter-b-1234", slots: "sat", projectName: "B" }]),
+  set("season_schedule:season-2:leader", JSON.stringify({ slot: "sat", since: now - hours * HOUR })),
+]);
 
+describe("the vote after that", () => {
   it("moves the weeks from their new dates, edit marks from before the pause and all", async () => {
     await bringBack();
     await saturdayLeadsFor(25);
@@ -339,9 +339,10 @@ describe("the letter", () => {
     ].sort());
     // On the newsletter since the page began to ask, from a page nobody noted.
     expect(card.maybe.map((p) => p.email)).toEqual(["newsletter-only@example.org"]);
-    expect(card).toMatchObject({ unconfirmed: 1, maybeIncluded: false, maybeLeft: 1, sent: 0, left: 5, pressedAt: null, sending: false, subject: "Season Two is back: Wednesdays at 10am Pacific" });
-    expect(card.html).toContain("Wednesday, January 27 at 10:00 AM PST");
-    expect(card.html).not.toContain("token=");
+    expect(card).toMatchObject({ unconfirmed: 1, maybeIncluded: false, maybeLeft: 1, sent: 0, left: 5, pressedAt: null, sending: false, replacing: null });
+    expect(card.letter.subject).toBe("Season Two is back: Wednesdays at 10am Pacific");
+    expect(card.letter.html).toContain("Wednesday, January 27 at 10:00 AM PST");
+    expect(card.letter.html).not.toContain("token=");
     expect(h.sendEmail).not.toHaveBeenCalled();
   });
 
@@ -427,11 +428,78 @@ describe("the letter", () => {
     expect(await letterCard()).toMatchObject({ stuck: ["kai@example.org"], failed: ["asked@example.org"], left: 0, sending: false });
   });
 
+  it("is not sent if the vote moved the dates while the admin was reading, and then says what it read", async () => {
+    await bringBack();
+    const { returnId, facts } = await letterCard();
+    await saturdayLeadsFor(25);
+    await syncSeasonSchedules({ force: true });
+    await expect(admin().adminSendLetter({ series: "season2", returnId, facts })).rejects.toThrow("The dates have changed since this letter was drawn up. Look at it again, then send.");
+    expect(h.sendEmail).not.toHaveBeenCalled();
+    await pressAndSend();
+    expect(letters()).toHaveLength(5);
+    expect(letters().every((l) => l.html.includes("Saturday, January 30 at 11:00 AM PST"))).toBe(true);
+  });
+
+  it("no vote moves the sessions until the last letter is out, so everyone reads the same dates", async () => {
+    await bringBack();
+    const real = h.sendEmail.getMockImplementation()!;
+    h.sendEmail.mockImplementation(async (m) => (letters().length > 2 ? { id: null, status: "rate_limited" } : real(m)));
+    await pressAndSend();
+    await saturdayLeadsFor(25);
+    await syncSeasonSchedules({ force: true });
+    expect(await dates()).toMatchObject({ 7: "2027-01-27T18:00:00.000Z" });
+    h.sendEmail.mockReset().mockImplementation(real);
+    await letItSend(finishReturnLetters());
+    expect(letters().every((l) => l.html.includes("Wednesday, January 27 at 10:00 AM PST"))).toBe(true);
+    // Then it moves, and they all hear.
+    h.sendEmail.mockClear();
+    await syncSeasonSchedules({ force: true });
+    expect(await dates()).toMatchObject({ 7: "2027-01-30T19:00:00.000Z" });
+    expect(reached()).toEqual(everybody);
+  });
+
+  it("a session moved by hand while it goes out ends it, and the card offers the rest the new dates", async () => {
+    await bringBack();
+    const real = h.sendEmail.getMockImplementation()!;
+    h.sendEmail.mockImplementation(async (m) => (letters().length > 2 ? { id: null, status: "rate_limited" } : real(m)));
+    await pressAndSend();
+    await db().update(events).set({ startTime: new Date("2027-01-28T20:00:00Z"), manualOverride: 1 }).where(eq(events.id, 107));
+    h.sendEmail.mockReset().mockImplementation(real);
+    await letItSend(finishReturnLetters());
+    expect(h.sendEmail).not.toHaveBeenCalled();
+    expect(await letterCard()).toMatchObject({ sent: 2, left: 3, sending: false });
+    await pressAndSend();
+    expect(letters()).toHaveLength(3);
+    expect(letters()[0]!.html).toContain("Thursday, January 28 at 12:00 PM PST");
+  });
+
+  it("everyone who had it hears when the vote moves the Season, except whoever stopped Season letters since", async () => {
+    await bringBack();
+    await pressAndSend();
+    h.sendEmail.mockClear();
+    const { muteTopic } = await import("./lib/emailPrefs");
+    await muteTopic("friend@example.org", "season2");
+    await saturdayLeadsFor(25);
+    await syncSeasonSchedules({ force: true });
+    // The one who asked on the schedule page was told the time could move, and heard nothing when it did.
+    expect(reached()).toEqual([ALWAYS, "asked@example.org", "kai@example.org", "maya@example.org"].sort());
+    expect(letters()[0]!.subject).toBe("Season Two now meets Saturdays at 11am Pacific");
+  });
+
+  it("says when the first reminder leaves, whether or not the letter has gone", async () => {
+    await bringBack();
+    expect((await letterCard()).reminders).toEqual({ next: new Date("2027-01-20T18:00:00.000Z"), started: false });
+    goTo("2027-01-20T18:05:00Z");
+    const { runAutoEventReminders } = await import("./jobs/eventReminders");
+    await runAutoEventReminders(new Date(now));
+    expect((await letterCard()).reminders).toEqual({ next: new Date("2027-01-26T18:00:00.000Z"), started: true });
+  });
+
   it("is not sent if the sessions were paused again before the press reached us", async () => {
     await bringBack();
-    const { returnId } = await letterCard();
+    const { returnId, facts } = await letterCard();
     await eventsRouter.createCaller(ctx("admin")).adminSetLivePause({ series: "season2", paused: true });
-    await expect(admin().adminSendLetter({ series: "season2", returnId })).rejects.toThrow("The dates have changed since this letter was drawn up.");
+    await expect(admin().adminSendLetter({ series: "season2", returnId, facts })).rejects.toThrow("The dates have changed since this letter was drawn up.");
     expect(h.sendEmail).not.toHaveBeenCalled();
   });
 
@@ -449,14 +517,42 @@ describe("the letter", () => {
     expect(JSON.parse((await setting("season_schedule:season-2:return_letter"))!)).toMatchObject({ closedAt: expect.any(String) });
   });
 
-  it("the next return has a letter of its own", async () => {
+  it("the next return has a letter of its own, which tells whoever had the last one that it replaces it", async () => {
     await bringBack();
     await pressAndSend();
     h.sendEmail.mockClear();
     await eventsRouter.createCaller(ctx("admin")).adminSetLivePause({ series: "season2", paused: true });
     goTo("2027-01-29T18:00:00Z");
+    // Someone new since, who has nothing to replace.
+    await put(newsletterSubscribers, [sub("new@example.org")]);
+    await put(sessionDatesSignups, [{ email: "new@example.org", source: "quiet_schedule" }]);
     await bringBack(WED, "2027-02-10");
-    expect(await letterCard()).toMatchObject({ sent: 0, left: 5, pressedAt: null });
+    const card = await letterCard();
+    expect(card).toMatchObject({ sent: 0, left: 6, pressedAt: null });
+    expect(card.people.filter((p) => p.earlier).map((p) => p.email.toLowerCase()).sort()).toEqual(everybody);
+    expect(card.replacing!.subject).toBe("New dates for Season Two: Wednesdays at 10am Pacific");
+    expect(card.replacing!.html).toContain("These dates replace the ones in our letter of January 15.");
+
+    await pressAndSend();
+    expect(reached()).toEqual([...everybody, "new@example.org"].sort());
+    for (const l of letters()) {
+      const isNew = l.to === "new@example.org";
+      expect(l.subject).toBe(isNew ? "Season Two is back: Wednesdays at 10am Pacific" : "New dates for Season Two: Wednesdays at 10am Pacific");
+      expect(l.html.includes("These dates replace the ones in our letter of January 15.")).toBe(!isNew);
+      expect(l.html).toContain("Wednesday, February 10 at 10:00 AM PST");
+    }
+  });
+
+  it("pausing by mistake and resuming at once does not read as if nobody had been told", async () => {
+    await bringBack();
+    await pressAndSend();
+    const events2 = eventsRouter.createCaller(ctx("admin"));
+    await events2.adminSetLivePause({ series: "season2", paused: true });
+    goTo("2027-01-15T18:02:00Z");
+    await events2.adminSetLivePause({ series: "season2", paused: false });
+    const card = await letterCard();
+    expect(card.people.every((p) => p.earlier != null)).toBe(true);
+    expect(card.replacing!.letterOf).toBeInstanceOf(Date);
   });
 });
 
@@ -474,7 +570,7 @@ describe("the Circle", () => {
     await circleAdmin().adminSetPaused({ paused: false });
     await syncInteropCircle({ force: true });
     expect(h.sendEmail).not.toHaveBeenCalled();
-    expect((await letterCard("interop_circle")).people).toEqual([{ email: "bo@example.org", name: "Bo", reason: "circle", fate: null }]);
+    expect((await letterCard("interop_circle")).people).toEqual([{ email: "bo@example.org", name: "Bo", reason: "circle", fate: null, earlier: null }]);
     await pressAndSend("interop_circle");
     await runReturnLetter("interop_circle", { delayMs: 0 });
     expect(letters()).toHaveLength(1);

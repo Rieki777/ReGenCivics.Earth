@@ -22,7 +22,7 @@ vi.mock("@/components/JsonLD", async (orig) => ({
 }));
 
 import { mockData, mutationLog } from "../../../harness/trpc-stub";
-import { PAUSED_EVENTS, RUNNING_EVENTS, RUNNING_NOW, RUNNING_SEASON_STATE, SEASON2_LIBRARY } from "../../../harness/seasonFixtures";
+import { BACK_EVENTS, BACK_NOW, BACK_SEASON_STATE, PAUSED_EVENTS, RUNNING_EVENTS, RUNNING_NOW, RUNNING_SEASON_STATE, SEASON2_LIBRARY } from "../../../harness/seasonFixtures";
 import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
 import Schedule from "./Schedule";
 
@@ -190,6 +190,19 @@ describe("/schedule", () => {
     expect(screen.queryByText("Hear when dates return")).toBeNull();
     expect(body()).not.toContain(LIVE_PAUSE_NOTICE.heading);
     expect(JSON.stringify(jsonLd)).toMatch(/startDate/);
+  });
+
+  it("back after the pause, with Open Access still paused: the Season's own calendar is offered, and only that", () => {
+    vi.setSystemTime(new Date(BACK_NOW));
+    setPause(false, true);
+    mockData["events.list"] = BACK_EVENTS;
+    mockData["seasonSchedule.state"] = BACK_SEASON_STATE;
+    render(<Schedule />);
+    expect(screen.getByRole("heading", { name: "Add these to your calendar" })).toBeInTheDocument();
+    const calendars = [...document.querySelectorAll('a[href*="calendar"]')].map((a) => decodeURIComponent(a.getAttribute("href")!));
+    expect(calendars.some((h) => h.startsWith("webcal://") && h.endsWith("/calendar/season2.ics"))).toBe(true);
+    expect(calendars.filter((h) => /calendar\/(all|open-access)\.ics/.test(h))).toEqual([]);
+    expect(body()).not.toContain(LIVE_PAUSE_NOTICE.heading);
   });
 
   it("running on a time the organizers set: the sessions, and no vote on it", () => {

@@ -50,12 +50,12 @@ vi.mock("@/components/LivePauseNotice", () => ({
 }));
 
 /** Where Season Two's sessions stand while the pause is off. */
-const season = vi.hoisted(() => ({ phase: "running", setByHand: false, span: null as string | null }));
+const season = vi.hoisted(() => ({ phase: "running", setByHand: false, span: null as string | null, back: null as string | null }));
 vi.mock("@/components/CallTimeVoteNudge", () => {
   const phase = () => (pauseState.season2 ? "paused" : season.phase);
   return {
     useSeasonCalls: phase,
-    useSeasonStanding: () => ({ phase: phase(), voteOpen: !season.setByHand && ["before", "running", "between"].includes(phase()), setByHand: season.setByHand, span: season.span }),
+    useSeasonStanding: () => ({ phase: phase(), voteOpen: !season.setByHand && ["before", "running", "between"].includes(phase()), setByHand: season.setByHand, span: season.span, back: season.back }),
   };
 });
 
@@ -64,14 +64,24 @@ const WEEK_13 = episodeTitle(SEASON2_CURRICULUM[12]!);
 
 describe("the line about the thirteen weeks", () => {
   const line = () => screen.getByText(/Thirteen weekly sessions/).textContent;
-  afterEach(() => { season.span = null; season.setByHand = false; });
+  afterEach(() => { season.span = null; season.back = null; season.setByHand = false; pauseState.open_access = false; });
+
+  it("Season Two back while Open Access is still paused: its dates, one line about the other calls, and no pause notice", () => {
+    pauseState.open_access = true;
+    season.back = "Weeks 7 to 13 run January 27 through March 17, 2027.";
+    render(<Season2Calendar />);
+    expect(line()).toMatch(/^Thirteen weekly sessions\. Weeks 7 to 13 run January 27 through March 17, 2027\. Selection Day/);
+    expect(screen.queryByRole("note")).toBeNull();
+    expect(screen.getByText("The monthly Open Access calls are still on pause.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Season Two episodes" })).toBeInTheDocument();
+  });
 
   it("gives the live dates, each with its own year, and none before they load", () => {
     render(<Season2Calendar />);
     expect(line()).toMatch(/^Thirteen weekly sessions\. Selection Day/);
-    season.span = "September 26, 2026 through March 17, 2027";
+    season.span = "September 26 through December 23, 2026";
     render(<Season2Calendar />);
-    expect(screen.getAllByText(/Thirteen weekly sessions/)[1]).toHaveTextContent("Thirteen weekly sessions, September 26, 2026 through March 17, 2027. Selection Day");
+    expect(screen.getAllByText(/Thirteen weekly sessions/)[1]).toHaveTextContent("Thirteen weekly sessions, September 26 through December 23, 2026. Selection Day");
   });
 
   it("credits the vote only while the vote decides", () => {

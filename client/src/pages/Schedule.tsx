@@ -432,7 +432,7 @@ export default function Schedule() {
       {/* The next open session, then the three ways to subscribe. */}
       {nextOpenCard}
 
-      {!pause.any && <CalendarOptions />}
+      {!pause.season2 && <CalendarOptions openAccess={!pause.open_access} />}
 
       {/* Live call join info */}
       <section className="py-12 px-4">
@@ -461,10 +461,10 @@ export default function Schedule() {
 
       {/* The floor under every one-click subscribe path above. See the
           component for why a copyable URL has to exist alongside the buttons. */}
-      {!pause.any && (
+      {!pause.season2 && (
       <section className="py-8 px-4 bg-[#0d2818]/70">
         <div className="container mx-auto max-w-4xl">
-          <CalendarFeedUrls />
+          <CalendarFeedUrls openAccess={!pause.open_access} />
         </div>
       </section>
       )}

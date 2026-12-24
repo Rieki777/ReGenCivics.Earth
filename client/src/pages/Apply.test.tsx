@@ -184,12 +184,14 @@ describe('gardenerContext', () => {
     expect(said).toContain('/recordings');
   });
 
-  it('has her name no date between dates, or when the site cannot tell', () => {
+  it('has her name no date, whatever the sessions are doing', () => {
     const between = gardenerContext(rolling, 'between');
     expect(between).toContain("Season 2's next live sessions have no dates yet, so never give a date or time for a live call.");
     expect(between).toContain('we will email you when the next dates are set');
-    expect(gardenerContext(rolling, 'unknown')).toMatch(/never give a date or time/);
-    for (const calls of ['before', 'running', 'finished'] as const) expect(gardenerContext(rolling, calls)).not.toMatch(/never give a date/);
+    // With sessions ahead she is not given the dates either, and would have made one up.
+    for (const calls of ['before', 'running', 'between', 'paused', 'finished', 'unknown'] as const) {
+      expect(gardenerContext(rolling, calls)).toContain('Dates and times of the live sessions are at regencivics.earth/schedule. Send people there, and never name one yourself.');
+    }
   });
 
   it('stays well inside the 2000 characters companion.turn accepts', () => {

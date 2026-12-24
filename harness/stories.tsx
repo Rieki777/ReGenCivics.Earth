@@ -417,7 +417,9 @@ function setSeasonWaiting() {
 /** Back after the pause: weeks 7 to 13 on new dates in 2027. */
 function setSeasonBack() {
   setClock(BACK_NOW);
-  setLivePause(false);
+  // Both series are paused in real life and the return lifts one. With both off,
+  // /season2 under the pause notice went unseen (2026-12-23).
+  mockData["events.livePause"] = { season2: false, open_access: true };
   mockData["events.list"] = BACK_EVENTS;
   mockData["recordings.library"] = SEASON2_LIBRARY;
   mockData["seasonSchedule.state"] = BACK_SEASON_STATE;
@@ -431,18 +433,24 @@ function setSeasonToBringBack() {
   mockData["liveReturn.adminLetter"] = { ready: false, why: "paused" };
 }
 
-const SEASON_LETTER = seasonReturnLetter({ seasonName: "Season Two", slotLabel: "Wednesdays at 10am Pacific", sessions: LETTER_SESSIONS, voteOpen: true });
+const SEASON_FACTS = { slotLabel: "Wednesdays at 10am Pacific", voteOpen: true, sessions: LETTER_SESSIONS.map((s) => ({ ...s, start: s.start.toISOString() })) };
+const SEASON_LETTER = seasonReturnLetter("Season Two", SEASON_FACTS);
+const EARLIER = new Date("2027-01-15T18:00:00.000Z");
 const SEASON_READER: ReturnLetterPerson = {
   name: "Maya",
+  replaces: null,
   footer: { reason: "Your project is in the Season.", linkLabel: "Stop these emails", url: "https://regencivics.earth/email-preferences" },
 };
-const CIRCLE_LETTER = circleReturnLetter({
+const CIRCLE_FACTS = {
   slotLabel: "Wednesdays, 4:00pm PT",
+  voteOpen: true,
   sessions: ["2027-01-28T00:00:00.000Z", "2027-02-04T00:00:00.000Z", "2027-02-11T00:00:00.000Z", "2027-02-18T00:00:00.000Z"]
-    .map((start) => ({ week: null, title: "Interoperability Circle", start: new Date(start) })),
-});
+    .map((start) => ({ week: null, title: "Interoperability Circle", start })),
+};
+const CIRCLE_LETTER = circleReturnLetter(CIRCLE_FACTS);
 const CIRCLE_READER: ReturnLetterPerson = {
   name: "Bo",
+  replaces: null,
   footer: { reason: "You are signed up for the Interoperability Circle.", linkLabel: "Leave the Circle", url: "https://regencivics.earth/interop-sessions" },
 };
 
@@ -453,7 +461,8 @@ function setReturnLetter(over: Record<string, unknown> = {}) {
   mockData["events.adminLivePause"] = ({ series }: { series: string }) => (series === "season2" ? { paused: false, sessions } : { paused: true, sessions: [] });
   mockData["liveReturn.adminState"] = { ...RETURN_STATE, canReturn: false, paused: false, weeks: [] };
   mockData["liveReturn.adminLetter"] = {
-    ready: true, returnId: 1, subject: SEASON_LETTER.subject, html: SEASON_LETTER.html({ ...SEASON_READER, name: "(their name)" }),
+    ready: true, returnId: 1, facts: SEASON_FACTS, letter: { subject: SEASON_LETTER.subject(null), html: SEASON_LETTER.html({ ...SEASON_READER, name: "(their name)" }) }, replacing: null,
+    reminders: { next: "2027-01-20T18:00:00.000Z", started: false },
     people: [
       { email: "maya@example.org", name: "Maya", reason: "project", fate: null }, { email: "kai@example.org", name: "Kai", reason: "project", fate: null },
       { email: "friend@example.org", name: "Friend of the farm", reason: "reminder", fate: null },
@@ -2197,6 +2206,29 @@ export const STORIES: Record<string, Story> = {
     setup: () => setReturnLetter(),
     render: () => <AdminPanel><AdminLivePause /></AdminPanel>,
   },
+  "admin-return-letter-again": {
+    title: "Admin > Events: new dates after a letter has gone, for three who had it and two who had not",
+    setup: () => {
+      setReturnLetter();
+      const card = mockData["liveReturn.adminLetter"] as { people: Record<string, unknown>[] };
+      mockData["liveReturn.adminLetter"] = {
+        ...card,
+        people: card.people.map((p, i) => (i < 3 ? { ...p, earlier: EARLIER } : p)),
+        replacing: { subject: SEASON_LETTER.subject(EARLIER), html: SEASON_LETTER.html({ ...SEASON_READER, name: "(their name)", replaces: EARLIER }), letterOf: EARLIER },
+      };
+    },
+    render: () => <AdminPanel><AdminLivePause /></AdminPanel>,
+  },
+  "admin-pause-asking": {
+    title: "Admin > Events: the last question before a pause",
+    setup: () => setReturnLetter({ pressedAt: "2027-01-20T17:00:00.000Z", sent: 5, left: 0 }),
+    render: () => <AdminPanel><AdminLivePause /></AdminPanel>,
+  },
+  "admin-sessions-back-warnings": {
+    title: "Admin > Events: dates on short notice that run past the day the round opens",
+    setup: () => { setSeasonToBringBack(); setClock("2027-02-10T18:00:00.000Z"); },
+    render: () => <AdminPanel><AdminLivePause /></AdminPanel>,
+  },
   "admin-return-letter-asking": {
     title: "Admin > Events: who gets the letter with the maybes ticked, and the last question before it goes",
     setup: () => setReturnLetter(),
@@ -2227,7 +2259,8 @@ export const STORIES: Record<string, Story> = {
         sessions: [{ id: 160, startTime: "2027-01-28T00:00:00Z", status: "upcoming", manualOverride: false, signups: 2 }],
       };
       mockData["liveReturn.adminLetter"] = {
-        ready: true, returnId: 1, subject: CIRCLE_LETTER.subject, html: CIRCLE_LETTER.html(CIRCLE_READER), unconfirmed: 0, sent: 0, left: 2,
+        ready: true, returnId: 1, facts: CIRCLE_FACTS, letter: { subject: CIRCLE_LETTER.subject(null), html: CIRCLE_LETTER.html(CIRCLE_READER) }, replacing: null,
+        reminders: { next: "2027-01-27T00:00:00.000Z", started: false }, unconfirmed: 0, sent: 0, left: 2,
         people: [{ email: "bo@example.org", name: "Bo", reason: "circle", fate: null }, { email: "sam@example.org", name: null, reason: "circle", fate: null }],
         maybe: [], maybeIncluded: false, maybeLeft: 0, stuck: [], failed: [], pressedAt: null, sending: false,
       };
@@ -2256,6 +2289,11 @@ export const STORIES: Record<string, Story> = {
     title: "The letter: Season Two is back",
     theme: "light",
     render: () => <Letter html={SEASON_LETTER.html(SEASON_READER)} />,
+  },
+  "letter-season-again": {
+    title: "The letter: new dates for Season Two, to someone who had the last one",
+    theme: "light",
+    render: () => <Letter html={SEASON_LETTER.html({ ...SEASON_READER, replaces: EARLIER })} />,
   },
   "letter-circle-back": {
     title: "The letter: the Interoperability Circle is back",
@@ -2787,6 +2825,11 @@ export const STORIES: Record<string, Story> = {
     title: "/season-schedule with a time the organizers set: no vote",
     setup: () => { setSeasonBack(); mockData["seasonSchedule.state"] = { ...BACK_SEASON_STATE, setByHand: true }; },
     render: () => <div className="-m-6"><SeasonSchedule /></div>,
+  },
+  "schedule-back": {
+    title: "/schedule back after the pause, with the Open Access calls still paused",
+    setup: setSeasonBack,
+    render: () => <div className="-m-6"><Schedule /></div>,
   },
   "seasons-back": {
     title: "/seasons back after the pause, with the dates across two years",

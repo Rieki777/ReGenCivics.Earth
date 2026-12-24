@@ -7,6 +7,9 @@ import {
   returnDates,
   returnLetterWaiting,
   returnPlanProblem,
+  returnPlanWarnings,
+  returnedWeeksLine,
+  letterGoingOut,
   suggestedFirstDay,
   withNewDates,
   type ReturnPlan,
@@ -96,6 +99,38 @@ describe("what the server refuses", () => {
   });
 });
 
+describe("what the admin should know before saving", () => {
+  const on = (first: string, slot = WED) => plan({ slot, weeks: returnDates(first, slot, REST, new Set()).map((d) => ({ week: d.week!, day: d.day })) });
+  it("is quiet about dates with nothing to say about them", () => {
+    expect(returnPlanWarnings(on("2027-01-27"), NOW)).toEqual([]);
+  });
+  it("short notice: which reminders are already too late", () => {
+    expect(returnPlanWarnings(on("2027-01-20"), NOW)).toEqual(["The first session is less than a week away, so nobody gets the 7-day reminder for it."]);
+    expect(returnPlanWarnings(on("2027-01-20"), new Date("2027-01-19T20:00:00Z"))[0]).toBe("The first session is less than a day away. Projects get only the reminders in the last hour.");
+  });
+  it("weeks past the day the crowdpooling round opens, which they are there to get ready for", () => {
+    expect(returnPlanWarnings(on("2027-02-10"), NOW)).toEqual(["Week 13 falls after the crowdpooling round opens on March 20."]);
+    expect(returnPlanWarnings(on("2027-02-17"), NOW)).toEqual(["Weeks 12 and 13 fall after the crowdpooling round opens on March 20."]);
+  });
+  it("the holidays the first schedule kept free", () => {
+    const days = (day: string, slot: SeasonSlotTime) => returnPlanWarnings({ slot, byHand: true, weeks: [{ week: 9, day }] }, new Date(Date.parse(day) - 30 * 86_400_000)).filter((w) => w.includes("falls on"));
+    expect(days("2026-12-24", { key: "thu", hourPT: 12 })).toEqual(["Week 9 falls on Christmas Eve."]);
+    expect(days("2027-01-01", { key: "fri", hourPT: 12 })).toEqual(["Week 9 falls on New Year's Day."]);
+    expect(days("2026-11-26", { key: "thu", hourPT: 12 })).toEqual(["Week 9 falls on Thanksgiving."]);
+    expect(days("2026-11-27", { key: "fri", hourPT: 12 })).toEqual(["Week 9 falls on the day after Thanksgiving."]);
+    expect(days("2026-11-19", { key: "thu", hourPT: 12 })).toEqual([]);
+  });
+});
+
+it("the pages name the weeks that came back, and not the six that ran in autumn", () => {
+  const back = backWith(plan());
+  const all = [{ week: 6, start: new Date("2026-11-04T18:00:00Z") }, ...REST.map((week) => ({ week, start: new Date(back.weeks[week]!.start) }))];
+  expect(returnedWeeksLine(back.weeks, all)).toBe("Weeks 7 to 13 run January 27 through March 10, 2027.");
+  expect(returnedWeeksLine({ 13: back.weeks[13]! }, all)).toBe("Week 13 runs on March 10, 2027.");
+  expect(returnedWeeksLine(null, all)).toBeNull();
+  expect(returnedWeeksLine({}, all)).toBeNull();
+});
+
 describe("after they are back, the vote counts from the new dates", () => {
   const p = plan({}, ["2027-02-10"]);
   const back = backWith(p);
@@ -150,12 +185,19 @@ describe("what is stored", () => {
   });
 
   it("a letter waits until it is sent for this return, and again after the next one", () => {
-    const sent = parseReturnLetterState('{"returnId":7,"pressedAt":"2027-01-15T18:00:00Z","by":1,"closedAt":null}');
+    const facts = { slotLabel: "Wednesdays at 10am Pacific", voteOpen: true, sessions: [{ title: "Week 7", week: 7, start: "2027-01-27T18:00:00.000Z" }] };
+    const sent = parseReturnLetterState(JSON.stringify({ returnId: 7, pressedAt: "2027-01-15T18:00:00Z", by: 1, closedAt: null, facts }));
+    expect(sent?.facts).toEqual(facts);
+    // No vote moves the sessions while it is on its way, for a day at most.
+    expect(letterGoingOut(sent, new Date("2027-01-15T18:30:00Z"))).toBe(true);
+    expect(letterGoingOut(sent, new Date("2027-01-16T19:00:00Z"))).toBe(false);
+    expect(letterGoingOut({ ...sent!, closedAt: "2027-01-15T18:02:00Z" }, new Date("2027-01-15T18:30:00Z"))).toBe(false);
+    expect(letterGoingOut(null, NOW)).toBe(false);
     expect(returnLetterWaiting(null, null)).toBe(false);
     expect(returnLetterWaiting({ id: 7 }, null)).toBe(true);
     expect(returnLetterWaiting({ id: 7 }, sent)).toBe(false);
     expect(returnLetterWaiting({ id: 8 }, sent)).toBe(true);
     expect(sent?.maybe).toBe(false);
-    for (const bad of [null, "", "no", "{}", '{"returnId":7}', '{"returnId":7,"pressedAt":"then"}']) expect(parseReturnLetterState(bad)).toBeNull();
+    for (const bad of [null, "", "no", "{}", '{"returnId":7}', '{"returnId":7,"pressedAt":"then"}', '{"returnId":7,"pressedAt":"2027-01-15T18:00:00Z"}']) expect(parseReturnLetterState(bad)).toBeNull();
   });
 });

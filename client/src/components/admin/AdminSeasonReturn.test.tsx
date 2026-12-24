@@ -8,21 +8,24 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 vi.mock("@/lib/trpc", async () => ({ trpc: (await import("../../../../harness/trpc-stub")).trpc }));
 
 import { mockData, mutationLog } from "../../../../harness/trpc-stub";
+import { renderHook } from "@testing-library/react";
 import { RETURN_STATE } from "../../../../harness/seasonFixtures";
-import { AdminLivePause } from "./AdminLivePause";
+import { AdminLivePause, useLivePauseFirst } from "./AdminLivePause";
 import { AdminSeasonSchedule } from "./AdminSeasonSchedule";
 
 const PAUSED = { paused: true, sessions: [] as unknown[] };
 const text = () => document.body.textContent ?? "";
 const sent = (path: string) => mutationLog.filter((m) => m.path === path).map((m) => m.input);
 const LETTER = {
-  ready: true, returnId: 77, subject: "Season Two is back: Wednesdays at 10am Pacific", html: "<p>The letter</p>",
+  ready: true, returnId: 77, facts: { slotLabel: "Wednesdays at 10am Pacific", voteOpen: true, sessions: [{ title: "Week 7", week: 7, start: "2027-01-06T18:00:00.000Z" }] },
+  letter: { subject: "Season Two is back: Wednesdays at 10am Pacific", html: "<head></head><p>The letter</p>" }, replacing: null as null | Record<string, unknown>,
+  reminders: { next: "2026-12-30T18:00:00.000Z" as string | null, started: false },
   people: [
-    { email: "maya@example.org", name: "Maya", reason: "project", fate: null },
-    { email: "kai@example.org", name: null, reason: "project", fate: null },
-    { email: "asked@example.org", name: null, reason: "asked", fate: null },
+    { email: "maya@example.org", name: "Maya", reason: "project", fate: null, earlier: null as string | null },
+    { email: "kai@example.org", name: null, reason: "project", fate: null, earlier: null as string | null },
+    { email: "asked@example.org", name: null, reason: "asked", fate: null, earlier: null as string | null },
   ],
-  maybe: [{ email: "someone@example.org", name: null, reason: "maybe", fate: null }], maybeIncluded: false, maybeLeft: 1,
+  maybe: [{ email: "someone@example.org", name: null, reason: "maybe", fate: null, earlier: null }], maybeIncluded: false, maybeLeft: 1,
   unconfirmed: 1, sent: 0, left: 3, stuck: [], failed: [], pressedAt: null, sending: false,
 };
 
@@ -69,6 +72,33 @@ describe("bringing the sessions back", () => {
     expect(back().getAllByRole("listitem")).toHaveLength(7);
   });
 
+  it("a skipped week is not held free if the vote changes the day, and it says how to hold it", () => {
+    render(<AdminLivePause />);
+    const said = "If the vote picks another day, a session can land in a week you skipped. To hold these dates, choose A time I set.";
+    expect(text()).not.toContain(said);
+    fireEvent.click(back().getByRole("button", { name: /^Skip Wed, Jan 13/ }));
+    expect(text()).toContain(said);
+    fireEvent.change(back().getByRole("combobox", { name: "Weekly time" }), { target: { value: "hand" } });
+    expect(text()).not.toContain(said);
+  });
+
+  it("says when dates are on short notice or run past the round, and saves them all the same", () => {
+    render(<AdminLivePause />);
+    fireEvent.change(back().getByLabelText("First date"), { target: { value: "2026-12-30" } });
+    expect(text()).toContain("The first session is less than a week away, so nobody gets the 7-day reminder for it.");
+    fireEvent.change(back().getByLabelText("First date"), { target: { value: "2027-02-10" } });
+    expect(text()).toContain("Week 13 falls after the crowdpooling round opens on March 20.");
+    fireEvent.click(save());
+    expect(sent("liveReturn.adminBringBack")).toHaveLength(1);
+  });
+
+  it("with a pinned time it does not say the vote moves these weeks", () => {
+    mockData["liveReturn.adminState"] = { ...RETURN_STATE, votedBy: "pin" };
+    render(<AdminLivePause />);
+    expect(text()).toContain("It is pinned, so there is no vote on it.");
+    expect(text()).not.toContain("The vote keeps moving these weeks");
+  });
+
   it("a time the admin sets takes its weekday from the first date, and says the vote stops", () => {
     render(<AdminLivePause />);
     fireEvent.change(back().getByRole("combobox", { name: "Weekly time" }), { target: { value: "hand" } });
@@ -76,6 +106,7 @@ describe("bringing the sessions back", () => {
     fireEvent.change(back().getByRole("combobox", { name: "Pacific hour" }), { target: { value: "9" } });
     expect(text()).toContain("Sundays at 9am Pacific");
     expect(text()).toContain("While you set the time, the pages ask for no votes.");
+    expect(text()).toContain("That can move every week and email the projects at once.");
     fireEvent.click(save());
     expect(sent("liveReturn.adminBringBack")[0]).toMatchObject({ slot: { key: "sun", hourPT: 9 }, byHand: true, weeks: expect.arrayContaining([{ week: 7, day: "2027-01-31" }]) });
   });
@@ -128,8 +159,10 @@ describe("the letter", () => {
 
   it("shows itself, how many get it and why, and sends nothing until it is asked twice", () => {
     show();
-    expect(text()).toContain("Nobody has been told yet. This letter goes to 3 people, once each, when you send it.");
-    expect(letter().getByTitle("The letter as people will read it")).toHaveAttribute("srcdoc", "<p>The letter</p>");
+    expect(text()).toContain("Nobody has been told about these dates yet. This letter goes to 3 people, once each, when you send it.");
+    // Links open beside the page: inside the frame, one tap replaced the letter with Google's error.
+    expect(letter().getByTitle("The letter as people will read it")).toHaveAttribute("srcdoc", '<head><base target="_blank"></head><p>The letter</p>');
+    expect(letter().getByTitle("The letter as people will read it")).toHaveAttribute("sandbox", "allow-popups allow-popups-to-escape-sandbox");
     expect(letter().getByText("Accepted projects in the Season").closest("li")).toHaveTextContent(/^2/);
     expect(letter().getByText("Asked for the dates on the schedule page").closest("li")).toHaveTextContent(/^1/);
     expect(text()).toContain("One more person asked on the schedule page and never pressed the link that confirms their address");
@@ -139,7 +172,42 @@ describe("the letter", () => {
     fireEvent.click(letter().getByRole("button", { name: "Send to 3 people" }));
     expect(sent("liveReturn.adminSendLetter")).toEqual([]);
     fireEvent.click(letter().getByRole("button", { name: "Yes, send it" }));
-    expect(sent("liveReturn.adminSendLetter")).toEqual([{ series: "season2", returnId: 77, maybe: false }]);
+    expect(sent("liveReturn.adminSendLetter")).toEqual([{ series: "season2", returnId: 77, facts: LETTER.facts, maybe: false }]);
+  });
+
+  it("says how to put a wrong date right, and by when to send", () => {
+    show();
+    expect(text()).toContain("Wrong date? Pause Season 2 and pick again; that writes to nobody. The first reminder goes out Wednesday, December 30, so send this before then.");
+  });
+
+  it("holding Enter on Send does not also answer yes: the focus lands on the way out", () => {
+    show();
+    fireEvent.click(letter().getByRole("button", { name: "Send to 3 people" }));
+    expect(document.activeElement).toHaveTextContent("Not yet");
+  });
+
+  describe("when some people had a letter about earlier dates", () => {
+    const again = (n: number) => ({
+      people: LETTER.people.map((p, i) => (i < n ? { ...p, earlier: "2026-12-15T18:00:00.000Z" } : p)),
+      replacing: { subject: "New dates for Season Two: Wednesdays at 10am Pacific", html: "<head></head><p>These dates replace</p>", letterOf: "2026-12-15T18:00:00.000Z" },
+    });
+
+    it("says who, and shows both letters", () => {
+      show(again(2));
+      expect(text()).toContain("Two of them had a letter on December 15. Sending this writes to them again, and says these dates replace the ones they have.");
+      expect(letter().getByTitle("The letter for people who had an earlier one")).toBeInTheDocument();
+      expect(letter().getByTitle("The letter as people will read it")).toBeInTheDocument();
+      expect(text()).toContain("For the 2 people who had a letter on December 15");
+      expect(text()).toContain("For 1 person hearing for the first time");
+      fireEvent.click(letter().getByRole("button", { name: "See who gets it" }));
+      expect(letter().getByText(/Maya, maya@example.org/)).toHaveTextContent("had a letter on December 15");
+    });
+
+    it("shows only the one that replaces when everyone had one", () => {
+      show(again(3));
+      expect(text()).toContain("All of them had a letter on December 15.");
+      expect(letter().queryByTitle("The letter as people will read it")).toBeNull();
+    });
   });
 
   it("leaves out the people who may have asked, unless the admin ticks them", () => {
@@ -153,7 +221,7 @@ describe("the letter", () => {
     expect(letter().getByText(/someone@example.org/)).toBeVisible();
     fireEvent.click(letter().getByRole("button", { name: "Send to 4 people" }));
     fireEvent.click(letter().getByRole("button", { name: "Yes, send it" }));
-    expect(sent("liveReturn.adminSendLetter")).toEqual([{ series: "season2", returnId: 77, maybe: true }]);
+    expect(sent("liveReturn.adminSendLetter")).toEqual([{ series: "season2", returnId: 77, facts: LETTER.facts, maybe: true }]);
   });
 
   it("changing the tick takes back the last question, so nobody agrees to another number", () => {
@@ -169,7 +237,7 @@ describe("the letter", () => {
     fireEvent.click(letter().getByRole("button", { name: "Send to 3 people" }));
     fireEvent.click(letter().getByRole("button", { name: "Not yet" }));
     expect(letter().getByRole("button", { name: "Send to 3 people" })).toBeInTheDocument();
-    expect(document.activeElement).toHaveTextContent("Tell people the dates are set");
+    expect(document.activeElement).toHaveTextContent("Send to 3 people");
   });
 
   it("while it goes out it counts, and cannot be sent again", () => {
@@ -187,6 +255,30 @@ describe("the letter", () => {
     expect(text()).toContain("The mail service would not deliver to old@example.org.");
     expect(letter().getByRole("button", { name: "Send to 1 person" })).toBeInTheDocument();
   });
+});
+
+it("pausing asks first: on a phone the button sits right above the letter", () => {
+  mockData["events.adminLivePause"] = { paused: false, sessions: [{ id: 1, title: "Week 7", startTime: "2027-01-06T18:00:00Z", status: "upcoming" }] };
+  mockData["liveReturn.adminState"] = { ...RETURN_STATE, canReturn: false };
+  render(<AdminLivePause />);
+  fireEvent.click(screen.getByRole("button", { name: "Pause Season 2" }));
+  expect(sent("events.adminSetLivePause")).toEqual([]);
+  expect(text()).toContain("Coming back takes new dates and another letter.");
+  fireEvent.click(screen.getByRole("button", { name: "Yes, pause" }));
+  expect(sent("events.adminSetLivePause")).toEqual([{ series: "season2", paused: true }]);
+});
+
+it("the card goes above the events list while Season 2 is paused or its letter waits, and stays there", () => {
+  const { result, rerender } = renderHook(() => useLivePauseFirst());
+  expect(result.current).toBe(true);
+  mockData["events.adminLivePause"] = { paused: false, sessions: [] };
+  mockData["liveReturn.adminLetter"] = { ...LETTER, pressedAt: "2026-12-23T17:00:00Z" };
+  rerender();
+  // It does not leave from under the admin who has just pressed Send.
+  expect(result.current).toBe(true);
+  expect(renderHook(() => useLivePauseFirst()).result.current).toBe(false);
+  mockData["liveReturn.adminLetter"] = LETTER;
+  expect(renderHook(() => useLivePauseFirst()).result.current).toBe(true);
 });
 
 it("notes filed while no session was ahead are not called after the Season", () => {

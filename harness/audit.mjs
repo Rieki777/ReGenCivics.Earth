@@ -61,8 +61,8 @@ async function askForLink(page, label, email) {
  * Chrome draws only once it is on screen: the first pictures showed an empty
  * white box. So read the words in it, on a page tall enough to show it whole.
  */
-const showLetter = (words) => async (page) => {
-  await page.frameLocator('iframe[title="The letter as people will read it"]').getByText(words).waitFor();
+const showLetter = (words, title = "The letter as people will read it") => async (page) => {
+  await page.frameLocator(`iframe[title="${title}"]`).getByText(words).waitFor();
   const { width } = page.viewportSize();
   await page.setViewportSize({ width, height: await page.evaluate(() => document.documentElement.scrollHeight) });
   await page.waitForTimeout(500);
@@ -84,6 +84,17 @@ const BEFORE = {
   },
   "admin-return-letter": showLetter("Wednesday, March 17 at 10:00 AM PDT"),
   "admin-circle-return-letter": showLetter("The Circle is back"),
+  "admin-return-letter-again": showLetter("These dates replace the ones in our letter of January 15.", "The letter for people who had an earlier one"),
+  "admin-pause-asking": async (page) => {
+    await page.getByRole("button", { name: "Pause Season 2" }).click();
+    await page.getByRole("button", { name: "Yes, pause" }).waitFor();
+  },
+  "admin-sessions-back-warnings": async (page) => {
+    await page.getByLabel("First date").fill("2027-02-13");
+    await page.getByText("after the crowdpooling round opens on March 20").waitFor();
+    await page.getByRole("button", { name: /^Skip/ }).nth(1).click();
+    await page.getByText("a session can land in a week you skipped").waitFor();
+  },
   "admin-return-letter-asking": async (page) => {
     await page.getByRole("button", { name: "See who gets it" }).click();
     await page.getByRole("checkbox", { name: /may have asked/ }).check();

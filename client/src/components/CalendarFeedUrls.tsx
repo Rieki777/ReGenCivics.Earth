@@ -85,7 +85,7 @@ function CopyRow({ feed, label, hint }: { feed: CalendarFeed; label: string; hin
  * for the minority whose browser, OS or calendar app disagree, which is the
  * only audience it was ever for.
  */
-export function CalendarFeedUrls() {
+export function CalendarFeedUrls({ openAccess = true }: { /** False while those calls are paused. */ openAccess?: boolean }) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -111,7 +111,7 @@ export function CalendarFeedUrls() {
           </p>
 
           <div className="space-y-3">
-            {ROWS.map((r) => (
+            {ROWS.filter((r) => openAccess || r.feed === CALENDAR_FEEDS.season2).map((r) => (
               <CopyRow key={r.feed.httpsUrl} {...r} />
             ))}
           </div>

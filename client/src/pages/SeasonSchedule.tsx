@@ -394,7 +394,7 @@ const VoteIntro = memo(function VoteIntro({
         {!ready
           ? "The time most projects can make becomes the weekly time, and the Season keeps following the vote."
           : decided
-          ? "The Season follows this vote. When a different time takes the lead and holds it for a day, every session more than three days out moves there, and everyone gets an email with the new time."
+          ? "The Season follows this vote. When a different time takes the lead and holds it for a day, every session more than three days out moves there, and this page shows the new dates."
           : `The vote decides ${pacificWhen(followsFrom)}: the time most projects can make becomes the next session and the weekly time. After that the Season keeps following the vote, so change your picks whenever your week changes.`}
       </p>
       <p className="text-white/75 text-sm mb-6">
@@ -596,7 +596,7 @@ const VoteStatus = memo(function VoteStatus({
       {movingSoon && leaderLabel && (
         <p className="text-[#e3ac4f] text-sm">
           If {leaderLabel} holds the lead for a day, sessions more than three days out move there, and
-          everyone gets an email.
+          this page shows the new dates.
         </p>
       )}
       {picksSaved && (

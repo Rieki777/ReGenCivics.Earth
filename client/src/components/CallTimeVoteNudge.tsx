@@ -19,6 +19,7 @@ import { useLivePause } from "@/components/LivePauseNotice";
 import { useSeasonSchedule } from "@/hooks/useSeasonSchedule";
 import { LIVE_PAUSE_NOTICE, liveSeriesOf } from "@shared/livePause";
 import { DATES_NOT_SET, seasonProgress, sessionSpan, takesTimeVotes, type SeasonPhase } from "@shared/seasonProgress";
+import { returnedWeeksLine } from "@shared/seasonReturn";
 import { ACTIVE_SEASON } from "@shared/seasonSchedule";
 import { MEMBER_BADGE_LABEL, type MemberBadge } from "@shared/memberBadges";
 
@@ -66,8 +67,10 @@ export function useSeasonStanding(): {
   voteOpen: boolean;
   /** An admin set the weekly time, so nothing follows the vote. */
   setByHand: boolean;
-  /** "September 26, 2026 through March 10, 2027", once every week has a date. */
+  /** "September 26 through December 19, 2026", once every week has a date. Null after a return, when `back` says more. */
   span: string | null;
+  /** "Weeks 7 to 13 run January 27 through March 17, 2027.", once they have come back after a pause. */
+  back: string | null;
 } {
   const { config, data, sessions } = useSeasonSchedule();
   const pause = useLivePause();
@@ -82,10 +85,11 @@ export function useSeasonStanding(): {
   });
   const setByHand = data?.setByHand ?? false;
   const starts = (rows ?? []).map((r) => r.start.getTime());
-  const span = new Set(rows?.map((r) => r.week)).size >= total
+  const back = returnedWeeksLine(data?.newDates, rows ?? []);
+  const span = !back && new Set(rows?.map((r) => r.week)).size >= total
     ? sessionSpan(new Date(Math.min(...starts)), new Date(Math.max(...starts)))
     : null;
-  return { phase, voteOpen: takesTimeVotes(phase, setByHand), setByHand, span };
+  return { phase, voteOpen: takesTimeVotes(phase, setByHand), setByHand, span, back };
 }
 
 /** Where the active Season's calls stand. Unknown until the site has answered. */

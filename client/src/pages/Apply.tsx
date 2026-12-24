@@ -259,8 +259,8 @@ const GARDENER_FIELD_KEYS: Array<keyof FormData> = [
 /**
  * Trusted grounding for the Gardener so she can answer program questions. It
  * follows the intake window and where the Season's live sessions stand, like
- * the page around her. With no date set she must not name one: between dates
- * she had no word of that, and would have made a time up.
+ * the page around her. She is never given a date, so she must never name one:
+ * with sessions ahead or none set, she would have made a time up.
  */
 export function gardenerContext(intake: IntakeStatus, calls: SeasonPhase): string {
   const noDates = calls === "paused" ? LIVE_PAUSE_NOTICE.heading : calls === "between" ? "Season 2's next live sessions" : null;
@@ -271,7 +271,7 @@ export function gardenerContext(intake: IntakeStatus, calls: SeasonPhase): strin
     ...(noDates
       ? [`${noDates}${calls === "paused" ? " and no dates are set" : " have no dates yet"}, so never give a date or time for a live call. ${LIVE_PAUSE_NOTICE.ifAccepted} The Season 2 recordings are at regencivics.earth${LIVE_PAUSE_NOTICE.recordingsHref}.`]
       : []),
-    ...(calls === "unknown" ? ["You do not know when the next live session is, so never give a date or time for one. The schedule is at regencivics.earth/schedule."] : []),
+    "Dates and times of the live sessions are at regencivics.earth/schedule. Send people there, and never name one yourself.",
     "If a project is picked, the team commits about one day a week during the season.",
     "Projects at any stage are welcome: ecovillages, food forests, intentional communities, regenerative farms.",
     "After the talk, the review screen also lets them pin the land on the map, add website and video links, and attach documents.",

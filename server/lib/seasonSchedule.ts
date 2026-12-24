@@ -40,7 +40,8 @@ import { getSiteSettings, lockSetting, saveSetting, type Tx } from "./siteSettin
 import { APP_BASE_URL, sendEmail } from "../_core/email";
 import { withJobLock } from "./jobLock";
 import { communityTopicForAudience, resolveAutoReminderRecipients } from "../jobs/eventReminders";
-import { managePreferencesUrl } from "./emailPrefs";
+import { emailsBlockingTopic, managePreferencesUrl } from "./emailPrefs";
+import { letterReaders } from "./returnLetterLog";
 import { SESSION_TIME_ZONE, sessionWhen, zoneName } from "@shared/sessionClock";
 import { liveSeriesOf } from "@shared/livePause";
 import { seasonProgress, takesTimeVotes, type SeasonPhase } from "@shared/seasonProgress";
@@ -48,6 +49,7 @@ import {
   movedByHand,
   parseReturnLetterState,
   parseSeasonReturn,
+  letterGoingOut,
   returnLetterWaiting,
   withNewDates,
   type ReturnLetterState,
@@ -58,6 +60,7 @@ import { isAlwaysIncluded } from "./reminderAlwaysInclude";
 import {
   ALWAYS_INCLUDED_FOOTER_TEXT,
   ALWAYS_INCLUDED_STOP_PATH,
+  mergeRecipients,
   parseOffsetMinutes,
 } from "@shared/eventAutoReminders";
 import { newsletterLegalFooterHtml } from "@shared/letterHtml";
@@ -510,8 +513,9 @@ function moveEmailHtml(opts: {
  * the Circle tells its members. "decided" is the first decision, sent even
  * when nothing moved, so a Saturday result reaches people too; "moved" is any
  * later change. The audience is the sessions' own reminder audience
- * (season2_approved for Season 2), so the same people hear it, and their
- * season2 mute holds.
+ * (season2_approved for Season 2) and everyone who had the letter about the
+ * Season's return, which told them the time could move and that they would
+ * hear. Their season2 mute holds.
  */
 async function notifySeason(
   database: Db,
@@ -520,6 +524,7 @@ async function notifySeason(
   eventIds: number[],
   label: string,
   setByHand: boolean,
+  returnId: number | null,
   now: Date,
 ): Promise<number> {
   if (!eventIds.length) return 0;
@@ -534,11 +539,16 @@ async function notifySeason(
     .where(inArray(eventAutoReminders.eventId, eventIds))
     .limit(1);
   if (!reminder || !reminder.enabled) return 0;
-  const recipients = await resolveAutoReminderRecipients({
+  const reminded = await resolveAutoReminderRecipients({
     eventId: reminder.eventId,
     audienceMode: reminder.audienceMode,
     audienceConfig: reminder.audienceConfig as Parameters<typeof resolveAutoReminderRecipients>[0]["audienceConfig"],
   });
+  const topic = communityTopicForAudience(reminder.audienceMode);
+  const [readers, blocked] = returnId == null || liveSeriesOf({ season: config.season, type: "episode" }) !== "season2"
+    ? [[], new Set<string>()]
+    : await Promise.all([letterReaders(database, "season2", returnId), emailsBlockingTopic(topic)]);
+  const recipients = mergeRecipients([reminded, readers.filter((r) => !blocked.has(r.email.toLowerCase()))]);
   if (!recipients.length) return 0;
 
   const ahead = (await seasonEpisodeRows(database, config.season)).filter(
@@ -546,7 +556,6 @@ async function notifySeason(
   );
   const list = ahead.map((r) => `<li>${escapeHtml(r.title)}: ${sessionWhen(new Date(r.startTime))}</li>`).join("");
   const next = ahead[0] ? `${ahead[0].title}, ${sessionWhen(new Date(ahead[0].startTime))}` : null;
-  const topic = communityTopicForAudience(reminder.audienceMode);
   const subject = kind === "decided" ? `${config.name} meets ${label}` : `${config.name} now meets ${label}`;
 
   let sent = 0;
@@ -581,6 +590,11 @@ export async function syncSeason(database: Db, published: SeasonScheduleConfig, 
   // recorded as applied, so a new one is still a change once sessions have
   // dates, and everyone is told.
   if (!rows.some((r) => r.status === "upcoming" && new Date(r.startTime).getTime() > now.getTime())) {
+    return { season: config.season, slot, moved: 0, claimedReminders: 0, notified: 0, decided: false };
+  }
+  // The letter about the new dates is on its way to the last of them. A move
+  // now would make it untrue, and waits a few minutes, or a day at most.
+  if (letterGoingOut(state.returnLetter, now)) {
     return { season: config.season, slot, moved: 0, claimedReminders: 0, notified: 0, decided: false };
   }
   // Email only when the Season's time really changed from one it already had.
@@ -653,10 +667,10 @@ export async function syncSeason(database: Db, published: SeasonScheduleConfig, 
     // Announced whatever the result, so a Saturday win (nothing moves) still
     // tells everyone the next session is on.
     const upcoming = rows.filter((r) => r.status === "upcoming").map((r) => r.id);
-    notified = await notifySeason(database, config, "decided", upcoming, state.scheduled.label, state.setByHand, now);
+    notified = await notifySeason(database, config, "decided", upcoming, state.scheduled.label, state.setByHand, back?.id ?? null, now);
     console.log(`[seasonSchedule] ${config.season}: decided on ${state.scheduled.label}, ${notified} told`);
   } else if (moves.length && changed && !returnLetterWaiting(back, state.returnLetter)) {
-    notified = await notifySeason(database, config, "moved", moves.map((m) => m.id), state.scheduled.label, state.setByHand, now);
+    notified = await notifySeason(database, config, "moved", moves.map((m) => m.id), state.scheduled.label, state.setByHand, back?.id ?? null, now);
   }
   return { season: config.season, slot, moved: moves.length, claimedReminders, notified, decided: firstDecision };
 }

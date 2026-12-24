@@ -302,6 +302,10 @@ export function AdminSeasonSchedule({ season = ACTIVE_SEASON }: { season?: strin
               </Button>
             </div>
 
+            {data.setByHand && (
+              <p className="text-white/75">Follow the vote hands the time back to the projects. It can move every week and email them at once.</p>
+            )}
+
             <label className="flex items-center gap-3 text-white/80 min-h-11 cursor-pointer">
               <input
                 type="checkbox"

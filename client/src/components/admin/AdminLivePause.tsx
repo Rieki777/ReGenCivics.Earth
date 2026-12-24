@@ -7,10 +7,11 @@
  * Lifting it without dates would leave weeks nobody is reminded of, so Resume
  * is only there while the old dates are still ahead.
  */
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CalendarOff, Loader2 } from "lucide-react";
 import { AdminReturnLetter, type ReturnLetterHandle } from "@/components/admin/AdminReturnLetter";
 import { AdminSeasonReturn } from "@/components/admin/AdminSeasonReturn";
+import { AskFirst, OUTLINE_ON_DARK } from "@/components/admin/AskFirst";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { trpc } from "@/lib/trpc";
@@ -35,9 +36,31 @@ const DESCRIPTION: Record<LiveSeries, string> = {
     "The monthly new-moon Open Access calls. Pausing cancels every upcoming session, turns off its reminder emails, takes the sessions off subscribers' calendars, and swaps the calendar buttons on the site for the pause notice. Resuming brings back the sessions the pause cancelled.",
 };
 
+/** What a pause does to people, said before it happens. On a phone the button sits right above the letter. */
+const PAUSE_QUESTION: Record<LiveSeries, string> = {
+  season2: "Pause Season 2? Every upcoming session is cancelled and its reminders stop. Coming back takes new dates and another letter.",
+  open_access: "Pause the Open Access sessions? Every upcoming session is cancelled and its reminders stop.",
+};
+
+/**
+ * Whether these cards belong above the events list: while Season 2 is paused,
+ * and until its letter has gone, they are what an admin came for. Seven new
+ * event cards pushed them eight phone screens down. Once first they stay first,
+ * so the card does not leave from under the admin who has just pressed Send.
+ */
+export function useLivePauseFirst(): boolean {
+  const pause = trpc.events.adminLivePause.useQuery({ series: "season2" });
+  const letter = trpc.liveReturn.adminLetter.useQuery({ series: "season2" });
+  const now = !!pause.data?.paused || (!!letter.data?.ready && letter.data.pressedAt == null);
+  const [first, setFirst] = useState(false);
+  useEffect(() => { if (now) setFirst(true); }, [now]);
+  return first || now;
+}
+
 function SeriesCard({ series }: { series: LiveSeries }) {
   const utils = trpc.useUtils();
   const letter = useRef<ReturnLetterHandle>(null);
+  const standing = useRef<HTMLParagraphElement>(null);
   const isSeason = series === "season2";
   const state = trpc.events.adminLivePause.useQuery({ series });
   const refresh = () => {
@@ -48,7 +71,12 @@ function SeriesCard({ series }: { series: LiveSeries }) {
     void utils.liveReturn.invalidate();
     void utils.seasonSchedule.invalidate();
   };
-  const setPaused = trpc.events.adminSetLivePause.useMutation({ onSuccess: refresh });
+  const setPaused = trpc.events.adminSetLivePause.useMutation({
+    onSuccess: () => {
+      refresh();
+      standing.current?.focus(); // the button pressed is about to be another one, or gone
+    },
+  });
   const data = state.data;
   const label = LIVE_SERIES_LABEL[series];
   const canResume = !isSeason || !!data?.sessions.some((s) => s.status === "cancelled");
@@ -67,23 +95,32 @@ function SeriesCard({ series }: { series: LiveSeries }) {
         {data && (
           <>
             <div className="flex flex-wrap items-center gap-3">
-              <p className={data.paused ? "text-amber-300" : "text-white/70"}>
+              <p ref={standing} tabIndex={-1} className={`focus:outline-none ${data.paused ? "text-amber-300" : "text-white/70"}`}>
                 {data.paused
                   ? "Paused. Every upcoming session is cancelled and no reminder emails go out."
                   : data.sessions.length || !isSeason
                     ? "Running. Sessions are on the calendar and reminders send."
                     : "Not paused, and no session has a date yet."}
               </p>
-              {(!data.paused || canResume) && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="bg-transparent border-white/45 text-white hover:bg-white/10 hover:text-white"
-                onClick={() => setPaused.mutate({ series, paused: !data.paused })}
-                disabled={setPaused.isPending}
-              >
-                {data.paused ? (isSeason ? "Resume with the old dates" : `Resume ${label}`) : `Pause ${label}`}
-              </Button>
+              {data.paused ? canResume && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className={OUTLINE_ON_DARK}
+                  onClick={() => setPaused.mutate({ series, paused: false })}
+                  disabled={setPaused.isPending}
+                >
+                  {isSeason ? "Resume with the old dates" : `Resume ${label}`}
+                </Button>
+              ) : (
+                <AskFirst
+                  label={`Pause ${label}`}
+                  question={PAUSE_QUESTION[series]}
+                  yes="Yes, pause"
+                  pending={setPaused.isPending}
+                  onYes={() => setPaused.mutate({ series, paused: true })}
+                  className={`border ${OUTLINE_ON_DARK}`}
+                />
               )}
             </div>
             {setPaused.data && (

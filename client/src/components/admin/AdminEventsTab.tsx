@@ -16,7 +16,7 @@ import { trpc } from "@/lib/trpc";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { AdminEventReminderCronHealth } from "@/components/admin/AdminEventReminderCronHealth";
 import { AdminInteropCircle } from "@/components/admin/AdminInteropCircle";
-import { AdminLivePause } from "@/components/admin/AdminLivePause";
+import { AdminLivePause, useLivePauseFirst } from "@/components/admin/AdminLivePause";
 import { AdminSeasonSchedule } from "@/components/admin/AdminSeasonSchedule";
 import { SessionBoardExport } from "@/components/admin/SessionBoardExport";
 import { AdminVillageProfiles } from "@/components/admin/AdminVillageProfiles";
@@ -499,6 +499,7 @@ export function AdminEventsTab() {
   const [speakerIntroSuccess, setSpeakerIntroSuccess] = useState<number | null>(null);
   const [scheduleSuccess, setScheduleSuccess] = useState<number | null>(null);
 
+  const livePauseFirst = useLivePauseFirst();
   const [showCreate, setShowCreate] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [rosterEventId, setRosterEventId] = useState<number | null>(null);
@@ -640,6 +641,8 @@ export function AdminEventsTab() {
         onCancel={cancelForm}
       />
 
+      {livePauseFirst && <AdminLivePause />}
+
       {/* Events List */}
       {isLoading && <div className="text-center py-8 text-[#1a472a]/70"><Loader2 size={24} className="animate-spin mx-auto" /></div>}
 
@@ -777,7 +780,7 @@ export function AdminEventsTab() {
       <AdminSeasonSchedule />
       <SessionBoardExport />
       <AdminVillageProfiles />
-      <AdminLivePause />
+      {!livePauseFirst && <AdminLivePause />}
       <AdminInteropCircle />
       <Card className="bg-[#0a1f14] border-yellow-800/30 mt-4">
         <CardHeader className="pb-2">

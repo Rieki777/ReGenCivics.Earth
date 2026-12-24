@@ -104,7 +104,9 @@ describe.skipIf(skipIfNoDb)("one letter each, with two servers running", () => {
   });
 
   it("both told to send at the same moment, twice over", async () => {
-    await servers[0]!.pressSend("season2", { returnId: RETURN_ID, maybe: false, adminId: null });
+    const card = await servers[0]!.returnLetterCard("season2");
+    if (!card.ready) throw new Error(card.why);
+    await servers[0]!.pressSend("season2", { returnId: RETURN_ID, facts: card.facts, maybe: false, adminId: null });
     await Promise.all([0, 1, 0, 1].map((i) => servers[i]!.runReturnLetter("season2", { delayMs: 0 })));
     // Whoever found the lock taken looks again, as the five-minute timer does.
     await Promise.all(servers.map((s) => s.finishReturnLetters()));
@@ -113,7 +115,9 @@ describe.skipIf(skipIfNoDb)("one letter each, with two servers running", () => {
   }, 60_000);
 
   it("the one that is sending loses its connection half way: it stops, and the other finishes", async () => {
-    await servers[0]!.pressSend("season2", { returnId: RETURN_ID, maybe: false, adminId: null });
+    const card = await servers[0]!.returnLetterCard("season2");
+    if (!card.ready) throw new Error(card.why);
+    await servers[0]!.pressSend("season2", { returnId: RETURN_ID, facts: card.facts, maybe: false, adminId: null });
     h.afterEach = async (n) => {
       if (n !== 4) return;
       // As when a server is killed or a proxy cuts it off: MySQL frees the lock at once.

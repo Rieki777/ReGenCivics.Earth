@@ -13,8 +13,9 @@
  * Pure: the Admin card works its list out with the same functions the server
  * checks it with (server/lib/seasonReturn.ts).
  */
+import { defaultCrowdpoolOpening } from "./crowdpoolCalendar";
 import { pacificYmd } from "./interopCircle";
-import { seasonProgress, type SeasonWeekRow } from "./seasonProgress";
+import { seasonProgress, sessionDate, sessionSpan, weekList, type SeasonWeekRow } from "./seasonProgress";
 import {
   addDaysYmd,
   seasonSlot,
@@ -38,6 +39,31 @@ export interface SeasonReturn {
   weeks: Readonly<Record<number, ReturnWeek>>;
 }
 
+/**
+ * Everything in the letter that can change under it: the time, the dates, the
+ * vote. The Admin card shows a letter made from these and sends them along with
+ * the press, and the letter that goes out is made from the same ones, so nobody
+ * gets dates the admin did not read.
+ */
+export type LetterFacts = {
+  /** "Wednesdays at 10am Pacific", as the series' own pages say it. */
+  slotLabel: string;
+  /** Whether the vote can still move the time. */
+  voteOpen: boolean;
+  /** Soonest first; `start` is ISO. */
+  sessions: readonly { title: string; week: number | null; start: string }[];
+};
+
+export function parseLetterFacts(v: unknown): LetterFacts | null {
+  const facts = v as Partial<LetterFacts> | null;
+  if (typeof facts?.slotLabel !== "string" || !Array.isArray(facts.sessions) || !facts.sessions.length) return null;
+  const sessions = facts.sessions.flatMap((s) =>
+    typeof s?.title === "string" && Number.isFinite(Date.parse(s.start))
+      ? [{ title: s.title, week: Number.isInteger(s.week) ? (s.week as number) : null, start: new Date(s.start).toISOString() }]
+      : []);
+  return sessions.length === facts.sessions.length ? { slotLabel: facts.slotLabel, voteOpen: facts.voteOpen === true, sessions } : null;
+}
+
 /** The Season's letter about its new dates, as one admin's press left it. */
 export interface ReturnLetterState {
   /** The return it announces. */
@@ -49,6 +75,8 @@ export interface ReturnLetterState {
   closedAt: string | null;
   /** The admin ticked the people who may have asked. */
   maybe: boolean;
+  /** The dates they were looking at. The letter is made from these. */
+  facts: LetterFacts;
 }
 
 export function parseReturnLetterState(raw: string | null | undefined): ReturnLetterState | null {
@@ -56,12 +84,15 @@ export function parseReturnLetterState(raw: string | null | undefined): ReturnLe
   try {
     const v = JSON.parse(raw) as Partial<ReturnLetterState>;
     if (!Number.isInteger(v?.returnId) || typeof v.pressedAt !== "string" || !Number.isFinite(Date.parse(v.pressedAt))) return null;
+    const facts = parseLetterFacts(v.facts);
+    if (!facts) return null;
     return {
       returnId: v.returnId as number,
       pressedAt: v.pressedAt,
       by: Number.isInteger(v.by) ? (v.by as number) : null,
       closedAt: typeof v.closedAt === "string" ? v.closedAt : null,
       maybe: v.maybe === true,
+      facts,
     };
   } catch {
     return null;
@@ -76,6 +107,17 @@ export function parseReturnLetterState(raw: string | null | undefined): ReturnLe
  */
 export function returnLetterWaiting(back: Pick<SeasonReturn, "id"> | null, letter: ReturnLetterState | null): boolean {
   return back != null && letter?.returnId !== back.id;
+}
+
+/** The site goes on with a letter that was cut short for this long, and no longer. */
+export const LETTER_TRIES_MS = 24 * 3_600_000;
+
+/**
+ * A letter is on its way to some and still to reach others. No vote moves the
+ * sessions meanwhile, so the last person reads the dates the first one did.
+ */
+export function letterGoingOut(letter: ReturnLetterState | null, now: Date): boolean {
+  return letter != null && letter.closedAt == null && now.getTime() - Date.parse(letter.pressedAt) <= LETTER_TRIES_MS;
 }
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
@@ -114,6 +156,16 @@ export function withNewDates(config: SeasonScheduleConfig, dates: SeasonReturn["
     // It explains the holidays among the published dates.
     rescheduleNote: undefined,
   };
+}
+
+/** "Weeks 7 to 13 run January 27 through March 17, 2027.": the weeks that came back, or null for a Season that never left. */
+export function returnedWeeksLine(dates: SeasonReturn["weeks"] | null | undefined, sessions: readonly { week: number; start: Date }[]): string | null {
+  const back = sessions.filter((s) => dates?.[s.week]).sort((a, b) => a.start.getTime() - b.start.getTime());
+  if (!back.length) return null;
+  const weeks = weekList(back.map((s) => s.week));
+  return back.length === 1
+    ? `${weeks} runs on ${sessionDate(back[0].start)}.`
+    : `${weeks} run ${sessionSpan(back[0].start, back[back.length - 1].start)}.`;
 }
 
 /**
@@ -169,6 +221,43 @@ export interface ReturnPlan {
   /** The admin set the time: no vote until they hand it back. */
   byHand: boolean;
   weeks: readonly { week: number; day: string }[];
+}
+
+const HOLIDAYS: Readonly<Record<string, string>> = { "12-24": "Christmas Eve", "12-25": "Christmas Day", "01-01": "New Year's Day" };
+
+/** The holidays the first schedule kept free (SeasonScheduleConfig.reschedule), in any year, and New Year's Day. */
+function holidayOn(day: string): string | null {
+  const [, month, date] = day.split("-").map(Number);
+  // The fourth Thursday of November is the 22nd to the 28th, and the day after it a Friday.
+  if (month === 11 && weekdayOfYmd(day) === 4 && date >= 22 && date <= 28) return "Thanksgiving";
+  if (month === 11 && weekdayOfYmd(day) === 5 && date >= 23 && date <= 29) return "the day after Thanksgiving";
+  return HOLIDAYS[day.slice(5)] ?? null;
+}
+
+/**
+ * What an admin should know about dates that can still be saved: short notice,
+ * a holiday, or weeks past the day the crowdpooling round opens, which they are
+ * there to get projects ready for.
+ */
+export function returnPlanWarnings(plan: ReturnPlan, now: Date): string[] {
+  if (!plan.weeks.length) return [];
+  const out: string[] = [];
+  const start = (day: string) => slotStartOn(day, plan.slot);
+  const notice = start(plan.weeks[0].day).getTime() - now.getTime();
+  // At the very minute a reminder is due it is already too late for it (overdueOffsets).
+  if (notice <= 24 * 3_600_000) out.push("The first session is less than a day away. Projects get only the reminders in the last hour.");
+  else if (notice <= 7 * 24 * 3_600_000) out.push("The first session is less than a week away, so nobody gets the 7-day reminder for it.");
+  for (const { week, day } of plan.weeks) {
+    const holiday = holidayOn(day);
+    if (holiday) out.push(`Week ${week} falls on ${holiday}.`);
+  }
+  const round = defaultCrowdpoolOpening(now);
+  const late = round.state === "open" ? [] : plan.weeks.filter((w) => start(w.day) > round.date).map((w) => w.week);
+  if (late.length) {
+    const opens = round.date.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+    out.push(`${weekList(late)} ${late.length === 1 ? "falls" : "fall"} after the crowdpooling round opens on ${opens}.`);
+  }
+  return out;
 }
 
 const YEAR_MS = 366 * 86_400_000;

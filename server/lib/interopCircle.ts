@@ -35,7 +35,7 @@ import { sendEmail, APP_BASE_URL } from "../_core/email";
 import { withJobLock } from "./jobLock";
 import { buildPrefsToken } from "./emailPrefs";
 import { SESSION_TIME_ZONE, zoneName } from "@shared/sessionClock";
-import { parseReturnLetterState, parseSeasonReturn, returnLetterWaiting } from "@shared/seasonReturn";
+import { letterGoingOut, parseReturnLetterState, parseSeasonReturn, returnLetterWaiting } from "@shared/seasonReturn";
 import {
   INTEROP_APPLIED_SETTING,
   INTEROP_CIRCLE_DESCRIPTION,
@@ -368,12 +368,11 @@ export async function reopenCancelledWeeks(database: Db, now: Date = new Date())
   return ids.length;
 }
 
-async function returnUnannounced(): Promise<boolean> {
+/** Where the letter about the Circle's return stands: unsent, or on its way to the last of the members. */
+async function returnLetterStage(now: Date): Promise<{ waiting: boolean; goingOut: boolean }> {
   const settings = await getSiteSettings([INTEROP_RETURN_SETTING, INTEROP_RETURN_LETTER_SETTING]);
-  return returnLetterWaiting(
-    parseSeasonReturn(settings.get(INTEROP_RETURN_SETTING)),
-    parseReturnLetterState(settings.get(INTEROP_RETURN_LETTER_SETTING)),
-  );
+  const letter = parseReturnLetterState(settings.get(INTEROP_RETURN_LETTER_SETTING));
+  return { waiting: returnLetterWaiting(parseSeasonReturn(settings.get(INTEROP_RETURN_SETTING)), letter), goingOut: letterGoingOut(letter, now) };
 }
 
 async function runSync(now: Date): Promise<CircleSyncResult | null> {
@@ -386,7 +385,9 @@ async function runSync(now: Date): Promise<CircleSyncResult | null> {
     return { slot: applied ?? INTEROP_SLOT_KEYS[0], inserted: 0, moved: 0, notified: 0, deduplicated: 0, paused: true, cancelled };
   }
 
-  const state = await resolveCircleState(database, now);
+  const [state, letter] = await Promise.all([resolveCircleState(database, now), returnLetterStage(now)]);
+  // Its dates stay as they are until the last member has read them.
+  if (letter.goingOut) return { slot: state.applied ?? state.slot, inserted: 0, moved: 0, notified: 0, deduplicated: 0 };
   const slot = interopSlot(state.slot);
   if (state.applied !== state.slot) await setSiteSetting(INTEROP_APPLIED_SETTING, state.slot);
 
@@ -485,7 +486,7 @@ async function runSync(now: Date): Promise<CircleSyncResult | null> {
 
   // Back from a break and nobody told yet: the letter about it names the time as
   // it stands when an admin sends it, so a move before that writes to nobody.
-  const notified = movedIds.length && !(await returnUnannounced()) ? await notifyMove(database, movedIds, slot.label, now) : 0;
+  const notified = movedIds.length && !letter.waiting ? await notifyMove(database, movedIds, slot.label, now) : 0;
   return {
     slot: state.slot,
     inserted: insertedIds.length,

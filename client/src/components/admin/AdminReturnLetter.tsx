@@ -4,25 +4,47 @@
  * will read it, who gets it and why, and sends it on an admin's press. The site
  * then writes to one person a second and carries on without this page
  * (server/lib/returnLetter.ts). Nothing here until the sessions are back.
+ *
+ * Whoever had a letter about an earlier return gets one that says these dates
+ * replace those. Both versions are shown when both will go out.
  */
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { CheckCircle2, Loader2, Mail, Send } from "lucide-react";
+import { AskFirst, OUTLINE_ON_DARK } from "@/components/admin/AskFirst";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
 import { RETURN_REASONS, type ReturnReason, type ReturnSeries } from "@shared/returnLetter";
-import { countWord } from "@shared/seasonProgress";
+import { countWord, sessionDay } from "@shared/seasonProgress";
+import { SESSION_TIME_ZONE } from "@shared/sessionClock";
 
 const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
-const OUTLINE = "min-h-11 border-white/45 bg-transparent text-white hover:bg-white/10 hover:text-white";
 const FATE = { sent: "sent", queued: "on its way", stuck: "may not have arrived", failed: "could not be delivered" } as const;
+const SEND = "min-h-11 bg-[#7dd87d] font-semibold text-[#0a1f14] hover:bg-[#9de89d]";
+const dayName = (d: Date | string) =>
+  new Date(d).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: SESSION_TIME_ZONE });
 
 export type ReturnLetterHandle = { focus: () => void };
+
+/** The finished letter in a frame of its own. Its links open beside this page: inside the frame they replaced the letter. */
+function LetterPreview({ title, subject, html }: { title: string; subject: string; html: string }) {
+  return (
+    <div>
+      <p className="mb-2 text-white/85"><span className="text-white/75">Subject:</span> {subject}</p>
+      <iframe
+        title={title}
+        sandbox="allow-popups allow-popups-to-escape-sandbox"
+        referrerPolicy="no-referrer"
+        srcDoc={html.replace("<head>", '<head><base target="_blank">')}
+        className="h-[32rem] w-full rounded-lg bg-white"
+      />
+    </div>
+  );
+}
 
 export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: ReturnSeries }>(function AdminReturnLetter({ series }, ref) {
   const ids = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const wanted = useRef(false);
-  const [asking, setAsking] = useState(false);
   /** What is unfolded. Until someone chooses: the letter, while there is still a letter to decide on. */
   const [chosen, setOpen] = useState<"letter" | "people" | null | undefined>(undefined);
   /** The tick beside the people who may have asked; until it is touched, whatever was sent off last. */
@@ -33,7 +55,6 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
   );
   const send = trpc.liveReturn.adminSendLetter.useMutation({
     onSettled: () => {
-      setAsking(false);
       heading.current?.focus();
       void letter.refetch();
     },
@@ -63,6 +84,9 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
   const maybe = data.sending ? data.maybeIncluded : ticked ?? data.maybeIncluded;
   const list = maybe ? [...data.people, ...data.maybe] : data.people;
   const left = data.left + (maybe ? data.maybeLeft : 0);
+  const again = list.filter((p) => p.earlier != null);
+  const days = [...new Set(again.map((p) => sessionDay(new Date(p.earlier!))))];
+  const earlierLetter = days.length === 1 ? `a letter on ${days[0]}` : "a letter about earlier dates";
   const counts = (Object.keys(RETURN_REASONS) as ReturnReason[])
     .map((reason) => ({ reason, n: data.people.filter((p) => p.reason === reason).length }))
     .filter((c) => c.n > 0);
@@ -87,9 +111,21 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
             {left > 0 ? ` ${left === 1 ? "One person" : `${countWord(left)} people`} on the list ${left === 1 ? "has" : "have"} not had it yet.` : ""}
           </p>
         ) : (
-          <p>Nobody has been told yet. This letter goes to {people(list.length)}, once each, when you send it.</p>
+          <p>Nobody has been told about these dates yet. This letter goes to {people(list.length)}, once each, when you send it.</p>
         )}
       </div>
+      {!pressed && again.length > 0 && (
+        <p className="mt-2 text-amber-300">
+          {again.length === list.length ? (again.length === 1 ? "They" : "All of them") : `${countWord(again.length)} of them`} had {earlierLetter}.
+          Sending this writes to them again, and says these dates replace the ones they have.
+        </p>
+      )}
+      {!pressed && (
+        <p className="mt-2 text-white/85">
+          {series === "season2" && "Wrong date? Pause Season 2 and pick again; that writes to nobody. "}
+          {data.reminders.next && `The ${data.reminders.started ? "next" : "first"} reminder goes out ${dayName(data.reminders.next)}, so send this before then.`}
+        </p>
+      )}
       {data.stuck.length > 0 && (
         <p className="mt-2 text-amber-300">The site restarted while it was writing, so this may not have arrived: {data.stuck.join(", ")}.</p>
       )}
@@ -111,7 +147,7 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
             type="checkbox"
             checked={maybe}
             disabled={data.sending || send.isPending}
-            onChange={(e) => { setTicked(e.target.checked); setAsking(false); }}
+            onChange={(e) => setTicked(e.target.checked)}
             className="mt-0.5 h-5 w-5 shrink-0 accent-[#7dd87d]"
           />
           <span>
@@ -130,58 +166,49 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
       )}
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button type="button" size="sm" variant="outline" className={OUTLINE} aria-expanded={open === "letter"} aria-controls={`${ids}-letter`} onClick={() => setOpen(open === "letter" ? null : "letter")}>
+        <Button type="button" size="sm" variant="outline" className={OUTLINE_ON_DARK} aria-expanded={open === "letter"} aria-controls={`${ids}-letter`} onClick={() => setOpen(open === "letter" ? null : "letter")}>
           {open === "letter" ? "Hide the letter" : "Read the letter"}
         </Button>
-        <Button type="button" size="sm" variant="outline" className={OUTLINE} aria-expanded={open === "people"} aria-controls={`${ids}-people`} onClick={() => setOpen(open === "people" ? null : "people")}>
+        <Button type="button" size="sm" variant="outline" className={OUTLINE_ON_DARK} aria-expanded={open === "people"} aria-controls={`${ids}-people`} onClick={() => setOpen(open === "people" ? null : "people")}>
           {open === "people" ? "Hide the list" : "See who gets it"}
         </Button>
       </div>
-      <div id={`${ids}-letter`} hidden={open !== "letter"} className="mt-3">
-        <p className="mb-2 text-white/85"><span className="text-white/75">Subject:</span> {data.subject}</p>
-        <iframe
-          title="The letter as people will read it"
-          sandbox=""
-          referrerPolicy="no-referrer"
-          srcDoc={data.html}
-          className="h-[32rem] w-full rounded-lg bg-white"
-        />
+      <div id={`${ids}-letter`} hidden={open !== "letter"} className="mt-3 space-y-5">
+        {again.length > 0 && data.replacing && (
+          <div>
+            {again.length < list.length && <p className="mb-1 font-semibold text-white">For the {people(again.length)} who had {earlierLetter}</p>}
+            <LetterPreview title="The letter for people who had an earlier one" subject={data.replacing.subject} html={data.replacing.html} />
+          </div>
+        )}
+        {again.length < list.length && (
+          <div>
+            {again.length > 0 && <p className="mb-1 font-semibold text-white">For {people(list.length - again.length)} hearing for the first time</p>}
+            <LetterPreview title="The letter as people will read it" subject={data.letter.subject} html={data.letter.html} />
+          </div>
+        )}
       </div>
       <ul id={`${ids}-people`} hidden={open !== "people"} tabIndex={0} aria-label="Who gets the letter" className="mt-3 max-h-80 space-y-1 overflow-y-auto rounded-lg border border-white/20 p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7dd87d]">
         {list.map((p) => (
           <li key={p.email} className="break-words text-white/85">
             {p.name ? `${p.name}, ` : ""}{p.email}
             {p.fate && <span className="text-white/70"> · {FATE[p.fate]}</span>}
+            {!p.fate && p.earlier && <span className="text-white/70"> · had a letter on {sessionDay(new Date(p.earlier))}</span>}
           </li>
         ))}
       </ul>
 
       {!data.sending && left > 0 && (
         <div className="mt-4">
-          {asking ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <p id={`${ids}-ask`} className="text-white">Send it to {people(left)} now? A letter can't be unsent.</p>
-              <Button
-                type="button"
-                autoFocus
-                className="min-h-11 bg-[#7dd87d] font-semibold text-[#0a1f14] hover:bg-[#9de89d]"
-                aria-describedby={`${ids}-ask`}
-                disabled={send.isPending}
-                onClick={() => send.mutate({ series, returnId: data.returnId, maybe })}
-              >
-                {send.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="mr-2 h-4 w-4" aria-hidden="true" />}
-                Yes, send it
-              </Button>
-              <Button type="button" variant="outline" className={OUTLINE} disabled={send.isPending} onClick={() => { setAsking(false); heading.current?.focus(); }}>
-                Not yet
-              </Button>
-            </div>
-          ) : (
-            <Button type="button" className="min-h-11 bg-[#7dd87d] font-semibold text-[#0a1f14] hover:bg-[#9de89d]" onClick={() => setAsking(true)}>
-              <Send className="mr-2 h-4 w-4" aria-hidden="true" />
-              Send to {people(left)}
-            </Button>
-          )}
+          <AskFirst
+            key={left}
+            label={`Send to ${people(left)}`}
+            icon={<Send className="mr-2 h-4 w-4" aria-hidden="true" />}
+            question={`Send it to ${people(left)} now? A letter can't be unsent.`}
+            yes="Yes, send it"
+            pending={send.isPending}
+            onYes={() => send.mutate({ series, returnId: data.returnId, facts: data.facts, maybe })}
+            className={SEND}
+          />
         </div>
       )}
       {send.error && <p className="mt-2 text-red-300" role="alert">{send.error.message}</p>}

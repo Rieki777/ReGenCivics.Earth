@@ -645,7 +645,7 @@ const SEASON_ONE: { tag: string; name: string; loc: string; img: string }[] = [
 export default function Season2() {
   const heroImgRef = useRef<HTMLImageElement>(null);
   const pause = useLivePause();
-  const { phase: calls, voteOpen, span } = useSeasonStanding();
+  const { phase: calls, voteOpen, span, back } = useSeasonStanding();
   // No Season Two session is known to be ahead: a pause, no dates set, every
   // week has run, or the site has not answered. The call button also serves
   // Open Access, so it stays while either series runs.
@@ -1036,7 +1036,7 @@ export default function Season2() {
           <p className="inline-flex items-start gap-2 text-[#7dd87d] text-sm font-medium mb-8">
             <Clock className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
-              Thirteen weekly sessions{quiet || !span ? "" : `, ${span}`}. Plan for
+              Thirteen weekly sessions{quiet || !span ? "" : `, ${span}`}. {!quiet && back ? `${back} ` : ""}Plan for
               one live session a week, plus a few to many more hours of project
               work between sessions depending on how prepared and advanced your
               team and project already are.
@@ -1987,7 +1987,7 @@ export default function Season2() {
               our last free-to-participate season, so this is a good one to be in.
             </FaqItem>
             <FaqItem q="How much time does the season take?">
-              Thirteen weeks. Thirteen live weekly sessions{quiet || !span ? "" : `, ${span}`}, plus a few to many more hours of project work between
+              Thirteen weeks. {!quiet && back ? `${back} ` : ""}Thirteen live weekly sessions{quiet || !span ? "" : `, ${span}`}, plus a few to many more hours of project work between
               sessions depending on how prepared and advanced your team and project
               are. Projects move forward together as a cohort.
             </FaqItem>

@@ -65,8 +65,9 @@ import {
 import type { SeasonSlot } from "@shared/seasonSchedule";
 import { useSeasonSchedule, type SeasonSessionView } from "@/hooks/useSeasonSchedule";
 import { useLivePause } from "@/components/LivePauseNotice";
+import { returnedWeeksLine } from "@shared/seasonReturn";
 import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
-import { DATES_BY_EMAIL, ranCount, ranLine, restLine, roundLine, seasonProgress, sessionSpan, type SeasonPhase, type SeasonProgress } from "@shared/seasonProgress";
+import { DATES_BY_EMAIL, ranCount, ranLine, restLine, roundLine, seasonProgress, sessionDay, sessionSpan, type SeasonPhase, type SeasonProgress } from "@shared/seasonProgress";
 import { SEASON_2_ROLLING } from "@shared/incubatorSeason";
 import { JOIN_PATH, SEEDS_YOUTUBE_URL } from "@shared/sessionLinks";
 import {
@@ -440,6 +441,8 @@ export default function Seasons() {
     [rows, livePause.known, livePause.season2, now],
   );
   const { phase, ran } = progress;
+  /** "Weeks 7 to 13 run January 27 through March 17, 2027.", after a return. */
+  const back = useMemo(() => returnedWeeksLine(schedule?.newDates, rows ?? []), [schedule, rows]);
   /** Sessions are ahead: their time, their stream and their weekly rhythm are true again. */
   const live = phase === "running" || phase === "before";
   const openAccessOn = livePause.known && !livePause.open_access;
@@ -529,11 +532,15 @@ export default function Seasons() {
                   {pacificDay.format(progress.next.start)}, {SESSION_TIME}. Every applying project shares what they are
                   building, and the season council chooses the thirteen live on the call. Come and watch.
                 </StatusCard>
-              ) : phase === "running" && progress.week ? (
+              ) : phase === "running" && (progress.week || progress.next) ? (
                 <StatusCard
                   Icon={Radio}
                   color={WINTER.color}
-                  title={`Week ${progress.week} of ${TOTAL_WEEKS}: ${weeks[progress.week - 1]?.title ?? ""}`}
+                  title={
+                    progress.week
+                      ? `Week ${progress.week} of ${TOTAL_WEEKS}: ${weeks[progress.week - 1]?.title ?? ""}`
+                      : `Week ${progress.next!.week} is next: ${sessionDay(progress.next!.start)}`
+                  }
                   action={
                     <>
                       <a
@@ -644,7 +651,9 @@ export default function Seasons() {
                       The 13 weeks of the Design Season
                     </span>
                     <span className="block text-white/70 text-sm">
-                      {live && weeks[0]?.start && weeks[TOTAL_WEEKS - 1]?.start
+                      {live && back
+                        ? `${back} ${scheduled.label}.`
+                        : live && weeks[0]?.start && weeks[TOTAL_WEEKS - 1]?.start
                         ? `${sessionSpan(weeks[0].start, weeks[TOTAL_WEEKS - 1].start!)}, ${scheduled.label}`
                         : phase !== "unknown" && ran?.length
                           ? `${ranCount(ran, TOTAL_WEEKS)}. See what each one covers.`

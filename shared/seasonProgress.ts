@@ -39,7 +39,11 @@ export type SeasonProgress = {
   phase: SeasonPhase;
   /** The weeks that met, in order. Null until the rows load. */
   ran: SeasonWeekAt[] | null;
-  /** The latest week to start, while running. */
+  /**
+   * The week it is now, while running: the latest to start, for the seven days
+   * that follow. After a break there is none until the next one meets; the week
+   * that ran in November was still "this week" in January (2026-12-23).
+   */
   week: number | null;
   /** The next session, while running or before. */
   next: SeasonWeekAt | null;
@@ -47,6 +51,7 @@ export type SeasonProgress = {
 
 /** A session with no end time counts as over two hours after it starts. */
 const DEFAULT_MS = 2 * 3_600_000;
+const WEEK_MS = 7 * 24 * 3_600_000;
 
 export function seasonProgress(input: {
   /** The Season's live session rows, or null while there is no answer. */
@@ -83,7 +88,9 @@ export function seasonProgress(input: {
   if (started.length === 0) return { phase: "before", ran, week: null, next: next ? at(next) : null };
   const onNow = started.some((r) => !over(r));
   if (onNow || next) {
-    return { phase: "running", ran, week: started[started.length - 1].week, next: next ? at(next) : null };
+    const latest = started[started.length - 1];
+    const now = !over(latest) || t - latest.start.getTime() < WEEK_MS;
+    return { phase: "running", ran, week: now ? latest.week : null, next: next ? at(next) : null };
   }
   return quiet(new Set(ran.map((w) => w.week)).size >= total ? "finished" : "between");
 }
@@ -126,6 +133,11 @@ export function sessionSpan(first: Date, last: Date): string {
   const year = (d: Date) => d.toLocaleDateString("en-US", { year: "numeric", timeZone: SESSION_TIME_ZONE });
   const [from, to] = [year(first), year(last)];
   return `${sessionDay(first)}${from === to ? "" : `, ${from}`} through ${sessionDay(last)}, ${to}`;
+}
+
+/** "March 17, 2027" */
+export function sessionDate(d: Date): string {
+  return d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: SESSION_TIME_ZONE });
 }
 
 /** "Weeks 1 to 6", "Week 13", "Weeks 1, 2 and 4 to 6". */

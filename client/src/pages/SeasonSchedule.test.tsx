@@ -188,6 +188,9 @@ describe("/season-schedule", () => {
       // From the 2026 dates there was no week left to name, though a move was promised.
       expect(body()).toContain("Week 7 would meet Saturday, January 30.");
       expect(body()).toContain("Week 7 would meet Tuesday, February 2.");
+      // Until the return letter has gone, a move writes to nobody. The page is right in every case.
+      expect(body()).toContain("every session more than three days out moves there, and this page shows the new dates.");
+      expect(body()).not.toMatch(/everyone gets an email/);
       expect(body()).not.toMatch(/Holidays:/);
     });
 

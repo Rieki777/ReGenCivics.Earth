@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { circleReturnLetter, seasonReturnLetter } from "./returnLetter";
+import { circleReturnLetter, seasonReturnLetter, utcNote } from "./returnLetter";
 
 const sessions = [
   { week: 7, title: "Week 7: Economics & <Tokens>", start: new Date("2027-01-27T18:00:00Z") },
   { week: 8, title: "Week 8: Roles", start: new Date("2027-02-03T18:00:00Z") },
   { week: 13, title: "Week 13: Ready", start: new Date("2027-03-17T17:00:00Z") },
 ];
-const person = { name: "Ana", footer: { reason: "Your project is in the Season.", linkLabel: "Stop these emails", url: "https://regencivics.earth/email-preferences?token=a&mute=season2" } };
-const season = (voteOpen: boolean) => seasonReturnLetter({ seasonName: "Season Two", slotLabel: "Wednesdays at 10am Pacific", sessions, voteOpen });
+const facts = (voteOpen = true, some = sessions) => ({ slotLabel: "Wednesdays at 10am Pacific", voteOpen, sessions: some.map((s) => ({ ...s, start: s.start.toISOString() })) });
+const person = { name: "Ana", replaces: null as Date | null, footer: { reason: "Your project is in the Season.", linkLabel: "Stop these emails", url: "https://regencivics.earth/email-preferences?token=a&mute=season2" } };
+const season = (voteOpen: boolean) => seasonReturnLetter("Season Two", facts(voteOpen));
 const words = (html: string) => html.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 describe("the Season's letter", () => {
@@ -15,16 +16,42 @@ describe("the Season's letter", () => {
   const said = words(html(person));
 
   it("holds every date with its Pacific time, on both sides of the clock change", () => {
-    expect(subject).toBe("Season Two is back: Wednesdays at 10am Pacific");
+    expect(subject(null)).toBe("Season Two is back: Wednesdays at 10am Pacific");
+    expect(said).toContain("Thank you for waiting.");
     expect(said).toContain("Hi Ana,");
-    expect(said).toContain("Weeks 7, 8 and 13 meet on these dates");
+    // UTC once, for someone whose clock is neither: it moves when the Pacific one does.
+    expect(said).toContain("Weeks 7, 8 and 13 meet on these dates, in Pacific time (18:00 UTC, and 17:00 UTC from March 17):");
     expect(said).toContain("Wednesday, January 27 at 10:00 AM PST");
     expect(said).toContain("Wednesday, March 17 at 10:00 AM PDT");
   });
 
+  it("to someone who had earlier dates, says these replace them, before anything else", () => {
+    const again = new Date("2027-01-16T04:00:00Z"); // January 15 in Pacific time
+    expect(subject(again)).toBe("New dates for Season Two: Wednesdays at 10am Pacific");
+    const text = words(html({ ...person, replaces: again }));
+    expect(text).toMatch(/New dates for Season Two Hi Ana, These dates replace the ones in our letter of January 15\./);
+    expect(text).not.toMatch(/Thank you for waiting|We said we would/);
+  });
+
+  it("reads right with one session left", () => {
+    const one = words(seasonReturnLetter("Season Two", facts(true, [sessions[2]!])).html(person));
+    expect(one).toContain("Week 13 meets on this date, in Pacific time (17:00 UTC):");
+  });
+
+  it("says who writes, who gets a reminder, and where to answer, since nobody reads replies", () => {
+    expect(said).toContain("Projects in the Season, and anyone who asked for one, get a reminder");
+    expect(said).toContain("The ReGen Civics Team");
+    expect(said).toContain("Questions? Use our Connect form . We don't read replies to this address.");
+    expect(html(person)).toContain('href="https://regencivics.earth/connect?path=something_else"');
+  });
+
   it("has a calendar that follows the sessions, and this person's own way to stop", () => {
     expect(html(person)).toContain('href="https://calendar.google.com/calendar/render?cid=webcal%3A%2F%2Fregencivics.earth%2Fcalendar%2Fseason2.ics"');
-    expect(html(person)).toContain('href="https://regencivics.earth/calendar/season2.ics"');
+    // The bare address only downloaded a copy that never changed. The page has the
+    // Apple and Outlook button, and every date in the reader's own time.
+    expect(html(person)).not.toContain('href="https://regencivics.earth/calendar/');
+    expect(html(person).match(/href="https:\/\/regencivics\.earth\/season-schedule#weeks"/g)).toHaveLength(2);
+    expect(said).toContain("See these in your own time");
     expect(html(person)).toContain('href="https://regencivics.earth/email-preferences?token=a&amp;mute=season2"');
     expect(said).toContain("Your project is in the Season. Stop these emails");
   });
@@ -32,7 +59,7 @@ describe("the Season's letter", () => {
   it("asks for votes only while there is a vote", () => {
     expect(said).toContain("it can still move");
     const byHand = words(season(false).html(person));
-    expect(byHand).not.toMatch(/vote|picks|can still move/i);
+    expect(byHand).not.toMatch(/vote|picks|can still move|will write to you/i);
     expect(byHand).toContain("Wednesday, January 27 at 10:00 AM PST");
   });
 
@@ -44,12 +71,21 @@ describe("the Season's letter", () => {
 });
 
 it("the Circle's letter keeps its own promise: the new time, first", () => {
-  const { subject, html } = circleReturnLetter({ slotLabel: "Wednesdays, 4:00pm PT", sessions: sessions.map((s) => ({ ...s, week: null, title: "Interoperability Circle" })) });
-  const said = words(html({ name: null, footer: { reason: "You are signed up.", linkLabel: "Leave the Circle", url: "https://regencivics.earth/interop-sessions?leave=t" } }));
-  expect(subject).toBe("The Interoperability Circle is back: Wednesdays, 4:00pm PT");
-  expect(said).toContain("We said we would write to you first with the new time.");
+  const { subject, html } = circleReturnLetter({ ...facts(), slotLabel: "Wednesdays, 4:00pm PT", sessions: facts().sessions.map((s) => ({ ...s, week: null, title: "Interoperability Circle" })) });
+  const said = words(html({ name: null, replaces: null, footer: { reason: "You are signed up.", linkLabel: "Leave the Circle", url: "https://regencivics.earth/interop-sessions?leave=t" } }));
+  expect(subject(null)).toBe("The Interoperability Circle is back: Wednesdays, 4:00pm PT");
+  expect(subject(new Date("2027-01-15T20:00:00Z"))).toBe("New dates for the Interoperability Circle: Wednesdays, 4:00pm PT");
+  expect(said).toContain("The Circle meets Wednesdays, 4:00pm PT, every week. The next sessions are on these dates, in Pacific time");
+  expect(said).toContain("We said we would write to you first with the new time, and here it is.");
   expect(said).toContain("Leave the Circle");
-  expect(html({ name: null, footer: person.footer })).toContain("/calendar/interop-circle.ics");
+  expect(html({ ...person, name: null })).toContain("interop-circle.ics");
+  expect(html(person)).toContain('href="https://regencivics.earth/interop-sessions"');
+});
+
+it("UTC is given once, however the sessions fall", () => {
+  const at = (...iso: string[]) => utcNote(iso.map((d) => new Date(d)));
+  expect(at("2027-01-27T18:00:00Z")).toBe("18:00 UTC");
+  expect(at("2027-01-27T18:00:00Z", "2027-02-04T20:00:00Z", "2027-02-10T18:00:00Z")).toBe("the first at 18:00 UTC");
 });
 
 it("no em dashes in either", () => {
