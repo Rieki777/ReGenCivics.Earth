@@ -50,7 +50,7 @@ export const globalSearchRouter = router({
 
       return {
         forumPosts: forumResults.map(r => ({ id: r.id, title: r.title ?? '', url: `/community/post/${r.id}` })),
-        campaigns: campaignResults.map(r => ({ id: r.id, title: r.title ?? '', url: `/crowd-pooling-projects/${r.id}` })),
+        campaigns: campaignResults.map(r => ({ id: r.id, title: r.title ?? '', url: `/campaign/${r.id}` })),
       };
     }),
 });

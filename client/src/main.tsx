@@ -71,7 +71,7 @@ if (import.meta.env.VITE_SENTRY_DSN) {
 }
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
-import { UNAUTHED_ERR_MSG } from '@shared/const';
+import { CANT_WRITE_MSG, UNAUTHED_ERR_MSG } from '@shared/const';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { httpBatchLink, httpLink, splitLink, TRPCClientError } from "@trpc/client";
 import { createRoot } from "react-dom/client";
@@ -113,6 +113,9 @@ const queryClient = new QueryClient({
             duration: 8000,
             icon: '🌱',
           });
+        } else if (error?.message === CANT_WRITE_MSG) {
+          // A reaction that quietly went back would look like a dead button.
+          toast.error(CANT_WRITE_MSG, { duration: 8000 });
         }
       },
     },

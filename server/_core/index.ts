@@ -103,6 +103,9 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
   throw new Error(`No available port found starting from ${startPort}`);
 }
 
+/** Database errors about our tables, columns and collations. */
+const OUR_OWN_FAULT = new Set(["ER_BAD_FIELD_ERROR", "ER_NO_SUCH_TABLE", "ER_CANT_AGGREGATE_2COLLATIONS", "ER_WRONG_FIELD_WITH_GROUP", "ER_NON_UNIQ_ERROR"]);
+
 async function startServer() {
   const app = express();
   app.set('etag', 'strong');
@@ -1476,6 +1479,20 @@ async function startServer() {
       // issues dashboard stays high-signal.
       onError({ error, path, type }) {
         if (error.code === "INTERNAL_SERVER_ERROR") {
+          // The database's reason, never its question: that carries people's
+          // words. Some reasons quote a value too, so only those that can name
+          // nothing but our own tables and columns are written out.
+          // For a fault in our own code: what kind it is and the first line
+          // it broke at, which carry nobody's words either.
+          const cause = (error.cause as { cause?: { code?: string; sqlMessage?: string } } | undefined)?.cause;
+          log.error("procedure failed", undefined, {
+            path,
+            type,
+            code: cause?.code,
+            reason: OUR_OWN_FAULT.has(cause?.code ?? "") ? cause?.sqlMessage?.slice(0, 300) : undefined,
+            name: error.cause?.name,
+            at: (error.cause ?? error).stack?.split("\n").find((line) => line.trim().startsWith("at "))?.trim().slice(0, 200),
+          });
           Sentry.captureException(error.cause ?? error, (scope) => {
             scope.setTag("trpc.path", path ?? "unknown");
             scope.setTag("trpc.type", type);

@@ -4,6 +4,7 @@
  * the people who were part of this one (projects.getPublic suggestions).
  */
 import { Link } from "wouter";
+import { placeLine } from "@/lib/placeLine";
 import { ArrowRight, MapPin, Sprout } from "lucide-react";
 import { decodeBasicEntities } from "@shared/htmlText";
 
@@ -39,7 +40,7 @@ export function CancelledCampaignNotice({
           <p className="text-sm text-[#1a472a]/85 mb-3">These campaigns could use your energy:</p>
           <ul className="grid gap-3 sm:grid-cols-3">
             {suggestions.map((s) => {
-              const place = [s.location, s.country].filter((p) => p && p.trim()).join(", ");
+              const place = placeLine(s.location, s.country);
               return (
                 <li key={s.id}>
                   <Link

@@ -13,7 +13,7 @@
  *   - One person, one notification per event: mention wins over direct
  *     reply, direct reply wins over thread-follow activity.
  */
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb } from "../db";
 import {
   notifications,
@@ -23,6 +23,8 @@ import {
   forumPosts,
   forumReplies,
   forumBans,
+  conversationParticipants,
+  directMessages,
   users,
 } from "../../drizzle/schema";
 
@@ -764,6 +766,53 @@ export async function handleElderReplied(args: {
     });
   } catch (err) {
     console.error(`[forum-notify] elder-reply fan-out failed for reply ${args.replyId}`, err);
+  }
+}
+
+// ─── Direct messages ─────────────────────────────────────────────────────────
+
+/** How the bell's entries for one person's conversation start. Reading it removes them (routes/messages.ts). */
+export function directMessageKeys(conversationId: number, recipientId: number): string {
+  return `dm:${conversationId}:u${recipientId}:`;
+}
+
+/**
+ * "Lena wrote to you" under the bell: who, never what. One entry until they
+ * read it, however many messages come, and none for somebody who was reading
+ * along. Type "system" keeps it in the app: no letter and no push.
+ */
+export async function handleDirectMessage(args: {
+  conversationId: number;
+  senderId: number;
+  recipientId: number;
+}): Promise<void> {
+  try {
+    const db = await getDb();
+    if (!db) return;
+    const [theirs] = await db
+      .select({ lastReadAt: conversationParticipants.lastReadAt })
+      .from(conversationParticipants)
+      .where(and(eq(conversationParticipants.conversationId, args.conversationId), eq(conversationParticipants.userId, args.recipientId)))
+      .limit(1);
+    if (!theirs) return;
+    const [newest] = await db
+      .select({ createdAt: directMessages.createdAt })
+      .from(directMessages)
+      .where(and(eq(directMessages.conversationId, args.conversationId), eq(directMessages.senderId, args.senderId), isNull(directMessages.deletedAt)))
+      .orderBy(desc(directMessages.id))
+      .limit(1);
+    if (!newest || (theirs.lastReadAt && newest.createdAt <= theirs.lastReadAt)) return;
+    await insertNotification({
+      userId: args.recipientId,
+      type: "system",
+      title: `${await getActorName(args.senderId)} wrote to you`,
+      body: null,
+      link: `/messages?conversation=${args.conversationId}`,
+      actorId: args.senderId,
+      dedupeKey: `${directMessageKeys(args.conversationId, args.recipientId)}${theirs.lastReadAt?.getTime() ?? 0}`,
+    });
+  } catch (err) {
+    console.error(`[forum-notify] direct message notice failed for conversation ${args.conversationId}`, err);
   }
 }
 

@@ -299,7 +299,7 @@ export async function awardQuestFromForumReply(userId: number, postId: number, r
   const [res] = await d.insert(shipQuestCompletions).values({
     userId,
     actionId: action.id,
-    proofUrl: `/community/${postId}`,
+    proofUrl: `/community/post/${postId}`,
     note: `Posted in the quest thread (reply #${replyId}).`,
     status,
     verifiedAt: status === "verified" ? new Date() : null,

@@ -21,6 +21,11 @@ import {
 
 type Tab = 'reports' | 'moderators' | 'bans' | 'hidden';
 
+/** A list that could not load says so. "No reports" would read as all is well. */
+function DidNotLoad({ what }: { what: string }) {
+  return <p role="alert" className="text-white text-center py-12">The {what} didn't load, so there may be some we can't see. Reload the page to try again.</p>;
+}
+
 function AdminModerationPanel() {
   const { user, isAuthenticated: userAuthenticated } = useAuth();
   const [activeTab, setActiveTab] = useState<Tab>('reports');
@@ -158,6 +163,8 @@ function AdminModerationPanel() {
             <div className="space-y-3">
               {reportsQuery.isLoading ? (
                 <div className="text-white/65 text-center py-8">Loading reports...</div>
+              ) : reportsQuery.isError ? (
+                <DidNotLoad what="reports" />
               ) : displayedReports.length === 0 ? (
                 <div className="text-center py-12">
                   <Check className="w-12 h-12 text-[#7dd87d]/75 mx-auto mb-3" />
@@ -258,7 +265,7 @@ function AdminModerationPanel() {
 
             {/* Moderator List */}
             <div className="space-y-2">
-              {moderatorsQuery.data?.length === 0 ? (
+              {moderatorsQuery.isError ? <DidNotLoad what="moderators" /> : moderatorsQuery.data?.length === 0 ? (
                 <div className="text-center py-8">
                   <Shield className="w-10 h-10 text-white/60 mx-auto mb-3" />
                   <p className="text-white/65 text-sm">No moderators assigned yet</p>
@@ -331,7 +338,7 @@ function AdminModerationPanel() {
 
             {/* Banned Users List */}
             <div className="space-y-2">
-              {bannedUsersQuery.data?.length === 0 ? (
+              {bannedUsersQuery.isError ? <DidNotLoad what="banned users" /> : bannedUsersQuery.data?.length === 0 ? (
                 <div className="text-center py-8">
                   <Check className="w-10 h-10 text-[#7dd87d]/75 mx-auto mb-3" />
                   <p className="text-white/65 text-sm">No banned users</p>
@@ -371,7 +378,7 @@ function AdminModerationPanel() {
             <div>
               <h2 className="text-white font-semibold mb-3">Posts</h2>
               <div className="space-y-3">
-                {(hiddenQuery.data?.posts.length ?? 0) === 0 ? (
+                {hiddenQuery.isError ? <DidNotLoad what="hidden posts" /> : (hiddenQuery.data?.posts.length ?? 0) === 0 ? (
                   <div className="bg-white/5 border border-white/10 rounded-xl p-6 text-center">
                     <p className="text-white/65 text-sm">No hidden posts</p>
                   </div>
@@ -396,7 +403,7 @@ function AdminModerationPanel() {
             <div>
               <h2 className="text-white font-semibold mb-3">Replies</h2>
               <div className="space-y-3">
-                {(hiddenQuery.data?.replies.length ?? 0) === 0 ? (
+                {hiddenQuery.isError ? <DidNotLoad what="hidden replies" /> : (hiddenQuery.data?.replies.length ?? 0) === 0 ? (
                   <div className="bg-white/5 border border-white/10 rounded-xl p-6 text-center">
                     <p className="text-white/65 text-sm">No hidden replies</p>
                   </div>

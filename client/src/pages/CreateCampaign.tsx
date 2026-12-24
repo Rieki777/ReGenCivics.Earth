@@ -706,6 +706,17 @@ export default function CreateCampaign() {
   const [currentStep, setCurrentStep] = useState(0);
   const steps = ['Land', 'Equipment', 'Roles', 'Other Needs', 'Photos', MONEY_STEP.stepLabel];
   
+  // A new step opens at its top. The button for it sits at the foot of the last
+  // one, and a shorter step left people looking at the site's footer.
+  const stepNav = useRef<HTMLDivElement>(null);
+  const stepBox = useRef<HTMLDivElement>(null);
+  const shownStep = useRef(currentStep);
+  useEffect(() => {
+    if (shownStep.current === currentStep) return;
+    shownStep.current = currentStep;
+    stepNav.current?.scrollIntoView?.({ block: 'start' });
+  }, [currentStep]);
+
   // Land requirements
   const [landRequirements, setLandRequirements] = useState<LandRequirement[]>([]);
   const [showLandForm, setShowLandForm] = useState(false);
@@ -726,6 +737,14 @@ export default function CreateCampaign() {
   const [showOtherForm, setShowOtherForm] = useState(false);
   const [editingOther, setEditingOther] = useState<OtherNeed | null>(null);
   
+  // Adding a need closes its form, which is taller than a phone. When that
+  // lifts the whole step off the screen, bring its end back.
+  const needsListed = landRequirements.length + equipment.length + roles.length + otherNeeds.length;
+  useEffect(() => {
+    const box = stepBox.current?.getBoundingClientRect?.();
+    if (box && box.height > 0 && box.bottom < window.innerHeight / 2) stepBox.current?.scrollIntoView?.({ block: 'end' });
+  }, [needsListed]);
+
   // Money: an explicit choice, then an amount when the project asks for money.
   const [moneyChoice, setMoneyChoice] = useState<MoneyChoice | null>(null);
   const [financialTarget, setFinancialTarget] = useState(0);
@@ -1520,7 +1539,7 @@ export default function CreateCampaign() {
         </div>
         
         {/* Step Navigation - Mobile Optimized */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 mb-6">
+        <div ref={stepNav} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 mb-6 scroll-mt-24">
           {steps.map((step, index) => (
             <button
               key={step}
@@ -1542,7 +1561,7 @@ export default function CreateCampaign() {
         </div>
         
         {/* Step Content */}
-        <div className="bg-white rounded-2xl p-6 border border-[#7dd87d]/30 min-h-[500px] [color-scheme:light]">
+        <div ref={stepBox} className="bg-white rounded-2xl p-6 border border-[#7dd87d]/30 min-h-[500px] scroll-mb-40 [color-scheme:light]">
           {/* Per-step teaching tip, drawn from the shared coach */}
           {STEP_TIP_KEYS[currentStep] && (
             <TeachingTip text={STEP_TIPS[STEP_TIP_KEYS[currentStep] as string]} className="mb-5" />
@@ -1694,7 +1713,9 @@ export default function CreateCampaign() {
         </div>
         {currentStep === steps.length - 1 && (
           <p className="text-xs text-[#1a472a]/80 mt-3 text-center">
-            Your campaign will be reviewed before going live
+            {detailsComplete
+              ? "Your campaign will be reviewed before going live"
+              : "To send it, fill in the campaign's name, its description and the DAO link at the top of this page."}
           </p>
         )}
       </div>
@@ -2068,7 +2089,7 @@ const DetailsActions = memo(function DetailsActions({
   const [showTemplateDialog, setShowTemplateDialog] = useState(false);
   const [showImportDialog, setShowImportDialog] = useState(false);
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
       {/* Template Selector */}
       <Dialog open={showTemplateDialog} onOpenChange={setShowTemplateDialog}>
         <DialogTrigger asChild>

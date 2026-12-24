@@ -135,6 +135,7 @@ export default async function visitor(screen) {
   const fire = await noor.step("Opens the first quest", "what the quest asks, and a way to finish it", async () => {
     await noor.press(page.locator('g[aria-label="Quest 0: Fire"]'), "Quest 0: Fire", { moving: true });
     await noor.sees(noor.dialog("Quest 0: Fire").getByRole("button", { name: "Finish this Quest" }), "Finish this Quest");
+    await noor.hasRoom(noor.dialog("Quest 0: Fire").locator("[data-quest-words]"), "what the quest asks");
   }, { after: map });
 
   const panel = await noor.step("Says they have finished it", "a place for the link to their video", async () => {

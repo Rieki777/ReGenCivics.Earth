@@ -8,6 +8,7 @@ import { z } from "zod";
 import { getDb } from "../db";
 import { sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
+import { isAdminRole } from "@shared/adminRole";
 import { getGameVariableOr } from "../game";
 
 const PROPOSAL_CATEGORIES = [
@@ -207,7 +208,7 @@ export const proposalsRouter = router({
       `).then((r: any) => r[0] ?? []);
       if (!proposal) throw new TRPCError({ code: "NOT_FOUND", message: "Proposal not found" });
 
-      const isAdmin = ctx.user.role === "admin";
+      const isAdmin = isAdminRole(ctx.user.role);
       if (proposal.authorId !== ctx.user.id && !isAdmin) {
         throw new TRPCError({ code: "FORBIDDEN", message: "Only the proposal author or an admin can add updates" });
       }

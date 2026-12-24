@@ -56,12 +56,12 @@ export function useUserStream(enabled: boolean) {
         }
         if (payload.type !== 'invalidate') return;
         for (const key of payload.keys) {
-          // Match any query whose first key element starts with the
-          // invalidated topic. This lets a single push key like
-          // "notifications" invalidate ["notifications"], ["notifications", "unread"],
-          // etc.
+          // Every query of the router the key names. tRPC keeps a query under
+          // [["messages", "unreadCount"], ...], so "messages" is compared with
+          // the first word of its path: compared with the path itself, a push
+          // refreshed nothing (2026-12-23).
           queryClient.invalidateQueries({
-            predicate: (q) => Array.isArray(q.queryKey) && q.queryKey[0] === key,
+            predicate: (q) => [q.queryKey[0]].flat()[0] === key,
           });
         }
       };

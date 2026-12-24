@@ -13,8 +13,14 @@ export const SLOW_MS = 5000;
 
 export const SCREENS = {
   phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
+  // The same phone with its browser's bars showing, which is how most people
+  // see a page. A quest's window that held on the tall one had 64 pixels left
+  // for the quest's own words here (2026-12-23).
+  short: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
   computer: { viewport: { width: 1280, height: 850 } },
 };
+/** What people read for each. */
+export const SCREEN_NAMES = { phone: "Phone", short: "Phone, browser bars showing", computer: "Computer" };
 
 /** Read for its public pictures only (serve.mjs). */
 export const LIVE_SITE = "https://regencivics.earth";

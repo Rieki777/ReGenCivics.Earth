@@ -83,10 +83,14 @@ export function CommandPanel({ isOpen, onClose, toggleRef }: CommandPanelProps) 
         isOpen ? 'translate-y-0' : 'translate-y-full pointer-events-none'
       }`}
       style={{ opacity: 0.98 }}
+      // Closed, it waits under the bar at the foot of the screen, where its
+      // ten or so controls still took the Tab key one after the other, unseen
+      // (found by the member walk, 2026-12-23).
+      inert={!isOpen}
     >
       <div className="max-w-lg mx-auto px-4 py-3 flex flex-col" style={{ maxHeight: '70vh' }}>
         {/* Close handle */}
-        <button onClick={onClose} className="w-full flex justify-center py-0.5 -mt-1 mb-1 text-white/70 hover:text-white transition-colors" aria-label="Close panel">
+        <button onClick={() => { onClose(); toggleRef?.current?.focus() }} className="w-full flex justify-center py-0.5 -mt-1 mb-1 text-white/70 hover:text-white transition-colors" aria-label="Close panel">
           <ChevronDown className="w-5 h-5" />
         </button>
 

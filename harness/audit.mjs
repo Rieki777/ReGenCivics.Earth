@@ -57,6 +57,18 @@ async function askForLink(page, label, email) {
 
 /** Story-specific steps before measuring (e.g. try to send so the errors show). */
 const BEFORE = {
+  "messages-search": async (page) => {
+    // On a phone the conversation covers the list, and the way back is its arrow.
+    const back = page.getByRole("button", { name: "Back to inbox" });
+    if (await back.isVisible()) await back.click();
+    await page.getByPlaceholder("Search messages").fill("Saturday");
+    await page.getByRole("button", { name: /love the jars/ }).waitFor();
+  },
+  // /messages: the menu with Mute and Report.
+  "messages-menu": async (page) => {
+    await page.getByRole("button", { name: /^More about your conversation with/ }).click();
+    await page.getByRole("menuitem", { name: "Report" }).waitFor();
+  },
   // /bounties: the proposal sent blank, so its messages show, and a filter
   // nothing matches.
   "bounties-propose": async (page) => {

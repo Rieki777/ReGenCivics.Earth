@@ -222,7 +222,7 @@ async function fireTierEvent(
   if (!db) return;
 
   // 1. Audit row.
-  const insertResult = await db.insert(tierEvents).values({
+  const [insertResult] = await db.insert(tierEvents).values({
     userId,
     eventType,
     path: path ?? null,
@@ -232,7 +232,7 @@ async function fireTierEvent(
       evidence: criterion.evidence ?? null,
     },
   });
-  const eventId = (insertResult as { insertId?: number } | undefined)?.insertId ?? null;
+  const eventId = insertResult.insertId;
 
   // 2. Update player_paths (only for path-specific tiers).
   if (path !== null && eventType !== "sage_earned") {

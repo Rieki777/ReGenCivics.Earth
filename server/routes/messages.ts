@@ -2,153 +2,125 @@
 import { z } from "zod";
 import { router, protectedProcedure } from "../_core/trpc";
 import { TRPCError } from "@trpc/server";
-import { eq, and, desc, lt, sql, isNull } from "drizzle-orm";
+import { alias } from "drizzle-orm/mysql-core";
+import { eq, and, desc, gt, inArray, like, lt, ne, sql, isNull, max } from "drizzle-orm";
 import { getDb } from "../db";
-import { conversations, conversationParticipants, directMessages, users } from "../../drizzle/schema";
+import { conversations, conversationParticipants, directMessages, forumUserMutes, notifications, users } from "../../drizzle/schema";
 import { pushToUser } from "../_core/sse";
-import { sanitizeInput } from "../_core/security";
+import { logger } from "../_core/logger";
+import { writingProcedure } from "../lib/mayWrite";
+import { directMessageKeys, handleDirectMessage } from "../lib/forum-notify";
+import { decodeBasicEntities, escapeHtml } from "@shared/htmlText";
+
+const log = logger("messages");
+
+/** What somebody reads when the person they write to has muted them. */
+export const NOT_TAKING_MESSAGES = "This person isn't taking messages from you.";
+/** How many conversations one account may open with new people in an hour. */
+export const NEW_CONVERSATIONS_AN_HOUR = 10;
+/** How long the bell waits, so it stays quiet for somebody who is reading along. */
+const BELL_WAITS_MS = 5_000;
+
+type Database = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+type Asking = Pick<Database, "select">;
+
+/** Whether `ownerId` has muted `otherId` everywhere. A mute of notifications alone, or of the feed, still lets them write. */
+async function hasMuted(db: Asking, ownerId: number, otherId: number): Promise<boolean> {
+  const rows = await db
+    .select({ id: forumUserMutes.id })
+    .from(forumUserMutes)
+    .where(and(eq(forumUserMutes.userId, ownerId), eq(forumUserMutes.mutedUserId, otherId), eq(forumUserMutes.scope, "both")))
+    .limit(1);
+  return rows.length > 0;
+}
+
+/** Messages somebody hasn't read: from others, not taken back, newer than their last look. Joined to their own row in the conversation. */
+const unreadBy = (userId: number) => and(
+  eq(conversationParticipants.userId, userId),
+  ne(directMessages.senderId, userId),
+  isNull(directMessages.deletedAt),
+  sql`(${conversationParticipants.lastReadAt} IS NULL OR ${directMessages.createdAt} > ${conversationParticipants.lastReadAt})`,
+);
 
 export const messagesRouter = router({
   conversations: router({
-    // List all conversations for the current user
+    // List all conversations for the current user. Everything about all of them
+    // in one round of questions: asked one conversation at a time, seven took
+    // over five seconds for somebody far from the database.
     list: protectedProcedure.query(async ({ ctx }) => {
       const db2 = await getDb();
       if (!db2) return [];
       const userId = ctx.user.id;
 
-      // Find all conversation IDs the current user participates in
-      const myParticipations = await db2
-        .select()
+      const mine = await db2
+        .select({ rowId: conversationParticipants.id, conversationId: conversationParticipants.conversationId })
         .from(conversationParticipants)
         .where(eq(conversationParticipants.userId, userId));
+      if (mine.length === 0) return [];
+      const ids = mine.map((p) => p.conversationId);
 
-      if (myParticipations.length === 0) return [];
-
-      const convIds = myParticipations.map((p) => p.conversationId);
-
-      const results: Array<{
-        id: number;
-        otherUser: { id: number; name: string; avatarUrl: string | null };
-        lastMessage: { content: string; senderId: number; createdAt: Date } | null;
-        unreadCount: number;
-        updatedAt: Date;
-      }> = [];
-
-      for (const participation of myParticipations) {
-        const convId = participation.conversationId;
-
-        // Get the other participant
-        const otherParticipants = await db2
-          .select()
+      const newest = db2
+        .select({ id: max(directMessages.id).as("newestId") })
+        .from(directMessages)
+        .where(and(inArray(directMessages.conversationId, ids), isNull(directMessages.deletedAt)))
+        .groupBy(directMessages.conversationId)
+        .as("newest");
+      const [others, rooms, lastMessages, unread, muted] = await Promise.all([
+        db2
+          .select({ rowId: conversationParticipants.id, conversationId: conversationParticipants.conversationId, id: users.id, name: users.name })
           .from(conversationParticipants)
-          .where(
-            and(
-              eq(conversationParticipants.conversationId, convId),
-              sql`${conversationParticipants.userId} != ${userId}`
-            )
-          );
-
-        if (otherParticipants.length === 0) continue;
-
-        const otherUserId = otherParticipants[0].userId;
-
-        // Get the other user's info
-        const otherUsers = await db2
+          .innerJoin(users, eq(users.id, conversationParticipants.userId))
+          .where(and(inArray(conversationParticipants.conversationId, ids), ne(conversationParticipants.userId, userId))),
+        db2.select({ id: conversations.id, updatedAt: conversations.updatedAt }).from(conversations).where(inArray(conversations.id, ids)),
+        db2
           .select({
-            id: users.id,
-            name: users.name,
+            conversationId: directMessages.conversationId,
+            content: directMessages.content,
+            senderId: directMessages.senderId,
+            createdAt: directMessages.createdAt,
           })
-          .from(users)
-          .where(eq(users.id, otherUserId));
-
-        if (otherUsers.length === 0) continue;
-
-        const otherUser = otherUsers[0];
-
-        // Get the conversation's updatedAt
-        const convRows = await db2
-          .select()
-          .from(conversations)
-          .where(eq(conversations.id, convId));
-
-        if (convRows.length === 0) continue;
-
-        const conv = convRows[0];
-
-        // Get the last message
-        const lastMessages = await db2
-          .select()
           .from(directMessages)
-          .where(
-            and(
-              eq(directMessages.conversationId, convId),
-              isNull(directMessages.deletedAt)
-            )
-          )
-          .orderBy(desc(directMessages.createdAt))
-          .limit(1);
+          .innerJoin(newest, eq(newest.id, directMessages.id)),
+        db2
+          .select({ conversationId: directMessages.conversationId, count: sql<number>`count(*)` })
+          .from(directMessages)
+          .innerJoin(conversationParticipants, eq(conversationParticipants.conversationId, directMessages.conversationId))
+          .where(unreadBy(userId))
+          .groupBy(directMessages.conversationId),
+        db2
+          .select({ id: forumUserMutes.mutedUserId })
+          .from(forumUserMutes)
+          .where(and(eq(forumUserMutes.userId, userId), eq(forumUserMutes.scope, "both"))),
+      ]);
+      const otherIn = new Map(others.map((o) => [o.conversationId, o]));
+      const roomOf = new Map(rooms.map((r) => [r.id, r]));
+      const lastIn = new Map(lastMessages.map((m) => [m.conversationId, m]));
+      const unreadIn = new Map(unread.map((u) => [u.conversationId, Number(u.count)]));
+      const mutedIds = new Set(muted.map((m) => m.id));
 
-        const lastMessage =
-          lastMessages.length > 0
-            ? {
-                content: lastMessages[0].content,
-                senderId: lastMessages[0].senderId,
-                createdAt: lastMessages[0].createdAt,
-              }
-            : null;
-
-        // Count unread messages
-        const lastReadAt = participation.lastReadAt;
-        let unreadCount = 0;
-        if (lastReadAt) {
-          const unreadRows = await db2
-            .select({ count: sql<number>`count(*)` })
-            .from(directMessages)
-            .where(
-              and(
-                eq(directMessages.conversationId, convId),
-                sql`${directMessages.senderId} != ${userId}`,
-                sql`${directMessages.createdAt} > ${lastReadAt}`,
-                isNull(directMessages.deletedAt)
-              )
-            );
-          unreadCount = Number(unreadRows[0]?.count ?? 0);
-        } else {
-          // Never read, count all messages not sent by self
-          const unreadRows = await db2
-            .select({ count: sql<number>`count(*)` })
-            .from(directMessages)
-            .where(
-              and(
-                eq(directMessages.conversationId, convId),
-                sql`${directMessages.senderId} != ${userId}`,
-                isNull(directMessages.deletedAt)
-              )
-            );
-          unreadCount = Number(unreadRows[0]?.count ?? 0);
-        }
-
-        results.push({
-          id: convId,
-          otherUser: {
-            id: otherUser.id,
-            name: otherUser.name ?? '',
-            avatarUrl: null,
-          },
-          lastMessage,
-          unreadCount,
-          updatedAt: conv.updatedAt,
-        });
-      }
-
-      // Sort by most recently updated
-      results.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
-
-      return results;
+      return mine
+        .flatMap(({ rowId, conversationId }) => {
+          const other = otherIn.get(conversationId);
+          const room = roomOf.get(conversationId);
+          if (!other || !room) return [];
+          const last = lastIn.get(conversationId);
+          // Whoever opens a conversation gets the first row in it. Until they
+          // write, it is theirs alone: pressing Message puts nobody's name in
+          // somebody else's inbox.
+          if (!last && rowId > other.rowId) return [];
+          return [{
+            id: conversationId,
+            otherUser: { id: other.id, name: other.name ?? "", avatarUrl: null as string | null, muted: mutedIds.has(other.id) },
+            lastMessage: last ? { content: decodeBasicEntities(last.content), senderId: last.senderId, createdAt: last.createdAt } : null,
+            unreadCount: unreadIn.get(conversationId) ?? 0,
+            updatedAt: room.updatedAt,
+          }];
+        })
+        .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
     }),
 
     // Find or create a conversation with another user
-    getOrCreate: protectedProcedure
+    getOrCreate: writingProcedure
       .input(z.object({ userId: z.number() }))
       .mutation(async ({ ctx, input }) => {
         const db2 = await getDb();
@@ -163,48 +135,59 @@ export const messagesRouter = router({
           });
         }
 
-        // Find conversations current user is in
-        const myConvs = await db2
-          .select({ conversationId: conversationParticipants.conversationId })
-          .from(conversationParticipants)
-          .where(eq(conversationParticipants.userId, currentUserId));
+        return db2.transaction(async (tx) => {
+          // One pair at a time: whoever comes second waits here, and then finds
+          // the first one's conversation. Without it, two people who opened
+          // each other at the same moment were left with one each for good.
+          const both = await tx
+            .select({ id: users.id, name: users.name })
+            .from(users)
+            .where(inArray(users.id, [currentUserId, targetUserId]))
+            .orderBy(users.id)
+            .for("update");
+          if (both.length < 2) throw new TRPCError({ code: "NOT_FOUND", message: "That member isn't here any more." });
 
-        const myConvIds = myConvs.map((r) => r.conversationId);
+          // With whom, so the page can say it before its list knows. The list
+          // says whether they are muted.
+          const otherUser = { id: targetUserId, name: both.find((u) => u.id === targetUserId)?.name ?? "", avatarUrl: null as string | null, muted: false };
 
-        if (myConvIds.length > 0) {
-          // Check if target user is in any of these conversations
-          const shared = await db2
-            .select({ conversationId: conversationParticipants.conversationId })
+          const them = alias(conversationParticipants, "them");
+          const [found] = await tx
+            .select({ id: conversations.id })
             .from(conversationParticipants)
-            .where(
-              and(
-                eq(conversationParticipants.userId, targetUserId),
-                sql`${conversationParticipants.conversationId} IN (${sql.join(
-                  myConvIds.map((id) => sql`${id}`),
-                  sql`, `
-                )})`
-              )
-            );
+            .innerJoin(them, and(eq(them.conversationId, conversationParticipants.conversationId), eq(them.userId, targetUserId)))
+            .innerJoin(conversations, eq(conversations.id, conversationParticipants.conversationId))
+            .where(eq(conversationParticipants.userId, currentUserId))
+            .orderBy(desc(conversations.updatedAt), desc(conversations.id))
+            .limit(1);
+          if (found) return { conversationId: found.id, otherUser };
 
-          if (shared.length > 0) {
-            return { conversationId: shared[0].conversationId };
+          if (await hasMuted(tx, targetUserId, currentUserId)) {
+            throw new TRPCError({ code: "FORBIDDEN", message: NOT_TAKING_MESSAGES });
           }
-        }
 
-        // Create a new conversation
-        const insertResult = await db2.insert(conversations).values({
-          createdAt: new Date(),
-          updatedAt: new Date(),
+          // The first row in a conversation is the one who opened it.
+          const [opened] = await tx
+            .select({ count: sql<number>`count(*)` })
+            .from(conversationParticipants)
+            .innerJoin(them, and(eq(them.conversationId, conversationParticipants.conversationId), gt(them.id, conversationParticipants.id)))
+            .where(and(eq(conversationParticipants.userId, currentUserId), gt(conversationParticipants.joinedAt, new Date(Date.now() - 60 * 60 * 1000))));
+          if (Number(opened?.count ?? 0) >= NEW_CONVERSATIONS_AN_HOUR) {
+            throw new TRPCError({
+              code: "TOO_MANY_REQUESTS",
+              message: `You've started ${NEW_CONVERSATIONS_AN_HOUR} new conversations in the last hour. Please wait a little before you start another.`,
+            });
+          }
+
+          const now = new Date();
+          const [created] = await tx.insert(conversations).values({ createdAt: now, updatedAt: now });
+          const conversationId = created.insertId;
+          await tx.insert(conversationParticipants).values([
+            { conversationId, userId: currentUserId, joinedAt: now },
+            { conversationId, userId: targetUserId, joinedAt: now },
+          ]);
+          return { conversationId, otherUser };
         });
-
-        const conversationId = Number((insertResult as any).insertId);
-
-        await db2.insert(conversationParticipants).values([
-          { conversationId, userId: currentUserId, joinedAt: new Date() },
-          { conversationId, userId: targetUserId, joinedAt: new Date() },
-        ]);
-
-        return { conversationId };
       }),
 
     // Mark messages in a conversation as read
@@ -212,19 +195,25 @@ export const messagesRouter = router({
       .input(z.object({ conversationId: z.number() }))
       .mutation(async ({ ctx, input }) => {
         const db2 = await getDb();
-        if (!db2) return { success: true };
+        if (!db2) return { success: true, bellCleared: false };
 
-        await db2
-          .update(conversationParticipants)
-          .set({ lastReadAt: new Date() })
-          .where(
-            and(
-              eq(conversationParticipants.userId, ctx.user.id),
-              eq(conversationParticipants.conversationId, input.conversationId)
-            )
-          );
+        const [, [bell]] = await Promise.all([
+          db2
+            .update(conversationParticipants)
+            .set({ lastReadAt: new Date() })
+            .where(
+              and(
+                eq(conversationParticipants.userId, ctx.user.id),
+                eq(conversationParticipants.conversationId, input.conversationId)
+              )
+            ),
+          // The bell's "somebody wrote to you" has done its work.
+          db2
+            .delete(notifications)
+            .where(and(eq(notifications.userId, ctx.user.id), like(notifications.dedupeKey, `${directMessageKeys(input.conversationId, ctx.user.id)}%`))),
+        ]);
 
-        return { success: true };
+        return { success: true, bellCleared: bell.affectedRows > 0 };
       }),
   }),
 
@@ -245,7 +234,7 @@ export const messagesRouter = router({
 
         // Verify participant
         const participation = await db2
-          .select()
+          .select({ id: conversationParticipants.id })
           .from(conversationParticipants)
           .where(
             and(
@@ -272,8 +261,17 @@ export const messagesRouter = router({
         }
 
         const rows = await db2
-          .select()
+          .select({
+            id: directMessages.id,
+            conversationId: directMessages.conversationId,
+            senderId: directMessages.senderId,
+            senderName: users.name,
+            content: directMessages.content,
+            createdAt: directMessages.createdAt,
+            deletedAt: directMessages.deletedAt,
+          })
           .from(directMessages)
+          .leftJoin(users, eq(users.id, directMessages.senderId))
           .where(and(...conditions))
           .orderBy(desc(directMessages.id))
           .limit(limit + 1);
@@ -281,18 +279,11 @@ export const messagesRouter = router({
         const hasMore = rows.length > limit;
         const pageRows = hasMore ? rows.slice(0, limit) : rows;
 
-        // Collect unique sender IDs and fetch names
-        const senderIds = Array.from(new Set(pageRows.map((m) => m.senderId)));
-        const senderUsers = await db2
-          .select({ id: users.id, name: users.name })
-          .from(users)
-          .where(sql`${users.id} IN (${sql.join(senderIds.map((id) => sql`${id}`), sql`, `)})`);
-
-        const senderMap = new Map(senderUsers.map((u) => [u.id, u.name ?? '']));
-
         const messages = pageRows.map((m) => ({
           ...m,
-          senderName: senderMap.get(m.senderId) ?? '',
+          senderName: m.senderName ?? '',
+          // Taken back means gone: the words stay on the server.
+          content: m.deletedAt ? '' : decodeBasicEntities(m.content),
         }));
 
         const nextCursor =
@@ -302,7 +293,7 @@ export const messagesRouter = router({
       }),
 
     // Send a message in a conversation
-    send: protectedProcedure
+    send: writingProcedure
       .input(
         z.object({
           conversationId: z.number(),
@@ -313,60 +304,52 @@ export const messagesRouter = router({
         const db2 = await getDb();
         if (!db2) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Database unavailable.' });
         const { conversationId, content } = input;
+        const senderId = ctx.user.id;
 
         // Verify participant
-        const participation = await db2
-          .select()
+        const inIt = await db2
+          .select({ userId: conversationParticipants.userId })
           .from(conversationParticipants)
-          .where(
-            and(
-              eq(conversationParticipants.userId, ctx.user.id),
-              eq(conversationParticipants.conversationId, conversationId)
-            )
-          );
-
-        if (participation.length === 0) {
+          .where(eq(conversationParticipants.conversationId, conversationId));
+        if (!inIt.some((p) => p.userId === senderId)) {
           throw new TRPCError({
             code: 'FORBIDDEN',
             message: 'You are not a participant in this conversation.',
           });
         }
+        const others = inIt.map((p) => p.userId).filter((id) => id !== senderId);
+        for (const other of others) {
+          if (await hasMuted(db2, other, senderId)) throw new TRPCError({ code: 'FORBIDDEN', message: NOT_TAKING_MESSAGES });
+        }
 
+        // Stored escaped, answered as it was typed. Cleaning it like a web page
+        // turned "Q&A" into code and dropped anything in angle brackets.
         const now = new Date();
-
-        const insertResult = await db2.insert(directMessages).values({
+        const [inserted] = await db2.insert(directMessages).values({
           conversationId,
-          senderId: ctx.user.id,
-          content: sanitizeInput(content),
+          senderId,
+          content: escapeHtml(content),
           createdAt: now,
         });
 
-        const messageId = Number((insertResult as any).insertId);
-
-        // Update conversation's updatedAt
-        await db2
-          .update(conversations)
-          .set({ updatedAt: now })
-          .where(eq(conversations.id, conversationId));
-
-        const [message] = await db2
-          .select()
-          .from(directMessages)
-          .where(eq(directMessages.id, messageId));
-
-        // Push SSE invalidation to all other participants so their unread
-        // badge updates without waiting for the polling fallback.
-        const allParticipants = await db2
-          .select({ userId: conversationParticipants.userId })
-          .from(conversationParticipants)
-          .where(eq(conversationParticipants.conversationId, conversationId));
-        for (const p of allParticipants) {
-          if (p.userId !== ctx.user.id) {
-            pushToUser(p.userId, { type: 'invalidate', keys: ['messages'] });
+        // It is saved, so whatever fails from here on is ours to look into:
+        // an error now would invite them to send it twice.
+        try {
+          await db2
+            .update(conversations)
+            .set({ updatedAt: now })
+            .where(eq(conversations.id, conversationId));
+          for (const other of others) {
+            // Their unread badge and an open conversation follow at once,
+            // without waiting for the polling fallback.
+            pushToUser(other, { type: 'invalidate', keys: ['messages'] });
+            setTimeout(() => void handleDirectMessage({ conversationId, senderId, recipientId: other }), BELL_WAITS_MS).unref();
           }
+        } catch (err) {
+          log.error("a message was saved, but what follows it failed", err, { conversationId });
         }
 
-        return message;
+        return { id: inserted.insertId, conversationId, senderId, content, createdAt: now, deletedAt: null as Date | null };
       }),
 
     // Soft-delete a message (sender only). The row stays in the table so
@@ -400,46 +383,37 @@ export const messagesRouter = router({
       .query(async ({ ctx, input }) => {
         const db2 = await getDb();
         if (!db2) return [];
-        const myConvIds = await db2
-          .select({ conversationId: conversationParticipants.conversationId })
-          .from(conversationParticipants)
-          .where(eq(conversationParticipants.userId, ctx.user.id));
-        if (myConvIds.length === 0) return [];
-        const convIdList = myConvIds.map((r) => r.conversationId);
-        const likeQuery = `%${input.query}%`;
+        // Looked for in the words as people read them, so "Q&A" and "<3" are
+        // found and "amp" doesn't find every &. A % or _ is only itself.
+        const words = sql`REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(${directMessages.content}, '&lt;', '<'), '&gt;', '>'), '&quot;', '"'), '&#39;', ''''), '&amp;', '&')`;
+        const wanted = `%${input.query.replace(/[\\%_]/g, "\\$&")}%`;
         const rows = await db2
           .select({
             messageId: directMessages.id,
             content: directMessages.content,
-            senderId: directMessages.senderId,
+            senderName: users.name,
             conversationId: directMessages.conversationId,
             createdAt: directMessages.createdAt,
           })
           .from(directMessages)
-          .where(
-            and(
-              isNull(directMessages.deletedAt),
-              sql`${directMessages.conversationId} IN (${sql.join(convIdList.map((id) => sql`${id}`), sql`, `)})`,
-              sql`${directMessages.content} LIKE ${likeQuery}`,
-            ),
+          .innerJoin(
+            conversationParticipants,
+            and(eq(conversationParticipants.conversationId, directMessages.conversationId), eq(conversationParticipants.userId, ctx.user.id)),
           )
-          .orderBy(desc(directMessages.createdAt))
+          .leftJoin(users, eq(users.id, directMessages.senderId))
+          .where(and(isNull(directMessages.deletedAt), sql`${words} LIKE ${wanted}`))
+          .orderBy(desc(directMessages.createdAt), desc(directMessages.id))
           .limit(20);
-        const senderIds = Array.from(new Set(rows.map((r) => r.senderId)));
-        const senderUsers = senderIds.length
-          ? await db2
-              .select({ id: users.id, name: users.name })
-              .from(users)
-              .where(sql`${users.id} IN (${sql.join(senderIds.map((id) => sql`${id}`), sql`, `)})`)
-          : [];
-        const senderMap = new Map(senderUsers.map((u) => [u.id, u.name ?? ""]));
-        return rows.map((r) => ({
-          messageId: r.messageId,
-          snippet: r.content.length > 100 ? r.content.slice(0, 100) + "..." : r.content,
-          senderName: senderMap.get(r.senderId) ?? "",
-          conversationId: r.conversationId,
-          createdAt: r.createdAt,
-        }));
+        return rows.map((r) => {
+          const said = Array.from(decodeBasicEntities(r.content));
+          return {
+            messageId: r.messageId,
+            snippet: said.length > 100 ? said.slice(0, 100).join("") + "..." : said.join(""),
+            senderName: r.senderName ?? "",
+            conversationId: r.conversationId,
+            createdAt: r.createdAt,
+          };
+        });
       }),
   }),
 
@@ -447,38 +421,11 @@ export const messagesRouter = router({
   unreadCount: protectedProcedure.query(async ({ ctx }) => {
     const db2 = await getDb();
     if (!db2) return { count: 0 };
-    const userId = ctx.user.id;
-
-    const myParticipations = await db2
-      .select()
-      .from(conversationParticipants)
-      .where(eq(conversationParticipants.userId, userId));
-
-    if (myParticipations.length === 0) return { count: 0 };
-
-    let total = 0;
-
-    for (const participation of myParticipations) {
-      const lastReadAt = participation.lastReadAt;
-
-      const conditions = [
-        eq(directMessages.conversationId, participation.conversationId),
-        sql`${directMessages.senderId} != ${userId}`,
-        isNull(directMessages.deletedAt),
-      ];
-
-      if (lastReadAt) {
-        conditions.push(sql`${directMessages.createdAt} > ${lastReadAt}`);
-      }
-
-      const rows = await db2
-        .select({ count: sql<number>`count(*)` })
-        .from(directMessages)
-        .where(and(...conditions));
-
-      total += Number(rows[0]?.count ?? 0);
-    }
-
-    return { count: total };
+    const [row] = await db2
+      .select({ count: sql<number>`count(*)` })
+      .from(directMessages)
+      .innerJoin(conversationParticipants, eq(conversationParticipants.conversationId, directMessages.conversationId))
+      .where(unreadBy(ctx.user.id));
+    return { count: Number(row?.count ?? 0) };
   }),
 });

@@ -260,7 +260,8 @@ export const roleHoldersRouter = router({
         }
       }
 
-      const signInUrl = `${APP_BASE_URL}/signin?invite=${token}`;
+      // The invitation is found by their email address once they sign in.
+      const signInUrl = `${APP_BASE_URL}/sign-in`;
       await sendEmail({
         to: [input.email],
         subject: "You're invited to ReGen Civics",

@@ -6,6 +6,7 @@
 // A send is a free acknowledgment; recipients earn $ReGen at cycle close,
 // proportional to weighted gratitude received (server/lib/gratitude-cycles.ts).
 import { adminProcedure, protectedProcedure, router } from "../_core/trpc";
+import { writingProcedure } from "../lib/mayWrite";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { getDb, getUserByHandle } from "../db";
@@ -25,7 +26,7 @@ import { getGameVariables } from "../game";
 
 export const gratitudeRouter = router({
   // Send a gratitude acknowledgment to another user identified by handle.
-  send: protectedProcedure
+  send: writingProcedure
     .input(z.object({
       recipientHandle: z.string().min(3).max(40),
       message: z.string().min(3).max(500),

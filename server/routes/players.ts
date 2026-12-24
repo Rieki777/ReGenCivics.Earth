@@ -9,6 +9,7 @@ import { eq, sql, count, and, or, like, isNotNull } from "drizzle-orm";
 import { playerProfiles, playerContributions, questCompletions, activeQuestSignals, questEndorsements, orgClaims, questSuggestions, forumCategories, bannedEmails, users, playerCapitalScores, vouches, seasonalIntentions, type PlayerProfile } from "../../drizzle/schema";
 import { CAPITAL_TYPES, QUEST_CATEGORY_TO_CAPITAL, zeroCapitalScores, type CapitalType } from "@shared/capitals";
 import { normalizeCharacterChoice } from "@shared/characterSheet";
+import { focusSlugsIn, interestsWithFocus } from "@shared/focusAreas";
 import { sanitizeInput } from "../_core/security";
 import type { TrpcContext } from "../_core/context";
 import { canSeeFullRecord, isAdminUser, pickPublic } from "../lib/public-projection";
@@ -1227,35 +1228,19 @@ export const playerProfilesRouter = router({
     }),
 
   // ─── Focus Areas ───────────────────────────────────────────────────────
-  /** Persist the caller's focus-area picks as a JSON-stringified array on playerProfiles.questInterests. */
+  /** Save the caller's focus areas among their interests (shared/focusAreas.ts). */
   updateFocusAreas: protectedProcedure
     .input(z.object({ focusAreas: z.array(z.string().max(64)).max(24) }))
     .mutation(async ({ ctx, input }) => {
-      const db2 = await getDb();
-      if (!db2) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database unavailable" });
-      const value = JSON.stringify(input.focusAreas);
-      await db2.execute(sql`
-        UPDATE player_profiles SET questInterests = ${value}
-        WHERE userId = ${ctx.user.id}
-      `);
+      const mine = await db.getUserProfile(ctx.user.id);
+      await db.upsertUserProfile(ctx.user.id, { questInterests: interestsWithFocus(mine?.questInterests, input.focusAreas) });
       return { success: true };
     }),
 
   /** Read the caller's focus areas. Returns an empty array if nothing is saved. */
   getFocusAreas: protectedProcedure.query(async ({ ctx }) => {
-    const db2 = await getDb();
-    if (!db2) return [];
-    const rows = await db2.execute(sql`
-      SELECT questInterests FROM player_profiles WHERE userId = ${ctx.user.id} LIMIT 1
-    `);
-    const raw = ((rows as any[])[0] as any[])?.[0]?.questInterests as string | null | undefined;
-    if (!raw) return [];
-    try {
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : [];
-    } catch {
-      return [];
-    }
+    const mine = await db.getUserProfile(ctx.user.id);
+    return focusSlugsIn(mine?.questInterests);
   }),
 
   // ─── Seasonal Intentions ────────────────────────────────────────────────

@@ -3,7 +3,7 @@
  *
  *   node scripts/member-walk/serve.mjs node scripts/member-walk/run.mjs --walk member --screen phone
  *
- * --walk visitor | member | steward | admin, --screen phone | computer.
+ * --walk visitor | member | steward | admin, --screen phone | short | computer.
  * Results land in scripts/member-walk/out; report.mjs turns them into the page
  * people read. Exits 1 when a step failed.
  */

@@ -8,6 +8,7 @@ import { eq, sql, desc } from "drizzle-orm";
 import { clearAllSessionCookies } from "../_core/cookies";
 import { newsletterSubscribers, userProfiles } from "../../drizzle/schema";
 import { sanitizeInput } from "../_core/security";
+import { interestsAsWritten } from "@shared/focusAreas";
 
 const cleanText = <T extends string | null | undefined>(v: T): T =>
   (typeof v === "string" ? (sanitizeInput(v) as T) : v);
@@ -128,7 +129,10 @@ export const userProfilesRouter = router({
         investmentRange: cleanText(input.investmentRange),
         projectName: cleanText(input.projectName),
         organizationName: cleanText(input.organizationName),
-        questInterests: cleanText(input.questInterests),
+        // The picks under Focus Areas live in the same list and stay.
+        questInterests: input.questInterests === undefined
+          ? undefined
+          : interestsAsWritten((await db.getUserProfile(ctx.user.id))?.questInterests, cleanText(input.questInterests)),
       });
       return { success: true };
     }),

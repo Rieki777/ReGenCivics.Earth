@@ -9,9 +9,18 @@ import { clientIp } from "./client-ip";
 import { countNamedCall } from "./procedure-limits";
 import { getBountyPermission } from "../db/bounties";
 import { isAdminRole } from "@shared/adminRole";
+import { wordsForPeople } from "./error-words";
 
 const t = initTRPC.context<TrpcContext>().create({
   transformer: superjson,
+  // Words that were never meant for people stay here (./error-words.ts). The
+  // log and Sentry get the cause (server/_core/index.ts).
+  errorFormatter({ shape, error }) {
+    const said = wordsForPeople(error);
+    if (!said) return shape;
+    const { stack, ...data } = shape.data;
+    return { ...shape, message: said.message, data: said.ours || stack === undefined ? data : { ...data, stack } };
+  },
 });
 
 export const router = t.router;

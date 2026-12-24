@@ -52,6 +52,11 @@ import { AdminCallTaskBoard } from "@/components/admin/AdminCallTaskBoard";
 import Bounties from "@/pages/Bounties";
 import BountyDetail from "@/pages/BountyDetail";
 import Community from "@/pages/Community";
+import Messages from "@/pages/Messages";
+import { ConversationReport } from "@/components/ConversationReport";
+import { FocusAreaPicker } from "@/components/FocusAreaPicker";
+import { ProfileEditForm } from "@/components/ProfileEditForm";
+import { QuestDetailModal, questDetailsData } from "@/components/QuestDetailModal";
 import AllianceApplyStatus from "@/pages/AllianceApplyStatus";
 import ApplySuccess from "@/pages/ApplySuccess";
 import { AdminAllianceApplications } from "@/components/admin/AdminAllianceApplications";
@@ -369,6 +374,22 @@ const ALLIANCE_APP = {
 };
 
 const SIGNED_IN = { id: 1, name: "Ana Ribeiro", email: "ana@seedcommons.org", role: "user" };
+
+/** Two people writing to each other, the conversation already open. */
+const inConversation = (muted: boolean) => {
+  mockData["auth.me"] = SIGNED_IN;
+  const said = (id: number, senderId: number, content: string, more = {}) => ({ id, conversationId: 7, senderId, senderName: senderId === 1 ? "Ana Ribeiro" : "Lena Brandt", content, createdAt: new Date(Date.UTC(2026, 11, 21 + Math.floor(id / 3), 16, id)), deletedAt: null, ...more });
+  const talk = (id: number, name: string, content: string, senderId: number, unreadCount: number, isMuted = false) => ({ id, otherUser: { id, name, avatarUrl: null, muted: isMuted }, lastMessage: { content, senderId, createdAt: new Date(Date.UTC(2026, 11, 22, 16)) }, unreadCount, updatedAt: new Date(Date.UTC(2026, 11, 22, 16)) });
+  mockData["messages.conversations.list"] = [talk(7, "Lena Brandt", "Q&A on Saturday, and love the jars <3", 7, 0, muted), talk(8, "Joao Pereira", "The rye is up on the hill.", 1, 0), talk(9, "Aiko Mori", "Could the school have some of the bean seed?", 9, 3)];
+  mockData["messages.messages.list"] = { nextCursor: null, messages: [
+    said(5, 7, "Q&A on Saturday, and love the jars <3"),
+    said(4, 1, "Saturday works. I'll bring the jars & lids.\nThe big box is with Joao."),
+    said(3, 1, "", { deletedAt: new Date(Date.UTC(2026, 11, 22, 16)) }),
+    said(2, 7, "Here is how they dry them: https://seeds.example/how-we-dry-and-keep-bean-seed-through-a-wet-autumn?part=2&from=lena"),
+    said(1, 7, "I have the sieve for you. Is Saturday morning good?"),
+  ] };
+  window.history.replaceState({}, "", `${window.location.pathname}${window.location.search}${window.location.search ? "&" : "?"}conversation=7${window.location.hash}`);
+};
 
 /** The pause switches on Admin > Events, as the site reads them. */
 const setLivePause = (paused: boolean) => { mockData["events.livePause"] = { season2: paused, open_access: paused }; };
@@ -4134,6 +4155,61 @@ export const STORIES: Record<string, Story> = {
     setup: signInAt({ problem: "busy", returnTo: SIGN_IN_PLACE }),
     render: () => <CloseDialogOnce><SignIn /></CloseDialogOnce>,
   },
+  /** /messages: a conversation with somebody they muted, links, a deleted message and a long word. */
+  "messages-thread": {
+    title: "/messages: a conversation, with somebody they muted",
+    theme: "dark",
+    setup: () => inConversation(true),
+    render: () => <div className="-m-6"><Toaster /><Messages /></div>,
+  },
+  // The next two are opened by a step in audit.mjs.
+  "messages-search": {
+    title: "/messages: words found in the messages",
+    theme: "dark",
+    setup: () => {
+      inConversation(false);
+      mockData["messages.messages.search"] = [{ messageId: 5, conversationId: 7, senderName: "Lena Brandt", snippet: "Q&A on Saturday, and love the jars <3", createdAt: new Date(Date.UTC(2026, 11, 22, 16)) }];
+    },
+    render: () => <div className="-m-6"><Messages /></div>,
+  },
+  "messages-menu": {
+    title: "/messages: the menu of a conversation",
+    theme: "dark",
+    setup: () => inConversation(false),
+    render: () => <div className="-m-6"><Messages /></div>,
+  },
+  "messages-not-loaded": {
+    title: "/messages: neither the list nor the conversation loaded",
+    theme: "dark",
+    setup: () => {
+      inConversation(false);
+      mockData["messages.conversations.list.error"] = true;
+      mockData["messages.messages.list.error"] = true;
+    },
+    render: () => <div className="-m-6"><Messages /></div>,
+  },
+  "quest-window": {
+    title: "/quest: the first quest's window",
+    theme: "dark",
+    render: () => <QuestDetailModal quest={questDetailsData["quest-0"]!} isOpen onClose={() => {}} />,
+  },
+  "profile-settings": {
+    title: "/profile, Settings: the form and the focus areas",
+    theme: "dark",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["userProfiles.getMe"] = { displayName: "Ana Ribeiro", bio: JSON.stringify({ role: "Seed keeper", soul: "What the soil remembers.", desires: "", gifts: "" }), location: "Coimbra, Portugal", website: "https://seedcommons.example", questInterests: "Food, beekeeping, Water Systems", path: "player" };
+      mockData["playerProfiles.getFocusAreas"] = ["water-systems"];
+    },
+    render: () => <ProfileGround><div className="glass-panel rounded-xl p-6"><ProfileEditForm /></div><FocusAreaPicker /></ProfileGround>,
+  },
+  "messages-report": {
+    title: "/messages: reporting the other person",
+    theme: "dark",
+    setup: () => { mockData["auth.me"] = SIGNED_IN; },
+    render: () => <ConversationReport conversationId={7} name="Lena Brandt" onClose={() => {}} />,
+  },
+
   // The next four are finished by a step in audit.mjs: an email typed and sent.
   "sign-in-sent": {
     title: "/sign-in: a new link is on its way, the dialog still open",

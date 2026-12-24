@@ -143,7 +143,7 @@ export function capitalForItem(item: NeedLike): CapitalType {
   }
 }
 
-/** The need's name as a person reads it. Was titleForItem in client/src/lib/needDisplay.ts; same output. */
+/** The need's name as a person reads it. */
 export function needTitle(item: NeedLike): string {
   if (item.roleTitle) return item.roleTitle;
   if (item.equipmentName) return item.equipmentName;
@@ -153,7 +153,9 @@ export function needTitle(item: NeedLike): string {
     const firstLine = String(item.landDescription).split("\n")[0];
     return firstLine.length > 80 ? `${firstLine.slice(0, 77)}...` : firstLine;
   }
-  return "Campaign need";
+  // The campaign form asks for the hectares and lets the rest be.
+  if (item.hectares) return `${item.hectares} ${Number(item.hectares) === 1 ? "hectare" : "hectares"} of land`;
+  return item.category === "land" ? "Land" : "Campaign need";
 }
 
 export function isMoneyKind(kind: string): boolean {
