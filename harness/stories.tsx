@@ -517,18 +517,25 @@ const AdminPanel = ({ children }: { children: ReactNode }) => <div className="bg
 /**
  * The page as a link to one of its sections opens it on a busy phone: what the
  * browser says about "in view" is handed over a second late and all at once,
- * oldest first. A slowed processor alone (SLOWED in audit.mjs) did that on one
- * run in four, so the check for sections that stay invisible went by luck.
+ * oldest first, starting with where a section stood when it asked. A slowed
+ * processor alone (SLOWED in audit.mjs) did that on one run in four, so the
+ * check for sections that stay invisible went by luck.
  */
 function openAt(id: string) {
   history.replaceState(null, "", `${location.pathname}${location.search}#${id}`);
   window.IntersectionObserver = class extends window.IntersectionObserver {
     constructor(tell: IntersectionObserverCallback, options?: IntersectionObserverInit) {
       const held: IntersectionObserverEntry[] = [];
-      super((entries, me) => {
+      const say = (entries: IntersectionObserverEntry[], me: IntersectionObserver) => {
         if (!held.length) window.setTimeout(() => tell(held.splice(0), me), 1_000);
         held.push(...entries);
-      }, options);
+      };
+      super(say, options);
+      this.observe = (target) => {
+        const { top, bottom } = target.getBoundingClientRect();
+        say([{ target, isIntersecting: top < window.innerHeight && bottom > 0 } as IntersectionObserverEntry], this);
+        super.observe(target);
+      };
     }
   };
 }
