@@ -20,11 +20,15 @@ describe("a Quest's name after \"the\"", () => {
 
   // The slip was on five pages at once, each written by hand (2026-12-23).
   it("goes through afterThe wherever a page writes \"the\" before it", () => {
+    // Any way of reaching a Quest's name: quest.name, quest?.name, questName, getUpQuest(slug)?.name.
+    const slip = /\bthe \$?\{(?!afterThe\()(q|[^}]*quest[^}]*)\??\.name\b|\bthe \$?\{questName\}/i;
+    expect(["the ${getUpQuest(slug)?.name} Quest", "The {quest.name} game", "the {questName} Quest", "the ${q.name} Quest"].filter((l) => !slip.test(l))).toEqual([]);
+    expect(slip.test("the ${afterThe(getUpQuest(slug)?.name)} Quest")).toBe(false);
     const dir = path.resolve(import.meta.dirname, "../client/src/pages/up");
-    const files = fs.readdirSync(dir).filter((f) => f.endsWith(".tsx") && !f.includes(".test.")).map((f) => path.join(dir, f));
+    const files = fs.readdirSync(dir).filter((f) => /\.tsx?$/.test(f) && !f.includes(".test.")).map((f) => path.join(dir, f));
     files.push(path.resolve(import.meta.dirname, "upMeta.ts"));
     const slips = files.flatMap((f) =>
-      fs.readFileSync(f, "utf8").split("\n").flatMap((line, i) => (/\bthe \$?\{(quest\.name|q\.name|questName)\}/i.test(line) ? [`${path.basename(f)}:${i + 1}`] : [])),
+      fs.readFileSync(f, "utf8").split("\n").flatMap((line, i) => (slip.test(line) ? [`${path.basename(f)}:${i + 1}`] : [])),
     );
     expect(slips).toEqual([]);
   });

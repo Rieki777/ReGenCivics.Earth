@@ -19,6 +19,7 @@ const PAGES: Record<string, [string, string]> = {
   "/embassies": ["Planetary Embassies", "Places of transformation that join United Planet as members and host its games."],
   "/passport": ["Your passport", "Your United Planet passport: your League, your character, your Upgrades and your Stars."],
   "/curate": ["Curate", "Curators look after United Planet's Upgrades and invitations."],
+  "/contributions": ["Contributions to confirm", "Where a Quest's Steward and United Planet's curators confirm what people did."],
   "/council-invitation": ["Your Council invitation", "A private invitation to a Quest Council."],
   "/partner": ["For a Quest Partner", "A private page for an organisation that may partner a Quest."],
 };
@@ -43,7 +44,7 @@ export function isUpPage(appPath: string): boolean {
  * curators' tools. Search engines are asked to leave them out.
  */
 export function upPageIsPersonal(appPath: string): boolean {
-  return /^\/(?:passport|curate|council-invitation|partner|invite\/[^/]+|join\/[^/]+)$/.test(appPath);
+  return /^\/(?:passport|curate|contributions|council-invitation|partner|invite\/[^/]+|join\/[^/]+)$/.test(appPath);
 }
 
 /** A story cut to about a preview's length, at a word, for a share card. */

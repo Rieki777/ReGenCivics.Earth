@@ -12,7 +12,12 @@ const TOKEN = "Abcdefghij_klmnop-1234567890";
 const invitation: UpPending = { kind: "invitation", token: TOKEN };
 
 describe("what a sign-in is for", () => {
-  it.each([["a mission", mission("school-meals-from-nearby-farms")], ["an invitation", invitation]])("gives %s back once, and only once", (_name, pending) => {
+  it.each<[string, UpPending]>([
+    ["a mission", mission("school-meals-from-nearby-farms")],
+    ["a mission picked on a Quest's page", { kind: "mission", slug: "school-meals", quest: "nutritious-food" }],
+    ["a Quest", { kind: "quest", slug: "nutritious-food" }],
+    ["an invitation", invitation],
+  ])("gives %s back once, and only once", (_name, pending) => {
     rememberPending(pending, T, NOW);
     expect(takePending(T, NOW + 5 * MINUTE)).toEqual(pending);
     expect(takePending(T, NOW + 5 * MINUTE)).toBeNull();

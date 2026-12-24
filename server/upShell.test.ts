@@ -119,7 +119,7 @@ describe("applyUpShell (ADR-81)", () => {
       expect([file, /^import\s+"/m.test(src)]).toEqual([file, false]);
     };
     ["UpHomeHero.tsx", "UpQuestsView.tsx", "UpQuestView.tsx"].forEach(visit);
-    expect([...seen].sort()).toEqual(["UpHomeHero.tsx", "UpQuestView.tsx", "UpQuestsView.tsx", "UpWords.tsx", "upMarks.tsx", "upRing.tsx"]);
+    expect([...seen].sort()).toEqual(["UpHomeHero.tsx", "UpJoinQuestView.tsx", "UpQuestView.tsx", "UpQuestsView.tsx", "UpWords.tsx", "upMarks.tsx", "upRing.tsx"]);
   });
 
   it("carries the edited words as data, and none when the server hasn't read them yet", () => {
@@ -177,7 +177,7 @@ describe("applyUpShell (ADR-81)", () => {
     const filled = UP_ROUTE_PATTERNS.map((p) => p.replace("/quests/:slug", "/quests/nutritious-food").replace(":league", "air").replace(/:\w+/, "x1"));
     expect(filled.filter((p) => !isUpPage(p))).toEqual([]);
     expect(["/fund", "/quests/no-such-quest", "/quests/no-such-quest/council", "/leagues/wood", "/quests/a/b"].filter(isUpPage)).toEqual([]);
-    expect(filled.filter(upPageIsPersonal)).toEqual(["/passport", "/invite/x1", "/join/x1", "/curate", "/council-invitation", "/partner"]);
+    expect(filled.filter(upPageIsPersonal)).toEqual(["/passport", "/invite/x1", "/join/x1", "/curate", "/contributions", "/council-invitation", "/partner"]);
   });
 
   it("gives a reader without JavaScript the games, the Embassies and a League's Quests", () => {

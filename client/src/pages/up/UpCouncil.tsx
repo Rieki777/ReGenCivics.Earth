@@ -163,6 +163,7 @@ export default function UpCouncil({ slug }: { slug: string }) {
             <p className="up-p up-muted">
               Only you see this part, as {data.viewer.access === "steward" ? "this Quest's Steward" : "a United Planet curator"}.
             </p>
+            <Link href="/contributions" className="up-more-link">Contributions waiting to be confirmed</Link>
             <Suspense fallback={<p className="up-muted">Opening the tools.</p>}>
               <CouncilTools questSlug={quest.slug} />
             </Suspense>

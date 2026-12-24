@@ -11,7 +11,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { getUpQuest, UP_LEAGUES, upQuestsInLeague } from "@shared/upGame";
 import { formatTimecode } from "@shared/upTranscript";
-import { TwoStep } from "./UpCouncilTools";
+import { TwoStep } from "./UpTwoStep";
 
 type Outputs = inferRouterOutputs<AppRouter>["upArchive"];
 type Transcript = Outputs["transcripts"]["transcripts"][number];

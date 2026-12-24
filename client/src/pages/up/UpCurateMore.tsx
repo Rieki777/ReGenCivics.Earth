@@ -12,7 +12,8 @@ import { trpc } from "@/lib/trpc";
 import { getUpQuest, UP_QUESTS } from "@shared/upGame";
 import { formatPartnerAmount, partnerTotal, UP_PARTNER_CURRENCIES, UP_PARTNER_INTERESTS, UP_PRIVATE_LINK_DAYS } from "@shared/upCouncil";
 import { CopyField, useUpUrl } from "./upUi";
-import UpCouncilTools, { TwoStep } from "./UpCouncilTools";
+import UpCouncilTools from "./UpCouncilTools";
+import { TwoStep } from "./UpTwoStep";
 
 function QuestSelect({ id, label, value, onChange, waiting }: { id: string; label: string; value: string; onChange: (slug: string) => void; waiting?: Record<string, number> }) {
   return (
