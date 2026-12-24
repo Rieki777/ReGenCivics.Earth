@@ -10,6 +10,8 @@
  * Patterns are wouter syntax relative to the UP root. Data only.
  */
 
+import { pictureAddress } from "./pictureAddress";
+
 export const UP_PATH_BASE = "/up";
 
 /**
@@ -21,9 +23,9 @@ export const UP_ORIGIN = "https://up.regencivics.earth";
 
 const UP_BRAND_ASSETS = "https://assets.regencivics.earth/up/brand/";
 
-/** A brand image from R2, resized and cached through /api/img. */
+/** A brand image from R2 at the width it shows (ADR-95). */
 export function upBrandImg(file: string, width: number): string {
-  return `/api/img?url=${encodeURIComponent(UP_BRAND_ASSETS + file)}&w=${width}`;
+  return pictureAddress(UP_BRAND_ASSETS + file, width) ?? UP_BRAND_ASSETS + file;
 }
 
 /** The nav's links, in order. The app's nav and the server's first paint both read this. */

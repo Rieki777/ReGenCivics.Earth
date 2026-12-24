@@ -2566,7 +2566,7 @@ export default function PlayerProfile() {
         <div className="container mx-auto max-w-4xl">
           <AnimatedSection animation="slide-up">
             <div className="text-center mb-8">
-              <div className="inline-flex items-center gap-2 bg-[#7dd87d]/20 backdrop-blur-sm px-4 py-2 rounded-full mb-6 border border-[#7dd87d]/30">
+              <div className="inline-flex items-center gap-2 bg-[#0d2818]/70 backdrop-blur-sm px-4 py-2 rounded-full mb-6 border border-[#7dd87d]/30">
                 <SeedOfLifeIcon className="w-5 h-5 text-[#7dd87d]" />
                 <span className="text-[#7dd87d] font-medium">Game Profile</span>
               </div>
@@ -2615,7 +2615,7 @@ export default function PlayerProfile() {
               </Card>
             </AnimatedSection>
             </div>
-          ) : !profile ? (
+          ) : profile === null ? (
             // Logged in but no profile
             <AnimatedSection animation="slide-up">
               <Card className="bg-white/95 backdrop-blur-sm border-2 border-[#7dd87d]/30">
@@ -2641,6 +2641,30 @@ export default function PlayerProfile() {
                 </div>
               </ErrorBoundary>
             </AnimatedSection>
+          ) : !profile ? (
+            // No answer. They may well have a profile, so nothing here offers to make one.
+            <div className="space-y-6">
+              <Card className="bg-white/95 backdrop-blur-sm border-2 border-[#7dd87d]/30" role="alert">
+                <CardHeader>
+                  <CardTitle className="text-2xl text-[#1a472a]" style={{ fontFamily: 'var(--font-display)' }}>
+                    Your profile did not load
+                  </CardTitle>
+                  <CardDescription className="text-[#14331f]">
+                    The site could not read it just now. Nothing on it has changed.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Button onClick={() => refetch()} className="touch-press min-h-11 bg-[#1a472a] hover:bg-[#2d5a3d] text-white">
+                    Try again
+                  </Button>
+                </CardContent>
+              </Card>
+              <ErrorBoundary fallback={<div className="py-12 text-center text-white/60 text-sm">Something went quiet here. Try refreshing.</div>}>
+                <div id="submissions">
+                  <SessionSubmissions />
+                </div>
+              </ErrorBoundary>
+            </div>
           ) : (
             // Has profile  -  tabbed layout
             <div className="space-y-0">
@@ -3028,7 +3052,7 @@ export default function PlayerProfile() {
                     <User className="w-6 h-6 text-[#1a472a]" />
                   </div>
                   <h3 className="text-white font-semibold mb-2">1. Create Profile</h3>
-                  <p className="text-white/60 text-sm">
+                  <p className="text-white/90 text-sm">
                     Sign up and create your player profile to join the ReGen Civics game
                   </p>
                 </CardContent>
@@ -3040,7 +3064,7 @@ export default function PlayerProfile() {
                     <Wallet className="w-6 h-6 text-[#1a472a]" />
                   </div>
                   <h3 className="text-white font-semibold mb-2">2. Link Base Account</h3>
-                  <p className="text-white/60 text-sm mb-4">
+                  <p className="text-white/90 text-sm mb-4">
                     Connect your Hypha/Base account to verify your identity and track tokens
                   </p>
                   <a
@@ -3060,7 +3084,7 @@ export default function PlayerProfile() {
                     <Trophy className="w-6 h-6 text-[#1a472a]" />
                   </div>
                   <h3 className="text-white font-semibold mb-2">3. Quests and land projects</h3>
-                  <p className="text-white/60 text-sm">
+                  <p className="text-white/90 text-sm">
                     Complete quests to earn $ReGen. Bring what you have to land projects, and each project records your help in its own token.
                   </p>
                 </CardContent>
@@ -3072,7 +3096,7 @@ export default function PlayerProfile() {
                     <UsersIcon className="w-6 h-6 text-[#1a472a]" />
                   </div>
                   <h3 className="text-white font-semibold mb-2">4. Co-Create</h3>
-                  <p className="text-white/60 text-sm">
+                  <p className="text-white/90 text-sm">
                     Be part of designing the financial and economic systems of our present and future
                   </p>
                 </CardContent>

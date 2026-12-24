@@ -701,7 +701,7 @@ export function registerOAuthRoutes(app: Express) {
       return;
     }
     if (user.id !== forUser) {
-      res.redirect(githubLinkPath("failed"));
+      res.redirect(githubLinkPath("other_account"));
       return;
     }
     try {

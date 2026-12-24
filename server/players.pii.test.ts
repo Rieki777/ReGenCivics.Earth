@@ -37,6 +37,7 @@ vi.mock("./db", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./db")>();
   return {
     ...actual,
+    getDb: vi.fn(async () => null),
     getUserByHandle: vi.fn(),
     getPlayerProfileByUserId: vi.fn(),
     getPlayerProfileById: vi.fn(),
@@ -109,6 +110,7 @@ const OTHER = makeCtx({ id: OTHER_USER_ID, role: "user" } as unknown as TrpcCont
 const ADMIN = makeCtx({ id: 1, role: "admin" } as unknown as TrpcContext["user"]);
 
 const mocked = db as unknown as {
+  getDb: ReturnType<typeof vi.fn>;
   getUserByHandle: ReturnType<typeof vi.fn>;
   getPlayerProfileByUserId: ReturnType<typeof vi.fn>;
   getPlayerProfileById: ReturnType<typeof vi.fn>;
@@ -309,6 +311,28 @@ describe("totalContributionValue stays out of public reads", () => {
   it("still reaches the owner through me", async () => {
     const res = (await appRouter.createCaller(OWNER).playerProfiles.me()) as Record<string, unknown>;
     expect(res.totalContributionValue).toBe("synthetic-totalContributionValue");
+  });
+});
+
+// ── me: "no profile yet" and "could not read it" are two answers ────────────
+describe("playerProfiles.me", () => {
+  it("is an error when the read fails, in words of our own", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocked.getPlayerProfileByUserId.mockRejectedValue(new Error("Failed query: select secret from player_profiles"));
+    await expect(appRouter.createCaller(OWNER).playerProfiles.me()).rejects.toThrow("Your profile could not be read. Try again in a minute.");
+    quiet.mockRestore();
+  });
+
+  it("is an error when there is no database to ask", async () => {
+    mocked.getDb.mockResolvedValue(null);
+    mocked.getPlayerProfileByUserId.mockResolvedValue(undefined);
+    await expect(appRouter.createCaller(OWNER).playerProfiles.me()).rejects.toThrow("Your profile could not be read.");
+  });
+
+  it("is null for a member who has no profile yet", async () => {
+    mocked.getDb.mockResolvedValue({});
+    mocked.getPlayerProfileByUserId.mockResolvedValue(undefined);
+    await expect(appRouter.createCaller(OWNER).playerProfiles.me()).resolves.toBeNull();
   });
 });
 

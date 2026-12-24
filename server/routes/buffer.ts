@@ -1,4 +1,5 @@
 import express, { Request, Response, NextFunction } from "express";
+import { fromAnotherSite } from "../_core/our-pages";
 import { sdk } from "../_core/sdk";
 import { setSiteSetting } from "../db";
 import { getBufferAccessToken } from "../lib/buffer-token";
@@ -9,7 +10,11 @@ const router = express.Router();
 const BUFFER_BASE = "https://api.bufferapp.com/1";
 
 // Admin auth middleware for Express routes
-async function requireAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
+export async function requireAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
+  if (fromAnotherSite(req.headers)) {
+    res.status(403).json({ error: "This request didn't come from one of our own pages, so nothing was changed." });
+    return;
+  }
   try {
     const user = await sdk.authenticateRequest(req);
     // Same rule as adminProcedure: superadmin implies admin.

@@ -9,6 +9,7 @@ import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { QuestCarousel } from "@/components/QuestCarousel";
 import { QuestStoryDetailModal } from "@/components/QuestStoryDetailModal";
+import { resolveAssetUrl } from "@/lib/utils";
 import { Play, ExternalLink, FileText, ImageIcon, Video as VideoIcon } from "lucide-react";
 
 interface QuestCompletionFeedProps {
@@ -59,7 +60,7 @@ function Avatar({ avatarUrl, initial, displayName }: { avatarUrl?: string | null
     <div className="w-7 h-7 rounded-full bg-[#4a7c59] text-white flex items-center justify-center text-[11px] font-bold flex-shrink-0 overflow-hidden">
       {showImage ? (
         <img
-          src={avatarUrl}
+          src={resolveAssetUrl(avatarUrl, 128)}
           alt={displayName ? `${displayName} avatar` : "Player avatar"}
           width={28}
           height={28}

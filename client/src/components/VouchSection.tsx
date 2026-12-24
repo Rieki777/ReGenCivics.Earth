@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Handshake, X, Check } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
+import { resolveAssetUrl } from "@/lib/utils";
 import { toast } from "sonner";
 
 interface VouchSectionProps {
@@ -76,7 +77,7 @@ export default function VouchSection({ playerId, isOwnProfile }: VouchSectionPro
             >
               {v.voucherAvatar ? (
                 <img
-                  src={v.voucherAvatar}
+                  src={resolveAssetUrl(v.voucherAvatar, 128)}
                   alt={v.voucherName ?? ""}
                   className="h-6 w-6 rounded-full object-cover"
                 />

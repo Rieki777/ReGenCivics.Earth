@@ -44,7 +44,7 @@ function TreeNode({
         className="flex items-center gap-2 py-1 text-sm hover:underline"
       >
         <img
-          src={resolveAssetUrl(reply.authorAvatar)}
+          src={resolveAssetUrl(reply.authorAvatar, 64)}
           alt={reply.authorName}
           className="h-5 w-5 rounded-full"
         />

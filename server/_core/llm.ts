@@ -228,6 +228,10 @@ function anthropicClient(): Anthropic {
 function openrouterClient(): Anthropic {
   if (!_openrouter) {
     _openrouter = new Anthropic({
+      // When the other provider can stand in, don't keep a person waiting on
+      // this one: two minutes at most (the SDK's own limit is ten), and no
+      // second try of the same question.
+      ...(ENV.anthropicApiKey ? { timeout: 2 * 60 * 1000, maxRetries: 0 } : {}),
       // apiKey MUST be null, not merely omitted. The SDK falls back to
       // process.env.ANTHROPIC_API_KEY when apiKey is undefined and sends it as
       // an x-api-key header alongside our Bearer token. OpenRouter reads that

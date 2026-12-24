@@ -400,8 +400,17 @@ export async function sendCircleInvite(
   app: AllianceApplication,
   opts: { adminUserId: number | null; force?: boolean; signedUp?: boolean },
 ): Promise<VoteInviteOutcome> {
-  const paused = await isCirclePaused();
-  const outcome = await attemptCircleInvite(app, { ...opts, paused });
+  let paused = false;
+  let outcome: VoteInviteOutcome;
+  try {
+    paused = await isCirclePaused();
+    outcome = await attemptCircleInvite(app, { ...opts, paused });
+  } catch (err) {
+    // The status has changed by now, so a read that fails is said on the
+    // timeline and in Admin, where the letter stays due (as approvalHandoff.ts).
+    console.error("[allianceApproval] Circle letter not sent, a read failed:", err);
+    outcome = "read_failed";
+  }
   await allianceTimeline(
     app.id,
     outcome === "sent" ? "email_sent" : "admin_action",

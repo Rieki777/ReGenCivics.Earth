@@ -80,7 +80,7 @@ import { runScheduledEmails } from "../jobs/scheduledEmails";
 import { addressCheck } from "./address-check";
 import { cspMiddleware, cspNonceMiddleware, securityHeadersMiddleware, rateLimitMiddleware } from "./security";
 import { cronAuthOk } from "./cronAuth";
-import { isCacheAvailable } from "../cache";
+import { healthCheck } from "./health";
 import { initCacheOnStartup, setupCacheShutdownHandlers } from "../cacheInit";
 import path from "path";
 
@@ -296,14 +296,7 @@ async function startServer() {
   app.use(express.urlencoded({ limit: "2mb", extended: true }));
 
   // Health check endpoint (for UptimeRobot / uptime monitoring)
-  app.get('/health', (_req, res) => {
-    res.json({
-      status: 'ok',
-      db: process.env.DATABASE_URL ? 'connected' : 'disconnected',
-      cache: isCacheAvailable() ? 'connected' : 'disconnected',
-      ts: new Date().toISOString()
-    });
-  });
+  app.get('/health', healthCheck);
 
   // Shows a caller the address headers their own request arrived with, and
   // nobody else's (server/_core/address-check.ts).
@@ -321,6 +314,8 @@ async function startServer() {
       if (!rawKey) {
         return res.status(400).send("Missing object key");
       }
+      const { isPrivate } = await import("../lib/pictures.js");
+      if (isPrivate(rawKey)) return res.status(404).send("Not found");
       // Try raw key first, then with bucket prefix (legacy images)
       const keysToTry = [rawKey];
       if (!rawKey.startsWith('regen-civics-assets/')) {
@@ -336,6 +331,10 @@ async function startServer() {
       if (!stream) throw Object.assign(new Error('Not found'), { name: 'NoSuchKey' });
       const { body, contentType, contentLength } = stream;
       res.setHeader("Content-Type", contentType);
+      // Shown as the file it is, never run: a page or a drawing somebody
+      // uploaded can't act as a page of this site.
+      res.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox");
+      res.setHeader("X-Content-Type-Options", "nosniff");
       if (contentLength) res.setHeader("Content-Length", contentLength);
       // Cache for 1 day at edge + browser, revalidate after
       res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=86400, stale-while-revalidate=3600");
@@ -656,7 +655,6 @@ async function startServer() {
   registerWorldviewUploadRoutes(app);
   // OIDC provider for shared auth with the ReGen Gov app at gov.regencivics.earth
   registerOidcRoutes(app);
-  // Presence heartbeat and count
   // Outbound availability feed the rental channels subscribe to
   // (GET /api/ship/calendar/:token/regen-ship.ics, guarded by SHIP_ICAL_TOKEN).
   // Our calendar is the source of truth; Outdoorsy re-reads this every 2h.

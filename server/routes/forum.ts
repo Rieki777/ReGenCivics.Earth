@@ -181,14 +181,14 @@ export const forumRouter = router({
       // (quests fit one page), so the id-cursor never engages there in practice.
       const activityOrder = sql`${forumPosts.isPinned} DESC, ${forumPosts.lastReplyAt} DESC, ${forumPosts.createdAt} DESC`;
       const numericalOrder = sql`${forumPosts.isPinned} DESC, ${forumPosts.sortOrder} ASC, ${forumPosts.createdAt} ASC`;
-      let orderClause = activityOrder;
-      if (order === "latest") orderClause = sql`${activity} DESC, ${forumPosts.id} DESC`;
-      else if (order === "popular") orderClause = sql`${forumPosts.replyCount} DESC, ${activity} DESC, ${forumPosts.id} DESC`;
-      else if (categoryId !== undefined) {
+      const orderFor = async () => {
+        if (order === "latest") return sql`${activity} DESC, ${forumPosts.id} DESC`;
+        if (order === "popular") return sql`${forumPosts.replyCount} DESC, ${activity} DESC, ${forumPosts.id} DESC`;
+        if (categoryId === undefined) return activityOrder;
         const [cat] = await db2.select({ sortMode: forumCategories.sortMode })
           .from(forumCategories).where(eq(forumCategories.id, categoryId)).limit(1);
-        if (cat?.sortMode === "numerical") orderClause = numericalOrder;
-      }
+        return cat?.sortMode === "numerical" ? numericalOrder : activityOrder;
+      };
 
       const conditions = [eq(forumPosts.isHidden, false)];
       if (categoryId !== undefined) conditions.push(eq(forumPosts.categoryId, categoryId));
@@ -198,11 +198,18 @@ export const forumRouter = router({
         conditions.push(sql`(${activity} < ${seconds} OR (${activity} = ${seconds} AND ${forumPosts.id} < ${id}))`);
       }
 
-      // Fetch one extra to determine if there's a next page
-      const rows = await db2.select({ ...getTableColumns(forumPosts), activity }).from(forumPosts)
-        .where(and(...conditions))
-        .orderBy(orderClause)
-        .limit(limit + 1);
+      // The bioregion names and the topics are the same for every page of
+      // threads, so they are read beside it.
+      const [rows, allBioregions, cats] = await Promise.all([
+        orderFor().then((orderClause) =>
+          db2.select({ ...getTableColumns(forumPosts), activity }).from(forumPosts)
+            .where(and(...conditions))
+            .orderBy(orderClause)
+            // One extra, to tell whether there is a next page
+            .limit(limit + 1)),
+        db2.select().from(bioregions),
+        getCachedCategories(),
+      ]);
 
       const posts = rows.slice(0, limit).map(({ activity: _activity, ...post }) => post);
       const last = rows[limit - 1];
@@ -210,15 +217,9 @@ export const forumRouter = router({
         : order === "latest" ? `${Number(last.activity)}:${last.id}`
         : last.id;
 
-      // Pre-fetch bioregions for name lookup
-      const allBioregions = await db2.select().from(bioregions);
       const bioregionMap = new Map(allBioregions.map(b => [b.id, b]));
       // Batch-fetch all authors in one query (eliminates N+1)
-      const authorIds = posts.map(p => p.authorId);
-      const [authorsMap, cats] = await Promise.all([
-        db.getUsersByIds(authorIds),
-        getCachedCategories(),
-      ]);
+      const authorsMap = await db.getUsersByIds(posts.map(p => p.authorId));
       const slugById = new Map(cats.map((c) => [c.id, c.slug]));
       const enriched = posts.map((post) => {
         const author = authorsMap[post.authorId];

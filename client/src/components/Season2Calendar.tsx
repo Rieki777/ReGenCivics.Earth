@@ -116,11 +116,12 @@ export function Season2Calendar() {
   const shownSessions = sessionsOpen ? sessions : sessions.slice(0, 1);
   const shownEpisodes = episodesOpen ? episodes : episodes.slice(0, 1);
   // A paused series (Admin > Events, shared/livePause.ts) shows the pause
-  // notice in place of its dates and calendar buttons. With no pause and no
-  // session ahead there are none of the Season's to offer either.
+  // notice in place of its dates and calendar buttons. With no session known to
+  // be ahead there are none of the Season's to offer either, and until the site
+  // has answered none is known.
   const pause = useLivePause();
   const calls = useSeasonCalls();
-  const seasonAhead = !pause.season2 && calls !== "between" && calls !== "finished";
+  const seasonAhead = !pause.season2 && (calls === "running" || calls === "before");
 
   if (pause.season2 && pause.open_access) {
     return (
@@ -135,16 +136,27 @@ export function Season2Calendar() {
   return (
     <AnimatedSection as="section" animation="slide-up" id="dates" className="py-16 md:py-24 px-4">
       <div className="max-w-3xl mx-auto">
-        <div className="text-[#d4a574] text-xs font-semibold tracking-[0.22em] uppercase mb-4">
-          Add these dates
-        </div>
-        <h2 className="text-3xl md:text-5xl font-bold text-white leading-tight mb-4" style={display}>
-          Put Season Two <span className="italic text-[#a8e6a8]">on your calendar</span>
-        </h2>
-        <p className="text-white/75 text-lg leading-relaxed mb-6">
-          Subscribe once and the feed stays current. Google and Apple both work in one click, and
-          every time below is shown in your own timezone.
-        </p>
+        {/* It names what there is to add: the Season while its sessions are
+            ahead, else the Open Access Sessions, else nothing. */}
+        {seasonAhead || !pause.open_access ? (
+          <>
+            <div className="text-[#d4a574] text-xs font-semibold tracking-[0.22em] uppercase mb-4">
+              Add these dates
+            </div>
+            <h2 className="text-3xl md:text-5xl font-bold text-white leading-tight mb-4" style={display}>
+              {seasonAhead ? "Put Season Two" : "Put the open sessions"}{" "}
+              <span className="italic text-[#a8e6a8]">on your calendar</span>
+            </h2>
+            <p className="text-white/75 text-lg leading-relaxed mb-6">
+              Subscribe once and the feed stays current. Google and Apple both work in one click, and
+              every time below is shown in your own timezone.
+            </p>
+          </>
+        ) : (
+          <h2 className="text-3xl md:text-5xl font-bold text-white leading-tight mb-6" style={display}>
+            Season Two sessions
+          </h2>
+        )}
 
         {/* The everything feed leads (Rye, 2026-09-07). Somebody who has read
             this far has already decided they want the season; making them scroll
@@ -309,7 +321,8 @@ export function Season2Calendar() {
         </>
         )}
 
-        {!pause.any && (
+        {/* The addresses include the Season's own feed, so they wait for its dates. */}
+        {!pause.any && seasonAhead && (
           <div className="mt-10">
             <CalendarFeedUrls />
           </div>
@@ -318,7 +331,7 @@ export function Season2Calendar() {
         <div className="mt-10">
           <Link href="/schedule" className="tap-44">
             <span className="inline-flex items-center gap-2 text-[#7dd87d] hover:text-[#9de89d] font-semibold">
-              See the full season schedule
+              {seasonAhead ? "See the full season schedule" : "See the schedule"}
               <ArrowRight className="w-4 h-4" />
             </span>
           </Link>

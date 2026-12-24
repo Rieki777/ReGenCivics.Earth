@@ -11,9 +11,10 @@
 export const GITHUB_LINK_PARAM = "github";
 
 /**
- * Whether the profile offers to link GitHub. Off because linking can't finish
- * yet: the profile says so and shows no button. Turn it on in the change that
- * makes linking finish (/api/oauth/github/callback) and the button is back.
+ * Whether the profile offers to link GitHub. Linking can finish since
+ * 2026-12-23 (/api/oauth/github/callback). It stays off until somebody has done
+ * it once for real, because a linked account is paid for merged work: sign in
+ * and open /api/oauth/github/link. Then turn this on, and the button is back.
  */
 export const GITHUB_LINKING_WORKS: boolean = false;
 
@@ -21,8 +22,8 @@ export const GITHUB_LINKING_WORKS: boolean = false;
 type Mood = "linked" | "stopped" | "problem";
 
 /**
- * For anyone who arrives on an old link. Each says how it went and stops there:
- * while linking can't finish, another try can't help.
+ * Each says how it went and stops there: while the profile shows no button,
+ * another try starts from an address and not from here.
  */
 const ANSWERS = {
   linked: { mood: "linked", text: "GitHub linked." },
@@ -37,7 +38,8 @@ const ANSWERS = {
     text: "GitHub isn't linked, because we couldn't see that you were signed in. Nothing on your profile changed.",
   },
   already_linked: { mood: "problem", text: "That GitHub account is already linked to another profile." },
-  no_profile: { mood: "problem", text: "GitHub isn't linked, because you don't have a player profile yet. Make one first." },
+  no_profile: { mood: "problem", text: "GitHub isn't linked, because there was no player profile to link it to." },
+  other_account: { mood: "problem", text: "GitHub isn't linked, because you came back signed in to a different account than the one you started from." },
   /** Everything else, and any code this map doesn't know. */
   failed: { mood: "problem", text: "Something went wrong on our side, and GitHub isn't linked." },
 } as const satisfies Record<string, { mood: Mood; text: string }>;

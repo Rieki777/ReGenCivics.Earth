@@ -1,39 +1,28 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { pictureAddress } from "@shared/pictureAddress";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
 /**
- * Routes assets.regencivics.earth URLs through the server-side /api/img proxy.
- * The CDN is IP-allowlisted to Railway only, so browsers get 403 directly.
- * All client-side image references must go through this function.
+ * A picture from our storage at the width it shows, as WebP that Cloudflare
+ * keeps (ADR-95). Give the width in screen dots: about twice the CSS width.
+ * It rounds up to the next width on the list, and is 1920 without one.
+ * Anything else (another site, a video, a file of this site) comes back as
+ * it is.
  */
-export function cdnImg(url: string, widthPx?: number, quality = 85): string {
-  if (!url || !url.includes("assets.regencivics.earth")) return url;
-  const params = new URLSearchParams({ url });
-  if (widthPx) params.set("w", String(widthPx));
-  params.set("q", String(quality));
-  return `/api/img?${params.toString()}`;
+export function cdnImg(url: string, widthPx?: number): string {
+  return pictureAddress(url, widthPx) ?? url;
 }
 
 /**
- * Resolves any R2 asset URL so it's loadable by the browser.
- * Routes assets.regencivics.earth URLs through /api/img so they get
- * Sharp optimization (resize, webp, quality) just like cdnImg does.
- * Other URLs pass through unchanged.
- * Use this for avatars, banners, and any user-uploaded image.
+ * The same for a picture that may be missing: avatars, banners, anything a
+ * person uploaded. An avatar needs about twice its CSS size.
  */
-export function resolveAssetUrl(url: string | null | undefined): string {
-  if (!url) return "";
-  if (url.includes("assets.regencivics.earth")) {
-    // Route through /api/img for Sharp optimization (same proxy cdnImg uses)
-    const params = new URLSearchParams({ url });
-    params.set("q", "85");
-    return `/api/img?${params.toString()}`;
-  }
-  return url;
+export function resolveAssetUrl(url: string | null | undefined, widthPx = 1200): string {
+  return url ? cdnImg(url, widthPx) : "";
 }
 
 /**

@@ -23,6 +23,9 @@ vi.mock("../db", () => ({
   getSiteSetting: async (key: string) => h.saved.get(key) ?? null,
   setSiteSetting: async (key: string, value: string) => { h.saved.set(key, value); },
 }));
+vi.mock("./siteSettings", () => ({
+  getSiteSettings: async (keys: string[]) => new Map(keys.flatMap((k) => (h.saved.has(k) ? [[k, h.saved.get(k)!] as const] : []))),
+}));
 vi.mock("../_core/email", () => ({ APP_BASE_URL: "https://regencivics.earth", sendEmail: vi.fn() }));
 vi.mock("./livePause", () => ({ isSeriesPaused: async (series: string) => series === "season2" && h.paused }));
 

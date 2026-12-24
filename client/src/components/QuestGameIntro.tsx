@@ -20,8 +20,8 @@ interface QuestGameIntroProps {
   onEnter: () => void;
 }
 
-/** Panel art lives on R2 under generated/onboarding/ and is served through the
- *  /api/img resize proxy. Rendered at ~800px wide; the sources are 1600x2000
+/** Panel art lives on R2 under generated/onboarding/ and is served through
+ *  /img at the width it shows (ADR-95). Rendered at ~800px wide; the sources are 1600x2000
  *  (4:5) so they stay sharp on retina. */
 const ART_BASE = "https://assets.regencivics.earth/generated/onboarding";
 

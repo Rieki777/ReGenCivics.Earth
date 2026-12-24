@@ -936,7 +936,7 @@ export default function PageBackground({
           with a media query (the same 768px line as isMobile). */}
       {serverDraw && (
         <style
-          // Raw text: escaped, the "&" in an /api/img address breaks the url().
+          // Raw text: escaped, the quotes around each /img address break the url().
           dangerouslySetInnerHTML={{
             __html: `.pb-fp-bg{background-image:url("${cssUrl(backgroundImage)}")}${
               mobileBackgroundImage

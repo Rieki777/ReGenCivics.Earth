@@ -13,6 +13,7 @@ import { createPublicClient, http, parseAbiItem } from "viem";
 import { base } from "viem/chains";
 import { getDb } from "../db";
 import { getGameVariableOr } from "../game";
+import { hasRenewalThread, outcomeForReaders, renewalThreadNote } from "@shared/renewalThread";
 import {
   forumPromotionRequests,
   forumPostDecisions,
@@ -115,6 +116,9 @@ export async function assignStorytellers(): Promise<JobReport> {
   }
 }
 
+/** Threads one run may open. */
+const RENEWALS_PER_RUN = 20;
+
 /** Create a renewal forum thread for any decision that sunsets in T-7 days
  * and doesn't yet have a renewal thread. */
 export async function checkSunsetting(): Promise<JobReport> {
@@ -124,21 +128,20 @@ export async function checkSunsetting(): Promise<JobReport> {
     const warningDays = await readVar("governance.sunset_renewal_warning_days", 7);
     const cutoff = new Date(Date.now() + warningDays * 24 * 60 * 60 * 1000);
 
-    const sunsetting = await db
+    const ending = await db
       .select()
       .from(forumPostDecisions)
       .where(and(
         eq(forumPostDecisions.status, "ratified"),
         lt(forumPostDecisions.sunsetAt, cutoff),
         gt(forumPostDecisions.sunsetAt, new Date()),
-      ))
-      .limit(20);
+      ));
+    // Counted after the ones that have a thread are out, or twenty of those
+    // would use up the run.
+    const sunsetting = ending.filter((d) => !hasRenewalThread(d.outcomeSummary)).slice(0, RENEWALS_PER_RUN);
 
     let created = 0;
     for (const decision of sunsetting) {
-      // Check if a renewal thread already exists for this decision via the
-      // governanceAgreements join (we set renewalThreadId there). For now we
-      // skip if outcomeSummary mentions [renewal-pending].
       const post = await db.select().from(forumPosts).where(eq(forumPosts.id, decision.forumPostId)).limit(1);
       if (post.length === 0) continue;
 
@@ -148,7 +151,7 @@ export async function checkSunsetting(): Promise<JobReport> {
         ``,
         `Should we renew it as-is, revise it, or let it sunset?`,
         ``,
-        `**Original outcome:** ${decision.outcomeSummary ?? "(no summary)"}`,
+        `**Original outcome:** ${outcomeForReaders(decision.outcomeSummary) ?? "(no summary)"}`,
         ``,
         `**Reasoning:** ${decision.outcomeReasoning ?? "(no reasoning)"}`,
         ``,
@@ -170,7 +173,7 @@ export async function checkSunsetting(): Promise<JobReport> {
           // Mark the decision so we don't recreate the renewal thread
           await db
             .update(forumPostDecisions)
-            .set({ outcomeSummary: `${decision.outcomeSummary ?? ""}\n[renewal-thread:${newPostId}]` } as any)
+            .set({ outcomeSummary: `${decision.outcomeSummary ?? ""}\n${renewalThreadNote(newPostId)}` } as any)
             .where(eq(forumPostDecisions.id, decision.id));
           created += 1;
         }
