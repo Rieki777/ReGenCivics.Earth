@@ -11,7 +11,7 @@
  * and the arrow covered filters and card text at the left (/ally, /tools,
  * 2026-12-23).
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useLocation } from "wouter";
 import { ArrowUp } from "lucide-react";
 import { useFirstPaint } from "@/lib/firstPaint";
@@ -132,9 +132,19 @@ export function ScrollToTop() {
   // A new page starts reading down.
   useEffect(() => setGoingUp(false), [location]);
 
-  const scrollToTop = () => {
+  const scrollToTop = (e: MouseEvent<HTMLButtonElement>) => {
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: 0, behavior: still ? "instant" : "smooth" });
+    // Pressed from the keyboard (a click with no pointer has detail 0): the
+    // button hides at the top, so focus goes to the start of the page's main
+    // part, where the skip link leads, not to a button that is gone.
+    if (e.detail === 0) {
+      const main = document.getElementById("main-content");
+      if (main) {
+        if (!main.hasAttribute("tabindex")) main.setAttribute("tabindex", "-1");
+        main.focus({ preventScroll: true });
+      }
+    }
   };
 
   return (

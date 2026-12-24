@@ -2508,6 +2508,11 @@ body {
     transition: none;
   }
 }
+/* Where the back-to-top button leaves keyboard focus: the top of the page's
+   main part. A place to start from, not a control, so no ring around it. */
+#main-content:focus-visible {
+  outline: none;
+}
 
 /* 26. CARD TILT (CSS-only soft 3D on hover). For premium feel
    without per-frame JS pointer tracking. */
