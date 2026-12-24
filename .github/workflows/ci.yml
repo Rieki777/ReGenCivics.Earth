@@ -6,6 +6,13 @@ on:
   pull_request:
     branches: [main]
 
+# A newer push to a pull request replaces the run of the older one, which nobody
+# needs any more: with several sessions at work, replaced runs held up everyone
+# else's (2026-12-23). On main every run finishes, because each was a release.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   ci:
     name: Typecheck · Test · Build
