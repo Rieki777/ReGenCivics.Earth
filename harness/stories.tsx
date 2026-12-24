@@ -514,9 +514,23 @@ function setReturnLetter(over: Record<string, unknown> = {}) {
 
 const AdminPanel = ({ children }: { children: ReactNode }) => <div className="bg-[#f0ebe3] p-4">{children}</div>;
 
-/** The page as a link to one of its sections opens it. */
+/**
+ * The page as a link to one of its sections opens it on a busy phone: what the
+ * browser says about "in view" is handed over a second late and all at once,
+ * oldest first. A slowed processor alone (SLOWED in audit.mjs) did that on one
+ * run in four, so the check for sections that stay invisible went by luck.
+ */
 function openAt(id: string) {
   history.replaceState(null, "", `${location.pathname}${location.search}#${id}`);
+  window.IntersectionObserver = class extends window.IntersectionObserver {
+    constructor(tell: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+      const held: IntersectionObserverEntry[] = [];
+      super((entries, me) => {
+        if (!held.length) window.setTimeout(() => tell(held.splice(0), me), 1_000);
+        held.push(...entries);
+      }, options);
+    }
+  };
 }
 
 /**

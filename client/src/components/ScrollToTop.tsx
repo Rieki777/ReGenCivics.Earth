@@ -69,7 +69,7 @@ export function ScrollToTop() {
         }
         return false;
       };
-      const theirs = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
+      const theirs = ["wheel", "touchmove", "keydown"] as const;
       let attempts = 0;
       let timer = 0;
       let settled = 0;
@@ -78,7 +78,7 @@ export function ScrollToTop() {
         window.clearInterval(timer);
         window.clearTimeout(settled);
         grows?.disconnect();
-        for (const type of theirs) window.removeEventListener(type, stop);
+        for (const type of [...theirs, "pointerdown"]) window.removeEventListener(type, stop);
       };
       const hold = () => {
         window.clearInterval(timer);
@@ -98,7 +98,7 @@ export function ScrollToTop() {
         grows.observe(document.body);
         settled = window.setTimeout(stop, HOLD_MS);
       };
-      for (const type of theirs) if (type !== "pointerdown") window.addEventListener(type, stop, { passive: true });
+      for (const type of theirs) window.addEventListener(type, stop, { passive: true });
       if (scrollToHash()) hold();
       else {
         timer = window.setInterval(() => {
