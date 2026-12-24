@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
 import { trpc } from "@/lib/trpc";
+import { resolveAssetUrl } from "@/lib/utils";
 import {
   archetypeByKey,
   buildGiftRecord,
@@ -115,6 +116,7 @@ export default function ProfileCharacter({
         primaryKey={primaryKey}
         partyKeys={partyKeys.length > 0 ? partyKeys : (primaryKey ? [primaryKey] : [])}
         portraitPresentation={portrait}
+        memberPicture={profile?.avatarUrl ? resolveAssetUrl(profile.avatarUrl, 320) : null}
         standing={figures}
         editable={Boolean(profile)}
         signedIn={isAuthenticated}

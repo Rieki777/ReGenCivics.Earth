@@ -70,6 +70,12 @@ import { MobileMoreMenu } from "@/components/mobile/MobileMoreMenu";
 import { AudioProvider } from "@/contexts/AudioContext";
 import { ReGenGuideProvider } from "@/contexts/ReGenGuideContext";
 import AdminModeration from "@/pages/AdminModeration";
+import AdminVoiceRules from "@/pages/AdminVoiceRules";
+import AdminBuildersPool from "@/pages/AdminBuildersPool";
+import ShipAdmin from "@/pages/ship/ShipAdmin";
+import { AdminNeedsYou } from "@/components/admin/AdminNeedsYou";
+import ProfileCharacter from "@/components/character/ProfileCharacter";
+import { buildOperatorPulseItems, emptyOperatorPulseCounts } from "@shared/operatorPulse";
 import { QuestArcMap } from "@/components/QuestArcMap";
 import { ConversationReport } from "@/components/ConversationReport";
 import { FocusAreaPicker } from "@/components/FocusAreaPicker";
@@ -1999,15 +2005,21 @@ export const STORIES: Record<string, Story> = {
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
+        {/* A control under something of its own page, beside one that is over
+            it, and a link folded away where nobody sees it. */}
+        <div className="relative h-20 w-64 border">
+          <button type="button" className="absolute right-1 top-1 h-11 w-24 bg-white text-xs text-black">Bad: under a box</button>
+          <button type="button" className="absolute left-1 top-1 z-20 h-11 w-24 bg-white text-xs text-black">Good: over a box</button>
+          <div className="absolute inset-0 z-10" />
+        </div>
+        <details>
+          <summary className="min-h-11">Good: folded away</summary>
+          <a href="#folded" className="inline-flex min-h-11 items-center underline">Good: a link nobody sees yet</a>
+        </details>
         {/* A picture of ours that never arrives (the harness answers a
             missing file with a page, status 200), beside two that come from
             the live site, at the new address and the old one. */}
         <div className="flex gap-3">
-          <div className="relative h-20 w-64 border">
-            <button type="button" className="absolute right-1 top-1 h-11 w-24 bg-white text-black">Bad: under a box</button>
-            <button type="button" className="absolute left-1 top-1 z-20 h-11 w-24 bg-white text-black">Good: over a box</button>
-            <div className="absolute inset-0 z-10" />
-          </div>
           <img src="/images/audit-selftest-missing.webp" alt="Bad: a picture that never arrives" className="h-11 w-11" />
           <SelfTestNeverAnswers />
           <img src="/api/img?url=https%3A%2F%2Fassets.regencivics.earth%2Fcore%2Fcore-crest-128.webp&w=128" alt="Good: a picture through the image proxy" className="h-11 w-11" />
@@ -4953,6 +4965,66 @@ export const STORIES: Record<string, Story> = {
     },
     render: () => <div className="-m-6"><Messages /></div>,
   },
+  // The design notes of 2026-12-23.
+  "profile-character": {
+    title: "/profile: no class chosen yet, so the circle holds the member's initials",
+    theme: "dark",
+    setup: () => { mockData["auth.me"] = SIGNED_IN; mockData["playerProfiles.me"] = { displayName: "Mara Lindqvist", avatarUrl: null, primaryArchetypeKey: null, partyArchetypeKeys: "[]", portraitPresentation: null }; },
+    render: () => <ProfileGround><div className="sheet-night rounded-2xl p-4"><ProfileCharacter /></div></ProfileGround>,
+  },
+  "profile-character-picture": {
+    title: "/profile: no class chosen yet, and the member has a picture",
+    theme: "dark",
+    setup: () => { mockData["auth.me"] = SIGNED_IN; mockData["playerProfiles.me"] = { displayName: "Mara Lindqvist", avatarUrl: "/images/logos/regencivics-logo-dark-transparent-rounded.webp", primaryArchetypeKey: null, partyArchetypeKeys: "[]", portraitPresentation: null }; },
+    render: () => <ProfileGround><div className="sheet-night rounded-2xl p-4"><ProfileCharacter /></div></ProfileGround>,
+  },
+  "apply-returning": {
+    title: "/apply for a steward who comes back to a saved draft: one line, then the form",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["companion.flags"] = { companion: false };
+      localStorage.setItem("regen_apply_draft", JSON.stringify({ projectName: "Quinta do Vale", location: "Coimbra, Portugal", _savedAt: Date.UTC(2026, 11, 22, 16) }));
+    },
+    render: () => <div className="-m-6"><Apply /></div>,
+  },
+  "admin-needs-you": {
+    title: "Admin: Needs you today, every line it can show",
+    theme: "light",
+    setup: () => {
+      const all = Object.fromEntries(Object.keys(emptyOperatorPulseCounts()).map((key, i) => [key, i + 1])) as ReturnType<typeof emptyOperatorPulseCounts>;
+      mockData["admin.operatorPulse"] = { generatedAt: new Date().toISOString(), items: buildOperatorPulseItems(all), deferred: [] };
+      mockData["admin.opsNotifyStatus"] = { emailConfigured: true, telegramConfigured: false, whatsappConfigured: false };
+    },
+    render: () => <AdminNeedsYou />,
+  },
+  "admin-voice-rules": {
+    title: "Admin: voice rules, inside the admin's frame",
+    theme: "light",
+    setup: () => {
+      mockData["auth.me"] = { id: 2, name: "Rye", email: "rye@example.org", role: "superadmin" };
+      mockData["harvest.listRules"] = { rules: [{ id: 1, category: "tone", rule: "Say what the land does before what the project plans.", weight: 3, lastSeen: "2026-12-20T16:00:00.000Z" }] };
+    },
+    render: () => <div className="-m-6"><AdminVoiceRules /></div>,
+  },
+  "admin-builders-pool": {
+    title: "Admin: the builders' pool before its first statement, inside the admin's frame",
+    theme: "light",
+    setup: () => {
+      mockData["auth.me"] = { id: 2, name: "Rye", email: "rye@example.org", role: "superadmin" };
+      mockData["modulePool.adminStatement"] = { statement: null, poolVariable: null };
+    },
+    render: () => <div className="-m-6"><AdminBuildersPool /></div>,
+  },
+  "admin-ship": {
+    title: "Admin: ReGen Ship, inside the admin's frame",
+    theme: "light",
+    setup: () => {
+      mockData["auth.me"] = { id: 2, name: "Rye", email: "rye@example.org", role: "superadmin" };
+      mockData["ship.admin.listBookings"] = [{ id: 3, userId: 7, startDate: "2027-03-01", endDate: "2027-03-08", guests: 2, status: "requested" }];
+    },
+    render: () => <div className="-m-6"><ShipAdmin /></div>,
+  },
+
   // The next four are finished by a step in audit.mjs: an email typed and sent.
   "sign-in-sent": {
     title: "/sign-in: a new link is on its way, the dialog still open",

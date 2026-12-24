@@ -406,16 +406,14 @@ const getStatusColor = (status: string) => {
   }
 };
 
-// Shown until the stats load. One object, so the memoized grid skips while
-// the tab re-renders during loading.
-const EMPTY_STATS = {
-  total: 0,
-  pending: 0,
-  approved: 0,
-  denied: 0,
-  flagged: 0,
-  disputes: 0,
-  totalRegenCommitted: "0",
+type ClaimStats = {
+  totalClaims: number;
+  pendingCount: number;
+  approvedCount: number;
+  deniedCount: number;
+  flaggedCount: number;
+  disputeCount: number;
+  totalRegenCommitted: number;
 };
 
 // The parts of the tab below are memoized with stable props (STEERING.md
@@ -423,87 +421,35 @@ const EMPTY_STATS = {
 // tab re-renders and each of them skips unless its own data changed. A closed
 // Radix Select still renders every item, so the status filter sits here too.
 
+/** One row, so that the claims themselves stay on the screen. */
 const ClaimStatsGrid = memo(function ClaimStatsGrid({
   stats,
+  failed,
 }: {
-  stats: { totalRegenCommitted: unknown };
+  stats: ClaimStats | undefined;
+  failed: boolean;
 }) {
+  // No answer is not a nought.
+  const count = (value: number | undefined) =>
+    value === undefined ? (failed ? "?" : "–") : Math.round(value).toLocaleString("en-US");
+  const numbers: Array<[string, string]> = [
+    ["All claims", count(stats?.totalClaims)],
+    ["Pending", count(stats?.pendingCount)],
+    ["Approved", count(stats?.approvedCount)],
+    ["Custom", count(stats?.disputeCount)],
+    ["Denied", count(stats?.deniedCount)],
+    ["Flagged", count(stats?.flaggedCount)],
+    ["$ReGen committed", count(stats?.totalRegenCommitted)],
+  ];
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <Card className="bg-gradient-to-br from-[#1a472a]/5 to-transparent border-[#1a472a]/10">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-medium text-[#1a472a]/75">
-            Total Claims
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold text-[#1a472a]">{(stats as any).totalClaims ?? (stats as any).total ?? 0}</div>
-        </CardContent>
-      </Card>
-
-      <Card className="bg-gradient-to-br from-blue-50 to-transparent border-blue-200">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-medium text-blue-700">Pending</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold text-blue-800">{(stats as any).pendingCount ?? 0}</div>
-        </CardContent>
-      </Card>
-
-      <Card className="bg-gradient-to-br from-green-50 to-transparent border-green-200">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-medium text-green-700">Approved</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold text-green-800">{(stats as any).approvedCount ?? 0}</div>
-        </CardContent>
-      </Card>
-
-      <Card className="bg-gradient-to-br from-amber-50 to-transparent border-amber-200">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-medium text-amber-800">
-            Custom claims
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold text-amber-800">{(stats as any).disputeCount ?? 0}</div>
-        </CardContent>
-      </Card>
-
-      <Card className="bg-gradient-to-br from-red-50 to-transparent border-red-200">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-medium text-red-700">Denied</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold text-red-800">{(stats as any).deniedCount ?? 0}</div>
-        </CardContent>
-      </Card>
-
-      <Card className="bg-gradient-to-br from-amber-50/50 to-transparent border-amber-200">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-medium text-amber-800">Flagged</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold text-amber-800">{(stats as any).flaggedCount ?? 0}</div>
-        </CardContent>
-      </Card>
-
-      <Card className="bg-gradient-to-br from-[#7dd87d]/10 to-transparent border-[#7dd87d]/20 sm:col-span-2">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-medium text-[#1a472a]">
-            Total $ReGen Committed
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold text-[#1a472a]">
-            ${parseFloat(String(stats.totalRegenCommitted)).toLocaleString("en-US", {
-              minimumFractionDigits: 0,
-              maximumFractionDigits: 0,
-            })}
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+    <dl className="flex flex-wrap gap-x-6 gap-y-2 rounded-xl border border-[#1a472a]/15 bg-white px-4 py-3">
+      {numbers.map(([name, value]) => (
+        <div key={name} className="flex items-baseline gap-1.5">
+          <dt className="order-2 text-sm text-[#1a472a]/80">{name}</dt>
+          <dd className="text-lg font-bold tabular-nums text-[#1a472a]">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 });
 
@@ -857,7 +803,7 @@ export function AdminSeedsClaimsTab({}: Props) {
   const PAGE_SIZE = 20;
 
   // Fetch stats
-  const statsQuery = trpc.seedsClaims.adminStats.useQuery();
+  const statsQuery = honest(trpc.seedsClaims.adminStats.useQuery());
 
   // Fetch claims list
   const claimsQuery = honest(trpc.seedsClaims.adminList.useQuery(
@@ -876,8 +822,6 @@ export function AdminSeedsClaimsTab({}: Props) {
     undefined,
     { enabled: false }
   );
-
-  const stats = statsQuery.data || EMPTY_STATS;
 
   const claims = (claimsQuery.data?.claims || []) as SeedsClaimRow[];
   const totalClaims = claimsQuery.data?.total || 0;
@@ -941,7 +885,7 @@ export function AdminSeedsClaimsTab({}: Props) {
   return (
     <div className="space-y-6">
       {/* Stats Dashboard */}
-      <ClaimStatsGrid stats={stats} />
+      <ClaimStatsGrid stats={statsQuery.data} failed={statsQuery.failed} />
 
       {/* Main Table Card */}
       <Card className="bg-white border-2 border-[#1a472a]/10">

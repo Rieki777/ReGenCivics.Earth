@@ -21,6 +21,8 @@ export type CharacterSheetProps = {
   portraitPresentation: PortraitPresentation | null;
   /** A future pull may pass a portrait URL the village serves. */
   portraitUrl?: string | null;
+  /** The member's own picture. It stands in the circle until a class is chosen. */
+  memberPicture?: string | null;
   stageIndex?: number | null;
   stageCount?: number | null;
   standing?: StandingFigures;
@@ -44,6 +46,7 @@ export default function CharacterSheet({
   partyKeys,
   portraitPresentation,
   portraitUrl,
+  memberPicture,
   stageIndex,
   stageCount,
   standing,
@@ -65,10 +68,14 @@ export default function CharacterSheet({
       : null,
   );
   const portrait = portraitUrl
-    || classPortraitSrc(primaryKey, portraitPresentation);
-  const showPortrait = Boolean(portrait) && !broken.hero;
+    || classPortraitSrc(primaryKey, portraitPresentation)
+    || (primary ? null : memberPicture);
+  const showPortrait = Boolean(portrait) && !broken[`hero:${portrait}`];
   const figures = standing ? visibleStanding(standing) : null;
-  const initial = primary ? primary.name.replace(/^The\s+/i, "").slice(0, 1) : "";
+  // Never an empty circle: the class's first letter, or the member's own.
+  const initial = primary
+    ? primary.name.replace(/^The\s+/i, "").slice(0, 1)
+    : displayName.trim().split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase() ?? "").join("");
 
   return (
     <section className="sheet-panel" aria-label="Character">
@@ -101,7 +108,7 @@ export default function CharacterSheet({
               <img
                 src={portrait ?? ""}
                 alt={primary ? `${primary.name}, class illustration` : ""}
-                onError={() => setBroken((b) => ({ ...b, hero: true }))}
+                onError={() => setBroken((b) => ({ ...b, [`hero:${portrait}`]: true }))}
               />
             ) : (
               <span className="sheet-display sheet-portrait-letter">{initial}</span>

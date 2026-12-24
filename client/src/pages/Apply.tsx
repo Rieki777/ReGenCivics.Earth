@@ -1129,7 +1129,7 @@ export default function Apply() {
           </p>
         </div>
 
-        <StillApplicationsNotice tone="light" showLink={false} className="mb-8" />
+        <StillApplicationsNotice tone="light" showLink={false} folded={draftRestored || !!applicationId} className={draftRestored || applicationId ? "mb-4" : "mb-8"} />
 
         {/* Chat-first: the Gardener leads the application. */}
         {mode === "talk" && (
@@ -1139,7 +1139,7 @@ export default function Apply() {
                 <span>Draft restored from your last session. The Gardener can pick up where you left off.</span>
                 <button
                   type="button"
-                  className="text-xs underline opacity-70 hover:opacity-100"
+                  className="min-h-6 shrink-0 text-xs underline underline-offset-2 hover:no-underline pointer-coarse:min-h-11"
                   onClick={clearAndStartOver}
                 >
                   Clear &amp; start over
@@ -1278,7 +1278,7 @@ export default function Apply() {
               <span>Draft restored from your last session.</span>
               <button
                 type="button"
-                className="text-xs underline opacity-70 hover:opacity-100"
+                className="min-h-6 shrink-0 text-xs underline underline-offset-2 hover:no-underline pointer-coarse:min-h-11"
                 onClick={clearAndStartOver}
               >
                 Clear &amp; start over
@@ -1312,7 +1312,7 @@ export default function Apply() {
                   onField={updateField}
                   placeholder="Select project type"
                   options={PROJECT_TYPES}
-                  triggerClassName="mt-1"
+                  triggerClassName="mt-1 w-full"
                 />
                 <p className="text-sm text-[#1a472a]/80 mt-1">
                   Early stage: Just past land acquisition. Mature: Established and ready for funding.
@@ -1416,7 +1416,7 @@ export default function Apply() {
                   onField={updateField}
                   placeholder="Select land status"
                   options={LAND_STATUSES}
-                  triggerClassName="mt-1"
+                  triggerClassName="mt-1 w-full"
                 />
               </div>
 

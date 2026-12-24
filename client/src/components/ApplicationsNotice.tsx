@@ -11,7 +11,7 @@
  * that too: a land steward should know before spending 15 minutes on the form.
  */
 import { Link } from "wouter";
-import { ArrowRight, CalendarClock } from "lucide-react";
+import { ArrowRight, CalendarClock, ChevronDown } from "lucide-react";
 import {
   ACCEPTANCE_LINE,
   APPLICATIONS,
@@ -33,6 +33,8 @@ type Props = {
   /** Show the apply link. Off on /apply itself, where the form is right there. */
   showLink?: boolean;
   className?: string;
+  /** One line that opens, for somebody who has read it and came back to work. */
+  folded?: boolean;
 };
 
 /** Whether the sessions an accepted project is told to watch are on pause. */
@@ -40,7 +42,25 @@ export function useSessionsPaused(): boolean {
   return useLivePause().season2 && APPLICATIONS.rolling;
 }
 
-export function ApplicationsNotice({ tone = "dark", showLink = true, className = "" }: Props) {
+export function ApplicationsNotice({ folded = false, ...props }: Props) {
+  const paused = useSessionsPaused();
+  if (!folded) return <Notice {...props} />;
+  const { className = "", ...rest } = props;
+  return (
+    <details className={`group ${className}`}>
+      <summary className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 ${rest.tone === "light" ? "text-[#1a472a] focus-visible:ring-[#1a472a]" : "text-white focus-visible:ring-white"}`}>
+        <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
+        {/* Short on purpose: the headline itself takes four lines on a phone.
+            A pause may be news since they began, so the line itself says it. */}
+        <span className="min-w-0">{paused ? LIVE_PAUSE_NOTICE.heading : "Dates, and what happens after you apply"}</span>
+        <ChevronDown className="ml-auto h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+      </summary>
+      <Notice {...rest} className="mt-2" />
+    </details>
+  );
+}
+
+function Notice({ tone = "dark", showLink = true, className = "" }: Omit<Props, "folded">) {
   const paused = useSessionsPaused();
   const dark = tone === "dark";
   const body = `text-sm md:text-base leading-relaxed safe-prose ${dark ? "text-white/80" : "text-[#1a472a]/85"}`;

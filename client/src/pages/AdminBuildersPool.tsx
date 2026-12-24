@@ -20,6 +20,7 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { toast } from "sonner";
+import { AdminChrome } from "@/components/admin/AdminChrome";
 import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -85,10 +86,11 @@ export default function AdminBuildersPool() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-10">
+    <AdminChrome activeTab="builders-pool">
+    <div className="max-w-5xl mx-auto pb-8">
       <div className="flex items-center justify-between mb-6 gap-4 flex-wrap">
-        <h1 className="text-3xl font-bold">The $ReGen builders' pool</h1>
-        <Link href="/builders-pool" className="underline text-sm">See the public page</Link>
+        <h2 className="text-3xl font-bold">The $ReGen builders' pool</h2>
+        <Link href="/builders-pool" className="inline-flex min-h-6 items-center underline text-sm pointer-coarse:min-h-11">See the public page</Link>
       </div>
 
       {/*
@@ -329,5 +331,6 @@ export default function AdminBuildersPool() {
         </>
       )}
     </div>
+    </AdminChrome>
   );
 }

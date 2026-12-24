@@ -180,70 +180,70 @@ const CATALOG: Array<{
 }> = [
   {
     id: "reminder-cron",
-    label: "Event reminder cron needs attention",
+    label: "Reminders for sessions aren't going out",
     severity: "high",
     href: "/admin?tab=events",
     countKey: "reminderCronIssues",
   },
   {
     id: "past-events-no-watch",
-    label: "Session closeout — past events with no Watch path",
+    label: "Past sessions with no recording to watch",
     severity: "medium",
     href: "/admin?tab=events&filter=past",
     countKey: "pastEventsNoWatch",
   },
   {
     id: "recordings-need-cut",
-    label: "Session closeout — recordings need cut",
+    label: "Recordings waiting to be cut",
     severity: "medium",
     href: "/admin?tab=edited-cuts&filter=needs_cut",
     countKey: "recordingsNeedCut",
   },
   {
     id: "live-runbook",
-    label: "Live session — assign runbook owners",
+    label: "Live sessions that still need people for their roles",
     severity: "high",
     href: "/admin?tab=events&filter=upcoming",
     countKey: "liveRunbookNeedsOwners",
   },
   {
     id: "call-tasks",
-    label: "Call tasks stuck or unassigned",
+    label: "Open tasks from calls",
     severity: "high",
     href: "/admin?tab=call-tasks&filter=needs_people",
     countKey: "callTasksOpenOrOverdue",
   },
   {
     id: "investors",
-    label: "Investors need action",
+    label: "Investors waiting for an answer",
     severity: "medium",
     href: "/admin?tab=investors&filter=needs_action",
     countKey: "investorsNeedsAction",
   },
   {
     id: "outbound-failed",
-    label: "Failed or stuck Outbound sends",
+    label: "Letters that failed or got stuck",
     severity: "high",
     href: "/admin?tab=outbound&surface=history",
     countKey: "outboundFailedOrStuck",
   },
   {
     id: "outbound-drafts",
-    label: "Outbound drafts waiting",
+    label: "Letters still in draft",
     severity: "medium",
     href: "/admin?tab=outbound&surface=write",
     countKey: "outboundDraftsWaiting",
   },
   {
     id: "outreach",
-    label: "Outreach — Harvest ripe ideas",
+    label: "Ideas ready to be written up",
     severity: "low",
     href: "/admin-create",
     countKey: "outreachRipe",
   },
   {
     id: "applications",
-    label: "Applications waiting review",
+    label: "Applications waiting for a review",
     severity: "medium",
     href: "/admin?tab=applications&view=reviews",
     countKey: "applicationsWaitingReview",
@@ -337,7 +337,7 @@ export function formatOperatorPulsePingMessage(
   const overview = `${root}/admin`;
   const total = items.reduce((n, i) => n + i.count, 0);
   const lines = items.map((i) => `• ${i.count} ${i.label}\n  ${root}${i.href}`);
-  const title = `Needs you today — ${items.length} item${items.length === 1 ? "" : "s"} (${total})`;
+  const title = `Needs you today: ${items.length} item${items.length === 1 ? "" : "s"} (${total})`;
   const body =
     `*Needs you today*\n\n` +
     `${items.length} open stack${items.length === 1 ? "" : "s"} · ${total} total\n\n` +

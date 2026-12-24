@@ -69,7 +69,7 @@ export default async function admin(screen) {
   for (const [address, title] of PAGES) {
     await ines.step(`Opens ${address}`, `"${title}"`, async () => {
       await ines.open(address);
-      await ines.sees(page.getByRole("heading", { level: 1, name: title }), title);
+      await ines.sees(page.getByRole("heading", { name: title, exact: true }), title);
     }, { whole: true });
   }
 

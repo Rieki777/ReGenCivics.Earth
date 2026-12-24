@@ -7,6 +7,7 @@ import { useState } from "react";
 import { MapContainer, Circle, Marker, Popup } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { AdminChrome } from "@/components/admin/AdminChrome";
 import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,8 +38,9 @@ export default function ShipAdmin() {
   const ok = (m: string) => (fn?: () => void) => { toast.success(m); fn?.(); };
 
   return (
-    <div className="max-w-5xl mx-auto p-6">
-      <h1 className="text-2xl font-bold mb-4">ReGen Ship admin</h1>
+    <AdminChrome activeTab="ship">
+    <div className="max-w-5xl mx-auto pb-8">
+      <h2 className="text-2xl font-bold mb-4">ReGen Ship admin</h2>
       <div className="flex flex-wrap gap-2 mb-6">
         {TABS.map((t) => (
           <button key={t} onClick={() => setTab(t)} className={`px-3 py-1.5 rounded-full text-sm border ${tab === t ? "bg-[#2f5d3a] text-white border-[#2f5d3a]" : "border-muted"}`}>{t}</button>
@@ -59,6 +61,7 @@ export default function ShipAdmin() {
       {tab === "Shipwright" && <ShipwrightTab utils={utils} err={err} ok={ok} />}
       {tab === "Galley" && <GalleyTab utils={utils} err={err} ok={ok} />}
     </div>
+    </AdminChrome>
   );
 }
 
