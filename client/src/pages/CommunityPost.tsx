@@ -325,7 +325,9 @@ const GOVERNANCE_ACTION =
  * Delete, Flag) behind one "More" button with words in its menu, so on a
  * phone the row keeps to the common ones: the heart, Reply, "I tried this".
  * Each reply carried a lone flag on a line of its own, and the post two rows
- * (2026-12-23). The menu opens outside the card, so the card never cuts it.
+ * (2026-12-23). It sits in the card's top-right corner: at the end of a
+ * reply's row it needed about 302px where a reply has 282 at 390 wide, and
+ * wrapped alone again. The menu opens outside the card, so nothing cuts it.
  */
 type MoreAction =
   | { kind: "item"; label: string; icon: LucideIcon; onSelect: () => void; hint?: string; tone?: "warn" | "danger"; disabled?: boolean }
@@ -340,9 +342,9 @@ function MoreMenu({ what, actions }: { what: string; actions: MoreAction[] }) {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <button type="button" className={`${SMALL_ACTION} ml-auto`} aria-label={`More actions for ${what}`}>
+        <button type="button" className={`${SMALL_ACTION} shrink-0 justify-center max-sm:min-w-9 max-sm:px-0 max-sm:pointer-coarse:min-w-11`} aria-label={`More actions for ${what}`}>
           <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
-          More
+          <span className="max-sm:sr-only">More</span>
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64 border-white/20 bg-[#1a472a] p-1 text-white">
@@ -500,6 +502,31 @@ const PostCard = memo(function PostCard({
                 <Pencil className="w-4 h-4" />
               </button>
             )}
+            <MoreMenu
+              what="this thread"
+              actions={[
+                { kind: "item", label: "Copy link", icon: Link2, onSelect: handleCopyLink },
+                ...(isAuthenticated
+                  ? [{
+                      kind: "check" as const,
+                      label: "Follow this thread",
+                      icon: following ? BellRing : BellOff,
+                      checked: following,
+                      // Following now: mute. Not following yet, or muted: follow.
+                      onChange: () => setThreadSubscription.mutate({ postId: post.id, muted: following }),
+                    }]
+                  : []),
+                ...(language !== 'en' && !translatedPost
+                  ? [{ kind: "item" as const, label: translatingPost ? "Translating..." : "Translate", icon: Languages, onSelect: handleTranslatePost, disabled: translatingPost }]
+                  : []),
+                ...(canDeletePost
+                  ? [{ kind: "item" as const, label: "Delete this thread", icon: Trash2, tone: "danger" as const, onSelect: () => onDeletePost(post.id) }]
+                  : []),
+                ...(isAuthenticated
+                  ? flagActions("this thread", (severity) => submitReportMutation.mutate({ postId: post.id, reason: "inappropriate", severity }))
+                  : []),
+              ]}
+            />
           </div>
         </div>
 
@@ -612,9 +639,9 @@ const PostCard = memo(function PostCard({
           />
         </div>
 
-        {/* Post Actions: the heart, the replies and Propose as Quest, then More
-            for the rare ones. Every action is a full target: 36px with a mouse,
-            44px on touch (thread story, 2026-12-23). */}
+        {/* Post Actions: the heart, the replies and Propose as Quest; the rare
+            ones are in More, at the card's top right. Every action is a full
+            target: 36px with a mouse, 44px on touch (thread story, 2026-12-23). */}
         <div className="px-4 md:px-6 pb-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#e8e4de] pt-3">
           <button
             onClick={onLikePost}
@@ -641,31 +668,6 @@ const PostCard = memo(function PostCard({
             <Sparkles className="w-4 h-4" aria-hidden="true" />
             Propose as Quest
           </a>
-          <MoreMenu
-            what="this thread"
-            actions={[
-              { kind: "item", label: "Copy link", icon: Link2, onSelect: handleCopyLink },
-              ...(isAuthenticated
-                ? [{
-                    kind: "check" as const,
-                    label: "Follow this thread",
-                    icon: following ? BellRing : BellOff,
-                    checked: following,
-                    // Following now: mute. Not following yet, or muted: follow.
-                    onChange: () => setThreadSubscription.mutate({ postId: post.id, muted: following }),
-                  }]
-                : []),
-              ...(language !== 'en' && !translatedPost
-                ? [{ kind: "item" as const, label: translatingPost ? "Translating..." : "Translate", icon: Languages, onSelect: handleTranslatePost, disabled: translatingPost }]
-                : []),
-              ...(canDeletePost
-                ? [{ kind: "item" as const, label: "Delete this thread", icon: Trash2, tone: "danger" as const, onSelect: () => onDeletePost(post.id) }]
-                : []),
-              ...(isAuthenticated
-                ? flagActions("this thread", (severity) => submitReportMutation.mutate({ postId: post.id, reason: "inappropriate", severity }))
-                : []),
-            ]}
-          />
         </div>
       </div>
     </AnimatedSection>
@@ -819,20 +821,20 @@ const ReplyItem = memo(function ReplyItem({
                   Reply
                 </button>
               )}
-              <MoreMenu
-                what="this reply"
-                actions={[
-                  ...(showTranslate && !translated
-                    ? [{ kind: "item" as const, label: translating ? "Translating..." : "Translate", icon: Languages, onSelect: () => onTranslate(replyId, content), disabled: translating }]
-                    : []),
-                  ...(canDelete
-                    ? [{ kind: "item" as const, label: "Delete this reply", icon: Trash2, tone: "danger" as const, onSelect: () => onDelete(replyId) }]
-                    : []),
-                  ...(canFlag ? flagActions("this reply", (severity) => onReport(replyId, severity)) : []),
-                ]}
-              />
             </div>
           </div>
+          <MoreMenu
+            what="this reply"
+            actions={[
+              ...(showTranslate && !translated
+                ? [{ kind: "item" as const, label: translating ? "Translating..." : "Translate", icon: Languages, onSelect: () => onTranslate(replyId, content), disabled: translating }]
+                : []),
+              ...(canDelete
+                ? [{ kind: "item" as const, label: "Delete this reply", icon: Trash2, tone: "danger" as const, onSelect: () => onDelete(replyId) }]
+                : []),
+              ...(canFlag ? flagActions("this reply", (severity) => onReport(replyId, severity)) : []),
+            ]}
+          />
         </div>
       </div>
     </AnimatedSection>
