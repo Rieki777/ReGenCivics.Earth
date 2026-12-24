@@ -106,7 +106,7 @@ export function cspMiddleware(_req: Request, res: Response, next: NextFunction) 
     // https://amora.regencivics.earth shows Amora's circles map on the Week 2
     // session board (ADR-69); the board frames it only when Amora's own
     // frame-ancestors allows us (server/lib/frame-check.ts).
-    "frame-src 'self' https://verify.walletconnect.com https://accounts.google.com https://calendly.com https://www.youtube.com https://youtu.be https://www.youtube-nocookie.com https://player.vimeo.com https://www.vimeo.com https://fast.wistia.net https://www.loom.com https://www.dailymotion.com https://www.zeffy.com https://amora.regencivics.earth",
+    "frame-src 'self' https://verify.walletconnect.com https://accounts.google.com https://calendly.com https://www.youtube.com https://youtu.be https://www.youtube-nocookie.com https://player.vimeo.com https://www.vimeo.com https://fast.wistia.net https://www.loom.com https://www.zeffy.com https://amora.regencivics.earth",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

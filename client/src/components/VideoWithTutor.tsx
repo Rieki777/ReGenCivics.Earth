@@ -4,24 +4,32 @@
  * current playback second) plus an ask-the-Guide panel whose answers are
  * grounded in the transcript around the moment being watched. The player waits
  * for a press like every film here; a question asked before it is about the
- * film's first moment.
+ * film's first moment. When YouTube's script is blocked the film still plays,
+ * and the Guide goes by the time somebody writes in the question.
  *
  * Drop-in: give it any YouTube URL (same parsing as VideoEmbed). Non-YouTube
  * URLs render a plain VideoEmbed with no tutor, so it is always safe to use.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Loader2, MessageCircleQuestion, Send, Sparkles } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { FilmButton } from "@/components/FilmButton";
-import { PlayerFrame } from "@/components/PlayerFrame";
+import { ScriptedPlayer } from "@/components/ScriptedPlayer";
 import VideoEmbed from "@/components/VideoEmbed";
-import { youtubePlayerUrl, youtubeStill } from "@/lib/youtube";
-import { playYouTubeIn, type YouTubePlayer } from "@/lib/youtubePlayer";
+import { youtubeStill } from "@/lib/youtube";
+import type { YouTubePlayer } from "@/lib/youtubePlayer";
 import { extractYoutubeVideoId } from "@shared/youtubeVideoId";
 
 type ChatMessage = { role: "you" | "guide"; text: string; atTime?: string };
 
-const SUGGESTED = ["Explain this part", "What am I looking at?", "What should I do next?"];
+const ABOUT_NOW = ["Explain this part", "What am I looking at?"];
+const SUGGESTED = [...ABOUT_NOW, "What should I do next?"];
+
+/** The first "7:32" or "1:02:09" in somebody's own words, in seconds. The server takes up to 12 hours. */
+function timeIn(words: string): number | null {
+  const m = words.match(/\b(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\b/);
+  return m && Math.min(Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]), 12 * 3600);
+}
 
 interface VideoWithTutorProps {
   url: string;
@@ -31,32 +39,23 @@ interface VideoWithTutorProps {
 
 export default function VideoWithTutor({ url, title, className = "" }: VideoWithTutorProps) {
   const videoId = extractYoutubeVideoId(url);
-  const playerHostRef = useRef<HTMLDivElement | null>(null);
+  // Non-YouTube (or unparseable): plain embed, no tutor. Always safe.
+  if (!videoId) return <VideoEmbed url={url} title={title} className={className} />;
+  // Another film in the same place waits for its own press, and its own questions.
+  return <FilmWithGuide key={videoId} videoId={videoId} title={title} className={className} />;
+}
+
+function FilmWithGuide({ videoId, title, className }: { videoId: string; title?: string; className: string }) {
   const playerRef = useRef<YouTubePlayer | null>(null);
   const [pressed, setPressed] = useState(false);
   const [noScript, setNoScript] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const noteId = useId();
 
-  const statusQuery = trpc.videoTutor.status.useQuery(
-    { videoId: videoId ?? "" },
-    { enabled: Boolean(videoId), staleTime: 10 * 60 * 1000 }
-  );
+  const statusQuery = trpc.videoTutor.status.useQuery({ videoId }, { staleTime: 10 * 60 * 1000 });
   const askMutation = trpc.videoTutor.ask.useMutation();
-
-  useEffect(() => {
-    if (!pressed || !videoId || !playerHostRef.current) return;
-    const stop = playYouTubeIn(playerHostRef.current, {
-      videoId,
-      onPlayer: (player) => { playerRef.current = player; },
-      onNoScript: () => setNoScript(true),
-    });
-    return () => {
-      playerRef.current = null;
-      stop();
-    };
-  }, [pressed, videoId]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -65,18 +64,21 @@ export default function VideoWithTutor({ url, title, className = "" }: VideoWith
   const ask = useCallback(
     (question: string) => {
       const q = question.trim();
-      if (!q || !videoId || askMutation.isPending) return;
-      let t = 0;
-      try {
-        t = Math.max(0, Math.floor(playerRef.current?.getCurrentTime() ?? 0));
-      } catch {
-        t = 0;
+      if (!q || askMutation.isPending) return;
+      let t: number | null = 0;
+      if (noScript) t = timeIn(q);
+      else {
+        try {
+          t = Math.max(0, Math.floor(playerRef.current?.getCurrentTime() ?? 0));
+        } catch {
+          /* the player is there and not ready yet: the film's first moment */
+        }
       }
-      const atTime = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+      const atTime = t === null ? undefined : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
       setMessages((prev) => [...prev, { role: "you", text: q, atTime }]);
       setInput("");
       askMutation.mutate(
-        { videoId, currentTimeSec: t, question: q },
+        { videoId, currentTimeSec: t ?? 0, question: q },
         {
           onSuccess: (res) => {
             setMessages((prev) => [
@@ -93,11 +95,8 @@ export default function VideoWithTutor({ url, title, className = "" }: VideoWith
         }
       );
     },
-    [videoId, askMutation]
+    [videoId, askMutation, noScript]
   );
-
-  // Non-YouTube (or unparseable): plain embed, no tutor. Always safe.
-  if (!videoId) return <VideoEmbed url={url} title={title} className={className} />;
 
   const tutorAvailable = statusQuery.data?.configured !== false;
 
@@ -105,12 +104,16 @@ export default function VideoWithTutor({ url, title, className = "" }: VideoWith
     <div className={className}>
       <div className="rounded-xl overflow-hidden bg-black">
         <div className="w-full aspect-video">
-          {!pressed ? (
-            <FilmButton name={title ? `Play video: ${title}` : "Play video"} picture={youtubeStill(videoId)} onPress={() => setPressed(true)} />
-          ) : noScript ? (
-            <PlayerFrame src={youtubePlayerUrl(videoId)} title={title || "Video"} />
+          {pressed ? (
+            <ScriptedPlayer
+              videoId={videoId}
+              title={title || "Video"}
+              picture={youtubeStill(videoId)}
+              onPlayer={(player) => { playerRef.current = player; }}
+              onNoScript={() => setNoScript(true)}
+            />
           ) : (
-            <div ref={playerHostRef} className="w-full h-full" title={title} />
+            <FilmButton name={title ? `Play video: ${title}` : "Play video"} picture={youtubeStill(videoId)} onPress={() => setPressed(true)} />
           )}
         </div>
       </div>
@@ -156,7 +159,7 @@ export default function VideoWithTutor({ url, title, className = "" }: VideoWith
 
           {messages.length === 0 && (
             <div className="mt-2 flex flex-wrap gap-2">
-              {SUGGESTED.map((s) => (
+              {SUGGESTED.filter((s) => !noScript || !ABOUT_NOW.includes(s)).map((s) => (
                 <button
                   key={s}
                   onClick={() => ask(s)}
@@ -167,6 +170,12 @@ export default function VideoWithTutor({ url, title, className = "" }: VideoWith
                 </button>
               ))}
             </div>
+          )}
+
+          {noScript && (
+            <p id={noteId} className="mt-3 text-sm text-[#1a472a] dark:text-white/85">
+              The Guide can't see where you are in the film. Say the time in your question, like 7:32.
+            </p>
           )}
 
           <form
@@ -180,8 +189,9 @@ export default function VideoWithTutor({ url, title, className = "" }: VideoWith
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              aria-label="Ask about the moment you're watching"
-              placeholder="Ask about this moment"
+              aria-label={noScript ? "Ask about this film" : "Ask about the moment you're watching"}
+              aria-describedby={noScript ? noteId : undefined}
+              placeholder={noScript ? "Ask about this film" : "Ask about this moment"}
               maxLength={1000}
               className="min-h-9 min-w-0 flex-1 border-b border-[#1a472a]/60 bg-transparent py-1 text-sm outline-none focus:border-[#1a472a] pointer-coarse:min-h-11 dark:border-white/60 dark:focus:border-white"
             />

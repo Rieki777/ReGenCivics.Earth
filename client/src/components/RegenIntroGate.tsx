@@ -10,7 +10,7 @@ import { Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PlayerFrame } from "@/components/PlayerFrame";
 import { introSeen, tappedEarly, useFirstPaint, useServerFirstPaint } from "@/lib/firstPaint";
-import { youtubePlayerUrl } from "@/lib/youtube";
+import { onYouTube, youtubePlayerUrl, youtubeStill } from "@/lib/youtube";
 
 const STORAGE_KEY = "regen-intro-seen";
 const VIDEO_ID = "GMLyhJw4Bps";
@@ -77,7 +77,12 @@ export function RegenIntroGate() {
         {showVideo ? (
           <div className="p-4 md:p-6">
             <div className="aspect-video w-full rounded-xl overflow-hidden bg-black mb-4">
-              <PlayerFrame src={youtubePlayerUrl(VIDEO_ID)} title="What is Regeneration?" />
+              <PlayerFrame
+                src={youtubePlayerUrl(VIDEO_ID)}
+                title="What is Regeneration?"
+                picture={youtubeStill(VIDEO_ID)}
+                elsewhere={onYouTube(VIDEO_ID)}
+              />
             </div>
             <div className="flex justify-end">
               <Button

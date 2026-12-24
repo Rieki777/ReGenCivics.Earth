@@ -11,7 +11,7 @@ import { Clock } from "lucide-react";
 import { FilmButton } from "@/components/FilmButton";
 import { PlayerFrame } from "@/components/PlayerFrame";
 import { lengthInWords } from "@/lib/filmLength";
-import { youtubePlayerUrl } from "@/lib/youtube";
+import { onYouTube, youtubePlayerUrl } from "@/lib/youtube";
 
 interface AutoplayVideoProps {
   /** YouTube video ID (e.g. "_LO2sItSofo") */
@@ -34,7 +34,12 @@ interface AutoplayVideoProps {
 
 const accent = { fontFamily: "var(--font-accent)" } as const;
 
-export default function AutoplayVideo({
+export default function AutoplayVideo(props: AutoplayVideoProps) {
+  // Another film in the same place waits for its own press.
+  return <Film key={props.videoId} {...props} />;
+}
+
+function Film({
   videoId,
   title,
   thumbnailUrl,
@@ -64,7 +69,12 @@ export default function AutoplayVideo({
           </div>
         </>
       ) : playing ? (
-        <PlayerFrame src={youtubePlayerUrl(videoId, { iv_load_policy: "3" })} title={title} />
+        <PlayerFrame
+          src={youtubePlayerUrl(videoId, { iv_load_policy: "3" })}
+          title={title}
+          picture={thumbnailUrl}
+          elsewhere={onYouTube(videoId)}
+        />
       ) : (
         <FilmButton
           name={length ? `${film}, ${lengthInWords(length)}` : film}

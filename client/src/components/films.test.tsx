@@ -2,9 +2,9 @@
  * Films wait for a press.
  *
  * On 24 Dec 2026 /land, /play and /blog each loaded YouTube's player with the
- * page, for people who had chosen "Essential Only" and pressed nothing. /land
- * and /play did it only to print a film's length.
+ * page, /land and /play only to print a film's length.
  */
+import { useState } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
@@ -17,12 +17,15 @@ import { QuestTier3Media } from "./QuestTier3Media";
 import type { CourseMap } from "@shared/sessionCourse";
 
 const frame = () => document.querySelector("iframe");
+/** The box a film plays in, while it waits for the player. */
+const waiting = () => screen.queryByRole("group", { name: "Loading the film" });
 const scripts = () => [...document.querySelectorAll("script")].map((s) => s.src);
 /** Everything on the page that would make the browser ask somebody for something. */
 const asked = () => [...document.querySelectorAll("img, iframe, script, video, source, link")].flatMap((el) => el.getAttribute("src") ?? el.getAttribute("href") ?? []);
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   document.head.querySelectorAll("script").forEach((s) => s.remove());
 });
 
@@ -45,32 +48,119 @@ describe("our own films", () => {
     expect(screen.getByRole("button", { name: "Play video: Land Projects" })).toHaveTextContent("");
   });
 
-  it("start on a press, from the address that keeps no cookies, and take the keyboard along", () => {
+  it("start on a press, from the address that keeps no cookies", () => {
     render(film);
-    const button = screen.getByRole("button");
-    button.focus();
-    fireEvent.click(button);
+    fireEvent.click(screen.getByRole("button"));
     expect(frame()?.src).toMatch(/^https:\/\/www\.youtube-nocookie\.com\/embed\/slsblbvYHUk\?.*autoplay=1/);
     expect(frame()).toHaveAttribute("title", "Land Projects");
-    expect(document.activeElement).toBe(frame());
     expect(scripts()).toEqual([]);
   });
 
-  it("hand over the keyboard again once the player has loaded, unless the person has moved on", () => {
+  describe("after the press", () => {
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+    /** Until something arrives, a frame holds an empty page of ours that we may look into. */
+    const holds = (page: Document | null) => Object.defineProperty(frame()!, "contentDocument", { configurable: true, value: page });
+    const pass = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+    const wayOn = () => screen.queryByRole("link", { name: "Watch it on YouTube" });
+    const press = () => {
+      render(film);
+      fireEvent.click(screen.getByRole("button"));
+      holds(document);
+    };
+
+    it("keep their still and say they are loading until the player is there", () => {
+      press();
+      expect(waiting()).toHaveTextContent("Loading the film");
+      expect(waiting()!.style.backgroundImage).toContain("/still.webp");
+      fireEvent.load(frame()!);
+      expect(waiting()).toBeNull();
+      expect(screen.queryByText("Loading the film")).toBeNull();
+      pass(60_000);
+      expect(wayOn()).toBeNull();
+    });
+
+    it("stop saying so after half a minute, when the player came and one part of it is still loading", () => {
+      press();
+      holds(null); // its page is there now, and it is not ours to look into
+      pass(29_000);
+      expect(waiting()).not.toBeNull();
+      pass(1_000);
+      expect(waiting()).toBeNull();
+      expect(wayOn()).toBeNull();
+    });
+
+    it("link to their own page when nothing comes at all, and play after all if it does", () => {
+      press();
+      pass(15_000);
+      expect(screen.getByRole("group", { name: "This film isn't loading here." })).toContainElement(wayOn());
+      expect(wayOn()).toHaveAttribute("href", "https://www.youtube.com/watch?v=slsblbvYHUk");
+      pass(20_000);
+      expect(wayOn()).not.toBeNull();
+      fireEvent.load(frame()!);
+      expect(wayOn()).toBeNull();
+    });
+
+    it("link to it at once when a content blocker stops the player", () => {
+      press();
+      Object.defineProperty(waiting()!, "offsetHeight", { value: 360 }); // and the frame's stays 0: Chrome folds it up
+      fireEvent.load(frame()!);
+      expect(wayOn()).not.toBeNull();
+    });
+  });
+
+  it("take the keyboard along: it waits in the film's box, and moves into the player once that has loaded", () => {
     // A frame focused before its page arrives looks focused and gets no keys.
     render(<>{film}<a href="#next">Next</a></>);
-    fireEvent.click(screen.getByRole("button"));
-    const focused = vi.spyOn(frame()!, "focus");
+    const button = screen.getByRole("button");
+    button.focus();
+    fireEvent.click(button);
+    expect(document.activeElement).toBe(waiting());
     fireEvent.load(frame()!);
-    expect(focused).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(frame());
 
+    // Somebody who has moved on keeps their place.
     cleanup();
     render(<>{film}<a href="#next">Next</a></>);
     fireEvent.click(screen.getByRole("button"));
     screen.getByRole("link", { name: "Next" }).focus();
     fireEvent.load(frame()!);
     expect(document.activeElement).toBe(screen.getByRole("link", { name: "Next" }));
+  });
+
+  it("another film in the same place waits for its own press, and so does the first one when it comes back", () => {
+    const { rerender } = render(film);
+    fireEvent.click(screen.getByRole("button"));
+    rerender(<AutoplayVideo videoId="XdhPXocPf9g" title="Liminal Village" thumbnailUrl="/other.webp" />);
+    expect(asked()).toEqual(["/other.webp"]);
+    rerender(film);
+    expect(asked()).toEqual(["/still.webp"]);
+  });
+
+  it("offline, the first press keeps the still and says why, and a second one tries anyway", () => {
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    render(film);
+    fireEvent.click(screen.getByRole("button"));
+    expect(asked()).toEqual(["/still.webp"]);
+    expect(screen.getByRole("status")).toHaveTextContent("You're offline. This film needs a connection.");
+    expect(screen.getByRole("button")).toHaveTextContent("You're offline. This film needs a connection.");
+    fireEvent.click(screen.getByRole("button"));
+    expect(frame()).not.toBeNull();
+
+    cleanup();
+    render(film);
+    fireEvent.click(screen.getByRole("button"));
+    online.mockReturnValue(true); // back on a connection
+    fireEvent.click(screen.getByRole("button"));
+    expect(frame()).not.toBeNull();
+  });
+
+  it("drop a still that doesn't load, and can still be pressed", () => {
+    render(film);
+    fireEvent.error(document.querySelector("img")!);
+    expect(document.querySelector("img")).toBeNull();
+    fireEvent.click(screen.getByRole("button"));
+    expect(frame()).not.toBeNull();
   });
 
   it("have nothing to press while they are still being made", () => {
@@ -86,13 +176,37 @@ describe("a member's film", () => {
     ["https://vimeo.com/76979871", "Vimeo", "https://player.vimeo.com/video/76979871?byline=0&portrait=0&autoplay=1"],
     ["https://www.loom.com/share/0123456789abcdef", "Loom", "https://www.loom.com/embed/0123456789abcdef?autoplay=1"],
     ["https://example.wistia.com/medias/abcde12345", "Wistia", "https://fast.wistia.net/embed/iframe/abcde12345?autoPlay=true"],
-    ["https://www.dailymotion.com/video/x8abcd1", "Dailymotion", "https://www.dailymotion.com/embed/video/x8abcd1?autoplay=1"],
   ])("%s waits, says it plays on %s, then plays", (url, service, player) => {
     render(<VideoEmbed url={url} title="Hill Farm" />);
     expect(asked().filter((src) => !src.startsWith("https://i.ytimg.com/"))).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: `Play Hill Farm on ${service}` }));
     expect(frame()?.src.startsWith(player)).toBe(true);
-    expect(document.activeElement).toBe(frame());
+    expect(document.activeElement).toBe(waiting());
+    // Stopped by a content blocker, it leads to the member's own link.
+    Object.defineProperty(waiting()!, "offsetHeight", { value: 360 });
+    fireEvent.load(frame()!);
+    expect(screen.getByRole("link", { name: `Watch it on ${service}` })).toHaveAttribute("href", url);
+  });
+
+  it("without a picture its title is on the button, or its address when it has none", () => {
+    const { rerender } = render(<VideoEmbed url="https://vimeo.com/76979871" title="The lower pond" />);
+    expect(screen.getByRole("button", { name: "Play The lower pond on Vimeo" })).toHaveTextContent("The lower pond");
+    rerender(<VideoEmbed url="https://www.loom.com/share/0123456789abcdef" />);
+    expect(screen.getByRole("button", { name: "Play loom.com/share/0123456789abcdef on Loom" })).toHaveTextContent("loom.com/share/0123456789abcdef");
+  });
+
+  it("another film in the same place waits for its own press", () => {
+    const { rerender } = render(<VideoEmbed url="https://vimeo.com/76979871" title="The lower pond" />);
+    fireEvent.click(screen.getByRole("button"));
+    rerender(<VideoEmbed url="https://vimeo.com/12345678" title="The barn" />);
+    expect(asked()).toEqual([]);
+    expect(screen.getByRole("button", { name: "Play The barn on Vimeo" })).toBeInTheDocument();
+  });
+
+  it("an address we can't play is a link that says which film it is", () => {
+    render(<VideoEmbed url="https://www.dailymotion.com/video/x8abcd1" />);
+    expect(asked()).toEqual([]);
+    expect(screen.getByRole("link", { name: /^Watch Video\s*dailymotion\.com\/video\/x8abcd1$/ })).toHaveAttribute("href", "https://www.dailymotion.com/video/x8abcd1");
   });
 
   it("a file on somebody else's server waits too, and ours shows itself at once", () => {
@@ -142,7 +256,7 @@ describe("players the page talks to", () => {
     vi.useRealTimers();
   });
 
-  /** YouTube's script arriving: a stand-in that swaps the box for a frame, as the real one does. */
+  /** YouTube's script arriving: a stand-in that swaps the box for a frame, and puts it back when told to go, as the real one does. */
   function scriptArrives(at = 95) {
     (window as any).YT = {
       Player: class {
@@ -153,12 +267,23 @@ describe("players the page talks to", () => {
           made.push(this.record);
           el.replaceWith(this.frame);
         }
-        getIframe() { return this.frame; }
         getCurrentTime() { return at; }
-        destroy() { this.record.destroyed = true; }
+        destroy() {
+          this.record.destroyed = true;
+          this.frame.replaceWith(this.record.el);
+        }
       },
     };
     (window as any).onYouTubeIframeAPIReady();
+  }
+
+  /** Presses the film, and the script never comes: the page waits its ten seconds. */
+  async function pressAndGiveUp(press: () => void) {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    press();
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    vi.useRealTimers();
+    await waitFor(() => expect(frame()).not.toBeNull());
   }
 
   async function watchPage() {
@@ -168,16 +293,26 @@ describe("players the page talks to", () => {
 
   const MAP: CourseMap = {
     season: "Season 2", week: 2, liveVideoId: "JS8YoJE1PUI", editedVideoId: null,
-    spans: [{ stageIndex: 0, liveStart: 60, liveEnd: 300, editedStart: null, editedEnd: null, liveConfidence: "high", editedConfidence: null, confidence: "high", evidence: "", adminEdited: false }],
+    spans: [[60, 300], [300, 420]].map(([liveStart, liveEnd], stageIndex) => ({
+      stageIndex, liveStart, liveEnd, editedStart: null, editedEnd: null, liveConfidence: "high", editedConfidence: null, confidence: "high", evidence: "", adminEdited: false,
+    })),
   };
+  /** Two stages with a clip each, and a button of the board's own that moves on. */
   async function boardClip(markWatched = vi.fn()) {
     const { CoursePlayer } = await import("./session-board/CoursePlayer");
-    render(
-      <CoursePlayer
-        week={2} stageIndex={0} stages={[{ name: "Welcome", short: "Welcome" }, { name: "Breath", short: "Breath" }]} map={MAP}
-        progress={{ mode: "live", stage: 0, watched: [] }} setMode={() => {}} markWatched={markWatched} onGo={() => {}}
-      />,
-    );
+    function Board() {
+      const [stage, setStage] = useState(0);
+      return (
+        <>
+          <button onClick={() => setStage(stage + 1)}>Onward</button>
+          <CoursePlayer
+            week={2} stageIndex={stage} stages={[{ name: "Welcome", short: "Welcome" }, { name: "Breath", short: "Breath" }]} map={MAP}
+            progress={{ mode: "live", stage: 0, watched: [] }} setMode={() => {}} markWatched={markWatched} onGo={setStage}
+          />
+        </>
+      );
+    }
+    render(<Board />);
     return markWatched;
   }
 
@@ -190,7 +325,14 @@ describe("players the page talks to", () => {
     scriptArrives();
     await waitFor(() => expect(made).toHaveLength(1));
     expect(made[0].opts).toMatchObject({ host: "https://www.youtube-nocookie.com", videoId: "U5ZTTy0SCaA", playerVars: { autoplay: 1 } });
+    // YouTube's script puts its frame there empty. That is not the player arriving.
+    expect(document.activeElement).toBe(waiting());
+    fireEvent.load(frame()!);
+    expect(document.activeElement).toBe(waiting());
+    frame()!.src = "https://www.youtube-nocookie.com/embed/U5ZTTy0SCaA";
+    fireEvent.load(frame()!);
     expect(document.activeElement).toBe(frame());
+    expect(waiting()).toBeNull();
   });
 
   it("the guide still hears where the film is, and answers before it starts too", async () => {
@@ -217,21 +359,45 @@ describe("players the page talks to", () => {
     expect(document.activeElement).toBe(question);
   });
 
-  it("the film still plays when YouTube's script is blocked", async () => {
+  it("the film still plays when YouTube's script is blocked, and the guide goes by the time in the question", async () => {
     await watchPage();
     fireEvent.click(screen.getByRole("button", { name: "Play video: Quests and games" }));
     fireEvent.error(document.querySelector("script")!);
     await waitFor(() => expect(frame()?.src).toMatch(/^https:\/\/www\.youtube-nocookie\.com\/embed\/U5ZTTy0SCaA\?autoplay=1/));
+    expect(document.activeElement).toBe(waiting());
+
+    const { mutationLog } = (await import("@/lib/trpc")) as unknown as typeof import("../../../harness/trpc-stub");
+    expect(screen.queryByRole("button", { name: "Explain this part" })).toBeNull();
+    const question = screen.getByRole("textbox", { name: "Ask about this film" });
+    expect(question).toHaveAccessibleDescription("The Guide can't see where you are in the film. Say the time in your question, like 7:32.");
+    for (const [words, seconds] of [["What did he say at 7:32?", 452], ["And at 1:02:09?", 3729], ["Who is he?", 0]] as const) {
+      fireEvent.change(question, { target: { value: words } });
+      fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+      expect(mutationLog.at(-1)).toMatchObject({ path: "videoTutor.ask", input: { currentTimeSec: seconds, question: words } });
+    }
+    expect(screen.getAllByText(/^at \d/).map((el) => el.textContent)).toEqual(["at 7:32", "at 62:09"]);
+  });
+
+  it("the plain player that steps in never takes the keyboard from somebody typing", async () => {
+    await watchPage();
+    const question = screen.getByRole("textbox", { name: /Ask about/ });
+    await pressAndGiveUp(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Play video: Quests and games" }));
+      question.focus();
+    });
+    expect(document.activeElement).toBe(question);
+    fireEvent.load(frame()!);
+    expect(document.activeElement).toBe(question);
   });
 
   it("a week board's clip keeps its start and end, plays on one press, and is marked watched at its end", async () => {
     const markWatched = await boardClip();
     expect(scripts()).toEqual([]);
-    fireEvent.click(screen.getByTestId("course-play"));
+    fireEvent.click(screen.getByRole("button", { name: "Play clip: Welcome, 1:00 to 5:00" }));
     scriptArrives();
     await waitFor(() => expect(made).toHaveLength(1));
     expect(made[0].opts).toMatchObject({ host: "https://www.youtube-nocookie.com", videoId: "JS8YoJE1PUI", playerVars: { autoplay: 1, start: 60, end: 300 } });
-    expect(document.activeElement).toBe(frame());
+    expect(document.activeElement).toBe(waiting());
     made[0].opts.events.onStateChange({ data: 1 });
     expect(markWatched).not.toHaveBeenCalled();
     act(() => made[0].opts.events.onStateChange({ data: 0 }));
@@ -240,13 +406,50 @@ describe("players the page talks to", () => {
     expect(made[0].destroyed).toBe(true);
   });
 
-  it("a week board's clip plays, start and end kept, when the script never comes", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  it("moving on from a playing clip starts nothing and leaves the keyboard where it is", async () => {
     await boardClip();
     fireEvent.click(screen.getByTestId("course-play"));
-    await act(() => vi.advanceTimersByTimeAsync(10_000));
-    vi.useRealTimers();
-    await waitFor(() => expect(frame()).not.toBeNull());
+    scriptArrives();
+    await waitFor(() => expect(made).toHaveLength(1));
+    const onward = screen.getByRole("button", { name: "Onward" });
+    onward.focus();
+    fireEvent.click(onward);
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(screen.getByRole("button", { name: "Play clip: Breath, 5:00 to 7:00" })).toBeInTheDocument();
+    expect(made).toHaveLength(1);
+    expect(made[0].destroyed).toBe(true);
+    expect(document.activeElement).toBe(onward);
+  });
+
+  it("a script that came too late for one clip plays the next one at once", async () => {
+    await boardClip();
+    await pressAndGiveUp(() => fireEvent.click(screen.getByTestId("course-play")));
+    scriptArrives();
+    expect(made).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Onward" }));
+    fireEvent.click(screen.getByTestId("course-play"));
+    await waitFor(() => expect(made).toHaveLength(1));
+    expect(scripts()).toHaveLength(1);
+  });
+
+  it("a script that came half is asked for afresh on the next press", async () => {
+    await boardClip();
+    await pressAndGiveUp(() => {
+      fireEvent.click(screen.getByTestId("course-play"));
+      // The first part leaves this behind, and while it is there asks for nothing more.
+      (window as any).YT = { loading: 1, loaded: 0 };
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Onward" }));
+    fireEvent.click(screen.getByTestId("course-play"));
+    expect((window as any).YT).toBeUndefined();
+    expect(scripts()).toHaveLength(2);
+    scriptArrives();
+    await waitFor(() => expect(made).toHaveLength(1));
+  });
+
+  it("a week board's clip plays, start and end kept, when the script never comes", async () => {
+    await boardClip();
+    await pressAndGiveUp(() => fireEvent.click(screen.getByTestId("course-play")));
     const src = new URL(frame()!.src);
     expect(src.host).toBe("www.youtube-nocookie.com");
     expect([src.searchParams.get("start"), src.searchParams.get("end")]).toEqual(["60", "300"]);

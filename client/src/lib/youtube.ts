@@ -16,3 +16,8 @@ export function youtubeStill(videoId: string, size: "hqdefault" | "sddefault" | 
 export function youtubePlayerUrl(videoId: string, extra: Record<string, string> = {}): string {
   return `${YOUTUBE_PLAYERS}/embed/${videoId}?${new URLSearchParams({ autoplay: "1", rel: "0", playsinline: "1", ...extra })}`;
 }
+
+/** The film's own page there, for somebody whose browser won't show the player (PlayerFrame's `elsewhere`). */
+export function onYouTube(videoId: string, start?: number): { name: string; href: string } {
+  return { name: "YouTube", href: `https://www.youtube.com/watch?v=${videoId}${start ? `&t=${start}s` : ""}` };
+}

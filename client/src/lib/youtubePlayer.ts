@@ -1,13 +1,13 @@
 /**
- * YouTube players this site talks to: the one with the guide beside it, which
- * needs to know where the film is, and the one on the week boards, which plays
- * a clip and marks it watched. Everything else is a plain PlayerFrame.
+ * YouTube players this site talks to (components/ScriptedPlayer.tsx): the one
+ * with the guide beside it, which needs to know where the film is, and the one
+ * on the week boards, which plays a clip and marks it watched. Everything else
+ * is a plain PlayerFrame.
  *
  * Talking to a player takes YouTube's script. It exists only on
  * www.youtube.com, which sets cookies, so it is fetched after somebody pressed
  * play and never before. The player itself comes from youtube-nocookie.com.
  */
-import { focusFrame } from "@/lib/focusFrame";
 import { YOUTUBE_PLAYERS } from "@/lib/youtube";
 
 const SCRIPT = "https://www.youtube.com/iframe_api";
@@ -18,7 +18,6 @@ const ENDED = 0;
 
 export type YouTubePlayer = {
   getCurrentTime: () => number;
-  getIframe: () => HTMLIFrameElement;
   destroy: () => void;
 };
 
@@ -38,7 +37,11 @@ let script: Promise<YouTubeApi> | null = null;
 
 function loadScript(): Promise<YouTubeApi> {
   const win = window as unknown as { YT?: YouTubeApi; onYouTubeIframeAPIReady?: () => void; __NONCE__?: string };
+  // It may have arrived after an earlier press gave up on it, and it says it is ready only once.
+  if (win.YT?.Player) return Promise.resolve(win.YT);
   script ??= new Promise((resolve, reject) => {
+    // It comes in two parts. With the first still here from a try that failed, it never asks for the second.
+    win.YT = undefined;
     const tag = document.createElement("script");
     const giveUp = () => {
       script = null; // the next press tries again
@@ -60,11 +63,7 @@ function loadScript(): Promise<YouTubeApi> {
   return script;
 }
 
-/**
- * Puts a player where `el` is and starts it. Keyboard focus waits on the box
- * around it and moves on to the player, unless the person has gone elsewhere
- * meanwhile. Returns the way to take the player down.
- */
+/** Puts a player into `el` and starts it. Returns the way to take it down. */
 export function playYouTubeIn(
   el: HTMLElement,
   opts: {
@@ -72,23 +71,22 @@ export function playYouTubeIn(
     /** Where the clip starts and ends, in seconds. */
     start?: number;
     end?: number | null;
-    onPlayer?: (player: YouTubePlayer) => void;
-    onEnded?: () => void;
+    onPlayer: (player: YouTubePlayer) => void;
+    onEnded: () => void;
     /** YouTube's script is blocked or down: show a plain PlayerFrame, so the film still plays. */
     onNoScript: () => void;
   },
 ): () => void {
   let gone = false;
   let player: YouTubePlayer | null = null;
-  const box = el.parentElement;
-  if (box) {
-    box.tabIndex = -1;
-    box.focus({ preventScroll: true });
-  }
   loadScript().then(
     (api) => {
-      if (gone || !el.isConnected) return;
-      player = new api.Player(el, {
+      if (gone) return;
+      // The script swaps what it is given for a frame, so it gets a box React knows nothing about.
+      const spot = document.createElement("div");
+      spot.className = "h-full w-full";
+      el.append(spot);
+      player = new api.Player(spot, {
         host: YOUTUBE_PLAYERS,
         videoId: opts.videoId,
         playerVars: {
@@ -102,12 +100,11 @@ export function playYouTubeIn(
         },
         events: {
           onStateChange: (event) => {
-            if (event.data === ENDED) opts.onEnded?.();
+            if (event.data === ENDED) opts.onEnded();
           },
         },
       });
-      if (document.activeElement === box || document.activeElement === document.body) focusFrame(player.getIframe());
-      opts.onPlayer?.(player);
+      opts.onPlayer(player);
     },
     () => {
       if (!gone) opts.onNoScript();

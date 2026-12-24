@@ -2,12 +2,12 @@
  * One clip per board stage. The iframe stays unloaded until someone taps play.
  * Live / Edited is remembered for the week. A finished stage grows a leaf on the path.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { PlayerFrame } from "@/components/PlayerFrame";
+import { OFFLINE, useFilmPress } from "@/components/FilmButton";
+import { ScriptedPlayer } from "@/components/ScriptedPlayer";
 import { trpc } from "@/lib/trpc";
-import { youtubePlayerUrl, youtubeStill } from "@/lib/youtube";
-import { playYouTubeIn } from "@/lib/youtubePlayer";
+import { youtubeStill } from "@/lib/youtube";
 import {
   courseModes,
   courseStorageKey,
@@ -129,6 +129,73 @@ function CourseThumb({ videoId }: { videoId: string }) {
   );
 }
 
+/** One clip: its card, then the player once somebody presses it, and the way on when it has ended. */
+function Clip({ name, videoId, start, end, onWatched, next }: {
+  name: string;
+  videoId: string;
+  start: number;
+  end: number | null;
+  onWatched: () => void;
+  /** The stage after this one, if there is one. */
+  next: { short: string; go: () => void } | null;
+}) {
+  const [pressed, setPressed] = useState(false);
+  const [ended, setEnded] = useState(false);
+  const { offline, press } = useFilmPress(() => setPressed(true));
+  const from = formatClipClock(start);
+  return (
+    <>
+      {pressed ? (
+        <div className="sb-course-frame" data-testid="course-frame">
+          <ScriptedPlayer
+            videoId={videoId}
+            title={name}
+            picture={youtubeStill(videoId)}
+            start={start}
+            end={end}
+            onEnded={() => {
+              setEnded(true);
+              onWatched();
+            }}
+          />
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="sb-course-card"
+          data-testid="course-play"
+          aria-label={`Play clip: ${name}, ${end == null ? `from ${from}` : `${from} to ${formatClipClock(end)}`}`}
+          onClick={press}
+        >
+          <CourseThumb videoId={videoId} />
+          <span className="sb-course-card-glow" aria-hidden="true" />
+          <span className="sb-course-leaf" aria-hidden="true">
+            <LeafMark className="sb-course-leaf-mark" />
+          </span>
+          <span className="sb-course-card-play" aria-hidden="true">
+            <span className="sb-course-play-mark" />
+          </span>
+          <span className="sb-course-card-caption">
+            <span className="sb-course-card-name">{name}</span>
+            <span className="sb-course-card-time">{offline ? OFFLINE : clipRange(start, end)}</span>
+          </span>
+        </button>
+      )}
+      <span role="status" className="sr-only">{offline && !pressed ? OFFLINE : ""}</span>
+      {ended && next ? (
+        <button type="button" className="sb-btn sb-primary sb-course-next" data-testid="course-next" onClick={next.go}>
+          Next · {next.short}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
+/** "0:00-0:59", or "12:30" for a clip that runs to the film's end. */
+function clipRange(start: number, end: number | null): string {
+  return end == null ? formatClipClock(start) : `${formatClipClock(start)}-${formatClipClock(end)}`;
+}
+
 function resumeIndex(progress: CourseLocalProgress, stageCount: number): number {
   if (progress.watched.length === 0) return progress.stage;
   const next = Math.max(...progress.watched) + 1;
@@ -159,41 +226,12 @@ export function CoursePlayer({
   const span = map?.spans.find((row) => row.stageIndex === stageIndex);
   const clip = publishedSpan(span, mode);
   const videoId = map ? videoIdFor(map, mode) : null;
-  const [armed, setArmed] = useState(false);
-  const [noScript, setNoScript] = useState(false);
-  const [ended, setEnded] = useState(false);
-  const hostRef = useRef<HTMLDivElement>(null);
-  const markRef = useRef(markWatched);
-  markRef.current = markWatched;
   const stage = stages[stageIndex];
   const resume = resumeIndex(progress, stages.length);
   const showResume = (progress.watched.length > 0 || progress.stage > 0) && resume !== stageIndex && stages[resume];
 
-  useEffect(() => {
-    setArmed(false);
-    setNoScript(false);
-    setEnded(false);
-  }, [stageIndex, mode, videoId, clip?.start, clip?.end]);
-
-  useEffect(() => {
-    if (!armed || !clip || !videoId || !hostRef.current) return;
-    return playYouTubeIn(hostRef.current, {
-      videoId,
-      start: clip.start,
-      end: clip.end,
-      onEnded: () => {
-        setEnded(true);
-        markRef.current(stageIndex);
-      },
-      onNoScript: () => setNoScript(true),
-    });
-  }, [armed, clip?.start, clip?.end, videoId, stageIndex]);
-
   if (!map || modes.length === 0 || !stage) return null;
 
-  const range = clip
-    ? (clip.end == null ? formatClipClock(clip.start) : `${formatClipClock(clip.start)}-${formatClipClock(clip.end)}`)
-    : "";
   const modeLabel = mode === "live" ? "Live" : "Edited";
   const coming = map ? modes.filter((item) => !sideHasTimes(map, item)) : [];
 
@@ -228,7 +266,7 @@ export function CoursePlayer({
             {item === "live" ? "Live times coming" : "Edited times coming"}
           </span>
         ))}
-        {range ? <span className="sb-course-range">{range}</span> : null}
+        {clip ? <span className="sb-course-range">{clipRange(clip.start, clip.end)}</span> : null}
         {showResume ? (
           <button type="button" className="sb-btn sb-small sb-course-resume" data-testid="course-continue" onClick={() => onGo(resume)}>
             Continue · {stages[resume].short}
@@ -236,40 +274,17 @@ export function CoursePlayer({
         ) : null}
       </div>
 
-      {clip && videoId && armed ? (
-        <div className="sb-course-frame" data-testid="course-frame">
-          {noScript ? (
-            <PlayerFrame
-              src={youtubePlayerUrl(videoId, { start: String(clip.start), ...(clip.end == null ? {} : { end: String(clip.end) }) })}
-              title={stage.name}
-            />
-          ) : (
-            <div ref={hostRef} title={stage.name} />
-          )}
-        </div>
-      ) : null}
-
-      {clip && videoId && !armed ? (
-        <button type="button" className="sb-course-card" data-testid="course-play" onClick={() => setArmed(true)}>
-          <CourseThumb videoId={videoId} />
-          <span className="sb-course-card-glow" aria-hidden="true" />
-          <span className="sb-course-leaf" aria-hidden="true">
-            <LeafMark className="sb-course-leaf-mark" />
-          </span>
-          <span className="sb-course-card-play" aria-hidden="true">
-            <span className="sb-course-play-mark" />
-          </span>
-          <span className="sb-course-card-caption">
-            <span className="sb-course-card-name">{stage.name}</span>
-            <span className="sb-course-card-time">{range}</span>
-          </span>
-        </button>
-      ) : null}
-
-      {ended && stageIndex < stages.length - 1 ? (
-        <button type="button" className="sb-btn sb-primary sb-course-next" data-testid="course-next" onClick={() => onGo(stageIndex + 1)}>
-          Next · {stages[stageIndex + 1].short}
-        </button>
+      {clip && videoId ? (
+        <Clip
+          // Another stage or the other recording is another clip, with nothing pressed yet.
+          key={`${stageIndex} ${videoId} ${clip.start} ${clip.end}`}
+          name={stage.name}
+          videoId={videoId}
+          start={clip.start}
+          end={clip.end}
+          onWatched={() => markWatched(stageIndex)}
+          next={stages[stageIndex + 1] ? { short: stages[stageIndex + 1].short, go: () => onGo(stageIndex + 1) } : null}
+        />
       ) : null}
     </div>
   );

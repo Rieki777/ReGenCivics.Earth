@@ -1,6 +1,9 @@
 /**
  * VideoEmbed - Multi-platform video embed component
- * Supports: YouTube, Vimeo, Dailymotion, Wistia, Loom, and direct .mp4 links
+ * Supports: YouTube, Vimeo, Wistia, Loom, and direct .mp4 links. Any other
+ * address is a link that opens on its own site. Dailymotion's is one: its
+ * player moved to an address our content policy refuses, and that one said
+ * "Forbidden" when tried without the policy (24 Dec 2026).
  *
  * The link is a member's, so its host can be anybody. Nothing is asked of it
  * until someone presses play (FilmButton.tsx). A Loom link in a forum post used
@@ -20,7 +23,7 @@ interface VideoEmbedProps {
 }
 
 type VideoSource = {
-  type: 'youtube' | 'vimeo' | 'dailymotion' | 'wistia' | 'loom' | 'mp4' | 'unknown';
+  type: 'youtube' | 'vimeo' | 'wistia' | 'loom' | 'mp4' | 'unknown';
   /** The film itself, set to start as soon as it is on the page. */
   embedUrl: string | null;
   /** A still picture we can show without telling the service who is looking. */
@@ -53,17 +56,6 @@ function parseVideoUrl(url: string): VideoSource {
       type: 'vimeo',
       embedUrl: `https://player.vimeo.com/video/${id}?byline=0&portrait=0&autoplay=1`,
       thumbnailUrl: null, // Vimeo thumbnails require API call
-    };
-  }
-
-  // Dailymotion: dailymotion.com/video/ID
-  const dmMatch = trimmed.match(/dailymotion\.com\/video\/([a-zA-Z0-9]+)/);
-  if (dmMatch) {
-    const id = dmMatch[1];
-    return {
-      type: 'dailymotion',
-      embedUrl: `https://www.dailymotion.com/embed/video/${id}?autoplay=1`,
-      thumbnailUrl: null, // its pictures come from the host that plays the film
     };
   }
 
@@ -105,10 +97,19 @@ function parseVideoUrl(url: string): VideoSource {
 const platformLabels: Partial<Record<VideoSource['type'], string>> = {
   youtube: 'YouTube',
   vimeo: 'Vimeo',
-  dailymotion: 'Dailymotion',
   wistia: 'Wistia',
   loom: 'Loom',
 };
+
+/** "vimeo.com/76979871": what to call a film nobody gave a title. */
+function addressOf(url: string): string {
+  try {
+    const { host, pathname } = new URL(url);
+    return host.replace(/^www\./, '') + pathname;
+  } catch {
+    return url;
+  }
+}
 
 /** A file of ours, which can show its first frame at once: nobody else hears of it. */
 const isOurs = (src: string) => /^(\/(?!\/)|https:\/\/([\w-]+\.)*regencivics\.earth\/)/i.test(src);
@@ -116,9 +117,16 @@ const isOurs = (src: string) => /^(\/(?!\/)|https:\/\/([\w-]+\.)*regencivics\.ea
 /** For the <video> a press put there: the button that had the focus is gone. */
 const takeFocus = (el: HTMLVideoElement | null) => el?.focus({ preventScroll: true });
 
-export default function VideoEmbed({ url, title, className = '' }: VideoEmbedProps) {
+export default function VideoEmbed(props: VideoEmbedProps) {
+  // Another film in the same place waits for its own press.
+  return <Film key={props.url} {...props} />;
+}
+
+function Film({ url, title, className = '' }: VideoEmbedProps) {
   const [isPlaying, setIsPlaying] = useState(false);
   const video = parseVideoUrl(url);
+  // Without a picture, words have to say which film it is.
+  const which = title || addressOf(url);
 
   // If we can't parse the URL, show a link-out button
   if (video.type === 'unknown' || !video.embedUrl) {
@@ -130,9 +138,12 @@ export default function VideoEmbed({ url, title, className = '' }: VideoEmbedPro
         className={`block rounded-xl overflow-hidden bg-[#1a472a] ${className}`}
       >
         <div className="flex items-center justify-center gap-3 py-12 px-6 text-white">
-          <Play className="w-8 h-8 text-[#7dd87d]" />
-          <span className="text-lg font-medium">Watch Video</span>
-          <ExternalLink className="w-4 h-4 text-white/60" />
+          <Play className="w-8 h-8 shrink-0 text-[#7dd87d]" aria-hidden="true" />
+          <span className="min-w-0">
+            <span className="block text-lg font-medium">Watch Video</span>
+            <span className="line-clamp-2 break-words text-sm text-white/85">{which}</span>
+          </span>
+          <ExternalLink className="w-4 h-4 shrink-0 text-white/60" aria-hidden="true" />
         </div>
       </a>
     );
@@ -163,13 +174,19 @@ export default function VideoEmbed({ url, title, className = '' }: VideoEmbedPro
   return (
     <div className={`aspect-video overflow-hidden rounded-xl bg-black ${className}`}>
       {isPlaying ? (
-        <PlayerFrame src={video.embedUrl} title={title || 'Video'} />
+        <PlayerFrame
+          src={video.embedUrl}
+          title={title || 'Video'}
+          picture={video.thumbnailUrl}
+          elsewhere={{ name: platform ?? 'its own site', href: url }}
+        />
       ) : (
         <FilmButton
-          name={`Play ${title || 'video'}${platform ? ` on ${platform}` : ''}`}
+          name={`Play ${video.thumbnailUrl ? title || 'video' : which}${platform ? ` on ${platform}` : ''}`}
           picture={video.thumbnailUrl}
           onPress={() => setIsPlaying(true)}
         >
+          {!video.thumbnailUrl && <span className="mt-3 line-clamp-2 max-w-[85%] break-words text-center text-sm font-semibold text-white">{which}</span>}
           <span className="absolute bottom-3 left-3 rounded bg-black/60 px-2 py-1 text-xs text-white">{platform ?? 'Video'}</span>
         </FilmButton>
       )}

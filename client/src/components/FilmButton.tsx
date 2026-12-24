@@ -3,13 +3,23 @@
  * box, over a still picture. Nothing of the film's own is on the page yet, so
  * the company that hosts it has not been asked for anything.
  *
- * Players used to load with the page, and /land and /play kept a hidden one
- * only to print the film's length. Each told YouTube the visitor's address and
- * let it set five cookies, whatever the cookie banner was answered (measured
- * on 24 Dec 2026).
+ * Players used to load with the page, one to three megabytes each, and /land
+ * and /play kept a hidden one only to print the film's length.
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Play } from "lucide-react";
+
+export const OFFLINE = "You're offline. This film needs a connection.";
+
+/**
+ * A press on a film. Offline, the player would only be the browser's own error
+ * page, so the first press keeps the still and says why. A second one tries
+ * anyway, since a browser can be wrong about being offline.
+ */
+export function useFilmPress(onPress: () => void) {
+  const [offline, setOffline] = useState(false);
+  return { offline, press: () => (navigator.onLine || offline ? onPress() : setOffline(true)) };
+}
 
 export function FilmButton({
   name,
@@ -27,27 +37,47 @@ export function FilmButton({
   /** Words under the play mark, or in a corner. */
   children?: ReactNode;
 }) {
+  const { offline, press } = useFilmPress(onPress);
+  const [missing, setMissing] = useState<string | null>(null);
+  const still = picture && picture !== missing ? picture : null;
   return (
-    <button type="button" onClick={onPress} aria-label={name} className="group relative block h-full w-full cursor-pointer bg-[#1a472a]">
-      {picture && (
-        <img src={picture} alt={pictureAlt} width="1280" height="720" className="h-full w-full object-cover" loading="lazy" decoding="async" />
-      )}
-      {/* The site's focus ring is drawn outside a control, where the film's
-          rounded box cuts it off, so this one is drawn inside the picture. */}
-      <span
-        className={`absolute inset-0 transition-colors group-focus-visible:shadow-[inset_0_0_0_4px_#7dd87d,inset_0_0_0_6px_#0a3d1f] ${
-          picture ? "bg-black/20 group-hover:bg-black/30" : "group-hover:bg-black/20"
-        }`}
-      />
-      <span
-        // tap-audit-ok: inside the button itself; a tap here plays the film
-        className="absolute inset-0 flex flex-col items-center justify-center"
-      >
-        <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#7dd87d] shadow-lg transition-transform group-hover:scale-110 md:h-20 md:w-20">
-          <Play className="ml-1 h-8 w-8 text-[#1a472a] md:h-10 md:w-10" fill="#1a472a" aria-hidden="true" />
+    <>
+      <button type="button" onClick={press} aria-label={name} className="group relative block h-full w-full cursor-pointer bg-[#1a472a]">
+        {still && (
+          <img
+            src={still}
+            alt={pictureAlt}
+            width="1280"
+            height="720"
+            className="h-full w-full object-cover"
+            loading="lazy"
+            decoding="async"
+            // Blocked or offline: plain green instead of a broken picture.
+            onError={() => setMissing(still)}
+          />
+        )}
+        {/* The site's focus ring is drawn outside a control, where the film's
+            rounded box cuts it off, so this one is drawn inside the picture.
+            An outline, because Windows' contrast themes drop shadows. */}
+        <span
+          className={`absolute inset-0 transition-colors group-focus-visible:shadow-[inset_0_0_0_6px_#0a3d1f] group-focus-visible:outline-4 group-focus-visible:-outline-offset-4 group-focus-visible:outline-[#7dd87d] ${
+            still ? "bg-black/20 group-hover:bg-black/30" : "group-hover:bg-black/20"
+          }`}
+        />
+        <span
+          // tap-audit-ok: inside the button itself; a tap here plays the film
+          className="absolute inset-0 flex flex-col items-center justify-center"
+        >
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#7dd87d] text-[#1a472a] shadow-lg transition-transform group-hover:scale-110 md:h-20 md:w-20">
+            <Play className="ml-1 h-8 w-8 md:h-10 md:w-10" fill="currentColor" aria-hidden="true" />
+          </span>
+          {offline ? <span className="mt-3 rounded-full bg-black/75 px-3 py-0.5 text-center text-sm font-semibold text-white">{OFFLINE}</span> : children}
         </span>
-        {children}
+      </button>
+      {/* The button's name hides the words inside it from a screen reader. */}
+      <span role="status" className="sr-only">
+        {offline ? OFFLINE : ""}
       </span>
-    </button>
+    </>
   );
 }
