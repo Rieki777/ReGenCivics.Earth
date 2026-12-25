@@ -51,7 +51,7 @@ describe("picture addresses on a page (ADR-95)", () => {
     // src="/images/..." sends a phone the file made for a large screen. The
     // welcome's two are preloaded by name in index.html, at the size they show.
     const whole = /<(?:img|BlurImage|LazyImage|SmartImage)\b[^>]*?\ssrc=(?:"|\{["'`])\/(?!img\/)[^"'`]+\.(?:webp|jpe?g|png)/g;
-    const fine = /community-hero|emblem-288|icon-192|blog-hero-bridging-worlds|quest-(?:hero|acts|remembers)|2017\.webp/;
+    const fine = /community-hero|emblem-288|icon-192|blog-hero-bridging-worlds|quest-(?:hero|acts|remembers)/;
     // A stored one without a width comes at 1920.
     const unsized = /<img\b[^>]*?\ssrc=\{cdnImg\([^,()]*\)\}/g;
     expect('<img alt="" src="/images/a.webp" />'.match(whole)).toHaveLength(1);

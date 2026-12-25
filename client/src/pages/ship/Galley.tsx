@@ -24,6 +24,7 @@ import { GalleyRemixer } from "@/components/ship/GalleyRemixer";
 import { GALLEY_CARDS, type GalleyCard, type GalleyCategory } from "@/data/galleyCards";
 import { GATHER_SPOTS, SEASON_WINDOWS } from "@/data/galleySeasons";
 import { Coffee, Sun, Moon, MapPin, Download, Search, Utensils } from "lucide-react";
+import { firstPicture } from "@shared/firstPictures";
 
 // The printable food treasure map. Landed at client/public/ship/ship-food-treasure-map.pdf.
 const TREASURE_MAP_READY = true;
@@ -191,7 +192,7 @@ export default function Galley() {
 
       {/* Hero */}
       <section className="relative min-h-[52vh] flex items-center justify-center text-center overflow-hidden">
-        <ShipImage name="ship-galley-table.webp" alt="A galley table laid with ripe fruit, greens, and shared plates." rounded={false} className="absolute inset-0 -z-10" />
+        <img {...firstPicture("/ship/galley")} alt="A galley table laid with ripe fruit, greens, and shared plates." className="absolute inset-0 -z-10 h-full w-full object-cover" />
         <div className="absolute inset-0 -z-10 bg-black/50" />
         <div className="max-w-3xl mx-auto px-4 py-20 text-white">
           <p data-reveal className="uppercase tracking-widest text-sm font-semibold text-[#ffd700] mb-4">The Galley</p>

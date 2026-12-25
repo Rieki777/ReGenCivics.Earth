@@ -220,14 +220,14 @@ function HyphaGovernancePanel() {
 
       <div className="p-4 sm:p-8">
         {/* Preview wireframe: example proposals, not live data */}
-        <div className="opacity-60 pointer-events-none select-none max-w-md mx-auto">
-          <div className="bg-[#1a472a]/50 rounded-xl p-5 border border-[#7dd87d]/20">
-            <p className="text-[#7dd87d] font-semibold text-sm mb-3">Example proposals</p>
+        <div className="pointer-events-none select-none max-w-md mx-auto">
+          <div className="bg-[#1a472a]/50 rounded-xl p-5 border border-dashed border-[#7dd87d]/40">
+            <p className="text-[#9de89d] font-semibold text-sm mb-3">Example proposals</p>
             <div className="space-y-2">
               {["Season 2 Quest Themes", "New Alliance Partner: EcoLegal", "Seasonal Festival Agenda"].map(p => (
                 <div key={p} className="flex items-center gap-2 bg-white/5 rounded-lg px-3 py-2">
                   <span className="w-2 h-2 rounded-full bg-[#7dd87d] flex-shrink-0" />
-                  <span className="text-white/60 text-xs min-w-0 truncate">{p}</span>
+                  <span className="text-white/85 text-xs min-w-0 truncate">{p}</span>
                 </div>
               ))}
             </div>
@@ -276,7 +276,7 @@ export default function Governance() {
             </h1>
 
             <p className="text-xl text-white/90 leading-relaxed safe-prose">
-              ReGen Civics coordinates through Gratitude and Proposals. Internal signaling happens here. Formal governance and binding votes happen on <a href="https://app.hypha.earth" target="_blank" rel="noopener noreferrer" className="text-[#7dd87d] hover:underline">Hypha</a>, where vote weight comes from RGVoice held.
+              ReGen Civics coordinates through Gratitude and Proposals. Internal signaling happens here. Formal governance and binding votes happen on <a href="https://app.hypha.earth" target="_blank" rel="noopener noreferrer" className="text-[#9de89d] underline underline-offset-2 hover:text-white">Hypha</a>, where vote weight comes from RGVoice held.
             </p>
           </div>
         </div>
@@ -305,13 +305,13 @@ export default function Governance() {
                 <div className="text-2xl mb-2">🙏</div>
                 <h3 className="text-white font-bold mb-1">Gratitude</h3>
                 <p className="text-white/60 text-sm">Send gratitude tokens to recognize valuable contributions. Your budget and multiplier grow with your citizenship tier.</p>
-                <Link href="/economy" className="text-[#7dd87d] text-xs mt-2 block hover:underline">How gratitude works</Link>
+                <Link href="/economy" className="text-[#9de89d] text-xs mt-2 inline-flex items-center min-h-6 pointer-coarse:min-h-11 hover:underline">How gratitude works</Link>
               </div>
               <div className="bg-white/5 border border-white/10 rounded-xl p-5">
                 <div className="text-2xl mb-2">📜</div>
                 <h3 className="text-white font-bold mb-1">Proposals</h3>
-                <p className="text-white/60 text-sm safe-prose">Any Co-Creator can submit a proposal. The community signals support. Proposals that reach threshold move to <a href="https://app.hypha.earth" target="_blank" rel="noopener noreferrer" className="text-[#7dd87d] hover:underline">Hypha</a> for formal governance.</p>
-                <Link href="/assembly" className="text-[#7dd87d] text-xs mt-2 block hover:underline">Visit the Assembly</Link>
+                <p className="text-white/60 text-sm safe-prose">Any Co-Creator can submit a proposal. The community signals support. Proposals that reach threshold move to <a href="https://app.hypha.earth" target="_blank" rel="noopener noreferrer" className="text-[#9de89d] underline underline-offset-2 hover:text-white">Hypha</a> for formal governance.</p>
+                <Link href="/assembly" className="text-[#9de89d] text-xs mt-2 inline-flex items-center min-h-6 pointer-coarse:min-h-11 hover:underline">Visit the Assembly</Link>
               </div>
             </div>
           </div>

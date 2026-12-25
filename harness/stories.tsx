@@ -35,6 +35,10 @@ import ProjectComparison from "@/pages/ProjectComparison";
 import Blog from "@/pages/Blog";
 import Land from "@/pages/Land";
 import Play from "@/pages/Play";
+import Governance from "@/pages/Governance";
+import Tokenomics from "@/pages/Tokenomics";
+import Glossary from "@/pages/Glossary";
+import Bionomics from "@/pages/Bionomics";
 import { WizardRadialMenu } from "@/components/mobile/WizardRadialMenu";
 import Game from "@/pages/Game";
 import Watch from "@/pages/Watch";
@@ -4360,6 +4364,26 @@ export const STORIES: Record<string, Story> = {
     title: "/game: what the game is, and how to start",
     setup: skipHeroQuote,
     render: () => <div className="-m-6"><Game /></div>,
+  },
+  "governance-page": {
+    title: "/governance: how decisions are made, and the dashboard in progress",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><Governance /></div>,
+  },
+  "tokenomics-page": {
+    title: "/tokenomics: the token steps and where votes happen",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><Tokenomics /></div>,
+  },
+  "glossary-page": {
+    title: "/glossary: the terms and their links, signed out",
+    setup: () => { mockData["auth.me"] = null; mockData["glossary.list"] = []; },
+    render: () => <div className="-m-6"><Glossary /></div>,
+  },
+  "economy-page": {
+    title: "/economy: the bionomics architecture and its first sketch",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><Bionomics /></div>,
   },
   "play-page": {
     title: "/play: ways to play, with its film",

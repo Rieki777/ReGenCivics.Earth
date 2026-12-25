@@ -19,12 +19,12 @@ import { formatLocalDate, formatStartWithReference } from "@/lib/calendarLinks";
 import { analytics } from "@/lib/analytics";
 import { waitOr } from "@/lib/requestErrors";
 import { trpc } from "@/lib/trpc";
-import { pictureSet } from "@/lib/utils";
 import { markNewsletterSubscribed } from "@/utils/newsletter";
 import { applicationCopy, intakeStatus } from "@shared/applicationWindow";
 import { READINESS_HREF } from "@shared/crowdpoolReadiness";
 import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
 import { ranLine, restLine, roundLine, type SeasonProgress } from "@shared/seasonProgress";
+import { firstPicture } from "@shared/firstPictures";
 
 const display = { fontFamily: "var(--font-display)" } as const;
 const PRIMARY =
@@ -72,7 +72,7 @@ export function QuietSchedule({
       <section id={list ? undefined : "follow-along"} className="relative overflow-hidden px-4 pb-12 pt-24 md:pb-16 md:pt-28">
         <div className="absolute inset-0">
           <img
-            {...pictureSet("https://assets.regencivics.earth/MnRHvgPyBDbKYbay.jpg", { phone: "400px", computer: "100vw" })}
+            {...firstPicture("/schedule")}
             alt=""
             className="h-full w-full object-cover"
             width="1920"

@@ -298,7 +298,7 @@ export default function Glossary() {
                 {showPropose ? "Close" : "Propose a Term"}
               </Button>
             ) : (
-              <a href={getLoginUrl()} className="inline-flex items-center gap-1 text-[#7dd87d]/80 hover:text-[#7dd87d] text-sm transition-colors">
+              <a href={getLoginUrl()} className="inline-flex items-center gap-1 min-h-6 pointer-coarse:min-h-11 text-[#9de89d] hover:text-white text-sm transition-colors">
                 Sign in to propose a term
               </a>
             )}
@@ -371,7 +371,7 @@ export default function Glossary() {
                   {entry.relatedLink && (
                     <Link
                       href={entry.relatedLink}
-                      className="inline-flex items-center gap-1 mt-3 text-[#7dd87d] text-xs hover:underline"
+                      className="inline-flex items-center gap-1 mt-3 min-h-6 pointer-coarse:min-h-11 text-[#9de89d] text-xs hover:underline"
                     >
                       {entry.relatedLabel || "Learn more"} <ExternalLink className="w-3 h-3" />
                     </Link>

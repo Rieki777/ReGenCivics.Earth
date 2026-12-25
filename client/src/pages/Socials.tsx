@@ -5,7 +5,7 @@
  */
 
 import { Link } from "wouter";
-import { ArrowLeft, Leaf, MessageCircle, Youtube, Users, ExternalLink, Sparkles, Heart, Globe, Network } from "lucide-react";
+import { Leaf, MessageCircle, Youtube, Users, ExternalLink, Sparkles, Heart, Globe, Network } from "lucide-react";
 import {
   WHATSAPP_COMMUNITY_URL,
   TELEGRAM_CHANNEL_URL,
@@ -90,7 +90,7 @@ function MyceliumBackground() {
 const socialLinks = [
   {
     name: "Hylo",
-    description: "Preferred gather place — join the Hylo SEEDS group to coordinate with regenerators",
+    description: "Preferred gather place. Join the Hylo SEEDS group to coordinate with regenerators.",
     icon: Globe,
     url: HYLO_SEEDS_URL,
     color: "#2d6a4f",
@@ -98,7 +98,7 @@ const socialLinks = [
   },
   {
     name: "Holos",
-    description: "Preferred gather place — join the Holos Regen Civics holon for community coordination",
+    description: "Preferred gather place. Join the Holos Regen Civics holon for community coordination.",
     icon: Network,
     url: HOLOS_REGEN_CIVICS_URL,
     color: "#6b5b95",
@@ -155,33 +155,6 @@ export default function Socials() {
       </div>
 
       {/* Header */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-[#1a472a]/80 backdrop-blur-md border-b border-[#7dd87d]/20">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2 text-white hover:text-[#7dd87d] transition-colors">
-            <ArrowLeft className="w-5 h-5" />
-            <span className="font-medium">Back to Home</span>
-          </Link>
-          <div className="flex items-center gap-2">
-            <img
-              src={cdnImg("/images/logos/regencivics-logo-dark-transparent-rounded.webp", 128)}
-              alt="ReGen Civics"
-              width="32"
-              height="32"
-              className="w-8 h-8 object-contain"
-              loading="lazy"
-              onError={(e) => {
-                e.currentTarget.style.display = 'none';
-              }}
-            />
-            <span 
-              className="text-white font-bold text-lg"
-              style={{ fontFamily: 'var(--font-display)' }}
-            >
-              ReGen Civics
-            </span>
-          </div>
-        </div>
-      </header>
 
       {/* Main Content */}
       <main className="relative z-10 pt-24 pb-16 min-h-screen flex flex-col items-center justify-center">
@@ -198,7 +171,7 @@ export default function Socials() {
               Welcome to the <span className="text-[#7dd87d]">ReGenerative Renaissance!</span>
             </h1>
             <p className="text-white/70 text-lg max-w-xl mx-auto">
-              You're now part of our growing community. Prefer <span className="text-[#7dd87d] font-medium">Hylo</span> and <span className="text-[#7dd87d] font-medium">Holos</span> as your primary places to gather and coordinate — then follow along on YouTube and the other channels below.
+              You're now part of our growing community. Prefer <span className="text-[#7dd87d] font-medium">Hylo</span> and <span className="text-[#7dd87d] font-medium">Holos</span> as your primary places to gather and coordinate. Then follow along on YouTube and the other channels below.
             </p>
             <p className="text-white/70 text-sm max-w-xl mx-auto mt-4">
               Most social media is overwhelmed with bots, scams, and fraud now. We encourage gathering on Hylo and Holos (and our own forums) where community standards for quality and fraud/bot control are stronger than on open chat apps.
