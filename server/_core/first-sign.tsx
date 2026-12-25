@@ -40,8 +40,8 @@ export function withFirstSign(html: string, req: { headers: Request["headers"] }
       `<link rel="stylesheet" crossorigin href="${sheet}" media="print" data-hub-css>`,
       // One that failed is noted, so the app doesn't wait for it (client/src/lib/whenStyled.ts).
       `<script nonce="{{NONCE}}">(function(){var l=document.querySelector("link[data-hub-css]"),on=function(){l.media="all"};l.sheet?on():(l.addEventListener("load",on,{once:true}),l.addEventListener("error",function(){l.dataset.failed="1"},{once:true}))})()</script>`,
-      // Without scripts nothing is on its way.
-      `<noscript><link rel="stylesheet" href="${sheet}"><style>#${FIRST_QUOTE_ID}{display:none}</style></noscript>`,
+      // Without scripts nothing is on its way. Asked for in the same way as above, or it is fetched twice.
+      `<noscript><style>#${FIRST_QUOTE_ID}{display:none}</style><link rel="stylesheet" crossorigin href="${sheet}"></noscript>`,
     ].join("\n    "))
     .replace(PLACEHOLDER, () => `<div class="loading-placeholder" id="${FIRST_QUOTE_ID}" data-quote="${n}" data-nosnippet${bare ? ' style="--head:0px"' : ""}><div>${sign}</div></div>
       <script nonce="{{NONCE}}">document.querySelectorAll("#${FIRST_QUOTE_ID} svg").forEach(function(s){s.getAnimations&&s.getAnimations().forEach(function(a){a.startTime=0})})</script>`);

@@ -31,7 +31,7 @@ describe("the first sign of life", () => {
     expect(sheets).toEqual(['<link rel="stylesheet" crossorigin href="/assets/index-D6c6TU0y.css" media="print" data-hub-css>']);
     expect(html).toContain('<link rel="preload" as="style" crossorigin href="/assets/index-D6c6TU0y.css">');
     // Without scripts nothing is on its way, so no seed turns for ever.
-    expect(html).toContain('<noscript><link rel="stylesheet" href="/assets/index-D6c6TU0y.css"><style>#first-quote{display:none}</style></noscript>');
+    expect(html).toContain('<noscript><style>#first-quote{display:none}</style><link rel="stylesheet" crossorigin href="/assets/index-D6c6TU0y.css"></noscript>');
     // Both of its scripts pass the page's content rules.
     expect(html.match(/<script nonce="\{\{NONCE\}\}">/g)!.length).toBe(shell.match(/<script nonce="\{\{NONCE\}\}">/g)!.length + 2);
   });
