@@ -175,14 +175,14 @@ function InventorySearch({ items, byId, insideCounts, topLevel, categories, isLo
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search every item, kit, and storage place…"
             aria-label="Search the inventory"
-            className="w-full pl-9 pr-3 py-2 rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#2f5d3a]/40"
+            className="w-full h-11 pl-9 pr-3 py-2 rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#2f5d3a]/40"
           />
         </div>
         <select
           value={cat}
           onChange={(e) => setCat(e.target.value)}
           aria-label="Filter by category"
-          className="py-2 px-3 rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-[#2f5d3a]/40"
+          className="h-11 py-2 px-3 rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-[#2f5d3a]/40"
         >
           {categories.map((c) => <option key={c} value={c}>{c === "All" ? "All categories" : c}</option>)}
         </select>
@@ -369,7 +369,7 @@ function KitContents({ show, childContainers, leafChildren, insideCounts, canEdi
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search inside this kit…"
             aria-label="Search inside this kit"
-            className="w-full pl-9 pr-3 py-2 rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#2f5d3a]/40"
+            className="w-full h-11 pl-9 pr-3 py-2 rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#2f5d3a]/40"
           />
         </div>
       )}

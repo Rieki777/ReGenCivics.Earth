@@ -23,7 +23,7 @@ import { GalleyTrackCards, HEALTH_NOTE, type TrackId } from "@/components/ship/G
 import { GalleyRemixer } from "@/components/ship/GalleyRemixer";
 import { GALLEY_CARDS, type GalleyCard, type GalleyCategory } from "@/data/galleyCards";
 import { GATHER_SPOTS, SEASON_WINDOWS } from "@/data/galleySeasons";
-import { Coffee, Sun, Moon, MapPin, Download, Search, Utensils } from "lucide-react";
+import { Check, Coffee, Sun, Moon, MapPin, Download, Search, Utensils } from "lucide-react";
 import { firstPicture } from "@shared/firstPictures";
 
 // The printable food treasure map. Landed at client/public/ship/ship-food-treasure-map.pdf.
@@ -141,8 +141,10 @@ function Cookbook({ onOpen }: { onOpen: (card: GalleyCard) => void }) {
               type="button"
               onClick={() => setTrack(t)}
               aria-pressed={track === t}
-              className={`px-4 py-2 min-h-11 sm:min-h-0 rounded-full text-sm font-medium transition-colors ${track === t ? "bg-[#2f5d3a] text-white" : "text-foreground/70 hover:text-foreground"}`}
+              className={`inline-flex items-center gap-1 px-4 py-2 min-h-11 sm:min-h-0 rounded-full text-sm font-medium transition-colors ${track === t ? "bg-[#2f5d3a] text-white font-semibold" : "text-foreground/70 hover:text-foreground"}`}
             >
+              {/* The chosen track carries a tick, not only a colour. */}
+              {track === t && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
               {t === "all" ? "All" : t === "table" ? "Ship's Table" : "Deeper Reset"}
             </button>
           ))}
@@ -195,7 +197,7 @@ export default function Galley() {
         <img {...firstPicture("/ship/galley")} alt="A galley table laid with ripe fruit, greens, and shared plates." className="absolute inset-0 -z-10 h-full w-full object-cover" />
         <div className="absolute inset-0 -z-10 bg-black/50" />
         <div className="max-w-3xl mx-auto px-4 py-20 text-white">
-          <p data-reveal className="uppercase tracking-widest text-sm font-semibold text-[#ffd700] mb-4">The Galley</p>
+          <p data-reveal className="inline-block rounded-full bg-black/60 px-3 py-1 uppercase tracking-widest text-sm font-semibold text-[#ffd700] mb-4">The Galley</p>
           <h1 data-reveal data-reveal-delay="80" className="text-4xl md:text-5xl font-bold mb-5 drop-shadow-lg">A week that could change how you eat for life</h1>
           <p data-reveal data-reveal-delay="160" className="text-lg md:text-xl text-white drop-shadow">
             When you visit another country, you taste its culture through its food. This is ours. For your week aboard,

@@ -3782,3 +3782,15 @@ main p a[href]:not(.no-underline) {
 .dark .ship-page :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="file"], [type="color"]), textarea, select, [data-slot="select-trigger"]):not(:focus, [aria-invalid="true"]) {
   border-color: oklch(0.68 0.05 145);
 }
+
+/* Leaflet's own credit line on the ship maps: its "Leaflet" link took the
+   page's link colour with no underline over the map (3.2:1, and set apart by
+   colour alone). Dark ground, white words, underlined links. */
+.ship-page .leaflet-container .leaflet-control-attribution {
+  background: rgb(0 0 0 / 0.7);
+  color: #fff;
+}
+.ship-page .leaflet-container .leaflet-control-attribution a {
+  color: #fff;
+  text-decoration: underline;
+}
