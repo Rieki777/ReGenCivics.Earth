@@ -63,6 +63,28 @@ describe("what a page says about itself", () => {
   });
 });
 
+describe("a film on YouTube", () => {
+  const door = "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Da8Fl41t8w1c";
+  beforeEach(() => vi.stubGlobal("fetch", async (url: string) => {
+    asked.push(url);
+    const answer = pages[url];
+    return answer ? answer() : new Response("Unauthorized", { status: 401 });
+  }));
+
+  it("comes from the door for cards, whichever address it has: its page is empty when a server asks", async () => {
+    pages[door] = () => Response.json({ title: "NEW HERE? WATCH THIS", author_name: "SEEDS: ReGenerative Renaissance", thumbnail_url: "https://i.ytimg.com/vi/a8Fl41t8w1c/hqdefault.jpg" });
+    for (const url of ["https://www.youtube.com/watch?v=a8Fl41t8w1c", "https://youtu.be/a8Fl41t8w1c?t=32"]) {
+      expect(await readLinkPreview(url)).toEqual({ title: "NEW HERE? WATCH THIS", description: "SEEDS: ReGenerative Renaissance", image: "https://i.ytimg.com/vi/a8Fl41t8w1c/hqdefault.jpg", siteName: "YouTube", url });
+    }
+    expect(asked).toEqual([door, door]);
+  });
+
+  it("has no card when it is private or gone, and never the empty page's", async () => {
+    expect((await readLinkPreview("https://youtu.be/a8Fl41t8w1c")).title).toBeNull();
+    expect(asked).toEqual([door]);
+  });
+});
+
 describe("which pages are read", () => {
   it("follows a link that moved, and checks each address", async () => {
     pages = { "http://a.org/": () => move("https://a.org/"), "https://a.org/": () => move("/en"), "https://a.org/en": () => page(`<title>Home</title>`) };
