@@ -8,6 +8,58 @@ Read this newest-first. Each entry: results table (query | cited? | position/not
 
 ---
 
+## 2026-12-25: The audit's first two readings. 521 failing checks, then 420
+
+Instrument: `scripts/llm-audit/audit.mjs`, run by hand by the llm-discoverability session against the live sites on 2026-12-24 (01:27 UTC, 735 requests) and on 2026-12-25 (10:33 UTC, 751 requests). It fetches every public address of six hosts the way a reader that runs no JavaScript does, and a fixed sample of pages under each assistant's crawler name. It asks no assistant a question. So it measures what machines can read on our sites and whether that is true and current. What assistants answer about us is the model panel's to measure, and the panel has not run yet.
+
+**Failing checks, by test of the plan.** Each cell is failing checks of checks run.
+
+| Test | 2026-12-24 | 2026-12-25 |
+|---|---|---|
+| A, readable | 397 of 2,275 | 345 of 2,338 |
+| B, understandable | 35 of 720 | 30 of 720 |
+| C, accurate | 65 of 17,383 | 27 of 17,391 |
+| D, current | 24 of 2,105 | 18 of 2,147 |
+| All four | 521 | 420 |
+
+**By host on 2026-12-25.**
+
+| Host | A | B | C | D |
+|---|---|---|---|---|
+| regencivics.earth | 317 | 26 | 10 | 7 |
+| up.regencivics.earth | 7 | 3 | 3 | 5 |
+| core.regencivics.earth | 17 | 1 | 2 | 6 |
+| multiplayer.earth | 0 | 0 | 9 | 0 |
+| The Village OS repository | 0 | no check | 3 | 0 |
+| The one village on the hub's public list (the platform's own documents only) | 4 | 0 | no check | no check |
+
+### What moved between the two readings
+
+1. **multiplayer.earth reads as a site of its own.** Under A it went from 42 failing checks to 0, and under B from 5 to 0. Its pages carry their words, titles and canonical addresses in the page itself, and it serves its own `llms.txt` (plan row 2.10, with the site audit session's work on the pages). Of the 42 pages that named Village OS with no full name and no link, 8 are left.
+2. **Every address our `llms.txt` points to is open in robots.txt** (6 failing checks to 0), and a made-up address under `/.well-known/` or `/embed/` answers 404 on all three hub hosts (pull request 341).
+3. **Four blog posts are served with their sentences filled in** (pull request 329). The feed and the sitemap list the same posts (pull request 331), and on all three hub hosts the sitemap's dates differ from page to page.
+
+### The largest kinds left on 2026-12-25
+
+- 149 pages keep their words inside `noscript` or a hidden block, where some AI readers drop them (plan row 2.11b).
+- 87 pages give a reader without JavaScript no words (rows 2.5a and 2.5b).
+- 21 made-up addresses in families such as `/blog/:slug` and `/project/:key` answer as if the page exists (row 2.12).
+- 18 places say something the live state no longer backs. Most are the Season 2 lines in the two `llms` files (rows 1.2 and 1.14).
+- 9 of the things we run have no words on their official page, and 5 pages name an example campaign without saying it is one. Pull request 347 is the change for the second.
+- The Village OS repository's README says the software speaks English only. Its correction is in the repository's next release.
+
+### New since the first reading
+
+- Four on United Planet's host: two new pages with their words in hidden blocks, one public page marked noindex, and one page that names Village OS without its full name.
+- One on the hub: `/up` names the United Planet host as its own address.
+- One on multiplayer.earth, of a kind the public report counts and does not print. A person read it: it is an example inside an essay's argument.
+
+### What this reading does not say
+
+Nothing here measures an assistant's answer. The fifteen queries of the entries below were not run again, and the model panel waits on a key (plan section 11, item 22). Until it runs, these numbers say how much of our sites a machine can read and trust, and the monthly hand check in the real apps is our only reading of what assistants say.
+
+---
+
 ## 2026-12-23: One-off re-run for the plan rewrite. 0 of 15, and the instrument is the outlier
 
 Instrument: the same WebSearch tool as August, one run per query, plus the same brand question put to Bing, DuckDuckGo and Brave directly. The llm-discoverability session ran it by hand while rewriting the plan. No schedule ran it.
