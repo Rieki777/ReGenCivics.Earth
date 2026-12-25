@@ -269,6 +269,10 @@ Source of truth for any future edit: `shared/capitals.ts`.
 
 **Mission Player** (Rye, 2026-12-22). Anyone who has joined a mission, that is, signalled its Upgrade, whether or not a team has formed yet. The word for people on a mission, everywhere on the site. Someone on a Council is a **Council Member**.
 
+**Joining a Quest** (ADR-94). Saying "this Quest is mine", open to everyone with a passport, with no approval. It makes no title: the page says "You've joined", and Council Member and Mission Player keep their own meanings. Table `up_quest_joins`. The site shows how many, never who.
+
+**Contribution** (United Planet's; ADR-94). What someone did for a Quest and when, written by them and confirmed by that Quest's Steward or a curator. A record only: no Stars, no money and no amount of anything. Table `up_contributions`. Distinct from a **Star**, which the site credits by itself for five acts, and from ReGen Civics' own contributions to campaigns.
+
 **Seat** (a code name only since 2026-12-22; the site says "character" and "Mission Player", never "seat", and `shared/upQuestStage.test.ts` keeps it out). One of the five places on a mission card, one per character in `shared/archetypes.ts` (Builder, Architect, Spaceholder, Catalyst, Storyteller). A seat is taken when someone with that character has signalled the Upgrade and is not yet in a team; it shows the element most of them play. "Join this mission" on the site is a Signal. Seats are aggregates (character, element, count), never who, and the five seats are the mix a team aims for: teams still form when a curator says so, 3 to 7 people. Code: `shared/upSeats.ts`. Not a **Role** on a board (ADR-76, where Rye's rule is "say role, never seat"): a UP seat is a place in a team's mix of characters.
 
 **Upgrade team**. People who signalled the same Upgrade, formed by a curator into a team of 3 to 7 with a first meeting time. It is the 2027 unit; **Circles** come after it, so don't rename one to the other.

@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { carryUpPrivateLink, forgetUpPrivateLink, readUpPrivateLink } from "@/lib/upPrivateLink";
-import { getUpQuest, UP_COUNCIL_ROLES } from "@shared/upGame";
+import { afterThe, getUpQuest, UP_COUNCIL_ROLES } from "@shared/upGame";
 import { UP_COUNCIL_KIND_LABEL, UP_COUNCIL_PERSPECTIVES } from "@shared/upCouncil";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../../server/routers";
@@ -102,7 +102,7 @@ export default function UpCouncilInvitation() {
   }
 
   const role = UP_COUNCIL_ROLES.find((r) => r.key === inv.councilRole);
-  const council = inv.bioregionName ? `the ${quest.name} Council in the ${inv.bioregionName} bioregion` : `the ${quest.name} Council`;
+  const council = inv.bioregionName ? `the ${afterThe(quest.name)} Council in the ${inv.bioregionName} bioregion` : `the ${afterThe(quest.name)} Council`;
   const as = inv.kind === "member" ? "a founding Council Member" : `its ${UP_COUNCIL_KIND_LABEL[inv.kind]}`;
 
   return (
@@ -124,7 +124,7 @@ export default function UpCouncilInvitation() {
               {role && <li><strong>Your role, {role.name}.</strong> {role.line}</li>}
               <li>You can step down whenever you like, and your name comes off the page at once.</li>
             </ul>
-            <Link href={`/quests/${quest.slug}`} className="up-more-link">Read about the {quest.name} Quest</Link>
+            <Link href={`/quests/${quest.slug}`} className="up-more-link">Read about the {afterThe(quest.name)} Quest</Link>
           </div>
 
           {loading ? null : isAuthenticated ? (
@@ -159,7 +159,7 @@ export default function UpCouncilInvitation() {
                   </label>
                 ))}
               </fieldset>
-              <p className="up-p up-small up-muted">When you accept, your name, role and line show on the {quest.name} Council's page.</p>
+              <p className="up-p up-small up-muted">When you accept, your name, role and line show on the {afterThe(quest.name)} Council's page.</p>
               <div className="up-row">
                 <button type="submit" className="up-btn" disabled={accept.isPending}>{accept.isPending ? "Joining" : "Join the Council"}</button>
                 <DeclineButton declining={declining} setDeclining={setDeclining} pending={decline.isPending} onDecline={() => decline.mutate({ token })} />

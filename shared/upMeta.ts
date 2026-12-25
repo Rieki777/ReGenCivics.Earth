@@ -4,7 +4,7 @@
  * document.title as people move between pages, so both always agree.
  */
 
-import { getUpLeague, getUpQuest } from "./upGame";
+import { afterThe, getUpLeague, getUpQuest } from "./upGame";
 import { matchesUpRoute } from "./upRoutes";
 import { leagueInWords, NO_UP_WORDS, questInWords, type UpWords } from "./upWords";
 
@@ -19,6 +19,7 @@ const PAGES: Record<string, [string, string]> = {
   "/embassies": ["Planetary Embassies", "Places of transformation that join United Planet as members and host its games."],
   "/passport": ["Your passport", "Your United Planet passport: your League, your character, your Upgrades and your Stars."],
   "/curate": ["Curate", "Curators look after United Planet's Upgrades and invitations."],
+  "/contributions": ["Contributions to confirm", "Where a Quest's Steward and United Planet's curators confirm what people did."],
   "/council-invitation": ["Your Council invitation", "A private invitation to a Quest Council."],
   "/partner": ["For a Quest Partner", "A private page for an organisation that may partner a Quest."],
 };
@@ -43,7 +44,7 @@ export function isUpPage(appPath: string): boolean {
  * curators' tools. Search engines are asked to leave them out.
  */
 export function upPageIsPersonal(appPath: string): boolean {
-  return /^\/(?:passport|curate|council-invitation|partner|invite\/[^/]+|join\/[^/]+)$/.test(appPath);
+  return /^\/(?:passport|curate|contributions|council-invitation|partner|invite\/[^/]+|join\/[^/]+)$/.test(appPath);
 }
 
 /** A story cut to about a preview's length, at a word, for a share card. */
@@ -73,9 +74,9 @@ export function upPageMeta(appPath: string, upgrade?: { title: string; story: st
     const q = getUpQuest(council[1]);
     if (q) {
       return {
-        heading: `The ${q.name} Council`,
-        title: `The ${q.name} Council · ${UP_SITE_NAME}`,
-        description: `Up to twelve people look after the ${q.name} Quest, with Gaia as the thirteenth member. See who they are, recommend someone, or put yourself forward.`,
+        heading: `The ${afterThe(q.name)} Council`,
+        title: `The ${afterThe(q.name)} Council · ${UP_SITE_NAME}`,
+        description: `Up to twelve people look after the ${afterThe(q.name)} Quest, with Gaia as the thirteenth member. See who they are, recommend someone, or put yourself forward.`,
       };
     }
   }

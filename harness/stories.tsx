@@ -174,6 +174,8 @@ import UpUpgrade from "@/pages/up/UpUpgrade";
 import UpPassport from "@/pages/up/UpPassport";
 import UpCurate from "@/pages/up/UpCurate";
 import UpCouncil from "@/pages/up/UpCouncil";
+import UpConfirm from "@/pages/up/UpConfirm";
+import { MyContributions } from "@/pages/up/UpContributions";
 import UpCouncilTools from "@/pages/up/UpCouncilTools";
 import UpCouncilInvitation from "@/pages/up/UpCouncilInvitation";
 import UpPartner from "@/pages/up/UpPartner";
@@ -1451,7 +1453,7 @@ const UP_UPGRADES = UP_SAMPLE_UPGRADES.map((u, i) => ({
 }));
 
 function upOverview() {
-  mockData["upGame.overview"] = { upgrades: UP_UPGRADES, gaians: 212, teams: 4 };
+  mockData["upGame.overview"] = { upgrades: UP_UPGRADES, gaians: 212, teams: 4, questJoins: { "nutritious-food": 12, "gender-harmony": 1 } };
 }
 
 function upSignedIn(opts: { curator?: boolean } = {}) {
@@ -1484,6 +1486,7 @@ function upSignedIn(opts: { curator?: boolean } = {}) {
         { id: 1, amount: 3, label: "Made your passport", createdAt: "2026-12-10T10:00:00Z" },
       ],
     },
+    quests: [{ slug: "nutritious-food", joinedAt: "2026-12-23T10:00:00Z" }, { slug: "water-security", joinedAt: "2026-12-20T10:00:00Z" }],
     signals: [
       { upgradeId: 1, slug: UP_UPGRADES[0].slug, title: UP_UPGRADES[0].title, note: "A farm in the Alentejo to test on", teamId: 3, createdAt: "2026-12-12T10:00:00Z" },
       { upgradeId: 5, slug: UP_UPGRADES[4].slug, title: UP_UPGRADES[4].title, note: null, teamId: null, createdAt: "2026-12-11T10:00:00Z" },
@@ -1571,6 +1574,34 @@ function upCouncilManage(access: "curator" | "steward") {
   };
 }
 
+/** What Ana wrote down: one confirmed, one waiting, one sent back. */
+function upRecord(reviews = false) {
+  const row = { version: 1, name: "Ana Ribeiro", upgradeSlug: null, upgradeTitle: null, reviewNote: null, reviewedAt: null, reviewedBy: null };
+  mockData["upContributions.mine"] = {
+    entries: [
+      { ...row, id: 3, questSlug: "nutritious-food", what: "I drove the seedlings from the nursery in Beja to three school gardens, and stayed to plant them with the children.", doneOn: "2026-12-19", status: "waiting" },
+      { ...row, id: 2, questSlug: "nutritious-food", upgradeSlug: UP_UPGRADES[0].slug, upgradeTitle: UP_UPGRADES[0].title, what: "I cooked for the harvest day.", doneOn: "2026-12-12", status: "sent_back", reviewedBy: "Kenji", reviewNote: "Lovely. Which harvest day was it, and how many people ate?" },
+      { ...row, id: 1, questSlug: "water-security", what: "I translated the river guardians' charter into Portuguese.", doneOn: "2026-11-30", status: "confirmed", reviewedBy: "Amara" },
+    ],
+    reviews,
+    toConfirm: reviews ? 3 : 0,
+  };
+}
+
+/** What waits for a Steward or a curator, one of their own among it. */
+function upToConfirm(access: "curator" | "steward") {
+  const row = { version: 1, upgradeSlug: null, upgradeTitle: null, isYours: false, sentAt: "2026-12-20T10:00:00Z" };
+  mockData["upContributions.waiting"] = {
+    access,
+    quests: access === "steward" ? ["nutritious-food"] : null,
+    entries: [
+      { ...row, id: 11, questSlug: "nutritious-food", who: "Rosa Quispe", what: "I showed twelve growers how to store native potatoes through the frost, over two days in Pisac.", doneOn: "2026-12-05" },
+      { ...row, id: 12, questSlug: "nutritious-food", upgradeSlug: UP_UPGRADES[0].slug, upgradeTitle: UP_UPGRADES[0].title, who: "Jonas Lind", what: "I found three suppliers of paper crates and wrote up what each one costs the farm in time.", doneOn: "2026-12-16" },
+      { ...row, id: 13, questSlug: "nutritious-food", who: "Ana Ribeiro", what: "I drove the seedlings from the nursery in Beja to three school gardens.", doneOn: "2026-12-19", isYours: true },
+    ],
+  };
+}
+
 /** Put a private link's token where App.tsx would have. */
 function upPrivateLink(page: "council" | "partner") {
   sessionStorage.setItem(`up-${page}-link`, "x".repeat(43));
@@ -1579,6 +1610,7 @@ function upPrivateLink(page: "council" | "partner") {
 function upSignedOut() {
   mockData["auth.me"] = null;
   mockData["upGame.me"] = undefined;
+  mockData["upContributions.mine"] = undefined;
 }
 
 /** The Circle on a break, as interopSessions.* returns it. */
@@ -4702,7 +4734,7 @@ export const STORIES: Record<string, Story> = {
   },
   "up-home-signed-in": {
     title: "United Planet: home, signed in with a passport, Stars and a signal",
-    setup: () => { upSignedIn(); upOverview(); },
+    setup: () => { upSignedIn(); upOverview(); upRecord(true); },
     render: () => <UpStory path="/"><UpHome /></UpStory>,
   },
   "up-home-signed-in-new": {
@@ -4726,6 +4758,11 @@ export const STORIES: Record<string, Story> = {
     setup: () => { upSignedIn(); upOverview(); upCouncil(null); },
     render: () => <UpStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpStory>,
   },
+  "up-quest-not-joined": {
+    title: "United Planet: a Quest's page, signed in and not joined yet",
+    setup: () => { upSignedIn(); (mockData["upGame.me"] as { quests: unknown[] }).quests = []; upOverview(); upCouncil(null); },
+    render: () => <UpStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpStory>,
+  },
   "up-quest-empty": {
     title: "United Planet: a Quest with no Upgrades and nobody on its Council yet",
     setup: () => { upSignedOut(); upOverview(); upNoCouncil(); },
@@ -4736,7 +4773,7 @@ export const STORIES: Record<string, Story> = {
     setup: () => {
       upSignedOut();
       upOverview();
-      mockData["upGame.overview"] = { upgrades: UP_UPGRADES.map((u) => ({ ...u, status: "sample", teams: 0, signals: 0, waiting: 0, seats: [] })), gaians: 2, teams: 0 };
+      mockData["upGame.overview"] = { upgrades: UP_UPGRADES.map((u) => ({ ...u, status: "sample", teams: 0, signals: 0, waiting: 0, seats: [] })), gaians: 2, teams: 0, questJoins: {} };
       upNoCouncil();
     },
     render: () => <UpStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpStory>,
@@ -4771,7 +4808,7 @@ export const STORIES: Record<string, Story> = {
   },
   "up-passport": {
     title: "United Planet: passport with a team, Stars and a personal link",
-    setup: () => { upSignedIn(); upOverview(); mockData["bioregions.list"] = UP_BIOREGIONS; mockData["upCouncil.games.list"] = UP_PAST_GAMES; },
+    setup: () => { upSignedIn(); upOverview(); upRecord(); mockData["bioregions.list"] = UP_BIOREGIONS; mockData["upCouncil.games.list"] = UP_PAST_GAMES; },
     render: () => <UpStory path="/passport"><UpPassport /></UpStory>,
   },
   "up-passport-signed-out": {
@@ -4898,6 +4935,31 @@ export const STORIES: Record<string, Story> = {
       upNoCouncil();
     },
     render: () => <UpStory path="/quests/gender-harmony/council"><UpCouncil slug="gender-harmony" /></UpStory>,
+  },
+  "up-contributions": {
+    title: "United Planet: writing down what you did, on the passport",
+    setup: () => { upSignedIn(); upOverview(); upRecord(true); mockData["bioregions.list"] = UP_BIOREGIONS; },
+    render: () => <UpStory path="/passport"><MyContributions joined={["nutritious-food", "water-security"]} name="Ana Ribeiro" /></UpStory>,
+  },
+  "up-contributions-empty": {
+    title: "United Planet: a record with nothing in it yet",
+    setup: () => { upSignedIn(); upOverview(); mockData["upContributions.mine"] = { entries: [], reviews: false, toConfirm: 0 }; },
+    render: () => <UpStory path="/passport"><MyContributions joined={[]} name="" /></UpStory>,
+  },
+  "up-confirm": {
+    title: "United Planet: contributions a Steward can confirm",
+    setup: () => { upSignedIn(); upToConfirm("steward"); },
+    render: () => <UpStory path="/contributions"><UpConfirm /></UpStory>,
+  },
+  "up-confirm-back": {
+    title: "United Planet: a curator sending a contribution back",
+    setup: () => { upSignedIn({ curator: true }); upToConfirm("curator"); },
+    render: () => <UpStory path="/contributions"><UpConfirm /></UpStory>,
+  },
+  "up-confirm-not-yours": {
+    title: "United Planet: the confirming page, for someone it isn't for",
+    setup: () => { upSignedIn(); mockData["upContributions.waiting"] = null; },
+    render: () => <UpStory path="/contributions"><UpConfirm /></UpStory>,
   },
   "up-council-failed": {
     title: "United Planet: a Quest's Council that didn't load",

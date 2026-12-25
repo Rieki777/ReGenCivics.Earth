@@ -23,7 +23,8 @@ vi.mock("@/lib/trpc", () => {
   const loading = { useQuery: () => ({ data: undefined, isLoading: true }) };
   // The edited words come inside the page, so nothing is asked for.
   const upWords = { newestForEditor: loading, current: { useQuery: (_input: undefined, opts: { initialData?: unknown }) => ({ data: opts.initialData }) } };
-  return { trpc: { upGame: { overview: loading, me: loading }, upCouncil: { council: loading }, upWords } };
+  const act = { useMutation: () => ({ mutate: () => {}, isPending: false }) };
+  return { trpc: { useUtils: () => ({}), upGame: { overview: loading, me: loading, joinQuest: act, leaveQuest: act }, upCouncil: { council: loading }, upWords } };
 });
 
 /**

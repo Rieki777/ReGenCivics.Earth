@@ -25,6 +25,33 @@ Add new entries to the top. Format per entry:
 - **Found along the way**: every form with a companion on it (applications, the ship's bookings), and the closed Guide on every page for a member who turned her voice on, began to download that voice, 90 MB or more from Hugging Face, before anybody had talked with them. They wait for the conversation now. Every page also opened a line to a CloudFront address nothing uses any more. Gone.
 - Open: before any press, a film's still picture may come from YouTube's picture host (`i.ytimg.com`, no cookies), Cloudflare adds its own speed-measuring script to every page on the live site (that switch is in its dashboard), and an error on the page is reported to Sentry. `/watch` and the week boards need YouTube's script to know where the film is; it is fetched after the press, and it exists only on www.youtube.com, which sets cookies. Other pages still invite people to sessions during the pause: `/team`, the steps on `/fund`, the foot of blog posts and some "related" cards.
 
+---
+
+## 2026-12-23 (United Planet): join a Quest, and write down what you did for it
+
+- **Why**: people could signal one mission at a time, with no way to say "this Quest is mine", and what they did outside a game was written nowhere. ADR-94 has the decisions.
+- **Join this Quest** is one press at the top of each Quest's page, and so is leaving. Joining a mission from that page joins its Quest too. The page says how many have joined, above zero only, and never who. A press on a slow phone, before the app is there to answer, waits for it.
+- **What you've done**, in the passport: what someone did, the day, the Quest and one of its missions if they like, under the name they give. That Quest's Steward or a curator confirms it on `/contributions`, or sends it back with a note. Nobody confirms their own. Only the writer, the Steward and the curators can read it.
+- **A record and nothing else**: no Stars, no money, no field for any amount.
+- **Signed in**, the home page lists your Quests and the last things you did. The passport asks its questions together.
+- **"The The Wealthy Commons"** is gone from six pages, and a test keeps it out.
+- **Data**: migration 0311, two new tables. It has to be applied before the code is deployed: the public overview counts who has joined.
+- Open: nobody is told by email that a contribution waits. The passport and the home page say so.
+
+---
+
+## 2026-12-23 (United Planet): a Quest's page opens on its achieved future, and a failed load says so
+
+- **Why**: every Quest's page opened on a scoreboard that read 0 five times, so the first thing a visitor saw was that nobody was here. The way in came after it.
+- **The new order**: the Quest's name and purpose, an achieved future told in the past tense, one button to its missions, then its game, its Council and the way in for a Partner. A count shows only above zero. The Quest's place on the ring stands beside the words on wide screens.
+- **Fifteen openings are drafts**, woven only from the sample Upgrades already on the site (`shared/upQuestFuture.ts`), and each is labelled as an example (Rye, 2026-12-23: "Yes, as examples"). A test holds them to the samples' own words. United Planet's own words replace them. Gender Harmony has no Upgrades yet, and its page says nobody has told that future.
+- **Phones**: the button is on an iPhone's first screen on all sixteen Quests. Nothing a reader can see moves as the missions and the Council load.
+- **A failed load**: five live pages, and the new Council page, read a request that failed as "there is nothing here", or waited for ever. They say it didn't load and offer to try again (`UpDidNotLoad.tsx`).
+- **Join links** wait in the browser for an hour at most, and are read once. They had no end, so someone signing in later on a shared device was credited to them.
+- Open: Lucian's own words for the openings, most needed on Gender Harmony, Wealthy Commons and Water Security.
+
+---
+
 ## 2026-12-23 (hub): Season 2's sessions can come back, and the letter the pause promised exists
 
 - **Why**: every page and letter says "We will email you when the next dates are set". Nothing sent that, and lifting the pause would have left the weeks without reminders and the vote moving nothing. ADR-97.
