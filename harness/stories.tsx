@@ -4412,7 +4412,15 @@ export const STORIES: Record<string, Story> = {
   },
   "shape-next-session-page": {
     title: "/shape-next-session: the form for the next session",
-    setup: () => { mockData["auth.me"] = null; },
+    setup: () => {
+      mockData["auth.me"] = null;
+      mockData["events.list"] = [{ id: 12, title: "Week 7: Funding the work", status: "upcoming", startTime: "2027-01-13T18:00:00.000Z" }];
+    },
+    render: () => <div className="-m-6"><ShapeNextSession /></div>,
+  },
+  "shape-next-session-no-date": {
+    title: "/shape-next-session while no session has a date",
+    setup: () => { mockData["auth.me"] = null; mockData["events.list"] = []; },
     render: () => <div className="-m-6"><ShapeNextSession /></div>,
   },
   "investor-contact-page": {
