@@ -225,7 +225,10 @@ const TALK_ROOM = 400_000;
 function talkForServer(before: CompanionTurn[], now: CompanionTurn[]): string {
   const turns = [...before, ...now];
   let text = JSON.stringify(turns);
-  while (text.length > TALK_ROOM && turns.length > 1) text = JSON.stringify(turns.splice(0, Math.ceil(turns.length / 10)) && turns);
+  while (text.length > TALK_ROOM && turns.length > 1) {
+    turns.splice(0, Math.ceil(turns.length / 10));
+    text = JSON.stringify(turns);
+  }
   return text;
 }
 const talkOf = (app: Record<string, any>): CompanionTurn[] =>
