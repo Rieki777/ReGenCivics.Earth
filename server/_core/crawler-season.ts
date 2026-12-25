@@ -27,15 +27,21 @@
  *     served. The line these words carried until now ("co-invested in each
  *     other") left the page on 2026-09-27.
  *   - Crowdpooling's binding wording is printed whole or not at all
- *     (shared/crowdpoolCopy.ts). It is not printed here, and neither is its
- *     sentence on where money goes, which the page's last step repeats.
+ *     (shared/crowdpoolCopy.ts), and it is not printed here. Its sentence on
+ *     where money goes is a constant of its own (MONEY_ROUTE_LINE). The
+ *     page's last step ends on it, and so does the step served here.
+ *   - What the Season costs. The page answers in one paragraph: its fees,
+ *     and what a team brings, a swap among them. That paragraph is not this
+ *     file's to word, so the price is answered whole or not at all: neither
+ *     the page's heading over it nor its sentences on fees are served.
  *
- * Neither page has a title of its own here: each has one in the route table
- * (server/_core/vite.ts), so it stands when these words cannot be built. The
- * route table holds a description for each too, one that is true in every
- * state. /season-schedule's page describes itself differently while a session
- * is ahead, and then these words carry that description, so the page is
- * described the same before and after it loads.
+ * /season2's title and description are the ones its page sets, from one
+ * constant (shared/season2Head.ts). /season-schedule has no title of its own
+ * here. Each page has an entry in the route table too (server/_core/vite.ts),
+ * which stands when these words cannot be built, with a description that is
+ * true in every state. /season-schedule's page describes itself differently
+ * while a session is ahead, and then these words carry that description, so
+ * the page is described the same before and after it loads.
  */
 import { COOP } from "../../shared/fund";
 import {
@@ -49,8 +55,10 @@ import {
   applicationCopy,
   type IntakeStatus,
 } from "../../shared/applicationWindow";
+import { MONEY_ROUTE_LINE } from "../../shared/crowdpoolCopy";
 import { READINESS_HREF } from "../../shared/crowdpoolReadiness";
 import { LIVE_PAUSE_NOTICE } from "../../shared/livePause";
+import { SEASON2_FULL_TITLE, SEASON2_HEAD } from "../../shared/season2Head";
 import { DATES_BY_EMAIL, ranLine, restLine, takesTimeVotes } from "../../shared/seasonProgress";
 import { ACTIVE_SEASON, SEASON_SCHEDULES } from "../../shared/seasonSchedule";
 import { sessionWhen } from "../../shared/sessionClock";
@@ -74,8 +82,6 @@ const SEASON = SEASON_SCHEDULES[ACTIVE_SEASON];
  * reads that file and fails when one of these is no longer in it.
  */
 export const SEASON2_PAGE_WORDS = {
-  /** The page's title, which the route table serves too. */
-  title: "Season Two: Show Us Your Play in the Infinite Game",
   lede:
     "Season Two selects thirteen regenerative land projects across every stage, scale, and approach to regeneration. We build your models together, then launch the whole cohort, with every community project that's ready, into one shared crowdpooling campaign where the world decides what to pool into.",
   arcHeading: "How a season works",
@@ -94,14 +100,12 @@ export const SEASON2_PAGE_WORDS = {
     },
     {
       title: "Pooled and funded",
-      body: "The world decides which projects to pool their money, land, equipment, and labor into.",
+      // The page's step ends on the sentence on where money goes, which is a constant of its own.
+      body: `The world decides which projects to pool their money, land, equipment, and labor into. ${MONEY_ROUTE_LINE}`,
     },
   ],
-  costHeading: "What it costs",
-  cost: [
-    "No fee to apply. No fee to take part.",
-    "Every model, template, legal structure, and framework built during the season gets open-sourced.",
-  ],
+  /** The one sentence served from the page's paragraphs on what the Season costs: it names no price. */
+  openSourced: "Every model, template, legal structure, and framework built during the season gets open-sourced.",
   gets: [
     {
       title: "Thirteen weeks of accelerator",
@@ -228,14 +232,13 @@ export function season2Content(live: LiveSessions, intake: IntakeStatus = APPLIC
 
   const inner = `
       <article>
-        <h1>${escapeHtml(w.title)}</h1>
+        <h1>${escapeHtml(SEASON2_HEAD.title)}</h1>
         <p>${escapeHtml(w.lede)}</p>
         ${applicationsHtml(calls, intake)}
         ${season2SessionsHtml(live)}
         <h2>${escapeHtml(w.arcHeading)}</h2>
         <ul>${w.arc.map((step) => `<li><strong>${escapeHtml(step.title)}.</strong> ${escapeHtml(step.body)}</li>`).join("")}</ul>
-        <h2>${escapeHtml(w.costHeading)}</h2>
-        <p>${w.cost.map(escapeHtml).join(" ")}</p>
+        <p>${escapeHtml(w.openSourced)}</p>
         <ul>${w.gets.map((item) => `<li><strong>${escapeHtml(item.title)}.</strong> ${escapeHtml(item.body)}</li>`).join("")}</ul>
         <h2>${escapeHtml(COOP.name)}</h2>
         <p>${escapeHtml(COOP.statement)}</p>
@@ -245,7 +248,8 @@ export function season2Content(live: LiveSessions, intake: IntakeStatus = APPLIC
       </article>
     `;
 
-  return { bodyHtml: wrapForInjection(inner) };
+  // The head the page sets once it has loaded, in every state.
+  return { title: SEASON2_FULL_TITLE, description: SEASON2_HEAD.description, bodyHtml: wrapForInjection(inner) };
 }
 
 /** /season-schedule, for one reading of where the live sessions stand. */

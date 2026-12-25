@@ -27,6 +27,7 @@ import {
   intakeStatus,
 } from "../shared/applicationWindow";
 import { CROWDPOOLING_WORDING, MONEY_ROUTE_LINE } from "../shared/crowdpoolCopy";
+import { SEASON2_FULL_TITLE, SEASON2_HEAD } from "../shared/season2Head";
 import { LIVE_PAUSE_NOTICE } from "../shared/livePause";
 import { DATES_BY_EMAIL } from "../shared/seasonProgress";
 import { ACTIVE_SEASON, SEASON_SCHEDULES } from "../shared/seasonSchedule";
@@ -179,12 +180,24 @@ describe("the sentences copied from the two pages are still in their files", () 
 describe("/season2 in every state", () => {
   it.each(every)("opens on the page's title and its own words: %s", (_state, state) => {
     const text = words(season2Content(state, ROLLING));
-    expect(text).toContain(`<h1>${SEASON2_PAGE_WORDS.title}</h1>`);
+    expect(text).toContain(`<h1>${SEASON2_HEAD.title}</h1>`);
     expect(text).toContain("Season Two selects thirteen regenerative land projects across every stage, scale, and approach to regeneration.");
     expect(text).toContain(`<h2>${SEASON2_PAGE_WORDS.arcHeading}</h2>`);
     for (const step of SEASON2_PAGE_WORDS.arc) expect(text).toContain(`<li><strong>${step.title}.</strong> ${step.body.replace(/'/g, "'")}</li>`);
     for (const item of SEASON2_PAGE_WORDS.gets) expect(text).toContain(`<li><strong>${item.title}.</strong> ${item.body}</li>`);
-    expect(text).toContain("<p>No fee to apply. No fee to take part. Every model, template, legal structure, and framework built during the season gets open-sourced.</p>");
+    expect(text).toContain(`<p>${SEASON2_PAGE_WORDS.openSourced}</p>`);
+  });
+
+  it.each(every)("answers what the Season costs whole or not at all, and here not at all: %s", (_state, state) => {
+    const c = season2Content(state, ROLLING);
+    const all = `${c.title} ${c.description} ${words(c)}`;
+    // The page answers in one paragraph: its fees, and what a team brings, a swap among them.
+    expect(season2Page).toContain(
+      "No fee to apply. No fee to take part. What you bring is your team's time and a token swap that ties your project and the alliance to each other.",
+    );
+    expect(season2Page).toContain("What it costs");
+    // Neither the heading nor either sentence on fees is served, so half an answer is never given.
+    expect(all).not.toMatch(/What it costs|No fee|Free to enter/i);
   });
 
   it.each(every)("carries none of the lines the page dropped: %s", (_state, state) => {
@@ -215,21 +228,41 @@ describe("/season2 in every state", () => {
     expect(rest).not.toMatch(/cooperative|treasury|co-own/i);
   });
 
-  it.each(every)("prints none of the binding crowdpooling wording, whole or in part: %s", (_state, state) => {
+  it.each(every)("says where money goes, in the page's last step, and prints no binding wording: %s", (_state, state) => {
     const text = words(season2Content(state, ROLLING));
+    // The page's last step ends on the sentence on where money goes, and so does the step served.
+    const last = SEASON2_PAGE_WORDS.arc[3];
+    expect(last.body.endsWith(` ${MONEY_ROUTE_LINE}`)).toBe(true);
+    expect(season2Page).toContain(`body: "${last.body}"`);
+    expect(text).toContain(`<li><strong>${last.title}.</strong> ${last.body}</li>`);
+    // Once, and nowhere else.
+    expect(text.split(MONEY_ROUTE_LINE)).toHaveLength(2);
+    // The binding wording is printed whole or not at all, and here it is not printed.
     expect(text).not.toContain(CROWDPOOLING_WORDING);
-    expect(text).not.toContain(MONEY_ROUTE_LINE);
-    expect(text).not.toMatch(/outside partners|campaigns shown today/);
-    // The page's last step carries that sentence; the words stop before it.
-    expect(season2Page).toContain(`${SEASON2_PAGE_WORDS.arc[3].body} ${MONEY_ROUTE_LINE}`);
+    expect(text).not.toMatch(/campaigns shown today|coordinates and accounts/);
   });
 
-  it.each(every)("leaves the title and description to the route's own: %s", (_state, state) => {
+  it.each(every)("carries the head the page sets, from the one constant: %s", (_state, state) => {
     const c = season2Content(state, ROLLING);
-    expect(c.title).toBeUndefined();
-    expect(c.description).toBeUndefined();
+    expect(c.title).toBe(SEASON2_FULL_TITLE);
+    expect(c.title).toBe(`${SEASON2_HEAD.title} | ReGen Civics`);
+    expect(c.description).toBe(SEASON2_HEAD.description);
     expect(c.jsonld).toBeUndefined();
     expect(c.robots).toBeUndefined();
+  });
+
+  it("the page sets that head from the same constant, and says nothing about the cooperative in it", () => {
+    expect(season2Page).toContain("title={SEASON2_HEAD.title}");
+    expect(season2Page).toContain("description={SEASON2_HEAD.description}");
+    expect(season2Page).not.toMatch(/description="Season Two selects/);
+    expect(`${SEASON2_HEAD.title} ${SEASON2_HEAD.description}`).not.toMatch(/cooperative|treasury|co-own|token|swap|invest/i);
+    // Its sentences are the opening two of the page's own.
+    expect(SEASON2_HEAD.description.split(". ")).toHaveLength(2);
+  });
+
+  it("the route table's own entry, which stands when the words cannot be built, holds the same head", () => {
+    const routes = readFileSync(resolve(root, "server/_core/vite.ts"), "utf8");
+    expect(routes).toContain(`"/season2":     { title: "${SEASON2_FULL_TITLE}", description: "${SEASON2_HEAD.description}",`);
   });
 });
 
@@ -456,9 +489,9 @@ describe("the two Season pages as the server resolves them", () => {
     const schedule = words((await resolved("/season-schedule"))!);
     expect(season2).toContain(SEASON2_PAGE_WORDS.followAlong);
     expect(schedule).toContain("<strong>Next session.</strong> Week 7: Legal Structures Part 1");
-    // The schedule is described as its page describes itself while a session is ahead. /season2 keeps the route's own.
+    // The schedule is described as its page describes itself while a session is ahead. /season2 carries its page's own head.
     expect((await resolved("/season-schedule"))!.description).toBe(SEASON_SCHEDULE_PAGE_WORDS.descriptionWithVote("Season Two"));
-    expect((await resolved("/season2"))!.description).toBeUndefined();
+    expect((await resolved("/season2"))!.description).toBe(SEASON2_HEAD.description);
     expect(live.asked).toBe(1);
   });
 
@@ -481,8 +514,8 @@ describe("the two Season pages as the server resolves them", () => {
       const c = await resolved(path);
       expect(c, path).not.toBeNull();
       expect(words(c!), path).not.toMatch(ABOUT_SESSIONS);
-      // And each keeps the description the route table holds.
-      expect(c!.description, path).toBeUndefined();
+      // /season-schedule keeps the description the route table holds, and /season2 its page's own, which is the same there.
+      expect(c!.description, path).toBe(path === "/season2" ? SEASON2_HEAD.description : undefined);
       expect(words(c!).length, path).toBeGreaterThan(300);
     }
   });

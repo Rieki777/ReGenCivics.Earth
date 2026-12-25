@@ -24,7 +24,7 @@ import { emailText } from "./test-fixtures/emailText";
 // @ts-expect-error plain .mjs module, typed loosely on purpose
 import { findTraction } from "../scripts/check-fund-claims.mjs";
 
-const rows = vi.hoisted(() => ({ value: [] as unknown[], asked: 0 }));
+const rows = vi.hoisted(() => ({ value: [] as unknown[], asked: 0, hold: null as Promise<void> | null }));
 /** The pause switches on Admin > Events, and how often they were asked. */
 const pause = vi.hoisted(() => ({ read: async (): Promise<unknown> => ({ season2: false, open_access: false }), asked: 0 }));
 /** Where the Season's weeks stand, and how often that was asked. */
@@ -37,6 +37,8 @@ vi.mock("./db", () => ({
   getDb: async () => (database.there ? {} : null),
   getUpcomingEventsSnapshot: async () => {
     rows.asked++;
+    // A case may hold the rows read open, to see what else is asked meanwhile.
+    if (rows.hold) await rows.hold;
     return rows.value;
   },
 }));
@@ -74,6 +76,7 @@ const RUNNING = { phase: "running", ran: [], week: null, next: null, setByHand: 
 beforeEach(() => {
   rows.value = [];
   rows.asked = 0;
+  rows.hold = null;
   setPause(false, false);
   season.read = async () => RUNNING;
   pause.asked = 0;
@@ -312,6 +315,70 @@ describe("/schedule and a switch that is flipped", () => {
     const unknown = words(scheduleContent(both, null));
     expect(unknown).toContain("Week 7: Tokenomics Part 1");
     expect(unknown).not.toMatch(/pause/i);
+  });
+});
+
+describe("/schedule and the reads behind it, held open", () => {
+  /** A promise a case lets go of when it has seen enough. */
+  function holding() {
+    let letGo: () => void = () => {};
+    const held = new Promise<void>((done) => {
+      letGo = done;
+    });
+    return { held, letGo: () => letGo() };
+  }
+
+  it("has asked for the rows and the switches while neither has answered", async () => {
+    // Asked one after the other, in either order, only the first would be out.
+    const { held, letGo } = holding();
+    rows.hold = held;
+    rows.value = [OPEN_ACCESS];
+    pause.read = () => held.then(() => ({ season2: false, open_access: false }));
+    const mod = await import("./_core/crawler-content");
+    const content = mod.getScheduleContent();
+    try {
+      await vi.waitFor(() => {
+        expect(rows.asked).toBe(1);
+        expect(pause.asked).toBe(1);
+      });
+    } finally {
+      letGo();
+    }
+    expect(words(await content)).toContain("ReGen Civics Open Access Session");
+    expect(rows.asked).toBe(1);
+    expect(pause.asked).toBe(1);
+  });
+
+  it("has asked the switches and the Season while neither has answered", async () => {
+    const { held, letGo } = holding();
+    pause.read = () => held.then(() => ({ season2: true, open_access: false }));
+    season.read = () => held.then(() => RUNNING);
+    const mod = await import("./_core/crawler-content");
+    const reading = mod.readLiveSessions();
+    try {
+      await vi.waitFor(() => {
+        expect(pause.asked).toBe(1);
+        expect(season.asked).toBe(1);
+      });
+    } finally {
+      letGo();
+    }
+    expect(await reading).toEqual({ pause: { season2: true, open_access: false }, season: RUNNING });
+    expect(pause.asked).toBe(1);
+    expect(season.asked).toBe(1);
+  });
+});
+
+describe("/schedule keeps its page's own title", () => {
+  it.each([
+    ["with a session ahead", [OPEN_ACCESS, EPISODE]],
+    ["with nothing ahead", []],
+  ])("%s: the words give no title of their own, so the route's stands", async (_state, value) => {
+    rows.value = value;
+    const c = await fresh();
+    expect(c).not.toBeNull();
+    expect(c!.title).toBeUndefined();
+    expect(JSON.stringify(c)).not.toContain('"title":"Upcoming sessions"');
   });
 });
 

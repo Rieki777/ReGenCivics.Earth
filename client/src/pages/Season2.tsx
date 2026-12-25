@@ -94,6 +94,7 @@ import {
 import { SEASON_ONE as SEASON_ONE_FACTS } from "@shared/regenYear";
 import { READINESS_HREF } from "@shared/crowdpoolReadiness";
 import { COOP } from "@shared/fund";
+import { SEASON2_HEAD } from "@shared/season2Head";
 import { VILLAGE_OS_OFFER, VILLAGE_OS_PATH } from "@shared/villageOsOffer";
 import { VoteCallTimesCta } from "@/components/VoteCallTimesCta";
 import { useLivePause } from "@/components/LivePauseNotice";
@@ -671,8 +672,8 @@ export default function Season2() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#0d2818] via-[#1a472a] to-[#0d2818]">
       <SEO
-        title="Season Two: Show Us Your Play in the Infinite Game"
-        description="Season Two selects thirteen regenerative land projects across every stage, scale, and approach. We build your models together, then launch the whole cohort, with every community project that's ready, into one shared crowdpooling campaign. The cohort is the start of a cooperative network of land projects for the ReGenerative Renaissance."
+        title={SEASON2_HEAD.title}
+        description={SEASON2_HEAD.description}
         image="/og/season2.jpg"
       />
 

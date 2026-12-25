@@ -37,6 +37,7 @@ import { TaoSpinner } from "@/components/TaoSpinner";
 import { SEO } from "@/components/SEO";
 import { decodeBasicEntities } from "@shared/htmlText";
 import { canonicalRedirectTarget } from "@shared/projectKey";
+import { placeLine } from "@shared/placeLine";
 import { exampleCampaignHead, isExampleProjectPage, progressLines, projectPageHead } from "@shared/campaignProgress";
 import { CLOSE, CREATOR_PATH, EXAMPLE_BANNER, START_DOOR } from "@shared/crowdpoolCopy";
 import { APPLY_BUTTON_LABEL } from "@shared/applicationWindow";
@@ -396,10 +397,10 @@ export default function ProjectPage() {
   // (shared/campaignProgress.ts), so the tab and a search result read the same
   // before and after the page loads. An example's says it is one. A real
   // project's asks for contributions only while its campaign is open for offers.
-  const place = [data.project.location ? decodeBasicEntities(data.project.location) : "", data.project.country ? decodeBasicEntities(data.project.country) : ""]
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .join(", ");
+  const place = placeLine(
+    data.project.location ? decodeBasicEntities(data.project.location) : "",
+    data.project.country ? decodeBasicEntities(data.project.country) : "",
+  );
   const head = isExampleProjectPage(data)
     ? exampleCampaignHead(name, description)
     : projectPageHead(name, { place, campaign: front ? { status: front.status, openLine, text: description } : null });

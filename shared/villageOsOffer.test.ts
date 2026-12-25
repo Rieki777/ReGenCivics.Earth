@@ -204,10 +204,18 @@ describe("the sentences the server holds back", () => {
   const held: string[] = Object.values(VILLAGE_OS_HELD_BACK).flat();
   const shown = strings(VILLAGE_OS_OFFER).map(([, text]) => text);
 
-  it("are six, under four names", () => {
-    expect(Object.keys(VILLAGE_OS_HELD_BACK)).toEqual(["codeOpensSoon", "languages", "whoHosts", "whoContracts"]);
-    expect(held).toHaveLength(6);
-    expect(new Set(held).size).toBe(6);
+  it("are nine, under five names", () => {
+    expect(Object.keys(VILLAGE_OS_HELD_BACK)).toEqual(["codeOpensSoon", "languages", "whoHosts", "whoContracts", "hostedVillages"]);
+    expect(held).toHaveLength(9);
+    expect(new Set(held).size).toBe(9);
+  });
+
+  it("hold back the three sentences on who keeps a hosted village running, and where", () => {
+    const o = VILLAGE_OS_OFFER;
+    expect([...VILLAGE_OS_HELD_BACK.hostedVillages]).toEqual([o.howHostingWorks[3].body, o.facts[1], o.facts[2]]);
+    expect(o.howHostingWorks[3].body).toMatch(/We keep it updated/);
+    expect(o.facts[1]).toMatch(/our team can read/);
+    expect(o.facts[2]).toMatch(/^Hosted villages are kept with/);
   });
 
   it.each(held)("the pages still show %j", (line) => {
@@ -220,7 +228,8 @@ describe("the sentences the server holds back", () => {
     expect(servedLines(o.self.lines)).toEqual([...o.self.lines]);
     expect(servedLines(o.hosted.lines)).toEqual(o.hosted.lines.slice(1));
     expect(servedLines(o.custom.lines)).toEqual([...o.custom.lines]);
-    expect(servedLines(o.facts)).toEqual(o.facts.slice(1));
+    expect(servedLines(o.facts)).toEqual([]);
+    expect(servedLines(o.howHostingWorks.map((step) => step.body))).toEqual(o.howHostingWorks.slice(0, 3).map((step) => step.body));
     expect(servedLines(o.circle.lines)).toEqual(o.circle.lines.filter((_line, i) => i !== 2));
     expect(servedLines([o.selfPending, "A line of its own."])).toEqual(["A line of its own."]);
     expect(servedLines([])).toEqual([]);
@@ -265,15 +274,17 @@ describe("the sentences the server serves only once the code link is on", () => 
 });
 
 describe("the facts the server serves with the two pages", () => {
-  it("are the page's facts without the sentence about languages", () => {
+  it("are the page's facts without the held-back ones, which today is every one of them", () => {
     // Village OS can be read in Spanish as well as English, so the sentence
-    // that says English is kept out of the HTML the server serves.
+    // that says English is kept out of the HTML the server serves. The two
+    // facts on hosted villages wait for the page's own wording.
     const held = VILLAGE_OS_OFFER.facts.filter((fact) => !VILLAGE_OS_SERVED_FACTS.includes(fact));
-    expect(held).toHaveLength(1);
+    expect(held).toEqual([...VILLAGE_OS_HELD_BACK.languages, ...VILLAGE_OS_HELD_BACK.hostedVillages.slice(1)]);
     expect(held[0]).toMatch(/\bEnglish\b/);
-    // Every other fact is served, in the page's order.
-    expect(VILLAGE_OS_SERVED_FACTS).toEqual(VILLAGE_OS_OFFER.facts.filter((fact) => fact !== held[0]));
-    expect(VILLAGE_OS_SERVED_FACTS.length).toBeGreaterThan(0);
+    // A fact that is not held back is served, in the page's order.
+    const all: readonly string[] = Object.values(VILLAGE_OS_HELD_BACK).flat();
+    expect(VILLAGE_OS_SERVED_FACTS).toEqual(VILLAGE_OS_OFFER.facts.filter((fact) => !all.includes(fact)));
+    expect(VILLAGE_OS_SERVED_FACTS).toEqual([]);
   });
 
   it("say nothing about which languages the software is in", () => {

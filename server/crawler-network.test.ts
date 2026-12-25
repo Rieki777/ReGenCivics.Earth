@@ -138,6 +138,19 @@ describe("/ally and how an organization joins", () => {
     expect(text()).toContain(`<a href="/apply/alliance">${ALLY_PAGE_WORDS.applyLink}</a>. ${ALLY_PAGE_WORDS.applyStep}`);
   });
 
+  it("says an alliance raises funds together, as the page's own card does", () => {
+    // The page's card, by its title and the three things it names.
+    expect(page).toContain(`<CollapsibleSection title="${ALLY_PAGE_WORDS.fundraiseTitle}"`);
+    for (const named of ["joint grant applications", "shared infrastructure", "impact reports that larger funders can read"]) {
+      expect(page.replace(/\s+/g, " "), named).toContain(named);
+    }
+    expect(text()).toContain(
+      `<li>${ALLY_PAGE_WORDS.fundraiseTitle}: joint grant applications, pooled resources for shared infrastructure, and collective impact reports that larger funders can read.</li>`,
+    );
+    // One of four things joining gives an organization.
+    expect(text().match(/<h2>What joining gives an organization<\/h2>\s*<ul>([\s\S]*?)<\/ul>/)![1].split("<li>")).toHaveLength(5);
+  });
+
   it("no longer carries the two lines the page stopped saying", () => {
     for (const gone of ["equity", "token swap", "Five steps", "rather than alone", "Fundraising alongside"]) {
       expect(text(), gone).not.toContain(gone);

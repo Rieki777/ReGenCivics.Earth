@@ -1,13 +1,16 @@
 /**
  * A land project's public facts (server/lib/project-public-facts.ts): the
- * fields the public project feed publishes, read for one project.
+ * website and the video the public project feed publishes, read for one
+ * project.
  *
- * Three things are held here. A stored address becomes a link only when it is
- * a whole http or https URL. A project whose application has not passed
- * review has no facts, and nothing else on the application row reaches the
- * result. And the fields and statuses read here are ones the feed route in
- * server/_core/index.ts publishes, checked against that route's own source,
- * so a change to the feed shows up here.
+ * Four things are held here. A stored address becomes a link only when it is
+ * a whole http or https URL, and only when it is the project's own: an
+ * address on a file-sharing service is neither a website nor a video. A
+ * project that is not accepted has no facts, by the rule the feed itself
+ * follows, and nothing else on the application row reaches the result. The
+ * stored project type is not read at all. And the fields read here are ones
+ * the feed publishes (server/lib/public-projects.ts), checked against the
+ * feed's own function, so a change to the feed shows up here.
  */
 import { describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
@@ -24,13 +27,17 @@ vi.mock("./db", () => ({
 
 import {
   FEED_FACT_FIELDS,
-  FEED_VISIBLE_STATUSES,
-  PAGE_FACT_STATUSES,
+  FILE_SHARE_HOSTS,
   factLabel,
+  isFileShareHost,
+  ownHttpUrl,
   projectPublicFacts,
   publicHttpUrl,
   readProjectPublicFacts,
 } from "./lib/project-public-facts";
+import { federationProject, federationProjects } from "./lib/public-projects";
+import { isPublicProject } from "../shared/projectStatus";
+import type { Application } from "../drizzle/schema";
 
 /** An application row with more on it than the feed ever publishes. */
 const ROW = {
@@ -101,11 +108,70 @@ describe("publicHttpUrl", () => {
   });
 });
 
+describe("an address on a file-sharing service is not the project's own", () => {
+  it.each([
+    "https://drive.google.com/drive/folders/1AbCdEfGh?usp=sharing",
+    "https://docs.google.com/document/d/1AbCdEfGh/edit",
+    "https://photos.app.goo.gl/AbCdEfGh12345",
+    "https://photos.google.com/share/AF1Qip",
+    "https://www.canva.com/design/DAGabc123/view",
+    "https://canva.com/design/DAGabc123/view",
+    "https://www.dropbox.com/s/abc123/plan.pdf?dl=0",
+    "https://dl.dropboxusercontent.com/s/abc123/plan.pdf",
+    "https://1drv.ms/f/s!Abc123",
+    "https://cedarridge.sharepoint.com/:f:/s/land",
+    "https://www.icloud.com/sharedalbum/#B0abc",
+    "https://app.box.com/s/abc123",
+    "https://we.tl/t-abc123",
+    "https://DRIVE.GOOGLE.COM/file/d/1AbCdEfGh/view",
+  ])("refuses %j", (raw) => {
+    // A whole public address, so the first check passes, and still no link.
+    expect(publicHttpUrl(raw)).not.toBeNull();
+    expect(ownHttpUrl(raw)).toBeNull();
+  });
+
+  it.each([
+    "https://cedarridge.example.org/land",
+    "https://cedar-ridge.canva.site/",
+    "https://sites.google.com/view/cedar-ridge",
+    "https://www.youtube.com/watch?v=abc123",
+    "https://vimeo.com/123456",
+    "https://notdropbox.com/",
+    "https://mycanva.com/",
+  ])("keeps %j", (raw) => {
+    expect(ownHttpUrl(raw)).toBe(publicHttpUrl(raw));
+    expect(ownHttpUrl(raw)).not.toBeNull();
+  });
+
+  it("refuses what publicHttpUrl refuses", () => {
+    for (const raw of ["None", "cedarridge.example.org", "http://localhost:3000", null, 42]) expect(ownHttpUrl(raw)).toBeNull();
+  });
+
+  it("reads a host name whole: the host itself, or a host under it", () => {
+    expect(FILE_SHARE_HOSTS.length).toBeGreaterThan(8);
+    for (const host of FILE_SHARE_HOSTS) {
+      expect(isFileShareHost(host)).toBe(true);
+      expect(isFileShareHost(`www.${host}`)).toBe(true);
+      expect(isFileShareHost(host.toUpperCase())).toBe(true);
+      expect(isFileShareHost(`not${host}`)).toBe(false);
+      expect(isFileShareHost(`${host}.example.org`)).toBe(false);
+    }
+  });
+
+  it("leaves a file share out of a project's facts, as the website and as the video", () => {
+    const facts = projectPublicFacts({
+      ...ROW,
+      websiteUrl: "https://drive.google.com/drive/folders/1AbCdEfGh",
+      videoUrl: "https://photos.app.goo.gl/AbCdEfGh12345",
+    });
+    expect(facts).toEqual({ websiteUrl: null, videoUrl: null });
+  });
+});
+
 describe("projectPublicFacts", () => {
-  it("reads the type, the website and the video, and nothing else on the row", () => {
+  it("reads the website and the video, and nothing else on the row", () => {
     const facts = projectPublicFacts(ROW);
     expect(facts).toEqual({
-      projectType: "Early stage",
       websiteUrl: "https://cedarridge.example.org/land",
       videoUrl: "https://video.example.com/abc123",
     });
@@ -116,7 +182,16 @@ describe("projectPublicFacts", () => {
     }
   });
 
-  it.each([...PAGE_FACT_STATUSES])("has facts for a project that is %s", (status) => {
+  it("does not read the stored project type, whatever it holds", () => {
+    for (const projectType of ["early_stage", "mature", "constructor", null]) {
+      const facts = projectPublicFacts({ ...ROW, projectType } as typeof ROW);
+      expect(Object.keys(facts!)).not.toContain("projectType");
+      expect(JSON.stringify(facts)).not.toMatch(/early|mature|stage/i);
+    }
+    expect([...FEED_FACT_FIELDS]).toEqual(["websiteUrl", "videoUrl"]);
+  });
+
+  it.each(["approved", "active"])("has facts for a project that is %s", (status) => {
     expect(projectPublicFacts({ ...ROW, status })).not.toBeNull();
   });
 
@@ -127,13 +202,12 @@ describe("projectPublicFacts", () => {
     },
   );
 
-  it("states them for an approved or active project only, and each of those is a status the feed lists", () => {
-    expect([...PAGE_FACT_STATUSES]).toEqual(["approved", "active"]);
-    for (const status of PAGE_FACT_STATUSES) expect(FEED_VISIBLE_STATUSES).toContain(status);
-    // The feed also lists a project that is submitted or in review. Its page states no fact of it yet.
-    const feedOnly = FEED_VISIBLE_STATUSES.filter((status) => !PAGE_FACT_STATUSES.includes(status));
-    expect(feedOnly).toEqual(["submitted", "under_review"]);
-    for (const status of feedOnly) expect(projectPublicFacts({ ...ROW, status })).toBeNull();
+  it("states them by the one rule the feed, the map and the page share", () => {
+    for (const status of ["draft", "submitted", "under_review", "changes_requested", "approved", "active", "rejected", "inactive", "", null, undefined]) {
+      expect(projectPublicFacts({ ...ROW, status }) !== null, String(status)).toBe(isPublicProject(status));
+    }
+    const lib = fs.readFileSync(path.resolve(__dirname, "lib/project-public-facts.ts"), "utf8");
+    expect(lib).toContain("isPublicProject(app.status)");
   });
 
   it("has none without a row", () => {
@@ -141,19 +215,13 @@ describe("projectPublicFacts", () => {
     expect(projectPublicFacts(undefined)).toBeNull();
   });
 
-  it("labels the type the way the site does, and leaves out a type it has no label for", () => {
-    expect(projectPublicFacts({ ...ROW, projectType: "mature" })!.projectType).toBe("Mature");
-    expect(projectPublicFacts({ ...ROW, projectType: "constructor" })!.projectType).toBeNull();
-    expect(projectPublicFacts({ ...ROW, projectType: null })!.projectType).toBeNull();
-  });
-
   it("leaves out an address that is not a whole URL", () => {
     const facts = projectPublicFacts({ ...ROW, websiteUrl: "None", videoUrl: "cedarridge.example.org/video" });
-    expect(facts).toEqual({ projectType: "Early stage", websiteUrl: null, videoUrl: null });
+    expect(facts).toEqual({ websiteUrl: null, videoUrl: null });
   });
 
   it("uses the application form's own labels", () => {
-    expect(FEED_FACT_FIELDS.map((f) => factLabel(f))).toEqual(["Project type", "Website", "Video"]);
+    expect(FEED_FACT_FIELDS.map((f) => factLabel(f))).toEqual(["Website", "Video"]);
   });
 });
 
@@ -175,7 +243,7 @@ describe("the one question the facts read asks", () => {
   const end = source.indexOf("\nexport ", start + 10);
   const body = start < 0 ? "" : source.slice(start, end < 0 ? undefined : end);
 
-  it("selects the status and the three feed fields, and no other column", () => {
+  it("selects the status and the two feed fields, and no other column", () => {
     expect(start).toBeGreaterThan(-1);
     const columns = [...body.matchAll(/\b(\w+): applications\.(\w+)/g)].map((m) => m[2]);
     expect(columns.sort()).toEqual(["status", ...FEED_FACT_FIELDS].sort());
@@ -192,29 +260,25 @@ describe("the one question the facts read asks", () => {
 });
 
 describe("the public project feed publishes everything read here", () => {
-  const source = fs.readFileSync(path.resolve(__dirname, "_core/index.ts"), "utf8");
-  const start = source.indexOf('app.get("/api/federation/projects.json"');
-  const end = source.indexOf("app.get(", start + 10);
-  const route = start < 0 ? "" : source.slice(start, end < 0 ? undefined : end);
-
-  it("finds the feed route", () => {
-    expect(start).toBeGreaterThan(-1);
-    expect(route.length).toBeGreaterThan(500);
-  });
+  const listed = federationProject(ROW as unknown as Application) as Record<string, unknown>;
 
   it.each([...FEED_FACT_FIELDS])("the feed publishes %s", (field) => {
-    expect(route).toMatch(new RegExp(`\\b${field}:\\s*app\\.${field}\\b`));
+    expect(Object.keys(listed)).toContain(field);
+    expect(listed[field]).toBe(ROW[field]);
   });
 
-  it("lists a project in the statuses named here as the feed's", () => {
-    const list = /visibleStatuses\s*=\s*\[([^\]]*)\]/.exec(route);
-    expect(list).not.toBeNull();
-    const statuses = [...list![1].matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
-    expect(statuses.sort()).toEqual([...FEED_VISIBLE_STATUSES].sort());
+  it("lists a project by the rule the facts follow", () => {
+    const rows = ["draft", "submitted", "under_review", "approved", "active", "rejected"].map(
+      (status, i) => ({ ...ROW, id: 100 + i, status }) as unknown as Application,
+    );
+    const inFeed = federationProjects(rows).map((p) => p.id);
+    const withFacts = rows.filter((row) => projectPublicFacts(row) !== null).map((row) => row.id);
+    expect(inFeed).toEqual(withFacts);
+    expect(inFeed).toEqual([103, 104]);
   });
 
   it("publishes no coordinates, and neither does this module", () => {
-    expect(route).not.toMatch(/latitude|longitude/);
+    expect(JSON.stringify(listed)).not.toMatch(/latitude|longitude|42\.44|123\.33/);
     expect(FEED_FACT_FIELDS.join(" ")).not.toMatch(/latitude|longitude/);
   });
 });

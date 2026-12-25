@@ -25,6 +25,7 @@ import type { AddressInfo } from "node:net";
 import express from "express";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { ACTIVE_SEASON, SEASON_SCHEDULES } from "../shared/seasonSchedule";
+import { SEASON2_HEAD } from "../shared/season2Head";
 
 /** One real campaign, as the list read would return it: text stored with entities, and some of it raw. */
 const rows = vi.hoisted(() => ({
@@ -111,17 +112,15 @@ const homeTitle = () => title(served["/"].html);
 const homeDescription = () => meta(served["/"].html, "name", "description");
 
 /** Each page, the file that draws it, and the title and description that file sets. */
-const PAGES: { path: string; file: string; pageTitle: string; description: string; inFile: string }[] = [
+const PAGES: { path: string; file: string; pageTitle: string; description: string; inFile: string; titleInFile?: string }[] = [
   {
     path: "/season2",
     file: "client/src/pages/Season2.tsx",
-    pageTitle: "Season Two: Show Us Your Play in the Infinite Game",
-    // The opening two sentences of the page's description. Its third speaks
-    // of the cooperative in the page's own words, and stays on the page.
-    description:
-      "Season Two selects thirteen regenerative land projects across every stage, scale, and approach. We build your models together, then launch the whole cohort, with every community project that's ready, into one shared crowdpooling campaign.",
-    inFile:
-      'description="Season Two selects thirteen regenerative land projects across every stage, scale, and approach. We build your models together, then launch the whole cohort, with every community project that\'s ready, into one shared crowdpooling campaign. ',
+    // The page and the server read this head from one constant (shared/season2Head.ts).
+    pageTitle: SEASON2_HEAD.title,
+    titleInFile: "title={SEASON2_HEAD.title}",
+    description: SEASON2_HEAD.description,
+    inFile: "description={SEASON2_HEAD.description}",
   },
   {
     path: "/season-schedule",
@@ -155,7 +154,7 @@ describe("the home page, for comparison", () => {
   });
 });
 
-describe.each(PAGES)("$path as served", ({ path, file, pageTitle, description, inFile }) => {
+describe.each(PAGES)("$path as served", ({ path, file, pageTitle, description, inFile, titleInFile }) => {
   const page = () => served[path].html;
 
   it("answers as a real page, with one title and one description", () => {
@@ -165,7 +164,7 @@ describe.each(PAGES)("$path as served", ({ path, file, pageTitle, description, i
   });
 
   it("has the title its own page sets, and no longer the home page's", () => {
-    expect(pageFile(file)).toContain(`title="${pageTitle}"`);
+    expect(pageFile(file)).toContain(titleInFile ?? `title="${pageTitle}"`);
     expect(unescape(title(page()))).toBe(fullTitle(pageTitle));
     expect(title(page())).not.toBe(homeTitle());
     expect(unescape(meta(page(), "property", "og:title")!)).toBe(fullTitle(pageTitle));
@@ -278,9 +277,11 @@ describe("/campaigns as served, with a real campaign whose name carries markup",
     expect(head).not.toMatch(/&amp;(?:amp|lt|gt|quot);/);
   });
 
-  it("carries none of the binding crowdpooling wording beside a real campaign", () => {
+  it("says where money goes beside a real campaign, in the words and not in the head, and prints no binding wording", () => {
     expect(meta(page(), "name", "description")).not.toMatch(/campaigns shown today|outside partners/);
-    expect(words(page())).not.toMatch(/campaigns shown today|outside partners|coordinates and accounts/);
+    expect(words(page())).not.toMatch(/campaigns shown today|coordinates and accounts/);
+    // The page's own line above its list, once (shared/crowdpoolCopy.ts, GALLERY.howLine).
+    expect(words(page()).split("Money goes through outside partners each project holds, never through ReGen Civics.")).toHaveLength(2);
   });
 
   it("serves the campaign's text as text, in the words and in the structured data", () => {

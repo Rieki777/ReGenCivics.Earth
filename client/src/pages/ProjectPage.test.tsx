@@ -173,7 +173,7 @@ describe("the head of a real project's page once the page has loaded", () => {
     const head = projectPageHead("Oak Hollow", { place: "Guanacaste Province, Costa Rica" });
     expect(document.title).toBe(head.title);
     expect(meta('meta[name="description"]')).toBe(head.description);
-    expect(head.description).toBe("Oak Hollow. Guanacaste Province, Costa Rica.");
+    expect(head.description).toBe("Oak Hollow. Guanacaste Province, Costa Rica. A land project on ReGen Civics.");
   });
 
   it.each(["completed", "closed", "cancelled"])("once its campaign is %s, is titled by its name and counts no open needs", (status) => {

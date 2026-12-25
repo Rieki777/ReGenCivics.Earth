@@ -46,9 +46,9 @@ export async function getApplicationById(id: number) {
 }
 
 /**
- * The four columns a project's public facts are read from, and no other
+ * The three columns a project's public facts are read from, and no other
  * (server/lib/project-public-facts.ts): the application's status, and the
- * type, website and video the public project feed publishes.
+ * website and video the public project feed publishes.
  */
 export async function getApplicationPublicFields(id: number) {
   const db = await getDb();
@@ -57,7 +57,6 @@ export async function getApplicationPublicFields(id: number) {
   const result = await db
     .select({
       status: applications.status,
-      projectType: applications.projectType,
       websiteUrl: applications.websiteUrl,
       videoUrl: applications.videoUrl,
     })

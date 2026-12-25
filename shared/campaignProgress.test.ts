@@ -6,6 +6,7 @@ import {
   exampleCampaignHead,
   headDescription,
   projectPageHead,
+  LAND_PROJECT_LINE,
   exampleCampaignLine,
   formatCloseDate,
   isExampleProjectPage,
@@ -828,17 +829,20 @@ describe("the head of a real project's page", () => {
     },
   );
 
-  it("with no campaign text, describes the page by its name and its place", () => {
-    expect(projectPageHead("Rainbow Bridge", { place: "Guanacaste Province, Costa Rica" }).description).toBe("Rainbow Bridge. Guanacaste Province, Costa Rica.");
+  it("with no campaign text, describes the page by its name, its place and what it is", () => {
+    expect(LAND_PROJECT_LINE).toBe("A land project on ReGen Civics");
+    expect(projectPageHead("Rainbow Bridge", { place: "Guanacaste Province, Costa Rica" }).description).toBe("Rainbow Bridge. Guanacaste Province, Costa Rica. A land project on ReGen Civics.");
     // A name that ends in a full stop does not double it, and a place that is not there is left out.
-    expect(projectPageHead("Oak Hollow Ltd.", { place: "Lane County, Oregon." }).description).toBe("Oak Hollow Ltd. Lane County, Oregon.");
-    for (const place of ["", "  ", null, undefined]) expect(projectPageHead("Oak Hollow Ltd.", { place }).description).toBe("Oak Hollow Ltd.");
+    expect(projectPageHead("Oak Hollow Ltd.", { place: "Lane County, Oregon." }).description).toBe("Oak Hollow Ltd. Lane County, Oregon. A land project on ReGen Civics.");
+    for (const place of ["", "  ", null, undefined]) expect(projectPageHead("Oak Hollow Ltd.", { place }).description).toBe("Oak Hollow Ltd. A land project on ReGen Civics.");
+    // A place that says little still reads as a land project's page.
+    expect(projectPageHead("Tabi", { place: "Various" }).description).toBe("Tabi. Various. A land project on ReGen Civics.");
     // Nothing else describes it. The server once added the project's type
     // here, which the page is not given, so the description changed once the
     // page had loaded.
-    expect(projectPageHead("Oak Hollow", { place: "Oregon", facts: ["Project type: Mature"] } as never).description).toBe("Oak Hollow. Oregon.");
+    expect(projectPageHead("Oak Hollow", { place: "Oregon", facts: ["Project type: Mature"] } as never).description).toBe("Oak Hollow. Oregon. A land project on ReGen Civics.");
     // An open campaign with no needs listed and no text falls back the same way.
-    expect(projectPageHead("Cedar Ridge", { place: "Oregon", campaign: { status: "active", openLine: null, text: "" } }).description).toBe("Cedar Ridge. Oregon.");
+    expect(projectPageHead("Cedar Ridge", { place: "Oregon", campaign: { status: "active", openLine: null, text: "" } }).description).toBe("Cedar Ridge. Oregon. A land project on ReGen Civics.");
   });
 
   it("ends a long campaign text on a whole piece", () => {

@@ -141,12 +141,17 @@ describe("/village-os", () => {
       expect(text, mod.name).toContain(`<li><strong>${escapeHtml(mod.name)}.</strong> ${escapeHtml(mod.line)}</li>`);
     }
     expect(text).toContain(`<h2>${o.questTitle}</h2>`);
-    for (const step of o.howHostingWorks) {
+    // Every step of the hosting quest but the last, whose words are held back.
+    const steps = o.howHostingWorks.filter((step) => servedLines([step.body]).length > 0);
+    expect(steps.map((step) => step.title)).toEqual(["Ask", "We draft", "You choose"]);
+    for (const step of steps) {
       expect(text, step.title).toContain(`<li><strong>${escapeHtml(step.title)}.</strong> ${escapeHtml(step.body)}</li>`);
     }
-    expect(text).toContain(`<h2>${o.fieldGuide.title}</h2>`);
-    expect(VILLAGE_OS_SERVED_FACTS.length).toBeGreaterThan(0);
-    for (const fact of VILLAGE_OS_SERVED_FACTS) expect(text, fact).toContain(`<li>${escapeHtml(fact)}</li>`);
+    expect(text).not.toContain(escapeHtml(o.howHostingWorks[3].body));
+    // Every fact under "Good to know" is held back today, so the heading is not served over an empty list.
+    expect(VILLAGE_OS_SERVED_FACTS).toEqual([]);
+    expect(text).not.toContain(o.fieldGuide.title);
+    expect(text).not.toMatch(/<ul>\s*<\/ul>|<ol>\s*<\/ol>/);
     expect(text).toContain(`<a href="${AMORA_VILLAGE_URL}">${o.amoraLine}</a>`);
   });
 
@@ -161,7 +166,6 @@ describe("/village-os", () => {
       `<h3>${o.hosted.title}</h3>`,
       `<h3>${o.custom.title}</h3>`,
       `<h2>${o.questTitle}</h2>`,
-      `<h2>${o.fieldGuide.title}</h2>`,
     ].map((piece) => text.indexOf(piece));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -326,11 +330,21 @@ describe("/village-os keeps the offer's rules", () => {
     // Village OS can be read in Spanish as well as English. The page's
     // sentence that says English is held back from these words by the module.
     const held = o.facts.filter((fact) => !VILLAGE_OS_SERVED_FACTS.includes(fact));
-    expect(held).toHaveLength(1);
-    expect(held).toEqual([...VILLAGE_OS_HELD_BACK.languages]);
+    expect(held[0]).toBe(VILLAGE_OS_HELD_BACK.languages[0]);
     const all = everything(c);
     expect(all).not.toContain(escapeHtml(held[0]));
     expect(all).not.toMatch(/\bEnglish\b|\bSpanish\b/);
+  });
+
+  it.each(states)("says nothing about who keeps a hosted village running, or where, with %s", (_state, c) => {
+    // Three sentences the page shows: the last step of the hosting quest and two facts under "Good to know".
+    expect([...VILLAGE_OS_HELD_BACK.hostedVillages]).toEqual([o.howHostingWorks[3].body, o.facts[1], o.facts[2]]);
+    const all = everything(c);
+    for (const line of VILLAGE_OS_HELD_BACK.hostedVillages) {
+      expect(all, line).not.toContain(line);
+      expect(all, line).not.toContain(escapeHtml(line));
+    }
+    expect(all).not.toMatch(/We keep it updated|our team can read|Railway|kept with/);
   });
 
   /** Each held-back sentence with the name the module files it under. */
@@ -339,11 +353,12 @@ describe("/village-os keeps the offer's rules", () => {
   );
 
   it("names what is held back, and each one is a sentence the pages show", () => {
-    expect(Object.keys(VILLAGE_OS_HELD_BACK)).toEqual(["codeOpensSoon", "languages", "whoHosts", "whoContracts"]);
+    expect(Object.keys(VILLAGE_OS_HELD_BACK)).toEqual(["codeOpensSoon", "languages", "whoHosts", "whoContracts", "hostedVillages"]);
     expect(VILLAGE_OS_HELD_BACK.codeOpensSoon).toEqual([o.selfPending]);
     expect(VILLAGE_OS_HELD_BACK.whoHosts).toEqual([o.hosted.blurb, o.hosted.lines[0], o.circle.lines[2]]);
     expect(VILLAGE_OS_HELD_BACK.whoContracts).toEqual([o.custom.blurb]);
-    expect(heldBack).toHaveLength(6);
+    expect(VILLAGE_OS_HELD_BACK.hostedVillages).toEqual([o.howHostingWorks[3].body, o.facts[1], o.facts[2]]);
+    expect(heldBack).toHaveLength(9);
     // The sentences on who hosts a village do not name one host between them, which is why they wait.
     expect(o.hosted.lines[0]).toMatch(/^The ReGen Civics team runs your village/);
     expect(o.circle.lines[2]).toMatch(/^Hosting is provided by CORE/);
@@ -482,9 +497,11 @@ describe("/village-os/host", () => {
   it("says how to ask, and what happens after", () => {
     const text = words(villageOsHostContent(OFF, ROLLING));
     expect(text).toContain(`<h2>${o.questTitle}</h2>`);
-    for (const step of o.howHostingWorks) {
+    // The steps the words of /village-os carry: every one but the last, whose words are held back.
+    for (const step of o.howHostingWorks.slice(0, 3)) {
       expect(text, step.title).toContain(`<li><strong>${escapeHtml(step.title)}.</strong> ${escapeHtml(step.body)}</li>`);
     }
+    expect(text).not.toContain(escapeHtml(o.howHostingWorks[3].body));
     // The first step is the asking itself.
     expect(o.howHostingWorks[0].title).toBe("Ask");
     expect(o.howHostingWorks[0].body).toMatch(/^Sign in, pick your accepted Season 2 application/);

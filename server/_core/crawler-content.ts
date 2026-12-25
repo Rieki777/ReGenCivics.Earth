@@ -71,8 +71,10 @@ import { catalogOpenAccessRows } from "../../shared/sessionClock";
 import { serverCurrencyFormatter } from "../lib/currency-format";
 import { decodeBasicEntities } from "../../shared/htmlText";
 import { parseProjectKey } from "../../shared/projectKey";
-import { exampleCampaignHead, isExampleProjectPage, progressLines, projectPageHead } from "../../shared/campaignProgress";
+import { CAMPAIGN_CANCELLED_LINE, exampleCampaignHead, isExampleProjectPage, progressLines, projectPageHead } from "../../shared/campaignProgress";
 import { kindForItem, needTitle, needVerb } from "../../shared/crowdpoolNeedAction";
+import { needWindowPassed } from "../../shared/needWindow";
+import { placeLine } from "../../shared/placeLine";
 import {
   AMORA_VILLAGE_URL,
   VILLAGE_OS_HEAD,
@@ -202,6 +204,8 @@ const APPLICATIONS_FIXED = APPLICATIONS.rolling
  * is no longer in its page.
  */
 export const ALLY_PAGE_WORDS = {
+  /** The title of the page's card on raising funds as an alliance. */
+  fundraiseTitle: "Fundraise Together",
   applyLink: "Apply as Alliance Partner",
   applyStep: "Submit your organization's profile, areas of expertise, and how you want to contribute. We review applications on a rolling basis.",
 } as const;
@@ -590,6 +594,7 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
           <li>Connection to land projects across the network.</li>
           <li>Shared infrastructure.</li>
           <li>Governance and voice in how the alliance runs.</li>
+          <li>${escapeHtml(ALLY_PAGE_WORDS.fundraiseTitle)}: joint grant applications, pooled resources for shared infrastructure, and collective impact reports that larger funders can read.</li>
         </ul>
         <h2>How to join</h2>
         <p><a href="/apply/alliance">${escapeHtml(ALLY_PAGE_WORDS.applyLink)}</a>. ${escapeHtml(ALLY_PAGE_WORDS.applyStep)} The alliance is looking for organizations across every domain needed to support regenerative land projects.</p>
@@ -1043,7 +1048,9 @@ export async function getProjectContent(key: string): Promise<CrawlerContent | n
     ]);
     if (page) {
       const name = plain(page.project.name) || "Land project";
-      const place = [plain(page.project.location), plain(page.project.country)].filter(Boolean).join(", ");
+      // One line for the place, as the page's own header draws it: a country
+      // the location already ends on is said once.
+      const place = placeLine(plain(page.project.location), plain(page.project.country));
       const url = `${SITE}${page.canonicalPath}`;
       const front = page.front;
       // An example campaign reads as an example here too, the way its page
@@ -1060,10 +1067,12 @@ export async function getProjectContent(key: string): Promise<CrawlerContent | n
         const lines = progressLines(front.progress, serverCurrencyFormatter(front.currency));
         openLine = lines.open;
         descText = plain(front.description).replace(/\s+/g, " ");
+        // A need whose window has passed takes no offers, so it is not asked
+        // for: its card says so, and the Needs tab leaves it out.
         const open = front.items
           .filter((it) => {
             const np = front.progress.byNeed[it.id];
-            return np && !np.filled && needVerb(kindForItem(it)) !== null;
+            return np && !np.filled && needVerb(kindForItem(it)) !== null && !needWindowPassed(it);
           })
           .slice(0, 12)
           .map((it) => {
@@ -1073,9 +1082,9 @@ export async function getProjectContent(key: string): Promise<CrawlerContent | n
         // A real campaign's open needs are listed only while it is open for
         // offers, the rule its title follows (projectPageHead). Once it has
         // ended the words say how, in the line its page shows, and ask for
-        // nothing.
+        // nothing. A cancelled campaign says so in its notice's own heading.
         const takingOffers = front.status === "active";
-        const standing = takingOffers ? lines.open : lines.completion;
+        const standing = takingOffers ? lines.open : front.status === "cancelled" ? CAMPAIGN_CANCELLED_LINE : lines.completion;
         // An example's figures are made up, so its words carry no amounts:
         // its own text, its needs under the Needs tab's example heading, and
         // what complete means on a real campaign.
@@ -1127,10 +1136,11 @@ export async function getProjectContent(key: string): Promise<CrawlerContent | n
         };
       } else {
         // A real project's public facts, as the public project feed already
-        // publishes them (server/lib/project-public-facts.ts): its type, and
-        // its website and video when each is a whole http or https address.
-        // They are the ones asked for beside the page when the key named
-        // this application, and are asked for now when it named a campaign.
+        // publishes them (server/lib/project-public-facts.ts): its website
+        // and video, when each is a whole http or https address of the
+        // project's own. They are the ones asked for beside the page when
+        // the key named this application, and are asked for now when it
+        // named a campaign.
         const applicationId = page.project.applicationId;
         const facts =
           applicationId == null
@@ -1139,7 +1149,6 @@ export async function getProjectContent(key: string): Promise<CrawlerContent | n
               ? factsBeside
               : await readProjectPublicFacts(applicationId);
         const factItems = [
-          facts?.projectType ? `${escapeHtml(factLabel("projectType"))}: ${escapeHtml(facts.projectType)}` : "",
           facts?.websiteUrl ? `${escapeHtml(factLabel("websiteUrl"))}: ${outsideLink(facts.websiteUrl)}` : "",
           facts?.videoUrl ? `${escapeHtml(factLabel("videoUrl"))}: ${outsideLink(facts.videoUrl)}` : "",
         ].filter(Boolean);
@@ -1170,7 +1179,7 @@ export async function getProjectContent(key: string): Promise<CrawlerContent | n
         // offers, and its description ends on a whole piece of the campaign's
         // text. With no campaign text to describe the page, it is described
         // by the project's own name and place, which is all the page itself
-        // is given. The project's type is in the words above.
+        // is given, and by what the page is: a land project on ReGen Civics.
         const head = projectPageHead(name, {
           place,
           campaign: front ? { status: front.status, openLine, text: descText } : null,
@@ -1634,8 +1643,8 @@ export function scheduleContent(upcoming: UpcomingEvents, pause: LivePauseStatus
     })),
   };
 
-  // With nothing ahead the page keeps its own title (server/_core/vite.ts).
-  return { ...(next ? { title: "Upcoming sessions" } : {}), bodyHtml: wrapForInjection(inner), jsonld };
+  // The page keeps its own title in every state (server/_core/vite.ts).
+  return { bodyHtml: wrapForInjection(inner), jsonld };
 }
 
 // ── /campaigns and /bounties: the two list routes ────────────────────────────
@@ -1768,7 +1777,9 @@ export function campaignsListContent(rows: ListedCampaign[], live: LiveSessions,
   };
 
   // An example states no figure. A real campaign states the money it asks
-  // for and nothing more: how far it has come is read on its own page.
+  // for and nothing more: how far it has come is read on its own page. Above
+  // a real campaign stands the page's own line on how an offer works and
+  // where money goes (GALLERY.howLine).
   const section = (c: ListedCampaign, example: boolean): string => {
     const where = [plain(c.projectName), plain(c.location)].filter(Boolean).join(" in ");
     const description = plain(c.description);
@@ -1804,6 +1815,7 @@ export function campaignsListContent(rows: ListedCampaign[], live: LiveSessions,
       <article>
         <h1>Land project campaigns</h1>
         <p>${lead}${rows.length ? " Each campaign below links to its own page with the full detail." : ""}</p>
+        ${real.length ? `<p>${escapeHtml(GALLERY.howLine)}</p>` : ""}
         ${real.map((c) => section(c, false)).join("\n")}
         ${exampleBlock}
         <p>How an offer works, and a map of what you could bring: <a href="${SITE}/crowd-pooling">crowd pooling</a>. Every open need: <a href="${SITE}/campaigns?tab=needs">the Needs tab</a>.${nextCall}</p>
@@ -2015,8 +2027,10 @@ export async function getGuidelinesContent(): Promise<CrawlerContent | null> {
 //
 // Some sentences the pages show are left out in every state of the switches
 // (VILLAGE_OS_HELD_BACK in the module): the line that says the code is still
-// to open, the fact about languages, and the sentences on who hosts a village
-// and who a custom build is contracted with.
+// to open, the fact about languages, the sentences on who hosts a village and
+// who keeps it running, and who a custom build is contracted with. A step of
+// the hosting quest whose words are held back is left out with them, and so
+// is the "Good to know" heading while it has no fact to stand over.
 
 /** The two switches as villageOs.offer serves them to the page (server/routes/villageOs.ts). */
 export type VillageOsFlags = {
@@ -2082,19 +2096,23 @@ function offerDoorHtml(card: OfferDoor, next: string, codeIsOpen = true): string
         </section>`;
 }
 
-/** The hosting steps, as /village-os lists them under "The hosting quest". */
+/** The hosting steps, as /village-os lists them under "The hosting quest", without a step whose words are held back. */
 function hostingStepsHtml(): string {
   return VILLAGE_OS_OFFER.howHostingWorks
+    .filter((step) => servedLines([step.body]).length > 0)
     .map((step) => `<li><strong>${escapeHtml(step.title)}.</strong> ${escapeHtml(step.body)}</li>`)
     .join("");
 }
 
 /**
- * The facts /village-os lists under "Good to know", without the sentence
- * about languages (VILLAGE_OS_SERVED_FACTS in shared/villageOsOffer.ts).
+ * The facts /village-os lists under "Good to know", without the held-back
+ * ones (VILLAGE_OS_SERVED_FACTS in shared/villageOsOffer.ts), under the
+ * page's heading. Nothing at all while no fact is served.
  */
 function villageOsFactsHtml(): string {
-  return VILLAGE_OS_SERVED_FACTS.map((fact) => `<li>${escapeHtml(fact)}</li>`).join("");
+  if (VILLAGE_OS_SERVED_FACTS.length === 0) return "";
+  return `<h2>${escapeHtml(VILLAGE_OS_OFFER.fieldGuide.title)}</h2>
+        <ul>${VILLAGE_OS_SERVED_FACTS.map((fact) => `<li>${escapeHtml(fact)}</li>`).join("")}</ul>`;
 }
 
 /** /village-os, with the switches as given. */
@@ -2131,8 +2149,7 @@ export function villageOsContent(flags: VillageOsFlags = VILLAGE_OS_CLOSED): Cra
         ${offerDoorHtml(o.custom, `<p>${linkTo("/custom-games", o.customButton)}</p>`)}
         <h2>${escapeHtml(o.questTitle)}</h2>
         <ol>${hostingStepsHtml()}</ol>
-        <h2>${escapeHtml(o.fieldGuide.title)}</h2>
-        <ul>${villageOsFactsHtml()}</ul>
+        ${villageOsFactsHtml()}
       </article>
     `;
 
@@ -2173,9 +2190,9 @@ export function villageOsContent(flags: VillageOsFlags = VILLAGE_OS_CLOSED): Cra
  *   - `eligibility`, what a signed-in founder with no accepted project yet is
  *     told. It follows the Season 2 intake window, so it is read at request
  *     time;
- *   - the four steps of asking, the ones /village-os lists.
- * What a hosted village stores and where is on /village-os, which these
- * words link to, and in the consent on the form itself.
+ *   - the steps of asking, as the words of /village-os carry them.
+ * What a hosted village stores and where is said on the page of /village-os
+ * and in the consent on the form itself.
  *
  * The sentence and the link about running Village OS yourself are served only
  * once the code link switch is on. While it is off, the words of /village-os

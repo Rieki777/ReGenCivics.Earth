@@ -24,7 +24,7 @@ import { HOW_A_BOUNTY_STARTS, WHAT_A_BOUNTY_IS } from "../shared/bountyCopy";
 import { CROWDPOOLING_WORDING, GALLERY, MONEY_ROUTE_LINE, NEEDS_TAB } from "../shared/crowdpoolCopy";
 import { LIVE_PAUSE_NOTICE } from "../shared/livePause";
 
-const rows = vi.hoisted(() => ({ campaigns: [] as any[], bounties: [] as any[], agreements: [] as any[], listed: 0 }));
+const rows = vi.hoisted(() => ({ campaigns: [] as any[], bounties: [] as any[], agreements: [] as any[], listed: 0, hold: null as Promise<void> | null }));
 /** The pause switches and the database, as the shared reader asks for them. */
 const live = vi.hoisted(() => ({
   database: true,
@@ -36,6 +36,8 @@ vi.mock("./db", () => ({
   getDb: async () => (live.database ? {} : null),
   listCampaigns: async () => {
     rows.listed++;
+    // A case may hold the list read open, to see what else is asked meanwhile.
+    if (rows.hold) await rows.hold;
     if (rows.campaigns === null) throw new Error("database unavailable");
     return rows.campaigns;
   },
@@ -82,6 +84,7 @@ beforeEach(() => {
   rows.bounties = [];
   rows.agreements = [];
   rows.listed = 0;
+  rows.hold = null;
   live.database = true;
   live.asked = 0;
   live.pause = async () => ({ season2: false, open_access: false });
@@ -287,15 +290,35 @@ describe("/campaigns and example campaigns", () => {
   it.each([
     ["alone", [cedar]],
     ["beside an example", [harmony, cedar]],
-  ])("prints none of the binding wording with a real campaign %s, and lets the list speak", async (_state, list) => {
+  ])("says where money goes above a real campaign %s, in the page's own line, and prints no binding wording", async (_state, list) => {
     rows.campaigns = list;
     const c = await campaigns();
     const all = everything(c!);
+    const body = words(c!);
+    // The line the page shows above its list, whole and once, between the count and the first campaign.
+    expect(body.split(`<p>${GALLERY.howLine}</p>`)).toHaveLength(2);
+    expect(GALLERY.howLine.endsWith(MONEY_ROUTE_LINE)).toBe(true);
+    expect(body.indexOf("1 land project campaign is open")).toBeLessThan(body.indexOf(GALLERY.howLine));
+    expect(body.indexOf(GALLERY.howLine)).toBeLessThan(body.indexOf(`${cedar.title}</a>`));
+    // The binding wording is printed whole or not at all, and here it is not printed.
     expect(all).not.toContain(CROWDPOOLING_WORDING);
-    // Not one of its sentences, whole or in part.
-    for (const sentence of WORDING_SENTENCES) expect(all, sentence).not.toContain(sentence);
-    expect(all).not.toMatch(/campaigns shown today|outside partners|coordinates and accounts/);
+    // Of its three sentences only the one on where money goes is served, and only inside that line.
+    for (const sentence of WORDING_SENTENCES.filter((s) => s !== MONEY_ROUTE_LINE)) expect(all, sentence).not.toContain(sentence);
+    expect(body.split(MONEY_ROUTE_LINE)).toHaveLength(2);
+    expect(all).not.toMatch(/campaigns shown today|coordinates and accounts/);
+    // The head describes the list and carries none of it.
     expect(c!.description).toBe("1 land project campaign is open for contributions right now: Cedar Ridge water systems.");
+    expect(c!.description).not.toMatch(/outside partners/);
+    expect(JSON.stringify(c!.jsonld)).not.toMatch(/outside partners/);
+  });
+
+  it.each([
+    ["examples only", [harmony]],
+    ["nothing listed", []],
+  ])("carries no line on where money goes with %s", async (_state, list) => {
+    rows.campaigns = list;
+    const c = await campaigns();
+    expect(everything(c!)).not.toContain(GALLERY.howLine);
   });
 
   it("the wording is three sentences, and the check above looks for each of them", () => {
@@ -477,6 +500,31 @@ describe("/campaigns and the Open Access calls", () => {
     await mod.getCampaignsListContent();
     expect(live.asked).toBe(1);
     expect(rows.listed).toBe(1);
+  });
+
+  it("has asked for both while neither has answered, so the page waits once and no longer", async () => {
+    // Both reads are held open. Asked one after the other, in either order, only the first would be out.
+    let letGo: () => void = () => {};
+    const held = new Promise<void>((done) => {
+      letGo = done;
+    });
+    rows.hold = held;
+    live.pause = () => held.then(() => ({ season2: false, open_access: false }));
+    rows.campaigns = [{ id: 7, title: "Cedar Ridge water systems", projectName: "Cedar Ridge", location: "Josephine County, Oregon", description: "Spring capture and storage.", financialTarget: 40000, currency: "USD" }];
+    const mod = await import("./_core/crawler-content");
+    const content = mod.getCampaignsListContent();
+    try {
+      await vi.waitFor(() => {
+        expect(rows.listed).toBe(1);
+        expect(live.asked).toBe(1);
+      });
+    } finally {
+      letGo();
+    }
+    const c = await content;
+    expect(words(c!)).toContain("Cedar Ridge water systems");
+    expect(rows.listed).toBe(1);
+    expect(live.asked).toBe(1);
   });
 });
 

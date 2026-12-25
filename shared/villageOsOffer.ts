@@ -190,6 +190,10 @@ const HOSTED_BLURB =
   "We run your village at its own web address and draft a first version from your Season 2 application.";
 const HOSTED_BY_LINE = "The ReGen Civics team runs your village at its own web address and keeps it updated.";
 const CORE_HOSTING_LINE = "Hosting is provided by CORE as part of our spiritual purpose. We run on donations.";
+/** The last step of the hosting quest, and two facts under "Good to know": the three other sentences about who keeps a hosted village running, and where. */
+const HOSTING_LIVE_STEP = "Your village runs at its own web address. We keep it updated, and you can take it with you any time.";
+const TEAM_READS_FACT = "On hosted villages, our team can read the settings and keys a village stores, so we can keep it running.";
+const KEPT_WHERE_FACT = "Hosted villages are kept with Railway in the United States.";
 
 /** Who a custom build is contracted with, as its card says it today. One agreed sentence is due here too. */
 const CUSTOM_CONTRACT_LINE = "A personal contract with the ReGen Civics team, beside CORE's donation-supported hosting.";
@@ -375,13 +379,13 @@ export const VILLAGE_OS_OFFER = {
     { title: "Ask", body: "Sign in, pick your accepted Season 2 application, and tell us a few things about your village." },
     { title: "We draft", body: "A person on our team reads your request and drafts a first version of your village from your application." },
     { title: "You choose", body: "You review the draft, change what you like, and choose what goes live." },
-    { title: "You're live", body: "Your village runs at its own web address. We keep it updated, and you can take it with you any time." },
+    { title: "You're live", body: HOSTING_LIVE_STEP },
   ],
 
   facts: [
     LANGUAGE_FACT,
-    "On hosted villages, our team can read the settings and keys a village stores, so we can keep it running.",
-    "Hosted villages are kept with Railway in the United States.",
+    TEAM_READS_FACT,
+    KEPT_WHERE_FACT,
   ],
 
   thankYou: {
@@ -419,23 +423,22 @@ export const VILLAGE_OS_OFFER = {
  *     and do not name the same host: the hosting card's blurb and first note,
  *     and the line in the weekly support section.
  *   - `whoContracts`: the sentence on who a custom build is contracted with.
+ *   - `hostedVillages`: three more sentences about who keeps a hosted
+ *     village running, and where: the last step of the hosting quest ("We
+ *     keep it updated"), and two facts under "Good to know", that our team
+ *     can read what a hosted village stores, and where hosted villages are
+ *     kept. They wait with `whoHosts` for the page's own wording
+ *     (docs/planning/LLM_DISCOVERABILITY_PLAN.md, section 11, item 15).
  *
  * A sentence leaves this list when its new words are agreed, and the served
  * words pick it up from the card it sits on.
- *
- * Three more sentences speak of hosted villages and are served: the last step
- * of the hosting quest ("We keep it updated"), and two facts under "Good to
- * know", that our team can read what a hosted village stores, and where
- * hosted villages are kept. None names a body as the one that runs a
- * village, so they do not disagree with one another. Whether they wait with
- * the three above is part of the same open decision
- * (docs/planning/LLM_DISCOVERABILITY_PLAN.md, section 11, item 15).
  */
 export const VILLAGE_OS_HELD_BACK = {
   codeOpensSoon: [CODE_OPENS_SOON_LINE],
   languages: [LANGUAGE_FACT],
   whoHosts: [HOSTED_BLURB, HOSTED_BY_LINE, CORE_HOSTING_LINE],
   whoContracts: [CUSTOM_CONTRACT_LINE],
+  hostedVillages: [HOSTING_LIVE_STEP, TEAM_READS_FACT, KEPT_WHERE_FACT],
 } as const;
 
 const HELD_BACK_LINES: ReadonlySet<string> = new Set<string>(Object.values(VILLAGE_OS_HELD_BACK).flat());
@@ -460,7 +463,8 @@ export function servedLinesWithoutCode(lines: readonly string[]): string[] {
 /**
  * The facts the server serves with the words of /village-os
  * (server/_core/crawler-content.ts): the page's own list, in its order,
- * without the sentence about languages.
+ * without the held-back ones. While every fact on the page is held back this
+ * list is empty, and the words carry no "Good to know" heading.
  */
 export const VILLAGE_OS_SERVED_FACTS: readonly string[] = servedLines(VILLAGE_OS_OFFER.facts);
 

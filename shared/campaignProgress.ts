@@ -827,9 +827,10 @@ export function exampleCampaignHead(
  *
  * The description is the line that counts the open needs, while the campaign
  * is open, then whole pieces of the campaign's own text for as long as they
- * fit (headDescription). With neither, the page is described by its name
- * and its place: the two facts the page and the server both hold, so the
- * description is the same before and after the page loads.
+ * fit (headDescription). With neither, the page is described by its name,
+ * its place and what it is (LAND_PROJECT_LINE): the page and the server both
+ * hold the first two, so the description is the same before and after the
+ * page loads.
  */
 export function projectPageHead(
   projectName: string,
@@ -848,8 +849,21 @@ export function projectPageHead(
   const named = [name, page.place]
     .map((part) => (part ?? "").trim().replace(/\.+$/, ""))
     .filter(Boolean);
-  return { title, description: `${named.join(". ")}.` };
+  return { title, description: `${named.join(". ")}. ${LAND_PROJECT_LINE}.` };
 }
+
+/**
+ * What a project's page is, said where it has no campaign text to describe
+ * it: in its description, and on its share picture (server/routes/og.ts).
+ */
+export const LAND_PROJECT_LINE = "A land project on ReGen Civics";
+
+/**
+ * What a project page says of a campaign its stewards cancelled: the heading
+ * of the notice the page shows (CancelledCampaignNotice), and the line the
+ * server serves in its place (server/_core/crawler-content.ts).
+ */
+export const CAMPAIGN_CANCELLED_LINE = "This campaign has been cancelled.";
 
 /** One line to share a campaign with. */
 export function shareLine(projectName: string, p: CampaignProgressSummary | CampaignProgress): string {

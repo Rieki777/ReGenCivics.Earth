@@ -10,12 +10,15 @@
  * data: example campaigns tell the truth and are labelled as examples. Here it
  * is held for the words a crawler is served.
  *
- * A real project's page also states the facts the public project feed
- * publishes about it (server/lib/project-public-facts.ts). The application
- * read behind them is stubbed too, so each case sets exactly what is stored.
+ * A real project's page also states two facts the public project feed
+ * publishes about it, its website and its video
+ * (server/lib/project-public-facts.ts). The application read behind them is
+ * stubbed too, so each case sets exactly what is stored.
  */
 import { describe, expect, it, vi } from "vitest";
 import {
+  CAMPAIGN_CANCELLED_LINE,
+  LAND_PROJECT_LINE,
   computeCampaignProgress,
   exampleCampaignHead,
   exampleCampaignLine,
@@ -204,7 +207,8 @@ describe("a real campaign's page", () => {
     expect(c!.title).not.toMatch(/Contribute/);
     // The page and the server take the head from one function.
     expect({ title: c!.title, description: c!.description }).toEqual(projectPageHead("Oak Hollow", { place: "Guanacaste Province, Costa Rica" }));
-    expect(c!.description).toBe("Oak Hollow. Guanacaste Province, Costa Rica.");
+    expect(c!.description).toBe("Oak Hollow. Guanacaste Province, Costa Rica. A land project on ReGen Civics.");
+    expect(c!.description).toBe(`Oak Hollow. Guanacaste Province, Costa Rica. ${LAND_PROJECT_LINE}.`);
   });
 
   it.each(["completed", "closed", "cancelled"])("is titled by its name once its campaign is %s, and counts no open needs in its description", async (status) => {
@@ -230,11 +234,40 @@ describe("a real campaign's page", () => {
     expect(text).not.toMatch(/<li>(?:Offer|Apply|Lend|Give)[^<]*<\/li>/);
   });
 
-  it("once its campaign is cancelled, lists no need as open", async () => {
+  it("once its campaign is cancelled, says so in its notice's own heading and lists no need as open", async () => {
     projectPage({ key: "c84-cedar-ridge-cancelled", name: "Cedar Ridge", example: false, status: "cancelled" });
     const text = words((await getProjectContent("c84-cedar-ridge-cancelled"))!.bodyHtml);
+    expect(CAMPAIGN_CANCELLED_LINE).toBe("This campaign has been cancelled.");
+    // Once, after the two progress lines, where a completed campaign says how it ended.
+    expect(text.split(`<p>${CAMPAIGN_CANCELLED_LINE}</p>`)).toHaveLength(2);
+    expect(text.indexOf(CAMPAIGN_CANCELLED_LINE)).toBeGreaterThan(text.indexOf("Money:"));
     expect(text).not.toMatch(/still open/);
     expect(text).not.toContain("What this project needs");
+    expect(text).not.toMatch(/<li>(?:Offer|Apply|Lend|Give|Sign up)[^<]*<\/li>/);
+  });
+
+  it.each(["active", "completed", "closed"])("does not say a campaign that is %s was cancelled", async (status) => {
+    projectPage({ key: `c84-cedar-ridge-${status}`, name: "Cedar Ridge", example: false, status });
+    const text = words((await getProjectContent(`c84-cedar-ridge-${status}`))!.bodyHtml);
+    expect(text).not.toContain("cancelled");
+  });
+
+  it("asks for no need whose window has passed, and still for one whose window is ahead", async () => {
+    projectPage({ key: "c86-cedar-ridge-windows", name: "Cedar Ridge", example: false });
+    const page = pages.byKey["c86-cedar-ridge-windows"] as { front: { items: Array<Record<string, unknown>> } };
+    // The tractor was wanted until a day long gone. The farm manager is wanted until a day far ahead.
+    page.front.items = page.front.items.map((it) => ({ ...it, neededUntil: it.id === 2 ? "2020-01-01" : "2999-01-01" }));
+    const text = words((await getProjectContent("c86-cedar-ridge-windows"))!.bodyHtml);
+    expect(text).toContain("<h2>What this project needs</h2>");
+    expect(text).toMatch(/<li>Apply: Farm manager \([^<]*\)<\/li>/);
+    expect(text).not.toMatch(/<li>Offer: Tractor/);
+  });
+
+  it("asks for a need with no window at all", async () => {
+    projectPage({ key: "c86-cedar-ridge-no-window", name: "Cedar Ridge", example: false });
+    const text = words((await getProjectContent("c86-cedar-ridge-no-window"))!.bodyHtml);
+    expect(text).toMatch(/<li>Apply: Farm manager \([^<]*\)<\/li>/);
+    expect(text).toMatch(/<li>Offer: Tractor \([^<]*\)<\/li>/);
   });
 
   it("while its campaign is open, still counts and lists its open needs", async () => {
@@ -271,12 +304,13 @@ describe("a real project's public facts", () => {
     projectPage({ key: "501-cedar-ridge", name: "Cedar Ridge", example: false, applicationId: 501 });
     const c = await getProjectContent("501-cedar-ridge");
     const text = words(c!.bodyHtml);
-    expect(text).toContain("<li>Project type: Early stage</li>");
     expect(text).toContain('<li>Website: <a href="https://cedarridge.example.org/land">cedarridge.example.org/land</a></li>');
     expect(text).toContain('<li>Video: <a href="https://video.example.com/abc123">video.example.com/abc123</a></li>');
     // The facts sit under the name and the place, ahead of the campaign.
-    expect(text.indexOf("Project type")).toBeGreaterThan(text.indexOf("Guanacaste Province"));
-    expect(text.indexOf("Project type")).toBeLessThan(text.indexOf("first build"));
+    expect(text.indexOf("Website:")).toBeGreaterThan(text.indexOf("Guanacaste Province"));
+    expect(text.indexOf("Video:")).toBeLessThan(text.indexOf("first build"));
+    // The stored type is no fact of the page.
+    expect(text).not.toMatch(/Project type|Early stage/);
 
     const ld = c!.jsonld as Record<string, unknown>;
     expect(ld["@type"]).toBe("Project");
@@ -290,8 +324,10 @@ describe("a real project's public facts", () => {
     projectPage({ key: "502-cedar-ridge", name: "Cedar Ridge", example: false, applicationId: 502 });
     const c = await getProjectContent("502-cedar-ridge");
     const text = words(c!.bodyHtml);
-    expect(text).toContain("<li>Project type: Mature</li>");
     const everything = `${c!.title} ${c!.description} ${text} ${JSON.stringify(c!.jsonld)}`;
+    // With neither address there is no fact to state, and no list for one.
+    expect(text).toMatch(/<p>Guanacaste Province, Costa Rica<\/p>\s*<h2>/);
+    expect(everything).not.toMatch(/Project type|Mature/);
     expect(everything).not.toContain("None");
     expect(everything).not.toContain("cedarridge.example.org");
     expect(everything).not.toMatch(/Website|Video/);
@@ -304,28 +340,73 @@ describe("a real project's public facts", () => {
     const c = await getProjectContent("503-rainbow-bridge");
     const text = words(c!.bodyHtml);
     expect(text).toContain("<h1>Rainbow Bridge</h1>");
-    expect(text).toContain("<li>Project type: Early stage</li>");
     expect(text).toContain('<a href="https://rainbowbridge.example.org/">rainbowbridge.example.org</a>');
     expect(text).not.toContain("Video");
     expect(c!.jsonld).toMatchObject({ "@type": "Project", name: "Rainbow Bridge", url, sameAs: ["https://rainbowbridge.example.org/"] });
-    // With no campaign text, the page is described by its own name and place:
-    // the head the page sets once it has loaded, from the same function. The
-    // page is not given the type, so the description does not carry it.
-    expect(c!.description).toBe("Rainbow Bridge. Guanacaste Province, Costa Rica.");
+    // With no campaign text, the page is described by its own name and place
+    // and by what it is: the head the page sets once it has loaded, from the
+    // same function.
+    expect(c!.description).toBe("Rainbow Bridge. Guanacaste Province, Costa Rica. A land project on ReGen Civics.");
     expect({ title: c!.title, description: c!.description }).toEqual(projectPageHead("Rainbow Bridge", { place: "Guanacaste Province, Costa Rica" }));
     expect(`${c!.title} ${c!.description}`).not.toMatch(/Project type|Early stage/);
   });
 
-  it("describes a page with nothing but a name and a place by those two", async () => {
+  it("describes a page with nothing but a name and a place by those two, and by what it is", async () => {
     apps.byId[507] = { status: "rejected", projectType: "mature", websiteUrl: null, videoUrl: null };
     projectPage({ key: "507-oak-hollow", name: "Oak Hollow Ltd.", example: false, applicationId: 507, campaign: false });
     const c = await getProjectContent("507-oak-hollow");
     // A name that ends in a full stop does not double it.
-    expect(c!.description).toBe("Oak Hollow Ltd. Guanacaste Province, Costa Rica.");
+    expect(c!.description).toBe("Oak Hollow Ltd. Guanacaste Province, Costa Rica. A land project on ReGen Civics.");
+  });
+
+  it.each([
+    ["Lugo, Spain", "Spain", "Lugo, Spain"],
+    ["Spain", "Spain", "Spain"],
+    ["Moffat, Colorado, United States", "United States", "Moffat, Colorado, United States"],
+    ["Lugo", "Spain", "Lugo, Spain"],
+    ["Various", "", "Various"],
+  ])("says the place once: %j in %j reads %j", async (location, country, place) => {
+    const key = `516-terra-${`${location} in ${country}`.replace(/[^a-z]+/gi, "-").toLowerCase()}`;
+    projectPage({ key, name: "Terra Vallalta", example: false, campaign: false });
+    Object.assign((pages.byKey[key] as { project: Record<string, unknown> }).project, { location, country });
+    const c = await getProjectContent(key);
+    const everything = `${c!.title} ${c!.description} ${words(c!.bodyHtml)} ${JSON.stringify(c!.jsonld)}`;
+    // The words, the description and the node's place say the same line, as the page's own header does.
+    expect(words(c!.bodyHtml)).toContain(`<p>${place}</p>`);
+    expect(c!.description).toBe(`Terra Vallalta. ${place}. A land project on ReGen Civics.`);
+    expect((c!.jsonld as { location: { name: string } }).location.name).toBe(place);
+    expect(everything).not.toMatch(/Spain, Spain|United States, United States/);
+  });
+
+  it.each(["early_stage", "mature"])("never states the stored project type: %s", async (projectType) => {
+    const id = projectType === "mature" ? 518 : 517;
+    apps.byId[id] = { status: "approved", projectType, websiteUrl: "https://cedarridge.example.org/land", videoUrl: null };
+    for (const campaign of [true, false]) {
+      const key = `${id}-cedar-ridge-${campaign ? "with" : "without"}`;
+      projectPage({ key, name: "Cedar Ridge", example: false, applicationId: id, campaign });
+      const c = await getProjectContent(key);
+      const everything = `${c!.title} ${c!.description} ${c!.bodyHtml} ${JSON.stringify(c!.jsonld)}`;
+      expect(everything).not.toMatch(/Project type|Early stage|Mature|early_stage/);
+      expect(everything).toContain("cedarridge.example.org/land");
+    }
+  });
+
+  it("takes a file somebody shared for neither a website nor a video", async () => {
+    apps.byId[519] = {
+      status: "approved",
+      projectType: "early_stage",
+      websiteUrl: "https://drive.google.com/drive/folders/1AbCdEfGh?usp=sharing",
+      videoUrl: "https://photos.app.goo.gl/AbCdEfGh12345",
+    };
+    projectPage({ key: "519-cedar-ridge", name: "Cedar Ridge", example: false, applicationId: 519 });
+    const c = await getProjectContent("519-cedar-ridge");
+    const everything = `${c!.title} ${c!.description} ${c!.bodyHtml} ${JSON.stringify(c!.jsonld)}`;
+    expect(everything).not.toMatch(/Website|Video|google|goo\.gl|sameAs/);
+    expect(c!.jsonld as Record<string, unknown>).not.toHaveProperty("sameAs");
   });
 
   it.each(["submitted", "under_review"])("states none for a project that is %s, on the page its campaign gives it", async (status) => {
-    // The feed lists such a project. Its page keeps to the name, the place and the campaign until it is accepted.
+    // Such a project is not public yet. Its page keeps to the name, the place and the campaign until it is accepted.
     const id = status === "submitted" ? 509 : 510;
     apps.byId[id] = { status, projectType: "mature", websiteUrl: "https://cedarridge.example.org/land", videoUrl: "https://video.example.com/abc123" };
     projectPage({ key: `${id}-cedar-ridge`, name: "Cedar Ridge", example: false, applicationId: id });
@@ -408,7 +489,7 @@ describe("when a real project's facts are asked for", () => {
     const c = await content;
     expect(asked(before)).toEqual([511]);
     expect(c!.canonicalPath).toBe(canonicalPath);
-    expect(words(c!.bodyHtml)).toContain("<li>Project type: Early stage</li>");
+    expect(words(c!.bodyHtml)).toContain('<li>Website: <a href="https://cedarridge.example.org/land">');
     expect((c!.jsonld as Record<string, unknown>).sameAs).toEqual(["https://cedarridge.example.org/land"]);
   });
 
@@ -418,7 +499,7 @@ describe("when a real project's facts are asked for", () => {
     const before = apps.reads.length;
     const c = await getProjectContent("c87-cedar-ridge");
     expect(asked(before)).toEqual([512]);
-    expect(words(c!.bodyHtml)).toContain("<li>Project type: Early stage</li>");
+    expect(words(c!.bodyHtml)).toContain('<li>Website: <a href="https://cedarridge.example.org/land">');
   });
 
   it("a campaign with no application: never", async () => {
@@ -426,7 +507,7 @@ describe("when a real project's facts are asked for", () => {
     const before = apps.reads.length;
     const c = await getProjectContent("c88-cedar-ridge");
     expect(asked(before)).toEqual([]);
-    expect(words(c!.bodyHtml)).not.toContain("Project type");
+    expect(words(c!.bodyHtml)).not.toMatch(/Website|Video|Project type/);
   });
 
   it("states the facts of the application the page belongs to, and of no other", async () => {
@@ -439,8 +520,8 @@ describe("when a real project's facts are asked for", () => {
     const c = await getProjectContent("513-cedar-ridge");
     expect(asked(before)).toEqual([513, 514]);
     const everything = `${c!.title} ${c!.description} ${c!.bodyHtml} ${JSON.stringify(c!.jsonld)}`;
-    expect(everything).toContain("Project type: Early stage");
-    expect(everything).not.toMatch(/Mature|other\.example\.org/);
+    expect(everything).toContain("cedarridge.example.org/land");
+    expect(everything).not.toMatch(/other\.example\.org/);
   });
 
   it("asks nothing more while the page's words are kept", async () => {
