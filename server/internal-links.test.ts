@@ -24,9 +24,19 @@ const LINK = /(?:\bhref=|\bto=|\bhref:\s*|\bnavigate\(|\bsetLocation\()\{?(["'`]
 /** `/campaign/${id}`, also behind an origin: `${APP_URL}/campaign/${id}`. */
 const ADDRESS = /`(?:\$\{[^}`]*\})?(\/[a-z][^`\s]*)`/g;
 
+/**
+ * The /embed page and its widgets, read from the handlers in
+ * server/routes/embed.ts. Any other address under /embed answers 404. An
+ * address under /.well-known is known here by a file placed at that path in
+ * client/public, which the check below finds.
+ */
+const WIDGETS = [...readFileSync(join(ROOT, "server", "routes", "embed.ts"), "utf8").matchAll(/\bapp\.get\(\s*"(\/embed[^"]*)"/g)].map(
+  (m) => new RegExp(`^${m[1]!.replace(/:[A-Za-z]+/g, "[^/]+")}$`),
+);
+
 /** Answered by the server or a file, or an app of its own with its own routes. */
 const elsewhere = (path: string) =>
-  path.startsWith("/api/") || path.startsWith("//") || isUpBasePath(path) || existsSync(join(ROOT, "client", "public", path)) || /^\/(embed|\.well-known)\//.test(path) || /\.(xml|txt|ics|pdf|json|png|webp|jpg|svg)$/.test(path);
+  path.startsWith("/api/") || path.startsWith("//") || isUpBasePath(path) || existsSync(join(ROOT, "client", "public", path)) || WIDGETS.some((widget) => widget.test(path)) || /\.(xml|txt|ics|pdf|json|png|webp|jpg|svg)$/.test(path);
 
 /** Templates that look like one of our pages and are something else. */
 const NOT_OURS = [

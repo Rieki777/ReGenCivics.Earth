@@ -5,6 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import { isAllowed, parseRobotsTxt } from './test-fixtures/robotsTxt';
 
 describe('AI Accessibility Files Content', () => {
   it('should have comprehensive llms.txt', () => {
@@ -65,20 +66,31 @@ describe('AI Accessibility Files Content', () => {
     expect(content).toMatch(/^# Last updated: (January|February|March|April|May|June|July|August|September|October|November|December) \d{4}$/m);
   });
 
-  it('should have enhanced robots.txt', () => {
+  it('should have a robots.txt that welcomes AI crawlers', () => {
     const content = readFileSync(
       resolve(__dirname, '../client/public/robots.txt'),
       'utf-8'
     );
+    const robots = parseRobotsTxt(content);
 
-    // Should explicitly welcome AI crawlers
-    expect(content).toContain('Explicitly welcome AI crawlers');
-    expect(content).toContain('User-agent: GPTBot');
-    expect(content).toContain('User-agent: Claude-Web');
-    expect(content).toContain('User-agent: PerplexityBot');
+    // Should welcome AI crawlers in words a person can read.
+    //
+    // A welcome sentence, or a group named after a crawler, can be present
+    // while the rules say something else, so the checks below ask the rules.
+    // The file holds one group, for every crawler, and server/robots.test.ts
+    // asks it about everything else.
+    const comments = content.split('\n').filter((line) => line.startsWith('#')).join(' ');
+    expect(comments).toMatch(/AI search and AI training crawlers[^.]*welcome/);
 
-    // Should allow AI accessibility files
-    expect(content).toContain('Allow: /llms.txt');
-    expect(content).toContain('Allow: /llms-full.txt');
+    for (const crawler of ['GPTBot', 'ClaudeBot', 'Claude-Web', 'PerplexityBot', 'Google-Extended']) {
+      // No group of its own: a crawler named in one stops reading the group
+      // that carries the rules for every crawler.
+      expect(robots.groups.some((group) => group.agents.includes(crawler.toLowerCase())), crawler).toBe(false);
+      expect(isAllowed(robots, crawler, '/'), crawler).toBe(true);
+
+      // Should allow AI accessibility files
+      expect(isAllowed(robots, crawler, '/llms.txt'), crawler).toBe(true);
+      expect(isAllowed(robots, crawler, '/llms-full.txt'), crawler).toBe(true);
+    }
   });
 });

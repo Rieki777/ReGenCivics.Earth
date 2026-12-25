@@ -189,11 +189,18 @@ function lowPriorityScripts(html: string): string {
     .replace(/<link rel="modulepreload"(?![^>]*fetchpriority)/g, '<link rel="modulepreload" fetchpriority="low"');
 }
 
-export function serveStatic(app: Express) {
+/**
+ * `buildDir` is for tests. server/not-found-serving.test.ts points it at a
+ * folder holding a small index.html, so the routing below can be checked over
+ * HTTP on a machine that has no build. The running server passes nothing and
+ * reads the real build.
+ */
+export function serveStatic(app: Express, buildDir?: string) {
   const distPath =
-    process.env.NODE_ENV === "development"
+    buildDir ??
+    (process.env.NODE_ENV === "development"
       ? path.resolve(__dirname, "../..", "dist", "public")
-      : path.resolve(__dirname, "public");
+      : path.resolve(__dirname, "public"));
   if (!fs.existsSync(distPath)) {
     console.error(
       `Could not find the build directory: ${distPath}, make sure to build the client first`
@@ -506,7 +513,11 @@ export function serveStatic(app: Express) {
     const unknownRoute = upPath !== null
       ? !isUpPage(upPath) || upUpgrade === "missing"
       : !coreRoute && !matchesAppRoute(reqPath);
-    const isNotFound = unknownRoute || unknownLearnSlug;
+    // The app draws its own "page not found" screen at /404, so the route is
+    // in the app's table. As an address it is a page that does not exist, and
+    // it says so in its status line like any other.
+    const notFoundScreen = upPath === null && reqPath === "/404";
+    const isNotFound = unknownRoute || unknownLearnSlug || notFoundScreen;
 
     // A page that does not exist must not nominate itself as canonical.
     // Unknown Learn slugs point at the hub, which is the real page for that
@@ -516,7 +527,7 @@ export function serveStatic(app: Express) {
     const sitePath = upPath ?? reqPath;
     const canonical = unknownLearnSlug
       ? `${BASE_URL}/learn`
-      : unknownRoute || sitePath === "/"
+      : unknownRoute || notFoundScreen || sitePath === "/"
         ? siteOrigin
         : `${siteOrigin}${sitePath}`;
 

@@ -61,7 +61,9 @@ function haptic(ms = 8) {
 export function WizardRadialMenu() {
   const [open, setOpen] = useState(false);
   // While someone reads down a page it steps aside, and comes back at the top
-  // and on the way back up. Docked over the page's foot, it lay over the
+  // and on the way back up. It fades where it stands: sliding in from below,
+  // it lay over the top of the Home tab for the first part of the slide, and
+  // a tap there opened the shortcuts (live audit, 2026-12-24). Docked over the page's foot, it lay over the
   // words of every page read on a phone: 84 of 142 routes (live audit,
   // 2026-12-24). An open menu stays.
   const away = useReadingDown() && !open;
@@ -245,12 +247,11 @@ export function WizardRadialMenu() {
         style={{ backdropFilter: open ? "blur(2px)" : undefined }}
       />
 
-      {/* The trigger sits at the bottom-right, deliberately overlapping the
-          top-right corner of the tab bar by roughly 10%, so it reads as the
-          command center docked into the menu. The tab bar is h-16 (4rem) plus
-          env(safe-area-inset-bottom); placing the FAB bottom at safe-area +
-          3.5rem dips its lower edge a few px into the bar. Tabs render z-50;
-          we render z-[60] so the trigger stays on top. */}
+      {/* The trigger sits at the bottom-right, just above the tab bar. The bar
+          is h-16 (4rem) plus env(safe-area-inset-bottom), so the trigger's
+          bottom is at safe-area + 4.5rem. It used to dip into the bar's top-right
+          corner, over the Home tab, which then lost its taps there to the
+          trigger (live audit, 2026-12-24). Tabs render z-50; we render z-[60]. */}
       {/* pointer-events-none on this container is load-bearing. The closed
           menu rows stay mounted (opacity-0) so the open/close transition can
           run, which makes this fixed box ~600px tall even when nothing is
@@ -265,9 +266,12 @@ export function WizardRadialMenu() {
           sheet's send button (useModalOpen). */}
       <div
         data-testid="shortcuts-dock"
-        className={`fixed right-4 z-[60] md:hidden flex flex-col items-end pointer-events-none transition-[opacity,translate,visibility] duration-200 motion-reduce:transition-none ${modalOpen || onMessages ? "hidden" : ""} ${away ? "opacity-0 translate-y-6 invisible" : "opacity-100"}`}
+        className={`fixed right-4 z-[60] md:hidden flex flex-col items-end pointer-events-none transition-[opacity,visibility] duration-200 motion-reduce:transition-none ${modalOpen || onMessages ? "hidden" : ""} ${away ? "opacity-0 invisible" : "opacity-100"}`}
         style={{
-          bottom: "calc(env(safe-area-inset-bottom, 0px) + 3.5rem)",
+          // 8px above the tab bar (h-16). Docked 10% over its top-right corner,
+          // it lay over the top of the Home tab, which took the shortcuts' taps
+          // there (live audit, 2026-12-24).
+          bottom: "calc(env(safe-area-inset-bottom, 0px) + 4.5rem)",
         }}
         onClick={(e) => e.stopPropagation()}
       >

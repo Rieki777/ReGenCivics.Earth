@@ -1925,6 +1925,26 @@ export const STORIES: Record<string, Story> = {
           <a href="#clear" className="inline-flex h-11 items-center rounded-lg bg-[#1a472a] px-4 text-white">Good: above the bar</a>
         </div>
         <div className="fixed bottom-0 left-0 z-50 h-16 w-56 border-t border-[#1a472a] bg-white" role="region" aria-label="Pinned bar" />
+        {/* A bar pinned to the top of the screen (good: no gap above it), and
+            under it two pinned buttons wider than a third of a phone (so they
+            are not floating things). The bad one's top 8px lie under the bar,
+            its middle and ends clear, as the site's header lay over the top of
+            /fund's Sign; the good one only touches it. */}
+        <div className="fixed left-2 top-8 z-40 w-[45%]">
+          <a href="#edge-covered" className="flex h-11 w-full items-center rounded-lg bg-[#1a472a] px-2 text-xs text-white">Bad: edge</a>
+        </div>
+        <div className="fixed right-2 top-10 z-40 w-[45%]">
+          <a href="#edge-clear" className="flex h-11 w-full items-center rounded-lg bg-[#1a472a] px-2 text-xs text-white">Good: clear</a>
+        </div>
+        <div role="region" aria-label="Good: a bar pinned to the top" className="fixed inset-x-0 top-0 z-50 h-10 border-b border-[#1a472a] bg-white" />
+        {/* A bar pinned across the screen 112px down with only the buttons
+            above it: the page's words slide past in the gap, as /fund's
+            sections bar did once the header scrolled away. */}
+        <div role="region" aria-label="Bad: a bar with a gap above it" className="fixed inset-x-0 top-28 z-40 h-10 border-b border-[#1a472a] bg-white" />
+        {/* A transparent full-width holder pinned 200px down, as the "new
+            version" notice's is before it has anything to say: not a bar, so
+            no gap above it. */}
+        <div role="region" aria-label="Good: a transparent holder" className="pointer-events-none fixed inset-x-0 top-[200px] z-40 h-10" />
         {/* A wide pinned button with a small pinned square on its left end:
             the middle is clear, the end is not. */}
         <div className="fixed bottom-36 left-2 z-40">
@@ -2030,6 +2050,28 @@ export const STORIES: Record<string, Story> = {
           </button>
           <button type="button" aria-label="Good: a green cross on white" className="inline-flex h-11 w-11 items-center justify-center rounded text-[#1a472a]">
             <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+        {/* A dark round button painted with a gradient, over a white picture,
+            with a 52px icon whose square box reaches past the circle: only
+            what lies inside the button counts (as the shortcuts button on
+            /seasons, whose icon box corners read the painting). Beside it, a
+            see-through round button with a pale icon on the same picture. */}
+        <div className="relative flex h-20 w-48">
+          <img alt="" className="absolute inset-0 h-full w-full" src={"data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#ffffff"/></svg>')} />
+          <button type="button" aria-label="Good: a big icon in a round button" className="no-touch-extend relative m-3 flex h-14 w-14 items-center justify-center rounded-full text-white" style={{ background: "linear-gradient(to top, #0a1f0f, #1a472a)" }}>
+            <svg width="52" height="52" viewBox="0 0 52 52" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <circle cx="26" cy="26" r="10" />
+              <circle cx="26" cy="16" r="10" />
+              <circle cx="26" cy="36" r="10" />
+            </svg>
+          </button>
+          <button type="button" aria-label="Bad: a pale icon in a see-through round button" className="no-touch-extend relative m-3 flex h-14 w-14 items-center justify-center rounded-full text-[#f0ebe3]">
+            <svg width="52" height="52" viewBox="0 0 52 52" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <circle cx="26" cy="26" r="10" />
+              <circle cx="26" cy="16" r="10" />
+              <circle cx="26" cy="36" r="10" />
+            </svg>
           </button>
         </div>
         {/* A control under something of its own page, beside one that is over
