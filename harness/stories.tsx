@@ -35,6 +35,7 @@ import ProjectComparison from "@/pages/ProjectComparison";
 import Blog from "@/pages/Blog";
 import Land from "@/pages/Land";
 import Play from "@/pages/Play";
+import { WizardRadialMenu } from "@/components/mobile/WizardRadialMenu";
 import Game from "@/pages/Game";
 import Watch from "@/pages/Watch";
 import AutoplayVideo from "@/components/AutoplayVideo";
@@ -4364,7 +4365,7 @@ export const STORIES: Record<string, Story> = {
    * /play and /custom-games, and no story had the two together (2026-12-23).
    */
   "pinned-phone-actions": {
-    title: "A long page, scrolled: the sticky main button, Scroll to top and the bottom bar",
+    title: "A long page, scrolled: the sticky main button, Scroll to top, the shortcuts button and the bottom bar",
     render: () => (
       <div className="-m-6">
         <div className="space-y-4 p-6">
@@ -4376,6 +4377,7 @@ export const STORIES: Record<string, Story> = {
         </div>
         <StickyThumbCta href="/loi" label="Sign a letter of intent" where="story" page="/fund" tone="amber" />
         <ScrollToTop />
+        <AudioProvider><WizardRadialMenu /></AudioProvider>
         <BottomNavStandIn />
       </div>
     ),
