@@ -187,11 +187,18 @@ function lowPriorityScripts(html: string): string {
     .replace(/<link rel="modulepreload"(?![^>]*fetchpriority)/g, '<link rel="modulepreload" fetchpriority="low"');
 }
 
-export function serveStatic(app: Express) {
+/**
+ * `buildDir` is for tests. server/not-found-serving.test.ts points it at a
+ * folder holding a small index.html, so the routing below can be checked over
+ * HTTP on a machine that has no build. The running server passes nothing and
+ * reads the real build.
+ */
+export function serveStatic(app: Express, buildDir?: string) {
   const distPath =
-    process.env.NODE_ENV === "development"
+    buildDir ??
+    (process.env.NODE_ENV === "development"
       ? path.resolve(__dirname, "../..", "dist", "public")
-      : path.resolve(__dirname, "public");
+      : path.resolve(__dirname, "public"));
   if (!fs.existsSync(distPath)) {
     console.error(
       `Could not find the build directory: ${distPath}, make sure to build the client first`

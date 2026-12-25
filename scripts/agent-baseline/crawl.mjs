@@ -37,17 +37,15 @@ const srcDir = join(repo, "client/src");
 
 export const DEFAULT_BASE = "https://regencivics.earth";
 
-// Our own robots.txt disallows these for every crawler. The baseline measures
-// what an agent is allowed to see, so it honours them rather than crawling
-// past our own rules and scoring pages no agent will ever fetch.
-const DISALLOWED = [
-  /^\/admin(\/|$)/,
-  /^\/api(\/|$)/,
-  /^\/login(\/|$)/,
-  /^\/signup(\/|$)/,
-  /^\/profile\/edit(\/|$)/,
-  /^\/settings(\/|$)/,
-];
+// The places our own robots.txt closes to every crawler, read from the file's
+// Disallow lines. The baseline measures what an agent is allowed to see, so it
+// leaves these out and scores only pages an agent may fetch. Each line is a
+// plain start of a path, with no wildcard, and server/robots.test.ts holds the
+// file to that.
+const DISALLOWED = readFileSync(join(repo, "client/public/robots.txt"), "utf8")
+  .split(/\r?\n/)
+  .map((line) => /^\s*disallow\s*:\s*(\/\S*)/i.exec(line)?.[1])
+  .filter(Boolean);
 
 // Routes that redirect off-site or to another route by design. Fetching them
 // measures the redirect target, not the route, so they are recorded as skipped
@@ -226,7 +224,7 @@ export async function crawl(base = DEFAULT_BASE, { concurrency = 4 } = {}) {
   const { routes, params } = staticRoutesFromSource();
   const fromSitemap = await sitemapUrls(base);
   const all = [...new Set([...routes, ...fromSitemap])]
-    .filter((p) => !DISALLOWED.some((re) => re.test(p)))
+    .filter((p) => !DISALLOWED.some((start) => p.startsWith(start)))
     .filter((p) => !REDIRECT_ROUTES.has(p))
     // The sitemap lists /llms.txt and friends. Those are files, scored in the
     // files table below; scoring them as routes too would count a file with no
@@ -238,9 +236,7 @@ export async function crawl(base = DEFAULT_BASE, { concurrency = 4 } = {}) {
   for (let i = 0; i < all.length; i += concurrency) {
     const batch = all.slice(i, i + concurrency);
     results.push(...(await Promise.all(batch.map((p) => probe(base, p)))));
-    // robots.txt asks for Crawl-delay: 1. We are crawling ourselves, so one
-    // second per page would make a 150-route run take three minutes for no
-    // reason; a short pause per batch keeps it polite without that.
+    // A short pause for each batch keeps the run polite.
     await new Promise((r) => setTimeout(r, 200));
   }
 
@@ -279,7 +275,7 @@ export async function crawl(base = DEFAULT_BASE, { concurrency = 4 } = {}) {
       parameterisedPatterns: params,
       fromSitemap: fromSitemap.length,
       crawled: all.length,
-      skippedDisallowed: DISALLOWED.map(String),
+      skippedDisallowed: DISALLOWED,
       skippedRedirects: [...REDIRECT_ROUTES],
     },
     counts,
