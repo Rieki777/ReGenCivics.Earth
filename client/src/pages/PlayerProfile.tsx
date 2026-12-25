@@ -62,7 +62,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { AnimatedSection } from '@/components/AnimatedSection';
 import { NotificationPreferences } from '@/components/NotificationPreferences';
 import { ProfileEditForm } from '@/components/ProfileEditForm';
-import { TierBadge } from '@/components/game/TierBadge';
+import { CitizenshipBadge } from '@/components/game/TierBadge';
 import { CapitalSnapshot } from '@/components/CapitalSnapshot';
 import { FocusAreaPicker } from '@/components/FocusAreaPicker';
 import { SEO } from '@/components/SEO';
@@ -556,11 +556,7 @@ function ProfileCard({ profile, isOwner, onUpdate, onSyncTokens, syncIsPending, 
               </h2>
               <div className="flex items-center gap-2 flex-wrap mt-1">
                 {profile.citizenshipTier && (
-                  <TierBadge
-                    tier={profile.citizenshipTier as "explorer" | "co_creator" | "steward" | "sage"}
-                    size="sm"
-                    showLabel
-                  />
+                  <CitizenshipBadge tier={profile.citizenshipTier} size="sm" showLabel onDark />
                 )}
                 {profile.isVerified ? (
                   <Badge className="bg-green-500/20 text-green-300 border-green-500/30">
@@ -568,17 +564,17 @@ function ProfileCard({ profile, isOwner, onUpdate, onSyncTokens, syncIsPending, 
                     Verified Player
                   </Badge>
                 ) : (
-                  <Badge variant="outline" className="text-white/60 border-white/30">
+                  <Badge variant="outline" className="text-white/85 border-white/40">
                     Unverified
                   </Badge>
                 )}
                 {profile.collaborationStatus === "seeking_collaborators" && (
-                  <Badge className="bg-[#d4a574]/20 text-[#d4a574] border-[#d4a574]/30 text-[10px]">
+                  <Badge className="bg-[#0d2818]/60 text-[#e8c9a0] border-[#d4a574]/50 text-[10px]">
                     Seeking collaborators
                   </Badge>
                 )}
                 {profile.collaborationStatus === "looking_to_join" && (
-                  <Badge className="bg-[#7dd87d]/20 text-[#7dd87d] border-[#7dd87d]/30 text-[10px]">
+                  <Badge className="bg-[#0d2818]/60 text-[#c9f2c9] border-[#7dd87d]/50 text-[10px]">
                     Looking to join
                   </Badge>
                 )}
@@ -622,11 +618,11 @@ function ProfileCard({ profile, isOwner, onUpdate, onSyncTokens, syncIsPending, 
         ) : (
           <div className="grid grid-cols-2 gap-4">
             <div className="bg-[#f0ebe3] rounded-lg p-4 text-center">
-              <p className="text-2xl font-bold text-[#7dd87d]">{profile.rvoiceBalance || 0}</p>
+              <p className="text-2xl font-bold text-[#2d6b3f]">{profile.rvoiceBalance || 0}</p>
               <p className="text-sm text-[#1a472a]/80">RGVoice Tokens</p>
             </div>
             <div className="bg-[#f0ebe3] rounded-lg p-4 text-center">
-              <p className="text-2xl font-bold text-[#7dd87d]">{profile.rgenBalance || 0}</p>
+              <p className="text-2xl font-bold text-[#2d6b3f]">{profile.rgenBalance || 0}</p>
               <p className="text-sm text-[#1a472a]/80">ReGen Tokens</p>
             </div>
           </div>
@@ -2767,9 +2763,9 @@ export default function PlayerProfile() {
                       const pct = Math.round((filled / fields.length) * 100);
                       if (pct >= 80) return null;
                       return (
-                        <div className="bg-[#1a472a]/50 border border-[#7dd87d]/20 rounded-lg px-4 py-3 text-xs text-white/60">
+                        <div className="bg-[#1a472a]/50 border border-[#7dd87d]/20 rounded-lg px-4 py-3 text-xs text-white/80">
                           Your profile is {pct}% complete.
-                          {!profile.bioregionId && <> <a href="/profile?tab=settings" className="text-[#7dd87d] hover:underline">Add your bioregion</a> to help others find you.</>}
+                          {!profile.bioregionId && <> <a href="/profile?tab=settings" className="text-[#9de89d] underline underline-offset-2 hover:text-white">Add your bioregion</a> to help others find you.</>}
                           {!profile.bio && <> <a href="/profile?tab=settings" className="text-[#7dd87d] hover:underline">Write a short bio</a> so people know who you are.</>}
                         </div>
                       );

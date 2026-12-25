@@ -64,9 +64,11 @@ interface CitizenshipBadgeProps {
   size?: "sm" | "md" | "lg";
   showLabel?: boolean;
   className?: string;
+  /** On a dark ground the label is light: Explorer's own green read 1.2:1 on the profile's header. */
+  onDark?: boolean;
 }
 
-export function CitizenshipBadge({ tier, size = "sm", showLabel = false, className = "" }: CitizenshipBadgeProps) {
+export function CitizenshipBadge({ tier, size = "sm", showLabel = false, className = "", onDark = false }: CitizenshipBadgeProps) {
   const visual = CITIZENSHIP_TIER_VISUALS[tier] ?? CITIZENSHIP_TIER_VISUALS.explorer;
   const px = size === "lg" ? 48 : size === "md" ? 28 : 20;
 
@@ -88,7 +90,7 @@ export function CitizenshipBadge({ tier, size = "sm", showLabel = false, classNa
         {visual.emoji}
       </span>
       {showLabel && (
-        <span className="text-xs font-semibold" style={{ color: visual.color }}>
+        <span className="text-xs font-semibold" style={{ color: onDark ? "#e8f5e8" : visual.color }}>
           {visual.label}
         </span>
       )}

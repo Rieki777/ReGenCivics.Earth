@@ -214,7 +214,7 @@ export default function ShapeNextSession() {
                 value={name}
                 onChange={onNameChange}
                 placeholder="How you'd like to be known"
-                className="bg-[#0d2a0d] border-[#7dd87d]/60 text-white placeholder:text-[#4a7c59] focus:border-[#7dd87d]/60 focus:ring-0 h-11"
+                className="bg-[#0d2a0d] border-[#7dd87d]/60 text-white placeholder:text-[#a8c8a8] focus:border-[#7dd87d]/60 focus:ring-0 h-11"
               />
             </div>
             <div className="space-y-2">
@@ -227,7 +227,7 @@ export default function ShapeNextSession() {
                 value={email}
                 onChange={onEmailChange}
                 placeholder="If you want a reply"
-                className="bg-[#0d2a0d] border-[#7dd87d]/60 text-white placeholder:text-[#4a7c59] focus:border-[#7dd87d]/60 focus:ring-0 h-11"
+                className="bg-[#0d2a0d] border-[#7dd87d]/60 text-white placeholder:text-[#a8c8a8] focus:border-[#7dd87d]/60 focus:ring-0 h-11"
               />
             </div>
           </div>
@@ -239,13 +239,14 @@ export default function ShapeNextSession() {
             </FieldLabel>
             <FieldTextarea
               id="topic"
+              aria-describedby="topic-hint"
               value={topic}
               onChange={onTopicChange}
               placeholder="A question, a theme, something you want to understand better, a practitioner you'd love to hear from..."
               rows={4}
-              className="bg-[#0d2a0d] border-[#7dd87d]/60 text-white placeholder:text-[#4a7c59] focus:border-[#7dd87d]/60 focus:ring-0 resize-none"
+              className="bg-[#0d2a0d] border-[#7dd87d]/60 text-white placeholder:text-[#a8c8a8] focus:border-[#7dd87d]/60 focus:ring-0 resize-none"
             />
-            <p className="text-[#a8e6a8]/80 text-xs">
+            <p id="topic-hint" className="text-[#a8e6a8]/90 text-xs">
               Be as specific or as open as you like. We read everything.
             </p>
           </div>
@@ -272,7 +273,7 @@ export default function ShapeNextSession() {
                       <p className={`text-sm font-medium ${attending === option.value ? "text-[#7dd87d]" : "text-white"}`}>
                         {option.label}
                       </p>
-                      <p className="text-[#4a7c59] text-xs mt-0.5">{option.sub}</p>
+                      <p className="text-[#a8e6a8]/90 text-xs mt-0.5">{option.sub}</p>
                     </div>
                     {attending === option.value && (
                       <CheckCircle2 className="w-5 h-5 text-[#7dd87d] flex-shrink-0" />
@@ -307,9 +308,9 @@ export default function ShapeNextSession() {
             )}
           </Button>
 
-          <p className="text-[#4a7c59] text-xs text-center leading-relaxed">
+          <p className="text-[#a8e6a8]/90 text-xs text-center leading-relaxed">
             Your input goes to Rye and the facilitation team. We only use your email to follow up if you want a reply.{" "}
-            <Link href="/schedule" className="text-[#7dd87d]/80 hover:text-[#7dd87d] underline">
+            <Link href="/schedule" className="text-[#9de89d] hover:text-white underline">
               View the full schedule.
             </Link>
           </p>

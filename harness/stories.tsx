@@ -39,6 +39,10 @@ import Governance from "@/pages/Governance";
 import Tokenomics from "@/pages/Tokenomics";
 import Glossary from "@/pages/Glossary";
 import Bionomics from "@/pages/Bionomics";
+import MapPage from "@/pages/Map";
+import GameMechanics from "@/pages/GameMechanics";
+import ShapeNextSession from "@/pages/ShapeNextSession";
+import InvestorContact from "@/pages/InvestorContact";
 import { WizardRadialMenu } from "@/components/mobile/WizardRadialMenu";
 import Game from "@/pages/Game";
 import Watch from "@/pages/Watch";
@@ -4367,6 +4371,39 @@ export const STORIES: Record<string, Story> = {
     title: "/economy: the bionomics architecture and its first sketch",
     setup: () => { mockData["auth.me"] = null; },
     render: () => <div className="-m-6"><Bionomics /></div>,
+  },
+  "map-page": {
+    title: "/map: the land projects and allies, with their cards",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><MapPage /></div>,
+  },
+  "game-mechanics-page": {
+    title: "/game-mechanics: the game's numbers and what they do",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><GameMechanics /></div>,
+  },
+  "shape-next-session-page": {
+    title: "/shape-next-session: the form for the next session",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><ShapeNextSession /></div>,
+  },
+  "investor-contact-page": {
+    title: "/investor/contact: write to the cooperative's team",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><InvestorContact /></div>,
+  },
+  "profile-page": {
+    title: "/profile: a new Explorer's own profile, signed in",
+    theme: "dark",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["playerProfiles.me"] = {
+        id: 1, userId: 1, displayName: "Ana Ribeiro", bio: "Growing beans and community on the lower terraces.",
+        citizenshipTier: "explorer", isVerified: false, rvoiceBalance: 0, rgenBalance: 0,
+        collaborationStatus: "seeking_collaborators", bioregionId: null, avatarUrl: null,
+      };
+    },
+    render: () => <div className="-m-6"><PlayerProfile /></div>,
   },
   "play-page": {
     title: "/play: ways to play, with its film",
