@@ -87,7 +87,8 @@ function AdminModerationPanel() {
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex gap-1 bg-white/5 rounded-xl p-1 mb-6">
+        {/* Two rows of two on a phone: side by side, the icons lay over the words. */}
+        <div className="grid grid-cols-2 gap-1 bg-white/5 rounded-xl p-1 mb-6 sm:flex">
           {tabs.map((tab) => (
             <button
               key={tab.key}
