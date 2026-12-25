@@ -3384,6 +3384,15 @@ export const STORIES: Record<string, Story> = {
       </div>
     ),
   },
+  "village-os-calls-paused": {
+    title: "/village-os while the live calls are paused",
+    setup: () => { mockData["events.livePause"] = { season2: true, open_access: true }; },
+    render: () => (
+      <div className="-m-6">
+        <VillageOs />
+      </div>
+    ),
+  },
 
   /** The wheel alone, as it looks in the middle of spring. */
   "season-wheel-spring": {
