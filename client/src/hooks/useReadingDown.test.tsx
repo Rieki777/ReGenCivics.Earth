@@ -4,50 +4,77 @@ import { useReadingDown } from "./useReadingDown";
 
 afterEach(cleanup);
 
-function Probe() {
-  return <p>{useReadingDown() ? "away" : "here"}</p>;
+function Probe({ box = false }: { box?: boolean }) {
+  const away = useReadingDown();
+  return (
+    <>
+      <p>{away ? "away" : "here"}</p>
+      {box && <div data-testid="box" />}
+    </>
+  );
 }
 
-/** A page this many pixels tall, read on a screen 800px tall. */
-function pageOf(height: number) {
-  Object.defineProperty(document.documentElement, "scrollHeight", { configurable: true, get: () => height });
-  Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
+const SCREEN = 800;
+
+/** Give an element (the page, or a box in it) a height it scrolls through. */
+function scrolls(el: Element, contentHeight: number, boxHeight = SCREEN) {
+  Object.defineProperty(window, "innerHeight", { configurable: true, value: SCREEN });
+  Object.defineProperty(el, "scrollHeight", { configurable: true, get: () => contentHeight });
+  Object.defineProperty(el, "clientHeight", { configurable: true, get: () => boxHeight });
 }
 
-/** Scroll to y and let the scroll end (the hook reads the way at scrollend). */
-function scrollTo(y: number) {
+/** Scroll el to y and let the scroll end. Scroll events don't bubble; the hook catches them on the way down. */
+function scrollTo(el: Element, y: number) {
   act(() => {
-    Object.defineProperty(window, "scrollY", { configurable: true, value: y });
-    window.dispatchEvent(new Event("scrollend"));
+    Object.defineProperty(el, "scrollTop", { configurable: true, value: y });
+    const target = el === document.documentElement ? document : el;
+    target.dispatchEvent(new Event("scrollend"));
   });
 }
 
 describe("useReadingDown", () => {
+  const page = document.documentElement;
+
   it("steps aside past the first screen of a long page, and comes back on the way up", () => {
-    pageOf(5000);
+    scrolls(page, 5000);
     render(<Probe />);
-    scrollTo(300);
+    scrollTo(page, 300);
     expect(screen.getByText("here")).toBeDefined();
-    scrollTo(900);
+    scrollTo(page, 900);
     expect(screen.getByText("away")).toBeDefined();
-    scrollTo(700);
+    scrollTo(page, 700);
     expect(screen.getByText("here")).toBeDefined();
   });
 
   it("on a short page, steps aside past the first third of what it scrolls", () => {
     // 1100px tall on an 800px screen: it scrolls 300px, so the top is 100px.
-    pageOf(1100);
+    scrolls(page, 1100);
     render(<Probe />);
-    scrollTo(80);
+    scrollTo(page, 80);
     expect(screen.getByText("here")).toBeDefined();
-    scrollTo(250);
+    scrollTo(page, 250);
     expect(screen.getByText("away")).toBeDefined();
   });
 
-  it("stays put on a page that doesn't scroll", () => {
-    pageOf(600);
-    render(<Probe />);
-    scrollTo(0);
+  it("follows a page that scrolls inside a box filling the screen, as the admin does", () => {
+    scrolls(page, SCREEN);
+    render(<Probe box />);
+    const box = screen.getByTestId("box");
+    scrolls(box, 4000, 700);
+    scrollTo(box, 200);
+    expect(screen.getByText("here")).toBeDefined();
+    scrollTo(box, 900);
+    expect(screen.getByText("away")).toBeDefined();
+    scrollTo(box, 600);
+    expect(screen.getByText("here")).toBeDefined();
+  });
+
+  it("ignores a small box scrolling inside the page", () => {
+    scrolls(page, SCREEN);
+    render(<Probe box />);
+    const box = screen.getByTestId("box");
+    scrolls(box, 4000, 200);
+    scrollTo(box, 900);
     expect(screen.getByText("here")).toBeDefined();
   });
 });
