@@ -510,7 +510,11 @@ export function serveStatic(app: Express, buildDir?: string) {
     const unknownRoute = upPath !== null
       ? !isUpPage(upPath) || upUpgrade === "missing"
       : !coreRoute && !matchesAppRoute(reqPath);
-    const isNotFound = unknownRoute || unknownLearnSlug;
+    // The app draws its own "page not found" screen at /404, so the route is
+    // in the app's table. As an address it is a page that does not exist, and
+    // it says so in its status line like any other.
+    const notFoundScreen = upPath === null && reqPath === "/404";
+    const isNotFound = unknownRoute || unknownLearnSlug || notFoundScreen;
 
     // A page that does not exist must not nominate itself as canonical.
     // Unknown Learn slugs point at the hub, which is the real page for that
@@ -520,7 +524,7 @@ export function serveStatic(app: Express, buildDir?: string) {
     const sitePath = upPath ?? reqPath;
     const canonical = unknownLearnSlug
       ? `${BASE_URL}/learn`
-      : unknownRoute || sitePath === "/"
+      : unknownRoute || notFoundScreen || sitePath === "/"
         ? siteOrigin
         : `${siteOrigin}${sitePath}`;
 

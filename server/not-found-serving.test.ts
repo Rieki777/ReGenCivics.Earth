@@ -135,6 +135,27 @@ describe("an address under /.well-known that nothing serves", () => {
   });
 });
 
+describe("the app's own page-not-found screen", () => {
+  // /404 is a route in the app's table, because the app draws that screen
+  // there. As an address it is a page that does not exist.
+  it.each(["/404", "/404/"])("answers 404 for %s, with the app in the body", async (pathname) => {
+    const res = await get(pathname);
+    expect(res.status).toBe(404);
+    expect(res.body).toContain(SHELL_MARKER);
+    expect(res.body).toContain('<div id="root">');
+  });
+
+  it("names the home page as canonical, never itself", async () => {
+    const res = await get("/404");
+    expect(res.body).toContain('<link rel="canonical" href="https://regencivics.earth"');
+    expect(res.body).not.toContain('href="https://regencivics.earth/404"');
+  });
+
+  it.each([CHURCH_HOST, UP_HOST])("answers 404 on %s too", async (host) => {
+    expect((await get("/404", host)).status).toBe(404);
+  });
+});
+
 describe("a file placed in the build's .well-known folder", () => {
   it("answers 200 with its own words, unless its own name starts with a dot", async () => {
     // The second way an address under /.well-known answers 200: the static
