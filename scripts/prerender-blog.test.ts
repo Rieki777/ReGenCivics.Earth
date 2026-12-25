@@ -14,6 +14,7 @@
  * prose was all there, typecheck and the build passed. Only counting the tags
  * catches it, so that is what this does.
  */
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 // @ts-expect-error - plain .mjs script, no type declarations
 import { buildPostHtml, leftoverCode, loadPosts } from "./prerender-blog.mjs";
@@ -131,4 +132,11 @@ describe("the posts a crawler reads", () => {
     expect(html).toContain('<img src="/img/1200/keeper.png.webp" alt="A keeper">');
     expect(html).toContain('<a href="/ship">A link</a>');
   });
+});
+
+it("the sitemap takes its posts from the same file", () => {
+  // It kept a list of its own, and the two newest posts were never on it.
+  const server = readFileSync(new URL("../server/_core/index.ts", import.meta.url), "utf8");
+  expect(server).toContain("...blogPosts.map(p => urlTag(`/blog/${p.slug}`");
+  expect(blogPosts.filter((p) => server.includes(`'${p.slug}'`)).map((p) => p.slug)).toEqual([]);
 });

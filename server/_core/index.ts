@@ -83,6 +83,9 @@ import { cronAuthOk } from "./cronAuth";
 import { healthCheck } from "./health";
 import { initCacheOnStartup, setupCacheShutdownHandlers } from "../cacheInit";
 import path from "path";
+// The posts themselves: the sitemap's own list missed the two newest for months.
+import { blogPosts } from "../../client/src/data/blogPosts";
+import { postDateTime } from "../../client/src/lib/postDate";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -421,27 +424,6 @@ async function startServer() {
       { loc: '/llms-full.txt',           changefreq: 'weekly',  priority: '0.7' },
     ];
 
-    // Static blog post slugs (content is hardcoded in client/src/data/blogPosts.ts)
-    const blogSlugs = [
-      'what-makes-regen-civics-different',
-      'remembering-season-1',
-      'remembering-our-roots',
-      'regen-civics-runs-on-base',
-      'what-if-organizations-met-needs',
-      'great-american-chestnut-abundance',
-      'introducing-games-and-quests',
-      'how-to-apply-for-season-2',
-      'how-to-use-contribution-calculator',
-      'how-to-set-up-player-profile',
-      'getting-investment-through-regen-civics',
-      'what-makes-land-project-good-investment',
-      'claim-your-land-project-or-organisation',
-      'your-seeds-contributions-live-on',
-      'the-regen-ship',
-      'food-producers-first',
-      'more-than-one-honeymoon',
-    ];
-
     // Dynamic DB entries (best-effort, sitemap still serves if DB is down)
     // One entry per project with a live public campaign. /campaign/:id
     // answers a 301 to the project page now, and a sitemap must not list
@@ -465,7 +447,7 @@ async function startServer() {
       '<?xml version="1.0" encoding="UTF-8"?>',
       '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
       ...staticUrls.map(u => urlTag(u.loc, u.changefreq, u.priority)),
-      ...blogSlugs.map(slug => urlTag(`/blog/${slug}`, 'monthly', '0.6')),
+      ...blogPosts.map(p => urlTag(`/blog/${p.slug}`, 'monthly', '0.6', postDateTime(p.date))),
       // Learn hub (docs/planning/LLM_DISCOVERABILITY_PLAN.md Layer 2). Answer-first pages
       // aimed at the query space the visibility panel showed us missing from.
       // Each URL serves full prose + FAQPage JSON-LD via crawler-content.ts.
