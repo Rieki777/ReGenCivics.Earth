@@ -58,6 +58,7 @@ import Ally from "@/pages/Ally";
 import ShipCrewListAction from "@/pages/ship/ShipCrewListAction";
 import { CrewListJoin } from "@/components/ship/CrewListJoin";
 import VillageOs from "@/pages/VillageOs";
+import Network from "@/pages/Network";
 import { SeasonWheel } from "@/components/SeasonWheel";
 import { LivingTreeV2 } from "@/components/LivingTreeV2";
 import { LivingTree, type CapitalScores } from "@/components/LivingTree";
@@ -1417,6 +1418,13 @@ const emailLinkAnswers = (answer: "sent" | "busy") => {
             ? new Response('{"success":true}', { status: 200 })
             : new Response(JSON.stringify({ error: TOO_MANY_REQUESTS }), { status: 429, headers: { "Retry-After": "34" } }),
         );
+};
+
+/** /network asks for the live list of games on mount. Here it gets no list, and keeps the registry's. */
+const networkListAnswersNothing = () => {
+  const real = window.fetch;
+  window.fetch = (input, init) =>
+    String(input) !== "/api/network/games.json" ? real(input, init) : Promise.resolve(new Response("{}", { status: 404 }));
 };
 
 /** Closes the dialog as soon as it opens, to measure the page underneath. */
@@ -3471,6 +3479,21 @@ export const STORIES: Record<string, Story> = {
     render: () => (
       <div className="-m-6">
         <VillageOs />
+      </div>
+    ),
+  },
+
+  /**
+   * /network, as it draws from the registry before the live list answers. Its
+   * "Readable by machines" card says what we publish and what a game can
+   * publish.
+   */
+  network: {
+    title: "/network: the network of games, and its Readable by machines card",
+    setup: networkListAnswersNothing,
+    render: () => (
+      <div className="-m-6">
+        <Network />
       </div>
     ),
   },

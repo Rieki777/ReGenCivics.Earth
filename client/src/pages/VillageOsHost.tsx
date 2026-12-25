@@ -39,6 +39,7 @@ import {
   CONSENT_HOSTING_LINE,
   HOSTING_REQUEST_STATUSES,
   HOSTING_STATUS_LABEL,
+  VILLAGE_OS_HEAD,
   VILLAGE_OS_HOST_PATH,
   VILLAGE_OS_OFFER,
   VILLAGE_OS_PATH,
@@ -147,9 +148,11 @@ export default function VillageOsHost() {
 
   return (
     <PageWrapper>
+      {/* The same title and description the server puts in the HTML it serves, and
+          the same robots tag: noIndex writes VILLAGE_OS_HEAD.hostRobots. */}
       <SEO
-        title="Ask us to host your village | ReGen Civics"
-        description="Accepted Season 2 projects can ask the ReGen Civics team to host their village on Village OS, free. We draft a first version from the application, and the founders choose what goes live."
+        title={VILLAGE_OS_HEAD.hostTitle}
+        description={VILLAGE_OS_HEAD.hostDescription}
         url="https://regencivics.earth/village-os/host"
         noIndex
       />

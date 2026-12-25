@@ -28,6 +28,7 @@ import { JOIN_URL } from "@shared/sessionLinks";
 import {
   AMORA_VILLAGE_URL,
   CORE_DONATE_PAGE_URL,
+  VILLAGE_OS_HEAD,
   VILLAGE_OS_HOST_PATH,
   VILLAGE_OS_OFFER,
   zeffyFormPageUrl,
@@ -271,9 +272,10 @@ export default function VillageOs() {
 
   return (
     <PageWrapper>
+      {/* The same title and description the server puts in the HTML it serves. */}
       <SEO
-        title="Start your own game | ReGen Civics"
-        description="Village OS is an open-source foundation for a village's Game, with an open library of modules. Run it yourself, or ask the team to host it, free for accepted Season 2 projects."
+        title={VILLAGE_OS_HEAD.title}
+        description={VILLAGE_OS_HEAD.description}
         url="https://regencivics.earth/village-os"
       />
 

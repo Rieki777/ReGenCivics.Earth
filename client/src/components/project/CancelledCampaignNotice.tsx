@@ -4,7 +4,8 @@
  * the people who were part of this one (projects.getPublic suggestions).
  */
 import { Link } from "wouter";
-import { placeLine } from "@/lib/placeLine";
+import { placeLine } from "@shared/placeLine";
+import { CAMPAIGN_CANCELLED_LINE } from "@shared/campaignProgress";
 import { ArrowRight, MapPin, Sprout } from "lucide-react";
 import { decodeBasicEntities } from "@shared/htmlText";
 
@@ -28,7 +29,7 @@ export function CancelledCampaignNotice({
   return (
     <section id="cancelled" className="bg-white/95 backdrop-blur rounded-3xl light-form-island p-4 sm:p-6 md:p-8 mb-6 shadow-xl scroll-mt-24">
       <h2 className="text-xl font-bold text-[#1a472a] mb-2" style={{ fontFamily: "var(--font-display)" }}>
-        This campaign has been cancelled.
+        {CAMPAIGN_CANCELLED_LINE}
       </h2>
       {message && (
         <blockquote className="border-l-4 border-[#7dd87d] pl-4 my-4 text-[#1a472a]/85 whitespace-pre-line break-words">

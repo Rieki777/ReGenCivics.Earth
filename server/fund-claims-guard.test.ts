@@ -8,7 +8,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs module, typed loosely on purpose
-import { SUMMARY_SURFACES, findG5, findRetired, findTraction, g5Applies, scannedFiles } from "../scripts/check-fund-claims.mjs";
+import { CONSUMERS, SUMMARY_SURFACES, findG5, findRetired, findTraction, g5Applies, scannedFiles } from "../scripts/check-fund-claims.mjs";
 
 type Finding = { line: number; claim: string; match?: string; text: string };
 
@@ -120,6 +120,15 @@ describe("traction numbers on summary surfaces", () => {
     expect(SUMMARY_SURFACES).toEqual(
       expect.arrayContaining(["client/public/llms.txt", "client/public/llms-full.txt", "client/index.html", "server/_core/crawler-content.ts", "README.md"]),
     );
+  });
+
+  it("holds both files of crawler words on both lists", () => {
+    // The Season pages' words have a file of their own, and it speaks of the
+    // cooperative. Taken off either list, the gate would still print its tick.
+    for (const file of ["server/_core/crawler-content.ts", "server/_core/crawler-season.ts"]) {
+      expect(SUMMARY_SURFACES, file).toContain(file);
+      expect(CONSUMERS, file).toContain(file);
+    }
   });
 });
 

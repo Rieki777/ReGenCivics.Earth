@@ -15,7 +15,7 @@ import { BlurImage } from "@/components/BlurImage";
 import { ShareButtons } from "@/components/ShareButtons";
 import { FollowControl } from "@/components/crowdpool/FollowControl";
 import { cdnImg } from "@/lib/utils";
-import { placeLine } from "@/lib/placeLine";
+import { placeLine } from "@shared/placeLine";
 
 export function ProjectHeader({
   name,

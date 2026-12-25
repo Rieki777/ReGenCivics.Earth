@@ -140,6 +140,95 @@ export type OfferCard = {
   priceBadge?: string;
 };
 
+/** The software in one sentence, the way the Village OS repository describes it. */
+const VILLAGE_OS_LINE =
+  "Free and open source software for running a village: a land project, a co-op, a community of any size.";
+
+/** Who hosting is for, on the hosting card and in the head of /village-os/host. */
+const HOSTED_TAG = "Free for accepted Season 2 projects";
+/** What happens after a founder asks, in the hosting card's notes and the same head. */
+const HOSTED_DRAFT_LINE =
+  "We draft a first version of your village from your Season 2 application. You review it and choose what goes live.";
+
+/*
+ * Sentences the two pages show that the server leaves out of the HTML it
+ * serves (server/_core/crawler-content.ts), whichever way the page's two
+ * switches are set. Each is named here so VILLAGE_OS_HELD_BACK can list it.
+ * The pages keep showing them: nothing a visitor reads changes.
+ */
+
+/**
+ * What the "Run it yourself" card says until the code link switch is on. The
+ * code is already public, so the served words do not say it is still to open.
+ */
+const CODE_OPENS_SOON_LINE = "The code, the setup guide and the starter kit open here soon.";
+
+/**
+ * The note on the "Run it yourself" card that sends a founder to the setup
+ * guide. The served words carry it only once the code link switch is on
+ * (VILLAGE_OS_NEEDS_CODE_LINK): while the switch is off they link to no setup
+ * guide, and the page's line that says one opens soon is held back, so the
+ * note would point a reader at something the words do not give.
+ */
+const SETUP_GUIDE_NOTE =
+  "Give the setup guide to an AI assistant that can run commands on your computer and it walks you through each step. If you're technical, follow it yourself.";
+
+/**
+ * What /village-os says about the software's languages, under "Good to know".
+ * Village OS can be read in Spanish as well as English now, so this sentence
+ * is due new words, and the hosting consent below, which says the same, is
+ * worded with it.
+ */
+const LANGUAGE_FACT = "The software is in English today.";
+
+/**
+ * Who hosts a village, as the pages say it today: the hosting card twice and
+ * the weekly support section once. The three do not name the same host, and
+ * one agreed sentence is due to replace them.
+ */
+const HOSTED_BLURB =
+  "We run your village at its own web address and draft a first version from your Season 2 application.";
+const HOSTED_BY_LINE = "The ReGen Civics team runs your village at its own web address and keeps it updated.";
+const CORE_HOSTING_LINE = "Hosting is provided by CORE as part of our spiritual purpose. We run on donations.";
+/** The last step of the hosting quest, and two facts under "Good to know": the three other sentences about who keeps a hosted village running, and where. */
+const HOSTING_LIVE_STEP = "Your village runs at its own web address. We keep it updated, and you can take it with you any time.";
+const TEAM_READS_FACT = "On hosted villages, our team can read the settings and keys a village stores, so we can keep it running.";
+const KEPT_WHERE_FACT = "Hosted villages are kept with Railway in the United States.";
+
+/** Who a custom build is contracted with, as its card says it today. One agreed sentence is due here too. */
+const CUSTOM_CONTRACT_LINE = "A personal contract with the ReGen Civics team, beside CORE's donation-supported hosting.";
+
+/**
+ * The head of /village-os and /village-os/host: what a browser tab, a search
+ * result and a reader without JavaScript are told these pages are. The
+ * /village-os page sets `title` and `description` itself, and the server puts
+ * the same two in the HTML it serves, with the page's words
+ * (server/_core/crawler-content.ts), so every reader gets one title.
+ *
+ *   - `name` says whose Village OS this is. A page says it on first mention.
+ *   - `line` opens the page's words and is the first sentence of `description`.
+ *   - `description` stays within 160 characters.
+ *   - `product`, `identity` and `category` are for the page's structured data.
+ *   - `hostTitle`, `hostDescription` and `hostRobots` are the head of
+ *     /village-os/host: who hosting is for and what happens after a founder
+ *     asks, in the hosting card's own words. The page is a request form, kept
+ *     out of search. It reads the first two here and passes `noIndex` to the
+ *     app's SEO component, which writes `hostRobots`; the server serves all
+ *     three, so the page a browser ends on has the head it was served with.
+ */
+export const VILLAGE_OS_HEAD = {
+  name: "Village OS by ReGen Civics",
+  product: "Village OS",
+  line: VILLAGE_OS_LINE,
+  title: "Village OS by ReGen Civics: software for running a village",
+  description: `${VILLAGE_OS_LINE} Village OS is developed by ReGen Civics.`,
+  identity: "Village OS by ReGen Civics, the software Amora runs its village on.",
+  category: "Community software",
+  hostTitle: "Ask us to host your village on Village OS | ReGen Civics",
+  hostDescription: `${HOSTED_TAG}. ${HOSTED_DRAFT_LINE}`,
+  hostRobots: "noindex, nofollow",
+} as const;
+
 export const VILLAGE_OS_OFFER = {
   /** Link text on other pages. The /village-os heading is heroTitle. */
   title: "Get your Village OS",
@@ -173,7 +262,7 @@ export const VILLAGE_OS_OFFER = {
     blurb: "Host it on your own server, and change any part of the code.",
     lines: [
       "Village OS is free and open source. Host it on your own server, choose your settings and modules, and change any part of the code.",
-      "Give the setup guide to an AI assistant that can run commands on your computer and it walks you through each step. If you're technical, follow it yourself.",
+      SETUP_GUIDE_NOTE,
       "The software is free. You pay your own hosting provider, and setup needs a computer.",
       "New modules you offer back to the shared Module Library get reviewed and can reach every village.",
     ],
@@ -187,7 +276,7 @@ export const VILLAGE_OS_OFFER = {
   selfReadGuide: "Read the step-by-step guide",
   selfGuideHint:
     "The setup guide is a prompt for an AI assistant that can read files and run commands on your computer, such as Claude Code or any assistant with a terminal. A chat app in your browser can't do the steps. The assistant explains each step, asks before it runs anything, and never asks for your passwords.",
-  selfPending: "The code, the setup guide and the starter kit open here soon.",
+  selfPending: CODE_OPENS_SOON_LINE,
 
   hosted: {
     key: "hosted",
@@ -195,11 +284,11 @@ export const VILLAGE_OS_OFFER = {
     gate: "Gate 2",
     path: "We host it",
     title: "We host it for you",
-    tag: "Free for accepted Season 2 projects",
-    blurb: "We run your village at its own web address and draft a first version from your Season 2 application.",
+    tag: HOSTED_TAG,
+    blurb: HOSTED_BLURB,
     lines: [
-      "The ReGen Civics team runs your village at its own web address and keeps it updated.",
-      "We draft a first version of your village from your Season 2 application. You review it and choose what goes live.",
+      HOSTED_BY_LINE,
+      HOSTED_DRAFT_LINE,
       "Your village's data stays yours. Ask any time and we export it and help you move to your own server.",
       "Hosting is free and never depends on giving.",
     ],
@@ -215,7 +304,7 @@ export const VILLAGE_OS_OFFER = {
     tag: "A paid build",
     /** At a glance. The milestone sentence stays in lines. */
     priceBadge: "A paid build, $20,000",
-    blurb: "A personal contract with the ReGen Civics team, beside CORE's donation-supported hosting.",
+    blurb: CUSTOM_CONTRACT_LINE,
     lines: [
       "For a project that wants its Game designed and built with the core team over a season.",
       "It is a $20,000 build, paid in milestones. You own the result completely.",
@@ -236,7 +325,7 @@ export const VILLAGE_OS_OFFER = {
     lines: [
       "The Church of the Regenerative Earth (CORE) is the spiritual heart of ReGen Civics. We are the Earth, choosing to heal itself.",
       "Setting up a recurring gift to CORE makes you a member of the church, and members join the founders circles.",
-      "Hosting is provided by CORE as part of our spiritual purpose. We run on donations.",
+      CORE_HOSTING_LINE,
       "Each week, Game Creators meet to walk through starting a village on Village OS.",
       "Circles offer spiritual and peer support. For medical or mental health care, please see a licensed professional.",
     ],
@@ -290,13 +379,13 @@ export const VILLAGE_OS_OFFER = {
     { title: "Ask", body: "Sign in, pick your accepted Season 2 application, and tell us a few things about your village." },
     { title: "We draft", body: "A person on our team reads your request and drafts a first version of your village from your application." },
     { title: "You choose", body: "You review the draft, change what you like, and choose what goes live." },
-    { title: "You're live", body: "Your village runs at its own web address. We keep it updated, and you can take it with you any time." },
+    { title: "You're live", body: HOSTING_LIVE_STEP },
   ],
 
   facts: [
-    "The software is in English today.",
-    "On hosted villages, our team can read the settings and keys a village stores, so we can keep it running.",
-    "Hosted villages are kept with Railway in the United States.",
+    LANGUAGE_FACT,
+    TEAM_READS_FACT,
+    KEPT_WHERE_FACT,
   ],
 
   thankYou: {
@@ -324,30 +413,95 @@ export const VILLAGE_OS_OFFER = {
 } as const;
 
 /**
+ * What the server leaves out of the words and the head it serves for
+ * /village-os and /village-os/host, by name, in every state of the page's two
+ * switches (server/crawler-village-os.test.ts holds each one out):
+ *
+ *   - `codeOpensSoon`: the line that says the code is still to open.
+ *   - `languages`: the sentence that says the software is in English.
+ *   - `whoHosts`: the three sentences that say who runs a hosted village,
+ *     and do not name the same host: the hosting card's blurb and first note,
+ *     and the line in the weekly support section.
+ *   - `whoContracts`: the sentence on who a custom build is contracted with.
+ *   - `hostedVillages`: three more sentences about who keeps a hosted
+ *     village running, and where: the last step of the hosting quest ("We
+ *     keep it updated"), and two facts under "Good to know", that our team
+ *     can read what a hosted village stores, and where hosted villages are
+ *     kept. They wait with `whoHosts` for the page's own wording
+ *     (docs/planning/LLM_DISCOVERABILITY_PLAN.md, section 11, item 15).
+ *
+ * A sentence leaves this list when its new words are agreed, and the served
+ * words pick it up from the card it sits on.
+ */
+export const VILLAGE_OS_HELD_BACK = {
+  codeOpensSoon: [CODE_OPENS_SOON_LINE],
+  languages: [LANGUAGE_FACT],
+  whoHosts: [HOSTED_BLURB, HOSTED_BY_LINE, CORE_HOSTING_LINE],
+  whoContracts: [CUSTOM_CONTRACT_LINE],
+  hostedVillages: [HOSTING_LIVE_STEP, TEAM_READS_FACT, KEPT_WHERE_FACT],
+} as const;
+
+const HELD_BACK_LINES: ReadonlySet<string> = new Set<string>(Object.values(VILLAGE_OS_HELD_BACK).flat());
+
+/** A card's notes or a list as the server serves them: the page's own lines, in its order, without the held-back ones. */
+export function servedLines(lines: readonly string[]): string[] {
+  return lines.filter((line) => !HELD_BACK_LINES.has(line));
+}
+
+/**
+ * Sentences the server serves only once the code link switch is on, because
+ * each speaks of something that switch opens. The page shows them in both
+ * states, with its own line about what opens soon beside them.
+ */
+export const VILLAGE_OS_NEEDS_CODE_LINK: readonly string[] = [SETUP_GUIDE_NOTE];
+
+/** servedLines while the code link switch is off: without the sentences that need it on. */
+export function servedLinesWithoutCode(lines: readonly string[]): string[] {
+  return servedLines(lines).filter((line) => !VILLAGE_OS_NEEDS_CODE_LINK.includes(line));
+}
+
+/**
+ * The facts the server serves with the words of /village-os
+ * (server/_core/crawler-content.ts): the page's own list, in its order,
+ * without the held-back ones. While every fact on the page is held back this
+ * list is empty, and the words carry no "Good to know" heading.
+ */
+export const VILLAGE_OS_SERVED_FACTS: readonly string[] = servedLines(VILLAGE_OS_OFFER.facts);
+
+/** What notEligibleCopy returns. */
+export type NotEligibleCopy = {
+  title: string;
+  /** The paragraph the page shows: `hosting`, a space, `selfHost`. */
+  body: string;
+  /** Who hosting is for this season, and how to apply while Season 2 takes applications. */
+  hosting: string;
+  /** The sentence about running Village OS yourself. */
+  selfHost: string;
+  showApply: boolean;
+};
+
+/**
  * What /village-os/host tells a signed-in founder with no accepted Season 2
  * project. Season 2 takes rolling applications only until its crowdpooling
  * round opens (intakeStatus in shared/applicationWindow.ts), so the apply
  * sentence and the apply button show only while that window is open. After
  * it closes, a new applicant can no longer become eligible this season, and
  * the copy points to running Village OS yourself.
+ *
+ * The page shows `body`. Its two parts are also given apart, because the
+ * server serves the sentence about running Village OS yourself only once the
+ * code link switch is on (villageOsHostContent in server/_core/crawler-content.ts).
  */
-export function notEligibleCopy(intake: IntakeStatus = intakeStatus()): { title: string; body: string; showApply: boolean } {
+export function notEligibleCopy(intake: IntakeStatus = intakeStatus()): NotEligibleCopy {
   const title = VILLAGE_OS_OFFER.notEligible.title;
-  if (intake.rolling && intake.openSeason === HOSTING_SEASON) {
-    return {
-      title,
-      body:
-        "Season 2 applications are open and rolling until " +
-        intake.closesOn +
-        ". Apply, and once your project is accepted you can ask us to host your village. You can also run Village OS yourself today.",
-      showApply: true,
-    };
-  }
-  return {
-    title,
-    body: "Hosting this season is for projects accepted into Season 2. You can run Village OS yourself today.",
-    showApply: false,
-  };
+  const rolling = intake.rolling && intake.openSeason === HOSTING_SEASON;
+  const hosting = rolling
+    ? "Season 2 applications are open and rolling until " +
+      intake.closesOn +
+      ". Apply, and once your project is accepted you can ask us to host your village."
+    : "Hosting this season is for projects accepted into Season 2.";
+  const selfHost = rolling ? "You can also run Village OS yourself today." : "You can run Village OS yourself today.";
+  return { title, body: `${hosting} ${selfHost}`, hosting, selfHost, showApply: rolling };
 }
 
 /** Words the free and hosted surfaces never use. The custom card may say it is paid. */

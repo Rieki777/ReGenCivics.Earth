@@ -3,7 +3,13 @@ import {
   buildCampaignTimeline,
   campaignEndsAt,
   computeCampaignProgress,
+  exampleCampaignHead,
+  headDescription,
+  projectPageHead,
+  LAND_PROJECT_LINE,
+  exampleCampaignLine,
   formatCloseDate,
+  isExampleProjectPage,
   moneyShareNote,
   moneySharePct,
   needStatus,
@@ -20,7 +26,7 @@ import {
   type ProgressRow,
 } from "./campaignProgress";
 import { CAPITAL_TYPES } from "./capitals";
-import { CLOSE } from "./crowdpoolCopy";
+import { CLOSE, EXAMPLE_BANNER } from "./crowdpoolCopy";
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const fmt = (n: number) => usd.format(n);
@@ -468,6 +474,8 @@ describe("bars, summary, share line and timeline", () => {
       "Harmony Valley is crowdpooling on ReGen Civics. 4 needs still open. 1 role, 1 thing, 1 shift, 1 session.",
     );
     expect(shareLine("Harmony Valley", compute({ campaign: { isDemo: 1 } }))).toBe("Harmony Valley is an example campaign on ReGen Civics.");
+    // The same line names an example on its page for a reader without JavaScript.
+    expect(exampleCampaignLine("Harmony Valley")).toBe(shareLine("Harmony Valley", compute({ campaign: { isDemo: 1 } })));
   });
 
   it("builds one timeline, newest first, with the close date ahead on top", () => {
@@ -654,5 +662,210 @@ describe("a campaign that closed without completing (status closed, 0264)", () =
     });
     expect(entries.map((e) => e.text)).toEqual(["Crowdpooling closed. It didn't complete.", "Campaign opened"]);
     expect(entries[0]).toMatchObject({ kind: "closed", at: "2026-11-30T00:00:00.000Z", upcoming: false });
+  });
+});
+
+describe("the head of an example campaign's page", () => {
+  // The page sets this head and the server serves it, so it is built once here.
+  it("titles the page with the example line, without its full stop", () => {
+    const head = exampleCampaignHead("Harmony Valley", "A village on a hill.");
+    expect(head.title).toBe("Harmony Valley is an example campaign on ReGen Civics");
+    expect(`${head.title}.`).toBe(exampleCampaignLine("Harmony Valley"));
+    expect(head.title).not.toMatch(/^Contribute to/);
+    // A name stored with a space around it gives the same title.
+    expect(exampleCampaignHead("  Harmony Valley ", "").title).toBe(head.title);
+  });
+
+  it("opens the description with the example banner, then the campaign's own text, piece by piece", () => {
+    expect(exampleCampaignHead("Harmony Valley", "A village on a hill. It needs hands and tools.").description).toBe(
+      `${EXAMPLE_BANNER} A village on a hill. It needs hands and tools.`,
+    );
+    // Line breaks and runs of spaces in the text read as one space.
+    expect(exampleCampaignHead("Harmony Valley", "  A village on a hill.\n\nIt needs   hands and tools. ").description).toBe(
+      `${EXAMPLE_BANNER} A village on a hill. It needs hands and tools.`,
+    );
+  });
+
+  it("stops at the last whole piece that fits in 160 characters", () => {
+    const long =
+      "A village of 2.5 hectares. It grows food for forty households across three terraces and a nursery, and it runs a weekly market. It needs hands.";
+    const head = exampleCampaignHead("Harmony Valley", long);
+    // The full stop inside 2.5 ends no piece, and the second piece would pass 160.
+    expect(head.description).toBe(`${EXAMPLE_BANNER} A village of 2.5 hectares.`);
+    expect(head.description.length).toBeLessThanOrEqual(160);
+    expect(exampleCampaignHead("Harmony Valley", "Come and see! Is it real? No... it is made up.").description).toBe(
+      `${EXAMPLE_BANNER} Come and see! Is it real? No... it is made up.`,
+    );
+  });
+
+  it("is the banner alone when there is no text, or no stop in it to end a piece", () => {
+    for (const text of ["", null, undefined, "   ", "A village on a hill"]) {
+      expect(exampleCampaignHead("Harmony Valley", text).description, String(text)).toBe(EXAMPLE_BANNER);
+    }
+    // Words after the last full stop are left off.
+    expect(exampleCampaignHead("Harmony Valley", "A village on a hill. It needs hands and").description).toBe(
+      `${EXAMPLE_BANNER} A village on a hill.`,
+    );
+  });
+
+  it("keeps a piece that fills the 160 characters exactly, and drops one a character longer", () => {
+    const room = 160 - EXAMPLE_BANNER.length - 1;
+    const fits = `${"x".repeat(room - 1)}.`;
+    expect(exampleCampaignHead("Harmony Valley", `${fits} More.`).description).toBe(`${EXAMPLE_BANNER} ${fits}`);
+    expect(exampleCampaignHead("Harmony Valley", `${fits} More.`).description).toHaveLength(160);
+    expect(exampleCampaignHead("Harmony Valley", `x${fits} More.`).description).toBe(EXAMPLE_BANNER);
+  });
+
+  it("reads only the opening of a long text, and takes no piece that is cut off there", () => {
+    // A long text with no full stop in it. Read whole, the walk over it takes
+    // seconds, in the server's answer and again in the reader's browser.
+    const long = "word ".repeat(40_000);
+    const started = Date.now();
+    expect(exampleCampaignHead("Harmony Valley", long).description).toBe(EXAMPLE_BANNER);
+    expect(Date.now() - started).toBeLessThan(1000);
+    // A short first sentence is still found at the start of a long text.
+    expect(exampleCampaignHead("Harmony Valley", `It needs hands. ${long}`).description).toBe(`${EXAMPLE_BANNER} It needs hands.`);
+    // A full stop that ends nothing, where the room runs out and where the
+    // opening is cut: neither is the end of a piece.
+    const room = 160 - EXAMPLE_BANNER.length - 1;
+    expect(exampleCampaignHead("Harmony Valley", `${"x".repeat(room - 1)}.5 more.`).description).toBe(EXAMPLE_BANNER);
+    expect(exampleCampaignHead("Harmony Valley", `${"a".repeat(159)}.5 hectares of it. The end.`).description).toBe(EXAMPLE_BANNER);
+  });
+
+  it("is written without a lookbehind, which older Safari cannot read", async () => {
+    // This module is in the page's bundle. A lookbehind in it would stop the
+    // whole bundle from loading on Safari before 16.4.
+    const { readFileSync } = await import("node:fs");
+    const { fileURLToPath } = await import("node:url");
+    const source = readFileSync(fileURLToPath(new URL("./campaignProgress.ts", import.meta.url)), "utf8");
+    const code = source
+      .split("\n")
+      .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
+      .join("\n");
+    expect(code).not.toMatch(/\(\?<[=!]/);
+  });
+});
+
+describe("a description for a page's head, piece by piece", () => {
+  const LIMIT = 160;
+
+  it("is the lead, then whole pieces of the text for as long as they fit", () => {
+    expect(headDescription("2 needs still open.", "A village on a hill. It needs hands and tools.")).toBe(
+      "2 needs still open. A village on a hill. It needs hands and tools.",
+    );
+    expect(headDescription("", "A village on a hill. It needs hands and tools.")).toBe("A village on a hill. It needs hands and tools.");
+    expect(headDescription("  2 needs still open. ", null)).toBe("2 needs still open.");
+    expect(headDescription("", "")).toBe("");
+  });
+
+  it("never ends inside a word, and is never cut to length", () => {
+    const text =
+      "Spring capture and storage for the market garden, with two new tanks and a gravity line to the orchard terraces. It also pays for the nursery roof and a tool library for the neighbours.";
+    const lead = "2 needs still open. 1 role, 1 thing.";
+    // Cut at 160 characters, the old description ended inside a word.
+    expect(`${lead} ${text}`.slice(0, LIMIT)).toMatch(/[a-z]$/);
+    expect(`${lead} ${text}`[LIMIT]).toMatch(/[a-z]/);
+    const described = headDescription(lead, text);
+    expect(described).toBe(`${lead} Spring capture and storage for the market garden, with two new tanks and a gravity line to the orchard terraces.`);
+    expect(described.length).toBeLessThanOrEqual(LIMIT);
+    expect(described).toMatch(/\.$/);
+  });
+
+  it("is the lead alone when the first piece does not fit, and empty with no lead", () => {
+    const long = `${"word ".repeat(40).trim()}.`;
+    expect(long.length).toBeGreaterThan(LIMIT);
+    expect(headDescription("Every need is met.", long)).toBe("Every need is met.");
+    expect(headDescription("", long)).toBe("");
+    expect(headDescription("", "No stop in this text at all")).toBe("");
+  });
+
+  it("takes an abbreviation's full stop for the end of a piece, so a description can end on one", () => {
+    // The walk goes by stops. It does not know a word from an abbreviation.
+    const lead = `${"x".repeat(139)}.`;
+    expect(headDescription(lead, "Founded by Dr. Rivera in the year the valley flooded.")).toBe(`${lead} Founded by Dr.`);
+    expect(headDescription("", "It covers approx. 40 hectares of the valley.")).toBe("It covers approx. 40 hectares of the valley.");
+    // With room for the rest of the sentence, nothing shows.
+    expect(headDescription("", "Founded by Dr. Rivera in 2019. It needs hands.")).toBe("Founded by Dr. Rivera in 2019. It needs hands.");
+  });
+
+  it("reads one character past the limit, so a stop at the very end of what fits is read with what follows it", () => {
+    // 160 characters ending on a stop, with more text after a space: a whole piece.
+    const exact = `${"a".repeat(LIMIT - 1)}.`;
+    expect(headDescription("", `${exact} More.`)).toBe(exact);
+    expect(headDescription("", exact)).toBe(exact);
+    // The same 160 characters where the stop is the point in "2.5": no piece ends there.
+    expect(headDescription("", `${"a".repeat(LIMIT - 1)}.5 hectares of it. The end.`)).toBe("");
+    // One character longer never fits.
+    expect(headDescription("", `a${exact} More.`)).toBe("");
+  });
+});
+
+describe("the head of a real project's page", () => {
+  const TEXT = "A village on a hill. It needs hands and tools.";
+  const OPEN_LINE = "2 needs still open. 1 role, 1 thing.";
+
+  it("asks for contributions while the campaign it leads with is open for offers", () => {
+    const head = projectPageHead("Cedar Ridge", { campaign: { status: "active", openLine: OPEN_LINE, text: TEXT } });
+    expect(head).toEqual({ title: "Contribute to Cedar Ridge | ReGen Civics", description: `${OPEN_LINE} ${TEXT}` });
+  });
+
+  it("is titled by the project's name when it has no campaign", () => {
+    for (const page of [undefined, {}, { campaign: null }, { place: "Lane County, Oregon" }]) {
+      const head = projectPageHead("Oak Hollow", page);
+      expect(head.title).toBe("Oak Hollow | ReGen Civics");
+      expect(head.title).not.toMatch(/Contribute/);
+    }
+    expect(projectPageHead("  Oak Hollow ").title).toBe("Oak Hollow | ReGen Civics");
+  });
+
+  it.each(["completed", "funded", "closed", "cancelled", "draft", "pending_review", "", null, undefined])(
+    "is titled by the project's name when its campaign is %j, and counts no open needs",
+    (status) => {
+      const head = projectPageHead("Cedar Ridge", { campaign: { status, openLine: OPEN_LINE, text: TEXT } });
+      expect(head.title).toBe("Cedar Ridge | ReGen Civics");
+      // The campaign's own text still describes the page.
+      expect(head.description).toBe(TEXT);
+      expect(head.description).not.toMatch(/still open/);
+    },
+  );
+
+  it("with no campaign text, describes the page by its name, its place and what it is", () => {
+    expect(LAND_PROJECT_LINE).toBe("A land project on ReGen Civics");
+    expect(projectPageHead("Rainbow Bridge", { place: "Guanacaste Province, Costa Rica" }).description).toBe("Rainbow Bridge. Guanacaste Province, Costa Rica. A land project on ReGen Civics.");
+    // A name that ends in a full stop does not double it, and a place that is not there is left out.
+    expect(projectPageHead("Oak Hollow Ltd.", { place: "Lane County, Oregon." }).description).toBe("Oak Hollow Ltd. Lane County, Oregon. A land project on ReGen Civics.");
+    for (const place of ["", "  ", null, undefined]) expect(projectPageHead("Oak Hollow Ltd.", { place }).description).toBe("Oak Hollow Ltd. A land project on ReGen Civics.");
+    // A place that says little still reads as a land project's page.
+    expect(projectPageHead("Tabi", { place: "Various" }).description).toBe("Tabi. Various. A land project on ReGen Civics.");
+    // Nothing else describes it. The server once added the project's type
+    // here, which the page is not given, so the description changed once the
+    // page had loaded.
+    expect(projectPageHead("Oak Hollow", { place: "Oregon", facts: ["Project type: Mature"] } as never).description).toBe("Oak Hollow. Oregon. A land project on ReGen Civics.");
+    // An open campaign with no needs listed and no text falls back the same way.
+    expect(projectPageHead("Cedar Ridge", { place: "Oregon", campaign: { status: "active", openLine: null, text: "" } }).description).toBe("Cedar Ridge. Oregon. A land project on ReGen Civics.");
+  });
+
+  it("ends a long campaign text on a whole piece", () => {
+    const long = "Spring capture and storage for the market garden, with two new tanks and a gravity line to the orchard terraces. It also pays for the nursery roof.";
+    const head = projectPageHead("Cedar Ridge", { campaign: { status: "active", openLine: OPEN_LINE, text: long } });
+    expect(head.description).toBe(`${OPEN_LINE} Spring capture and storage for the market garden, with two new tanks and a gravity line to the orchard terraces.`);
+    expect(head.description.length).toBeLessThanOrEqual(160);
+  });
+});
+
+describe("whether a project's page reads as an example", () => {
+  const example = { progress: compute({ campaign: { isDemo: 1 } }) };
+  const real = { progress: compute() };
+
+  it("does when the campaign it leads with is an example, or every campaign it shows is one", () => {
+    expect(isExampleProjectPage({ project: { isDemo: false }, front: example })).toBe(true);
+    expect(isExampleProjectPage({ project: { isDemo: true }, front: example })).toBe(true);
+    expect(isExampleProjectPage({ project: { isDemo: true }, front: null })).toBe(true);
+  });
+
+  it("does not for a real campaign, or for a project with no campaign yet", () => {
+    expect(isExampleProjectPage({ project: { isDemo: false }, front: real })).toBe(false);
+    expect(isExampleProjectPage({ project: { isDemo: false }, front: null })).toBe(false);
+    expect(isExampleProjectPage({ project: {} })).toBe(false);
   });
 });
