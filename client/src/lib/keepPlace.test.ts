@@ -87,6 +87,8 @@ it("goes by the words that stood there, when the page above them has another hei
   main.append(passage("She is a regenerative pirate ship.", () => 2_000 - window.scrollY), passage("You come aboard by booking a voyage.", () => 3_120 - above - window.scrollY));
   scrolledTo(3_000);
   keepPlace();
+  // The words themselves aren't written down: they can be somebody's message.
+  expect(JSON.stringify({ ...sessionStorage })).not.toContain("voyage");
   scrolledTo(0);
   above = 400;
   height = 9_000;

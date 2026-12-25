@@ -30,16 +30,18 @@ const screensDown = () => window.scrollY / Math.max(1, window.innerHeight);
 /** Reading, and not only just arrived: on screen, and most of a screen or more down the page. */
 export const isReading = (): boolean => onScreen() && screensDown() > 0.8;
 
-interface Place { path: string; y: number; words?: { n: number; text: string; top: number } }
+interface Place { path: string; y: number; words?: { n: number; mark: number; top: number } }
 
 const passages = () => document.querySelectorAll<HTMLElement>("main :is(p, li, h2, h3)");
 const start = (el: Element) => (el.textContent ?? "").trim().slice(0, 60);
+/** A number to know the words by. Not the words: they can be somebody's message. */
+const markOf = (el: Element) => [...start(el)].reduce((sum, letter) => (sum * 33 + letter.codePointAt(0)!) >>> 0, 5381);
 /** The first passage that begins on the screen. */
 function firstWords(): Place["words"] {
   const all = passages();
   for (let n = 0; n < all.length; n++) {
     const { top, height } = all[n]!.getBoundingClientRect();
-    if (height > 0 && top >= 0 && top < window.innerHeight && start(all[n]!).length > 12) return { n, text: start(all[n]!), top: Math.round(top) };
+    if (height > 0 && top >= 0 && top < window.innerHeight && start(all[n]!).length > 12) return { n, mark: markOf(all[n]!), top: Math.round(top) };
   }
   return undefined;
 }
@@ -64,7 +66,7 @@ function takePlace(): Place | null {
 /** How far down the page the kept words want it now. */
 function wantedAt({ y, words }: Place): number {
   const el = words && passages()[words.n];
-  if (!el || start(el) !== words.text) return y;
+  if (!el || markOf(el) !== words.mark) return y;
   const { top, height } = el.getBoundingClientRect();
   return height > 0 ? Math.round(window.scrollY + top - words.top) : y;
 }
