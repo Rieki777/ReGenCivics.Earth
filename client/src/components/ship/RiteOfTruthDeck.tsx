@@ -15,6 +15,7 @@ import { Flame, Sparkles, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { shipImg } from "@/pages/ship/shipShared";
 import { RITE_OF_TRUTH_CARDS, RITE_DECK_SIZE, type RiteCard } from "@/data/riteOfTruthCards";
+import { pictureSet } from "@/lib/utils";
 
 const STORAGE_KEY = "ship.rite-of-truth.v1";
 
@@ -147,7 +148,7 @@ function RiteCardFace({ card }: { card: RiteCard }) {
           </div>
         ) : (
           <img
-            src={shipImg(card.image)}
+            {...pictureSet(shipImg(card.image), { phone: "100vw", computer: "384px" })}
             alt={`Oracle card: ${card.title}`}
             loading="lazy"
             onError={() => setImgErr(true)}

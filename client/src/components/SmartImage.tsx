@@ -10,12 +10,14 @@
  */
 import { useState } from "react";
 import { Leaf } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, pictureSet, type Drawn } from "@/lib/utils";
 
 export interface SmartImageProps
   extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, "onError"> {
   src: string;
   alt: string;
+  /** How wide it is drawn, so each screen gets the size that fits. */
+  drawn?: Drawn;
   /** Optional replacement image used before the branded placeholder. */
   fallbackSrc?: string;
   /** Aspect ratio helper, e.g. "16/9" or "3/4". Applied as Tailwind aspect. */
@@ -25,6 +27,7 @@ export interface SmartImageProps
 export function SmartImage({
   src,
   alt,
+  drawn,
   fallbackSrc,
   className,
   ratioClassName,
@@ -75,7 +78,7 @@ export function SmartImage({
         <div className="absolute inset-0 bg-[#16291d] motion-safe:animate-pulse" aria-hidden="true" />
       )}
       <img
-        src={currentSrc}
+        {...(drawn ? pictureSet(currentSrc, drawn) : { src: currentSrc })}
         alt={alt}
         loading={loading}
         decoding={decoding}

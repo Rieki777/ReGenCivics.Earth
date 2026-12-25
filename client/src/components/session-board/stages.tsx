@@ -54,6 +54,7 @@ import { useBoardClock } from "./useBoardClock";
 import { useSeasonSchedule } from "@/hooks/useSeasonSchedule";
 import { Link } from "wouter";
 import { BoardMic, Chips, NEW_TAB, QuickAdd, SlideLine, SpokenLine, StageHead, plural, speakLabel } from "./week3/parts";
+import { pictureSet } from "@/lib/utils";
 
 export { CheckIn } from "./week3/CheckIn";
 export { PromptStage } from "./week3/PromptStage";
@@ -491,7 +492,7 @@ function AmoraCircles() {
       ) : (
         <a className="sb-amora-shot" href={AMORA_CIRCLES_URL} target="_blank" rel="noopener noreferrer">
           <img
-            src="/images/session-board/amora-circles-map.webp"
+            {...pictureSet("/images/session-board/amora-circles-map.webp", { phone: "100vw", computer: "900px" })}
             width={1600}
             height={1075}
             loading="lazy"
@@ -520,7 +521,7 @@ function RoleCardsPreview() {
         <figure className="sb-rolecard">
           <a href="/images/session-board/role-card-seat.webp" target="_blank" rel="noopener noreferrer">
             <img
-              src="/images/session-board/role-card-seat.webp"
+              {...pictureSet("/images/session-board/role-card-seat.webp", { phone: "100vw", computer: "700px" })}
               width={1648}
               height={1504}
               loading="lazy"
@@ -534,7 +535,7 @@ function RoleCardsPreview() {
         <figure className="sb-rolecard">
           <a href="/images/session-board/role-card-proposal.webp" target="_blank" rel="noopener noreferrer">
             <img
-              src="/images/session-board/role-card-proposal.webp"
+              {...pictureSet("/images/session-board/role-card-proposal.webp", { phone: "100vw", computer: "400px" })}
               width={752}
               height={1596}
               loading="lazy"

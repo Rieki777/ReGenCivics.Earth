@@ -14,7 +14,7 @@
 import { useEffect, useRef, useState, useMemo, useCallback, memo } from "react";
 import { MapPin, Leaf, Building2, ExternalLink, Globe, ChevronDown, ChevronUp, Sprout, Search, AlertCircle, Filter, X, MessageCircle } from "lucide-react";
 import { trpc } from "@/lib/trpc";
-import { cdnImg } from "@/lib/utils";
+import { cdnImg, pictureSet } from "@/lib/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { isTextEntry } from "@/lib/stillWhileTyping";
 import { Link } from "wouter";
@@ -673,7 +673,7 @@ const EntityCard = memo(function EntityCard({
       {entity.image && (
         <div className={`w-full overflow-hidden ${isSelected ? 'h-36' : 'h-24'} transition-all duration-300`}>
           <img
-            src={entity.image}
+            {...pictureSet(entity.image, { phone: "100vw", computer: "300px" })}
             alt={entity.name}
             className="w-full h-full object-cover"
             loading="lazy"
@@ -1081,7 +1081,7 @@ export default function GlobeMap({ fullPage = false }: { fullPage?: boolean }) {
 
         const globe = new Globe(targetEl)
           .globeImageUrl("/globe/earth-blue-marble.jpg")
-          .bumpImageUrl("/globe/earth-topology.png")
+          .bumpImageUrl(cdnImg("/globe/earth-topology.png", 2400))
           .backgroundImageUrl("/globe/night-sky.png")
           .showAtmosphere(true)
           .atmosphereColor("#4a7c59")

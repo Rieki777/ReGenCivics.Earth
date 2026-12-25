@@ -13,6 +13,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { originalOfPicture } from "@shared/pictureAddress";
 import Season2 from "./Season2";
 
 vi.mock("@/components/AnimatedSection", () => ({
@@ -170,7 +171,7 @@ describe("Season2 page", () => {
 
   it("shows the ReGen Game path map on the roadmap", () => {
     const img = screen.getByAltText(/ReGen Game path map/i) as HTMLImageElement;
-    expect(img.getAttribute("src")).toBe("/season2/game-journey.jpg");
+    expect(originalOfPicture(img.getAttribute("src")!)).toBe("/season2/game-journey.jpg");
     // The old portrait art was capped at 280px; the journey map runs full width.
     expect(img.className).toMatch(/w-full/);
     expect(img.className).not.toMatch(/max-w-\[280px\]/);

@@ -11,6 +11,7 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { shipImg } from "@/pages/ship/shipShared";
+import { pictureSet, cdnImg } from "@/lib/utils";
 
 export type CarouselPhoto = { name: string; label: string; alt: string };
 
@@ -55,7 +56,7 @@ function CarouselCard({ photo, onOpen }: { photo: CarouselPhoto; onOpen: () => v
         <span className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#2f5d3a] via-[#4a7c59] to-[#d4a574] text-white/70 text-3xl" aria-hidden="true">⚓</span>
       ) : (
         <img
-          src={shipImg(photo.name)}
+          {...pictureSet(shipImg(photo.name), { phone: "300px", computer: "340px" }, [320, 480, 640, 800])}
           alt={photo.alt}
           loading="lazy"
           onError={() => setErr(true)}
@@ -109,7 +110,7 @@ export function ShipPhotoCarousel({ photos, title, helper }: { photos: CarouselP
             <X className="w-6 h-6" aria-hidden="true" />
           </button>
           <figure className="max-w-5xl max-h-full flex flex-col items-center" onClick={(e) => e.stopPropagation()}>
-            <img src={shipImg(open.name)} alt={open.alt} className="max-w-full max-h-[85vh] object-contain rounded-lg shadow-2xl" />
+            <img src={cdnImg(shipImg(open.name), 1600)} alt={open.alt} className="max-w-full max-h-[85vh] object-contain rounded-lg shadow-2xl" />
             <figcaption className="mt-3 text-center text-white/90 text-sm">{open.label}</figcaption>
           </figure>
         </div>

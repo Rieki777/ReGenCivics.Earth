@@ -37,7 +37,7 @@ import { BackButton } from "@/components/BackButton";
 import { RelatedContent, relatedContentMap } from "@/components/RelatedContent";
 import { PageWrapper } from "@/components/PageWrapper";
 import { trpc } from '@/lib/trpc';
-import { cdnImg } from "@/lib/utils";
+import { pictureSet } from "@/lib/utils";
 import { useAuth } from '@/_core/hooks/useAuth';
 import { CalendarCta } from "@/components/CalendarCta";
 import { CalendarFeedUrls } from "@/components/CalendarFeedUrls";
@@ -399,7 +399,7 @@ export default function Schedule() {
       <section className="relative min-h-[50vh] flex items-center justify-center overflow-hidden">
         <div className="absolute inset-0">
           <img
-            src={cdnImg("https://assets.regencivics.earth/MnRHvgPyBDbKYbay.jpg")}
+            {...pictureSet("https://assets.regencivics.earth/MnRHvgPyBDbKYbay.jpg", { phone: "400px", computer: "100vw" })}
             alt="Community Gathering"
             className="w-full h-full object-cover"
             width="1920"
