@@ -14,6 +14,7 @@ Last reviewed: 2026-06-30 (full codebase re-audit; corrections tagged `2026-06-3
 - Every tRPC procedure is explicitly `publicProcedure`, `protectedProcedure`, or `adminProcedure`. Defaults nothing.
 - `ctx.user.id` is the only legitimate user identifier source server-side. Procedures that take `userId` from input are an authz hole; we grep for them at audit time.
 - `auth.me` is intentionally public so signed-out visitors don't get UNAUTHORIZED on every page mount. `auth.logout` is public so a corrupt-cookie user can recover. All other auth procedures are protected.
+- One rule and one list for what anybody may read of a land project's application (2026-12-25): nothing before it is accepted (`shared/projectStatus.ts`), and then the fields in `server/lib/public-projects.ts`. The project's page, the map's detail view and the public feed all follow it, and the form tells applicants the same.
 
 **Open / monitored**:
 - Recurring grep audit for `userId` reads from `input` vs `ctx`. Last clean: 2026-04-25 audit (item 8 in the audit doc).

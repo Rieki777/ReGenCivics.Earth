@@ -1,0 +1,41 @@
+/** What anybody may read of an application, and from when. */
+import { describe, expect, it } from "vitest";
+import type { Application } from "../drizzle/schema";
+import { federationProjects, publicProjectDetail } from "./lib/public-projects";
+
+const application = (status: string) => ({
+  id: 31, userId: 7, stewardUserId: 8, status, projectName: "Hill Farm", projectType: "early_stage", location: "Puna", country: "USA",
+  vision: "Food for the valley", teamDescription: "Three families", regenerativePractices: "Agroforestry", timeCommitment: "Two days a week",
+  websiteUrl: "https://hill.example", videoUrl: null, impactData: null, submittedAt: new Date("2026-12-20T00:00:00Z"),
+  fundingNeeds: "PRIVATE 40,000 for a well", currentFunding: "PRIVATE savings", additionalNotes: "PRIVATE we are splitting up",
+  companionTranscript: "PRIVATE talk", documentsUrl: "https://private.example/deck", latitude: "19.4", longitude: "-155",
+}) as unknown as Application;
+
+describe("the map's detail view and the public feed", () => {
+  it.each(["draft", "submitted", "under_review", "changes_requested", "rejected", "inactive"])("say nothing about an application that is %s", (status) => {
+    expect(publicProjectDetail(application(status))).toBeNull();
+    expect(federationProjects([application(status)])).toEqual([]);
+  });
+
+  it.each(["approved", "active"])("describe a project that is %s, without what was written for the team", (status) => {
+    const detail = publicProjectDetail(application(status));
+    expect(detail).toMatchObject({ projectName: "Hill Farm", vision: "Food for the valley", websiteUrl: "https://hill.example" });
+    const [listed] = federationProjects([application(status)]);
+    expect(listed).toMatchObject({ name: "Hill Farm", profileUrl: "https://regencivics.earth/project/31-hill-farm" });
+    expect(JSON.stringify([detail, listed])).not.toMatch(/PRIVATE|private\.example|"userId"|"stewardUserId"|latitude/);
+  });
+
+  it("the fields are these: adding one is a decision, and the form has to tell people", () => {
+    expect(Object.keys(publicProjectDetail(application("approved"))!)).toEqual([
+      "id", "projectName", "projectType", "location", "country", "vision", "landStatus", "teamSize", "teamDescription",
+      "projectSizeHectares", "currentPeopleCount", "currentHouseholdCount", "intendedPeopleCount", "intendedHouseholdCount",
+      "mixedUse", "meetingFrequency", "dietaryPatterns", "regenerativePractices", "governanceApproach", "communityEngagement",
+      "timeCommitment", "websiteUrl", "videoUrl", "projectStatus", "endorsementCount", "contributionCount", "submittedAt",
+    ]);
+  });
+
+  it("nobody's application is there when there is none", () => {
+    expect(publicProjectDetail(null)).toBeNull();
+    expect(publicProjectDetail(undefined)).toBeNull();
+  });
+});
