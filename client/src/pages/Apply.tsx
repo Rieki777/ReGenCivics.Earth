@@ -159,12 +159,23 @@ export function formDataFromApplication(app: Record<string, any>): FormData {
 const isBlank = (v: unknown) =>
   v === null || v === undefined || v === "" || v === 0 || (Array.isArray(v) && v.length === 0);
 
+/** The boxes with room for two answers. Needs and offers take 2,000 letters at most, so theirs aren't put together. */
+const LONG = new Set<keyof FormData>([
+  "vision", "teamDescription", "regenerativePractices", "governanceApproach", "communityEngagement",
+  "timeCommitment", "currentFunding", "fundingNeeds", "additionalNotes",
+]);
+const CREATE_WRITES: Partial<FormData> = { projectType: "early_stage", landStatus: "seeking", teamSize: 1 };
+/** Two answers to one question, the first on top, unless one holds the other already. */
+const bothOf = (first: string, second: string) =>
+  first.includes(second.trim()) ? first : second.includes(first.trim()) ? second : `${first.trimEnd()}\n\n${second.trimStart()}`;
+
 const bothLists = (theirs: UploadedFile[], mine: UploadedFile[]) => [...theirs, ...mine.filter((one) => !theirs.some((other) => other.url === one.url))];
 
 /**
  * The server's row is the record, and the browser's copy brings the words that
  * never reached it, a cleared answer included. When somebody has written on
- * another device since, their words stand where both have some.
+ * another device since, their answer stands where both have one, and of two
+ * long texts both stay.
  *
  * A copy from before copies said what was unsaved, and whose they are, is all
  * there is of some people's words, so it still counts: field by field, and not
@@ -183,6 +194,8 @@ export function mergeDrafts(server: FormData, copy: ApplyCopy | null, serverUpda
       out.documents = newer ? files : bothLists(server.documents, files);
     } else if (newer || (isBlank(server[key]) && !isBlank(mine[key]))) {
       (out as any)[key] = mine[key] ?? INITIAL_FORM_DATA[key];
+    } else if (copy.unsaved && LONG.has(key) && typeof mine[key] === "string" && !isBlank(mine[key])) {
+      (out as any)[key] = bothOf(mine[key] as string, server[key] as string);
     }
   }
   return out;
@@ -191,16 +204,30 @@ export function mergeDrafts(server: FormData, copy: ApplyCopy | null, serverUpda
 /**
  * An application that turns out to exist while this page is open, and what the
  * page holds. What was written here wins, everything else comes from the row,
- * and the documents of both stay.
+ * and the documents of both stay. Of two long answers to one question both
+ * stay, or an evening's writing on the phone was gone with one press.
  */
-export function takeIn(row: FormData, here: FormData, writtenHere: ReadonlySet<string>): FormData {
-  const out: FormData = { ...row };
+export function takeIn(row: FormData, here: FormData, writtenHere: ReadonlySet<string>): { form: FormData; bothTexts: boolean; mineStays: boolean } {
+  const form: FormData = { ...row };
+  let bothTexts = false, mineStays = false;
   for (const key of FIELDS()) {
     if (key === "documents" || isBlank(here[key])) continue;
-    if (writtenHere.has(key) || isBlank(row[key])) (out as any)[key] = here[key];
+    if (isBlank(row[key])) { (form as any)[key] = here[key]; continue; }
+    if (!writtenHere.has(key) || JSON.stringify(row[key]) === JSON.stringify(here[key])) continue;
+    if (LONG.has(key)) {
+      const text = bothOf(here[key] as string, row[key] as string);
+      (form as any)[key] = text;
+      bothTexts ||= text !== here[key] && text !== row[key];
+    } else {
+      (form as any)[key] = here[key];
+      // What applications.create puts there by itself is nobody's answer.
+      mineStays ||= row[key] !== CREATE_WRITES[key];
+    }
   }
-  out.documents = bothLists(row.documents, here.documents);
-  return out;
+  // A place keeps its own pin, or this page's town stood at the other's coordinates.
+  if (form.location !== row.location) Object.assign(form, { latitude: here.latitude, longitude: here.longitude, country: here.country });
+  form.documents = bothLists(row.documents, here.documents);
+  return { form, bothTexts, mineStays };
 }
 
 /** What the server is told for an answer that was cleared, where a row can't be without one. */
@@ -238,10 +265,14 @@ const rowTime = (app: Record<string, any>) => new Date(app.updatedAt).getTime() 
 /** A save that stopped because the application was already there. Its answers are on the page now. */
 class CameTogether extends Error {
   data = { code: "CONFLICT" };
-  constructor(status: string) {
+  constructor(status: string, { bothTexts = false, mineStays = false } = {}) {
     super(LOCKED_STATUSES.includes(status)
       ? "This application is already accepted, so this form can't change it."
-      : `You also ${SENT_STATUSES.includes(status) ? "sent" : "started"} this application on another device. Its answers are here now, together with yours.`);
+      : [
+          `You also ${SENT_STATUSES.includes(status) ? "sent" : "started"} this application on another device. Its answers are here now, together with yours.`,
+          bothTexts && "Where both had a longer text, both are in the box.",
+          mineStays && (bothTexts ? "Of other answers, the one on this page stays." : "Where both had an answer, the one on this page stays."),
+        ].filter(Boolean).join(" "));
     this.pressAgain = !LOCKED_STATUSES.includes(status);
   }
   pressAgain: boolean;
@@ -1023,13 +1054,13 @@ export default function Apply() {
       if (!justMade(made)) {
         setExistingAppStatus(made.status);
         setExistingAppName(made.projectName);
-        if (!LOCKED_STATUSES.includes(made.status)) {
-          const copy = restored.current;
-          const writtenHere = new Set(typed.current);
-          if (copy?.savedAt && copy.savedAt > rowTime(made)) (copy.unsaved ?? Object.keys(copy.answers)).forEach((key) => writtenHere.add(key));
-          setFormData((here) => takeIn(formDataFromApplication(made), here, writtenHere));
-        }
-        throw new CameTogether(made.status);
+        if (LOCKED_STATUSES.includes(made.status)) throw new CameTogether(made.status);
+        // Words from an earlier visit, kept in this browser, were written here too.
+        const copy = restored.current;
+        const writtenHere = new Set([...typed.current, ...(copy ? copy.unsaved ?? Object.keys(copy.answers) : [])]);
+        const together = takeIn(formDataFromApplication(made), kept.now(), writtenHere);
+        setFormData(together.form);
+        throw new CameTogether(made.status, together);
       }
       analytics.applyStarted();
       return made.id;

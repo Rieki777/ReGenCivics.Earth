@@ -14,6 +14,8 @@ import { QuestGameIntro } from "@/components/QuestGameIntro";
 import { RegenIntroGate } from "@/components/RegenIntroGate";
 import { UpdateOffer, UpdateOfferRegion } from "@/components/ServiceWorkerRegister";
 import { PieceBoundary } from "@/components/PieceBoundary";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import { registerUnsentWords } from "@/lib/unsentWords";
 import { DraftRestoredLine } from "@/pages/CreateCampaign";
 import { AdminAllianceTab } from "@/components/admin/AdminAllianceTab";
 import { InquirySection } from "@/components/admin/AdminInquirySection";
@@ -2902,6 +2904,23 @@ export const STORIES: Record<string, Story> = {
     },
   },
 
+  /** A page whose file can't come, with a half-written message elsewhere, after "Open this page" (ErrorBoundary). */
+  "page-no-signal": {
+    title: "No signal: the page can't come, unsent words wait, and the site gave no answer",
+    setup: () => {
+      Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
+      const real = window.fetch;
+      window.fetch = (at, init) => (init?.method === "HEAD" ? Promise.reject(new TypeError("Failed to fetch")) : real(at, init));
+      registerUnsentWords(() => true);
+    },
+    render: () => {
+      const Gone = (): never => {
+        throw new Error("Failed to fetch dynamically imported module: /assets/Fund-old.js");
+      };
+      return <div className="-m-6"><ErrorBoundary><Gone /></ErrorBoundary></div>;
+    },
+  },
+
   /** The campaign builder brought a draft back from this browser (CreateCampaign). */
   "campaign-draft-restored": {
     title: "A campaign draft came back, with Start over",
@@ -5096,6 +5115,17 @@ export const STORIES: Record<string, Story> = {
       mockData["tools.options"] = [];
       mockData["tools.projectTools"] = [];
       mockData["applications.submit.refuses"] = NO_ANSWER_MSG;
+    },
+    render: () => <div className="-m-6"><Apply /></div>,
+  },
+  "apply-came-together": {
+    title: "/apply: begun on the phone too, both long texts in one box, and what became of the other answers",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["applications.myApplications"] = [];
+      mockData["companion.flags"] = { companion: false };
+      mockData["applications.create.result"] = { id: 42, status: "draft", projectName: "Quinta do Vale", projectType: "early_stage", location: "Coimbra, Portugal", vision: "A farm that teaches.", updatedAt: "2026-12-22T16:00:00Z" };
+      localStorage.setItem("regen_apply_draft", JSON.stringify({ projectName: "Quinta do Vale Ecovillage", location: "Coimbra, Portugal", vision: "A village around an old mill, with a school for growing food.", _savedAt: Date.UTC(2026, 11, 21, 16) }));
     },
     render: () => <div className="-m-6"><Apply /></div>,
   },

@@ -96,6 +96,23 @@ describe("the switches for our letters", () => {
     second();
     await settle();
     expect(text()).toContain("Saved.");
+    // The word goes a while after the last one, and not after the first.
+    await settle(2600);
+    expect(text()).not.toContain("Saved.");
+  }, 10_000);
+
+  it("don't say Saved when the last of them wasn't", async () => {
+    await open();
+    const save = answers["newsletter.savePreferences"]!;
+    let first: () => void = () => {};
+    let presses = 0;
+    answers["newsletter.savePreferences"] = (input) => (++presses === 1 ? new Promise((ok) => { first = () => ok(save(input)); }) : NETWORK);
+    await press(switches()[0]);
+    await press(switches()[1]);
+    first();
+    await settle(150);
+    expect(text()).not.toContain("Saved.");
+    expect(switches()[1]!.parentElement!.querySelector("[role=alert]")).not.toBeNull();
   });
 
   it("pressed before the letter's own link is through, don't turn that letter on again", async () => {
@@ -328,7 +345,7 @@ describe("a land project's application", () => {
       await type(field("projectName"), "Quinta do Vale Ecovillage");
       await press(button(/Save Draft/));
       await settle();
-      expect(alert()).toBe("You also started this application on another device. Its answers are here now, together with yours. Look them over, then press again.");
+      expect(alert()).toBe("You also started this application on another device. Its answers are here now, together with yours. Where both had an answer, the one on this page stays. Look them over, then press again.");
       expect(written).not.toHaveBeenCalled();
       expect(field("projectName").value).toBe("Quinta do Vale Ecovillage");
       expect(field("vision").value).toBe("Written on the phone.");
@@ -336,6 +353,20 @@ describe("a land project's application", () => {
       await settle();
       expect(alert()).toBe("");
       expect(app).toMatchObject({ projectName: "Quinta do Vale Ecovillage", vision: "Written on the phone.", documentsUrl: row.documentsUrl });
+    });
+
+    it("who wrote at length on both keeps both texts, yesterday's from this browser too, and is told", async () => {
+      localStorage.setItem("regen_apply_draft", JSON.stringify({ projectName: "Quinta do Vale", vision: "A whole evening of writing.", _for: ME.id, _savedAt: Date.now() - 864e5, _seen: 0, _unsaved: ["projectName", "vision"] }));
+      await show(<Apply />);
+      expect(field("vision").value).toBe("A whole evening of writing.");
+      app = made({ projectName: "Quinta do Vale", location: "Coimbra", vision: "Short, from the phone." });
+      await press(button(/Save Draft/));
+      await settle();
+      expect(field("vision").value).toBe("A whole evening of writing.\n\nShort, from the phone.");
+      expect(alert()).toBe("You also started this application on another device. Its answers are here now, together with yours. Where both had a longer text, both are in the box. Look them over, then press again.");
+      await press(button(/Save Draft/));
+      await settle();
+      expect(app).toMatchObject({ vision: "A whole evening of writing.\n\nShort, from the phone." });
     });
 
     it("who sent it from the phone meanwhile edits what was sent, and one that is accepted can't be changed", async () => {

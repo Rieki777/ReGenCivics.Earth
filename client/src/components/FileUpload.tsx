@@ -2,7 +2,7 @@ import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { Loader2, Trash2, Upload, X } from "lucide-react";
-import { useCallback, useId, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 
 type UploadedFile = {
   name: string;
@@ -85,6 +85,9 @@ export function FileUpload({
   const errorId = `${inputId}-error`;
   const dark = tone === "dark";
   const full = value.length >= maxFiles;
+  // The list as it is when a file has arrived. Others can have come meanwhile.
+  const latest = useRef(value);
+  latest.current = value;
 
   const uploadMutation = trpc.files.upload.useMutation(quietly);
 
@@ -145,7 +148,7 @@ export function FileUpload({
         setError(uploadErrorMessage(err, current));
       } finally {
         // The ones that made it stay, even when a later one failed.
-        if (uploadedFiles.length > 0) onChange([...value, ...uploadedFiles]);
+        if (uploadedFiles.length > 0) onChange([...latest.current, ...uploadedFiles]);
         setIsUploading(false);
       }
     },

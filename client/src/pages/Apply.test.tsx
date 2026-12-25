@@ -154,9 +154,26 @@ describe('formDataFromApplication', () => {
     const doc = (url: string) => ({ name: url, url, size: 1, type: 'application/pdf' });
     const row = { ...formDataFromApplication(savedDraft), documents: [doc('a'), doc('b')] };
     const here = { ...formDataFromApplication({}), projectName: 'Another name', location: 'From the profile', needsText: 'Seeds', documents: [doc('b'), doc('c')] };
-    const both = takeIn(row, here, new Set(['projectName', 'vision']));
-    expect(both).toMatchObject({ projectName: 'Another name', location: savedDraft.location, vision: savedDraft.vision, needsText: 'Seeds' });
-    expect(both.documents.map((d) => d.url)).toEqual(['a', 'b', 'c']);
+    const { form, mineStays, bothTexts } = takeIn(row, here, new Set(['projectName', 'vision']));
+    expect(form).toMatchObject({ projectName: 'Another name', location: savedDraft.location, vision: savedDraft.vision, needsText: 'Seeds' });
+    expect(form.documents.map((d) => d.url)).toEqual(['a', 'b', 'c']);
+    expect([mineStays, bothTexts]).toEqual([true, false]);
+  });
+
+  it('keeps both of two long answers, this page\'s first, and one when it holds the other', () => {
+    const row = { ...formDataFromApplication(savedDraft), vision: 'Written on the phone.', fundingNeeds: 'A well, and a pump.', needsText: 'Phone', projectType: 'early_stage' as const };
+    const here = { ...formDataFromApplication({}), vision: 'Written on the computer.', fundingNeeds: 'A well', needsText: 'Computer', projectType: 'mature' as const };
+    const { form, bothTexts, mineStays } = takeIn(row, here, new Set(['vision', 'fundingNeeds', 'needsText', 'projectType']));
+    expect(form).toMatchObject({ vision: 'Written on the computer.\n\nWritten on the phone.', fundingNeeds: 'A well, and a pump.', needsText: 'Computer', projectType: 'mature' });
+    expect([bothTexts, mineStays]).toEqual([true, true]);
+    // "Early stage" is what the first save writes for nobody's answer.
+    expect(takeIn({ ...row, needsText: '' }, { ...here, vision: '', fundingNeeds: '' }, new Set(['projectType'])).mineStays).toBe(false);
+  });
+
+  it('keeps a place and its pin together', () => {
+    const row = { ...formDataFromApplication(savedDraft), latitude: 42.2, longitude: -122.7, country: 'United States' };
+    const { form } = takeIn(row, { ...formDataFromApplication({}), location: 'Lisbon' }, new Set(['location']));
+    expect(form).toMatchObject({ location: 'Lisbon', latitude: null, longitude: null, country: '' });
   });
 
   it('drops the placeholders applications.create writes', () => {
@@ -191,10 +208,11 @@ describe('mergeDrafts', () => {
     expect(out).toEqual({ ...server, projectName: 'A new name', vision: '' });
   });
 
-  it('lets newer words from another device stand, and keeps the files of both', () => {
+  it('lets a newer answer from another device stand, and keeps two long texts and the files of both', () => {
     const file = { name: 'soil.pdf', url: 'https://x/soil.pdf', size: 1, type: 'application/pdf' };
-    const out = mergeDrafts(server, copy({ vision: 'From this browser', teamDescription: 'Three of us', documents: [file] }, ['vision', 'teamDescription', 'documents'], serverAt - 60_000, serverAt - 120_000), serverAt);
-    expect(out.vision).toBe(server.vision);
+    const out = mergeDrafts(server, copy({ projectName: 'Another name', vision: 'From this browser', teamDescription: 'Three of us', documents: [file] }, ['projectName', 'vision', 'teamDescription', 'documents'], serverAt - 60_000, serverAt - 120_000), serverAt);
+    expect(out.projectName).toBe(server.projectName);
+    expect(out.vision).toBe(`From this browser\n\n${server.vision}`);
     expect(out.teamDescription).toBe('Three of us');
     expect(out.documents.map((one) => one.url)).toEqual([...server.documents.map((one) => one.url), file.url]);
   });

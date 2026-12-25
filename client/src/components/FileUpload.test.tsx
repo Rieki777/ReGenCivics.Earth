@@ -55,6 +55,21 @@ describe("FileUpload", () => {
     expect(upload).not.toHaveBeenCalled();
   });
 
+  it("keeps a file that came to the list while another was going up", async () => {
+    let arrive = () => {};
+    upload.mockImplementation(() => new Promise((ok) => { arrive = () => ok({ url: "https://x/mine.pdf" }); }));
+    const onChange = vi.fn();
+    const phone = { name: "phone.pdf", url: "https://x/phone.pdf", size: 1, type: "application/pdf" };
+    const list = (value: Files) => <FileUpload label="Screenshots and files" value={value} onChange={onChange} />;
+    const { rerender } = render(list([]));
+    choose(new File(["%PDF"], "mine.pdf", { type: "application/pdf" }));
+    await waitFor(() => expect(upload).toHaveBeenCalled());
+    rerender(list([phone]));
+    arrive();
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(onChange.mock.calls[0][0].map((f: { name: string }) => f.name)).toEqual(["phone.pdf", "mine.pdf"]);
+  });
+
   it("keeps the files that made it when a later one fails", async () => {
     upload.mockImplementation(async ({ fileName }: { fileName: string }) => {
       if (fileName === "two.png") throw new Error("Failed to fetch");
