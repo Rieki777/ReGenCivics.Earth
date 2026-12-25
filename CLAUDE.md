@@ -62,7 +62,7 @@ Community of contributors. Distributed, non-hierarchical, movement-style. Rye le
 ## Tech stack
 
 - Frontend: React 19 + TypeScript + Vite 6 + Wouter (router) + tRPC client + Tailwind 4 + shadcn/ui (Radix primitives). Backend: Node + Express + tRPC server + Drizzle ORM. Database: MySQL on Railway (DATABASE_URL in `.env`).
-- Storage: Cloudflare R2 (`assets.regencivics.earth`), proxied through `/api/img` for resize + caching. Hosting: Railway (production: regencivics.earth, gov.regencivics.earth). Email: Resend. Auth: Google OAuth + Apple OAuth + email magic link, JWT in HttpOnly cookie.
+- Storage: Cloudflare R2 (`assets.regencivics.earth`), proxied through `/api/img` for resize + caching. Hosting: Railway (production: regencivics.earth). Email: Resend. Auth: Google OAuth + Apple OAuth + email magic link, JWT in HttpOnly cookie.
 - Blockchain: Base (chain id 8453), JSON-RPC via Alchemy. Server-side reads only; writes happen via Hypha. Collaboration + code: Google Workspace, GitHub.
 
 ## Repository structure
@@ -104,7 +104,7 @@ The runner connects via DATABASE_URL, tracks applied migrations in `_migrations_
 
 ## Deployment (Railway)
 
-Production is the Railway `ReGenCivics.Earth` service (regencivics.earth); the governance app is `ReGen Governance App` (gov.regencivics.earth). **Pushing to `main` deploys.** Service map, the `pnpm railway:*` scripts, and why every call pins `-s "ReGenCivics.Earth"`: **`docs/DEPLOYMENT.md`**. If deploy output ever looks wrong, run `railway status`; anything other than `Service: ReGenCivics.Earth` means re-link.
+Production is the Railway `ReGenCivics.Earth` service (regencivics.earth); the governance app (`apps/gov`) is not running: gov.regencivics.earth answers 404 (checked 2026-12-23). **Pushing to `main` deploys.** Service map, the `pnpm railway:*` scripts, and why every call pins `-s "ReGenCivics.Earth"`: **`docs/DEPLOYMENT.md`**. If deploy output ever looks wrong, run `railway status`; anything other than `Service: ReGenCivics.Earth` means re-link.
 
 ### Standard deploy flow: Claude owns this end to end, without handing steps back to Rye
 

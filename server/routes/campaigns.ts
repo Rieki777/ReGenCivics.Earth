@@ -26,7 +26,7 @@ import { notifyIfEnabled } from "../notify-with-prefs";
 import { generateImage } from "../_core/imageGeneration";
 import { logPictureFailure } from "../lib/pictureFailure";
 import { nanoid } from "nanoid";
-import { storagePut } from "../storage";
+import { storageDelete, storagePut } from "../storage";
 import { cacheGet, cacheSet, cacheDel } from "../cache";
 import {
   assertCampaignSteward,
@@ -3311,6 +3311,10 @@ export const campaignsRouter = router({
       const deleted = await db.deleteCampaignImage(input.imageId, ctx.user.id, asSteward);
       if (!deleted) {
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Image not found or not authorized to delete' });
+      }
+      // The page has let go of it either way; a file that stayed is ours to see in the log.
+      if (image) {
+        await storageDelete(image.fileKey).catch((err) => console.error(`[storage] could not delete ${image.fileKey}:`, (err as Error)?.message ?? err));
       }
       return { success: true };
     }),
