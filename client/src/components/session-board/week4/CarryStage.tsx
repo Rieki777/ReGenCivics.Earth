@@ -63,7 +63,7 @@ export function CarryWait(props: StageProps) {
   const { carry } = props;
   return (
     <Week4Frame props={props}>
-      {carry.failed ? (
+      {carry.failed && !carry.loading ? (
         <div className="sb-panel sb-noseeds" role="alert">
           <p>{CARRY_COPY.loadFailed}</p>
           <button type="button" className="sb-btn" onClick={carry.retry}>{CARRY_COPY.retry}</button>

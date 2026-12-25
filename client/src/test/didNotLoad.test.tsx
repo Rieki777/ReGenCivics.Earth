@@ -12,9 +12,12 @@ import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { GratitudeButton } from "@/components/GratitudeButton";
 import { HarvestNoteComposer } from "@/components/HarvestNoteComposer";
 import { useSessionBoard } from "@/components/session-board/useSessionBoard";
+import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { NOT_ADMIN_ERR_MSG } from "@shared/const";
 import ApplyStatus from "@/pages/ApplyStatus";
+import Bounties from "@/pages/Bounties";
+import BountyDetail from "@/pages/BountyDetail";
 import CommunityCategory from "@/pages/CommunityCategory";
 import CommunityPost from "@/pages/CommunityPost";
 import EventDetail from "@/pages/EventDetail";
@@ -273,6 +276,40 @@ describe("signing in while the server is in trouble", () => {
     // Before, "loading" took the page away, putting it back asked again, and
     // that went round about 50 times a second.
     expect(asked.filter((path) => path === "auth.me").length).toBeLessThan(6);
+  });
+});
+
+describe("a member's page after one failed sign-in check", () => {
+  it("waits for its own answer, and doesn't send them away", async () => {
+    answers["auth.me"] = () => NETWORK;
+    const Before = () => <p>{useAuth().user ? "Mara" : "Sign in"}</p>;
+    await show(<Before />);
+    expect(text()).toMatch(/^Sign in/);
+    answers["auth.me"] = () => ME;
+    answers["notifications.list"] = () => ({ items: [], nextCursor: null });
+    window.history.pushState({}, "", "/notifications");
+    await show(<Notifications />, { fresh: false });
+    await settle(100);
+    expect(window.location.pathname).toBe("/notifications");
+    expect(text()).toContain("Notifications");
+  });
+});
+
+describe("the bounty board", () => {
+  it("says that it is trying again, here and on one bounty", async () => {
+    for (const [path, Page, what] of [["/bounties", Bounties, "bounties.listBoard"], ["/bounties/7", BountyDetail, "bounties.get"]] as const) {
+      for (const quiet of ["bounties.listMine", "bounties.recentCompleted", "bounties.myRoles"]) answers[quiet] = () => [];
+      const failing = () => new Refused("INTERNAL_SERVER_ERROR", "Trouble.");
+      answers[what] = failing;
+      window.history.pushState({}, "", path);
+      await show(<Route path={path === "/bounties" ? path : "/bounties/:id"}><Page /></Route>);
+      await settle(150);
+      expect(text()).toMatch(/didn't load/);
+      answers[what] = () => HANG;
+      await press(button(/^Try again$/));
+      await settle();
+      expect(button(/^Trying again$/)).toBeDefined();
+    }
   });
 });
 

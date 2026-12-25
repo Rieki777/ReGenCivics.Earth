@@ -6,7 +6,7 @@
  * shared link previews well.
  */
 import { useParams, Link } from "wouter";
-import { honest } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { toast } from "sonner";
@@ -33,7 +33,8 @@ export default function BountyDetail() {
   const id = parseInt(params.id ?? "", 10);
   const { isAuthenticated } = useAuth();
   const utils = trpc.useUtils();
-  const { data: bounty, isLoading, unanswered, refetch } = honest(trpc.bounties.get.useQuery({ bountyId: id }, { enabled: Number.isFinite(id) }));
+  const bountyQuery = honest(trpc.bounties.get.useQuery({ bountyId: id }, { enabled: Number.isFinite(id) }));
+  const { data: bounty, isLoading } = bountyQuery;
 
   const claim = trpc.bounties.claimRole.useMutation({
     onSuccess: () => { toast.success("Claimed. Find it under your Profile, Tasks."); utils.bounties.get.invalidate({ bountyId: id }); },
@@ -43,22 +44,33 @@ export default function BountyDetail() {
   if (isLoading) {
     return <div className="min-h-screen bg-[#0d2818] grid place-items-center"><TaoSpinner size={56} /></div>;
   }
+  if (bountyQuery.unanswered) {
+    return (
+      <div className="min-h-screen bg-[#0d2818] grid place-items-center text-center px-4">
+        <div className="max-w-md">
+          <DidNotLoad className="text-white" query={bountyQuery}>This bounty didn't load.</DidNotLoad>
+          <Link href="/bounties" className="inline-flex min-h-11 items-center justify-center px-6 font-semibold text-white underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+            See the bounties
+          </Link>
+        </div>
+      </div>
+    );
+  }
   if (!bounty) {
     return (
       <div className="min-h-screen bg-[#0d2818] grid place-items-center text-center px-4">
-        {unanswered ? null : <SEO title="Bounty not found: ReGen Civics" description="This bounty isn't on the board." url={`/bounties/${params.id ?? ""}`} noIndex />}
+        <SEO title="Bounty not found: ReGen Civics" description="This bounty isn't on the board." url={`/bounties/${params.id ?? ""}`} noIndex />
         <div className="max-w-md">
           <h1 className="text-2xl font-bold text-white" style={{ fontFamily: "var(--font-display)" }}>
-            {unanswered ? "This bounty didn't load" : "This bounty isn't on the board"}
+            This bounty isn't on the board
           </h1>
           <p className="mt-2 text-white/85">
-            {unanswered ? "Check your connection, then try again." : "It may have been taken down, or the link may be mistyped."}
+            It may have been taken down, or the link may be mistyped.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            {unanswered ? <Button type="button" onClick={() => refetch()} className="bg-[#7dd87d] text-[#1a472a] hover:bg-[#9de89d]">Try again</Button> : null}
             <Link
               href="/bounties"
-              className={`inline-flex min-h-11 items-center justify-center rounded-full px-6 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${unanswered ? "text-white underline underline-offset-4" : "bg-[#7dd87d] text-[#1a472a] hover:bg-[#9de89d]"}`}
+              className="inline-flex min-h-11 items-center justify-center rounded-full px-6 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white bg-[#7dd87d] text-[#1a472a] hover:bg-[#9de89d]"
             >
               See the bounties
             </Link>

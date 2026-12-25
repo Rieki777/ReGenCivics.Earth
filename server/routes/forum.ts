@@ -244,8 +244,12 @@ export const forumRouter = router({
     .input(z.object({ q: z.string().min(1).max(200) }))
     .query(async ({ input }) => {
       // Signs MySQL reads as commands. An email address or a word that ends in a
-      // dash was a mistake in them, so that search failed every time.
-      const words = input.q.replace(/[+\-<>()~*"@]/g, " ").trim();
+      // dash was a mistake in them, so that search failed every time. Words in a
+      // pair of quotes stay together: "food forest" means the two side by side.
+      const plain = (text: string) => text.replace(/[+\-<>()~*"@]/g, " ").replace(/\s+/g, " ").trim();
+      const words = input.q.split(/("[^"]*")/)
+        .map((part) => (/^"[^"]*"$/.test(part) && plain(part) ? `"${plain(part)}"` : plain(part)))
+        .filter(Boolean).join(" ");
       const db2 = await getDb();
       if (!db2 || !words) return [];
       const rows = await db2.select().from(forumPosts)

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { PieceBoundary } from "./PieceBoundary";
 import ErrorBoundary from "./ErrorBoundary";
 
@@ -38,6 +38,17 @@ describe("PieceBoundary", () => {
     render(<ErrorBoundary fallback={<p>Something went wrong</p>}><Broken message="Unable to preload CSS for /assets/Map-old.css" /></ErrorBoundary>);
     expect(screen.getByRole("status").textContent).toContain("opens by itself when the signal is back");
     expect(screen.queryByText("Something went wrong")).toBeNull();
+    signal.mockRestore();
+  });
+
+  it("says when the signal is back, and always has a way to open the page", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const signal = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    render(<ErrorBoundary><Broken message="Failed to fetch dynamically imported module: /assets/Page.js" /></ErrorBoundary>);
+    expect(screen.getByRole("button", { name: "Open this page" })).toBeTruthy();
+    signal.mockReturnValue(true);
+    act(() => { window.dispatchEvent(new Event("online")); });
+    expect(screen.getByRole("status").textContent).toContain("The signal is backThis page opens in a moment.");
     signal.mockRestore();
   });
 

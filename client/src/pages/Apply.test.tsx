@@ -26,7 +26,7 @@ vi.mock('@/lib/trpc', () => ({
       },
       create: {
         useMutation: () => ({
-          mutateAsync: (createSpy.fn ??= vi.fn().mockResolvedValue({ id: 1, status: 'draft' })),
+          mutateAsync: (createSpy.fn ??= vi.fn().mockResolvedValue({ id: 1, status: 'draft', landStatus: 'seeking', teamSize: 1 })),
           isPending: false,
         }),
       },
@@ -103,7 +103,7 @@ vi.mock('@/components/PageWrapper', () => ({
   PageWrapper: ({ children }: any) => <div>{children}</div>,
 }));
 
-import Apply, { formDataFromApplication, gardenerContext, mergeDrafts } from './Apply';
+import Apply, { formDataFromApplication, gardenerContext, justMade, mergeDrafts, takeIn } from './Apply';
 import { APPLY_BUTTON_LABEL, applicationCopy, intakeStatus } from '@shared/applicationWindow';
 
 const savedDraft = {
@@ -138,6 +138,25 @@ describe('formDataFromApplication', () => {
     expect(f.mixedUse).toEqual(['residential']);
     expect(f.dietaryPatterns).toEqual([]);
     expect(f.documents[0].name).toBe('plan.pdf');
+  });
+
+  it('counts what applications.create writes as nobody\'s answers, until there is one', () => {
+    const made = { id: 1, status: 'draft', projectName: 'Untitled Project', projectType: 'early_stage', location: 'TBD', vision: '', landStatus: 'seeking', teamSize: 1, teamDescription: '', documentsUrl: null };
+    expect(justMade(made)).toBe(true);
+    expect(formDataFromApplication(made)).toMatchObject({ projectName: '', location: '', landStatus: '', teamSize: 0 });
+    for (const more of [{ vision: 'A farm.' }, { teamSize: 3 }, { landStatus: 'owned' }, { companionTranscript: '[]x' }, { status: 'submitted' }, { documentsUrl: savedDraft.documentsUrl }]) {
+      expect(justMade({ ...made, ...more })).toBe(false);
+    }
+    expect(formDataFromApplication({ ...made, vision: 'A farm.' })).toMatchObject({ landStatus: 'seeking', teamSize: 1 });
+  });
+
+  it('brings two copies together: what was written here wins, the documents of both stay', () => {
+    const doc = (url: string) => ({ name: url, url, size: 1, type: 'application/pdf' });
+    const row = { ...formDataFromApplication(savedDraft), documents: [doc('a'), doc('b')] };
+    const here = { ...formDataFromApplication({}), projectName: 'Another name', location: 'From the profile', needsText: 'Seeds', documents: [doc('b'), doc('c')] };
+    const both = takeIn(row, here, new Set(['projectName', 'vision']));
+    expect(both).toMatchObject({ projectName: 'Another name', location: savedDraft.location, vision: savedDraft.vision, needsText: 'Seeds' });
+    expect(both.documents.map((d) => d.url)).toEqual(['a', 'b', 'c']);
   });
 
   it('drops the placeholders applications.create writes', () => {
@@ -292,16 +311,6 @@ describe('Apply form', () => {
     render(<Apply />);
     expect(foldedDates()).not.toBeNull();
     expect(screen.getByText(/Draft restored/)).toBeDefined();
-  });
-
-  it('writes nothing over an application that was started on another device meanwhile', async () => {
-    createSpy.fn = vi.fn().mockResolvedValue({ ...savedDraft, alreadyThere: true });
-    updateSpy.fn = vi.fn().mockResolvedValue({});
-    render(<Apply />);
-    await userEvent.type(await screen.findByLabelText(/Project Name/), 'Quinta do Vale');
-    await userEvent.click(screen.getByText('Save Draft'));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/^You have an application already\. Refresh this page/);
-    expect(updateSpy.fn).not.toHaveBeenCalled();
   });
 
   it('keeps no draft for somebody who only looks, and calls an empty one nothing', async () => {

@@ -4,6 +4,7 @@
  * the Following tab.
  */
 import { UserPlus, UserCheck, Rss } from 'lucide-react';
+import { askFirst } from '@/components/DidNotLoad';
 import { trpc } from '@/lib/trpc';
 import { useAuth } from '@/_core/hooks/useAuth';
 import { Button } from '@/components/ui/button';
@@ -21,10 +22,11 @@ export function FollowButton({ targetType, targetId, targetLabel, size = 'sm', c
   const { user } = useAuth();
   const utils = trpc.useUtils();
 
-  const { data } = trpc.forumFeed.follows.isFollowing.useQuery(
+  const question = trpc.forumFeed.follows.isFollowing.useQuery(
     { targetType, targetId },
     { enabled: !!user }
   );
+  const { data } = question;
   // The button flips on the tap; the server's answer settles it, and an
   // error puts it back. The rollback lives in onSettled so the app-wide
   // onError in main.tsx (the too-many-requests toast) still runs.
@@ -55,7 +57,7 @@ export function FollowButton({ targetType, targetId, targetLabel, size = 'sm', c
       size={size}
       onClick={() => {
         // The server toggles, so a second tap before the first lands would undo it.
-        if (!toggle.isPending) toggle.mutate({ targetType, targetId });
+        if (!toggle.isPending && !askFirst(question, "We don't know yet whether you follow this.")) toggle.mutate({ targetType, targetId });
       }}
       aria-pressed={following}
       className={

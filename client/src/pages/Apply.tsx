@@ -123,10 +123,12 @@ const isString = (v: unknown): v is string => typeof v === "string";
 const isUploadedFile = (v: unknown): v is UploadedFile =>
   !!v && typeof v === "object" && typeof (v as UploadedFile).url === "string";
 
-/** A saved application row from the server, as the form's state. */
-export function formDataFromApplication(app: Record<string, any>): FormData {
+const FIELDS = () => Object.keys(INITIAL_FORM_DATA) as Array<keyof FormData>;
+
+/** The fields as they stand in the row, without the placeholders. */
+function fieldsOf(app: Record<string, any>): FormData {
   const out: FormData = { ...INITIAL_FORM_DATA };
-  for (const key of Object.keys(INITIAL_FORM_DATA) as Array<keyof FormData>) {
+  for (const key of FIELDS()) {
     if (key === "documents" || key === "mixedUse" || key === "dietaryPatterns") continue;
     const v = app[key];
     if (v === null || v === undefined) continue;
@@ -137,6 +139,25 @@ export function formDataFromApplication(app: Record<string, any>): FormData {
   out.dietaryPatterns = parseJsonList(app.dietaryPatterns, isString);
   out.documents = parseJsonList(app.documentsUrl, isUploadedFile);
   return out;
+}
+
+/**
+ * A row that holds only what applications.create writes: a name, a kind and a
+ * place, "seeking" and a team of 1, and nobody's answers yet. When the answer
+ * to a first save is lost on the way, this is what the next one finds.
+ */
+export function justMade(app: Record<string, any>): boolean {
+  if (app.status !== "draft" || app.companionTranscript) return false;
+  const row = fieldsOf(app);
+  return FIELDS().every((key) =>
+    key === "projectName" || key === "projectType" || key === "location" || isBlank(row[key])
+    || (key === "landStatus" && row[key] === "seeking") || (key === "teamSize" && row[key] === 1));
+}
+
+/** A saved application row from the server, as the form's state. */
+export function formDataFromApplication(app: Record<string, any>): FormData {
+  const row = fieldsOf(app);
+  return justMade(app) ? { ...row, landStatus: "", teamSize: 0 } : row;
 }
 
 const isBlank = (v: unknown) =>
@@ -154,7 +175,7 @@ export function mergeDrafts(server: FormData, local: LocalDraft | null, serverUp
   if (!isBlank(localName) && !isBlank(server.projectName) && localName !== server.projectName) return server;
   const localNewer = local.savedAt !== null && local.savedAt > serverUpdatedAt;
   const out: FormData = { ...server };
-  for (const key of Object.keys(INITIAL_FORM_DATA) as Array<keyof FormData>) {
+  for (const key of FIELDS()) {
     if (key === "documents") continue;
     const lv = local.data[key];
     if (isBlank(lv)) continue;
@@ -162,6 +183,36 @@ export function mergeDrafts(server: FormData, local: LocalDraft | null, serverUp
   }
   return out;
 }
+
+/**
+ * An application that turns out to exist while this page is open, and what the
+ * page holds. What was written here wins, everything else comes from the row,
+ * and the documents of both stay.
+ */
+export function takeIn(row: FormData, here: FormData, writtenHere: ReadonlySet<string>): FormData {
+  const out: FormData = { ...row };
+  for (const key of FIELDS()) {
+    if (key === "documents" || isBlank(here[key])) continue;
+    if (writtenHere.has(key) || isBlank(row[key])) (out as any)[key] = here[key];
+  }
+  out.documents = [...row.documents, ...here.documents.filter((mine) => !row.documents.some((theirs) => theirs.url === mine.url))];
+  return out;
+}
+
+/** A save that stopped because the application was already there. Its answers are on the page now. */
+class CameTogether extends Error {
+  data = { code: "CONFLICT" };
+  constructor(status: string) {
+    super(LOCKED_STATUSES.includes(status)
+      ? "This application is already accepted, so this form can't change it."
+      : `You also ${SENT_STATUSES.includes(status) ? "sent" : "started"} this application on another device. Its answers are here now, together with yours.`);
+    this.pressAgain = !LOCKED_STATUSES.includes(status);
+  }
+  pressAgain: boolean;
+}
+/** What stands above the buttons when a save that somebody pressed didn't go. */
+const notSaved = (failure: any): string | null =>
+  failure instanceof CameTogether && failure.pressAgain ? `${failure.message} Look them over, then press again.` : pressFailedWords(failure);
 
 const INITIAL_FORM_DATA: FormData = {
   projectName: "",
@@ -658,6 +709,7 @@ const FormNav = memo(function FormNav({
   currentStep,
   totalSteps,
   isLoading,
+  isSending,
   isLocked,
   isSentEdit,
   onBack,
@@ -669,6 +721,8 @@ const FormNav = memo(function FormNav({
   currentStep: number;
   totalSteps: number;
   isLoading: boolean;
+  /** The application itself is on its way. Any other save is only a draft. */
+  isSending: boolean;
   isLocked: boolean;
   isSentEdit: boolean;
   onBack: () => void;
@@ -731,7 +785,7 @@ const FormNav = memo(function FormNav({
             {isLoading ? (
               <>
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
-                {isSentEdit ? "Saving" : "Sending"}
+                {isSending ? "Sending" : "Saving"}
               </>
             ) : (
               <>
@@ -747,15 +801,6 @@ const FormNav = memo(function FormNav({
   );
 });
 
-const STARTED_ELSEWHERE = Object.assign(
-  new Error("You have an application already. Refresh this page to bring the two together. Your words here are kept."),
-  { data: { code: "CONFLICT" } },
-);
-/** For a save nobody pressed: this one the page can't put right by itself. */
-const sayStartedElsewhere = (failure: unknown) => {
-  if (failure === STARTED_ELSEWHERE) toast.error(STARTED_ELSEWHERE.message, { id: "apply-elsewhere", duration: 60_000 });
-};
-
 export default function Apply() {
   const { user, loading: authLoading } = useAuth();
   const calls = useSeasonCalls();
@@ -765,7 +810,9 @@ export default function Apply() {
     const draft = loadDraft();
     return draft ? { ...INITIAL_FORM_DATA, ...draft.data } : INITIAL_FORM_DATA;
   });
-  const [draftRestored, setDraftRestored] = useState(() => loadDraft() !== null);
+  /** This browser's copy, as the page found it. */
+  const [restored] = useState(loadDraft);
+  const [draftRestored, setDraftRestored] = useState(restored !== null);
   // Clear & start over wiped the whole application in one press. It still
   // clears at once, and Undo in the note that follows puts it all back.
   const clearAndStartOver = () => {
@@ -860,10 +907,10 @@ export default function Apply() {
 
   // Autosave to localStorage (debounced 800ms) - docs/files excluded to avoid quota issues
   const lsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** Something was written or chosen here. What the profile fills in is no draft. */
-  const typed = useRef(false);
+  /** What was written or chosen here. What the profile fills in is no draft, and no answer. */
+  const typed = useRef(new Set<string>());
   useEffect(() => {
-    if (!typed.current) return;
+    if (!typed.current.size) return;
     if (lsTimerRef.current) clearTimeout(lsTimerRef.current);
     lsTimerRef.current = setTimeout(() => {
       try {
@@ -882,14 +929,15 @@ export default function Apply() {
   const totalSteps = APPLY_STEPS.length;
 
   const updateField: UpdateField = useCallback((field, value) => {
-    typed.current = true;
+    typed.current.add(field);
     setFormData(prev => ({ ...prev, [field]: value }));
   }, []);
 
   /** The application being made. Two saves at once make one. */
   const started = useRef<Promise<number> | null>(null);
 
-  const saveDraft = async () => {
+  // Always the latest: a timer or a moved page ran an older one, without the id.
+  const saveDraft = usePersistFn(async () => {
     // Whatever starts it: the talk, a button, or moving on to the review.
     if (!myAppsRead) throw new Error("The saved application hasn't been read.");
     // A new draft carries only these three fields. Everything else typed so far
@@ -899,11 +947,22 @@ export default function Apply() {
       projectType: formData.projectType || "early_stage",
       location: formData.location || "TBD",
     }).then((made) => {
-      // Not made just now, but on another device since this page opened. Written
-      // over it, this page would replace it; read again, the two come together.
-      if ("alreadyThere" in made || made.status !== "draft") throw STARTED_ELSEWHERE;
-      analytics.applyStarted();
       setApplicationId(made.id);
+      // An application from another device, made since this page opened. Written
+      // over it, this page would replace it, so the two come together here and
+      // the next press saves. One with nothing in it is this page's own: made a
+      // moment ago, and its answer was lost on the way.
+      if (!justMade(made)) {
+        setExistingAppStatus(made.status);
+        setExistingAppName(made.projectName);
+        if (!LOCKED_STATUSES.includes(made.status)) {
+          const writtenHere = new Set(typed.current);
+          if (restored?.savedAt && restored.savedAt > new Date(made.updatedAt).getTime()) Object.keys(restored.data).forEach((key) => writtenHere.add(key));
+          setFormData((here) => takeIn(formDataFromApplication(made), here, writtenHere));
+        }
+        throw new CameTogether(made.status);
+      }
+      analytics.applyStarted();
       return made.id;
     }).catch((failure) => { started.current = null; throw failure; }));
     // Update the application - filter out empty strings
@@ -933,7 +992,7 @@ export default function Apply() {
     // Refresh the profile's Submissions list and /apply/status.
     void utils.applications.invalidate();
     return id;
-  };
+  });
 
   // ── The Gardener (chat-first application) ──────────────────────────────────
 
@@ -988,35 +1047,50 @@ export default function Apply() {
   }, [updateField]);
 
   /** Move from the conversation to the full review (all sections on one page). */
+  const [movedOn, setMovedOn] = useState(0);
   const goToReview = useCallback((viaGardener: boolean) => {
     setFromGardener(viaGardener);
     setReviewAll(true);
     setMode("form");
     setCurrentStep(1);
     window.scrollTo({ top: 0, behavior: "smooth" });
-    void saveDraft().catch(sayStartedElsewhere); // anything else the next change tries again
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formData, transcript, applicationId]);
+    setMovedOn((times) => times + 1);
+  }, []);
+
+  /** A save nobody pressed, always of what is on the page now. */
+  const byItself = useRef<"idle" | "saving" | "once more">("idle");
+  const saveByItself = usePersistFn(async () => {
+    if (byItself.current !== "idle") { byItself.current = "once more"; return; }
+    // Never over an application that is already in review or beyond.
+    if (!myAppsRead || (existingAppStatus && !["draft", "changes_requested"].includes(existingAppStatus))) return;
+    const asked = () => byItself.current;
+    do {
+      byItself.current = "saving";
+      try {
+        await saveDraft();
+      } catch (failure) {
+        // Anything else the next change tries again.
+        if (!(failure instanceof CameTogether)) continue;
+        toast(failure.message, { id: "apply-together", duration: 60_000 });
+        break;
+      }
+    } while (asked() === "once more");
+    byItself.current = "idle";
+  });
+  // After the page has taken in the Gardener's last answer, which comes with it.
+  useEffect(() => { if (movedOn) void saveByItself(); }, [movedOn, saveByItself]);
 
   // Debounced server autosave while talking, so a closed tab loses nothing.
   const talkSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const talkSaveBusy = useRef(false);
   useEffect(() => {
     if (mode !== "talk") return;
     // Wait for the saved application to load, so a draft from another device
     // is merged in before anything here can write over it.
     if (!myAppsRead) return;
-    // Never autosave over an application that is already in review or beyond.
-    if (existingAppStatus && !["draft", "changes_requested"].includes(existingAppStatus)) return;
     const hasContent = Object.keys(companionCollected).length > 0 || transcript.length > 1;
     if (!hasContent) return;
     if (talkSaveTimer.current) clearTimeout(talkSaveTimer.current);
-    talkSaveTimer.current = setTimeout(async () => {
-      if (talkSaveBusy.current) return;
-      talkSaveBusy.current = true;
-      try { await saveDraft(); } catch (err) { sayStartedElsewhere(err); } // anything else the next change tries again
-      finally { talkSaveBusy.current = false; }
-    }, 3000);
+    talkSaveTimer.current = setTimeout(() => void saveByItself(), 3000);
     return () => { if (talkSaveTimer.current) clearTimeout(talkSaveTimer.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companionCollected, transcript, mode, myAppsRead]);
@@ -1027,7 +1101,7 @@ export default function Apply() {
       if (!isLocked) await saveDraft();
     } catch (err: any) {
       // Next saves first. Without a word here a weak signal looked like a dead button.
-      setSubmitError(err?.data ? pressFailedWords(err) : "Your answers couldn't be saved just now. They are still here, so please try again.");
+      setSubmitError(err?.data ? notSaved(err) : "Your answers couldn't be saved just now. They are still here, so please try again.");
       return;
     }
     if (currentStep < totalSteps) {
@@ -1044,8 +1118,10 @@ export default function Apply() {
     }
   };
 
+  const [sending, setSending] = useState(false);
   const handleSubmit = async () => {
     setSubmitError(null);
+    setSending(true);
     try {
       const id = await saveDraft();
       await submitMutation.mutateAsync({ id });
@@ -1056,7 +1132,9 @@ export default function Apply() {
       navigate("/apply/success");
     } catch (err: any) {
       // It stands right above the button they pressed, so the page stays there.
-      setSubmitError(pressFailedWords(err));
+      setSubmitError(notSaved(err));
+    } finally {
+      setSending(false);
     }
   };
 
@@ -1070,7 +1148,7 @@ export default function Apply() {
         ? "Changes saved."
         : "Draft saved. Find it any time in your profile, under Submissions.");
     } catch (err: any) {
-      setSubmitError(pressFailedWords(err));
+      setSubmitError(notSaved(err));
     }
   };
 
@@ -1082,7 +1160,7 @@ export default function Apply() {
       try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
       navigate("/profile?tab=submissions");
     } catch (err: any) {
-      setSubmitError(pressFailedWords(err));
+      setSubmitError(notSaved(err));
     }
   };
 
@@ -1834,6 +1912,7 @@ export default function Apply() {
             currentStep={currentStep}
             totalSteps={totalSteps}
             isLoading={isLoading}
+            isSending={sending}
             isLocked={isLocked}
             isSentEdit={isSentEdit}
             onBack={onBack}

@@ -28,6 +28,12 @@ describe.skipIf(!process.env.DATABASE_URL)("searching the forum", () => {
     expect((await search(q)).map((p) => p.id)).toContain(id);
   });
 
+  it("keeps words in quotes together, in their order", async () => {
+    expect((await search(`"${WORD} hedge"`)).map((p) => p.id)).toContain(id);
+    expect((await search(`"hedge ${WORD}"`)).map((p) => p.id)).not.toContain(id);
+    expect((await search(`"" ${WORD} " "`)).map((p) => p.id)).toContain(id);
+  });
+
   it("answers a search made of signs alone with nothing", async () => {
     await expect(search('+-@"')).resolves.toEqual([]);
   });

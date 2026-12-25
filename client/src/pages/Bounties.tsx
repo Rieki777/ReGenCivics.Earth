@@ -6,7 +6,7 @@
  */
 import { useEffect, useId, useRef, useState, type MutableRefObject } from "react";
 import { Link } from "wouter";
-import { honest } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { toast } from "sonner";
@@ -194,9 +194,8 @@ export default function Bounties() {
       <div className="max-w-6xl mx-auto px-4 pb-12">
         {!bounties ? (
           board.failed ? (
-            <div className="mx-auto max-w-xl rounded-2xl bg-[#f8f5f0] px-5 py-8 text-center text-[#1a472a]">
-              <p role="alert">The board didn't load. Check your connection, then try again.</p>
-              <Button type="button" onClick={() => board.refetch()} className="mt-4 bg-[#1a472a] text-white hover:bg-[#2d5a3d]">Try again</Button>
+            <div className="mx-auto max-w-xl rounded-2xl bg-[#f8f5f0]">
+              <DidNotLoad query={board}>The board didn't load.</DidNotLoad>
             </div>
           ) : (
             <div className="flex justify-center py-20"><TaoSpinner size={48} /><span role="status" className="sr-only">Loading the board</span></div>

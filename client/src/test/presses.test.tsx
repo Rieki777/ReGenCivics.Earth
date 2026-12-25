@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Route } from "wouter";
 import { answers, asked, button, HANG, ME, NETWORK, press, Refused, settle, show, signal, text, type } from "./realQueries";
 import { SignalControl } from "@/components/assembly/SignalControl";
+import { FollowButton } from "@/components/FollowButton";
 import { OnboardingWizard } from "@/components/OnboardingWizard";
 import { ProjectToolsPicker } from "@/components/ProjectToolsPicker";
 import { MarkCompleteButton, QuestProgressProvider } from "@/components/QuestProgressTracker";
@@ -80,6 +81,34 @@ describe("the switches for our letters", () => {
     expect(switches().map((s) => s.getAttribute("aria-pressed"))).toEqual(["false", "true", "true", "true", "true"]);
   });
 
+  it("say Saved only once the last one is", async () => {
+    await open();
+    const save = answers["newsletter.savePreferences"]!;
+    let second: () => void = () => {};
+    let presses = 0;
+    answers["newsletter.savePreferences"] = (input) => (++presses === 1 ? save(input) : new Promise((ok) => { second = () => ok(save(input)); }));
+    await press(switches()[0]);
+    await press(switches()[1]);
+    await settle(120);
+    expect(text()).not.toContain("Saved.");
+    second();
+    await settle();
+    expect(text()).toContain("Saved.");
+  });
+
+  it("pressed before the letter's own link is through, don't turn that letter on again", async () => {
+    let through: () => void = () => {};
+    answers["newsletter.muteTopic"] = () => new Promise((ok) => { through = () => { on = { ...on, seasonal: false }; ok({ topics: { ...on } }); }; });
+    await open("&mute=seasonal");
+    expect(switches()[0]!.getAttribute("aria-pressed")).toBe("false");
+    await press(switches()[3]);
+    await press(switches()[4]);
+    through();
+    await settle(150);
+    expect(on).toEqual({ seasonal: false, open_access: true, season2: true, events: false, recordings: false });
+    expect(switches().map((s) => s.getAttribute("aria-pressed"))).toEqual(["false", "true", "true", "false", "false"]);
+  });
+
   it("the link in a letter that turns one off says when it didn't", async () => {
     answers["newsletter.muteTopic"] = () => NETWORK;
     await open("&mute=events");
@@ -100,11 +129,11 @@ describe("the tools a project uses", () => {
   it("can't be ticked until the list is here, because one tick saves all of it", async () => {
     answers["tools.projectTools"] = () => NETWORK;
     await show(<ProjectToolsPicker applicationId={3} />);
+    await settle(150); // it asks twice more by itself first
     expect(text()).toMatch(/Your project's tools didn't load/);
     expect(button(/Tool 1/)).toBeUndefined();
 
     answers["tools.projectTools"] = () => [...chosen];
-    await settle(150); // it asks twice more by itself first
     await press(button(/Try again/));
     await settle();
     await press(button(/Tool 1/));
@@ -255,6 +284,107 @@ describe("a land project's application", () => {
     expect(written.mock.calls[0]![0]).toMatchObject({ id: 42, data: { vision: "Written on the phone, today.", mixedUse: '["farm"]', documentsUrl: row.documentsUrl } });
   });
 
+  describe("somebody new", () => {
+    /** What the server has. */
+    let app: Record<string, unknown> | null;
+    const made = (input: unknown) => ({ id: 42, status: "draft", vision: "", landStatus: "seeking", teamSize: 1, documentsUrl: null, mixedUse: null, dietaryPatterns: null, companionTranscript: null, updatedAt: new Date(), ...(input as object) });
+    const field = (id: string) => document.getElementById(id) as HTMLInputElement;
+    const alert = () => document.querySelector("[role=alert]")?.textContent ?? "";
+    beforeEach(() => {
+      app = null;
+      localStorage.clear();
+      window.history.replaceState({}, "", "/apply");
+      Object.assign(answers, {
+        "applications.myApplications": () => (app ? [app] : []),
+        "applications.create": (input: unknown) => (app ??= made(input)),
+        "applications.update": (input: { data: object }) => { written(input); app = { ...app, ...input.data, updatedAt: new Date() }; return { success: true }; },
+        "applications.submit": () => { app = { ...app, status: "submitted" }; return { success: true }; },
+      });
+    });
+
+    it("whose first save arrived, but not its answer, goes on without a word about it", async () => {
+      const create = answers["applications.create"]!;
+      answers["applications.create"] = (input) => { create(input); return NETWORK; };
+      await show(<Apply />);
+      await type(field("projectName"), "Quinta do Val");
+      await press(button(/Save Draft/));
+      await settle();
+      expect(alert()).toMatch(/^That didn't go through/);
+      answers["applications.create"] = create;
+      await type(field("projectName"), "Quinta do Vale");
+      await press(button(/Save Draft/));
+      await settle();
+      expect(alert()).toBe("");
+      expect(app).toMatchObject({ projectName: "Quinta do Vale" });
+    });
+
+    it("who began on the phone meanwhile gets both together, and the next press saves", async () => {
+      await show(<Apply />);
+      app = made({ projectName: "Quinta do Vale", location: "Coimbra", projectType: "mature", vision: "Written on the phone.", documentsUrl: row.documentsUrl });
+      await type(field("projectName"), "Quinta do Vale Ecovillage");
+      await press(button(/Save Draft/));
+      await settle();
+      expect(alert()).toBe("You also started this application on another device. Its answers are here now, together with yours. Look them over, then press again.");
+      expect(written).not.toHaveBeenCalled();
+      expect(field("projectName").value).toBe("Quinta do Vale Ecovillage");
+      expect(field("vision").value).toBe("Written on the phone.");
+      await press(button(/Save Draft/));
+      await settle();
+      expect(alert()).toBe("");
+      expect(app).toMatchObject({ projectName: "Quinta do Vale Ecovillage", vision: "Written on the phone.", documentsUrl: row.documentsUrl });
+    });
+
+    it("who sent it from the phone meanwhile edits what was sent, and one that is accepted can't be changed", async () => {
+      await show(<Apply />);
+      app = made({ projectName: "Quinta do Vale", location: "Coimbra", projectType: "mature", vision: "Sent.", status: "submitted" });
+      await press(button(/Save Draft/));
+      await settle();
+      expect(alert()).toMatch(/^You also sent this application on another device\./);
+      expect(text()).toContain("You're editing the application you already sent");
+
+      app = null;
+      await show(<Apply />);
+      app = made({ projectName: "Quinta do Vale", status: "approved" });
+      await press(button(/Save Draft/));
+      await settle();
+      expect(alert()).toBe("This application is already accepted, so this form can't change it.");
+      expect(written).not.toHaveBeenCalled();
+    });
+
+    it("reads Sending only while it is sent, and Saving for a draft", async () => {
+      app = made({ projectName: "Quinta do Vale", location: "Coimbra", vision: "A farm." });
+      window.history.replaceState({}, "", "/apply?id=42");
+      await show(<Apply />);
+      const update = answers["applications.update"]!;
+      let go: () => void = () => {};
+      const slowly = (input: unknown) => new Promise((ok) => { go = () => ok(update(input)); });
+      const gold = () => [...document.querySelectorAll("button")].filter((b) => /Submit Application|Sending|Saving/.test(b.textContent!)).map((b) => b.textContent);
+      answers["applications.update"] = slowly;
+      await press(button(/Save Draft/));
+      await settle();
+      expect(gold()).toEqual(["Saving"]);
+      go();
+      await settle();
+      await press(button(/Submit Application/));
+      await settle();
+      expect(gold()).toEqual(["Sending"]);
+      go();
+      await settle();
+      expect(app).toMatchObject({ status: "submitted" });
+    });
+
+    it("isn't told anything when an accepted application is opened, however old this browser's copy is", async () => {
+      app = made({ projectName: "Quinta do Vale", vision: "Accepted.", status: "active" });
+      localStorage.setItem("regen_apply_draft", JSON.stringify({ projectName: "Quinta do Vale", vision: "An old copy.", _savedAt: Date.now() }));
+      answers["companion.flags"] = () => ({ companion: true });
+      await show(<Apply />);
+      asked.length = 0;
+      await settle(3300);
+      expect(asked.filter((path) => path.startsWith("applications."))).toEqual([]);
+      expect(corner()).toEqual([]);
+    }, 10_000);
+  });
+
   it("is read again when the page opens, whatever a page before remembered", async () => {
     const Before = () => <p>{trpc.applications.myApplications.useQuery().data?.length ?? "…"}</p>;
     answers["applications.myApplications"] = () => [{ ...row, vision: "What it said an hour ago." }];
@@ -265,6 +395,17 @@ describe("a land project's application", () => {
     await show(<Apply />, { fresh: false });
     await settle(150);
     expect((document.getElementById("vision") as HTMLTextAreaElement).value).toBe("Written on the phone, today.");
+  });
+});
+
+describe("following somebody", () => {
+  it("isn't ended by a press that comes before the page knows", async () => {
+    answers["forumFeed.follows.isFollowing"] = () => HANG;
+    await show(<FollowButton targetType="category" targetId="3" targetLabel="Water" />);
+    await press(button(/^Follow Water/));
+    await settle();
+    expect(asked).not.toContain("forumFeed.follows.toggle");
+    expect(corner()).toEqual([expect.stringMatching(/^We don't know yet whether you follow this\./)]);
   });
 });
 
@@ -326,6 +467,15 @@ describe("a link in a letter from the ship", () => {
     expect(text()).toMatch(/That didn't go through\./);
     expect(text()).not.toMatch(/Nothing more to do/);
     expect(corner()).toEqual([]);
+  });
+  it("nor when the trouble was ours, and only a broken link is the link's fault", async () => {
+    window.history.replaceState({}, "", "/ship/crew-list/unsubscribe?token=abc");
+    answers["ship.crewList.unsubscribe"] = () => new Refused("INTERNAL_SERVER_ERROR", "Something went wrong on our side.");
+    await show(<ShipCrewListAction mode="unsubscribe" />);
+    expect(text()).toContain("You're still on the list. Please open the link again in a few minutes.");
+    answers["ship.crewList.unsubscribe"] = () => new Refused("BAD_REQUEST", "The token is too short.");
+    await show(<ShipCrewListAction mode="unsubscribe" />);
+    expect(text()).toContain("We couldn't find that link.");
   });
 });
 

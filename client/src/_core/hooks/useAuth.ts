@@ -27,10 +27,12 @@ function useLegacyAuth(options?: UseAuthOptions) {
     refetchOnWindowFocus: false,
   });
 
-  // Only the first try. Asked again after a failure, "loading" took the page
-  // away, putting it back asked again, and /profile asked 50 times a second
-  // for as long as the server was in trouble (2026-12-24).
-  const firstTry = meQuery.isLoading && meQuery.errorUpdateCount === 0;
+  // Only the first try since this piece of the page came. Asked again after a
+  // failure, "loading" took the page away, putting it back asked again, and
+  // /profile asked 50 times a second while the server was in trouble. Counted
+  // for the whole visit, one early failure sent members away from every page
+  // that opened later, before their own answer had come (2026-12-24).
+  const firstTry = meQuery.isLoading && !meQuery.isFetchedAfterMount;
 
   const logoutMutation = trpc.auth.logout.useMutation({
     onSuccess: () => {

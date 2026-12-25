@@ -64,6 +64,7 @@ export default function EmailPreferences() {
   });
   const muteMutation = trpc.newsletter.muteTopic.useMutation({
     ...quietly,
+    scope: { id: "email-topics" },
     onSuccess: (data) => {
       keep(data);
       if (mute) setMutedLabel(EMAIL_TOPICS[mute].label);
@@ -86,7 +87,11 @@ export default function EmailPreferences() {
     if (!token || !mute || muteOnce.current) return;
     if (!prefsQuery.data) return;
     muteOnce.current = true;
-    muteMutation.mutate({ token, topic: mute });
+    // Shown at once, so that a switch pressed before the answer carries it. The
+    // answer takes back this picture only, and not a later press.
+    const shown = { ...prefsQuery.data.topics, [mute]: false };
+    setChoosing(shown);
+    muteMutation.mutate({ token, topic: mute }, { onSettled: () => setChoosing((now) => (now === shown ? null : now)) });
   }, [token, mute, prefsQuery.data]);
 
   function toggle(key: EmailTopicKey) {
@@ -95,7 +100,7 @@ export default function EmailPreferences() {
     setChoosing(next);
     setPressed(key);
     // Either way the switch goes to where the server has it.
-    saveMutation.mutate({ token, topics: next }, { onSettled: () => setChoosing(null) });
+    saveMutation.mutate({ token, topics: next }, { onSettled: () => setChoosing((now) => (now === next ? null : now)) });
   }
 
   const prefs = prefsQuery.data;
@@ -177,7 +182,7 @@ export default function EmailPreferences() {
                 </p>
               )}
 
-              {savedFlash && (
+              {savedFlash && !saveMutation.isPending && (
                 <p className="text-[#7dd87d] text-sm flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4" />
                   Saved.

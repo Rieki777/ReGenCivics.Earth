@@ -1,5 +1,6 @@
-import { Component, ReactNode } from "react";
+import { Component, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { track } from "@/lib/analytics";
+import { dictationListening, hasUnsentWords } from "@/lib/unsentWords";
 import { removeHubFirstPaint } from "@/lib/firstPaint";
 import { STALE_PIECE } from "./PieceBoundary";
 import { PAGE_GONE_EVENT } from "./serviceWorkerReload";
@@ -13,6 +14,8 @@ interface State {
   hasError: boolean;
   error: Error | null;
   prevPath: string;
+  /** Its file was missed while there was no signal. */
+  noSignal: boolean;
 }
 
 function clearCacheAndReload() {
@@ -25,13 +28,45 @@ function clearCacheAndReload() {
   }
 }
 
-/** The page's own file couldn't be fetched. It comes by itself (ServiceWorkerRegister), and clearing the cache now would lose the rest. */
+const signal = {
+  subscribe: (tell: () => void) => {
+    window.addEventListener("online", tell);
+    window.addEventListener("offline", tell);
+    return () => { window.removeEventListener("online", tell); window.removeEventListener("offline", tell); };
+  },
+  here: () => navigator.onLine,
+};
+
+/**
+ * The page's own file couldn't be fetched. It comes by itself (ServiceWorkerRegister),
+ * unless words somebody hasn't sent hold it: then it says so. The button opens
+ * it in any case, because a browser can be wrong about having no signal.
+ */
 function NoSignal() {
+  const online = useSyncExternalStore(signal.subscribe, signal.here);
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    const look = () => setHeld(hasUnsentWords() || dictationListening());
+    look();
+    const timer = window.setInterval(look, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   return (
     <section role="status" className="w-full min-h-[40vh] flex items-center justify-center bg-[#f0ebe3] px-4 py-16 text-center">
       <div className="max-w-md">
-        <h2 className="text-2xl font-bold text-[#1a472a] mb-3" style={{ fontFamily: "var(--font-display)" }}>No signal</h2>
-        <p className="text-[#1a472a]">This page opens by itself when the signal is back.</p>
+        <h2 className="text-2xl font-bold text-[#1a472a] mb-3" style={{ fontFamily: "var(--font-display)" }}>{online ? "The signal is back" : "No signal"}</h2>
+        <p className="text-[#1a472a]">
+          {!online ? "This page opens by itself when the signal is back."
+            : held ? "You have words that aren't sent yet, so this page waits for them. Send them first, or open it now without them."
+            : "This page opens in a moment."}
+        </p>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="mt-6 inline-flex min-h-11 items-center rounded-full border border-[#1a472a] px-6 text-sm font-semibold text-[#1a472a] hover:bg-[#1a472a]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a472a]"
+        >
+          Open this page
+        </button>
       </div>
     </section>
   );
@@ -72,11 +107,11 @@ function DefaultFallback() {
 class ErrorBoundary extends Component<Props, State> {
   constructor(props: Props) {
     super(props);
-    this.state = { hasError: false, error: null, prevPath: window.location.pathname };
+    this.state = { hasError: false, error: null, prevPath: window.location.pathname, noSignal: false };
   }
 
   static getDerivedStateFromError(error: Error): Partial<State> {
-    return { hasError: true, error, prevPath: window.location.pathname };
+    return { hasError: true, error, prevPath: window.location.pathname, noSignal: !navigator.onLine && STALE_PIECE.test(String(error?.message ?? error)) };
   }
 
   /**
@@ -110,7 +145,7 @@ class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
-      if (!navigator.onLine && STALE_PIECE.test(String(this.state.error?.message ?? this.state.error))) return <NoSignal />;
+      if (this.state.noSignal) return <NoSignal />;
       if (this.props.fallback) return this.props.fallback;
       return <DefaultFallback />;
     }
