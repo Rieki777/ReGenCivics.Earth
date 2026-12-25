@@ -1465,7 +1465,11 @@ export function installAuditLib() {
           words = document.elementsFromPoint(x, y).find((under) => root.contains(under) && !el.contains(under) && !pinnedBy(under) && wordsAt(under, x, y)) ?? null;
         }
       }
-      if (words) out.push(`floating over words: "${label(el)}" lies over "${label(words)}" while someone reads down; show it only when it's wanted, or move it clear`);
+      // A pinned thing with no name is said by its tag and classes. Miss that
+      // taught this: seven admin tabs reported a "DIV" on phones, which said
+      // nothing about where to look (signed-in walk, 2026-12-25).
+      const who = label(el) === el.tagName ? `${el.tagName.toLowerCase()}.${[...el.classList].slice(0, 6).join(".")}` : label(el);
+      if (words) out.push(`floating over words: "${who}" lies over "${label(words)}" while someone reads down; show it only when it's wanted, or move it clear`);
     }
     return out;
   }
