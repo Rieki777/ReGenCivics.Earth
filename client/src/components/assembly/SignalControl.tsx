@@ -14,6 +14,7 @@
  * Individual scores are never shown.
  */
 import { useState } from "react";
+import { pressFailedWords } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
@@ -98,6 +99,7 @@ export function SignalControl({ proposalId, signal }: SignalControlProps) {
       );
       return { prev };
     },
+    // Said under the scale.
     onError: (_e, _v, ctxData) => {
       if (ctxData?.prev) utils.assembly.forming.setData(undefined, ctxData.prev);
     },
@@ -123,12 +125,15 @@ export function SignalControl({ proposalId, signal }: SignalControlProps) {
 
   const submitNote = () => {
     if (pendingNoteFor === null) return;
-    setSignal.mutate({ proposalId, score: pendingNoteFor, moveNote: moveNote.trim() || undefined });
-    setPendingNoteFor(null);
-    setMoveNote("");
+    setSignal.mutate({ proposalId, score: pendingNoteFor, moveNote: moveNote.trim() || undefined }, {
+      // Only now: a line that wasn't saved is still there to share again.
+      onSuccess: () => { setPendingNoteFor(null); setMoveNote(""); },
+    });
   };
 
   const active = signal.mySignal;
+  const sharing = setSignal.isPending && setSignal.variables?.moveNote !== undefined;
+  const trouble = setSignal.isError ? pressFailedWords(setSignal.error) : null;
 
   return (
     <div>
@@ -166,6 +171,7 @@ export function SignalControl({ proposalId, signal }: SignalControlProps) {
               type="text"
               value={moveNote}
               onChange={(e) => setMoveNote(e.target.value)}
+              readOnly={sharing}
               maxLength={500}
               className="flex-1 bg-white/10 border border-white/45 rounded-lg px-3 py-1.5 text-white text-xs placeholder:text-white/60"
               placeholder="One line is plenty"
@@ -173,9 +179,10 @@ export function SignalControl({ proposalId, signal }: SignalControlProps) {
             <button
               type="button"
               onClick={submitNote}
-              className="text-xs font-bold text-[#7dd87d] hover:text-[#9de89d] transition-colors flex-shrink-0"
+              disabled={setSignal.isPending}
+              className="disabled:opacity-60 text-xs font-bold text-[#7dd87d] hover:text-[#9de89d] transition-colors flex-shrink-0"
             >
-              Share
+              {sharing ? "Sharing" : "Share"}
             </button>
             <button
               type="button"
@@ -187,9 +194,7 @@ export function SignalControl({ proposalId, signal }: SignalControlProps) {
           </div>
         </div>
       )}
-      {setSignal.isError && (
-        <p className="text-red-300 text-[11px] mt-1">{(setSignal.error as any)?.message ?? "Could not save your signal"}</p>
-      )}
+      {trouble && <p role="alert" className="text-red-300 text-[11px] mt-1">{trouble}</p>}
     </div>
   );
 }

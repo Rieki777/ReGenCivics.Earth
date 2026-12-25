@@ -85,15 +85,12 @@ export function ShipImage({
   name,
   alt,
   className,
-  rounded = true,
-  // One that isn't rounded fills the screen behind a page's first words, under
-  // a dark tint. The rest stand in a card half a page wide.
-  drawn = rounded ? { phone: "490px", computer: "680px" } : { phone: "520px", computer: "100vw" },
+  // Most stand in a card half a page wide.
+  drawn = { phone: "490px", computer: "680px" },
 }: {
   name: string;
   alt: string;
   className?: string;
-  rounded?: boolean;
   drawn?: Drawn;
 }) {
   const [err, setErr] = useState(false);
@@ -104,7 +101,7 @@ export function ShipImage({
         aria-label={alt}
         className={cn(
           "flex items-center justify-center bg-gradient-to-br from-[#2f5d3a] via-[#4a7c59] to-[#d4a574] text-white/70",
-          rounded && "rounded-2xl",
+          "rounded-2xl",
           className,
         )}
       >
@@ -118,7 +115,7 @@ export function ShipImage({
       alt={alt}
       loading="lazy"
       onError={() => setErr(true)}
-      className={cn("object-cover w-full h-full", rounded && "rounded-2xl", className)}
+      className={cn("object-cover w-full h-full rounded-2xl", className)}
     />
   );
 }

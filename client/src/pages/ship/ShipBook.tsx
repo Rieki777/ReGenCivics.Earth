@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { PageWrapper } from "@/components/PageWrapper";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { toast } from "sonner";
@@ -82,7 +83,7 @@ function canStartRun(weeks: Array<{ selectable: boolean }>, i: number, len: numb
 }
 
 export default function ShipBook() {
-  const availability = trpc.ship.availability.useQuery();
+  const availability = honest(trpc.ship.availability.useQuery());
   const request = trpc.ship.requestBooking.useMutation();
 
   const ref = useMemo(() => new URLSearchParams(window.location.search).get("ref") ?? "", []);
@@ -450,10 +451,8 @@ export default function ShipBook() {
               {availability.isLoading && (
                 <p className="text-sm text-muted-foreground py-8 text-center">Unrolling the calendar…</p>
               )}
-              {availability.isError && (
-                <p className="text-sm text-muted-foreground py-8 text-center">The calendar did not load. Refresh the page to try again.</p>
-              )}
-              {!availability.isLoading && !availability.isError && weeks.length === 0 && (
+              {availability.failed && <DidNotLoad className="text-foreground" query={availability}>The calendar didn't load.</DidNotLoad>}
+              {availability.data && weeks.length === 0 && (
                 <p className="text-sm text-muted-foreground py-8 text-center">No open weeks are posted yet. Check back soon, the season is being charted.</p>
               )}
 

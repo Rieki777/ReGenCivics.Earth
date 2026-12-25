@@ -10,6 +10,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from '@/lib/trpc';
 import { useAuth } from '@/_core/hooks/useAuth';
 import { Button } from '@/components/ui/button';
@@ -149,9 +150,9 @@ export default function NotificationSettings() {
   const [, navigate] = useLocation();
   const utils = trpc.useUtils();
 
-  const prefsQuery = trpc.notifications.prefs.get.useQuery(undefined, { enabled: !!user });
-  const mutesQuery = trpc.notifications.mutes.listMine.useQuery(undefined, { enabled: !!user });
-  const subsQuery = trpc.notifications.subscriptions.listMine.useQuery(undefined, { enabled: !!user });
+  const prefsQuery = honest(trpc.notifications.prefs.get.useQuery(undefined, { enabled: !!user }));
+  const mutesQuery = honest(trpc.notifications.mutes.listMine.useQuery(undefined, { enabled: !!user }));
+  const subsQuery = honest(trpc.notifications.subscriptions.listMine.useQuery(undefined, { enabled: !!user }));
 
   const setPrefs = trpc.notifications.prefs.set.useMutation({
     onSuccess: () => {
@@ -190,7 +191,9 @@ export default function NotificationSettings() {
             Choose how each kind of notification reaches your inbox. Everything still shows in the bell.
           </p>
 
-          {!prefs ? (
+          {prefsQuery.failed ? (
+            <DidNotLoad query={prefsQuery}>Your settings didn't load. They are still as you left them.</DidNotLoad>
+          ) : !prefs ? (
             <div className="p-10 flex justify-center"><TaoSpinner /></div>
           ) : (
             <div className="space-y-4">
@@ -236,7 +239,9 @@ export default function NotificationSettings() {
                 <p className="text-xs text-[#1a472a]/75 mb-3">
                   Their mentions and replies stay out of your notifications and inbox, and they can't write to you. Mute someone from their profile, or from a conversation with them.
                 </p>
-                {(mutesQuery.data ?? []).length === 0 ? (
+                {mutesQuery.failed ? (
+                  <DidNotLoad query={mutesQuery}>The people you muted didn't load.</DidNotLoad>
+                ) : (mutesQuery.data ?? []).length === 0 ? (
                   <p className="text-sm text-[#1a472a]/75">No one muted.</p>
                 ) : (
                   <ul className="space-y-2">
@@ -262,7 +267,9 @@ export default function NotificationSettings() {
                 <p className="text-xs text-[#1a472a]/75 mb-3">
                   Threads you follow but silenced. Direct mentions still reach you.
                 </p>
-                {mutedThreads.length === 0 ? (
+                {subsQuery.failed ? (
+                  <DidNotLoad query={subsQuery}>Your muted threads didn't load.</DidNotLoad>
+                ) : mutedThreads.length === 0 ? (
                   <p className="text-sm text-[#1a472a]/75">No muted threads.</p>
                 ) : (
                   <ul className="space-y-2">

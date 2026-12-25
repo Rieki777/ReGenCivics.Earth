@@ -9,15 +9,16 @@
 
 import { useEffect, useState } from "react";
 import { Check, Compass, Loader2 } from "lucide-react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { FOCUS_AREAS } from "@shared/focusAreas";
 
 export function FocusAreaPicker() {
   const utils = trpc.useUtils();
-  const loaded = trpc.playerProfiles.getFocusAreas.useQuery(undefined, {
+  const loaded = honest(trpc.playerProfiles.getFocusAreas.useQuery(undefined, {
     staleTime: 5 * 60 * 1000,
-  });
+  }));
 
   const [selected, setSelected] = useState<string[]>([]);
   const [initialized, setInitialized] = useState(false);
@@ -66,6 +67,8 @@ export function FocusAreaPicker() {
         <div className="flex items-center gap-2 text-white/60 text-sm">
           <Loader2 className="w-4 h-4 animate-spin" /> Loading your picks…
         </div>
+      ) : loaded.failed ? (
+        <DidNotLoad className="text-white" query={loaded}>Your picks didn't load. They are safe.</DidNotLoad>
       ) : (
         <>
           <div className="flex flex-wrap gap-2 mb-5">

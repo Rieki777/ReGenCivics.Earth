@@ -28,6 +28,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { inferRouterInputs } from "@trpc/server";
 import type { AppRouter } from "../../../../server/routers";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -301,7 +302,7 @@ export function EditCampaignDialog({
     setServerError(null);
   }, [open, campaign.id, version]);
 
-  const save = trpc.campaigns.updateDraft.useMutation();
+  const save = trpc.campaigns.updateDraft.useMutation(quietly);
 
   const clear = (key: string) => setErrors((e) => (e[key] ? { ...e, [key]: undefined } : e));
   const setNeed = (key: string, patch: Partial<NeedDraft>) =>

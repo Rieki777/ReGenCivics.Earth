@@ -14,6 +14,8 @@ import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } f
 import { CheckCircle2, Loader2, Mail, Send, Square } from "lucide-react";
 import { AskFirst, OUTLINE_ON_DARK } from "@/components/admin/AskFirst";
 import { Button } from "@/components/ui/button";
+import { quietly } from "@/lib/pressFailed";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { RETURN_REASONS, type ReturnReason, type ReturnSeries } from "@shared/returnLetter";
 import { countWord, sessionDay, weekList } from "@shared/seasonProgress";
@@ -51,17 +53,17 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
   const [chosen, setOpen] = useState<"letter" | "people" | null | undefined>(undefined);
   /** The tick beside the people who may have asked; until it is touched, whatever was sent off last. */
   const [ticked, setTicked] = useState<boolean | null>(null);
-  const letter = trpc.liveReturn.adminLetter.useQuery(
+  const letter = honest(trpc.liveReturn.adminLetter.useQuery(
     { series },
     { refetchInterval: (q) => (q.state.data?.ready && q.state.data.sending ? 5_000 : false) },
-  );
+  ));
   // The button that was pressed leaves, so the focus goes to the heading above what replaced it.
   const onSettled = () => {
     heading.current?.focus();
     void letter.refetch();
   };
-  const send = trpc.liveReturn.adminSendLetter.useMutation({ onSettled });
-  const stop = trpc.liveReturn.adminStopLetter.useMutation({ onSettled });
+  const send = trpc.liveReturn.adminSendLetter.useMutation({ ...quietly, onSettled });
+  const stop = trpc.liveReturn.adminStopLetter.useMutation({ ...quietly, onSettled });
   const data = letter.data?.ready ? letter.data : null;
 
   // The dates form leaves once it has saved them; this is the next step, and it
@@ -78,7 +80,7 @@ export const AdminReturnLetter = forwardRef<ReturnLetterHandle, { series: Return
     heading.current?.focus();
   }, [data]);
 
-  if (letter.error) return <p className="text-red-300" role="alert">The letter did not load: {letter.error.message}</p>;
+  if (letter.failed) return <DidNotLoad className="text-white" query={letter}>The letter didn't load.</DidNotLoad>;
   if (!data) return null;
 
   const pressed = data.pressedAt != null;

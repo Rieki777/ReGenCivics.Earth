@@ -5,6 +5,7 @@
  * for morning pulse / recording-ready / event announces (server/_core/notify.ts).
  */
 import { useState, type ReactNode } from "react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useLocation } from "wouter";
 import {
@@ -94,7 +95,7 @@ function StatusDot({ ok, label }: { ok: boolean; label: string }) {
         className={`inline-block w-1.5 h-1.5 rounded-full ${ok ? "bg-emerald-500" : "bg-amber-400"}`}
         aria-hidden
       />
-      <span className="text-[10px] font-medium text-[#1a472a]/65">{label}</span>
+      <span className="text-[10px] font-medium text-[#1a472a]/75">{label}</span>
     </span>
   );
 }
@@ -133,7 +134,8 @@ export function AdminNeedsYou({
   investors?: unknown[];
   onInvestorFilter?: (filter: string) => void;
 }) {
-  const { data, isLoading } = trpc.admin.operatorPulse.useQuery(undefined, { staleTime: 60_000 });
+  const pulseQuery = honest(trpc.admin.operatorPulse.useQuery(undefined, { staleTime: 60_000 }));
+  const { data, isLoading, failed: pulseFailed } = pulseQuery;
   const { data: notifyStatus } = trpc.admin.opsNotifyStatus.useQuery(undefined, { staleTime: 120_000 });
   const [, navigate] = useLocation();
   const [setupOpen, setSetupOpen] = useState(false);
@@ -209,19 +211,21 @@ export function AdminNeedsYou({
           </span>
         )}
         {fresh && (
-          <span className="text-xs text-[#1a472a]/55 ml-auto tabular-nums" title={data?.generatedAt}>
+          <span className="text-xs text-[#1a472a]/75 ml-auto tabular-nums" title={data?.generatedAt}>
             Updated {fresh}
           </span>
         )}
       </div>
-      <p className="text-sm text-[#1a472a]/70 mb-3">
-        Morning ops arc — reminders → closeout → live runbook → tasks → investors → outbound → outreach. Tap a row to jump in.
+      <p className="text-sm text-[#1a472a]/75 mb-3">
+        What is waiting for you. Press a line to go there.
       </p>
 
-      {items.length === 0 ? (
+      {pulseFailed ? (
+        <DidNotLoad query={pulseQuery}>This didn't load, so something may be waiting on you.</DidNotLoad>
+      ) : items.length === 0 ? (
         <div className="flex items-center gap-2 text-[#1a472a]/75 text-sm py-3" data-testid="admin-operator-pulse-clear">
           <CheckCircle2 className="w-5 h-5 text-[#4a7c59] flex-shrink-0" />
-          You're clear — nothing waiting.
+          Nothing is waiting for you.
         </div>
       ) : (
         <ul className="divide-y divide-[#1a472a]/[0.08]">
@@ -261,22 +265,21 @@ export function AdminNeedsYou({
             >
               Route ops alerts to chat
             </DialogTitle>
-            <DialogDescription className="text-[#1a472a]/70 text-sm">
-              Morning pulse, recording-ready, and new-event pings go through{" "}
-              <CodeChip>server/_core/notify.ts</CodeChip>. Set Railway variables on{" "}
-              <strong>ReGenCivics.Earth</strong>, then redeploy. Missing vars skip that
-              channel quietly — nothing breaks.
+            <DialogDescription className="text-[#1a472a]/75 text-sm">
+              The morning list, new recordings and new events can also reach you in a chat.
+              Set the variables below on <strong>ReGenCivics.Earth</strong> in Railway, then
+              redeploy. A chat without its variables is left out, and the rest still works.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-5 pt-1 pb-2">
             {/* Status strip */}
             <div className="rounded-2xl border border-[#1a472a]/12 bg-white/70 px-3 py-2.5 flex flex-wrap gap-3 items-center">
-              <span className="text-xs font-semibold text-[#1a472a]/55 uppercase tracking-wide">Status</span>
+              <span className="text-xs font-semibold text-[#1a472a]/75 uppercase tracking-wide">Status</span>
               <StatusDot ok={emailOk} label="Email" />
               <StatusDot ok={telegramOk} label="Telegram" />
               <StatusDot ok={whatsappOk} label="WhatsApp" />
-              <span className="text-[11px] text-[#1a472a]/50">
+              <span className="text-[11px] text-[#1a472a]/75">
                 Green = env present · amber = not set yet
               </span>
             </div>
@@ -286,9 +289,9 @@ export function AdminNeedsYou({
               <h4 className="font-bold text-[#1a472a] flex items-center gap-2">
                 <span className={`w-2 h-2 rounded-full ${telegramOk ? "bg-emerald-500" : "bg-amber-400"}`} />
                 Telegram group
-                <span className="text-xs font-normal text-[#1a472a]/55">(real group chat)</span>
+                <span className="text-xs font-normal text-[#1a472a]/75">(real group chat)</span>
               </h4>
-              <p className="text-xs text-[#1a472a]/65">
+              <p className="text-xs text-[#1a472a]/75">
                 Telegram supports a true group: put the bot in your ReGen admin group and
                 set <CodeChip>TELEGRAM_CHAT_ID</CodeChip> to that group&apos;s id (often starts with{" "}
                 <CodeChip>-100…</CodeChip>).
@@ -331,9 +334,9 @@ export function AdminNeedsYou({
               <h4 className="font-bold text-[#1a472a] flex items-center gap-2">
                 <span className={`w-2 h-2 rounded-full ${whatsappOk ? "bg-emerald-500" : "bg-amber-400"}`} />
                 WhatsApp
-                <span className="text-xs font-normal text-[#1a472a]/55">(one destination number)</span>
+                <span className="text-xs font-normal text-[#1a472a]/75">(one destination number)</span>
               </h4>
-              <p className="text-xs text-[#1a472a]/65 rounded-xl bg-amber-50 border border-amber-200/80 px-3 py-2">
+              <p className="text-xs text-[#1a472a]/75 rounded-xl bg-amber-50 border border-amber-200/80 px-3 py-2">
                 <strong>Honest limit:</strong> this stack uses Meta WhatsApp Cloud API and texts{" "}
                 <em>one</em> destination number (<CodeChip>WHATSAPP_TO_NUMBER</CodeChip>). It does{" "}
                 <strong>not</strong> blast a WhatsApp group natively. For a group feel: put an admin
@@ -347,7 +350,7 @@ export function AdminNeedsYou({
                     Business Platform).
                   </>,
                   <>
-                    Create your WhatsApp group for humans if you want one — but configure the API
+                    Create your WhatsApp group for humans if you want one, and configure the API
                     to message a <strong>single E.164 number</strong> that can sit in that group and
                     share, or your personal admin phone.
                   </>,
@@ -355,13 +358,13 @@ export function AdminNeedsYou({
                     In Railway → <strong>ReGenCivics.Earth</strong> → Variables, set:
                     <ul className="mt-1.5 space-y-1 list-disc pl-4">
                       <li>
-                        <CodeChip>WHATSAPP_PHONE_NUMBER_ID</CodeChip> — Cloud API phone number id
+                        <CodeChip>WHATSAPP_PHONE_NUMBER_ID</CodeChip>: Cloud API phone number id
                       </li>
                       <li>
-                        <CodeChip>WHATSAPP_ACCESS_TOKEN</CodeChip> — permanent / system user token
+                        <CodeChip>WHATSAPP_ACCESS_TOKEN</CodeChip>: permanent / system user token
                       </li>
                       <li>
-                        <CodeChip>WHATSAPP_TO_NUMBER</CodeChip> — destination digits only, E.164{" "}
+                        <CodeChip>WHATSAPP_TO_NUMBER</CodeChip>: destination digits only, E.164{" "}
                         <em>without</em> <CodeChip>+</CodeChip> (e.g. <CodeChip>1647…</CodeChip>)
                       </li>
                     </ul>
@@ -375,15 +378,15 @@ export function AdminNeedsYou({
             </section>
 
             {/* Also note */}
-            <section className="rounded-2xl border border-[#1a472a]/10 bg-[#1a472a]/[0.03] px-4 py-3 space-y-2 text-xs text-[#1a472a]/70">
+            <section className="rounded-2xl border border-[#1a472a]/10 bg-[#1a472a]/[0.03] px-4 py-3 space-y-2 text-xs text-[#1a472a]/75">
               <p>
                 <strong className="text-[#1a472a]">Also:</strong>{" "}
                 <CodeChip>OWNER_EMAIL</CodeChip> already gets the fail-soft morning-pulse email
-                (via Resend) — that is separate from Telegram / WhatsApp.
+                (via Resend). That is separate from Telegram and WhatsApp.
               </p>
               <p>
                 <CodeChip>TELEGRAM_BRAIN_*</CodeChip> is a <strong>different</strong> bot (private
-                Rye brain chat). Do not reuse those vars for group ops alerts — use{" "}
+                Rye brain chat). Do not reuse those variables for the group. Use{" "}
                 <CodeChip>TELEGRAM_BOT_TOKEN</CodeChip> + <CodeChip>TELEGRAM_CHAT_ID</CodeChip> only.
               </p>
             </section>

@@ -25,6 +25,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { quietly } from "@/lib/pressFailed";
+import { honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
@@ -72,12 +74,13 @@ export function SendGratitudeModal({ open, onOpenChange }: Props) {
     debouncedQuery.length >= MIN_QUERY &&
     debouncedQuery.length <= MAX_QUERY;
 
-  const searchResults = trpc.gratitude.searchUsers.useQuery(
+  const searchResults = honest(trpc.gratitude.searchUsers.useQuery(
     { query: debouncedQuery },
     { enabled: searchEnabled, staleTime: 15_000 }
-  );
+  ));
 
   const sendMutation = trpc.gratitude.send.useMutation({
+    ...quietly,
     onSuccess: () => {
       setSent(true);
       setMessage("");
@@ -139,7 +142,7 @@ export function SendGratitudeModal({ open, onOpenChange }: Props) {
   }
 
   const results = searchResults.data ?? [];
-  const searchErrored = Boolean(searchResults.error);
+  const searchErrored = searchResults.failed;
   const sendError = sendMutation.error?.message;
 
   return (

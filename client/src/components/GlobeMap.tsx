@@ -53,20 +53,20 @@ export type OrgRole =
 
 // Role color mapping for badges
 const ROLE_COLORS: Record<OrgRole, { bg: string; text: string }> = {
-  "Coordination": { bg: "bg-purple-500/20", text: "text-purple-300" },
-  "Bioregional Econ": { bg: "bg-emerald-500/20", text: "text-emerald-300" },
-  "Infrastructure": { bg: "bg-blue-500/20", text: "text-blue-300" },
-  "Nourishment": { bg: "bg-orange-500/20", text: "text-orange-300" },
-  "Legal": { bg: "bg-slate-400/20", text: "text-slate-300" },
-  "Funding": { bg: "bg-yellow-500/20", text: "text-yellow-300" },
-  "Growth/Media": { bg: "bg-pink-500/20", text: "text-pink-300" },
-  "Events": { bg: "bg-cyan-500/20", text: "text-cyan-300" },
-  "Education": { bg: "bg-indigo-500/20", text: "text-indigo-300" },
-  "Technology": { bg: "bg-teal-500/20", text: "text-teal-300" },
-  "Wellness": { bg: "bg-rose-500/20", text: "text-rose-300" },
-  "Community Building": { bg: "bg-amber-500/20", text: "text-amber-300" },
-  "Land Services": { bg: "bg-lime-500/20", text: "text-lime-300" },
-  "Other": { bg: "bg-gray-500/20", text: "text-gray-300" },
+  "Coordination": { bg: "bg-purple-500/20", text: "text-purple-200" },
+  "Bioregional Econ": { bg: "bg-emerald-500/20", text: "text-emerald-200" },
+  "Infrastructure": { bg: "bg-blue-500/20", text: "text-blue-200" },
+  "Nourishment": { bg: "bg-orange-500/20", text: "text-orange-200" },
+  "Legal": { bg: "bg-slate-400/20", text: "text-slate-200" },
+  "Funding": { bg: "bg-yellow-500/20", text: "text-yellow-200" },
+  "Growth/Media": { bg: "bg-pink-500/20", text: "text-pink-200" },
+  "Events": { bg: "bg-cyan-500/20", text: "text-cyan-200" },
+  "Education": { bg: "bg-indigo-500/20", text: "text-indigo-200" },
+  "Technology": { bg: "bg-teal-500/20", text: "text-teal-200" },
+  "Wellness": { bg: "bg-rose-500/20", text: "text-rose-200" },
+  "Community Building": { bg: "bg-amber-500/20", text: "text-amber-200" },
+  "Land Services": { bg: "bg-lime-500/20", text: "text-lime-200" },
+  "Other": { bg: "bg-gray-500/20", text: "text-gray-200" },
 };
 
 export interface MapEntity {
@@ -626,9 +626,9 @@ const EntityCard = memo(function EntityCard({
   cardRef?: React.RefObject<HTMLButtonElement | null>;
 }) {
   const typeColors = {
-    land_project: { bg: "bg-[#4a7c59]/20", border: "border-[#4a7c59]", text: "text-[#4a7c59]", label: "Land Project" },
-    organization: { bg: "bg-[#d4a574]/20", border: "border-[#d4a574]", text: "text-[#d4a574]", label: "Alliance Org" },
-    applicant: { bg: "bg-[#7dd87d]/20", border: "border-[#7dd87d]", text: "text-[#7dd87d]", label: "Applicant" },
+    land_project: { bg: "bg-[#4a7c59]/20", border: "border-[#4a7c59]", text: "text-[#9de89d]", label: "Land Project" },
+    organization: { bg: "bg-[#d4a574]/20", border: "border-[#d4a574]", text: "text-[#e8c9a0]", label: "Alliance Org" },
+    applicant: { bg: "bg-[#7dd87d]/20", border: "border-[#7dd87d]", text: "text-[#c9f2c9]", label: "Applicant" },
   };
   const style = typeColors[entity.type];
 
@@ -692,22 +692,22 @@ const EntityCard = memo(function EntityCard({
             {style.label}
           </span>
           {entity.season && (
-            <span className="text-xs px-2 py-0.5 rounded-full bg-[#7dd87d]/15 text-[#7dd87d] font-medium">
+            <span className="text-xs px-2 py-0.5 rounded-full bg-[#7dd87d]/15 text-[#9de89d] font-medium">
               {entity.season}
             </span>
           )}
           {entity.inactive && (
-            <span className="text-xs px-2 py-0.5 rounded-full bg-red-500/20 text-red-400 font-medium flex items-center gap-1">
+            <span className="text-xs px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 font-medium flex items-center gap-1">
               <AlertCircle className="w-3 h-3" /> Inactive
             </span>
           )}
           {entity.isGlobal && (
-            <span className="text-xs px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 font-medium flex items-center gap-1">
+            <span className="text-xs px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 font-medium flex items-center gap-1">
               <Globe className="w-3 h-3" /> Global
             </span>
           )}
           {entity.type === "applicant" && entity.status && (
-            <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-medium">
+            <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-medium">
               {entity.status === "approved" ? "Approved" : entity.status === "under_review" ? "Under Review" : "Pending"}
             </span>
           )}
@@ -756,7 +756,7 @@ const EntityCard = memo(function EntityCard({
             {entity.dietaryPatterns.map((d) => (
               <span
                 key={d}
-                className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#4a7c59]/30 text-[#7dd87d] font-medium capitalize"
+                className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#4a7c59]/30 text-[#c9f2c9] font-medium capitalize"
               >
                 {d.replace(/_/g, " ")}
               </span>
@@ -856,7 +856,7 @@ function FilterTab({
       className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all whitespace-nowrap ${
         active
           ? `${color} shadow-md`
-          : "bg-white/10 text-white/60 hover:bg-white/20 hover:text-white/80"
+          : "bg-white/10 text-white/85 hover:bg-white/20 hover:text-white"
       }`}
     >
       {label} ({count})
@@ -1364,8 +1364,7 @@ export default function GlobeMap({ fullPage = false }: { fullPage?: boolean }) {
         } else {
           // Satellite marker (50% smaller: 40px instead of 80px)
           el.style.cssText = "cursor:pointer;transform:translate(-50%,-50%);pointer-events:auto;";
-          const shortName = d.name.length > 12 ? d.name.split(" ")[0] : d.name;
-          el.innerHTML = '<div style="width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#f0f7f0,#2563eb,#1e3a5f);box-shadow:0 0 15px rgba(135,206,235,0.6),0 0 30px rgba(135,206,235,0.3),inset 0 0 10px rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;position:relative;"><div style="position:absolute;inset:-4px;border-radius:50%;border:1px solid rgba(135,206,235,0.3);"></div><div style="color:white;font-size:7px;font-weight:700;text-align:center;line-height:1.1;text-shadow:0 1px 3px rgba(0,0,0,0.8);font-family:var(--font-display);padding:2px;">' + escapeHtml(shortName) + '</div></div><div style="text-align:center;margin-top:2px;color:#f0f7f0;font-size:8px;font-weight:600;text-shadow:0 1px 4px rgba(0,0,0,0.9);white-space:nowrap;font-family:var(--font-display);">' + escapeHtml(d.name) + '</div>';
+          el.innerHTML = '<div style="width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#f0f7f0,#2563eb,#1e3a5f);box-shadow:0 0 15px rgba(135,206,235,0.6),0 0 30px rgba(135,206,235,0.3),inset 0 0 10px rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;position:relative;"><div style="position:absolute;inset:-4px;border-radius:50%;border:1px solid rgba(135,206,235,0.3);"></div></div><div class="globe-orb-name" style="text-align:center;margin-top:2px;color:#f0f7f0;font-size:8px;font-weight:600;text-shadow:0 1px 4px rgba(0,0,0,0.9);white-space:nowrap;font-family:var(--font-display);">' + escapeHtml(d.name) + '</div>';
           el.onclick = () => {
             setSelectedEntity(d);
             setSidebarOpen(true);
@@ -1614,7 +1613,7 @@ export default function GlobeMap({ fullPage = false }: { fullPage?: boolean }) {
                 <td>{entity.name}</td>
                 <td>{entity.type === "land_project" ? "Land Project" : entity.type === "organization" ? "Alliance Organization" : "Applicant"}</td>
                 <td>{entity.country || (entity.isGlobal ? "Global" : "Unknown")}</td>
-                <td>{entity.url ? <a href={entity.url}>{entity.url}</a> : "-"}</td>
+                <td>{entity.url ?? "-"}</td>
               </tr>
             ))}
           </tbody>
@@ -1641,7 +1640,7 @@ export default function GlobeMap({ fullPage = false }: { fullPage?: boolean }) {
           <button
             onClick={() => setShowInactive(s => !s)}
             className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-              showInactive ? 'bg-white/20 text-white' : 'bg-[#7dd87d]/20 text-[#7dd87d] border border-[#7dd87d]/30'
+              showInactive ? 'bg-white/20 text-white' : 'bg-[#7dd87d]/20 text-[#c9f2c9] border border-[#7dd87d]/40'
             }`}
             title={showInactive ? 'Showing all projects' : 'Hiding inactive projects'}
           >
@@ -1650,7 +1649,7 @@ export default function GlobeMap({ fullPage = false }: { fullPage?: boolean }) {
           <button
             onClick={() => setShowSeasonActivity(s => !s)}
             className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-              showSeasonActivity ? 'bg-[#7dd87d]/20 text-[#7dd87d] border border-[#7dd87d]/30' : 'bg-white/10 text-white/60'
+              showSeasonActivity ? 'bg-[#7dd87d]/20 text-[#c9f2c9] border border-[#7dd87d]/40' : 'bg-white/10 text-white/85'
             }`}
             title="Quest completions and active crews this season, per bioregion"
           >

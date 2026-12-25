@@ -117,6 +117,7 @@ describe("TriageQueue", () => {
   it("says the queue is not wired yet instead of showing a failure", () => {
     nextUseQuery.mockReturnValue(
       result({
+        data: undefined,
         isError: true,
         error: { message: 'No procedure found on path "brain.triageNext"', data: { code: "NOT_FOUND" } },
       }),
@@ -130,7 +131,7 @@ describe("TriageQueue", () => {
 
   it("but repeats a real failure word for word", () => {
     nextUseQuery.mockReturnValue(
-      result({ isError: true, error: { message: "Table 'brain_items' doesn't exist", data: null } }),
+      result({ data: undefined, isError: true, error: { message: "Table 'brain_items' doesn't exist", data: null } }),
     );
     render(<TriageQueue />);
     expect(screen.getByTestId("brain-triage-error").textContent).toContain(

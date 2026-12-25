@@ -8,6 +8,7 @@ import { AdminCommandPalette } from "@/components/admin/AdminCommandPalette";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { navItemById, writeAdminContinue, writeAdminContinueFromTab, adminTabHref, type AdminHrefExtras, type NavItem } from "@/lib/adminNav";
 import { recordAdminVisit } from "@/lib/adminUsage";
+import { honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { inquiryTypeForPath } from "@/lib/adminInquiry";
 import { cdnImg } from "@/lib/utils";
@@ -33,10 +34,10 @@ function AdminChromeSearch({
   const { data: applications } = trpc.applications.list.useQuery(undefined, { retry: false });
   const { data: investors } = trpc.investorInquiries.list.useQuery(undefined, { retry: false });
   const { data: inquiries } = trpc.generalInquiries.list.useQuery(undefined, { retry: false });
-  const { data: trpcSearchResults } = trpc.globalSearch.query.useQuery(
+  const { data: trpcSearchResults, failed: searchFailed } = honest(trpc.globalSearch.query.useQuery(
     { q: debounced },
     { enabled: debounced.length >= 2 },
-  );
+  ));
 
   const needle = q.trim().toLowerCase();
   const searching = needle.length >= 2;
@@ -108,7 +109,7 @@ function AdminChromeSearch({
       {open && searching && results && (
         <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-[#1a472a]/20 rounded-xl shadow-xl z-50 overflow-hidden max-h-[60vh] overflow-y-auto">
           {results.investors.length === 0 && results.applications.length === 0 && results.inquiries.length === 0 && results.forumPosts.length === 0 && results.campaigns.length === 0 ? (
-            <p className="p-4 text-sm text-[#1a472a]/75 text-center">No results for "{q}"</p>
+            <p className="p-4 text-sm text-[#1a472a]/75 text-center">{searchFailed ? "Part of the search didn't go through. Please try again in a moment." : `No results for "${q}"`}</p>
           ) : (
             <div className="divide-y divide-[#1a472a]/10">
               {results.inquiries.map((i: any) => (
@@ -149,12 +150,15 @@ export function AdminChrome({
   children,
   pendingCount,
   onNotif,
+  hasAssistant = false,
 }: {
   activeTab: string;
   onTabChange?: (tab: string, extras?: AdminHrefExtras) => void;
   children: React.ReactNode;
   pendingCount?: number;
   onNotif?: () => void;
+  /** The assistant is on this page, so "Ask" has something to open. */
+  hasAssistant?: boolean;
 }) {
   const { logout } = useAuth();
   const [, navigate] = useLocation();
@@ -259,14 +263,16 @@ export function AdminChrome({
             >
               <Search className="w-5 h-5" />
             </button>
-            <button
-              type="button"
-              onClick={openAssistant}
-              className="md:hidden min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg text-white hover:bg-white/10"
-              aria-label="Ask"
-            >
-              <Sparkles className="w-5 h-5" />
-            </button>
+            {hasAssistant && (
+              <button
+                type="button"
+                onClick={openAssistant}
+                className="md:hidden min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg text-white hover:bg-white/10"
+                aria-label="Ask"
+              >
+                <Sparkles className="w-5 h-5" />
+              </button>
+            )}
             {onNotif && (
               <button
                 type="button"
@@ -309,7 +315,7 @@ export function AdminChrome({
           <div className="container py-6 md:py-8 pb-28">{children}</div>
         </div>
       </div>
-      <AdminSpeedDial onAsk={openAssistant} onNavigate={goItem} />
+      <AdminSpeedDial onAsk={hasAssistant ? openAssistant : undefined} onNavigate={goItem} />
     </div>
   );
 }

@@ -8,6 +8,8 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
+import { quietly } from "@/lib/pressFailed";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { ComposeBox, PublicationReview } from "@/components/HarvestCompose";
 import { EmailSendPanel } from "@/components/EmailSendPanel";
@@ -70,11 +72,12 @@ function ScorePills({ components, ripeness }: { components: unknown; ripeness: n
 }
 
 function Provenance({ itemId, ideaId }: { itemId?: number; ideaId?: number }) {
-  const query = trpc.harvest.getSource.useQuery(
+  const query = honest(trpc.harvest.getSource.useQuery(
     itemId ? { itemId } : { ideaId: ideaId! },
     { retry: false, refetchOnWindowFocus: false },
-  );
+  ));
   if (query.isLoading) return <p className="text-xs text-[#2d5a3d] py-2"><Loader2 className="w-3 h-3 animate-spin inline mr-1" />Tracing sources...</p>;
+  if (query.unanswered) return <DidNotLoad query={query}>The sources didn't load.</DidNotLoad>;
   if (!query.data) return <p className="text-xs text-[#2d5a3d] py-2">No provenance recorded for this one.</p>;
   const { sources, linkTree, noteRefs } = query.data;
   return (
@@ -184,7 +187,7 @@ function IdeaCard({ idea, onChanged }: { idea: IdeaRow; onChanged: () => void })
   const [angle, setAngle] = useState("");
   const [steerText, setSteerText] = useState("");
   const [showSteer, setShowSteer] = useState(false);
-  const develop = trpc.harvest.develop.useMutation();
+  const develop = trpc.harvest.develop.useMutation(quietly);
   const snooze = trpc.harvest.snooze.useMutation();
   const notThis = trpc.harvest.notThis.useMutation();
   const steer = trpc.harvest.steer.useMutation();
@@ -411,7 +414,7 @@ function DraftCard({ item, ideaTitleById, onChanged }: { item: DraftRow & { idea
 }
 
 export function HarvestPage() {
-  const feed = trpc.harvest.listFeed.useQuery({ tier: "all" }, { retry: false, refetchOnWindowFocus: false });
+  const feed = honest(trpc.harvest.listFeed.useQuery({ tier: "all" }, { retry: false, refetchOnWindowFocus: false }));
   const refresh = trpc.harvest.refresh.useMutation();
   const publicationsList = trpc.harvest.listPublications.useQuery(undefined, { retry: false, refetchOnWindowFocus: false });
   const [openPublicationId, setOpenPublicationId] = useState<number | null>(null);
@@ -431,7 +434,11 @@ export function HarvestPage() {
     return <div className="min-h-screen flex items-center justify-center bg-[#f8f5f0]"><Loader2 className="w-6 h-6 animate-spin text-[#1a472a]" /></div>;
   }
 
-  if (feed.isError) {
+  if (feed.unanswered) {
+    return <div className="min-h-screen flex items-center justify-center bg-[#f8f5f0]"><DidNotLoad query={feed}>The Harvest didn't load.</DidNotLoad></div>;
+  }
+
+  if (feed.failed) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#f8f5f0] p-6">
         <div className="text-center space-y-3">

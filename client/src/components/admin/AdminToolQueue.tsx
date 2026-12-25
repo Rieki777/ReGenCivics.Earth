@@ -7,6 +7,7 @@
  * with the partner; it shows here too, so it can be decided on its own when
  * the application is declined or the admin unticked it.
  */
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { trpc } from "@/lib/trpc";
@@ -20,7 +21,7 @@ function kindLabel(kind: string | null): string {
 
 export function AdminToolQueue() {
   const utils = trpc.useUtils();
-  const pending = trpc.tools.listPending.useQuery();
+  const pending = honest(trpc.tools.listPending.useQuery());
   const moderate = trpc.tools.moderate.useMutation({
     onSuccess: (_r, vars) => {
       toast.success(vars.action === "approve" ? "Listed in the Tools Library." : "Not listed.");
@@ -45,6 +46,8 @@ export function AdminToolQueue() {
       <CardContent className="p-0">
         {pending.isLoading ? (
           <div className="p-6"><Loader2 className="h-5 w-5 animate-spin text-[#1a472a]" /></div>
+        ) : pending.failed ? (
+          <DidNotLoad query={pending}>The queue didn't load, so there may be a tool waiting.</DidNotLoad>
         ) : rows.length === 0 ? (
           <p className="p-6 text-sm text-[#1a472a]/75">Nothing is waiting.</p>
         ) : (

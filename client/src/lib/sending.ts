@@ -3,8 +3,8 @@ import { registerUnsentWords } from "@/lib/unsentWords";
 
 /** What stays in the box once `sent` has arrived: anything typed while it was on its way. */
 export function leftToSend(now: string, sent: string): string {
-  const text = now.trimStart();
-  return text.startsWith(sent) ? text.slice(sent.length).trimStart() : now;
+  const text = now.trimStart(), said = sent.trim();
+  return text.startsWith(said) ? text.slice(said.length).trimStart() : now;
 }
 
 /** What to say when a message got no good answer. Without `code` no answer came at all, and the message may have arrived. */

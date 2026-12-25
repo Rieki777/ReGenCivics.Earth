@@ -35,6 +35,14 @@ import ProjectComparison from "@/pages/ProjectComparison";
 import Blog from "@/pages/Blog";
 import Land from "@/pages/Land";
 import Play from "@/pages/Play";
+import Governance from "@/pages/Governance";
+import Tokenomics from "@/pages/Tokenomics";
+import Glossary from "@/pages/Glossary";
+import Bionomics from "@/pages/Bionomics";
+import MapPage from "@/pages/Map";
+import GameMechanics from "@/pages/GameMechanics";
+import ShapeNextSession from "@/pages/ShapeNextSession";
+import InvestorContact from "@/pages/InvestorContact";
 import { WizardRadialMenu } from "@/components/mobile/WizardRadialMenu";
 import Game from "@/pages/Game";
 import Watch from "@/pages/Watch";
@@ -46,6 +54,7 @@ import VideoEmbed from "@/components/VideoEmbed";
 import { QuestDetailModal as QuestGuide, questDetailsData as QUEST_GUIDES } from "@/components/QuestDetailModal";
 import Ally from "@/pages/Ally";
 import ShipCrewListAction from "@/pages/ship/ShipCrewListAction";
+import { CrewListJoin } from "@/components/ship/CrewListJoin";
 import VillageOs from "@/pages/VillageOs";
 import { SeasonWheel } from "@/components/SeasonWheel";
 import { LivingTreeV2 } from "@/components/LivingTreeV2";
@@ -59,6 +68,8 @@ import { CrowdpoolReadiness } from "@/components/CrowdpoolReadiness";
 import SessionBoard from "@/pages/SessionBoard";
 import AllianceApply from "@/pages/AllianceApply";
 import Apply from "@/pages/Apply";
+import EmailPreferences from "@/pages/EmailPreferences";
+import { NO_ANSWER_MSG } from "@/lib/askServer";
 import Season2 from "@/pages/Season2";
 import PlayerProfile from "@/pages/PlayerProfile";
 import SignIn from "@/pages/SignIn";
@@ -71,6 +82,14 @@ import Messages from "@/pages/Messages";
 import { MobileMoreMenu } from "@/components/mobile/MobileMoreMenu";
 import { AudioProvider } from "@/contexts/AudioContext";
 import { ReGenGuideProvider } from "@/contexts/ReGenGuideContext";
+import AdminModeration from "@/pages/AdminModeration";
+import AdminVoiceRules from "@/pages/AdminVoiceRules";
+import AdminBuildersPool from "@/pages/AdminBuildersPool";
+import ShipAdmin from "@/pages/ship/ShipAdmin";
+import { AdminNeedsYou } from "@/components/admin/AdminNeedsYou";
+import ProfileCharacter from "@/components/character/ProfileCharacter";
+import { buildOperatorPulseItems, emptyOperatorPulseCounts } from "@shared/operatorPulse";
+import { QuestArcMap } from "@/components/QuestArcMap";
 import { ConversationReport } from "@/components/ConversationReport";
 import { FocusAreaPicker } from "@/components/FocusAreaPicker";
 import { ProfileEditForm } from "@/components/ProfileEditForm";
@@ -2043,15 +2062,21 @@ export const STORIES: Record<string, Story> = {
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
+        {/* A control under something of its own page, beside one that is over
+            it, and a link folded away where nobody sees it. */}
+        <div className="relative h-20 w-64 border">
+          <button type="button" className="absolute right-1 top-1 h-11 w-24 bg-white text-xs text-black">Bad: under a box</button>
+          <button type="button" className="absolute left-1 top-1 z-20 h-11 w-24 bg-white text-xs text-black">Good: over a box</button>
+          <div className="absolute inset-0 z-10" />
+        </div>
+        <details>
+          <summary className="min-h-11">Good: folded away</summary>
+          <a href="#folded" className="inline-flex min-h-11 items-center underline">Good: a link nobody sees yet</a>
+        </details>
         {/* A picture of ours that never arrives (the harness answers a
             missing file with a page, status 200), beside two that come from
             the live site, at the new address and the old one. */}
         <div className="flex gap-3">
-          <div className="relative h-20 w-64 border">
-            <button type="button" className="absolute right-1 top-1 h-11 w-24 bg-white text-black">Bad: under a box</button>
-            <button type="button" className="absolute left-1 top-1 z-20 h-11 w-24 bg-white text-black">Good: over a box</button>
-            <div className="absolute inset-0 z-10" />
-          </div>
           <img src="/images/audit-selftest-missing.webp" alt="Bad: a picture that never arrives" className="h-11 w-11" />
           <SelfTestNeverAnswers />
           <img src="/api/img?url=https%3A%2F%2Fassets.regencivics.earth%2Fcore%2Fcore-crest-128.webp&w=128" alt="Good: a picture through the image proxy" className="h-11 w-11" />
@@ -2788,6 +2813,7 @@ export const STORIES: Record<string, Story> = {
     title: "/apply signed in: the heading follows the window (Season 2 rolling)",
     setup: () => {
       mockData["auth.me"] = SIGNED_IN;
+      mockData["applications.myApplications"] = [];
       mockData["companion.flags"] = { companion: false };
       setLivePause(true);
     },
@@ -4276,6 +4302,16 @@ export const STORIES: Record<string, Story> = {
     title: "/ship/crew-list/confirm with a link that no longer works",
     render: () => <div className="-m-6"><ShipCrewListAction mode="confirm" /></div>,
   },
+  "ship-crew-list-off-already": {
+    title: "/ship/crew-list/unsubscribe with a link that is on no row",
+    render: () => <div className="-m-6"><ShipCrewListAction mode="unsubscribe" /></div>,
+  },
+  /** The booking page's crew list card, after a letter that couldn't be sent. */
+  "ship-crew-list-no-letter": {
+    title: "Join the crew list, when the letter to confirm couldn't go out",
+    setup: () => { mockData["ship.crewList.join.result"] = { ok: true, pendingConfirmation: true, letter: "notSent" }; },
+    render: () => <div className="mx-auto max-w-2xl"><CrewListJoin source="book_page" /></div>,
+  },
   /**
    * Welcome Aboard's share icon with its panel open. The panel is full-screen,
    * and the icon's own wrapper used to shrink it to the size of the icon
@@ -4375,6 +4411,59 @@ export const STORIES: Record<string, Story> = {
     title: "/game: what the game is, and how to start",
     setup: skipHeroQuote,
     render: () => <div className="-m-6"><Game /></div>,
+  },
+  "governance-page": {
+    title: "/governance: how decisions are made, and the dashboard in progress",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><Governance /></div>,
+  },
+  "tokenomics-page": {
+    title: "/tokenomics: the token steps and where votes happen",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><Tokenomics /></div>,
+  },
+  "glossary-page": {
+    title: "/glossary: the terms and their links, signed out",
+    setup: () => { mockData["auth.me"] = null; mockData["glossary.list"] = []; },
+    render: () => <div className="-m-6"><Glossary /></div>,
+  },
+  "economy-page": {
+    title: "/economy: the bionomics architecture and its first sketch",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><Bionomics /></div>,
+  },
+  "map-page": {
+    title: "/map: the land projects and allies, with their cards",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><MapPage /></div>,
+  },
+  "game-mechanics-page": {
+    title: "/game-mechanics: the game's numbers and what they do",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><GameMechanics /></div>,
+  },
+  "shape-next-session-page": {
+    title: "/shape-next-session: the form for the next session",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><ShapeNextSession /></div>,
+  },
+  "investor-contact-page": {
+    title: "/investor/contact: write to the cooperative's team",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><InvestorContact /></div>,
+  },
+  "profile-page": {
+    title: "/profile: a new Explorer's own profile, signed in",
+    theme: "dark",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["playerProfiles.me"] = {
+        id: 1, userId: 1, displayName: "Ana Ribeiro", bio: "Growing beans and community on the lower terraces.",
+        citizenshipTier: "explorer", isVerified: false, rvoiceBalance: 0, rgenBalance: 0,
+        collaborationStatus: "seeking_collaborators", bioregionId: null, avatarUrl: null,
+      };
+    },
+    render: () => <div className="-m-6"><PlayerProfile /></div>,
   },
   "play-page": {
     title: "/play: ways to play, with its film",
@@ -4956,6 +5045,38 @@ export const STORIES: Record<string, Story> = {
     },
     render: () => <div className="-m-6"><Messages /></div>,
   },
+  "messages-signed-out": {
+    title: "/messages, signed out: the way to sign in",
+    theme: "dark",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><Messages /></div>,
+  },
+  "apply-status-not-loaded": {
+    title: "/apply/status when the application did not load",
+    theme: "dark",
+    setup: () => { mockData["auth.me"] = SIGNED_IN; mockData["applications.myApplications.error"] = true; },
+    render: () => <div className="-m-6"><ApplyStatus /></div>,
+  },
+  "admin-moderation": {
+    title: "Admin, Forum Moderation: reports about a thread, a reply and a person",
+    theme: "light",
+    setup: () => {
+      mockData["auth.me"] = { id: 2, name: "Rye", email: "rye@example.org", role: "admin" };
+      const report = (id: number, more: object) => ({ id, reporterId: 1, reporterName: "Ana Ribeiro", postId: null, replyId: null, reason: "other", details: null, severity: "soft", status: "pending", createdAt: new Date(Date.UTC(2026, 11, 22, 16, id)), ...more });
+      mockData["moderation.reports"] = [
+        report(1, { postId: 4, details: "Is this in the right topic?" }),
+        report(2, { reason: "harassment", severity: "hard", details: "About Lena Brandt (user ID 9004), in private messages. They won't stop writing after I asked them to." }),
+        report(3, { postId: 4, replyId: 12, reason: "misinformation", status: "dismissed" }),
+      ];
+      mockData["moderation.moderators.error"] = true;
+    },
+    render: () => <AdminModeration />,
+  },
+  "quest-map": {
+    title: "/quest: the map of the first quests, two of them done",
+    theme: "dark",
+    render: () => <QuestArcMap completedQuestIds={["quest-0", "quest-1"]} onSelectQuest={() => {}} />,
+  },
   "quest-window": {
     title: "/quest: the first quest's window",
     theme: "dark",
@@ -5001,6 +5122,93 @@ export const STORIES: Record<string, Story> = {
     },
     render: () => <div className="-m-6"><Messages /></div>,
   },
+  // The design notes of 2026-12-23.
+  "profile-character": {
+    title: "/profile: no class chosen yet, so the circle holds the member's initials",
+    theme: "dark",
+    setup: () => { mockData["auth.me"] = SIGNED_IN; mockData["playerProfiles.me"] = { displayName: "Mara Lindqvist", avatarUrl: null, primaryArchetypeKey: null, partyArchetypeKeys: "[]", portraitPresentation: null }; },
+    render: () => <ProfileGround><div className="sheet-night rounded-2xl p-4"><ProfileCharacter /></div></ProfileGround>,
+  },
+  "profile-character-picture": {
+    title: "/profile: no class chosen yet, and the member has a picture",
+    theme: "dark",
+    setup: () => { mockData["auth.me"] = SIGNED_IN; mockData["playerProfiles.me"] = { displayName: "Mara Lindqvist", avatarUrl: "/images/logos/regencivics-logo-dark-transparent-rounded.webp", primaryArchetypeKey: null, partyArchetypeKeys: "[]", portraitPresentation: null }; },
+    render: () => <ProfileGround><div className="sheet-night rounded-2xl p-4"><ProfileCharacter /></div></ProfileGround>,
+  },
+  "email-preferences-not-saved": {
+    title: "/email-preferences: a switch that didn't save, back where it was with the reason under it",
+    theme: "dark",
+    setup: () => {
+      window.history.replaceState({}, "", `${window.location.search}&token=a-token-from-a-letter`);
+      mockData["newsletter.getPreferences"] = {
+        email: "ana@meadow.example", isActive: true, pausedUntil: null,
+        topics: { seasonal: true, open_access: true, season2: true, events: true, recordings: false },
+      };
+      mockData["newsletter.savePreferences.refuses"] = NO_ANSWER_MSG;
+    },
+    render: () => <div className="-m-6"><EmailPreferences /></div>,
+  },
+  "apply-not-sent": {
+    title: "/apply: an application that didn't go through, with the reason above the button",
+    setup: () => {
+      window.history.replaceState({}, "", `${window.location.search}&id=42`);
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["companion.flags"] = { companion: false };
+      mockData["applications.myApplications"] = [{ id: 42, status: "draft", projectName: "Quinta do Vale", projectType: "early_stage", location: "Coimbra, Portugal", vision: "A farm that teaches.", updatedAt: "2026-12-22T16:00:00Z" }];
+      mockData["tools.options"] = [];
+      mockData["tools.projectTools"] = [];
+      mockData["applications.update.refuses"] = NO_ANSWER_MSG;
+    },
+    render: () => <div className="-m-6"><Apply /></div>,
+  },
+  "apply-returning": {
+    title: "/apply for a steward who comes back to a saved draft: one line, then the form",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["applications.myApplications"] = [];
+      mockData["companion.flags"] = { companion: false };
+      localStorage.setItem("regen_apply_draft", JSON.stringify({ projectName: "Quinta do Vale", location: "Coimbra, Portugal", _savedAt: Date.UTC(2026, 11, 22, 16) }));
+    },
+    render: () => <div className="-m-6"><Apply /></div>,
+  },
+  "admin-needs-you": {
+    title: "Admin: Needs you today, every line it can show",
+    theme: "light",
+    setup: () => {
+      const all = Object.fromEntries(Object.keys(emptyOperatorPulseCounts()).map((key, i) => [key, i + 1])) as ReturnType<typeof emptyOperatorPulseCounts>;
+      mockData["admin.operatorPulse"] = { generatedAt: new Date().toISOString(), items: buildOperatorPulseItems(all), deferred: [] };
+      mockData["admin.opsNotifyStatus"] = { emailConfigured: true, telegramConfigured: false, whatsappConfigured: false };
+    },
+    render: () => <AdminNeedsYou />,
+  },
+  "admin-voice-rules": {
+    title: "Admin: voice rules, inside the admin's frame",
+    theme: "light",
+    setup: () => {
+      mockData["auth.me"] = { id: 2, name: "Rye", email: "rye@example.org", role: "superadmin" };
+      mockData["harvest.listRules"] = { rules: [{ id: 1, category: "tone", rule: "Say what the land does before what the project plans.", weight: 3, lastSeen: "2026-12-20T16:00:00.000Z" }] };
+    },
+    render: () => <div className="-m-6"><AdminVoiceRules /></div>,
+  },
+  "admin-builders-pool": {
+    title: "Admin: the builders' pool before its first statement, inside the admin's frame",
+    theme: "light",
+    setup: () => {
+      mockData["auth.me"] = { id: 2, name: "Rye", email: "rye@example.org", role: "superadmin" };
+      mockData["modulePool.adminStatement"] = { statement: null, poolVariable: null };
+    },
+    render: () => <div className="-m-6"><AdminBuildersPool /></div>,
+  },
+  "admin-ship": {
+    title: "Admin: ReGen Ship, inside the admin's frame",
+    theme: "light",
+    setup: () => {
+      mockData["auth.me"] = { id: 2, name: "Rye", email: "rye@example.org", role: "superadmin" };
+      mockData["ship.admin.listBookings"] = [{ id: 3, userId: 7, startDate: "2027-03-01", endDate: "2027-03-08", guests: 2, status: "requested" }];
+    },
+    render: () => <div className="-m-6"><ShipAdmin /></div>,
+  },
+
   // The next four are finished by a step in audit.mjs: an email typed and sent.
   "sign-in-sent": {
     title: "/sign-in: a new link is on its way, the dialog still open",

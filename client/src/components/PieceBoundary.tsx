@@ -7,8 +7,7 @@ import { Component, type ReactNode } from "react";
  *
  * After a deploy the piece's old file is gone from the server. While someone
  * is writing, main.tsx doesn't reload for that (lib/unsentWords.ts), so the
- * piece says it needs the new version, and the page's own offer at the top
- * brings it once the words are sent.
+ * piece says it needs the new version, and the next page or a refresh brings it.
  */
 interface Props {
   children: ReactNode;
@@ -21,8 +20,8 @@ interface State {
   stale: boolean;
 }
 
-/** Errors a lazy import throws when its file is gone (Chrome, Firefox, Safari). */
-export const STALE_PIECE = /dynamically imported module|Importing a module script failed|error loading dynamically imported module|ChunkLoadError|Failed to fetch/i;
+/** Errors a lazy import throws when its file, or the styles beside it, is gone (Chrome, Firefox, Safari, Vite). */
+export const STALE_PIECE = /dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS|ChunkLoadError|Failed to fetch/i;
 
 export class PieceBoundary extends Component<Props, State> {
   state: State = { failed: false, stale: false };
@@ -40,8 +39,10 @@ export class PieceBoundary extends Component<Props, State> {
     const what = this.props.label ?? "This part";
     return (
       <div role="status" className="rounded-xl border border-[#7dd87d]/40 bg-[#0a1f14] px-4 py-3 text-[15px] text-[#f0ebe3]">
-        {this.state.stale
-          ? `${what} needs the new version of the site. It comes on the next page, or with the refresh at the top.`
+        {this.state.stale && !navigator.onLine
+          ? `${what} needs a signal. It comes on the next page you open with one.`
+          : this.state.stale
+          ? `${what} needs the new version of the site. It comes on the next page, or when you refresh this one.`
           : `${what} could not load. Try again on the next page.`}
       </div>
     );

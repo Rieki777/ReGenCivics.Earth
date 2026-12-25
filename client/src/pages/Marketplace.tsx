@@ -4,6 +4,7 @@
  * Route: /marketplace
  */
 import { useState } from "react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { TaoSpinner } from "@/components/TaoSpinner";
 import { Badge } from "@/components/ui/badge";
@@ -42,10 +43,12 @@ export default function Marketplace() {
   const [category, setCategory] = useState("");
   const [collabStatus, setCollabStatus] = useState("");
 
-  const { data, isLoading } = trpc.marketplace.list.useQuery(
+  const entriesQuery = honest(trpc.marketplace.list.useQuery(
     { category: category || undefined, collaborationStatus: collabStatus || undefined },
-    { staleTime: 30_000 }
-  );
+    // The last list stays while a filter is asked about, and so does the filter.
+    { staleTime: 30_000, placeholderData: (prev) => prev }
+  ));
+  const { data, isLoading, failed: entriesFailed } = entriesQuery;
 
   const items = data?.items ?? [];
 
@@ -124,7 +127,10 @@ export default function Marketplace() {
         </div>
 
         {/* Empty state */}
-        {items.length === 0 && (
+        {entriesFailed && (
+          <DidNotLoad className="text-white" query={entriesQuery}>The marketplace didn't load.</DidNotLoad>
+        )}
+        {!entriesFailed && items.length === 0 && (
           <div className="text-center py-20 border border-white/8 rounded-2xl bg-white/2">
             <p className="text-white/70 text-lg mb-2">No entries yet</p>
             <p className="text-white/60 text-sm mb-6">

@@ -6,9 +6,9 @@
  * see only the static index.html shell, which has good meta tags but no
  * article body. This script bridges that gap.
  *
- * Runs after `vite build`. Reads client/src/data/blogPosts.ts, extracts
- * the static blogPosts array, and emits one prerendered HTML file per
- * post under dist/blog/<slug>/index.html. Each file injects: full title,
+ * Runs after `vite build`. Takes the blogPosts array from
+ * client/src/data/blogPosts.ts, as the app has it, and emits one
+ * prerendered HTML file per post under dist/blog/<slug>/index.html. Each file injects: full title,
  * meta description, canonical, OG + Twitter cards, BlogPosting JSON-LD,
  * and the article body rendered to static HTML from the post's markdown
  * content. The same SPA bundle still hydrates on top, so the React route
@@ -30,6 +30,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(__dirname, "..");
@@ -39,97 +40,45 @@ const DIST_DIR = existsSync(DIST) ? DIST : FALLBACK_DIST;
 
 const SITE = "https://regencivics.earth";
 
-// ---------- Extract blogPosts from the TS module ----------
-// We parse the TS source directly with a forgiving regex pass so this
-// script does not need a TS toolchain at build time. The blog data has
-// a stable, hand-curated shape; if a post is missing from the prerender
-// output, it shows up as a build-log warning, not a silent skip.
-function extractPosts() {
-  const file = readFileSync(
-    join(REPO_ROOT, "client", "src", "data", "blogPosts.ts"),
-    "utf8",
+// ---------- The posts, as the app has them ----------
+/**
+ * Bundles the posts' own file and runs it. Until 2026-12-24 it was read as
+ * text, and the sentences the posts take from shared/fund.ts reached every
+ * crawler and assistant as "${COOP.statement}", on four posts, the one about
+ * funding among them. Dates come in the form machines read ("2025-01-30").
+ */
+async function loadPosts() {
+  const { outputFiles } = await build({
+    stdin: {
+      contents: [
+        'export { blogPosts } from "./client/src/data/blogPosts";',
+        'export { postDateTime } from "./client/src/lib/postDate";',
+        'export { askForPicture, POST_PICTURE_DRAWN } from "./shared/firstPictures";',
+        'export { pictureSet } from "./shared/pictureAddress";',
+      ].join("\n"),
+      resolveDir: REPO_ROOT,
+      loader: "ts",
+    },
+    bundle: true,
+    write: false,
+    format: "esm",
+    platform: "node",
+    tsconfig: join(REPO_ROOT, "tsconfig.json"),
+    logLevel: "error",
+  });
+  const { blogPosts, postDateTime, askForPicture, pictureSet, POST_PICTURE_DRAWN } = await import(
+    `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`
   );
-  const arrayStart = file.indexOf("export const blogPosts");
-  if (arrayStart === -1) return [];
-  // Skip past the type annotation `BlogPost[]` between the name and the
-  // `=` sign; the array literal lives after the assignment, not in the
-  // type signature.
-  const eqIdx = file.indexOf("=", arrayStart);
-  if (eqIdx === -1) return [];
-  const open = file.indexOf("[", eqIdx);
-  if (open === -1) return [];
-  // Walk balanced brackets to find the array literal's closing `]`.
-  let depth = 0;
-  let end = open;
-  for (let i = open; i < file.length; i++) {
-    if (file[i] === "[") depth++;
-    else if (file[i] === "]") {
-      depth--;
-      if (depth === 0) {
-        end = i;
-        break;
-      }
-    }
-  }
-  const body = file.slice(open + 1, end);
+  return blogPosts.map(({ slug, title, excerpt = "", content = "", author = "ReGen Civics Team", date = "", image }) => ({
+    slug, title, excerpt, content, author, date: postDateTime(date) ?? date,
+    // The picture behind the title, asked for along with the page (shared/firstPictures.ts).
+    picture: image ? askForPicture(pictureSet(image, POST_PICTURE_DRAWN)) : "",
+  }));
+}
 
-  // Split top-level objects.
-  const posts = [];
-  let braceDepth = 0;
-  let start = -1;
-  for (let i = 0; i < body.length; i++) {
-    const ch = body[i];
-    if (ch === "{") {
-      if (braceDepth === 0) start = i;
-      braceDepth++;
-    } else if (ch === "}") {
-      braceDepth--;
-      if (braceDepth === 0 && start !== -1) {
-        posts.push(body.slice(start, i + 1));
-        start = -1;
-      }
-    }
-  }
-
-  return posts
-    .map((obj) => {
-      const field = (name) => {
-        // Match: name: 'value' OR name: "value" OR name: `value`.
-        // The char class is intentionally only the three quote chars;
-        // an earlier version also accepted \\s, which let the regex
-        // capture whitespace between the colon and the opening quote
-        // as the "quote" character and then search for matching ws.
-        const re = new RegExp(`\\b${name}\\s*:\\s*(['"\\\`])`, "m");
-        const m = obj.match(re);
-        if (!m) return null;
-        const quote = m[1];
-        const startIdx = obj.indexOf(quote, m.index) + 1;
-        // Find matching quote, ignoring escapes.
-        let i = startIdx;
-        while (i < obj.length) {
-          if (obj[i] === "\\") {
-            i += 2;
-            continue;
-          }
-          if (obj[i] === quote) break;
-          i++;
-        }
-        return obj
-          .slice(startIdx, i)
-          .replace(/\\'/g, "'")
-          .replace(/\\"/g, '"')
-          .replace(/\\n/g, "\n")
-          .replace(/\\\\/g, "\\");
-      };
-      const slug = field("slug");
-      const title = field("title");
-      const excerpt = field("excerpt") ?? "";
-      const content = field("content") ?? "";
-      const author = field("author") ?? "ReGen Civics Team";
-      const date = field("date") ?? "";
-      return slug && title ? { slug, title, excerpt, content, author, date } : null;
-    })
-    .filter(Boolean);
+/** Code left standing where a sentence should be. Stops the build: nobody would see it in a browser. */
+function leftoverCode(post) {
+  return `${post.title}\n${post.excerpt}\n${expandSpecialMarkers(post.content)}`.match(/\$\{[^}\n]*\}?/)?.[0] ?? null;
 }
 
 // ---------- Tiny markdown -> HTML ----------
@@ -146,6 +95,7 @@ function renderInline(s) {
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
+    .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1">')
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
 }
 
@@ -309,6 +259,7 @@ function buildPostHtml(shell, post) {
   // Same replace-don't-append discipline as server/_core/vite.ts, which is why
   // the request-time injected routes never had this problem.
   const head = `
+    ${post.picture ?? ""}
     <script type="application/ld+json">${JSON.stringify(jsonld)}</script>
   `;
 
@@ -452,7 +403,7 @@ function ensureFeed(posts) {
 }
 
 // ---------- Main ----------
-function main() {
+async function main() {
   if (!existsSync(DIST_DIR)) {
     console.warn(`[prerender-blog] dist not found at ${DIST_DIR}; skip.`);
     return;
@@ -464,10 +415,11 @@ function main() {
   }
   const shell = readFileSync(indexHtml, "utf8");
 
-  const posts = extractPosts();
-  if (!posts.length) {
-    console.warn("[prerender-blog] no posts extracted from blogPosts.ts; skip.");
-    return;
+  const posts = await loadPosts();
+  if (!posts.length) throw new Error("[prerender-blog] blogPosts.ts has no posts");
+  for (const post of posts) {
+    const code = leftoverCode(post);
+    if (code) throw new Error(`[prerender-blog] /blog/${post.slug} still holds ${code} where a sentence should be`);
   }
 
   for (const post of posts) {
@@ -486,6 +438,6 @@ function main() {
 // exercises buildPostHtml against a fixture shell) must not write to dist/.
 const invokedDirectly =
   process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (invokedDirectly) main();
+if (invokedDirectly) await main();
 
-export { buildPostHtml };
+export { buildPostHtml, leftoverCode, loadPosts };

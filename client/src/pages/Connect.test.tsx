@@ -90,6 +90,39 @@ describe("the newsletter tick on /connect", () => {
   });
 });
 
+describe("a note to a project somebody chose", () => {
+  it("that doesn't reach it is said on the thank-you, and can be sent again", async () => {
+    window.history.replaceState({}, "", "/connect?path=live&project=la_tierra");
+    let working = false;
+    const site = siteAnswering((path) => {
+      if (path === "projectJoinRequests.create" && !working) throw noAnswer();
+      return { success: true };
+    });
+    writeAndSend(site, false);
+    await thanked();
+    const line = await screen.findByRole("alert");
+    expect(line).toHaveTextContent("We have your inquiry, but your note to La Tierra did not go through.");
+
+    working = true;
+    const again = screen.getByRole("button", { name: "Send it again" });
+    again.focus();
+    fireEvent.click(again);
+    await waitFor(() => expect(line).toHaveTextContent(/^Your note has gone through\.$/));
+    expect(line).toHaveFocus();
+    expect(site.to("projectJoinRequests.create")).toEqual([0, 1].map(() => expect.objectContaining({ targetId: "la_tierra", submitterEmail: "ana@example.com" })));
+    expect(site.to("generalInquiries.submit")).toHaveLength(1);
+  });
+
+  it("that reached it is nothing to talk about", async () => {
+    window.history.replaceState({}, "", "/connect?path=live&project=la_tierra");
+    const site = siteAnswering(() => ({ success: true }));
+    writeAndSend(site, false);
+    await thanked();
+    await waitFor(() => expect(site.to("projectJoinRequests.create")).toHaveLength(1));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
 describe("a message that does not go through", () => {
   it("keeps what they wrote, gives the reason beside the button, and signs up nobody until it is sent", async () => {
     let working = false;

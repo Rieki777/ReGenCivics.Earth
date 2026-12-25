@@ -12,6 +12,7 @@ import {
   Clock,
   Bell,
 } from "lucide-react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { AdminEventReminderCronHealth } from "@/components/admin/AdminEventReminderCronHealth";
@@ -460,7 +461,8 @@ const EventAttendanceCard = memo(function EventAttendanceCard({ allEvents }: { a
 });
 
 export function AdminEventsTab() {
-  const { data: allEvents = [], refetch, isLoading } = trpc.events.adminList.useQuery();
+  const allEventsQuery = honest(trpc.events.adminList.useQuery());
+  const { data: allEvents = [], refetch, isLoading } = allEventsQuery;
   const { data: signupCounts = [] } = trpc.events.signupCounts.useQuery();
   const { data: autoReminders = [] } = trpc.events.listAutoReminders.useQuery();
   const { data: agendaSuggestions = [] } = trpc.events.listAgendaSuggestions.useQuery({});
@@ -736,7 +738,9 @@ export function AdminEventsTab() {
                   </h3>
                   <p className="text-xs text-white/70 mt-0.5">Live and not-yet-started sessions. Reminder actions available here.</p>
                 </div>
-                {upcomingEvents.length === 0 ? (
+                {allEventsQuery.failed ? (
+                  <DidNotLoad query={allEventsQuery}>The events didn't load.</DidNotLoad>
+                ) : upcomingEvents.length === 0 ? (
                   <p className="text-sm text-[#1a472a]/70">No upcoming events.</p>
                 ) : (
                   upcomingEvents.map(renderEventCard)
@@ -770,9 +774,11 @@ export function AdminEventsTab() {
               </div>
             )}
 
-            {eventsFilter === "past" && pastEvents.length === 0 && (
+            {eventsFilter === "past" && (allEventsQuery.failed ? (
+              <DidNotLoad query={allEventsQuery}>The events didn't load.</DidNotLoad>
+            ) : pastEvents.length === 0 && (
               <p className="text-sm text-[#1a472a]/70" data-testid="admin-events-past-empty">No past events.</p>
-            )}
+            ))}
           </div>
         );
       })()}

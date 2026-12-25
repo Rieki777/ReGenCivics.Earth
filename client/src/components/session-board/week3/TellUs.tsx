@@ -9,6 +9,7 @@
 import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { TELL_US_COPY, fillCopy } from "@shared/sessionBoard";
 import { SEASON_FACILITATION_MAX, SEASON_TOPIC_MAX } from "@shared/seasonSchedule";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useSeasonSchedule } from "@/hooks/useSeasonSchedule";
 import type { StageProps } from "../stages";
@@ -43,7 +44,7 @@ export function TellUs({ props }: { props: StageProps }) {
   const [facilitation, setFacilitation] = useState("");
   const [share, setShare] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
-  const send = trpc.seasonSchedule.sendFeedback.useMutation();
+  const send = trpc.seasonSchedule.sendFeedback.useMutation(quietly);
   const hintId = useId();
   const topicTitle = nextWeek != null ? fillCopy(TELL_US_COPY.topic, { week: nextWeek }) : TELL_US_COPY.topicNext;
   const projectName = myProject?.kind === "project"

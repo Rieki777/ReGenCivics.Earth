@@ -9,6 +9,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Inbox, Loader2 } from "lucide-react";
@@ -46,10 +47,11 @@ export function ContributionReviewPanel({
   /** Something changed on the server (needs, totals): refresh the page's data. */
   onChanged: () => void;
 }) {
-  const { data: contributions, isLoading, error, refetch } = trpc.campaigns.getContributionsForOwner.useQuery(
+  const offers = honest(trpc.campaigns.getContributionsForOwner.useQuery(
     { campaignId },
     { retry: false },
-  );
+  ));
+  const { data: contributions, isLoading, refetch } = offers;
   // Notes people sent from their offer status links, latest 5 per offer.
   const { data: offerMessages } = trpc.campaigns.getOfferMessages.useQuery({ campaignId }, { retry: false });
 
@@ -102,8 +104,8 @@ export function ContributionReviewPanel({
         <div className="flex items-center gap-2 text-sm text-[#1a472a]/75 py-6">
           <Loader2 className="w-4 h-4 animate-spin" /> Loading offers...
         </div>
-      ) : error ? (
-        <p className="text-sm text-red-700 py-4">{error.message || "Couldn't load the offers."}</p>
+      ) : offers.failed ? (
+        <DidNotLoad query={offers}>The offers didn't load.</DidNotLoad>
       ) : groups.length === 0 ? (
         <p className="text-sm text-[#1a472a]/75 py-4">
           No offers yet. When someone offers something, it shows up here for you to answer.

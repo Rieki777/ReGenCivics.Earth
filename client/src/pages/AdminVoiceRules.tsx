@@ -7,6 +7,9 @@
  */
 import { useState } from "react";
 import { Link } from "wouter";
+import { AdminChrome } from "@/components/admin/AdminChrome";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
+import { pressFailed } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +29,8 @@ function RuleRow({ rule, onChanged }: {
 }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(rule.rule);
-  const update = trpc.harvest.updateRule.useMutation();
+  // While they edit, the reason stands under the box.
+  const update = trpc.harvest.updateRule.useMutation({ onError: (error) => { if (!editing) pressFailed(error); } });
   const remove = trpc.harvest.deleteRule.useMutation();
 
   return (
@@ -37,12 +41,12 @@ function RuleRow({ rule, onChanged }: {
         <span className="flex-1" />
         {!editing && (
           <>
-            <button title="Edit" className="text-[#1a472a]/75 hover:text-[#1a472a]" onClick={() => setEditing(true)}><Pencil className="w-3.5 h-3.5" /></button>
-            <button title="Demote (halve the weight)" className="text-[#1a472a]/75 hover:text-amber-700" disabled={update.isPending}
+            <button type="button" title="Edit" className="inline-flex size-8 items-center justify-center pointer-coarse:size-11 text-[#1a472a]/75 hover:text-[#1a472a]" onClick={() => setEditing(true)}><Pencil className="w-3.5 h-3.5" /></button>
+            <button type="button" title="Demote (halve the weight)" className="inline-flex size-8 items-center justify-center pointer-coarse:size-11 text-[#1a472a]/75 hover:text-amber-700" disabled={update.isPending}
               onClick={async () => { await update.mutateAsync({ ruleId: rule.id, weight: Math.max(0.1, rule.weight / 2) }); onChanged(); }}>
               <ArrowDown className="w-3.5 h-3.5" />
             </button>
-            <button title="Delete" className="text-[#1a472a]/75 hover:text-red-700" disabled={remove.isPending}
+            <button type="button" title="Delete" className="inline-flex size-8 items-center justify-center pointer-coarse:size-11 text-[#1a472a]/75 hover:text-red-700" disabled={remove.isPending}
               onClick={async () => { await remove.mutateAsync({ ruleId: rule.id }); onChanged(); }}>
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -76,14 +80,21 @@ function RuleRow({ rule, onChanged }: {
 }
 
 export default function AdminVoiceRules() {
-  const rules = trpc.harvest.listRules.useQuery(undefined, { retry: false, refetchOnWindowFocus: false });
+  const rules = honest(trpc.harvest.listRules.useQuery(undefined, { retry: false, refetchOnWindowFocus: false }));
   const utils = trpc.useUtils();
   const onChanged = () => void utils.harvest.listRules.invalidate();
 
   if (rules.isLoading) {
     return <div className="min-h-screen flex items-center justify-center bg-[#f8f5f0]"><Loader2 className="w-6 h-6 animate-spin text-[#1a472a]" /></div>;
   }
-  if (rules.isError || !rules.data) {
+  if (rules.unanswered) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f8f5f0]">
+        <DidNotLoad query={rules}>The voice rules didn't load.</DidNotLoad>
+      </div>
+    );
+  }
+  if (rules.failed || !rules.data) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#f8f5f0] p-6 text-center">
         <div>
@@ -96,11 +107,12 @@ export default function AdminVoiceRules() {
   const learned = rules.data.rules;
 
   return (
-    <div className="min-h-screen bg-[#f8f5f0] pb-24">
+    <AdminChrome activeTab="voice-rules">
+    <div className="pb-8">
       <div className="max-w-3xl mx-auto px-4 pt-6 space-y-6">
         <div>
-          <Link href="/admin-create" className="text-xs text-[#4a7c59] hover:underline inline-flex items-center gap-1 mb-1"><ArrowLeft className="w-3 h-3" /> The Harvest</Link>
-          <h1 className="text-2xl font-bold text-[#1a472a]">Voice rules</h1>
+          <Link href="/admin-create" className="text-xs text-[#1a472a] hover:underline inline-flex min-h-6 items-center gap-1 mb-1 pointer-coarse:min-h-11"><ArrowLeft className="w-3 h-3" /> The Harvest</Link>
+          <h2 className="text-2xl font-bold text-[#1a472a]">Voice rules</h2>
           <p className="text-xs text-[#1a472a]/75 mt-1">What the system has learned from your edits. Edit, demote, or delete anything. Rules decay unless your edits keep reinforcing them.</p>
         </div>
 
@@ -124,5 +136,6 @@ export default function AdminVoiceRules() {
         </section>
       </div>
     </div>
+    </AdminChrome>
   );
 }

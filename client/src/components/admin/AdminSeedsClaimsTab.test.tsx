@@ -132,7 +132,8 @@ describe("AdminSeedsClaimsTab list", () => {
     // Status badges are title-cased, not raw lowercase.
     expect(screen.getAllByText("Approved").length).toBeGreaterThan(0);
     expect(screen.queryByText("No claims match your search")).toBeNull();
-    expect(screen.getByText("2 claims total")).toBeDefined();
+    // The row of numbers above has the total.
+    expect(screen.queryByText(/claims total/)).toBeNull();
   });
 
   it("renders submitted detail fields from schema names when a row is opened", async () => {

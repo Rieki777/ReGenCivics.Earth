@@ -6,6 +6,7 @@
  * count, recent decisions, and a Join button for non-members.
  */
 import { useParams, Link } from "wouter";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { SEO } from "@/components/SEO";
@@ -23,7 +24,7 @@ const TYPE_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
 export default function GovTenant() {
   const { slug } = useParams<{ slug: string }>();
   const { isAuthenticated } = useAuth();
-  const tenantQuery = trpc.governance.getTenantBySlug.useQuery({ slug: slug ?? "" }, { enabled: !!slug });
+  const tenantQuery = honest(trpc.governance.getTenantBySlug.useQuery({ slug: slug ?? "" }, { enabled: !!slug }));
   const tenantsQuery = trpc.governance.myTenants.useQuery(undefined, { enabled: isAuthenticated });
   const utils = trpc.useContext();
   const joinMutation = trpc.governance.joinTenant.useMutation({
@@ -42,6 +43,14 @@ export default function GovTenant() {
   }
 
   const tenant = tenantQuery.data;
+  if (tenantQuery.unanswered) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0d2818]">
+        <DidNotLoad className="text-white" query={tenantQuery}>This space didn't load.</DidNotLoad>
+      </div>
+    );
+  }
+
   if (!tenant) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-[#0d2818] via-[#1a472a] to-[#0d2818] flex flex-col items-center justify-center text-center px-4">

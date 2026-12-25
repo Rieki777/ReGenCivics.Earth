@@ -14,9 +14,12 @@
  * prose was all there, typecheck and the build passed. Only counting the tags
  * catches it, so that is what this does.
  */
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 // @ts-expect-error - plain .mjs script, no type declarations
-import { buildPostHtml } from "./prerender-blog.mjs";
+import { buildPostHtml, leftoverCode, loadPosts } from "./prerender-blog.mjs";
+import { COOP } from "@shared/fund";
+import { blogPosts } from "@/data/blogPosts";
 
 /** A shell with the same head tags client/index.html actually ships. */
 const SHELL = `<!doctype html>
@@ -98,4 +101,42 @@ describe("prerendered blog head", () => {
       html.indexOf('<div id="root">'),
     );
   });
+});
+
+/**
+ * What a crawler reads is what the app shows. The posts take the cooperative's
+ * sentences from shared/fund.ts, and for weeks five posts were served with
+ * "${COOP.statement}" and the like in their place, because the script read the
+ * file as text. In a browser the page looked right.
+ */
+describe("the posts a crawler reads", () => {
+  it("are the app's own, word for word, with their dates in the form machines read", async () => {
+    const posts: Array<Record<"slug" | "title" | "excerpt" | "content" | "date", string>> = await loadPosts();
+    expect(posts.map((p) => p.slug)).toEqual(blogPosts.map((p) => p.slug));
+    for (const [i, post] of posts.entries()) {
+      expect(post, post.slug).toMatchObject({ title: blogPosts[i]!.title, excerpt: blogPosts[i]!.excerpt, content: blogPosts[i]!.content });
+      expect(post.date, post.slug).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(leftoverCode(post), post.slug).toBeNull();
+    }
+    const funding = posts.find((p) => p.slug === "getting-investment-through-regen-civics")!;
+    for (const sentence of [COOP.statement, COOP.notAnOffer]) expect(funding.content).toContain(sentence);
+  }, 30_000);
+
+  it("stop the build when code stands where a sentence should be", () => {
+    expect(leftoverCode({ ...POST, content: "Before ${COOP.statement} after" })).toBe("${COOP.statement}");
+    expect(leftoverCode(POST)).toBeNull();
+  });
+
+  it("show a picture as a picture, not as a link with an exclamation mark", () => {
+    const html: string = buildPostHtml(SHELL, { ...POST, content: "![A keeper](/img/1200/keeper.png.webp)\n\n[A link](/ship)" });
+    expect(html).toContain('<img src="/img/1200/keeper.png.webp" alt="A keeper">');
+    expect(html).toContain('<a href="/ship">A link</a>');
+  });
+});
+
+it("the sitemap takes its posts from the same file", () => {
+  // It kept a list of its own, and the two newest posts were never on it.
+  const server = readFileSync(new URL("../server/_core/index.ts", import.meta.url), "utf8");
+  expect(server).toContain("...blogPosts.map(p => urlTag(`/blog/${p.slug}`");
+  expect(blogPosts.filter((p) => server.includes(`'${p.slug}'`)).map((p) => p.slug)).toEqual([]);
 });

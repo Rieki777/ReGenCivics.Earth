@@ -6,6 +6,7 @@
 
 import { Link } from "wouter";
 import { CheckCircle2, MessageSquare, Users } from "lucide-react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 
 const STATUS_LABELS: Record<string, string> = {
@@ -17,7 +18,7 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 export function YourCrewsTab() {
-  const myCrewsQuery = trpc.questCrews.myCrews.useQuery();
+  const myCrewsQuery = honest(trpc.questCrews.myCrews.useQuery());
   const questsQuery = trpc.questCrews.quests.useQuery();
   const questTitles = new Map((questsQuery.data?.quests ?? []).map((q) => [q.questId, q.title]));
 
@@ -26,6 +27,14 @@ export function YourCrewsTab() {
   }
 
   const crews = myCrewsQuery.data ?? [];
+  if (myCrewsQuery.failed) {
+    return (
+      <div className="rounded-2xl border border-white/10 bg-white/5">
+        <DidNotLoad className="text-white" query={myCrewsQuery}>Your crews didn't load.</DidNotLoad>
+      </div>
+    );
+  }
+
   if (crews.length === 0) {
     return (
       <div className="rounded-2xl bg-white/5 border border-white/10 p-6 text-center">

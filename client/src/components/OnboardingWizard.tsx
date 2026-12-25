@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { quietly, withReason } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -282,7 +283,7 @@ export function OnboardingWizard({ user }: OnboardingWizardProps) {
   const [role, setRole] = useState<Role | null>(null);
   const [focusAreas, setFocusAreas] = useState<FocusArea[]>([]);
 
-  const updateProfileMutation = trpc.userProfiles.updateProfile.useMutation();
+  const updateProfileMutation = trpc.userProfiles.updateProfile.useMutation(quietly);
 
   // Determine visibility on mount
   useEffect(() => {
@@ -318,7 +319,7 @@ export function OnboardingWizard({ user }: OnboardingWizardProps) {
     setVisible(false);
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (step === 1 && role) {
       // Store role in localStorage as backup
       try {
@@ -326,24 +327,13 @@ export function OnboardingWizard({ user }: OnboardingWizardProps) {
       } catch { /* ignore */ }
     }
 
-    if (step === 2) {
-      // Persist focus areas via trpc and localStorage
-      const questInterestsValue = focusAreas.join(",");
-      if (questInterestsValue) {
-        updateProfileMutation.mutate(
-          { questInterests: questInterestsValue },
-          {
-            onError: () => {
-              // Fallback already stored in localStorage below
-            },
-          }
-        );
-      }
+    if (step === 2 && focusAreas.length > 0) {
+      if (updateProfileMutation.isPending) return;
       try {
-        if (focusAreas.length > 0) {
-          localStorage.setItem("onboarding_focus", JSON.stringify(focusAreas));
-        }
-      } catch { /* ignore */ }
+        await updateProfileMutation.mutateAsync({ questInterests: focusAreas.join(",") });
+      } catch {
+        return; // said above the buttons, and the picks are still here
+      }
     }
 
     if (step < 3) {
@@ -357,7 +347,6 @@ export function OnboardingWizard({ user }: OnboardingWizardProps) {
     // Store selections so far before closing
     try {
       if (role) localStorage.setItem("onboarding_role", role);
-      if (focusAreas.length > 0) localStorage.setItem("onboarding_focus", JSON.stringify(focusAreas));
     } catch { /* ignore */ }
     handleClose();
   };
@@ -394,6 +383,10 @@ export function OnboardingWizard({ user }: OnboardingWizardProps) {
           {step === 3 && <StepGetStarted onClose={handleClose} />}
         </div>
 
+        {step === 2 && updateProfileMutation.isError && (
+          <p role="alert" className="mt-4 text-sm text-amber-200">{withReason("Your picks aren't saved yet.", updateProfileMutation.error)}</p>
+        )}
+
         {/* Footer actions */}
         <div className="flex items-center justify-between mt-6 pt-4 border-t border-white/10">
           {/* Skip link (hidden on last step) */}
@@ -411,9 +404,10 @@ export function OnboardingWizard({ user }: OnboardingWizardProps) {
           <Button
             onClick={handleNext}
             disabled={!canProceed}
+            aria-disabled={updateProfileMutation.isPending || undefined}
             className="bg-[#7dd87d] hover:bg-[#9de89d] text-[#1a472a] font-bold px-6 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            {isLastStep ? "Get Started" : "Next"}
+            {isLastStep ? "Get Started" : updateProfileMutation.isPending ? "Saving" : "Next"}
             {!isLastStep && <ChevronRight className="w-4 h-4 ml-1" />}
           </Button>
         </div>

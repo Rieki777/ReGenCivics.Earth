@@ -266,6 +266,22 @@ export default async function member(screen) {
     await mara.sees(replies.getByRole("radio", { name: "Daily summary", checked: true }), "Daily summary, still chosen");
   }, { whole: true });
 
+  // Held without a signal, a press turned for as long as somebody looked, and nothing said why.
+  await mara.step("Changes their mind where there is no signal", "that it waits, and the choice kept once the signal is back", async () => {
+    await mara.open("/settings/notifications");
+    const now = page.getByRole("radiogroup", { name: "When someone replies to you" }).or(page.getByRole("group", { name: "When someone replies to you" }))
+      .getByRole("radio", { name: "Right away" });
+    await mara.sees(now, "a choice for right away");
+    await page.context().setOffline(true);
+    try {
+      await mara.press(now, "the choice for right away");
+      await mara.sees(/^No signal\. Keep this page open/, "that it waits for the signal");
+    } finally {
+      await page.context().setOffline(false);
+    }
+    await mara.sees("Saved");
+  });
+
   // ── Forms that matter ─────────────────────────────────────────────────────
   const PROJECT = "Willow Bend Farm";
   const applying = await mara.step("Starts an application for their land", "the first page of the form", async () => {
@@ -322,6 +338,40 @@ export default async function member(screen) {
     await mara.sees(page.locator('[aria-current="step"]', { hasText: "Submitted" }), "that it is submitted");
   }, { after: filled, whole: true });
 
+  const theirs = (url) => url.pathname.startsWith("/api/trpc/") && url.pathname.includes("applications.myApplications");
+  const didntLoad = async () => {
+    await page.getByText(/^Your application didn't load/).waitFor({ timeout: 20_000 });
+    if (await mara.notices(page.getByText("No application yet"), 100)) throw new Error("the page said there is no application");
+  };
+  await mara.step("Looks again while the answer is lost, and tries once more", "that it didn't load, and then their application", async () => {
+    await page.route(theirs, (route) => route.abort("connectionreset"));
+    await mara.open("/apply/status");
+    // The page asks three times before it gives up.
+    await didntLoad();
+    await page.unroute(theirs);
+    await mara.press(mara.button("Try again"), "Try again");
+    await mara.sees(page.locator('[aria-current="step"]', { hasText: "Submitted" }), "that it is submitted");
+  }, { after: filled });
+
+  // The phone itself knows here. React Query holds its questions back then, and
+  // a page that only asks whether one failed says "No application yet".
+  await mara.step("Loses the signal while the page opens, and gets it back", "that it didn't load, and then their application, with nothing pressed", async () => {
+    const waiting = [];
+    await page.route(theirs, (route) => { waiting.push(route); });
+    await mara.open("/apply/status");
+    for (let i = 0; i < 100 && !waiting.length; i++) await page.waitForTimeout(100);
+    if (!waiting.length) throw new Error("the page never asked for their application");
+    await page.context().setOffline(true);
+    try {
+      await page.unroute(theirs);
+      for (const route of waiting) await route.abort("internetdisconnected").catch(() => {});
+      await didntLoad();
+    } finally {
+      await page.context().setOffline(false);
+    }
+    await mara.sees(page.locator('[aria-current="step"]', { hasText: "Submitted" }), "that it is submitted");
+  }, { after: filled });
+
   await mara.step("Finds the letter about the application", "a copy of the next steps in their inbox", async () => {
     const letter = await mara.letterTo(PEOPLE.member.email, /Application Received/i);
     await mara.reads(letter);
@@ -342,6 +392,15 @@ export default async function member(screen) {
     await mara.seesAtOnce(mara.heading(/^Thank you/), "thanks");
     await mara.sees(/letter of intent for \$500 is signed/, "the amount");
   }, { after: loi, whole: true });
+
+  await mara.step("Opens the map of the first quests, and a quest with the Enter key", "the two they finished marked done, and the quest's window", async () => {
+    await mara.open("/quest");
+    await mara.press(mara.button("View Rites of Passage Quest Arc"), "View Rites of Passage Quest Arc");
+    await mara.sees(page.locator('g[aria-label="Quest 0: Fire, done"]'), "their first quest, marked done");
+    await page.locator('g[aria-label="Quest 0: Fire, done"]').focus();
+    await page.keyboard.press("Enter");
+    await mara.sees(mara.dialog("Quest 0: Fire"), "the quest's window");
+  });
 
   const tool = await mara.step("Shares a tool with the library", "a form to describe it", async () => {
     await mara.open("/tools/submit");

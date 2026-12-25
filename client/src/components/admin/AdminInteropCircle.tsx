@@ -12,6 +12,7 @@ import { AskFirst, OUTLINE_ON_DARK } from "@/components/admin/AskFirst";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import {
   INTEROP_FREEZE_HOURS,
@@ -45,7 +46,7 @@ export function AdminInteropCircle() {
   };
   const pin = trpc.interopSessions.adminPin.useMutation({ onSuccess: refresh });
   const sync = trpc.interopSessions.adminSync.useMutation({ onSuccess: refresh });
-  const setOffered = trpc.interopSessions.adminSetOfferedSlots.useMutation({ onSuccess: refresh });
+  const setOffered = trpc.interopSessions.adminSetOfferedSlots.useMutation({ ...quietly, onSuccess: refresh });
   const setPaused = trpc.interopSessions.adminSetPaused.useMutation({ onSuccess: refresh });
 
   const data = state.data;

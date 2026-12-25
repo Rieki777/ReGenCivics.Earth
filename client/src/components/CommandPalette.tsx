@@ -8,6 +8,7 @@ import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { Command } from "cmdk";
 import { useLocation } from "wouter";
+import { honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { blogPosts } from "@/data/blogPosts";
@@ -79,10 +80,10 @@ export function CommandPalette() {
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
   }, [query]);
 
-  const { data: liveResults } = trpc.globalSearch.query.useQuery(
+  const { data: liveResults, failed: searchFailed } = honest(trpc.globalSearch.query.useQuery(
     { q: debouncedQ },
     { enabled: debouncedQ.length >= 2, staleTime: 30_000 }
-  );
+  ));
 
   // People search by handle / name. Only enabled when signed in since the
   // backend is a protectedProcedure and would otherwise throw on every keystroke.
@@ -180,7 +181,7 @@ export function CommandPalette() {
           {/* Results */}
           <Command.List className="max-h-[60vh] overflow-y-auto py-2">
             <Command.Empty className="py-8 text-center text-white/60 text-sm">
-              No results found.
+              {searchFailed ? "The search didn't go through. Please try again in a moment." : "No results found."}
             </Command.Empty>
 
             {/* Dynamic: Blog results */}

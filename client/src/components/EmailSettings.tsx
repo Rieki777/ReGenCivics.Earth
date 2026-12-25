@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { pressable } from "@/lib/pressable";
@@ -279,10 +280,10 @@ function EmailTemplatePreview() {
   
   const utils = trpc.useUtils();
   
-  const previewQuery = trpc.email.getPreview.useQuery(
+  const previewQuery = honest(trpc.email.getPreview.useQuery(
     { template: selectedTemplate },
     { enabled: true }
-  );
+  ));
 
   // Fetch saved custom templates from database
   const customTemplatesQuery = trpc.email.getCustomTemplates.useQuery();
@@ -527,11 +528,8 @@ function EmailTemplatePreview() {
                   <Loader2 className="w-6 h-6 animate-spin text-[#4a7c59]" />
                   <span className="ml-2 text-[#4a7c59]">Loading preview...</span>
                 </div>
-              ) : previewQuery.error ? (
-                <div className="flex items-center justify-center p-8 text-red-500">
-                  <XCircle className="w-5 h-5 mr-2" />
-                  Failed to load preview: {previewQuery.error.message}
-                </div>
+              ) : previewQuery.failed ? (
+                <DidNotLoad query={previewQuery}>The preview didn't load.</DidNotLoad>
               ) : (
                 <iframe
                   srcDoc={customVersion?.customBody || previewQuery.data?.html || ""}

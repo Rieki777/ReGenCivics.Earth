@@ -110,6 +110,14 @@ const SLOWED = { "season-schedule-from-letter": 4, "interop-from-letter": 4 };
 
 /** Story-specific steps before measuring (e.g. try to send so the errors show). */
 const BEFORE = {
+  "email-preferences-not-saved": async (page) => {
+    await page.getByRole("button", { name: /^Event reminders/ }).click();
+    await page.getByRole("alert").waitFor();
+  },
+  "apply-not-sent": async (page) => {
+    await page.getByRole("button", { name: "Submit Application" }).click();
+    await page.getByRole("alert").waitFor();
+  },
   // Bringing Season 2 back (ADR-97): a time the admin sets, on an evening that
   // clashes with another call, with the second date skipped.
   "admin-sessions-back-by-hand": async (page) => {
@@ -218,6 +226,11 @@ const BEFORE = {
   "admin-seeds-claim-denied": async (page) => {
     await page.getByText("ana@example.org").first().click();
     await page.getByText("Submitted answers").waitFor();
+  },
+  "ship-crew-list-no-letter": async (page) => {
+    await page.getByLabel("Your email").fill("sailor@example.com");
+    await page.getByRole("button", { name: "Join the crew list" }).click();
+    await page.getByText("didn't go out").waitFor();
   },
   "share-panel": async (page) => {
     await page.getByRole("button", { name: "Share this quest" }).click();

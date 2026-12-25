@@ -12,6 +12,8 @@ import { CalendarClock, Loader2, MessageSquare, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { quietly } from "@/lib/pressFailed";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { SESSION_TIME_ZONE, wallTimeInZoneToUtc } from "@shared/sessionClock";
 import {
@@ -142,16 +144,16 @@ function SeasonNotes({ season }: { season: string }) {
 
 export function AdminSeasonSchedule({ season = ACTIVE_SEASON }: { season?: string }) {
   const utils = trpc.useUtils();
-  const state = trpc.seasonSchedule.adminState.useQuery({ season });
+  const state = honest(trpc.seasonSchedule.adminState.useQuery({ season }));
   const refresh = () => {
     void utils.seasonSchedule.adminState.invalidate();
     void utils.seasonSchedule.state.invalidate();
     void utils.events.adminList.invalidate();
   };
-  const pin = trpc.seasonSchedule.adminPin.useMutation({ onSuccess: refresh });
-  const sync = trpc.seasonSchedule.adminSync.useMutation({ onSuccess: refresh });
-  const setOffered = trpc.seasonSchedule.adminSetOffered.useMutation({ onSuccess: refresh });
-  const setStart = trpc.seasonSchedule.adminSetFollowsFrom.useMutation({ onSuccess: refresh });
+  const pin = trpc.seasonSchedule.adminPin.useMutation({ ...quietly, onSuccess: refresh });
+  const sync = trpc.seasonSchedule.adminSync.useMutation({ ...quietly, onSuccess: refresh });
+  const setOffered = trpc.seasonSchedule.adminSetOffered.useMutation({ ...quietly, onSuccess: refresh });
+  const setStart = trpc.seasonSchedule.adminSetFollowsFrom.useMutation({ ...quietly, onSuccess: refresh });
   const setVideos = trpc.seasonSchedule.adminSetSelectionVideos.useMutation({ onSuccess: refresh });
 
   const data = state.data;
@@ -205,7 +207,7 @@ export function AdminSeasonSchedule({ season = ACTIVE_SEASON }: { season?: strin
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
         {state.isLoading && <Loader2 className="w-4 h-4 animate-spin text-white/60" />}
-        {state.isError && <p className="text-red-300">{state.error.message}</p>}
+        {state.failed && <DidNotLoad className="text-white" query={state}>The Season's schedule didn't load.</DidNotLoad>}
         {data && (
           <>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">

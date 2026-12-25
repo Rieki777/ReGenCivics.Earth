@@ -11,6 +11,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ChangeEve
 import { LIGHT_CARD_FIELD } from "@/lib/fieldStyles";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { DidNotLoad } from "@/components/DidNotLoad";
+import { readNow, useSavedRow } from "@/hooks/useSavedRow";
 import { trpc } from "@/lib/trpc";
 import { SEO } from "@/components/SEO";
 import { Button } from "@/components/ui/button";
@@ -213,7 +215,7 @@ export default function AllianceApply() {
   const { user, loading } = useAuth();
   const [, navigate] = useLocation();
   const utils = trpc.useUtils();
-  const mine = trpc.allianceApplications.mine.useQuery(undefined, { enabled: !!user });
+  const mine = useSavedRow(trpc.allianceApplications.mine.useQuery(undefined, { ...readNow, enabled: !!user }));
   const app = mine.data?.[0] ?? null;
   const [form, setForm] = useState<Form>(EMPTY);
   const [dirty, setDirty] = useState(false);
@@ -221,7 +223,7 @@ export default function AllianceApply() {
 
   // Fill the form once from the saved application (or the account's name).
   useEffect(() => {
-    if (loaded.current || mine.isLoading || !user) return;
+    if (loaded.current || !mine.data || !user) return;
     loaded.current = true;
     if (!app) {
       setForm((f) => ({ ...f, contactName: user.name ?? "" }));
@@ -247,7 +249,7 @@ export default function AllianceApply() {
         return [{ name: "", url: app.toolRepoUrl, description: "", kind: "software" as const, isOpenSource: false }];
       })(),
     });
-  }, [app, mine.isLoading, user]);
+  }, [app, mine.data, user]);
 
   const save = trpc.allianceApplications.save.useMutation({
     onSuccess: () => {
@@ -260,7 +262,7 @@ export default function AllianceApply() {
 
   // Autosave a moment after typing stops.
   useEffect(() => {
-    if (!dirty || !user) return;
+    if (!dirty || !user || !loaded.current) return;
     const t = setTimeout(() => save.mutate(form), 1200);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -300,7 +302,15 @@ export default function AllianceApply() {
     }
   }
 
-  if (loading || (user && mine.isLoading)) {
+  if (user && mine.failed) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f0ebe3]">
+        <DidNotLoad query={mine}>Your application didn't load. What you have saved is safe.</DidNotLoad>
+      </div>
+    );
+  }
+
+  if (loading || (user && !mine.data)) {
     return <div className="min-h-screen flex items-center justify-center bg-[#f0ebe3]"><Loader2 className="w-8 h-8 animate-spin text-[#1a472a]" /></div>;
   }
 

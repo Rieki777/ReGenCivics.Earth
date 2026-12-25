@@ -16,6 +16,7 @@
  * posts a visible note on the thread once other people have weighed in.
  */
 import { useState } from "react";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { ChevronDown, ChevronUp, Loader2 } from "lucide-react";
@@ -75,6 +76,7 @@ export function GovernanceLifecycleStrip({ threadId, governanceStage, sensingSta
   );
 
   const returnToDialogue = trpc.forum.returnToDialogue.useMutation({
+    ...quietly,
     onSuccess: () => {
       setConfirmingReturn(false);
       utils.forum.postById.invalidate({ id: threadId });

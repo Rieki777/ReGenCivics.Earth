@@ -12,6 +12,7 @@
  */
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Loader2, MessageCircleQuestion, Send, Sparkles } from "lucide-react";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { FilmButton } from "@/components/FilmButton";
 import { ScriptedPlayer } from "@/components/ScriptedPlayer";
@@ -55,7 +56,7 @@ function FilmWithGuide({ videoId, title, className }: { videoId: string; title?:
   const noteId = useId();
 
   const statusQuery = trpc.videoTutor.status.useQuery({ videoId }, { staleTime: 10 * 60 * 1000 });
-  const askMutation = trpc.videoTutor.ask.useMutation();
+  const askMutation = trpc.videoTutor.ask.useMutation(quietly);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });

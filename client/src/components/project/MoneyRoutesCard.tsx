@@ -15,6 +15,7 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { ExternalLink, Loader2, Wallet } from "lucide-react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -62,10 +63,11 @@ export function MoneyRoutesCard({
   currencySymbol?: string;
 }) {
   const utils = trpc.useUtils();
-  const { data: routes, isLoading, error } = trpc.campaigns.getPartnerLinksForSteward.useQuery(
+  const routesQuery = honest(trpc.campaigns.getPartnerLinksForSteward.useQuery(
     { campaignId },
     { retry: false },
-  );
+  ));
+  const { data: routes, isLoading } = routesQuery;
   const { data: settings } = trpc.campaigns.crowdpoolSettings.useQuery(undefined, { staleTime: 10 * 60 * 1000 });
   const loanRoutesOpen = settings?.loanRoutesOpen ?? false;
 
@@ -134,8 +136,8 @@ export function MoneyRoutesCard({
         <p className="flex items-center gap-2 text-sm text-[#1a472a]/80 py-2">
           <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Loading routes...
         </p>
-      ) : error ? (
-        <p className="text-sm text-red-700 py-2">{error.message || "Couldn't load the routes."}</p>
+      ) : routesQuery.failed ? (
+        <DidNotLoad query={routesQuery}>The routes didn't load.</DidNotLoad>
       ) : !routes || routes.length === 0 ? (
         <p className="text-sm text-[#1a472a]/80 py-2">{MONEY_ROUTES_CARD.none}</p>
       ) : (

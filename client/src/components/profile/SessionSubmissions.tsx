@@ -12,6 +12,7 @@
 import { useMemo, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useClaimGuest } from "@/components/session-board/useSessionBoard";
 import { SUBMISSIONS_COPY, weekHeading } from "@shared/boardEntries";
@@ -223,7 +224,7 @@ export function WeeklySessionsView({
  */
 export function SessionSubmissions() {
   const utils = trpc.useUtils();
-  const query = trpc.sessionBoard.mySubmissions.useQuery(undefined, { staleTime: 60_000 });
+  const query = honest(trpc.sessionBoard.mySubmissions.useQuery(undefined, { staleTime: 60_000 }));
   const schedule = useSeasonSchedule();
   const emptyWeek = useMemo(
     () => (schedule.ready ? boardWeekNow(schedule.sessions, Date.now()) : EMPTY_LINK_WEEK),
@@ -239,7 +240,7 @@ export function SessionSubmissions() {
     <WeeklySessionsView
       weeks={query.data?.weeks ?? []}
       loading={query.isLoading}
-      error={query.isError ? LOAD_FAILED : null}
+      error={query.failed ? LOAD_FAILED : null}
       emptyWeek={emptyWeek}
     />
   );

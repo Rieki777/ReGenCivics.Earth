@@ -32,6 +32,7 @@ import { extractYoutubeVideoId } from "@shared/youtubeVideoId";
 import { pictureSet } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { formatPostDate, postDateTime } from "@/lib/postDate";
+import { POST_PICTURE_DRAWN } from "@shared/firstPictures";
 
 const SPECIAL_MARKERS: Record<string, React.ReactElement> = {
   '[FOOD_PRODUCTION_INFOGRAPHIC]': <FoodProductionInfographic />,
@@ -376,7 +377,7 @@ export default function BlogPost() {
         <div className="absolute inset-0">
           <BlurImage
             src={post.image}
-            drawn={{ phone: "560px", computer: "100vw" }}
+            drawn={POST_PICTURE_DRAWN}
             alt={post.title}
             className="w-full h-full"
             loading="eager"

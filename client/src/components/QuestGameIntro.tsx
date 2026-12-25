@@ -473,7 +473,8 @@ export function QuestGameIntro({ onEnter }: QuestGameIntroProps) {
               <span className="rgi-img-glow" aria-hidden="true" />
               <img
                 className="rgi-img"
-                src={cdnImg(panel.image, 800)}
+                // 186px wide at most: its height is a fifth of the screen's.
+                src={cdnImg(panel.image, 480)}
                 alt={panel.imageAlt}
                 width={1600}
                 height={2000}

@@ -2971,6 +2971,12 @@ html[data-contrast="high"] *:focus-visible {
   color: #14331f;
   background-color: #ffffff;
 }
+/* The arrow that says a field opens was the dark theme's pale, on white. */
+.apply-form-dark [data-slot="select-trigger"] svg,
+.light-form-island [data-slot="select-trigger"] svg {
+  color: #1a472a;
+  opacity: 0.8;
+}
 .apply-form-dark input::placeholder,
 .apply-form-dark textarea::placeholder,
 .light-form-island input::placeholder,
@@ -3744,5 +3750,15 @@ main p a[href]:not(.no-underline) {
   .sheet-night *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* The name under an orbiting org on /map's globe (GlobeMap.tsx). On a phone it
+   ran past the globe's edge, and at 8px it is barely there; the orb stays
+   tappable and the cards below the globe name every org (live audit,
+   2026-12-24). */
+@media (max-width: 767px) {
+  .globe-orb-name {
+    display: none;
   }
 }

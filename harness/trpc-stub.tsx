@@ -30,6 +30,13 @@ function canned(key: string, input?: unknown): unknown {
   return typeof value === "function" ? value(input) : value;
 }
 
+/** The answer that says no, for a story that set one, and which presses have had theirs. */
+const refusalOf = (key: string) => {
+  const words = mockData[`${key}.refuses`];
+  return typeof words === "string" ? Object.assign(new Error(words), { data: { code: "BAD_REQUEST" } }) : null;
+};
+const refused = new Set<string>();
+
 function makeProxy(path: string[]): any {
   // The target is callable so `trpc.foo.bar()` never throws, even unstubbed.
   const target = () => undefined;
@@ -87,22 +94,29 @@ function makeProxy(path: string[]): any {
         // onSuccess can sit on the hook or on the call; fire both, like tRPC.
         // `mockData["x.y.refuses"] = "words"` answers with that refusal instead.
         return (hookOpts?: { onSuccess?: (d: unknown, sent?: unknown) => void; onError?: (e: unknown) => void }) => ({
-          mutate: (input?: unknown, opts?: { onSuccess?: (d: unknown, sent?: unknown) => void }) => {
+          mutate: (input?: unknown, opts?: { onSuccess?: (d: unknown, sent?: unknown) => void; onSettled?: () => void }) => {
             mutationLog.push({ path: key, input });
-            const refusal = mockData[`${key}.refuses`];
-            if (typeof refusal === "string") return void hookOpts?.onError?.(new Error(refusal));
-            const result = mockData[`${key}.result`] ?? { ok: true };
-            // With what was sent, as the real one does.
-            hookOpts?.onSuccess?.(result, input);
-            opts?.onSuccess?.(result, input);
+            const refusal = refusalOf(key);
+            if (refusal) {
+              refused.add(key);
+              hookOpts?.onError?.(refusal);
+            } else {
+              const result = mockData[`${key}.result`] ?? { ok: true };
+              // With what was sent, as the real one does.
+              hookOpts?.onSuccess?.(result, input);
+              opts?.onSuccess?.(result, input);
+            }
+            opts?.onSettled?.();
           },
           mutateAsync: async (input?: unknown) => {
             mutationLog.push({ path: key, input });
+            const refusal = refusalOf(key);
+            if (refusal) throw refusal;
             return mockData[`${key}.result`] ?? { ok: true };
           },
           isPending: false,
-          isError: false,
-          error: null,
+          isError: refused.has(key) && refusalOf(key) !== null,
+          error: refused.has(key) ? refusalOf(key) : null,
           reset: () => undefined,
         });
       }

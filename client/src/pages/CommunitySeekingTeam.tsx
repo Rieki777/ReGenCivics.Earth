@@ -5,6 +5,7 @@
 import { Link, useLocation } from "wouter";
 import { useEffect } from "react";
 import { MessageCircle, Clock, Eye, ChevronRight, Users } from "lucide-react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { TaoSpinner } from "@/components/TaoSpinner";
 import { Badge } from "@/components/ui/badge";
 import { BackButton } from "@/components/BackButton";
@@ -38,7 +39,8 @@ export default function CommunitySeekingTeam() {
   useEffect(() => {
     if (!loading && !isAuthenticated) navigate("/community", { replace: true });
   }, [loading, isAuthenticated, navigate]);
-  const { data: posts, isLoading } = trpc.forum.postsByType.useQuery({ postType: "seeking_team", limit: 50 });
+  const postsQuery = honest(trpc.forum.postsByType.useQuery({ postType: "seeking_team", limit: 50 }));
+  const { data: posts, isLoading, failed: postsFailed } = postsQuery;
 
   if (!isAuthenticated) return null;
 
@@ -78,6 +80,8 @@ export default function CommunitySeekingTeam() {
         <section className="container px-4 max-w-4xl mx-auto py-6">
           {isLoading ? (
             <TaoSpinner fullPage size={48} />
+          ) : postsFailed ? (
+            <DidNotLoad query={postsQuery}>The team posts didn't load.</DidNotLoad>
           ) : !posts || posts.length === 0 ? (
             <div className="text-center py-12">
               <Users className="w-12 h-12 text-[#4a7c59]/30 mx-auto mb-3" />

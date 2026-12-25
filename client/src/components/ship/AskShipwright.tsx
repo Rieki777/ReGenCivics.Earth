@@ -11,6 +11,7 @@
  * which actually sees them.
  */
 import { useRef, useState } from "react";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -51,8 +52,8 @@ function fileToBase64(file: File): Promise<string> {
 }
 
 export function AskShipwright() {
-  const ask = trpc.ship.shipwright.ask.useMutation();
-  const upload = trpc.files.upload.useMutation();
+  const ask = trpc.ship.shipwright.ask.useMutation(quietly);
+  const upload = trpc.files.upload.useMutation(quietly);
   const [question, setQuestion] = useState("");
   const [system, setSystem] = useState<string>("general");
   const [turns, setTurns] = useState<Turn[]>([]);

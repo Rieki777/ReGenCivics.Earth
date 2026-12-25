@@ -18,6 +18,8 @@
 
 import { useMemo, useState } from 'react';
 import { CheckCircle2, ExternalLink, FileText, Layers, Link2, Plus, Upload, Wrench, X } from 'lucide-react';
+import { quietly } from "@/lib/pressFailed";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from '@/lib/trpc';
 import {
   AXIS_LABEL,
@@ -170,15 +172,15 @@ export function InteropSheets({ voterKey }: { voterKey: string }) {
   const utils = trpc.useUtils();
   const sheets = trpc.interopSheets.list.useQuery(undefined, { refetchInterval: 60_000 });
   const overlap = trpc.interopSheets.overlap.useQuery(undefined, { refetchInterval: 60_000 });
-  const standard = trpc.interopSheets.standard.useQuery(undefined, { refetchInterval: 60_000 });
+  const standard = honest(trpc.interopSheets.standard.useQuery(undefined, { refetchInterval: 60_000 }));
 
   const refresh = () => {
     void utils.interopSheets.list.invalidate();
     void utils.interopSheets.overlap.invalidate();
     void utils.interopSheets.standard.invalidate();
   };
-  const submit = trpc.interopSheets.submit.useMutation({ onSuccess: refresh });
-  const propose = trpc.interopSheets.propose.useMutation({ onSuccess: refresh });
+  const submit = trpc.interopSheets.submit.useMutation({ ...quietly, onSuccess: refresh });
+  const propose = trpc.interopSheets.propose.useMutation({ ...quietly, onSuccess: refresh });
 
   const [open, setOpen] = useState(false);
   const [toolName, setToolName] = useState('');
@@ -491,7 +493,9 @@ export function InteropSheets({ voterKey }: { voterKey: string }) {
           is somebody arguing we should adopt something we have not yet.
         </p>
 
-        {ground.length > 0 ? (
+        {standard.failed ? (
+          <DidNotLoad className="text-white" query={standard}>The common ground didn't load.</DidNotLoad>
+        ) : ground.length > 0 ? (
           <div className="mb-6">
             <h3 className="text-white font-semibold mb-2">Common ground</h3>
             <ul className="space-y-1.5">

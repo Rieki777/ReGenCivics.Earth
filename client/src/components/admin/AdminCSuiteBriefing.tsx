@@ -12,6 +12,7 @@
  */
 import { useState } from "react";
 import { useLocation } from "wouter";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import {
   Sparkles, Loader2, RefreshCw, Building2, TrendingUp, Inbox, Users, Megaphone,
@@ -67,7 +68,7 @@ function Kpi({ icon: Icon, label, value, sub, attention, onClick }: {
 
 export function AdminCSuiteBriefing({ onSelectTab }: { onSelectTab?: (tab: string) => void }) {
   const snapQuery = trpc.admin.ecosystemSnapshot.useQuery(undefined, { staleTime: 60_000 });
-  const brief = trpc.admin.briefing.useMutation();
+  const brief = trpc.admin.briefing.useMutation(quietly);
   const automations = trpc.adminActions.suggestAutomations.useQuery(undefined, { staleTime: 120_000 });
   const [, navigate] = useLocation();
 

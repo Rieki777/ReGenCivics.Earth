@@ -101,6 +101,7 @@ import { useSeasonStanding } from "@/components/CallTimeVoteNudge";
 import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
 import { DATES_BY_EMAIL } from "@shared/seasonProgress";
 import { pictureSet } from "@/lib/utils";
+import { firstPicture } from "@shared/firstPictures";
 
 const display = { fontFamily: "var(--font-display)" } as const;
 
@@ -680,7 +681,7 @@ export default function Season2() {
         <div className="absolute inset-0">
           <img
             ref={heroImgRef}
-            {...pictureSet("/season2/hero.jpg", { phone: "1330px", computer: "100vw" })}
+            {...firstPicture("/season2")}
             alt=""
             aria-hidden="true"
             className="w-full h-full object-cover will-change-transform"

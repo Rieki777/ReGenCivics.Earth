@@ -51,7 +51,7 @@ function loadSavedContact(): { fullName: string; email: string; organization: st
   }
 }
 
-const FIELD_CLASS = "bg-white/5 border-white/15 text-white placeholder:text-white/60 mt-1";
+const FIELD_CLASS = "bg-white/5 border-white/45 text-white placeholder:text-white/70 mt-1";
 
 // Memoised field parts: with the stable change handlers below, a keystroke
 // re-renders only the field it lands in, not every label and input on the form.
@@ -61,7 +61,7 @@ const FieldTextarea = memo(Textarea);
 // Label text with markup, built once so its memoised label can skip renders too.
 const ORGANIZATION_LABEL = (
   <>
-    Organization or project <span className="text-white/60">(optional)</span>
+    Organization or project <span className="text-white/80">(optional)</span>
   </>
 );
 
@@ -262,8 +262,9 @@ export default function InvestorContact() {
                   rows={8}
                   className={FIELD_CLASS}
                   maxLength={4000}
+                  aria-describedby="contact-message-count"
                 />
-                <p className="text-white/60 text-xs mt-1 text-right">
+                <p id="contact-message-count" className="text-white/80 text-xs mt-1 text-right">
                   {message.length}/4000
                 </p>
               </div>
@@ -296,7 +297,7 @@ export default function InvestorContact() {
                 Your message goes straight to the ReGen Civics team. Someone writes back within a few
                 business days.
               </p>
-              <p className="text-white/60 text-xs leading-relaxed">{COOP.notAnOffer}</p>
+              <p className="text-white/80 text-xs leading-relaxed">{COOP.notAnOffer}</p>
             </form>
           </CardContent>
         </Card>

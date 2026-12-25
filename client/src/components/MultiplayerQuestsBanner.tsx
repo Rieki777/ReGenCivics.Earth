@@ -40,7 +40,7 @@ export function MultiplayerQuestsBanner() {
                   <span className="text-white font-bold" style={{ fontFamily: "var(--font-display)" }}>
                     Multiplayer Mode
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-[#d4a574]/20 border border-[#d4a574]/30 text-[#d4a574] text-xs font-medium">
+                  <span className="px-2 py-0.5 rounded-full bg-[#0d2818]/70 border border-[#d4a574]/50 text-[#e8c9a0] text-xs font-medium">
                     3 to 7 players
                   </span>
                 </div>

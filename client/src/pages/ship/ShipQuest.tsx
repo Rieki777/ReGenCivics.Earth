@@ -9,6 +9,7 @@ import { Link } from "wouter";
 import { SEO } from "@/components/SEO";
 import { Button } from "@/components/ui/button";
 import { PageWrapper } from "@/components/PageWrapper";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { Check, Share2 } from "lucide-react";
@@ -17,6 +18,7 @@ import { CrewProfileEditor, CrewsSection } from "@/components/ship/CrewProfiles"
 import { CrewPooling } from "@/components/ship/CrewPooling";
 import { AuthDialog } from "@/components/AuthDialog";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { firstPicture } from "@shared/firstPictures";
 
 /**
  * Item 10: the referral share button on the "Refer a land project" action.
@@ -131,15 +133,16 @@ export default function ShipQuest() {
   // logged out trips the global auth redirect (main.tsx QueryCache handler),
   // which would bounce public visitors of this shareable page to sign-in.
   const { isAuthenticated } = useAuth();
-  const actions = trpc.ship.quest.actions.useQuery();
-  const leaderboard = trpc.ship.quest.leaderboard.useQuery();
+  const actions = honest(trpc.ship.quest.actions.useQuery());
+  const leaderboard = honest(trpc.ship.quest.leaderboard.useQuery());
   const myProgress = trpc.ship.quest.myProgress.useQuery(undefined, { enabled: isAuthenticated, retry: false });
   const flags = useShipFlags();
   const utils = trpc.useUtils();
 
   const myByAction = new Map<number, string>((myProgress.data?.completions ?? []).map((c: any) => [c.actionId, c.status]));
   const myPoints = myProgress.data?.standing?.verifiedPoints ?? 0;
-  const signedIn = !myProgress.isError && myProgress.data != null;
+  // Whatever became of a later read: the crew card below may be half written.
+  const signedIn = myProgress.data != null;
 
   function refresh() {
     void utils.ship.quest.myProgress.invalidate();
@@ -154,7 +157,7 @@ export default function ShipQuest() {
 
       {/* Hero */}
       <section className="relative min-h-[46vh] flex items-center justify-center text-center overflow-hidden">
-        <ShipImage name="ship-quest-banner.jpg" alt="A trail across Cascadia toward the coast under a rainbow." rounded={false} className="absolute inset-0 -z-10" />
+        <img {...firstPicture("/ship/quest")} alt="A trail across Cascadia toward the coast under a rainbow." className="absolute inset-0 -z-10 h-full w-full object-cover" />
         <div className="absolute inset-0 -z-10 bg-black/45" />
         <div className="max-w-3xl mx-auto px-4 py-16 text-white">
           <p data-reveal className="uppercase tracking-widest text-sm font-semibold text-[#ffd700] mb-3">The ReGen Ship Quest</p>
@@ -206,7 +209,8 @@ export default function ShipQuest() {
             <ActionRow key={a.id} action={a} myStatus={myByAction.get(a.id)} onSubmitted={refresh} />
           ))}
           {actions.isLoading && <p className="text-sm text-muted-foreground">Loading the ways to earn…</p>}
-          {!actions.isLoading && (actions.data?.length ?? 0) === 0 && <p className="text-sm text-muted-foreground">The quest opens with the announcement. Check back shortly.</p>}
+          {actions.failed && <DidNotLoad className="text-foreground" query={actions}>The ways to earn didn't load.</DidNotLoad>}
+          {actions.data?.length === 0 && <p className="text-sm text-muted-foreground">The quest opens with the announcement. Check back shortly.</p>}
         </div>
       </ShipSection>
 
@@ -225,7 +229,9 @@ export default function ShipQuest() {
               <span className="text-sm font-semibold text-[#2f5d3a] dark:text-[#9de89d]">{s.verifiedPoints} pts</span>
             </div>
           ))}
-          {(leaderboard.data?.standings?.length ?? 0) === 0 && <p className="text-sm text-muted-foreground">No crews yet. Be the first on the board.</p>}
+          {leaderboard.failed ? (
+            <DidNotLoad className="text-foreground" query={leaderboard}>The board didn't load.</DidNotLoad>
+          ) : (leaderboard.data?.standings?.length ?? 0) === 0 && <p className="text-sm text-muted-foreground">No crews yet. Be the first on the board.</p>}
         </div>
       </ShipSection>
 

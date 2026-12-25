@@ -5,6 +5,7 @@
  */
 
 import React, { useState, useRef, useEffect, useCallback, memo } from 'react';
+import { DidNotLoad, didNotLoad, honest, type Question } from "@/components/DidNotLoad";
 import { LIGHT_CARD_FIELD } from "@/lib/fieldStyles";
 import { Link, useSearch } from 'wouter';
 import { projectPathForApplication, projectPathForCampaignFocus } from '@shared/projectKey';
@@ -62,12 +63,13 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { AnimatedSection } from '@/components/AnimatedSection';
 import { NotificationPreferences } from '@/components/NotificationPreferences';
 import { ProfileEditForm } from '@/components/ProfileEditForm';
-import { TierBadge } from '@/components/game/TierBadge';
+import { CitizenshipBadge } from '@/components/game/TierBadge';
 import { CapitalSnapshot } from '@/components/CapitalSnapshot';
 import { FocusAreaPicker } from '@/components/FocusAreaPicker';
 import { SEO } from '@/components/SEO';
 import { SeedOfLifeIcon } from '@/components/SeedOfLifeIcon';
 import { trpc } from '@/lib/trpc';
+import { unpressed } from "@/lib/pressFailed";
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useAuth } from '@/_core/hooks/useAuth';
 import { getLoginUrl } from '@/const';
@@ -120,11 +122,12 @@ const badgeDefinitions: Record<string, { name: string; icon: string; description
  * Data comes from playerProfiles.getMyTokens.
  */
 function OwnerTokenGrid() {
-  const tokens = trpc.playerProfiles.getMyTokens.useQuery();
+  const tokens = honest(trpc.playerProfiles.getMyTokens.useQuery());
   // While loading, keep the 2-box-ish skeleton so the panel doesn't jump
   // the layout. Four pulsing cards gives the right footprint for the
   // populated grid.
-  if (tokens.isLoading || !tokens.data) {
+  if (tokens.failed) return <DidNotLoad query={tokens}>Your balances didn't load. They are safe.</DidNotLoad>;
+  if (!tokens.data) {
     return (
       <div className="grid grid-cols-2 gap-3">
         {[0, 1, 2, 3].map((i) => (
@@ -556,11 +559,7 @@ function ProfileCard({ profile, isOwner, onUpdate, onSyncTokens, syncIsPending, 
               </h2>
               <div className="flex items-center gap-2 flex-wrap mt-1">
                 {profile.citizenshipTier && (
-                  <TierBadge
-                    tier={profile.citizenshipTier as "explorer" | "co_creator" | "steward" | "sage"}
-                    size="sm"
-                    showLabel
-                  />
+                  <CitizenshipBadge tier={profile.citizenshipTier} size="sm" showLabel onDark />
                 )}
                 {profile.isVerified ? (
                   <Badge className="bg-green-500/20 text-green-300 border-green-500/30">
@@ -568,17 +567,17 @@ function ProfileCard({ profile, isOwner, onUpdate, onSyncTokens, syncIsPending, 
                     Verified Player
                   </Badge>
                 ) : (
-                  <Badge variant="outline" className="text-white/60 border-white/30">
+                  <Badge variant="outline" className="text-white/85 border-white/40">
                     Unverified
                   </Badge>
                 )}
                 {profile.collaborationStatus === "seeking_collaborators" && (
-                  <Badge className="bg-[#d4a574]/20 text-[#d4a574] border-[#d4a574]/30 text-[10px]">
+                  <Badge className="bg-[#0d2818]/60 text-[#e8c9a0] border-[#d4a574]/50 text-[10px]">
                     Seeking collaborators
                   </Badge>
                 )}
                 {profile.collaborationStatus === "looking_to_join" && (
-                  <Badge className="bg-[#7dd87d]/20 text-[#7dd87d] border-[#7dd87d]/30 text-[10px]">
+                  <Badge className="bg-[#0d2818]/60 text-[#c9f2c9] border-[#7dd87d]/50 text-[10px]">
                     Looking to join
                   </Badge>
                 )}
@@ -622,11 +621,11 @@ function ProfileCard({ profile, isOwner, onUpdate, onSyncTokens, syncIsPending, 
         ) : (
           <div className="grid grid-cols-2 gap-4">
             <div className="bg-[#f0ebe3] rounded-lg p-4 text-center">
-              <p className="text-2xl font-bold text-[#7dd87d]">{profile.rvoiceBalance || 0}</p>
+              <p className="text-2xl font-bold text-[#2d6b3f]">{profile.rvoiceBalance || 0}</p>
               <p className="text-sm text-[#1a472a]/80">RGVoice Tokens</p>
             </div>
             <div className="bg-[#f0ebe3] rounded-lg p-4 text-center">
-              <p className="text-2xl font-bold text-[#7dd87d]">{profile.rgenBalance || 0}</p>
+              <p className="text-2xl font-bold text-[#2d6b3f]">{profile.rgenBalance || 0}</p>
               <p className="text-sm text-[#1a472a]/80">ReGen Tokens</p>
             </div>
           </div>
@@ -1119,7 +1118,8 @@ function OrgClaimSection({ userId }: { userId: number; questsCompleted?: string 
   const [orgForm, setOrgForm] = useState<AllianceOrgFormData>(EMPTY_ORG_FORM);
 
   const { data: claims, refetch: refetchClaims } = trpc.orgClaims.mine.useQuery(undefined, { staleTime: 5 * 60_000 });
-  const { data: joinRequests, refetch: refetchJoinRequests } = trpc.projectJoinRequests.myRequests.useQuery(undefined, { staleTime: 5 * 60_000 });
+  const joinRequestsQuery = honest(trpc.projectJoinRequests.myRequests.useQuery(undefined, { staleTime: 5 * 60_000 }));
+  const { data: joinRequests, refetch: refetchJoinRequests } = joinRequestsQuery;
   const claimMutation = trpc.orgClaims.claim.useMutation({
     onSuccess: () => {
       refetchClaims();
@@ -1360,7 +1360,9 @@ function OrgClaimSection({ userId }: { userId: number; questsCompleted?: string 
                   />
                 )}
 
-                {requests.length === 0 ? (
+                {joinRequestsQuery.failed ? (
+                  <DidNotLoad className="text-white" query={joinRequestsQuery}>Your join requests didn't load.</DidNotLoad>
+                ) : requests.length === 0 ? (
                   <p className="text-white/60 text-sm">No join requests yet.</p>
                 ) : (
                   <div className="space-y-2">
@@ -1425,7 +1427,7 @@ function OrgClaimSection({ userId }: { userId: number; questsCompleted?: string 
 }
 
 function RssFeedManager() {
-  const feedsQuery = trpc.rssFeed.list.useQuery(undefined, { staleTime: 5 * 60_000 });
+  const feedsQuery = honest(trpc.rssFeed.list.useQuery(undefined, { staleTime: 5 * 60_000 }));
   const addFeed = trpc.rssFeed.add.useMutation({ onSuccess: () => feedsQuery.refetch() });
   const removeFeed = trpc.rssFeed.remove.useMutation({ onSuccess: () => feedsQuery.refetch() });
   const promptQuery = trpc.rssFeed.checkPrompt.useQuery(undefined, { staleTime: 5 * 60_000 });
@@ -1438,10 +1440,14 @@ function RssFeedManager() {
 
   function handleAdd() {
     if (!feedUrl.trim()) return;
-    addFeed.mutate({ feedUrl: feedUrl.trim(), label: feedLabel.trim() || undefined });
-    setFeedUrl("");
-    setFeedLabel("");
-    setShowAddForm(false);
+    addFeed.mutate({ feedUrl: feedUrl.trim(), label: feedLabel.trim() || undefined }, {
+      // Only now: a link that wasn't added is still there to send again.
+      onSuccess: () => {
+        setFeedUrl("");
+        setFeedLabel("");
+        setShowAddForm(false);
+      },
+    });
   }
 
   function handleDismissPrompt() {
@@ -1529,6 +1535,8 @@ function RssFeedManager() {
             </div>
           ))}
         </div>
+      ) : feedsQuery.failed ? (
+        <DidNotLoad className="text-white" query={feedsQuery}>Your feeds didn't load.</DidNotLoad>
       ) : feedsQuery.data?.length === 0 ? (
         <p className="text-white/70 text-xs">No RSS feeds connected yet.</p>
       ) : (
@@ -2103,7 +2111,7 @@ function SubmissionCard({
 }
 
 function SubmissionsSection<T>({
-  title, icon: Icon, items, renderItem, emptyMessage, emptyAction
+  title, icon: Icon, items, renderItem, emptyMessage, emptyAction, question
 }: {
   title: string;
   icon: React.ElementType;
@@ -2111,15 +2119,22 @@ function SubmissionsSection<T>({
   renderItem: (item: T) => React.ReactNode;
   emptyMessage: string;
   emptyAction?: { label: string; href: string };
+  /** The query the items come from, for when it goes unanswered. */
+  question?: Question;
 }) {
+  const failed = !!question && didNotLoad(question);
   return (
     <div>
       <div className="flex items-center gap-2 mb-3">
         <Icon className="w-4 h-4 text-[#7dd87d]" />
         <h3 className="text-white font-semibold text-sm uppercase tracking-wider">{title}</h3>
-        <span className="text-white/60 text-xs">({items.length})</span>
+        {!failed && <span className="text-white/60 text-xs">({items.length})</span>}
       </div>
-      {items.length === 0 ? (
+      {question && failed ? (
+        <div className="rounded-lg bg-white/5">
+          <DidNotLoad className="text-white" query={question}>This list didn't load. What you sent is safe.</DidNotLoad>
+        </div>
+      ) : items.length === 0 ? (
         <div className="bg-white/5 rounded-lg px-4 py-5 text-center">
           <p className="text-white/60 text-sm">{emptyMessage}</p>
           {emptyAction && (
@@ -2135,7 +2150,8 @@ function SubmissionsSection<T>({
   );
 }
 
-function OrgClaimsSection({ orgClaims }: { orgClaims: any[] }) {
+function OrgClaimsSection({ question }: { question: Question & { data: any[] | undefined } }) {
+  const orgClaims = question.data ?? [];
   const [showClaimForm, setShowClaimForm] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedOrg, setSelectedOrg] = useState<{ id: string; name: string; type: "land_project" | "alliance_org" } | null>(null);
@@ -2270,7 +2286,9 @@ function OrgClaimsSection({ orgClaims }: { orgClaims: any[] }) {
           </div>
         </div>
       )}
-      {orgClaims.length === 0 && !showClaimForm && (
+      {didNotLoad(question) ? (
+        <DidNotLoad className="text-white" query={question}>Your claims didn't load. They are safe.</DidNotLoad>
+      ) : orgClaims.length === 0 && !showClaimForm && (
         <p className="text-white/70 text-xs text-center py-2">No claims yet. If you steward a listed project or organisation, you can claim it above.</p>
       )}
     </div>
@@ -2280,12 +2298,23 @@ function OrgClaimsSection({ orgClaims }: { orgClaims: any[] }) {
 function SubmissionsTab() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin' || user?.role === 'superadmin';
-  const { data: applications = [] } = trpc.applications.myApplications.useQuery();
-  const { data: campaigns = [] } = trpc.campaigns.myCampaigns.useQuery(undefined, { staleTime: 5 * 60_000 });
-  const { data: savedCalcs = [] } = trpc.savedContributions.list.useQuery();
+  const applicationsQuery = trpc.applications.myApplications.useQuery();
+  const applications = applicationsQuery.data ?? [];
+  const campaignsQuery = trpc.campaigns.myCampaigns.useQuery(undefined, { staleTime: 5 * 60_000 });
+  const campaigns = campaignsQuery.data ?? [];
+  const savedCalcsQuery = trpc.savedContributions.list.useQuery();
+  const savedCalcs = savedCalcsQuery.data ?? [];
   const { data: investorInquiry } = trpc.investorInquiries.mine.useQuery(undefined, { enabled: isAdmin });
-  const { data: orgClaims = [] } = trpc.orgClaims.mine.useQuery();
-  const { data: allianceApps = [] } = trpc.allianceApplications.mine.useQuery();
+  const claimsQuery = trpc.orgClaims.mine.useQuery();
+  const allianceQuery = trpc.allianceApplications.mine.useQuery();
+  const allianceApps = allianceQuery.data ?? [];
+  // With no signal none of the five loads. Said once, with one way to ask again.
+  const asked = [applicationsQuery, allianceQuery, campaignsQuery, savedCalcsQuery, claimsQuery];
+  const nothingCame: Question | null = asked.every(didNotLoad)
+    ? { data: undefined, isError: true, isFetching: asked.some((q) => q.isFetching), refetch: () => asked.forEach((q) => void q.refetch()) }
+    : null;
+
+  if (nothingCame) return <DidNotLoad className="text-white" query={nothingCame}>What you sent didn't load. It is safe.</DidNotLoad>;
 
   return (
     <div className="space-y-8 py-2">
@@ -2293,6 +2322,7 @@ function SubmissionsTab() {
         title="Land Project Applications"
         icon={MapPin}
         items={applications}
+        question={applicationsQuery}
         renderItem={(app: any) => (
           <SubmissionCard
             key={app.id}
@@ -2312,6 +2342,7 @@ function SubmissionsTab() {
         title="Alliance Partner Applications"
         icon={Handshake}
         items={allianceApps}
+        question={allianceQuery}
         renderItem={(app: any) => (
           <SubmissionCard
             key={app.id}
@@ -2330,6 +2361,7 @@ function SubmissionsTab() {
         title="Incubator Season Campaigns"
         icon={Layers}
         items={campaigns}
+        question={campaignsQuery}
         renderItem={(campaign: any) => (
           <SubmissionCard
             key={campaign.id}
@@ -2349,6 +2381,7 @@ function SubmissionsTab() {
         title="Saved Contribution Profiles"
         icon={CalculatorIcon}
         items={savedCalcs}
+        question={savedCalcsQuery}
         renderItem={(sc: any) => (
           <SubmissionCard
             key={sc.id}
@@ -2376,7 +2409,7 @@ function SubmissionsTab() {
           />
         )} emptyMessage="" />
       )}
-      <OrgClaimsSection orgClaims={orgClaims} />
+      <OrgClaimsSection question={claimsQuery} />
     </div>
   );
 }
@@ -2407,7 +2440,7 @@ function NoteField({ completionId, initialNote }: { completionId: number; initia
 
 // ─── Quest Journal ────────────────────────────────────────────────────────────
 function QuestJournal({ userId }: { userId: number }) {
-  const completionsQuery = trpc.quest.myCompletions.useQuery(undefined, { staleTime: 5 * 60_000 });
+  const completionsQuery = honest(trpc.quest.myCompletions.useQuery(undefined, { staleTime: 5 * 60_000 }));
 
   function formatDate(date: Date | string) {
     return new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -2432,6 +2465,8 @@ function QuestJournal({ userId }: { userId: number }) {
             </div>
           ))}
         </div>
+      ) : completionsQuery.failed ? (
+        <DidNotLoad className="text-white" query={completionsQuery}>Your finished quests didn't load. They are safe.</DidNotLoad>
       ) : completionsQuery.data?.length === 0 ? (
         <p className="text-white/70 text-sm">No quest completions yet. <a href="/quest" className="text-[#7dd87d] hover:underline">Explore quests →</a></p>
       ) : (
@@ -2500,11 +2535,9 @@ export default function PlayerProfile() {
   }, [searchString]);
   const [settingsSection, setSettingsSection] = useState<"profile" | "game" | "notifications">("profile");
 
-  const syncTokensMutation = trpc.playerProfiles.forceSync.useMutation({
-    onSuccess: () => {
-      utils.playerProfiles.me.invalidate();
-    },
-  });
+  const readBalancesAgain = { onSuccess: () => { utils.playerProfiles.me.invalidate(); } };
+  const syncTokensMutation = trpc.playerProfiles.forceSync.useMutation({ ...unpressed, ...readBalancesAgain });
+  const refreshBalances = trpc.playerProfiles.forceSync.useMutation(readBalancesAgain);
 
   useEffect(() => {
     if (!profile) return;
@@ -2723,8 +2756,8 @@ export default function PlayerProfile() {
                         profile={profile}
                         isOwner={true}
                         onUpdate={() => refetch()}
-                        onSyncTokens={() => syncTokensMutation.mutate()}
-                        syncIsPending={syncTokensMutation.isPending}
+                        onSyncTokens={() => refreshBalances.mutate()}
+                        syncIsPending={syncTokensMutation.isPending || refreshBalances.isPending}
                         onGoToSettings={() => setActiveTab('settings')}
                       />
                     </AnimatedSection>
@@ -2767,9 +2800,9 @@ export default function PlayerProfile() {
                       const pct = Math.round((filled / fields.length) * 100);
                       if (pct >= 80) return null;
                       return (
-                        <div className="bg-[#1a472a]/50 border border-[#7dd87d]/20 rounded-lg px-4 py-3 text-xs text-white/60">
+                        <div className="bg-[#1a472a]/50 border border-[#7dd87d]/20 rounded-lg px-4 py-3 text-xs text-white/80">
                           Your profile is {pct}% complete.
-                          {!profile.bioregionId && <> <a href="/profile?tab=settings" className="text-[#7dd87d] hover:underline">Add your bioregion</a> to help others find you.</>}
+                          {!profile.bioregionId && <> <a href="/profile?tab=settings" className="text-[#9de89d] underline underline-offset-2 hover:text-white">Add your bioregion</a> to help others find you.</>}
                           {!profile.bio && <> <a href="/profile?tab=settings" className="text-[#7dd87d] hover:underline">Write a short bio</a> so people know who you are.</>}
                         </div>
                       );
@@ -2889,8 +2922,8 @@ export default function PlayerProfile() {
                       rgenBalance={profile?.rgenBalance}
                       rvoiceBalance={profile?.rvoiceBalance}
                       lastTokenSync={profile?.lastTokenSync instanceof Date ? profile.lastTokenSync.toISOString() : (profile?.lastTokenSync ?? null)}
-                      onSyncTokens={() => syncTokensMutation.mutate()}
-                      syncIsPending={syncTokensMutation.isPending}
+                      onSyncTokens={() => refreshBalances.mutate()}
+                      syncIsPending={syncTokensMutation.isPending || refreshBalances.isPending}
                     />
                     <FindEarlierContributions />
                   </div>
@@ -2912,7 +2945,7 @@ export default function PlayerProfile() {
                         <button
                           key={key}
                           onClick={() => setSettingsSection(key)}
-                          className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
+                          className={`flex shrink-0 items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
                             settingsSection === key
                               ? "bg-[#7dd87d]/15 text-[#7dd87d] border border-[#7dd87d]/30"
                               : "text-white/70 hover:text-white/80 hover:bg-white/5 border border-transparent"

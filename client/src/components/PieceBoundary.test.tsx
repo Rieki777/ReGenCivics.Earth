@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { PieceBoundary } from "./PieceBoundary";
 import ErrorBoundary from "./ErrorBoundary";
 
@@ -20,6 +20,36 @@ describe("PieceBoundary", () => {
     );
     expect(screen.getByRole("status").textContent).toContain("This tab needs the new version of the site");
     expect((screen.getByLabelText("Your post") as HTMLTextAreaElement).value).toBe("Half a forum post");
+  });
+
+  it("says that it is the signal, when it is", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const signal = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const gone = "Failed to fetch dynamically imported module: /assets/Page.js";
+    render(<><PieceBoundary label="This tab"><Broken message={gone} /></PieceBoundary><ErrorBoundary><Broken message={gone} /></ErrorBoundary></>);
+    expect(screen.getAllByRole("status").map((s) => s.textContent)).toEqual([expect.stringContaining("This tab needs a signal"), expect.stringContaining("opens by itself when the signal is back")]);
+    expect(screen.queryByRole("button", { name: /reload/i })).toBeNull();
+    signal.mockRestore();
+  });
+
+  it("knows a missing stylesheet for a missing file, and says it before the page's own error screen", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const signal = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    render(<ErrorBoundary fallback={<p>Something went wrong</p>}><Broken message="Unable to preload CSS for /assets/Map-old.css" /></ErrorBoundary>);
+    expect(screen.getByRole("status").textContent).toContain("opens by itself when the signal is back");
+    expect(screen.queryByText("Something went wrong")).toBeNull();
+    signal.mockRestore();
+  });
+
+  it("says when the signal is back, and always has a way to open the page", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const signal = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    render(<ErrorBoundary><Broken message="Failed to fetch dynamically imported module: /assets/Page.js" /></ErrorBoundary>);
+    expect(screen.getByRole("button", { name: "Open this page" })).toBeTruthy();
+    signal.mockReturnValue(true);
+    act(() => { window.dispatchEvent(new Event("online")); });
+    expect(screen.getByRole("status").textContent).toContain("The signal is backThis page opens in a moment.");
+    signal.mockRestore();
   });
 
   it("says plainly when a piece failed for another reason", () => {

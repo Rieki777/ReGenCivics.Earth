@@ -502,3 +502,11 @@ it("our own still comes in the size of the screen, and somebody else's as it is"
   rerender(<FilmButton name="Play video: The creek" picture="https://i.ytimg.com/vi/abc/hqdefault.jpg" onPress={() => {}} />);
   expect(still()).not.toHaveAttribute("srcset");
 });
+
+it("a still from YouTube comes in the size of the screen too", async () => {
+  const { FilmButton } = await import("./FilmButton");
+  render(<FilmButton name="Play video: A steward" picture="https://i.ytimg.com/vi/Rbwb2I7RdFM/maxresdefault.jpg" onPress={() => {}} />);
+  const still = screen.getByRole("button", { name: "Play video: A steward" }).querySelector("img")!;
+  expect(still.getAttribute("srcset")).toBe(["mqdefault.jpg 320w", "sddefault.jpg 640w", "maxresdefault.jpg 1280w"].map((s) => `https://i.ytimg.com/vi/Rbwb2I7RdFM/${s}`).join(", "));
+  expect(still).toHaveAttribute("src", "https://i.ytimg.com/vi/Rbwb2I7RdFM/maxresdefault.jpg");
+});

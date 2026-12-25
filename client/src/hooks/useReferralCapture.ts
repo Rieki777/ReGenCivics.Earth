@@ -12,6 +12,7 @@
  * out of the address lost the credit on every ship link.
  */
 import { useEffect } from "react";
+import { unpressed } from "@/lib/pressFailed";
 import { askAgainLater } from "@/lib/requestErrors";
 import { trpc } from "@/lib/trpc";
 import { decodeInviteCode } from "@shared/inviteCode";
@@ -101,9 +102,9 @@ function markSeen(ref: string) {
 }
 
 export function useReferralCapture() {
-  // Its own onError, so main.tsx never shows a visitor a "slow down" toast
+  // Unpressed, so main.tsx never shows a visitor a "slow down" toast
   // about a count they know nothing of.
-  const { mutateAsync: record } = trpc.sharing.recordReferral.useMutation({ onError: () => {} });
+  const { mutateAsync: record } = trpc.sharing.recordReferral.useMutation(unpressed);
 
   useEffect(() => {
     /**

@@ -20,6 +20,7 @@ import { Link, useRoute } from "wouter";
 import { SEO } from "@/components/SEO";
 import { PageWrapper } from "@/components/PageWrapper";
 import { ShipSection, ShipEyebrow } from "./shipShared";
+import { honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Package, Search, ChevronRight, Plus, Pencil } from "lucide-react";
 import {
@@ -205,7 +206,7 @@ function InventorySearch({ items, byId, insideCounts, topLevel, categories, isLo
 }
 
 function InventoryOverview() {
-  const { data, isLoading, isError } = trpc.ship.inventory.list.useQuery(undefined, { staleTime: 60_000 });
+  const { data, isLoading, failed: isError } = honest(trpc.ship.inventory.list.useQuery(undefined, { staleTime: 60_000 }));
   const items = (data ?? []) as InventoryItem[];
   const canEdit = useCanEditInventory();
   const [editorOpen, setEditorOpen] = useState(false);
