@@ -52,13 +52,18 @@ export function ScrollToTop() {
   // the top of the page (9 of 9 on a slow phone, same day).
   useEffect(() => {
     const hash = typeof window !== "undefined" ? window.location.hash : "";
+    // Loaded again, or come back to from another site: to the words that were
+    // left. A drawn page as well: it is shorter than the whole one, so the
+    // browser got no further down the home page than 296px.
+    const stay = onFirstPage() && !openedAtItsTop() ? goBackToPlace() : null;
+    if (stay) {
+      alreadyThere.current = false;
+      return stay;
+    }
     if (alreadyThere.current) {
       alreadyThere.current = false;
       if (hash.length < 2 || document.getElementById(decodeURIComponent(hash.slice(1)))) return;
     }
-    // Loaded again, or come back to from another site: to the words that were left.
-    const stay = onFirstPage() && !openedAtItsTop() ? goBackToPlace() : null;
-    if (stay) return stay;
     if (hash && hash.length > 1) {
       const id = decodeURIComponent(hash.slice(1));
       /** Where our own jump left the page, and the section on it. */
