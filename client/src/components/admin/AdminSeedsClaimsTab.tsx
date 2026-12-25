@@ -479,8 +479,10 @@ const ClaimFilterControls = memo(function ClaimFilterControls({
           <SelectItem value="flagged">Flagged</SelectItem>
         </SelectContent>
       </Select>
-      <label className="flex items-center gap-2 px-3 py-2 text-sm border border-[#1a472a]/20 rounded-lg bg-white hover:bg-[#f0ebe3]/30 cursor-pointer">
+      {/* The box stays about 20px; the label around it is the target, 44px tall on touch. */}
+      <label className="flex min-h-9 pointer-coarse:min-h-11 items-center gap-2 px-3 py-2 text-sm border border-[#1a472a]/20 rounded-lg bg-white hover:bg-[#f0ebe3]/30 cursor-pointer">
         <Checkbox
+          className="size-5"
           checked={showDisputes}
           onCheckedChange={onDisputesChange}
         />
@@ -942,7 +944,7 @@ export function AdminSeedsClaimsTab({}: Props) {
 
           {claims.length !== totalClaims && (
             <p className="text-xs text-[#1a472a]/75 pt-2">
-              Showing {claims.length} of {totalClaims} claims
+              Showing {claims.length} of {totalClaims} {totalClaims === 1 ? "claim" : "claims"}
             </p>
           )}
         </CardHeader>

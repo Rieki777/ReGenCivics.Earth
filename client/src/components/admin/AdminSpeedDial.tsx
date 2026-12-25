@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Plus, X, Sparkles } from "lucide-react";
 import { recordAdminVisit, topAdminDestinations } from "@/lib/adminUsage";
 import { writeAdminContinue, type NavItem } from "@/lib/adminNav";
+import { useReadingDown } from "@/hooks/useReadingDown";
 
 export function AdminSpeedDial({
   onAsk,
@@ -13,6 +14,10 @@ export function AdminSpeedDial({
 }) {
   const [open, setOpen] = useState(false);
   const [destinations, setDestinations] = useState<NavItem[]>([]);
+  // It steps aside as soon as someone reads down, and comes back at the top
+  // and on the way up: closed, it sat over the last rows' words and buttons
+  // on short admin tabs (signed-in walk, 2026-12-25). It fades where it stands.
+  const away = useReadingDown(0) && !open;
 
   useEffect(() => {
     setDestinations(topAdminDestinations(4));
@@ -35,7 +40,7 @@ export function AdminSpeedDial({
           onClick={() => setOpen(false)}
         />
       )}
-    <div className="md:hidden fixed z-50 right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col items-end gap-2">
+    <div className={`md:hidden fixed z-50 right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col items-end gap-2 transition-[opacity,visibility] duration-200 motion-reduce:transition-none ${away ? "opacity-0 invisible" : "opacity-100"}`}>
       {open && (
         <div className="flex flex-col items-end gap-2 mb-1">
           {onAsk && (

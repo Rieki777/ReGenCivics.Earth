@@ -25,11 +25,11 @@ export default function ShipHomecoming() {
   const { data, isLoading } = trpc.ship.log.recap.useQuery({ slug }, { enabled: slug.length > 0 });
 
   if (isLoading) {
-    return <PageWrapper><ShipSection><p className="text-muted-foreground">Turning the pages…</p></ShipSection></PageWrapper>;
+    return <PageWrapper className="ship-page"><ShipSection><p className="text-muted-foreground">Turning the pages…</p></ShipSection></PageWrapper>;
   }
   if (!data) {
     return (
-      <PageWrapper>
+      <PageWrapper className="ship-page">
         <SEO title="Voyage not found" description="This voyage's page is private or not yet home." url={`/ship/log/${slug}`} />
         <ShipSection>
           <h1 className="text-2xl font-bold mb-2">This page hasn't come home yet</h1>
@@ -43,7 +43,7 @@ export default function ShipHomecoming() {
   const refUrl = data.referralHandle ? `/ship/book?ref=${encodeURIComponent(data.referralHandle)}` : "/ship/book";
 
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO
         title={`${data.crewName}'s voyage`}
         description={`${data.crewName} sailed the ReGen Ship ${fmt(data.startDate)} to ${fmt(data.endDate)}, planting ${data.plantingCount} seeds along the way.`}

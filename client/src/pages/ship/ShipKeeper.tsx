@@ -110,7 +110,7 @@ function KeeperApplication() {
 
 export default function ShipKeeper() {
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO
         title="Become a Ship Keeper"
         description="Clean, turn over, and run the orientation for the ReGen Ship. Flat pay per turnover."
@@ -134,7 +134,7 @@ export default function ShipKeeper() {
               crew a clean, well-kept ship.
             </p>
             <p className="mt-3">
-              <a href="/blog/keeper-of-the-fleet" className="inline-flex items-center gap-1 text-[#2f5d3a] dark:text-[#ffd700] font-semibold underline decoration-2 underline-offset-4">Read the full role: The Keeper of the Fleet <span aria-hidden="true">→</span></a>
+              <a href="/blog/keeper-of-the-fleet" className="inline-flex pointer-coarse:min-h-11 items-center gap-1 text-[#2f5d3a] dark:text-[#ffd700] font-semibold underline decoration-2 underline-offset-4">Read the full role: The Keeper of the Fleet <span aria-hidden="true">→</span></a>
             </p>
           </div>
           <div className="aspect-[4/3]">

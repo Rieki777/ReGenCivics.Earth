@@ -78,7 +78,7 @@ function ShipManifest() {
 
 export default function Ship() {
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO
         title="The ReGen Ship"
         description={SHIP_TAGLINE}

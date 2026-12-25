@@ -20,7 +20,7 @@ export default function ShipShipwright() {
   const { isAuthenticated, loading } = useAuth();
 
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO
         title="Ask the Shipwright"
         description="Repair and running help for the ReGen Ship, grounded in her manuals and the tools aboard."

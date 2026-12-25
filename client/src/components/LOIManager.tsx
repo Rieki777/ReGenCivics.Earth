@@ -29,11 +29,12 @@ export function LOIManager() {
     },
   });
 
+  // Deep enough for white words (4.5:1 or more).
   const statusColors: Record<string, string> = {
-    pending: "bg-yellow-500",
-    confirmed: "bg-green-500",
-    withdrawn: "bg-gray-500",
-    converted: "bg-blue-500",
+    pending: "bg-amber-700",
+    confirmed: "bg-green-700",
+    withdrawn: "bg-gray-600",
+    converted: "bg-blue-700",
   };
 
   const statusLabels: Record<string, string> = {
@@ -177,7 +178,7 @@ export function LOIManager() {
                         </div>
                         <div className="flex items-center gap-2">
                           <DollarSign className="w-4 h-4" />
-                          <span className="font-semibold text-[#7dd87d]">
+                          <span className="font-semibold text-[#2f5d3a]">
                             ${loi.pledgeAmount.toLocaleString()}
                           </span>
                         </div>

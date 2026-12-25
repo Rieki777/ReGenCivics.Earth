@@ -55,7 +55,8 @@ function AssignBlock({
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by email or handle"
+          aria-label="Search by email or handle"
+          placeholder="Email or handle"
           className="text-[#1a472a]"
         />
         {currentUserId !== null && (
@@ -170,7 +171,7 @@ function HoldersOverviewPanel({
   const cov = coverage.data;
   const pendingRows = (pending.data as Array<{ id: number; name: string; email: string; status: string }> | undefined) ?? [];
   const auditRows = (audit.data as Array<{ id: number; createdAt: string; action: string; roleSlug: string; targetLabel: string | null }> | undefined) ?? [];
-  const selectCls = "rounded-md border border-[#1a472a]/20 text-[#1a472a] text-sm px-2 py-1.5 bg-white";
+  const selectCls = "rounded-md border border-[#1a472a]/60 text-[#1a472a] text-sm px-2 py-1.5 bg-white pointer-coarse:min-h-11";
 
   return (
     <div className="space-y-4">
@@ -244,7 +245,7 @@ function HoldersOverviewPanel({
       </div>
 
       <div>
-        <button type="button" onClick={() => setShowAudit((v) => !v)} className="text-xs text-[#1a472a]/75 hover:text-[#1a472a]">
+        <button type="button" onClick={() => setShowAudit((v) => !v)} className="inline-flex min-h-6 pointer-coarse:min-h-11 items-center text-xs text-[#1a472a]/75 hover:text-[#1a472a]">
           {showAudit ? "Hide" : "Show"} assignment history
         </button>
         {showAudit && (
@@ -348,25 +349,28 @@ export function AdminRoleHoldersTab() {
                         <div>
                           <p className="text-[10px] uppercase tracking-wider text-[#1a472a]/75 mb-1">Notifications</p>
                           <div className="flex items-center gap-3 text-sm">
-                            <label className="inline-flex items-center gap-1.5 text-[#1a472a]">
+                            <label className="inline-flex pointer-coarse:min-h-11 items-center gap-1.5 text-[#1a472a]">
                               <input
                                 type="checkbox"
+                                className="h-5 w-5 accent-[#1a472a]"
                                 checked={row.notifyEmail === 1}
                                 onChange={(e) => setPrefs.mutate({ id: row.id, notifyEmail: e.target.checked })}
                               />
                               <Mail className="w-3 h-3" /> Email
                             </label>
-                            <label className="inline-flex items-center gap-1.5 text-[#1a472a]">
+                            <label className="inline-flex pointer-coarse:min-h-11 items-center gap-1.5 text-[#1a472a]">
                               <input
                                 type="checkbox"
+                                className="h-5 w-5 accent-[#1a472a]"
                                 checked={row.notifyInApp === 1}
                                 onChange={(e) => setPrefs.mutate({ id: row.id, notifyInApp: e.target.checked })}
                               />
                               <Bell className="w-3 h-3" /> In-app
                             </label>
-                            <label className="inline-flex items-center gap-1.5 text-[#1a472a]/75">
+                            <label className="inline-flex pointer-coarse:min-h-11 items-center gap-1.5 text-[#1a472a]/75">
                               <input
                                 type="checkbox"
+                                className="h-5 w-5 accent-[#1a472a]"
                                 checked={row.isActive === 1}
                                 onChange={(e) => updateMeta.mutate({ id: row.id, isActive: e.target.checked })}
                               />

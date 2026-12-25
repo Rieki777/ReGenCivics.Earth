@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { ExternalLink, Loader2, Mail, Save, Scissors, Search, Trash2 } from "lucide-react";
+import { Check, ExternalLink, Loader2, Mail, Save, Scissors, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { queueOutboundWriteFill } from "@shared/outboundWriteFill";
 import { isLetterLayout } from "@shared/letterLayout";
@@ -44,7 +44,7 @@ function sessionTimestamp(row: RecordingRow): number {
 }
 
 function RawLink({ videoId }: { videoId: string | null }) {
-  if (!videoId) return <span className="text-xs text-stone-400">No raw video</span>;
+  if (!videoId) return <span className="text-xs text-stone-600">No raw video</span>;
   return (
     <a
       href={`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`}
@@ -130,7 +130,7 @@ function RecordingCard({ row, onChanged }: { row: RecordingRow; onChanged: () =>
                 day: "numeric",
               })}
               {" · "}
-              <span className="text-stone-400">{kindLabel}</span>
+              <span className="text-stone-600">{kindLabel}</span>
             </p>
             <div className="flex items-center gap-3 flex-wrap pt-0.5">
               <RawLink videoId={row.youtubeVideoId} />
@@ -158,7 +158,7 @@ function RecordingCard({ row, onChanged }: { row: RecordingRow; onChanged: () =>
               id={`edited-url-${row.id}`}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="https://www.youtube.com/watch?v=..."
+              placeholder="YouTube link"
               className="flex-1 text-sm"
             />
             <Button
@@ -333,12 +333,14 @@ export default function AdminEditsTab() {
               aria-selected={statusFilter === value}
               data-testid={`admin-edits-filter-${value}`}
               onClick={() => setStatusFilter(value)}
-              className={`min-h-11 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
+              className={`inline-flex min-h-11 items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
                 statusFilter === value
                   ? "bg-[#1a472a] text-[#7dd87d]"
                   : "bg-stone-100 text-stone-700 hover:bg-stone-200"
               }`}
             >
+              {/* The chosen filter carries a tick, not only a colour. */}
+              {statusFilter === value && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
               {label} ({count})
             </button>
           ))}
