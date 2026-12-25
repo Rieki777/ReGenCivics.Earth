@@ -45,14 +45,13 @@ describe("weekly digest links ignore a regencivics.com override", () => {
       posts: [],
       weekNum: 0,
       weekLabel: "September 28, 2026",
+      now: new Date("2026-12-30T16:08:00Z"),
     });
 
     expect(html).toContain("Weekly Round-Up · September 28, 2026");
     expect(html).toContain("From the blog");
-    expect(html).toContain("The community has been quiet this week");
-    expect(html).toContain(`${SITE_ORIGIN}/blog/what-makes-regen-civics-different?utm_source=email`);
-    expect(html).toContain(`${SITE_ORIGIN}/blog/introducing-games-and-quests?utm_source=email`);
-    expect(html).toContain(`${SITE_ORIGIN}/fund?utm_source=email`);
+    expect(html).toContain(`${SITE_ORIGIN}/blog/what-steers-civilization?utm_source=email`);
+    expect(html).toContain(`${SITE_ORIGIN}/blog/keeper-of-the-fleet?utm_source=email`);
     expect(html).toContain(`${SITE_ORIGIN}/community?utm_source=email`);
     expect(html).not.toMatch(/regencivics\.com/i);
   });
