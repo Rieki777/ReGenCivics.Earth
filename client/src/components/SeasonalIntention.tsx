@@ -160,9 +160,10 @@ export default function SeasonalIntention({ season, year, onSet }: SeasonalInten
               type="text"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              placeholder="What are you growing this season?"
+              placeholder="What are you growing?"
+              aria-label="What are you growing this season?"
               maxLength={300}
-              className="flex-1 rounded-md border border-gray-600 bg-gray-900 px-3 py-1.5 text-sm text-white placeholder-gray-500"
+              className="flex-1 min-w-0 pointer-coarse:min-h-11 rounded-md border border-gray-400 bg-gray-900 px-3 py-1.5 text-sm text-white placeholder-gray-400"
             />
             <button
               type="submit"
