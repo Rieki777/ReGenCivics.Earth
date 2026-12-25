@@ -169,7 +169,11 @@ export function ShipInventory() {
                 {it.iconUrl ? (
                   <>
                     <img src={it.iconUrl} alt="" className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
-                    <span className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/85 via-black/35 to-transparent px-1 pt-5 pb-1.5 text-[11px] leading-tight text-white line-clamp-2">{it.name}</span>
+                    {/* The padding sits outside the clamp: inside it, the bottom padding
+                        showed the top half of a long name's third line. */}
+                    <span className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/85 via-black/35 to-transparent px-1 pt-5 pb-1.5">
+                      <span className="block text-[11px] leading-tight text-white line-clamp-2">{it.name}</span>
+                    </span>
                   </>
                 ) : (
                   <>
