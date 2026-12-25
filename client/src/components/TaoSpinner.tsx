@@ -1,91 +1,80 @@
 /**
- * TaoSpinner - Seed of Life spinner with randomized Tao Te Ching quotes
+ * TaoSpinner - Seed of Life spinner over a quote, a new one for each wait
  * Used as the global loading/transition state across all pages
  */
 import { useState, useEffect } from "react";
 import { SeedOfLifeSpinner } from "./SeedOfLifeSpinner";
 
-// Curated quotes relevant to regeneration, nature, and growth
+/**
+ * What people read while they wait. Every line was looked up on 2026-12-25,
+ * in the book it comes from where that could be found, and the note beside it
+ * says where. Of the seventy that stood here, sixteen carried a wrong name or
+ * chapter ("We are the ones we have been waiting for" is June Jordan's), and
+ * six had lost their author's own wording. Seventeen are gone: twelve nobody
+ * could be shown to have said, and five that were by somebody else entirely.
+ * A new one goes in with the place where it stands, and never from a page of
+ * collected quotes: those copy each other's mistakes.
+ */
 export const taoQuotes = [
-  // Tao Te Ching
-  { text: "Nature does not hurry, yet everything is accomplished.", attribution: "Tao Te Ching, ch. 15" },
-  { text: "A journey of a thousand miles begins with a single step.", attribution: "Tao Te Ching, ch. 64" },
-  { text: "The soft overcomes the hard. The slow overcomes the fast.", attribution: "Tao Te Ching, ch. 36" },
-  { text: "When I let go of what I am, I become what I might be.", attribution: "Tao Te Ching, ch. 22" },
-  { text: "The best time to plant a tree was twenty years ago. The second best time is now.", attribution: "Tao Te Ching, ch. 64" },
-  { text: "Be content with what you have; rejoice in the way things are.", attribution: "Tao Te Ching, ch. 44" },
-  { text: "Water is the softest thing, yet it can penetrate mountains and earth.", attribution: "Tao Te Ching, ch. 78" },
-  { text: "The wise person acts without effort and teaches without words.", attribution: "Tao Te Ching, ch. 2" },
-  { text: "To lead people, walk behind them.", attribution: "Tao Te Ching, ch. 66" },
-  { text: "In dwelling, live close to the ground. In thinking, keep to the simple.", attribution: "Tao Te Ching, ch. 8" },
-  { text: "The whole world is a series of miracles, but we are so used to them we call them ordinary things.", attribution: "Tao Te Ching, ch. 52" },
-  { text: "Knowing others is intelligence; knowing yourself is true wisdom.", attribution: "Tao Te Ching, ch. 33" },
-  { text: "Those who flow as life flows know they need no other force.", attribution: "Tao Te Ching, ch. 32" },
-  { text: "Simplicity, patience, compassion. These three are your greatest treasures.", attribution: "Tao Te Ching, ch. 67" },
-  { text: "The seed of mystery lies in muddy water. How can I perceive this mystery? Water becomes clear through stillness.", attribution: "Tao Te Ching, ch. 15" },
-  { text: "Give evil nothing to oppose and it will disappear by itself.", attribution: "Tao Te Ching, ch. 60" },
-  { text: "New beginnings are often disguised as painful endings.", attribution: "Tao Te Ching, ch. 74" },
-  { text: "If you realize that all things change, there is nothing you will try to hold on to.", attribution: "Tao Te Ching, ch. 74" },
-  { text: "Life is a series of natural and spontaneous changes. Do not resist them.", attribution: "Tao Te Ching, ch. 23" },
-  { text: "The earth is a vessel so sacred that it cannot be improved.", attribution: "Tao Te Ching, ch. 29" },
-  { text: "All streams flow to the sea because it is lower than they are.", attribution: "Tao Te Ching, ch. 66" },
-  { text: "Care about what other people think and you will always be their prisoner.", attribution: "Tao Te Ching, ch. 9" },
-  { text: "The master observes the world but trusts their inner vision.", attribution: "Tao Te Ching, ch. 12" },
-  { text: "What the caterpillar calls the end, the rest of the world calls a butterfly.", attribution: "Tao Te Ching, ch. 76" },
-  { text: "Act without expectation. Lead without controlling. Achieve without forcing.", attribution: "Tao Te Ching, ch. 81" },
-  { text: "The Tao that can be told is not the eternal Tao.", attribution: "Tao Te Ching, ch. 1" },
-  { text: "Returning is the motion of the Tao. Yielding is the way of the Tao.", attribution: "Tao Te Ching, ch. 40" },
-  { text: "To the mind that is still, the whole universe surrenders.", attribution: "Tao Te Ching, ch. 16" },
-  { text: "He who knows that enough is enough will always have enough.", attribution: "Tao Te Ching, ch. 46" },
-  { text: "From caring comes courage.", attribution: "Tao Te Ching, ch. 67" },
-  { text: "The usefulness of a pot comes from its emptiness.", attribution: "Tao Te Ching, ch. 11" },
-  { text: "Respond intelligently even to unintelligent treatment.", attribution: "Tao Te Ching, ch. 63" },
-  { text: "Health is the greatest possession. Contentment is the greatest treasure. Confidence is the greatest friend.", attribution: "Tao Te Ching, ch. 44" },
-  { text: "Do the difficult things while they are easy. Do the great things while they are small.", attribution: "Tao Te Ching, ch. 63" },
-  { text: "The Tao nourishes without striving. It accomplishes without competing.", attribution: "Tao Te Ching, ch. 81" },
-  // Rumi
-  { text: "Out beyond ideas of wrongdoing and rightdoing, there is a field. I'll meet you there.", attribution: "Rumi" },
-  { text: "The wound is the place where the light enters you.", attribution: "Rumi" },
-  { text: "Yesterday I was clever, so I wanted to change the world. Today I am wise, so I am changing myself.", attribution: "Rumi" },
-  { text: "Let the beauty of what you love be what you do.", attribution: "Rumi" },
-  { text: "The quieter you become, the more you are able to hear.", attribution: "Rumi" },
+  // Tao Te Ching, in the words of a published translation
+  { text: "Nature does not hurry, yet everything is accomplished.", attribution: "Tao Te Ching, ch. 73" }, // Bahm
+  { text: "A journey of a thousand miles begins with a single step.", attribution: "Tao Te Ching, ch. 64" }, // Cleary
+  { text: "The soft overcomes the hard. The slow overcomes the fast.", attribution: "Tao Te Ching, ch. 36" }, // Mitchell
+  { text: "Be content with what you have; rejoice in the way things are.", attribution: "Tao Te Ching, ch. 44" }, // Mitchell
+  { text: "The wise person acts without effort and teaches without words.", attribution: "Tao Te Ching, ch. 2" }, // Walker, and many
+  { text: "To lead people, walk behind them.", attribution: "Tao Te Ching, ch. 66" }, // MacHovec
+  { text: "In dwelling, live close to the ground. In thinking, keep to the simple.", attribution: "Tao Te Ching, ch. 8" }, // Mitchell
+  { text: "Knowing others is intelligence; knowing yourself is true wisdom.", attribution: "Tao Te Ching, ch. 33" }, // Mitchell
+  { text: "Those who flow as life flows know they need no other force.", attribution: "Tao Te Ching, ch. 15" }, // Bynner
+  { text: "Simplicity, patience, compassion. These three are your greatest treasures.", attribution: "Tao Te Ching, ch. 67" }, // Mitchell
+  { text: "Give evil nothing to oppose and it will disappear by itself.", attribution: "Tao Te Ching, ch. 60" }, // Mitchell
+  { text: "If you realize that all things change, there is nothing you will try to hold on to.", attribution: "Tao Te Ching, ch. 74" }, // Mitchell
+  { text: "The earth is a vessel so sacred that it cannot be improved.", attribution: "Tao Te Ching, ch. 29" }, // Bynner, MacHovec
+  { text: "All streams flow to the sea because it is lower than they are.", attribution: "Tao Te Ching, ch. 66" }, // Mitchell
+  { text: "Care about people's approval and you will be their prisoner.", attribution: "Tao Te Ching, ch. 9" }, // Mitchell
+  { text: "The master observes the world but trusts their inner vision.", attribution: "Tao Te Ching, ch. 12" }, // Mitchell
+  { text: "The Tao that can be told is not the eternal Tao.", attribution: "Tao Te Ching, ch. 1" }, // Feng and English
+  { text: "Returning is the motion of the Tao. Yielding is the way of the Tao.", attribution: "Tao Te Ching, ch. 40" }, // Feng and English
+  { text: "He who knows that enough is enough will always have enough.", attribution: "Tao Te Ching, ch. 46" }, // Feng and English
+  { text: "From caring comes courage.", attribution: "Tao Te Ching, ch. 67" }, // Hoff, The Tao of Pooh
+  { text: "The usefulness of a pot comes from its emptiness.", attribution: "Tao Te Ching, ch. 11" }, // McDonald
+  { text: "Respond intelligently even to unintelligent treatment.", attribution: "Tao Te Ching, ch. 63" }, // Bahm
+  { text: "Do the difficult things while they are easy. Do the great things while they are small.", attribution: "Tao Te Ching, ch. 63" }, // Legge, McDonald
+  // Often given to Lao Tzu, and somebody else's
+  { text: "When I let go of what I am, I become what I might be.", attribution: "John Heider, The Tao of Leadership" }, // ch. 22
+  { text: "To the mind that is still, the whole universe surrenders.", attribution: "Zhuangzi, ch. 13" }, // in Waley's introduction to the Tao Te Ching, 1934
+  { text: "Health is the greatest possession. Contentment is the greatest treasure. Confidence is the greatest friend.", attribution: "Dhammapada, 204" }, // Mascaró
+  { text: "The whole world is a series of miracles, but we are so used to them we call them ordinary things.", attribution: "Hans Christian Andersen" }, // The Puppet-Show Man
+  { text: "What the caterpillar calls the end of the world, the master calls a butterfly.", attribution: "Richard Bach" }, // Illusions
+  // Rumi, in Coleman Barks's words but for the last, which shortens a sentence of the talks (Fihi ma Fihi, 44)
+  { text: "Out beyond ideas of wrongdoing and rightdoing, there is a field. I'll meet you there.", attribution: "Rumi" }, // Open Secret
+  { text: "Don't turn your head. Keep looking at the bandaged place. That's where the light enters you.", attribution: "Rumi" }, // Childhood Friends
+  { text: "Let the beauty we love be what we do.", attribution: "Rumi" }, // Open Secret
   { text: "Wherever you are, and whatever you do, be in love.", attribution: "Rumi" },
-  // Robin Wall Kimmerer
-  { text: "The earth does not belong to us. We belong to the earth.", attribution: "Robin Wall Kimmerer" },
-  { text: "Abundance is a consequence of gratitude.", attribution: "Robin Wall Kimmerer" },
-  { text: "In some Native languages the land is alive and breathing, for the simple reason that it is.", attribution: "Robin Wall Kimmerer" },
-  { text: "What would it mean to be native to a place, to belong to it the way the trees belong to the forest floor?", attribution: "Robin Wall Kimmerer" },
-  { text: "We are showered every day with gifts, but they are not free. The only appropriate response is gratitude.", attribution: "Robin Wall Kimmerer" },
-  { text: "All flourishing is mutual.", attribution: "Robin Wall Kimmerer" },
-  // Thich Nhat Hanh
-  { text: "The present moment is the only moment available to us, and it is the door to all moments.", attribution: "Thich Nhat Hanh" },
-  { text: "The most precious gift we can offer anyone is our attention.", attribution: "Thich Nhat Hanh" },
-  { text: "We are here to awaken from the illusion of our separateness.", attribution: "Thich Nhat Hanh" },
-  { text: "The earth knows how to heal itself. The question is whether we will give it the chance.", attribution: "Thich Nhat Hanh" },
-  { text: "When you plant lettuce, if it does not grow well, you do not blame the lettuce. You look for the reason.", attribution: "Thich Nhat Hanh" },
-  // Joanna Macy
-  { text: "The most radical thing any of us can do at this time in history is to be fully present to what is happening in the world.", attribution: "Joanna Macy" },
-  { text: "To be alive in this beautiful, self-organizing universe, to notice this, is the biggest gift of all.", attribution: "Joanna Macy" },
-  { text: "Don't be afraid of the darkness. It is not the absence of light. It is the womb of what is to come.", attribution: "Joanna Macy" },
-  // African and Andean proverbs
-  { text: "A person is a person through other persons.", attribution: "African proverb" },
-  { text: "If you want to go fast, go alone. If you want to go far, go together.", attribution: "African proverb" },
-  { text: "The land is a mirror. What we give, it reflects back.", attribution: "Andean proverb" },
-  { text: "We do not inherit the earth from our ancestors; we borrow it from our children.", attribution: "Proverb" },
-  // Celtic / Earth-based
-  { text: "A seed knows it will become a tree, even though it has never seen one.", attribution: "Celtic wisdom" },
-  { text: "The forest answers the question you bring to it.", attribution: "Celtic wisdom" },
-  { text: "In every walk with nature, one receives far more than they seek.", attribution: "John Muir" },
-  // Hopi and other Indigenous
-  { text: "We are the ones we have been waiting for.", attribution: "Hopi wisdom" },
-  { text: "We do not walk alone. Great Being walks beside us.", attribution: "Hopi wisdom" },
-  // Others aligned with regeneration
-  { text: "There is enough for everyone's need, but not for everyone's greed.", attribution: "Gandhi" },
-  { text: "The real voyage of discovery consists not in seeking new landscapes, but in having new eyes.", attribution: "Marcel Proust" },
-  { text: "It always seems impossible until it's done.", attribution: "Nelson Mandela" },
-  { text: "In the sweetness of friendship let there be laughter and sharing of pleasures.", attribution: "Kahlil Gibran" },
-  { text: "There is a vitality, a life force, an energy, a quickening that is translated through you into action.", attribution: "Martha Graham" },
-  { text: "What we are doing to the forests of the world is but a mirror reflection of what we are doing to ourselves.", attribution: "Mahatma Gandhi" },
+  // Teachers of the living earth and of attention
+  { text: "All flourishing is mutual.", attribution: "Robin Wall Kimmerer" }, // The Serviceberry; Braiding Sweetgrass
+  { text: "We are showered every day with gifts, but they are not meant for us to keep.", attribution: "Robin Wall Kimmerer" }, // Braiding Sweetgrass, p. 104
+  { text: "The quieter you become, the more you can hear.", attribution: "Ram Dass" }, // Be Here Now
+  { text: "The present moment is the only moment available to us, and it is the door to all moments.", attribution: "Thich Nhat Hanh" }, // Cultivating the Mind of Love
+  { text: "The most precious gift we can offer anyone is our attention.", attribution: "Thich Nhat Hanh" }, // Parallax Press; Living Buddha, Living Christ, ch. 2
+  { text: "We are here to awaken from the illusion of our separateness.", attribution: "Thich Nhat Hanh" }, // Plum Village, How to Connect
+  { text: "When you plant lettuce, if it does not grow well, you do not blame the lettuce. You look for the reason.", attribution: "Thich Nhat Hanh" }, // Peace Is Every Step
+  { text: "The most radical thing any of us can do at this time in history is to be fully present to what is happening in the world.", attribution: "Joanna Macy" }, // to Dahr Jamail, 2006
+  { text: "In every walk with nature, one receives far more than they seek.", attribution: "John Muir" }, // Steep Trails; he wrote "he seeks"
+  { text: "What we are doing to the forests of the world is but a mirror reflection of what we are doing to ourselves.", attribution: "Chris Maser" }, // Forest Primeval, p. 230
+  { text: "The earth does not belong to us. We belong to the earth.", attribution: "Ted Perry" }, // the film Home, 1971, where it says "man"; later passed off as Chief Seattle's
+  // Sayings, and how they are known to have come about
+  { text: "A person is a person through other persons.", attribution: "Zulu proverb" }, // umuntu ngumuntu ngabantu
+  { text: "If you want to go fast, go alone. If you want to go far, go together.", attribution: "Proverb" }, // English, 20th century; "African" is spurious
+  { text: "We do not inherit the earth from our ancestors; we borrow it from our children.", attribution: "Proverb" }, // grew out of a line of Wendell Berry's
+  { text: "The best time to plant a tree was twenty years ago. The second best time is now.", attribution: "Proverb" }, // Cleveland, 1967
+  { text: "It always seems impossible until it's done.", attribution: "Proverb" }, // older than Nelson Mandela
+  // Other voices
+  { text: "We are the ones we have been waiting for.", attribution: "June Jordan" }, // Poem for South African Women, 1978
+  { text: "We do not walk alone. Great Being walks beside us.", attribution: "Polingaysi Qoyawayma, Hopi" }, // No Turning Back, 1964
+  { text: "The real voyage of discovery consists not in seeking new landscapes, but in having new eyes.", attribution: "Marcel Proust" }, // La Prisonnière, shortened
+  { text: "In the sweetness of friendship let there be laughter and sharing of pleasures.", attribution: "Kahlil Gibran" }, // The Prophet
+  { text: "There is a vitality, a life force, an energy, a quickening that is translated through you into action.", attribution: "Martha Graham" }, // to Agnes de Mille
 ];
 
 type TaoQuote = (typeof taoQuotes)[number];
