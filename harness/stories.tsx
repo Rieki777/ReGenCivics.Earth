@@ -1929,11 +1929,10 @@ export const STORIES: Record<string, Story> = {
             above it: the page's words slide past in the gap, as /fund's
             sections bar did once the header scrolled away. */}
         <div role="region" aria-label="Bad: a bar with a gap above it" className="fixed inset-x-0 top-28 z-40 h-10 border-b border-[#1a472a] bg-white" />
-        {/* A transparent full-width holder pinned 200px down with a small pill
-            in it (as the "new version" notice's is): not a bar, so no gap. */}
-        <div role="region" aria-label="Good: a transparent holder" className="pointer-events-none fixed inset-x-0 top-[200px] z-40 flex justify-center">
-          <span className="rounded-full bg-[#1a472a] px-3 py-1 text-xs text-white">Good: a pill</span>
-        </div>
+        {/* A transparent full-width holder pinned 200px down, as the "new
+            version" notice's is before it has anything to say: not a bar, so
+            no gap above it. */}
+        <div role="region" aria-label="Good: a transparent holder" className="pointer-events-none fixed inset-x-0 top-[200px] z-40 h-10" />
         {/* A wide pinned button with a small pinned square on its left end:
             the middle is clear, the end is not. */}
         <div className="fixed bottom-36 left-2 z-40">
