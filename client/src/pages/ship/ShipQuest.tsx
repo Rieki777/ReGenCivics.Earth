@@ -17,6 +17,7 @@ import { CrewProfileEditor, CrewsSection } from "@/components/ship/CrewProfiles"
 import { CrewPooling } from "@/components/ship/CrewPooling";
 import { AuthDialog } from "@/components/AuthDialog";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { firstPicture } from "@shared/firstPictures";
 
 /**
  * Item 10: the referral share button on the "Refer a land project" action.
@@ -154,7 +155,7 @@ export default function ShipQuest() {
 
       {/* Hero */}
       <section className="relative min-h-[46vh] flex items-center justify-center text-center overflow-hidden">
-        <ShipImage name="ship-quest-banner.jpg" alt="A trail across Cascadia toward the coast under a rainbow." rounded={false} className="absolute inset-0 -z-10" />
+        <img {...firstPicture("/ship/quest")} alt="A trail across Cascadia toward the coast under a rainbow." className="absolute inset-0 -z-10 h-full w-full object-cover" />
         <div className="absolute inset-0 -z-10 bg-black/45" />
         <div className="max-w-3xl mx-auto px-4 py-16 text-white">
           <p data-reveal className="uppercase tracking-widest text-sm font-semibold text-[#ffd700] mb-3">The ReGen Ship Quest</p>

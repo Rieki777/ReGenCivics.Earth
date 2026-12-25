@@ -16,6 +16,7 @@ import { ShipInteriorCarousel, ShipPhotoCarousel, type CarouselPhoto } from "@/c
 import { ShipInventory } from "@/components/ship/ShipInventory";
 import { StateOfShip } from "@/components/ship/StateOfShip";
 import AutoplayVideo from "@/components/AutoplayVideo";
+import { firstPicture } from "@shared/firstPictures";
 
 const PERKS = [
   { icon: Sun, title: "The healthiest coach on the road", body: "A 2006 luxury build chosen on purpose: real wood and stone trim, cured decades past off-gassing. 100% organic linens and towels, cast iron and natural cookware, organic soaps and body products stocked for you." },
@@ -87,7 +88,7 @@ export default function Ship() {
 
       {/* Hero */}
       <section className="relative min-h-[70vh] flex items-center justify-center text-center overflow-hidden">
-        <ShipImage name="ship-zion-redrock-hero.jpg" alt="The ReGen Ship beneath red rock cliffs in crisp daylight." rounded={false} className="absolute inset-0 -z-10" />
+        <img {...firstPicture("/ship")} alt="The ReGen Ship beneath red rock cliffs in crisp daylight." className="absolute inset-0 -z-10 h-full w-full object-cover" />
         <div className="absolute inset-0 -z-10 bg-black/45" />
         <div className="max-w-3xl mx-auto px-4 py-24 text-white">
           <h1 data-reveal className="text-4xl md:text-6xl font-bold mb-5 drop-shadow-lg text-[#ffd700]">The ReGen Ship sets Sail in Cascadia</h1>

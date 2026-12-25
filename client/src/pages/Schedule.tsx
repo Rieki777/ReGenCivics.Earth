@@ -37,7 +37,6 @@ import { BackButton } from "@/components/BackButton";
 import { RelatedContent, relatedContentMap } from "@/components/RelatedContent";
 import { PageWrapper } from "@/components/PageWrapper";
 import { trpc } from '@/lib/trpc';
-import { pictureSet } from "@/lib/utils";
 import { useAuth } from '@/_core/hooks/useAuth';
 import { CalendarCta } from "@/components/CalendarCta";
 import { CalendarFeedUrls } from "@/components/CalendarFeedUrls";
@@ -80,6 +79,7 @@ import {
   formatStartWithReference,
 } from "@/lib/calendarLinks";
 import { VoteCallTimesCta } from "@/components/VoteCallTimesCta";
+import { firstPicture } from "@shared/firstPictures";
 
 
 
@@ -399,12 +399,11 @@ export default function Schedule() {
       <section className="relative min-h-[50vh] flex items-center justify-center overflow-hidden">
         <div className="absolute inset-0">
           <img
-            {...pictureSet("https://assets.regencivics.earth/MnRHvgPyBDbKYbay.jpg", { phone: "400px", computer: "100vw" })}
+            {...firstPicture("/schedule")}
             alt="Community Gathering"
             className="w-full h-full object-cover"
             width="1920"
             height="1080"
-            loading="lazy"
           />
           {/* The veil was light in the middle, where the words are: the
               heading's green word and the line under it read 2.4 to 3.4:1 on

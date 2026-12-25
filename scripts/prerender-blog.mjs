@@ -50,7 +50,12 @@ const SITE = "https://regencivics.earth";
 async function loadPosts() {
   const { outputFiles } = await build({
     stdin: {
-      contents: 'export { blogPosts } from "./client/src/data/blogPosts"; export { postDateTime } from "./client/src/lib/postDate";',
+      contents: [
+        'export { blogPosts } from "./client/src/data/blogPosts";',
+        'export { postDateTime } from "./client/src/lib/postDate";',
+        'export { askForPicture, POST_PICTURE_DRAWN } from "./shared/firstPictures";',
+        'export { pictureSet } from "./shared/pictureAddress";',
+      ].join("\n"),
       resolveDir: REPO_ROOT,
       loader: "ts",
     },
@@ -61,11 +66,13 @@ async function loadPosts() {
     tsconfig: join(REPO_ROOT, "tsconfig.json"),
     logLevel: "error",
   });
-  const { blogPosts, postDateTime } = await import(
+  const { blogPosts, postDateTime, askForPicture, pictureSet, POST_PICTURE_DRAWN } = await import(
     `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`
   );
-  return blogPosts.map(({ slug, title, excerpt = "", content = "", author = "ReGen Civics Team", date = "" }) => ({
+  return blogPosts.map(({ slug, title, excerpt = "", content = "", author = "ReGen Civics Team", date = "", image }) => ({
     slug, title, excerpt, content, author, date: postDateTime(date) ?? date,
+    // The picture behind the title, asked for along with the page (shared/firstPictures.ts).
+    picture: image ? askForPicture(pictureSet(image, POST_PICTURE_DRAWN)) : "",
   }));
 }
 
@@ -252,6 +259,7 @@ function buildPostHtml(shell, post) {
   // Same replace-don't-append discipline as server/_core/vite.ts, which is why
   // the request-time injected routes never had this problem.
   const head = `
+    ${post.picture ?? ""}
     <script type="application/ld+json">${JSON.stringify(jsonld)}</script>
   `;
 
