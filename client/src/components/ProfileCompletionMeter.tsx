@@ -141,10 +141,10 @@ export function ProfileCompletionMeter({
             {!step.done && onItemClick ? (
               <button
                 onClick={() => onItemClick(step.label)}
+                className="min-h-6 pointer-coarse:min-h-11"
                 style={{
                   fontSize: "13px",
-                  color: "#4a7c59",
-                  opacity: 0.85,
+                  color: "#2d5a3d",
                   cursor: "pointer",
                   background: "none",
                   border: "none",
@@ -161,8 +161,7 @@ export function ProfileCompletionMeter({
               <span
                 style={{
                   fontSize: "13px",
-                  color: step.done ? "#1a472a" : "#4a7c59",
-                  opacity: step.done ? 1 : 0.75,
+                  color: step.done ? "#1a472a" : "#2d5a3d",
                 }}
               >
                 {step.label}

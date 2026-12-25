@@ -1771,14 +1771,19 @@ export const shipRouter = router({
       .mutation(async ({ ctx, input }) => {
         await checkRateLimit(ctx, "ship_crew_list");
         const d = await db();
-        const unsubscribeToken = crypto.randomBytes(24).toString("hex");
-        const [existing] = await d.select({ id: shipCrewListSignups.id }).from(shipCrewListSignups).where(eq(shipCrewListSignups.email, input.email)).limit(1);
+        const [existing] = await d.select({ id: shipCrewListSignups.id, unsubscribeToken: shipCrewListSignups.unsubscribeToken }).from(shipCrewListSignups).where(eq(shipCrewListSignups.email, input.email)).limit(1);
+        // Somebody already on the list gets the link their row holds. A second
+        // letter used to carry a new one that was stored nowhere: it said
+        // "You're off the crew list", and the letters kept coming.
+        const unsubscribeToken = existing?.unsubscribeToken ?? crypto.randomBytes(24).toString("hex");
         if (existing) {
           await d.update(shipCrewListSignups).set({ interests: input.interests, source: input.source ?? "week_card" }).where(eq(shipCrewListSignups.id, existing.id));
         } else {
           await d.insert(shipCrewListSignups).values({ email: input.email, interests: input.interests, source: input.source ?? "week_card", unsubscribeToken });
         }
-        // Confirmation email (best-effort, non-fatal).
+        // Without the letter nobody can confirm, so the answer says whether it
+        // went. Their place is kept either way, and pressing Join sends another.
+        let letter: "sent" | "notSent" | "refused" = "notSent";
         try {
           const secret = new TextEncoder().encode(ENV.cookieSecret);
           const token = await new SignJWT({ email: input.email, purpose: "ship-crewlist-confirm" })
@@ -1786,38 +1791,48 @@ export const shipRouter = router({
           const confirmUrl = `${ENV.appUrl}/ship/crew-list/confirm?token=${encodeURIComponent(token)}`;
           const unsubUrl = `${ENV.appUrl}/ship/crew-list/unsubscribe?token=${encodeURIComponent(unsubscribeToken)}`;
           const { sendEmail } = await import("../_core/email");
-          await sendEmail({
+          const sent = await sendEmail({
             to: input.email,
             subject: "Confirm your spot on the ReGen Ship crew list",
             html: `<h2>Almost aboard</h2><p>Confirm you want word when a voyage week opens for you, and we'll keep you posted, in the ship's voice, one short note at a time.</p><p style="margin:24px 0;"><a href="${confirmUrl}" style="background:#1a472a;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;">Confirm my spot</a></p><p style="color:#888;font-size:12px;">If you did not ask for this, ignore this email. <a href="${unsubUrl}" style="color:#999;">Unsubscribe</a>.</p>`,
           });
-        } catch { /* email failure is non-fatal */ }
-        return { ok: true, pendingConfirmation: true };
+          letter = sent.status === "sent" ? "sent" : sent.addressRefused ? "refused" : "notSent";
+        } catch (err) {
+          console.warn("[ship] crew list letter failed:", err instanceof Error ? err.message : err);
+        }
+        return { ok: true, pendingConfirmation: true, letter };
       }),
     confirm: publicProcedure
       .input(z.object({ token: z.string() }))
       .mutation(async ({ input }) => {
-        try {
-          const secret = new TextEncoder().encode(ENV.cookieSecret);
-          const { payload } = await jwtVerify(input.token, secret);
-          if (payload.purpose !== "ship-crewlist-confirm" || typeof payload.email !== "string") {
-            throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid confirmation link." });
-          }
-          const d = await db();
-          await d.update(shipCrewListSignups).set({ confirmedAt: new Date() }).where(eq(shipCrewListSignups.email, payload.email));
-          return { ok: true };
-        } catch (err) {
-          if (err instanceof TRPCError) throw err;
+        // Only reading the link can fail for the link's sake. Trouble of our own
+        // goes on as what it is, so nobody is told that a good link expired.
+        const secret = new TextEncoder().encode(ENV.cookieSecret);
+        const payload = await jwtVerify(input.token, secret).then((read) => read.payload, () => null);
+        if (payload?.purpose !== "ship-crewlist-confirm" || typeof payload.email !== "string") {
           throw new TRPCError({ code: "BAD_REQUEST", message: "That confirmation link is invalid or expired." });
         }
+        const d = await db();
+        const result = await d.update(shipCrewListSignups).set({ confirmedAt: new Date() }).where(eq(shipCrewListSignups.email, payload.email));
+        const header = (Array.isArray(result) ? result[0] : result) as { affectedRows?: number } | undefined;
+        // They left the list after this letter went out, so there is no place to confirm.
+        if (header?.affectedRows === 0) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "That address isn't on the crew list any more. Join again from the booking page." });
+        }
+        return { ok: true };
       }),
     unsubscribe: publicProcedure
       .input(z.object({ token: z.string().min(8).max(64) }))
       .mutation(async ({ ctx, input }) => {
         await checkRateLimit(ctx, "ship_crew_list");
         const d = await db();
-        await d.delete(shipCrewListSignups).where(eq(shipCrewListSignups.unsubscribeToken, input.token));
-        // Always succeed (no enumeration signal).
+        const [row] = await d.select({ email: shipCrewListSignups.email }).from(shipCrewListSignups).where(eq(shipCrewListSignups.unsubscribeToken, input.token)).limit(1);
+        // Said out loud. The token is a random secret, so this tells nobody
+        // whether an address is on the list, and a dead link that answered
+        // "you're off" left people on it.
+        if (!row) throw new TRPCError({ code: "BAD_REQUEST", message: "That unsubscribe link isn't on the list." });
+        // Every row of that address: two presses on Join at once can leave two.
+        await d.delete(shipCrewListSignups).where(eq(shipCrewListSignups.email, row.email));
         return { ok: true };
       }),
   }),

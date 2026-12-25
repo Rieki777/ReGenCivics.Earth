@@ -80,7 +80,7 @@ function HelpTip({ text }: { text?: string | null }) {
         <button
           type="button"
           aria-label="Explain this variable"
-          className="inline-flex items-center justify-center text-white/65 hover:text-white/90 focus:text-white/90 focus:outline-none transition-colors shrink-0"
+          className="inline-flex items-center justify-center min-w-6 min-h-6 pointer-coarse:min-w-11 pointer-coarse:min-h-11 text-white/80 hover:text-white/90 focus:text-white/90 transition-colors shrink-0"
           onClick={(e) => e.stopPropagation()}
         >
           <HelpCircle className="w-3.5 h-3.5" />
@@ -194,15 +194,15 @@ function formatValue(value: number, valueType: string): string {
 function valueTypeBadgeColor(vt: string): string {
   switch (vt) {
     case "percentage":
-      return "bg-blue-500/20 text-blue-300 border-blue-400/30";
+      return "bg-blue-500/20 text-blue-200 border-blue-400/30";
     case "currency":
-      return "bg-[#d4a574]/20 text-[#d4a574] border-[#d4a574]/30";
+      return "bg-[#d4a574]/20 text-[#e8c9a0] border-[#d4a574]/30";
     case "multiplier":
-      return "bg-purple-500/20 text-purple-300 border-purple-400/30";
+      return "bg-purple-500/20 text-purple-200 border-purple-400/30";
     case "integer":
-      return "bg-emerald-500/20 text-emerald-300 border-emerald-400/30";
+      return "bg-emerald-500/20 text-emerald-200 border-emerald-400/30";
     default:
-      return "bg-white/10 text-white/60 border-white/20";
+      return "bg-white/10 text-white/80 border-white/20";
   }
 }
 
@@ -315,7 +315,7 @@ function VariableSearch({ onSearch }: { onSearch: (query: string) => void }) {
   }, [debouncedSearch, onSearch]);
   return (
     <div className="relative flex-1 min-w-[220px] max-w-md">
-      <Search className="absolute left-3 top-2.5 w-4 h-4 text-white/60" />
+      <Search className="absolute left-3 top-2.5 w-4 h-4 text-white/80" />
       <Input
         value={search}
         onChange={(e) => setSearch(e.target.value)}
@@ -413,11 +413,11 @@ function LiveVariablesDashboard() {
 
       {isLoading ? (
         <div className="text-center py-12">
-          <p className="text-white/60 text-sm">Loading game variables...</p>
+          <p className="text-white/80 text-sm">Loading game variables...</p>
         </div>
       ) : Object.keys(grouped).length === 0 ? (
         <div className="text-center py-12">
-          <p className="text-white/60 text-sm">No variables match your search.</p>
+          <p className="text-white/80 text-sm">No variables match your search.</p>
         </div>
       ) : (
         <div className="grid gap-6 md:grid-cols-2">
@@ -459,7 +459,7 @@ function LiveVariablesDashboard() {
                               </p>
                               <HelpTip text={helpText} />
                             </div>
-                            <p className="text-[10px] text-white/65 font-mono truncate mt-0.5">
+                            <p className="text-[10px] text-white/80 font-mono truncate mt-0.5">
                               {v.key}
                             </p>
                             {note && <p className="text-xs text-white/75 mt-0.5">{note.note}</p>}
@@ -492,7 +492,7 @@ function LiveVariablesDashboard() {
                         {isEditing && (
                           <div className="mt-3 space-y-2 rounded-lg bg-white/5 border border-[#ffd700]/20 p-3">
                             <div>
-                              <label className="text-[10px] uppercase tracking-wider text-white/60 block mb-1">
+                              <label className="text-[10px] uppercase tracking-wider text-white/80 block mb-1">
                                 New value
                               </label>
                               <Input
@@ -506,7 +506,7 @@ function LiveVariablesDashboard() {
                               />
                             </div>
                             <div>
-                              <label className="text-[10px] uppercase tracking-wider text-white/60 block mb-1">
+                              <label className="text-[10px] uppercase tracking-wider text-white/80 block mb-1">
                                 Reason (logged to history)
                               </label>
                               <Input
@@ -608,7 +608,7 @@ function SliderRow({ label, value, min, max, step, unit, help, onChange, traject
             />
           )}
           {compare && baselineDisplay && (
-            <span className="text-xs font-mono text-white/65 line-through">{baselineDisplay}</span>
+            <span className="text-xs font-mono text-white/80 line-through">{baselineDisplay}</span>
           )}
           <span className={`text-sm font-mono ${changed ? "text-[#7dd87d]" : "text-white/70"}`}>{display}</span>
         </div>
@@ -922,7 +922,7 @@ function GameSimulator() {
             ))}
           </ul>
           {previousSeason && (
-            <p className="text-[10px] text-[#d4a574]/80 mt-3">
+            <p className="text-[10px] text-[#e8c9a0] mt-3">
               Sparklines show a dashed amber line for the {previousSeason.seasonName ?? `Season ${previousSeason.seasonId}`} value.
             </p>
           )}
@@ -955,7 +955,7 @@ function GameSimulator() {
               );
             })}
           </ol>
-          <p className="text-[10px] text-white/60 mt-2 px-2">
+          <p className="text-[10px] text-white/80 mt-2 px-2">
             Reverting rolls your simulator back to exactly that state and trims the history after it.
           </p>
         </div>
@@ -1132,7 +1132,7 @@ function GameSimulator() {
             <Calculator className="w-4 h-4 text-[#7dd87d]" />
             Projected Outcomes
           </CardTitle>
-          <p className="text-xs text-white/60 mt-1">
+          <p className="text-xs text-white/80 mt-1">
             Based on completing {questsCompleted} quests and {forumsPosted} forum posts this season
           </p>
         </CardHeader>
@@ -1191,7 +1191,7 @@ function GameSimulator() {
             <ArrowRight className="w-4 h-4 ml-2" />
           </Button>
         </Link>
-        <p className="text-xs text-white/60 mt-2">
+        <p className="text-xs text-white/80 mt-2">
           Opens the proposal form pre-filled with the game_variable category
         </p>
       </div>
@@ -1212,7 +1212,7 @@ function OutcomeRow({
     <div className="p-4 rounded-lg bg-white/5 border border-white/5">
       <p className="text-sm text-white/70">{label}</p>
       <p className="text-xl font-bold text-[#7dd87d] mt-1">{value}</p>
-      <p className="text-xs text-white/60 mt-1">{detail}</p>
+      <p className="text-xs text-white/80 mt-1">{detail}</p>
     </div>
   );
 }
@@ -1285,12 +1285,12 @@ const MiniVarRow = memo(function MiniVarRow({
         </div>
         <span
           className={`text-xs font-mono shrink-0 ${
-            changed ? "text-[#7dd87d] font-bold" : "text-white/60"
+            changed ? "text-[#7dd87d] font-bold" : "text-white/80"
           }`}
         >
           {changed ? (
             <>
-              <span className="text-white/60 line-through mr-1">{v.baseline}{v.unit ?? ""}</span>
+              <span className="text-white/80 line-through mr-1">{v.baseline}{v.unit ?? ""}</span>
               {current}{v.unit ?? ""}
             </>
           ) : (
@@ -1404,14 +1404,14 @@ function MiniSectionSimulator({
           <button
             type="button"
             onClick={resetAll}
-            className="text-[11px] text-white/60 hover:text-white/90 inline-flex items-center gap-1"
+            className="text-[11px] text-white/80 hover:text-white/90 inline-flex items-center gap-1"
           >
             <RotateCcw className="w-3 h-3" /> Reset
           </button>
         )}
       </div>
 
-      <p className="text-xs text-white/60 leading-relaxed mb-4">
+      <p className="text-xs text-white/80 leading-relaxed mb-4">
         Drag to see a proposed delta, then copy the block to paste into a forum thread or a Hypha proposal.
       </p>
 
@@ -1423,7 +1423,7 @@ function MiniSectionSimulator({
 
       {summary && (
         <div className="mt-4 rounded-lg bg-white/5 border border-white/10 px-3 py-2">
-          <p className="text-[10px] uppercase tracking-wider text-[#d4a574] mb-1 font-bold">
+          <p className="text-[10px] uppercase tracking-wider text-[#e8c9a0] mb-1 font-bold">
             Expected effect
           </p>
           <p className="text-xs text-white/80 leading-relaxed">{summary(state)}</p>
@@ -1439,7 +1439,7 @@ function MiniSectionSimulator({
           onChange={(e) => setRationale(e.target.value)}
           placeholder="Why do you want to change these values?"
           rows={2}
-          className="w-full text-xs bg-white/5 border border-white/45 rounded-lg px-3 py-2 text-white/90 placeholder:text-white/60 focus:outline-none focus:border-[#7dd87d]/50 resize-none"
+          className="w-full text-xs bg-white/5 border border-white/45 rounded-lg px-3 py-2 text-white/90 placeholder:text-white/80 focus:outline-none focus:border-[#7dd87d]/50 resize-none"
         />
       </div>
 
@@ -1455,7 +1455,7 @@ function MiniSectionSimulator({
         </Button>
         {copied && <span className="text-[11px] text-[#7dd87d]">Copied</span>}
         <Link href="/assembly?category=game_variable" className="ml-auto">
-          <Button size="sm" variant="ghost" className="text-white/60 hover:text-white/90 text-xs">
+          <Button size="sm" variant="ghost" className="text-white/80 hover:text-white/90 text-xs">
             Open proposal form
             <ArrowRight className="w-3 h-3 ml-1" />
           </Button>
@@ -1497,7 +1497,7 @@ function CollapsibleSection({ title, intro, children, titleClassName }: Collapsi
         >
           <div className={`flex-1 min-w-0 ${titleClassName ?? ""}`}>{title}</div>
           <ChevronDown
-            className={`w-5 h-5 text-white/60 group-hover:text-white/90 transition-transform shrink-0 ${open ? "rotate-180" : ""}`}
+            className={`w-5 h-5 text-white/80 group-hover:text-white/90 transition-transform shrink-0 ${open ? "rotate-180" : ""}`}
             aria-hidden
           />
         </button>
@@ -1568,7 +1568,7 @@ function BountyValuationSection() {
         activity.
       </blockquote>
 
-      <p className="text-white/60 text-sm max-w-3xl leading-relaxed">
+      <p className="text-white/80 text-sm max-w-3xl leading-relaxed">
         A bounty's reward is a base amount for its size, raised or lowered by how much it serves the movement and by
         what the community is actually claiming, then kept within the season's budget.
       </p>
@@ -1592,7 +1592,7 @@ function BountyValuationSection() {
       {/* Learned demand factors */}
       <div>
         <h3 className="text-white/90 font-semibold mb-1">What the engine has learned</h3>
-        <p className="text-white/60 text-xs mb-3 max-w-2xl">
+        <p className="text-white/80 text-xs mb-3 max-w-2xl">
           Demand factors per circle and size. Above 1 means that kind of bounty kept going unclaimed, so the reward
           rose. Precedent is the median of what similar work has actually paid.
         </p>
@@ -1604,7 +1604,7 @@ function BountyValuationSection() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-white/60 text-left border-b border-white/10">
+                <tr className="text-white/80 text-left border-b border-white/10">
                   <th className="py-2 pr-4 font-medium">Circle</th>
                   <th className="py-2 pr-4 font-medium">Size</th>
                   <th className="py-2 pr-4 font-medium">Demand</th>
@@ -1619,7 +1619,7 @@ function BountyValuationSection() {
                     <td className="py-2 pr-4 text-white/70 capitalize">{d.scopeTier}</td>
                     <td className="py-2 pr-4 font-mono text-[#7dd87d]">{Number(d.factor).toFixed(2)}x</td>
                     <td className="py-2 pr-4 font-mono text-white/70">{d.precedentMedian != null ? `${fmtNum(d.precedentMedian)} $ReGen` : "—"}</td>
-                    <td className="py-2 text-white/60">{d.sampleSize}</td>
+                    <td className="py-2 text-white/80">{d.sampleSize}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1637,10 +1637,10 @@ function BountyValuationSection() {
           <p className="text-white/70 text-sm">
             <span className="font-mono text-[#7dd87d]">{fmtNum(info.committed)}</span> committed of{" "}
             <span className="font-mono">{fmtNum(info.seasonBudget)}</span> $ReGen
-            <span className="text-white/60"> ({fmtNum(Math.max(0, info.seasonBudget - info.committed))} available)</span>
+            <span className="text-white/80"> ({fmtNum(Math.max(0, info.seasonBudget - info.committed))} available)</span>
           </p>
         ) : (
-          <p className="text-white/60 text-sm">
+          <p className="text-white/80 text-sm">
             No season cap set. <span className="font-mono text-[#7dd87d]">{fmtNum(info?.committed ?? 0)}</span> $ReGen
             committed to live and paid bounties so far. Per-bounty and demand bounds keep amounts in check.
           </p>
@@ -1654,7 +1654,7 @@ function BountyValuationSection() {
           <h3 className="text-white/90 font-semibold">Valuation simulator</h3>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
-          <label className="text-xs text-white/60">
+          <label className="text-xs text-white/80">
             Size
             <select
               value={scopeTier}
@@ -1664,7 +1664,7 @@ function BountyValuationSection() {
               {SCOPE_TIER_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </label>
-          <label className="text-xs text-white/60">
+          <label className="text-xs text-white/80">
             Impact
             <select
               value={impactLevel}
@@ -1674,7 +1674,7 @@ function BountyValuationSection() {
               {IMPACT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </label>
-          <label className="text-xs text-white/60">
+          <label className="text-xs text-white/80">
             Circle
             <select
               value={circle}
@@ -1685,8 +1685,8 @@ function BountyValuationSection() {
             </select>
           </label>
         </div>
-        <label className="flex items-center gap-2 text-xs text-white/60 mb-4 cursor-pointer">
-          <input type="checkbox" checked={priority} onChange={(e) => setPriority(e.target.checked)} className="accent-[#7dd87d]" />
+        <label className="flex items-center gap-2 min-h-6 pointer-coarse:min-h-11 text-xs text-white/80 mb-4 cursor-pointer">
+          <input type="checkbox" checked={priority} onChange={(e) => setPriority(e.target.checked)} className="w-5 h-5 accent-[#7dd87d]" />
           Hard to fill (priority boost)
         </label>
         {sim ? (
@@ -1694,14 +1694,14 @@ function BountyValuationSection() {
             <div className="text-3xl font-bold text-[#7dd87d]" style={{ fontFamily: "var(--font-display)" }}>
               {sim.amount.toLocaleString()} $ReGen
             </div>
-            <p className="text-white/60 text-xs mt-2 leading-relaxed">
+            <p className="text-white/80 text-xs mt-2 leading-relaxed">
               base {fmtNum(sim.base)} × impact {fmtNum(sim.impact)}× × priority {fmtNum(sim.priority)}× × demand {fmtNum(sim.demand)}×
               {sim.precedentMedian != null ? `, anchored ${Math.round(sim.anchorWeight * 100)}% toward the precedent median of ${fmtNum(sim.precedentMedian)}` : ""}
               , rounded to the nearest {formatValue(Number((bountyVars.find((b) => b.key === "bounty.round_to")?.value) ?? 25), "integer")}.
             </p>
           </div>
         ) : (
-          <p className="text-white/60 text-sm">Computing…</p>
+          <p className="text-white/80 text-sm">Computing…</p>
         )}
       </div>
     </div>
@@ -1896,7 +1896,7 @@ export default function GameMechanics() {
                 </div>
               ))}
             </div>
-            <p className="text-white/60 text-sm mt-6 max-w-2xl leading-relaxed safe-prose">
+            <p className="text-white/80 text-sm mt-6 max-w-2xl leading-relaxed safe-prose">
               Tier promotion happens automatically through a nightly batch job that recalculates your reputation, contribution score, and seasonal activity. There's a grace period before demotion. You don't lose tiers from a quiet week.
             </p>
             <div className="max-w-2xl">
@@ -1966,7 +1966,7 @@ export default function GameMechanics() {
                 </h2>
               }
             >
-              <p className="text-white/60 text-sm max-w-3xl mb-6 leading-relaxed">
+              <p className="text-white/80 text-sm max-w-3xl mb-6 leading-relaxed">
                 Every number that drives the game lives here, current value and proposed-change history side by side.
                 Players can read everything; super admins can edit a value inline. Use this when you want to know what
                 a quest is worth right now or how a coefficient has changed over time.
@@ -2046,7 +2046,7 @@ export default function GameMechanics() {
                 </h2>
               }
             >
-              <p className="text-white/60 text-sm max-w-3xl mb-6 leading-relaxed">
+              <p className="text-white/80 text-sm max-w-3xl mb-6 leading-relaxed">
                 Drag the sliders to model how a proposed change ripples through the game. Outputs are computed
                 client-side from the same formulas the live system uses, so the projection matches what would happen
                 if the change shipped. Nothing here writes to the database.
@@ -2072,7 +2072,7 @@ export default function GameMechanics() {
                 </h2>
               }
             >
-            <p className="text-white/60 text-sm max-w-3xl mb-6 leading-relaxed">
+            <p className="text-white/80 text-sm max-w-3xl mb-6 leading-relaxed">
               Gratitude is the lunar-cycle pulse of the game. Every new moon your budget resets. Sending a thank-you
               is free and always will be: you acknowledge someone with a message, once per person per cycle. Your
               budget splits equally across everyone you acknowledge, and when the cycle closes, the $ReGen pool is
@@ -2286,7 +2286,7 @@ export default function GameMechanics() {
                 </h2>
               }
             >
-              <p className="text-white/60 text-sm max-w-3xl mb-6 leading-relaxed">
+              <p className="text-white/80 text-sm max-w-3xl mb-6 leading-relaxed">
                 Every player has a Living Tree grown from their contributions. Its trunk, canopy, roots, and
                 seasonal flourishes all read from game data. The tables below show exactly which variable drives
                 which part of the tree, so a proposal to change the art is also a proposal to change the math.

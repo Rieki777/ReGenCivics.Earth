@@ -3752,3 +3752,13 @@ main p a[href]:not(.no-underline) {
     transition: none !important;
   }
 }
+
+/* The name under an orbiting org on /map's globe (GlobeMap.tsx). On a phone it
+   ran past the globe's edge, and at 8px it is barely there; the orb stays
+   tappable and the cards below the globe name every org (live audit,
+   2026-12-24). */
+@media (max-width: 767px) {
+  .globe-orb-name {
+    display: none;
+  }
+}

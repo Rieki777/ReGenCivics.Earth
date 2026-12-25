@@ -39,6 +39,10 @@ import Governance from "@/pages/Governance";
 import Tokenomics from "@/pages/Tokenomics";
 import Glossary from "@/pages/Glossary";
 import Bionomics from "@/pages/Bionomics";
+import MapPage from "@/pages/Map";
+import GameMechanics from "@/pages/GameMechanics";
+import ShapeNextSession from "@/pages/ShapeNextSession";
+import InvestorContact from "@/pages/InvestorContact";
 import { WizardRadialMenu } from "@/components/mobile/WizardRadialMenu";
 import Game from "@/pages/Game";
 import Watch from "@/pages/Watch";
@@ -50,6 +54,7 @@ import VideoEmbed from "@/components/VideoEmbed";
 import { QuestDetailModal as QuestGuide, questDetailsData as QUEST_GUIDES } from "@/components/QuestDetailModal";
 import Ally from "@/pages/Ally";
 import ShipCrewListAction from "@/pages/ship/ShipCrewListAction";
+import { CrewListJoin } from "@/components/ship/CrewListJoin";
 import VillageOs from "@/pages/VillageOs";
 import { SeasonWheel } from "@/components/SeasonWheel";
 import { LivingTreeV2 } from "@/components/LivingTreeV2";
@@ -4265,6 +4270,16 @@ export const STORIES: Record<string, Story> = {
     title: "/ship/crew-list/confirm with a link that no longer works",
     render: () => <div className="-m-6"><ShipCrewListAction mode="confirm" /></div>,
   },
+  "ship-crew-list-off-already": {
+    title: "/ship/crew-list/unsubscribe with a link that is on no row",
+    render: () => <div className="-m-6"><ShipCrewListAction mode="unsubscribe" /></div>,
+  },
+  /** The booking page's crew list card, after a letter that couldn't be sent. */
+  "ship-crew-list-no-letter": {
+    title: "Join the crew list, when the letter to confirm couldn't go out",
+    setup: () => { mockData["ship.crewList.join.result"] = { ok: true, pendingConfirmation: true, letter: "notSent" }; },
+    render: () => <div className="mx-auto max-w-2xl"><CrewListJoin source="book_page" /></div>,
+  },
   /**
    * Welcome Aboard's share icon with its panel open. The panel is full-screen,
    * and the icon's own wrapper used to shrink it to the size of the icon
@@ -4384,6 +4399,39 @@ export const STORIES: Record<string, Story> = {
     title: "/economy: the bionomics architecture and its first sketch",
     setup: () => { mockData["auth.me"] = null; },
     render: () => <div className="-m-6"><Bionomics /></div>,
+  },
+  "map-page": {
+    title: "/map: the land projects and allies, with their cards",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><MapPage /></div>,
+  },
+  "game-mechanics-page": {
+    title: "/game-mechanics: the game's numbers and what they do",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><GameMechanics /></div>,
+  },
+  "shape-next-session-page": {
+    title: "/shape-next-session: the form for the next session",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><ShapeNextSession /></div>,
+  },
+  "investor-contact-page": {
+    title: "/investor/contact: write to the cooperative's team",
+    setup: () => { mockData["auth.me"] = null; },
+    render: () => <div className="-m-6"><InvestorContact /></div>,
+  },
+  "profile-page": {
+    title: "/profile: a new Explorer's own profile, signed in",
+    theme: "dark",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["playerProfiles.me"] = {
+        id: 1, userId: 1, displayName: "Ana Ribeiro", bio: "Growing beans and community on the lower terraces.",
+        citizenshipTier: "explorer", isVerified: false, rvoiceBalance: 0, rgenBalance: 0,
+        collaborationStatus: "seeking_collaborators", bioregionId: null, avatarUrl: null,
+      };
+    },
+    render: () => <div className="-m-6"><PlayerProfile /></div>,
   },
   "play-page": {
     title: "/play: ways to play, with its film",
