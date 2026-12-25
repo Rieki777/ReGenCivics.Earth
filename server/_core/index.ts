@@ -88,10 +88,19 @@ import path from "path";
 import { blogPosts } from "../../client/src/data/blogPosts";
 import { postDateTime } from "../../client/src/lib/postDate";
 
+/**
+ * A development server is for this computer only. It used to answer the whole
+ * network, and it hands out the source and runs Vite's own tools, which are
+ * nothing for whoever is on the same wifi. DEV_HOST=0.0.0.0 opens it on
+ * purpose, to look at a page on a phone. The live server listens everywhere,
+ * as the platform needs it to.
+ */
+const LISTEN_ON = process.env.NODE_ENV === "development" ? process.env.DEV_HOST || "127.0.0.1" : undefined;
+
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
     const server = net.createServer();
-    server.listen(port, () => {
+    server.listen(port, LISTEN_ON, () => {
       server.close(() => resolve(true));
     });
     server.on("error", () => resolve(false));
@@ -1557,7 +1566,7 @@ async function startServer() {
   await initCacheOnStartup();
   setupCacheShutdownHandlers();
 
-  server.listen(port, () => {
+  server.listen(port, LISTEN_ON, () => {
     log.info(`Server running on http://localhost:${port}/`);
     log.info("Security: CSP, Rate Limiting, Input Sanitization enabled");
   });

@@ -70,8 +70,8 @@ Format: each item has a status (`ok` / `open` / `n/a`) and a date of last check.
 - [x] `pnpm install --frozen-lockfile` on Railway deploy. (2026-04-25: ok per `vercel.json` and Railway config)
 - [x] `.npmrc` with `ignore-scripts=true` blocks postinstall scripts. (2026-04-25: ok, added Day 3 of `.ai/` adoption)
 - [x] `.npmrc` with `engine-strict=true` enforces Node version at install. (2026-04-25: ok)
-- [ ] `pnpm audit` in CI. (2026-04-25: open)
-- [ ] Dependabot / Renovate for automated updates. (2026-04-25: open)
+- [x] `pnpm audit` in CI, as a report that fails nothing. (2026-12-25: nothing found in production's packages)
+- [x] Dependabot for weekly updates. Its security alerts are still off: a repository setting for the owner. (2026-12-25)
 - [ ] `pnpm-workspace.yaml` `minimumReleaseAge` (delay package updates). (2026-04-25: open, considered but not adopted)
 
 ## Logging + monitoring
