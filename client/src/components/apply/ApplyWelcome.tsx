@@ -9,7 +9,7 @@
  * first one stays in view beside the rest.
  */
 import type { ReactNode } from "react";
-import { pictureSet } from "@/lib/utils";
+import { firstPicture } from "@shared/firstPictures";
 
 const display = { fontFamily: "var(--font-display)" } as const;
 
@@ -42,7 +42,7 @@ export function ApplyWelcome({
     <div className="relative min-h-screen bg-[#0d2818]">
       <div className="absolute inset-x-0 top-0 h-[34rem] overflow-hidden lg:h-[46rem]" aria-hidden="true">
         <img
-          {...pictureSet("/season2/your-team.webp", { phone: "1280px", computer: "100vw" })}
+          {...firstPicture("/apply")}
           alt=""
           width={1800}
           height={764}

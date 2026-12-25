@@ -194,3 +194,49 @@ export function originalOfPicture(address: string): string | null {
   if (!read) return null;
   return "key" in read ? originalUrl(read.key) : ownPath(read.file) + parsed.search;
 }
+
+/** A picture at a width, from storage or from this site. Anything else comes back as it is (client/src/lib/utils.ts, cdnImg). */
+export function sizedPicture(url: string, width?: number): string {
+  return pictureAddress(url, width) ?? (width ? ownPictureAddress(url, width) : null) ?? url;
+}
+
+/**
+ * How wide a picture is drawn on a phone (up to 767 pixels) and on anything
+ * wider, as CSS lengths. One that is cropped to fill its box (object-cover) can
+ * be drawn wider than the box: as wide as the box's height asks for.
+ */
+export type Drawn = { phone: string; computer: string };
+
+/** The `sizes` of an <img>. A phone with three dots to a pixel gets two: nobody sees the third in a photo. */
+export function sizesFor({ phone, computer }: Drawn): string {
+  return `(max-width: 767px) and (min-resolution: 2.5dppx) calc(${phone} * 0.6), (max-width: 767px) ${phone}, ${computer}`;
+}
+
+/** From a phone's half-width card to a large screen. */
+const WIDTHS_ON_OFFER = [320, 480, 800, 1200, 1600] as const;
+
+/**
+ * One of our pictures at every width a screen may need, to spread on an <img>:
+ *
+ *   <img {...pictureSet("/images/roles/build.webp", { phone: "100vw", computer: "380px" })} alt="" className="w-full" />
+ *
+ * The browser takes the file that fits. Before (2026-12-24) every screen got
+ * the largest: /ship sent a phone 9 MB of pictures and /team 6.
+ *
+ * Give the <img> its width in CSS: with a srcset, a picture left to its own
+ * size may show smaller than it is. Somebody else's picture comes back as it is.
+ */
+export function pictureSet(
+  url: string,
+  drawn: Drawn,
+  widths: readonly number[] = WIDTHS_ON_OFFER,
+): { src: string; srcSet?: string; sizes?: string } {
+  const original = originalOfPicture(url) ?? url;
+  if (sizedPicture(original, 800) === original) return { src: url };
+  return {
+    // For a browser that doesn't read srcset.
+    src: sizedPicture(original, widths[(widths.length - 1) >> 1]!),
+    srcSet: widths.map((w) => `${sizedPicture(original, w)} ${w}w`).join(", "),
+    sizes: sizesFor(drawn),
+  };
+}

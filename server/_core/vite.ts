@@ -22,6 +22,7 @@ import { isUpPage, upPageIsPersonal } from "@shared/upMeta";
 import { upAppPath, isUpHostname, UP_ORIGIN, UP_PATH_BASE } from "@shared/upRoutes";
 import { LEARN_SLUGS } from "@shared/learnContent";
 import { matchesAppRoute } from "@shared/appRoutes";
+import { firstPictureTag } from "@shared/firstPictures";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -611,7 +612,10 @@ export function serveStatic(app: Express) {
       : hubFirstPaint
         ? withHubFirstPaint(injected, hubFirstPaint)
         : injected;
-    const withContent = crawlerContent ? injectCrawlerContent(shaped, crawlerContent) : shaped;
+    // The picture behind the page's first words, asked for along with the page.
+    const first = upPath === null && !isCoreHost(_req.headers.host) && !isNotFound ? firstPictureTag(reqPath, { signedIn: hasSession }) : "";
+    const withPicture = first ? shaped.replace("</title>", () => `</title>\n    ${first}`) : shaped;
+    const withContent = crawlerContent ? injectCrawlerContent(withPicture, crawlerContent) : withPicture;
 
     // Per-request CSP nonce substitution. Same applyNonce helper used
     // by the dedicated /offline.html and / handlers above.

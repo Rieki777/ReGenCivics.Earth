@@ -20,6 +20,7 @@ import {
   MessageCircle, Anchor, BookOpen, Moon, Users,
 } from "lucide-react";
 import { ShipImage, ShipSection, ShipEyebrow, ShipNavRow, BookNowButton, BookNowCallout } from "./shipShared";
+import { firstPicture } from "@shared/firstPictures";
 
 /** The docking that sets the theme. Update this when she moves. */
 const CURRENT_THEME = {
@@ -144,7 +145,7 @@ export default function ShipTheme() {
 
       {/* Hero */}
       <section className="relative min-h-[62vh] flex items-center justify-center text-center overflow-hidden">
-        <ShipImage name="ship-sanctuary-of-love-hero.jpg" alt="A white lion statue on a stone ledge overlooking the valley at golden sunset, at the Ashland Sanctuary." rounded={false} className="absolute inset-0 -z-10" />
+        <img {...firstPicture("/ship/theme")} alt="A white lion statue on a stone ledge overlooking the valley at golden sunset, at the Ashland Sanctuary." className="absolute inset-0 -z-10 h-full w-full object-cover" />
         <div className="absolute inset-0 -z-10 bg-black/50" />
         <div className="max-w-3xl mx-auto px-4 py-24 text-white">
           <p data-reveal className="uppercase tracking-widest text-sm font-semibold text-[#ffd700] mb-4">The current docking</p>

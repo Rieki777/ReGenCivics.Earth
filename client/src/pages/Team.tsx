@@ -46,6 +46,7 @@ import { AnimatedSection } from '@/components/AnimatedSection';
 import { SEO, pageSEO } from '@/components/SEO';
 import { RelatedContent, relatedContentMap } from "@/components/RelatedContent";
 import { LazyImage } from "@/components/LazyImage";
+import { firstPicture } from "@shared/firstPictures";
 
 
 const coreValues = [
@@ -398,12 +399,7 @@ export default function Team() {
       {/* Hero Section */}
       <section className="relative min-h-[60vh] flex items-center justify-center overflow-hidden">
         <div className="absolute inset-0">
-          <LazyImage
-            src="https://assets.regencivics.earth/PPEoXqTcNBKerkDe.jpg" drawn={{ phone: "100vw", computer: "100vw" }}
-            alt="Regenerative Ikigai"
-            className="blur-up w-full h-full object-cover"
-            placeholder={<div className="w-full h-full bg-[#1a472a]" />}
-          />
+          <img {...firstPicture("/team")} alt="" className="h-full w-full bg-[#1a472a] object-cover" />
           <div className="absolute inset-0 bg-gradient-to-b from-[#1a472a]/85 via-[#1a472a]/75 to-[#1a472a]" />
         </div>
 
