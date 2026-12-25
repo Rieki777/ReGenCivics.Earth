@@ -55,12 +55,23 @@ const passages = () => document.querySelectorAll<HTMLElement>("main :is(p, li, h
 const start = (el: Element) => (el.textContent ?? "").trim().slice(0, 60);
 /** A number to know the words by. Not the words: they can be somebody's message. */
 const markOf = (el: Element) => [...start(el)].reduce((sum, letter) => (sum * 33 + letter.codePointAt(0)!) >>> 0, 5381);
+/**
+ * How far down the page something stands once it has come to rest. A section
+ * that fades in starts 40px lower and rises, and as a page comes back, all of
+ * them do: measured where it is drawn, the page was 40px off. What is pinned
+ * to the screen has no place on the page, and gets one above it.
+ */
+function placeOf(el: HTMLElement): number {
+  let y = 0;
+  for (let at: HTMLElement | null = el; at; at = at.offsetParent as HTMLElement | null) y += at.offsetTop + (at === el ? 0 : at.clientTop);
+  return y;
+}
 /** The first passage that begins on the screen. */
 function firstWords(): Place["words"] {
   const all = passages();
   for (let n = 0; n < all.length; n++) {
-    const { top, height } = all[n]!.getBoundingClientRect();
-    if (height > 0 && top >= 0 && top < window.innerHeight && start(all[n]!).length > 12) return { n, mark: markOf(all[n]!), top: Math.round(top) };
+    const top = Math.round(placeOf(all[n]!) - window.scrollY);
+    if (all[n]!.offsetHeight > 0 && top >= 0 && top < window.innerHeight && start(all[n]!).length > 12) return { n, mark: markOf(all[n]!), top };
   }
   return undefined;
 }
@@ -120,12 +131,25 @@ function takePlace(): Place | null {
   return kept?.path === window.location.pathname && typeof kept.y === "number" ? kept : null;
 }
 
+/**
+ * The kept words, where they were or near there: a notice more or fewer
+ * further up moves every passage below it by one or two.
+ */
+function findWords({ n, mark }: NonNullable<Place["words"]>): HTMLElement | undefined {
+  const all = passages();
+  for (let away = 0; away <= 40; away++) {
+    for (const i of away ? [n - away, n + away] : [n]) {
+      const el = all[i];
+      if (el && markOf(el) === mark) return el;
+    }
+  }
+  return undefined;
+}
+
 /** How far down the page the kept words want it now. */
 function wantedAt({ y, words }: Place): number {
-  const el = words && passages()[words.n];
-  if (!el || markOf(el) !== words.mark) return y;
-  const { top, height } = el.getBoundingClientRect();
-  return height > 0 ? Math.round(window.scrollY + top - words.top) : y;
+  const el = words && findWords(words);
+  return el && el.offsetHeight > 0 ? Math.round(placeOf(el) - words.top) : y;
 }
 
 /**
@@ -148,9 +172,11 @@ export function goBackToPlace(): (() => void) | null {
     const near = furthest >= y - window.innerHeight / 2 && !document.querySelector(".loading-placeholder, [data-loading]");
     if (furthest >= y - 1 || near) {
       const to = Math.max(0, Math.min(y, furthest));
-      if (Math.abs(window.scrollY - to) > 1) window.scrollTo({ top: to, behavior: "instant" });
-      // The browser goes back as well, by pixels, in the next frame at the latest.
-      if (!there) { there = true; count(); requestAnimationFrame(go); }
+      const off = Math.abs(window.scrollY - to) > 1;
+      if (off) window.scrollTo({ top: to, behavior: "instant" });
+      // The browser goes back as well, by pixels, as late as the next frame.
+      if (off || !there) requestAnimationFrame(go);
+      if (!there) { there = true; count(); }
     }
   };
   /** From when it is on screen: a while to get there, and then a while to stay. */
@@ -161,8 +187,17 @@ export function goBackToPlace(): (() => void) | null {
   const seen = () => { go(); count(); };
   const theirs = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
   const grows = new ResizeObserver(go);
+  // The browser steers as well: it holds the page still when something above
+  // grows, and on Back it goes to the old place by pixels, in Firefox gliding
+  // there, because our stylesheet asks for smooth scrolling. Both came after us
+  // and took the page past the words, by 160px and more. We steer alone here.
+  const { style } = document.documentElement;
+  style.overflowAnchor = "none";
+  style.scrollBehavior = "auto";
   function stop() {
     stopped = true;
+    style.overflowAnchor = "";
+    style.scrollBehavior = "";
     grows.disconnect();
     window.clearTimeout(timer);
     document.removeEventListener("visibilitychange", seen);

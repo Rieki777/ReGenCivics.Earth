@@ -326,7 +326,7 @@ class Person {
    * every Back sent readers to the top or somewhere else on a long page, and
    * no check looked (2026-12-25).
    */
-  async atTheSameWords({ say, top }, within = 40) {
+  async atTheSameWords({ say, top }, within = 15) {
     /** How far off the words are now, down as a plus; null when the page doesn't have them. */
     const off = () => this.page.evaluate(({ say, top }) => {
       let near = null;

@@ -93,16 +93,18 @@ it("is for that page and for once, and not for somebody near the top", () => {
 });
 
 it("goes by the words that stood there, when the page above them has another height now", () => {
-  const passage = (text: string, top: () => number) => {
+  // Where it is drawn doesn't count: a section that fades in is still 40px low.
+  const passage = (text: string, y: () => number, offsetHeight = 60) => {
     const p = document.createElement("p");
     p.textContent = text;
-    p.getBoundingClientRect = () => ({ top: top(), height: 60 }) as DOMRect;
+    Object.defineProperties(p, { offsetTop: { get: y }, offsetHeight: { value: offsetHeight } });
+    p.getBoundingClientRect = () => ({ top: y() + 40 - window.scrollY, height: offsetHeight }) as DOMRect;
     return p;
   };
   // Left at 3,000 with the second passage 120px down the screen. Its picture isn't back yet: it stands 400px higher.
   let above = 0;
   const main = document.body.appendChild(document.createElement("main"));
-  main.append(passage("She is a regenerative pirate ship.", () => 2_000 - window.scrollY), passage("You come aboard by booking a voyage.", () => 3_120 - above - window.scrollY));
+  main.append(passage("She is a regenerative pirate ship.", () => 2_000), passage("You come aboard by booking a voyage.", () => 3_120 - above));
   scrolledTo(3_000);
   loadAgain();
   // The words themselves aren't written down: they can be somebody's message.
@@ -118,6 +120,12 @@ it("goes by the words that stood there, when the page above them has another hei
   above = 0;
   grow();
   expect(went()).toEqual([2_600, 3_000]);
+  scrolledTo(3_000);
+  // A notice has come in further up: the words are the third passage now, and still the same ones.
+  main.prepend(passage("We couldn't load the crew's list just now.", () => 1_000));
+  above = 250;
+  grow();
+  expect(went()).toEqual([2_600, 3_000, 2_750]);
   main.remove();
 });
 
