@@ -653,7 +653,10 @@ export function installAuditLib() {
     // loses its end: Week 3's board read "Type a word and press Ente" and "The
     // human need, and the living wa" on a phone and passed every check here
     // (2026-10-14). Measured against the field's text box, 2px of slack for the
-    // last glyph's edge. Textareas wrap, so they are not measured.
+    // last glyph's edge. Textareas wrap, so they are not measured. The box is
+    // worked out from the field's outside: Chrome 159 gives a one-line field's
+    // clientWidth without its padding, which read as cut off on every page
+    // with the footer (2026-12-25).
     const measure = document.createElement("canvas").getContext("2d");
     for (const el of root.querySelectorAll("input[placeholder]")) {
       if (!visible(el) || el.value) continue;
@@ -663,7 +666,7 @@ export function installAuditLib() {
       const ph = getComputedStyle(el, "::placeholder");
       measure.font = `${ph.fontStyle} ${ph.fontWeight} ${ph.fontSize} ${ph.fontFamily}`;
       const need = measure.measureText(text).width;
-      const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const room = el.offsetWidth - ["borderLeftWidth", "borderRightWidth", "paddingLeft", "paddingRight"].reduce((sum, side) => sum + parseFloat(cs[side]), 0);
       if (need > room + 2) failures.push(`placeholder cut off (${Math.round(need)}px in ${Math.round(room)}px): "${text.slice(0, 50)}"`);
     }
 
