@@ -26,7 +26,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
-import { isReading, keepPlace } from "@/lib/keepPlace";
+import { isReading } from "@/lib/keepPlace";
 import { afterPageIdle } from "@/lib/pageIdle";
 import { dictationListening, hasLosableWork, hasUnsentWords, writingFieldFocused } from "@/lib/unsentWords";
 import {
@@ -67,7 +67,6 @@ function reload(): boolean {
   if (!navigator.onLine) return false;
   if (refreshing) return true;
   refreshing = true;
-  keepPlace();
   window.location.reload();
   return true;
 }

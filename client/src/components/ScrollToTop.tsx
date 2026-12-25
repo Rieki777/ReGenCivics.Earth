@@ -16,7 +16,7 @@ import { useLocation } from "wouter";
 import { ArrowUp } from "lucide-react";
 import { onFirstPage, openedAtItsTop } from "@/lib/firstPage";
 import { useFirstPaint } from "@/lib/firstPaint";
-import { goBackToPlace } from "@/lib/keepPlace";
+import { goBackToPlace, keepPlace } from "@/lib/keepPlace";
 
 /** How long a page opened at a section goes back to it when its height changes. */
 const HOLD_MS = 5_000;
@@ -56,6 +56,9 @@ export function ScrollToTop() {
       alreadyThere.current = false;
       if (hash.length < 2 || document.getElementById(decodeURIComponent(hash.slice(1)))) return;
     }
+    // Loaded again, or come back to from another site: to the words that were left.
+    const stay = onFirstPage() && !openedAtItsTop() ? goBackToPlace() : null;
+    if (stay) return stay;
     if (hash && hash.length > 1) {
       const id = decodeURIComponent(hash.slice(1));
       /** Where our own jump left the page, and the section on it. */
@@ -111,11 +114,13 @@ export function ScrollToTop() {
       }
       return stop;
     }
-    // The site reloaded itself for a new version: back to the words they had left.
-    const stop = onFirstPage() ? goBackToPlace() : null;
-    if (stop) return stop;
     if (!(onFirstPage() && openedAtItsTop())) window.scrollTo({ top: 0, behavior: "instant" });
   }, [location]);
+
+  useEffect(() => {
+    window.addEventListener("pagehide", keepPlace);
+    return () => window.removeEventListener("pagehide", keepPlace);
+  }, []);
 
   // Show the button once the page has scrolled past 500px. A marker covering
   // the top 500px of the page tells us through an IntersectionObserver, so

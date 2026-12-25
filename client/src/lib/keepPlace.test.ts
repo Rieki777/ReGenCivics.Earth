@@ -1,4 +1,4 @@
-/** The site's own reload opens the page at the words somebody had left. */
+/** A page that is loaded again opens at the words somebody had left. */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { goBackToPlace, isReading, keepPlace } from "./keepPlace";
 
@@ -67,9 +67,21 @@ it("is for that page and for once, and not for somebody near the top", () => {
   expect(goBackToPlace()).toBeNull();
   window.history.replaceState(null, "", "/blog/the-regen-ship");
   expect(goBackToPlace()).toBeNull();
+  scrolledTo(3_000);
+  keepPlace();
   scrolledTo(100);
   keepPlace();
   expect(goBackToPlace()).toBeNull();
+});
+
+it("gives up on a page that doesn't get tall enough while somebody looks at it", () => {
+  scrolledTo(3_000);
+  keepPlace();
+  goBackToPlace();
+  vi.advanceTimersByTime(6_001);
+  height = 9_000;
+  grow();
+  expect(went()).toEqual([]);
 });
 
 it("knows a reader from somebody who has just arrived, and from a tab that was put away", () => {

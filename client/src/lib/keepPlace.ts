@@ -1,22 +1,23 @@
 /**
- * A reload of our own keeps the reader's place.
+ * A page that is loaded again opens where it was left, as any page of the web
+ * does. The browser tries, but before our page is there to go back to: Chrome
+ * went as far down as the loading screen (145px), and the app then sent it to
+ * its top. So the place is written down as a page is left, and the page goes
+ * back to it as it is put in.
  *
- * After every release open tabs take the new version by themselves
- * (ServiceWorkerRegister). A tab that had been put away in the middle of a page
- * came back at its top. The place is written down right before such a reload,
- * and the page goes back to it as it is put in.
- *
- * Only for a reload that we ask for. Somebody who presses reload gets the page
- * from its top, as before.
+ * It counts for a reload and for coming back from another site, whoever asked.
+ * After every release open tabs load again by themselves
+ * (ServiceWorkerRegister), and readers lost their place each time (2026-12-25).
  */
 const KEY = "regen-kept-place";
 /**
- * How long the page is brought back to its place while its height still
- * changes, and how long we wait for it to be tall enough. Both count only while
- * the tab is on screen: put away, it draws nothing, and a phone freezes it.
+ * How long we wait for the page to be tall enough, and how long it is brought
+ * back to its place while pictures and fonts still change its height. Both
+ * count only while the tab is on screen: put away, it draws nothing, and a
+ * phone freezes it.
  */
+const LATEST_MS = 6_000;
 const HOLD_MS = 5_000;
-const LATEST_MS = 15_000;
 
 const onScreen = () => document.visibilityState === "visible";
 /** How far down the page somebody is, in screens. */
@@ -25,14 +26,15 @@ const screensDown = () => window.scrollY / Math.max(1, window.innerHeight);
 /** Reading, and not only just arrived: on screen, and most of a screen or more down the page. */
 export const isReading = (): boolean => onScreen() && screensDown() > 0.8;
 
-/** Right before our own reload. */
+/** As the page is left ("pagehide"). Near its top there is no place to keep. */
 export function keepPlace(): void {
   try {
     if (screensDown() > 0.3) sessionStorage.setItem(KEY, JSON.stringify({ path: window.location.pathname, y: Math.round(window.scrollY) }));
+    else sessionStorage.removeItem(KEY);
   } catch { /* storage is blocked: the page opens at its top */ }
 }
 
-/** The place kept for this page by the reload that has just happened, once. */
+/** The place this page was left at, once. */
 function takePlace(): number | null {
   try {
     const kept = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as { path: string; y: number } | null;
@@ -43,8 +45,8 @@ function takePlace(): number | null {
 
 /**
  * Goes back to the kept place as soon as the page is tall enough, and stays
- * with it while pictures and fonts come in, until the person moves. Gives back
- * how to stop it, or null when no place was kept.
+ * with it until the person moves. Gives back how to stop it, or null when no
+ * place was kept.
  */
 export function goBackToPlace(): (() => void) | null {
   const y = takePlace();

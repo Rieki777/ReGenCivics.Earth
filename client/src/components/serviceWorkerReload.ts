@@ -16,7 +16,7 @@
  * Nor under someone's eyes: a page they have read into waits for the same two
  * moments, without a button, since they have nothing to finish first. It used
  * to reload in the middle of a sentence and open at its top, after every
- * release (2026-12-25). A tab that was put away opens at the words they had
+ * release (2026-12-25). A page that is loaded again opens at the words they had
  * left (lib/keepPlace.ts).
  */
 export function shouldReloadOnControllerChange(hadController: boolean, refreshing: boolean): boolean {

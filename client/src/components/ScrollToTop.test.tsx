@@ -55,10 +55,27 @@ describe("as the app starts", () => {
     expect(window.scrollTo).not.toHaveBeenCalled();
   });
 
-  it.each(["reload", "back_forward"])("a page that came by %s goes to its top: Chrome has put it part of the way down", (type) => {
+  it.each(["reload", "back_forward"])("a page left near its top that came by %s goes to its top: Chrome has put it part of the way down", (type) => {
     arrivedBy(type);
     render(<ScrollToTop />);
-    expect(window.scrollTo).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(window.scrollTo).mock.calls).toEqual([[{ top: 0, behavior: "instant" }]]);
+  });
+
+  it("a page loaded again goes to where it was left, also past the #section it was opened at", () => {
+    window.history.replaceState(null, "", "/season-schedule#weeks");
+    section();
+    Object.defineProperty(document.documentElement, "scrollHeight", { value: 9_000, configurable: true });
+    const { unmount } = render(<ScrollToTop />);
+    Object.defineProperty(window, "scrollY", { value: 3_000, configurable: true });
+    window.dispatchEvent(new Event("pagehide"));
+    unmount();
+    Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+    vi.mocked(window.scrollTo).mockClear();
+    jump.mockClear();
+    arrivedBy("reload");
+    render(<ScrollToTop />);
+    expect(vi.mocked(window.scrollTo).mock.calls).toEqual([[{ top: 3_000, behavior: "instant" }]]);
+    expect(jump).not.toHaveBeenCalled();
   });
 
   it("a page somebody goes to from a session board opens at its top, although all of this is new there", async () => {
