@@ -114,6 +114,14 @@ const BEFORE = {
     await page.getByRole("button", { name: /^Event reminders/ }).click();
     await page.getByRole("alert").waitFor();
   },
+  "page-no-signal": async (page) => {
+    await page.getByRole("button", { name: "Open this page" }).click();
+    await page.getByText("There is still no answer from the site.").waitFor();
+  },
+  "apply-came-together": async (page) => {
+    await page.getByRole("button", { name: "Save Draft" }).click();
+    await page.getByRole("alert").filter({ hasText: "both are in the box" }).waitFor();
+  },
   "apply-not-sent": async (page) => {
     await page.getByRole("button", { name: "Submit Application" }).click();
     await page.getByRole("alert").waitFor();
