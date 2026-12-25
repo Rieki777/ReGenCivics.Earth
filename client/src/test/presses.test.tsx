@@ -6,7 +6,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import { Route } from "wouter";
-import { answers, asked, button, HANG, ME, NETWORK, press, Refused, settle, show, signal, text, type } from "./realQueries";
+import { act } from "react";
+import { answers, asked, button, comeBack, HANG, ME, NETWORK, press, Refused, settle, show, signal, text, type } from "./realQueries";
 import { SignalControl } from "@/components/assembly/SignalControl";
 import { FollowButton } from "@/components/FollowButton";
 import { OnboardingWizard } from "@/components/OnboardingWizard";
@@ -14,6 +15,7 @@ import { ProjectToolsPicker } from "@/components/ProjectToolsPicker";
 import { MarkCompleteButton, QuestProgressProvider } from "@/components/QuestProgressTracker";
 import { NO_ANSWER_MSG } from "@/lib/askServer";
 import { NO_SIGNAL_MSG, quietly, saysItWaits, unpressed } from "@/lib/pressFailed";
+import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import AllianceApply from "@/pages/AllianceApply";
 import Apply from "@/pages/Apply";
@@ -278,10 +280,12 @@ describe("a land project's application", () => {
     answers["applications.myApplications"] = () => [row];
     await press(button(/Try again/));
     await settle(150);
+    expect((document.getElementById("vision") as HTMLTextAreaElement).value).toBe("Written on the phone, today.");
+    await type(document.getElementById("location") as HTMLInputElement, "Coimbra, Portugal");
     await press(button(/Save Draft/));
     await settle();
-    expect(written).toHaveBeenCalledTimes(1);
-    expect(written.mock.calls[0]![0]).toMatchObject({ id: 42, data: { vision: "Written on the phone, today.", mixedUse: '["farm"]', documentsUrl: row.documentsUrl } });
+    // Nothing goes along that wasn't touched: no older vision, no empty list of documents.
+    expect(written.mock.calls).toEqual([[{ id: 42, data: { location: "Coimbra, Portugal" } }]]);
   });
 
   describe("somebody new", () => {
@@ -297,7 +301,7 @@ describe("a land project's application", () => {
       Object.assign(answers, {
         "applications.myApplications": () => (app ? [app] : []),
         "applications.create": (input: unknown) => (app ??= made(input)),
-        "applications.update": (input: { data: object }) => { written(input); app = { ...app, ...input.data, updatedAt: new Date() }; return { success: true }; },
+        "applications.update": (input: { data: object }) => { written(input); app = { ...app, ...input.data, updatedAt: new Date() }; return app; },
         "applications.submit": () => { app = { ...app, status: "submitted" }; return { success: true }; },
       });
     });
@@ -355,6 +359,7 @@ describe("a land project's application", () => {
       app = made({ projectName: "Quinta do Vale", location: "Coimbra", vision: "A farm." });
       window.history.replaceState({}, "", "/apply?id=42");
       await show(<Apply />);
+      await type(field("vision"), "A farm that teaches.");
       const update = answers["applications.update"]!;
       let go: () => void = () => {};
       const slowly = (input: unknown) => new Promise((ok) => { go = () => ok(update(input)); });
@@ -365,6 +370,7 @@ describe("a land project's application", () => {
       expect(gold()).toEqual(["Saving"]);
       go();
       await settle();
+      await type(field("vision"), "A farm that teaches, by the river.");
       await press(button(/Submit Application/));
       await settle();
       expect(gold()).toEqual(["Sending"]);
@@ -383,6 +389,116 @@ describe("a land project's application", () => {
       expect(asked.filter((path) => path.startsWith("applications."))).toEqual([]);
       expect(corner()).toEqual([]);
     }, 10_000);
+  });
+
+  describe("already sent", () => {
+    let app: Record<string, unknown>;
+    const field = (id: string) => document.getElementById(id) as HTMLInputElement;
+    beforeEach(() => {
+      localStorage.clear();
+      app = { ...row, additionalNotes: "Call Ana on 912 000 000.", currentPeopleCount: 6, updatedAt: new Date(Date.now() - 60_000) };
+      Object.assign(answers, {
+        "applications.myApplications": () => [app],
+        "applications.update": (input: { data: object }) => { written(input); app = { ...app, ...input.data, updatedAt: new Date() }; return app; },
+        "applications.submit": () => { app = { ...app, status: "submitted" }; return { success: true }; },
+      });
+    });
+
+    it("loses what somebody takes out of it", async () => {
+      app.status = "submitted";
+      await show(<Apply />);
+      await type(field("additionalNotes"), "");
+      await press(button(/Save changes/));
+      await settle();
+      expect(written.mock.calls).toEqual([[{ id: 42, data: { additionalNotes: "" } }]]);
+    });
+
+    it("cleared and started over, takes nothing of the first project along", async () => {
+      await show(<Apply />);
+      await press(button(/Clear & start over/));
+      await type(field("projectName"), "Second farm");
+      await press(button(/Save Draft/));
+      await settle();
+      expect(app).toMatchObject({ projectName: "Second farm", vision: "", additionalNotes: "", landStatus: "seeking", currentPeopleCount: null, documentsUrl: "[]", mixedUse: "[]" });
+    });
+
+    it("takes in what another device wrote while this tab stood open, and keeps what was changed here", async () => {
+      await show(<Apply />);
+      await type(field("location"), "Lisbon");
+      app = { ...app, vision: "Rewritten at noon.", location: "Porto", documentsUrl: '[{"name":"soil.pdf","url":"https://x/soil.pdf","size":1,"type":"application/pdf"}]', updatedAt: new Date() };
+      await comeBack();
+      expect(field("vision").value).toBe("Rewritten at noon.");
+      expect(field("location").value).toBe("Lisbon");
+      await press(button(/Save Draft/));
+      await settle();
+      expect(written.mock.calls).toEqual([[{ id: 42, data: { location: "Lisbon" } }]]);
+    });
+
+    it("takes the words with it that were written after the press, while there was no signal", async () => {
+      await show(<Apply />);
+      await type(field("vision"), "A farm.");
+      await signal(false);
+      await press(button(/Submit Application/));
+      await settle();
+      await type(field("vision"), "A farm that teaches.");
+      await signal(true);
+      await settle(200);
+      expect(app).toMatchObject({ status: "submitted", vision: "A farm that teaches." });
+      await settle(900);
+      expect(localStorage.getItem("regen_apply_draft")).toBeNull();
+    });
+
+    it("says so when it was sent and only the last words were not", async () => {
+      let submitted: () => void = () => {};
+      answers["applications.submit"] = () => new Promise((ok) => { submitted = () => { app = { ...app, status: "submitted" }; ok({ success: true }); }; });
+      await show(<Apply />);
+      await press(button(/Submit Application/));
+      await settle();
+      await type(field("vision"), "One more thought.");
+      answers["applications.update"] = () => NETWORK;
+      submitted();
+      await settle(200);
+      expect(document.querySelector("[role=alert]")!.textContent).toBe("Your application is sent. The last things you wrote aren't in it yet, so press Save changes.");
+      expect(button(/Save changes/)).toBeDefined();
+      expect(field("vision").value).toBe("One more thought.");
+    });
+
+    it("isn't taken away when the clock of the computer is set back", async () => {
+      await show(<Apply />);
+      await type(field("vision"), "Half a sentence");
+      const now = Date.now;
+      vi.spyOn(Date, "now").mockImplementation(() => now.call(Date) - 3_600_000);
+      await act(async () => { window.dispatchEvent(new Event("visibilitychange")); });
+      await settle(150);
+      expect(field("vision")?.value).toBe("Half a sentence");
+    });
+  });
+
+  describe("in a browser that two people use", () => {
+    it("keeps the words of each for that account, and signing out takes them away", async () => {
+      localStorage.clear();
+      answers["applications.myApplications"] = () => [];
+      window.history.replaceState({}, "", "/apply");
+      await show(<Apply />);
+      await type(document.getElementById("projectName") as HTMLInputElement, "Mara's farm");
+      await settle(900);
+      expect(JSON.parse(localStorage.getItem("regen_apply_draft")!)).toMatchObject({ _for: ME.id, _unsaved: ["projectName"], projectName: "Mara's farm" });
+
+      answers["auth.me"] = () => ({ ...ME, id: 8, name: "Tom" });
+      await show(<Apply />);
+      expect((document.getElementById("projectName") as HTMLInputElement).value).toBe("");
+      expect(text()).not.toContain("Draft restored");
+
+      answers["auth.me"] = () => ME;
+      await show(<Apply />);
+      expect((document.getElementById("projectName") as HTMLInputElement).value).toBe("Mara's farm");
+      const Out = () => { const { logout } = useAuth(); return <button onClick={() => void logout()}>Sign out</button>; };
+      answers["auth.logout"] = () => ({ success: true });
+      await show(<Out />);
+      await press(button(/Sign out/));
+      await settle();
+      expect(localStorage.getItem("regen_apply_draft")).toBeNull();
+    });
   });
 
   it("is read again when the page opens, whatever a page before remembered", async () => {
@@ -420,6 +536,58 @@ describe("a partner's application", () => {
     await press(button(/Try again/));
     await settle();
     expect([...document.querySelectorAll("input")].map((i) => i.value)).toContain("Seed Commons");
+  });
+
+  describe("while they write", () => {
+    /** What the server has, and every save it was sent. */
+    let app: Record<string, unknown> | null;
+    const saves: unknown[] = [];
+    const about = () => document.getElementById("supportDescription") as HTMLTextAreaElement;
+    beforeEach(() => {
+      app = { id: 1, status: "draft", organizationName: "Seed Commons", contactName: "Aiko", roles: "[]", tools: "[]", supportDescription: "Old words.", updatedAt: new Date(Date.now() - 60_000) };
+      saves.length = 0;
+      answers["allianceApplications.mine"] = () => (app ? [app] : []);
+      answers["allianceApplications.save"] = (input) => { saves.push(input); app = { id: 1, status: "draft", ...app, ...(input as object), updatedAt: new Date() }; return app; };
+    });
+
+    it("sends only what was changed, and what came while a save was on its way as well", async () => {
+      await show(<AllianceApply />);
+      let go: () => void = () => {};
+      const save = answers["allianceApplications.save"]!;
+      answers["allianceApplications.save"] = (input) => new Promise((ok) => { go = () => ok(save(input)); });
+      await type(about(), "New words.");
+      await settle(1300);
+      await type(about(), "New words. And one more, pasted.");
+      go();
+      await settle();
+      expect(text()).toContain("Unsaved changes");
+      answers["allianceApplications.save"] = save;
+      await settle(1300);
+      expect(saves).toEqual([{ supportDescription: "New words." }, { supportDescription: "New words. And one more, pasted." }]);
+      expect(text()).toContain("Saved");
+    }, 15_000);
+
+    it("holds one save without a signal, however often they pause", async () => {
+      app = null;
+      await show(<AllianceApply />);
+      await signal(false);
+      for (const words of ["One.", "One. Two.", "One. Two. Three."]) { await type(about(), words); await settle(1300); }
+      await signal(true);
+      await settle(200);
+      expect(saves).toHaveLength(1);
+      await settle(1400);
+      expect(app).toMatchObject({ supportDescription: "One. Two. Three." });
+    }, 20_000);
+
+    it("takes in what another device wrote, and never writes an older answer over it", async () => {
+      await show(<AllianceApply />);
+      app = { ...app, supportDescription: "Rewritten at noon.", updatedAt: new Date() };
+      await comeBack();
+      expect(about().value).toBe("Rewritten at noon.");
+      await type(document.getElementById("organizationName") as HTMLInputElement, "Seed Commons Coop");
+      await settle(1400);
+      expect(saves).toEqual([{ organizationName: "Seed Commons Coop" }]);
+    }, 15_000);
   });
 });
 

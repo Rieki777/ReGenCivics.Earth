@@ -22,7 +22,7 @@ vi.mock('@/lib/trpc', () => ({
     seasonSchedule: { state: { useQuery: () => ({ data: undefined, isLoading: false }) } },
     applications: {
       myApplications: {
-        useQuery: () => ({ data: myApps.data, dataUpdatedAt: Date.now(), isSuccess: true, isError: false }),
+        useQuery: () => ({ data: myApps.data, isFetchedAfterMount: true, isSuccess: true, isError: false }),
       },
       create: {
         useMutation: () => ({
@@ -32,7 +32,7 @@ vi.mock('@/lib/trpc', () => ({
       },
       update: {
         useMutation: () => ({
-          mutateAsync: (updateSpy.fn ??= vi.fn().mockResolvedValue({})),
+          mutateAsync: (input: unknown) => (updateSpy.fn ??= vi.fn(async () => ({ updatedAt: new Date() })))(input),
           isPending: false,
         }),
       },
@@ -170,20 +170,33 @@ describe('mergeDrafts', () => {
   const server = formDataFromApplication(savedDraft);
   const serverAt = new Date(savedDraft.updatedAt).getTime();
 
-  it('keeps the server draft and fills its gaps from the browser copy', () => {
-    const out = mergeDrafts(server, { data: { vision: 'older', teamDescription: 'Three of us' }, savedAt: serverAt - 1000 }, serverAt);
+  /** A copy from before copies said whose they are and what was unsaved. */
+  const old = (answers: object, savedAt: number) => ({ answers: answers as Record<string, unknown>, savedAt, seen: null, unsaved: null });
+  const copy = (answers: object, unsaved: string[], savedAt: number, seen = serverAt) => ({ answers: answers as Record<string, unknown>, savedAt, seen, unsaved });
+
+  it('keeps the server draft and fills its gaps from an old browser copy', () => {
+    const out = mergeDrafts(server, old({ vision: 'older', teamDescription: 'Three of us' }, serverAt - 1000), serverAt);
     expect(out.vision).toBe(server.vision);
     expect(out.teamDescription).toBe('Three of us');
   });
 
-  it('takes the browser copy when it was written after the last server save', () => {
-    const out = mergeDrafts(server, { data: { vision: 'newer words' }, savedAt: serverAt + 1000 }, serverAt);
-    expect(out.vision).toBe('newer words');
+  it('takes an old browser copy when it was written after the last server save, but not one for another project', () => {
+    expect(mergeDrafts(server, old({ vision: 'newer words' }, serverAt + 1000), serverAt).vision).toBe('newer words');
+    expect(mergeDrafts(server, old({ projectName: 'Someone Else', vision: 'x' }, serverAt + 1000), serverAt)).toEqual(server);
   });
 
-  it('ignores a browser copy for a different project', () => {
-    const out = mergeDrafts(server, { data: { projectName: 'Someone Else', vision: 'x' }, savedAt: serverAt + 1000 }, serverAt);
-    expect(out).toEqual(server);
+  it('brings back only what never reached the server, whatever the clocks say, a new name and a cleared answer included', () => {
+    const here = { ...server, projectName: 'A new name', vision: '', location: 'What it said before' };
+    const out = mergeDrafts(server, copy(here, ['projectName', 'vision'], serverAt - 60_000), serverAt);
+    expect(out).toEqual({ ...server, projectName: 'A new name', vision: '' });
+  });
+
+  it('lets newer words from another device stand, and keeps the files of both', () => {
+    const file = { name: 'soil.pdf', url: 'https://x/soil.pdf', size: 1, type: 'application/pdf' };
+    const out = mergeDrafts(server, copy({ vision: 'From this browser', teamDescription: 'Three of us', documents: [file] }, ['vision', 'teamDescription', 'documents'], serverAt - 60_000, serverAt - 120_000), serverAt);
+    expect(out.vision).toBe(server.vision);
+    expect(out.teamDescription).toBe('Three of us');
+    expect(out.documents.map((one) => one.url)).toEqual([...server.documents.map((one) => one.url), file.url]);
   });
 });
 
@@ -262,18 +275,17 @@ describe('Apply form', () => {
     expect(screen.queryByText('Save Draft')).toBeNull();
   });
 
-  it('saves the whole form to the existing draft', async () => {
+  it('saves only what was changed, and says so when there was nothing to save', async () => {
     myApps.data = [savedDraft];
     window.history.replaceState(null, '', '/apply?id=42');
     render(<Apply />);
-    await waitFor(() => expect(screen.getByText('Save Draft')).toBeDefined());
-    await userEvent.click(screen.getByText('Save Draft'));
-    await waitFor(() => expect(updateSpy.fn).toHaveBeenCalled());
-    const call = updateSpy.fn.mock.calls[0][0];
-    expect(call.id).toBe(42);
-    expect(call.data.vision).toContain('mindfulness');
-    expect(JSON.parse(call.data.documentsUrl)[0].name).toBe('plan.pdf');
+    updateSpy.fn = vi.fn().mockResolvedValue({ updatedAt: new Date() });
+    await userEvent.click(await screen.findByText('Save Draft'));
     expect(await screen.findByText(/under Submissions/)).toBeDefined();
+    expect(updateSpy.fn).not.toHaveBeenCalled();
+    await userEvent.type(screen.getByLabelText(/Project Name/), ' Two');
+    await userEvent.click(screen.getByText('Save Draft'));
+    await waitFor(() => expect(updateSpy.fn.mock.calls).toEqual([[{ id: 42, data: { projectName: 'Mindful Earth Alliance Two' } }]]));
   });
 
   it('stays where the button is when it could not be sent, with the reason beside it', async () => {

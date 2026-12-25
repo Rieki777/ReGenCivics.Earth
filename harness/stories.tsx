@@ -5095,7 +5095,7 @@ export const STORIES: Record<string, Story> = {
       mockData["applications.myApplications"] = [{ id: 42, status: "draft", projectName: "Quinta do Vale", projectType: "early_stage", location: "Coimbra, Portugal", vision: "A farm that teaches.", updatedAt: "2026-12-22T16:00:00Z" }];
       mockData["tools.options"] = [];
       mockData["tools.projectTools"] = [];
-      mockData["applications.update.refuses"] = NO_ANSWER_MSG;
+      mockData["applications.submit.refuses"] = NO_ANSWER_MSG;
     },
     render: () => <div className="-m-6"><Apply /></div>,
   },

@@ -9,8 +9,8 @@
  *
  * United Planet draws the same thing in its own clothes (pages/up/UpDidNotLoad.tsx).
  */
-import { useContext, useLayoutEffect, useRef, type ReactNode } from "react";
-import { QueryClientContext } from "@tanstack/react-query";
+import { useContext, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { onlineManager, QueryClientContext } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { pressFailedWords } from "@/lib/pressFailed";
 
@@ -136,6 +136,9 @@ export function DidNotLoad({ query, children, className = "text-[#1a472a]" }: {
   className?: string;
 }) {
   const button = useTryAgain(query);
+  // With the signal back, held presses go before the questions, on purpose: a
+  // form that saves by itself must not read its row before its words are in it.
+  const online = useSyncExternalStore(onlineManager.subscribe, () => onlineManager.isOnline());
   const failure = failureOf(query);
   const box = `flex flex-col items-center gap-3 px-6 py-10 text-center text-sm ${className}`;
   // Asking again won't change a no. The server wrote its reason for people.
@@ -148,7 +151,10 @@ export function DidNotLoad({ query, children, className = "text-[#1a472a]" }: {
   }
   return (
     <div className={box}>
-      <p role="alert">{children}{query.isPaused && " There is no signal just now. It comes by itself when there is."}</p>
+      <p role="alert">
+        {children}
+        {query.isPaused && (online ? " What you sent goes first. This comes right after." : " There is no signal just now. It comes by itself when there is.")}
+      </p>
       <button
         {...button}
         className="min-h-11 rounded-full border border-current px-5 font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current aria-disabled:cursor-wait"

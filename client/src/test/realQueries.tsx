@@ -47,7 +47,10 @@ async function play(url: RequestInfo | URL, init?: RequestInit): Promise<Respons
   for (const [i, path] of paths.entries()) {
     const given = answers[path] ? answers[path]!(inputs[i] ? superjson.deserialize(inputs[i]!) : undefined) : null;
     if (given === NETWORK) throw new TypeError("Failed to fetch");
-    if (given === HANG) return new Promise(() => {});
+    if (given === HANG) {
+      paths.forEach((asking) => hung.add(asking));
+      return new Promise(() => {});
+    }
     out.push(given instanceof Refused
       ? { error: superjson.serialize({ message: given.message, code: -32000, data: { code: given.code, httpStatus: 400, path } }) }
       : { result: { data: superjson.serialize(await given) } });
@@ -57,11 +60,22 @@ async function play(url: RequestInfo | URL, init?: RequestInit): Promise<Respons
 
 let root: Root | null = null;
 let client: QueryClient;
-export const settle = (ms = 60) => act(async () => { await new Promise((ok) => setTimeout(ok, ms)); });
+/** Questions that will never be answered in this test, so nobody waits for them. */
+const hung = new Set<string>();
+const underWay = () => client?.isFetching({ predicate: ({ queryKey }) => !hung.has((queryKey[0] as string[]).join(".")) }) ?? 0;
+/**
+ * At least `ms`, and then until the questions have their answers. A fixed time
+ * was enough on a quiet computer and too short on a busy one.
+ */
+export const settle = (ms = 60) => act(async () => {
+  await new Promise((ok) => setTimeout(ok, ms));
+  for (let i = 0; i < 40 && underWay(); i++) await new Promise((ok) => setTimeout(ok, 20));
+});
 /** Draws a page. `fresh: false` goes on in the same app, with what it has loaded. */
 export async function show(page: ReactNode, { fresh = true } = {}) {
   if (fresh) {
     if (root) await act(async () => root!.unmount());
+    hung.clear();
     document.body.innerHTML = '<main id="main-content"></main>';
     client = new QueryClient({ defaultOptions: { ...queryDefaults, queries: { ...queryDefaults.queries, retryDelay: 1 } } });
     sayWhenHeld(client.getMutationCache());
@@ -76,6 +90,8 @@ export async function show(page: ReactNode, { fresh = true } = {}) {
     </trpc.Provider>,
   ));
   await settle();
+  // A page asks for its own things once it knows who is there.
+  await settle(20);
 }
 
 export const text = () => (document.getElementById("main-content")?.textContent ?? "").replace(/\s+/g, " ");
