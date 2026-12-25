@@ -59,6 +59,41 @@ export default async function visitor(screen) {
     }, { whole: true });
   }
 
+  // After every release open pages load again by themselves, and each time readers lost their place.
+  await noor.step("Reads into a blog post, and the page loads again", "the words they were at", async () => {
+    await noor.open("/blog/keeper-of-the-fleet");
+    await noor.sees(page.getByRole("heading", { level: 1 }), "the title");
+    const words = await noor.readsTo(0.5);
+    await noor.loadsAgain();
+    await noor.atTheSameWords(words);
+  });
+
+  // The menus' code comes after the page. A press before it was there reached nobody.
+  const [press, opens] = noor.onPhone ? ["Home menu", "More menu"] : ["Search (Ctrl+K)", "Site search"];
+  await noor.step(`Opens the team's page on a slow line, and presses ${noor.onPhone ? "Home" : "Search"} at once`, "it opens, if after a moment", async () => {
+    await noor.onSlowLine(async () => {
+      await noor.open("/team");
+      await noor.sees(page.getByRole("heading", { level: 1 }), "the headline");
+      await noor.press(noor.button(press), press);
+      const pressed = Date.now();
+      await noor.sees(noor.dialog(opens), `what "${press}" opens`);
+      noor.note(`It opened ${((Date.now() - pressed) / 1000).toFixed(1)} seconds after the press.`);
+    });
+  });
+
+  await noor.step("Goes from the middle of the team's page to Apply, and Back", "the words they were at", async () => {
+    // "Apply" is in the bar at the foot for people who came for land, or who put it there (NavCustomizeSheet).
+    await page.evaluate(() => localStorage.setItem("regen_nav_custom", JSON.stringify({ slot2: "/apply" })));
+    await noor.open("/team");
+    await noor.sees(page.getByRole("heading", { level: 1 }), "the headline");
+    const words = await noor.readsTo(0.5);
+    await noor.press(page.locator('nav.fixed a[href="/apply"]'), "Apply");
+    await page.waitForURL((url) => url.pathname === "/apply");
+    await noor.sees(noor.button("Sign in to apply"), "the page to apply on");
+    await noor.goesBack();
+    await noor.atTheSameWords(words);
+  });
+
   await noor.step("Opens the community page", "what people are talking about", async () => {
     await noor.open("/community");
     await noor.sees(noor.heading("Gathering Grove"), "the page's title");
