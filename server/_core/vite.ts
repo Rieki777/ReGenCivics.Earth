@@ -19,6 +19,7 @@ import { upFirstPaintHtml } from "./up-first-paint";
 import { withFirstSign } from "./first-sign";
 import { hubFirstPaintHeadScript, hubFirstPaintHtml, startAppAfterFirstPaint } from "./hub-first-paint";
 import { COOKIE_NAME } from "@shared/const";
+import { isBareRoute } from "@shared/bareRoutes";
 import { isUpPage, upPageIsPersonal } from "@shared/upMeta";
 import { upAppPath, isUpHostname, UP_ORIGIN, UP_PATH_BASE } from "@shared/upRoutes";
 import { LEARN_SLUGS } from "@shared/learnContent";
@@ -619,7 +620,7 @@ export function serveStatic(app: Express) {
     const first = hub && !isNotFound ? firstPictureTag(reqPath, { signedIn: hasSession }) : "";
     const withPicture = first ? shaped.replace("</title>", () => `</title>\n    ${first}`) : shaped;
     // Something to see within a second, where the page itself isn't drawn here.
-    const withSign = hub && !hubFirstPaint ? withFirstSign(withPicture, _req) : withPicture;
+    const withSign = hub && !hubFirstPaint ? withFirstSign(withPicture, _req, { bare: isBareRoute(reqPath) }) : withPicture;
     const withContent = crawlerContent ? injectCrawlerContent(withSign, crawlerContent) : withSign;
 
     // Per-request CSP nonce substitution. Same applyNonce helper used

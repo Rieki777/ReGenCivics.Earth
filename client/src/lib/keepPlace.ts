@@ -5,6 +5,10 @@
  * its top. So the place is written down as a page is left, and the page goes
  * back to it as it is put in.
  *
+ * The place is the first words on the screen and where they stood. A number
+ * alone misses them in a blog post, whose pictures further up haven't loaded
+ * again yet. The number is there for a page that has changed since.
+ *
  * It counts for a reload and for coming back from another site, whoever asked.
  * After every release open tabs load again by themselves
  * (ServiceWorkerRegister), and readers lost their place each time (2026-12-25).
@@ -26,21 +30,43 @@ const screensDown = () => window.scrollY / Math.max(1, window.innerHeight);
 /** Reading, and not only just arrived: on screen, and most of a screen or more down the page. */
 export const isReading = (): boolean => onScreen() && screensDown() > 0.8;
 
+interface Place { path: string; y: number; words?: { n: number; text: string; top: number } }
+
+const passages = () => document.querySelectorAll<HTMLElement>("main :is(p, li, h2, h3)");
+const start = (el: Element) => (el.textContent ?? "").trim().slice(0, 60);
+/** The first passage that begins on the screen. */
+function firstWords(): Place["words"] {
+  const all = passages();
+  for (let n = 0; n < all.length; n++) {
+    const { top, height } = all[n]!.getBoundingClientRect();
+    if (height > 0 && top >= 0 && top < window.innerHeight && start(all[n]!).length > 12) return { n, text: start(all[n]!), top: Math.round(top) };
+  }
+  return undefined;
+}
+
 /** As the page is left ("pagehide"). Near its top there is no place to keep. */
 export function keepPlace(): void {
   try {
-    if (screensDown() > 0.3) sessionStorage.setItem(KEY, JSON.stringify({ path: window.location.pathname, y: Math.round(window.scrollY) }));
+    if (screensDown() > 0.3) sessionStorage.setItem(KEY, JSON.stringify({ path: window.location.pathname, y: Math.round(window.scrollY), words: firstWords() } satisfies Place));
     else sessionStorage.removeItem(KEY);
   } catch { /* storage is blocked: the page opens at its top */ }
 }
 
 /** The place this page was left at, once. */
-function takePlace(): number | null {
+function takePlace(): Place | null {
   try {
-    const kept = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as { path: string; y: number } | null;
+    const kept = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Place | null;
     sessionStorage.removeItem(KEY);
-    return kept?.path === window.location.pathname && typeof kept.y === "number" ? kept.y : null;
+    return kept?.path === window.location.pathname && typeof kept.y === "number" ? kept : null;
   } catch { return null; }
+}
+
+/** How far down the page the kept words want it now. */
+function wantedAt({ y, words }: Place): number {
+  const el = words && passages()[words.n];
+  if (!el || start(el) !== words.text) return y;
+  const { top, height } = el.getBoundingClientRect();
+  return height > 0 ? Math.round(window.scrollY + top - words.top) : y;
 }
 
 /**
@@ -49,11 +75,12 @@ function takePlace(): number | null {
  * place was kept.
  */
 export function goBackToPlace(): (() => void) | null {
-  const y = takePlace();
-  if (y === null || typeof ResizeObserver === "undefined") return null;
+  const place = takePlace();
+  if (!place || typeof ResizeObserver === "undefined") return null;
   let there = false;
   let timer = 0;
   const go = () => {
+    const y = wantedAt(place);
     if (document.documentElement.scrollHeight - window.innerHeight >= y - 1) {
       window.scrollTo({ top: y, behavior: "instant" });
       if (!there) { there = true; count(); }

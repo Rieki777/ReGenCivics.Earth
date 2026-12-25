@@ -326,20 +326,28 @@
       #root { min-height: 100vh; }
       /* The first thing on screen, drawn by server/_core/first-sign.tsx. It
          stands where the app's own waiting screen will: half a screen down
-         from the 65px header. No box sizes that the stylesheet could change. */
+         from the header (4rem, its line and a phone's notch; none on a page
+         that fills the screen itself). One screen tall, or an early swipe took
+         the header away before it was there. No box sizes that the stylesheet
+         could change, and its borders from the start: with less motion asked
+         for they are "animated" away, which showed them, thick, for a frame. */
+      html, body, #root, .loading-placeholder, .loading-placeholder * { border: 0 solid; }
       .loading-placeholder {
+        --head: calc(4rem + 1px + env(safe-area-inset-top, 0px));
         position: relative;
-        min-height: calc(100vh + 65px);
+        min-height: 100vh;
         background: linear-gradient(to bottom, #0d2818, #1a472a);
       }
       .loading-placeholder > div {
         position: absolute;
         left: 0;
         right: 0;
-        top: calc(65px + 50vh);
+        top: calc(var(--head) + 50vh);
         transform: translateY(-50%);
         text-align: center;
       }
+      /* A phone held sideways: between the header and the bar at its foot. */
+      @media (max-height: 460px) { .loading-placeholder > div { top: calc((var(--head) + 100vh - 4rem) / 2); } }
       .loading-placeholder .animate-seed-spin { animation: seed-spin 3s linear infinite; }
       @keyframes seed-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .loading-placeholder .animate-seed-spin { animation: none; } }

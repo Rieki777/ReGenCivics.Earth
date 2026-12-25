@@ -5,6 +5,7 @@ import { lazy, Suspense, ReactNode, type ComponentType } from "react";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { captureOfferTokenFromLocation } from "./lib/offerStatusToken";
 import { captureUpPrivateLink, watchUpPrivateLinks } from "./lib/upPrivateLink";
+import { isAdminRoute, isSessionBoardRoute } from "@shared/bareRoutes";
 import { isUpBasePath, isUpHostname, UP_PATH_BASE } from "@shared/upRoutes";
 
 // A private offer status link (/offer#<token>) leaves the address bar before
@@ -98,17 +99,6 @@ const PALETTE_EVENTS = ["open-command-palette"] as const;
 /** Pages where the first-visit welcome stays closed: a private offer, and the forms people are sent to fill in. */
 export function skipsIntroGate(path: string): boolean {
   return path === "/offer" || path === "/apply" || path.startsWith("/apply/") || path === "/tools/submit" || path === "/sign-in";
-}
-
-// Routes that bypass site chrome (nav, footer, background effects)
-const ADMIN_ROUTES = ["/admin", "/admin/"];
-function isAdminRoute(path: string) {
-  return path === "/admin" || path.startsWith("/admin/") || path === "/admin-create";
-}
-
-/** A live session board fills the screen: no site navigation, footer, or overlays (ADR-68). */
-function isSessionBoardRoute(path: string) {
-  return path.startsWith("/season2/week/");
 }
 
 function AdminLocked({ children }: { children: ReactNode }) {

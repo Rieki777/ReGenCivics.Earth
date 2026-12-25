@@ -15,18 +15,18 @@ const text = (html: string) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, " 
 
 describe("the first sign of life", () => {
   it("is one of the quotes, whole, inside #root, and says which", () => {
-    const html = withFirstSign(shell, PERSON, () => 0.5);
+    const html = withFirstSign(shell, PERSON, { draw: () => 0.5 });
     const n = Math.floor(taoQuotes.length / 2);
     const inRoot = html.slice(html.indexOf('<div id="root">'));
     expect(inRoot).toContain(`data-quote="${n}"`);
     expect(text(inRoot)).toContain(`"${taoQuotes[n]!.text}" ${taoQuotes[n]!.attribution}`);
     expect(inRoot).toContain("animate-seed-spin");
     // Every quote can come up, the last one included.
-    expect(withFirstSign(shell, PERSON, () => 0.9999)).toContain(`data-quote="${taoQuotes.length - 1}"`);
+    expect(withFirstSign(shell, PERSON, { draw: () => 0.9999 })).toContain(`data-quote="${taoQuotes.length - 1}"`);
   });
 
   it("waits for no stylesheet, and the stylesheet still comes for everybody", () => {
-    const html = withFirstSign(shell, PERSON, () => 0);
+    const html = withFirstSign(shell, PERSON, { draw: () => 0 });
     const sheets = [...html.replace(/<noscript>[\s\S]*?<\/noscript>/g, "").matchAll(/<link rel="stylesheet"[^>]*>/g)].map((m) => m[0]);
     expect(sheets).toEqual(['<link rel="stylesheet" crossorigin href="/assets/index-D6c6TU0y.css" media="print" data-hub-css>']);
     expect(html).toContain('<link rel="preload" as="style" crossorigin href="/assets/index-D6c6TU0y.css">');
@@ -44,6 +44,16 @@ describe("the first sign of life", () => {
     expect(withFirstSign(shell, { headers: { "user-agent": "curl/8.9", accept: "*/*" } })).toBe(shell);
     expect(withFirstSign(shell, opening("Mozilla/5.0 Chrome/140", { "sec-fetch-mode": "cors" }))).toBe(shell);
     expect(withFirstSign(shell, opening("Mozilla/5.0 Chrome/140", { "sec-fetch-mode": "navigate" }))).not.toBe(shell);
+  });
+
+  it("stands half a screen below the header, and in the middle where there is none", () => {
+    const placeholder = (html: string) => html.match(/<div class="loading-placeholder"[^>]*>/)![0];
+    expect(placeholder(withFirstSign(shell, PERSON))).not.toContain("--head");
+    expect(placeholder(withFirstSign(shell, PERSON, { bare: true }))).toContain('style="--head:0px"');
+    // One screen tall: with more, an early swipe took the header away.
+    expect(shell).toMatch(/\.loading-placeholder \{[^}]*min-height: 100vh;/);
+    // No border for the stylesheet to take away, which shows for a frame with less motion asked for.
+    expect(shell).toContain(".loading-placeholder * { border: 0 solid; }");
   });
 
   it("needs the shell's stylesheet and its place", () => {

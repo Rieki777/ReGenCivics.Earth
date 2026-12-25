@@ -26,8 +26,8 @@ const PLACEHOLDER = /<div class="loading-placeholder"[^>]*><\/div>/;
 /** The hub's own stylesheet, as the build writes it. */
 const STYLESHEET = /<link rel="stylesheet" crossorigin href="(\/assets\/index-[\w-]+\.css)">/;
 
-/** The shell with its first sign of life, or the shell as it was. */
-export function withFirstSign(html: string, req: { headers: Request["headers"] }, draw: () => number = Math.random): string {
+/** The shell with its first sign of life, or the shell as it was. `bare`: the page has no header to stand below. */
+export function withFirstSign(html: string, req: { headers: Request["headers"] }, { bare = false, draw = Math.random }: { bare?: boolean; draw?: () => number } = {}): string {
   const sheet = html.match(STYLESHEET)?.[1];
   // Without the built stylesheet (dev) or the placeholder there is nothing to put it on.
   if (!sheet || !PLACEHOLDER.test(html) || !isPageLoad(req) || isReader(String(req.headers["user-agent"] ?? ""))) return html;
@@ -43,6 +43,6 @@ export function withFirstSign(html: string, req: { headers: Request["headers"] }
       // Without scripts nothing is on its way.
       `<noscript><link rel="stylesheet" href="${sheet}"><style>#${FIRST_QUOTE_ID}{display:none}</style></noscript>`,
     ].join("\n    "))
-    .replace(PLACEHOLDER, () => `<div class="loading-placeholder" id="${FIRST_QUOTE_ID}" data-quote="${n}" data-nosnippet><div>${sign}</div></div>
+    .replace(PLACEHOLDER, () => `<div class="loading-placeholder" id="${FIRST_QUOTE_ID}" data-quote="${n}" data-nosnippet${bare ? ' style="--head:0px"' : ""}><div>${sign}</div></div>
       <script nonce="{{NONCE}}">document.querySelectorAll("#${FIRST_QUOTE_ID} svg").forEach(function(s){s.getAnimations&&s.getAnimations().forEach(function(a){a.startTime=0})})</script>`);
 }

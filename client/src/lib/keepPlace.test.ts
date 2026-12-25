@@ -74,6 +74,32 @@ it("is for that page and for once, and not for somebody near the top", () => {
   expect(goBackToPlace()).toBeNull();
 });
 
+it("goes by the words that stood there, when the page above them has another height now", () => {
+  const passage = (text: string, top: () => number) => {
+    const p = document.createElement("p");
+    p.textContent = text;
+    p.getBoundingClientRect = () => ({ top: top(), height: 60 }) as DOMRect;
+    return p;
+  };
+  // Left at 3,000 with the second passage 120px down the screen. Its picture isn't back yet: it stands 400px higher.
+  let above = 0;
+  const main = document.body.appendChild(document.createElement("main"));
+  main.append(passage("She is a regenerative pirate ship.", () => 2_000 - window.scrollY), passage("You come aboard by booking a voyage.", () => 3_120 - above - window.scrollY));
+  scrolledTo(3_000);
+  keepPlace();
+  scrolledTo(0);
+  above = 400;
+  height = 9_000;
+  goBackToPlace();
+  expect(went()).toEqual([2_600]);
+  // The picture is there: the words stay where they are on the screen.
+  scrolledTo(2_600);
+  above = 0;
+  grow();
+  expect(went()).toEqual([2_600, 3_000]);
+  main.remove();
+});
+
 it("gives up on a page that doesn't get tall enough while somebody looks at it", () => {
   scrolledTo(3_000);
   keepPlace();

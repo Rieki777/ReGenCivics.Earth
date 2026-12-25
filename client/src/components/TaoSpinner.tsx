@@ -132,7 +132,8 @@ export function quoteShownFor(): number {
  * What a wait looks like: the turning seed over a quote. The server draws the
  * first one before any stylesheet has come, so all of its look is written on
  * the elements, and its letters are ones every device has: a quote in a font
- * that is still on its way would change its shape under the reader's eyes.
+ * that is still on its way would change its shape under the reader's eyes. In
+ * rem, so they grow with the text size somebody has set for themselves.
  */
 const SERIF = 'Georgia, "Iowan Old Style", "Times New Roman", serif';
 /** Heard, not seen: a quote out of nowhere tells a screen reader user nothing about the wait. */
@@ -151,14 +152,14 @@ export function SeedAndQuote({ size, quote, showQuote = true, faded = false, onF
       <div style={{ color: "#7dd87d", margin: "0 auto 20px" }}><SeedOfLifeSpinner size={size} /></div>
       {showQuote && (
         // One width and no padding: the stylesheet measures boxes the other way, and the lines would break anew as it arrives.
-        <div style={{ width: "min(352px, calc(100vw - 48px))", margin: "0 auto" }}>
+        <div style={{ width: "min(22rem, calc(100vw - 48px))", margin: "0 auto" }}>
           <p
-            style={{ ...fade, margin: 0, color: "rgba(255,255,255,0.88)", font: `italic 400 17px/1.6 ${SERIF}` }}
+            style={{ ...fade, margin: 0, color: "rgba(255,255,255,0.88)", font: `italic 400 1.0625rem/1.6 ${SERIF}` }}
             onTransitionEnd={onFaded}
           >
             "{quote.text}"
           </p>
-          <p style={{ ...fade, margin: "10px 0 0", color: "#9de89d", font: `400 13px/1.4 ${SERIF}`, letterSpacing: "0.04em" }}>
+          <p style={{ ...fade, margin: "10px 0 0", color: "#9de89d", font: `400 0.8125rem/1.4 ${SERIF}`, letterSpacing: "0.04em" }}>
             {quote.attribution}
           </p>
         </div>
@@ -235,7 +236,11 @@ export function TaoSpinner({
 
   if (fullPage) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-[#0d2818] to-[#1a472a]">
+      // The whole row it sits in, or its shading ends beside the quote. On a phone
+      // held sideways as tall as the room between the header and the bar at the
+      // foot: three places draw this wait (the server's in client/index.html,
+      // HeroPageLoader), and all three put the quote on the same spot.
+      <div className="w-full min-h-screen [@media(max-height:460px)]:min-h-[calc(100vh-8rem-1px)] flex items-center justify-center bg-gradient-to-b from-[#0d2818] to-[#1a472a]">
         {content}
       </div>
     );
