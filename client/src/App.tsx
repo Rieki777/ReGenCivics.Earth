@@ -431,6 +431,7 @@ function Router() {
       <Route path={"/projects"}><Redirect to="/campaigns" /></Route>
       <Route path={"/investor-contact"}><Redirect to="/investor/contact" /></Route>
       <Route path={"/about"}><Redirect to="/team" /></Route>
+      <Route path={"/signin"}><Redirect to="/sign-in" /></Route>
       <Route path={"/compare-projects"}><EB><ProjectComparison /></EB></Route>
       <Route path={"/profile"}><EB><PlayerProfile /></EB></Route>
       <Route path={"/profile/:handle"}><EB><PlayerProfileByHandle /></EB></Route>

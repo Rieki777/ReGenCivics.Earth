@@ -387,6 +387,10 @@ const GARDENER_FIELD_KEYS: Array<keyof FormData> = [
  * the page around her. She is never given a date, so she must never name one:
  * with sessions ahead or none set, she would have made a time up.
  */
+/** True because of server/lib/public-projects.ts. Change the two together. */
+export const WHO_SEES_AN_APPLICATION =
+  "Our team reads your application. If your project is accepted, what you wrote about the land, the people and how you work together also shows on our map. What you wrote about money, and your notes to us, stay with our team.";
+
 export function gardenerContext(intake: IntakeStatus, calls: SeasonPhase): string {
   const noDates = calls === "paused" ? LIVE_PAUSE_NOTICE.heading : calls === "between" ? "Season 2's next live sessions" : null;
   return [
@@ -398,6 +402,7 @@ export function gardenerContext(intake: IntakeStatus, calls: SeasonPhase): strin
       : []),
     "Dates and times of the live sessions are at regencivics.earth/schedule. Send people there, and never name one yourself.",
     "If a project is picked, the team commits about one day a week during the season.",
+    `Who sees the answers: ${WHO_SEES_AN_APPLICATION}`,
     "Projects at any stage are welcome: ecovillages, food forests, intentional communities, regenerative farms.",
     "After the talk, the review screen also lets them pin the land on the map, add website and video links, and attach documents.",
   ].join(" ");
@@ -538,8 +543,9 @@ const PinIntro = memo(function PinIntro() {
         Pin Your Project on the Map
       </Label>
       <p className="text-sm text-[#1a472a]/80 mb-3">
-        Click on the map to place your project pin, or enter coordinates manually below.
-        Your project will appear on our interactive globe map!
+        Click on the map to place your project's pin, or enter coordinates by hand below.
+        Once you submit, our globe map shows the pin with your project's name, its place,
+        your website and the first lines of your vision.
       </p>
 
       {/* Place search + Interactive Google Maps Picker */}
@@ -1994,6 +2000,9 @@ export default function Apply() {
                 </p>
                 <p className="text-[#1a472a] text-sm safe-prose">
                   By submitting this application, you agree that, if picked, you'll participate in ReGen Civics next Season and commit to the time requirements (1 day / week) outlined in the program. Or, let us know ASAP if you're not going to be able to participate, so we can offer to another project if you were to be selected.
+                </p>
+                <p className="text-[#1a472a] text-sm safe-prose mt-2">
+                  {WHO_SEES_AN_APPLICATION}
                 </p>
               </div>
             </div>

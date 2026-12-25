@@ -8,7 +8,7 @@ import { SeedOfLifeSpinner } from "./SeedOfLifeSpinner";
 /**
  * What people read while they wait. Every line was looked up on 2026-12-25,
  * in the book it comes from where that could be found, and the note beside it
- * says where. Of the seventy that stood here, sixteen carried a wrong name or
+ * says where. Of the seventy that stood here, seventeen carried a wrong name or
  * chapter ("We are the ones we have been waiting for" is June Jordan's), and
  * six had lost their author's own wording. Seventeen are gone: twelve nobody
  * could be shown to have said, and five that were by somebody else entirely.
@@ -55,9 +55,9 @@ export const taoQuotes = [
   { text: "All flourishing is mutual.", attribution: "Robin Wall Kimmerer" }, // The Serviceberry; Braiding Sweetgrass
   { text: "We are showered every day with gifts, but they are not meant for us to keep.", attribution: "Robin Wall Kimmerer" }, // Braiding Sweetgrass, p. 104
   { text: "The quieter you become, the more you can hear.", attribution: "Ram Dass" }, // Be Here Now
+  { text: "We are here to awaken from the illusion of separateness.", attribution: "Ram Dass and Paul Gorman" }, // How Can I Help?, 1985; often given to Thich Nhat Hanh, whose books don't have it
   { text: "The present moment is the only moment available to us, and it is the door to all moments.", attribution: "Thich Nhat Hanh" }, // Cultivating the Mind of Love
   { text: "The most precious gift we can offer anyone is our attention.", attribution: "Thich Nhat Hanh" }, // Parallax Press; Living Buddha, Living Christ, ch. 2
-  { text: "We are here to awaken from the illusion of our separateness.", attribution: "Thich Nhat Hanh" }, // Plum Village, How to Connect
   { text: "When you plant lettuce, if it does not grow well, you do not blame the lettuce. You look for the reason.", attribution: "Thich Nhat Hanh" }, // Peace Is Every Step
   { text: "The most radical thing any of us can do at this time in history is to be fully present to what is happening in the world.", attribution: "Joanna Macy" }, // to Dahr Jamail, 2006
   { text: "In every walk with nature, one receives far more than they seek.", attribution: "John Muir" }, // Steep Trails; he wrote "he seeks"
@@ -71,7 +71,7 @@ export const taoQuotes = [
   { text: "It always seems impossible until it's done.", attribution: "Proverb" }, // older than Nelson Mandela
   // Other voices
   { text: "We are the ones we have been waiting for.", attribution: "June Jordan" }, // Poem for South African Women, 1978
-  { text: "We do not walk alone. Great Being walks beside us.", attribution: "Polingaysi Qoyawayma, Hopi" }, // No Turning Back, 1964
+  { text: "We do not walk alone. Great Being walks beside us.", attribution: "Sevenka Qoyawayma, Hopi" }, // her daughter Polingaysi wrote it down in No Turning Back, 1964
   { text: "The real voyage of discovery consists not in seeking new landscapes, but in having new eyes.", attribution: "Marcel Proust" }, // La Prisonnière, shortened
   { text: "In the sweetness of friendship let there be laughter and sharing of pleasures.", attribution: "Kahlil Gibran" }, // The Prophet
   { text: "There is a vitality, a life force, an energy, a quickening that is translated through you into action.", attribution: "Martha Graham" }, // to Agnes de Mille

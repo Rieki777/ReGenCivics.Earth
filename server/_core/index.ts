@@ -50,7 +50,6 @@ import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { LEARN_SLUGS } from "@shared/learnContent";
 import { redirectFor } from "@shared/redirects";
-import { projectPathForApplication } from "@shared/projectKey";
 import { campaignRedirectMiddleware } from "../lib/campaign-redirect";
 import { publicProjectPaths } from "../lib/project-page";
 import { registerTrackingRoutes } from "../trackingRoutes";
@@ -942,42 +941,23 @@ async function startServer() {
   // ── Federation: public project directory (Phase C2, improvement 11) ─────────
   // GET /api/federation/projects.json — the machine-readable directory partner
   // networks fetch (GEN, OpenCivics, BioFi, the Ethereum localism cluster).
-  // Public data only: the same visibility statuses as publicDetail, a
-  // whitelisted field set, and the impact summary via publicImpactSummary()
-  // (shared/impact.ts decides what is public; nothing personal). Cached.
+  // Public data only: accepted projects, a short list of fields
+  // (server/lib/public-projects.ts), and the impact summary via
+  // publicImpactSummary() (shared/impact.ts; nothing personal). Cached.
   // Deeper partner handoffs wait for the Federation Bridge (ADR in
   // .ai/docs/DECISIONS.md); this endpoint is read-only surface area.
   app.get("/api/federation/projects.json", async (_req, res) => {
     try {
       const { cacheGet, cacheSet } = await import("../cache");
-      const CACHE_KEY = "federation:projects";
+      const CACHE_KEY = "federation:projects:accepted";
       const cached = await cacheGet<object>(CACHE_KEY);
       if (cached) {
         res.setHeader("Access-Control-Allow-Origin", "*");
         return res.json(cached);
       }
       const db = await import("../db");
-      const { parseImpactData, publicImpactSummary } = await import("@shared/impact");
-      const allApps = await db.getAllApplications();
-      const visibleStatuses = ["submitted", "under_review", "approved", "active"];
-      const projects = allApps
-        .filter((app: any) => visibleStatuses.includes(app.status ?? ""))
-        .map((app: any) => ({
-          id: app.id,
-          name: app.projectName,
-          projectType: app.projectType,
-          location: app.location ?? null,
-          country: app.country ?? null,
-          websiteUrl: app.websiteUrl ?? null,
-          videoUrl: app.videoUrl ?? null,
-          // Only URLs that resolve, per SHIPPED_LOG. An approved or active
-          // project has a public project page (/project/:key, 2026-09-24);
-          // one still in review has none yet, so it keeps the map link.
-          profileUrl: app.status === "approved" || app.status === "active"
-            ? `https://regencivics.earth${projectPathForApplication(app.id, app.projectName ?? "")}`
-            : "https://regencivics.earth/map",
-          impact: publicImpactSummary(parseImpactData(app.impactData)),
-        }));
+      const { federationProjects } = await import("../lib/public-projects");
+      const projects = federationProjects(await db.getAllApplications());
       const payload = {
         network: "ReGen Civics",
         description:

@@ -26,6 +26,7 @@ import type { TrpcContext } from "../_core/context";
 import { parseProjectKey, projectPathForApplication, projectPathForCampaign, projectPathForCampaignFocus, projectRefFor } from "../../shared/projectKey";
 import { canStewardApplication, canStewardCampaign, isPublicCampaign, stewardsAskedOnce, type StewardIdsOf } from "./project-steward";
 import { isAdminUser } from "./public-projection";
+import { isPublicProject } from "../../shared/projectStatus";
 import { suggestAlternatives } from "./campaign-suggest";
 import { buildCampaignView, progressSummariesFor } from "../routes/campaigns";
 import { buildStewardQueue } from "../../shared/stewardQueue";
@@ -177,7 +178,7 @@ export async function resolveProjectPage({ key, user, focusId }: { key: string; 
   // A project has a public page once its application passed review, or
   // once it has a campaign the viewer may see. A submitted or in-review
   // application with nothing live has no public page yet.
-  const appPublic = !!app && (app.status === "approved" || app.status === "active");
+  const appPublic = isPublicProject(app?.status);
   if (!appPublic && visible.length === 0 && !isSteward) throw notFound();
 
   // Whether the signed-in viewer follows this project (build spec
