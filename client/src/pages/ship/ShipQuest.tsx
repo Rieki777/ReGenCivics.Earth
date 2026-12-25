@@ -151,7 +151,7 @@ export default function ShipQuest() {
   }
 
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO title="The ReGen Ship Quest" description="Earn points with actions that grow the movement, climb the quest board, and raise a crew card so friends can gift your rented week aboard the ReGen Ship." url="/ship/quest" image="/images/ship/ship-quest-banner.jpg" />
       <ShipNavRow current="/ship/quest" />
 
@@ -160,7 +160,7 @@ export default function ShipQuest() {
         <img {...firstPicture("/ship/quest")} alt="A trail across Cascadia toward the coast under a rainbow." className="absolute inset-0 -z-10 h-full w-full object-cover" />
         <div className="absolute inset-0 -z-10 bg-black/45" />
         <div className="max-w-3xl mx-auto px-4 py-16 text-white">
-          <p data-reveal className="uppercase tracking-widest text-sm font-semibold text-[#ffd700] mb-3">The ReGen Ship Quest</p>
+          <p data-reveal className="inline-block rounded-full bg-black/60 px-3 py-1 uppercase tracking-widest text-sm font-semibold text-[#ffd700] mb-3">The ReGen Ship Quest</p>
           <h1 data-reveal data-reveal-delay="80" className="text-4xl md:text-5xl font-bold mb-4 drop-shadow-lg">Grow the movement. Climb the board.</h1>
           <p data-reveal data-reveal-delay="160" className="text-lg text-white drop-shadow">Every action earns points on a public board. Raise your crew card whenever you like, and friends can gift you your rented week aboard.</p>
         </div>

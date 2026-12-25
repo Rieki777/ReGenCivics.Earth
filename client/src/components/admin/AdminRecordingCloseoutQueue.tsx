@@ -345,9 +345,10 @@ export function AdminRecordingCloseoutQueue() {
                           type="date"
                           defaultValue={row.dueDate ?? ""}
                           className={`h-9 text-xs w-[9.5rem] ${
-                            row.overdue ? "border-amber-400 bg-amber-50" : ""
+                            row.overdue ? "border-amber-700 bg-amber-50" : ""
                           }`}
                           aria-label={`Due date for ${row.title}`}
+                          aria-describedby={row.overdue ? `closeout-overdue-${row.id}` : undefined}
                           onBlur={(e) => {
                             const next = e.target.value || null;
                             if (next === (row.dueDate ?? null)) return;
@@ -358,8 +359,8 @@ export function AdminRecordingCloseoutQueue() {
                           }}
                         />
                         {row.overdue && (
-                          <p className="text-[10px] font-semibold text-amber-800 mt-1 inline-flex items-center gap-1">
-                            <AlertTriangle className="w-3 h-3" /> Overdue
+                          <p id={`closeout-overdue-${row.id}`} className="text-[10px] font-semibold text-amber-800 mt-1 inline-flex items-center gap-1">
+                            <AlertTriangle className="w-3 h-3" aria-hidden="true" /> Overdue
                           </p>
                         )}
                       </td>
@@ -376,7 +377,7 @@ export function AdminRecordingCloseoutQueue() {
                         </Button>
                         <a
                           href={row.eventsHref}
-                          className="flex items-center gap-1 text-[11px] text-[#1a472a] hover:underline"
+                          className="flex min-h-6 pointer-coarse:min-h-11 items-center gap-1 text-[11px] text-[#1a472a] hover:underline"
                         >
                           Events <ExternalLink className="w-3 h-3" />
                         </a>

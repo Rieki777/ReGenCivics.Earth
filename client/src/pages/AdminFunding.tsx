@@ -44,6 +44,7 @@ import { KernelPanel } from "@/components/admin/funding/KernelPanel";
 import { CoopInterestPanel } from "@/components/admin/funding/CoopInterestPanel";
 import {
   AlertTriangle,
+  Check,
   ChevronDown,
   ChevronRight,
   Copy,
@@ -100,7 +101,7 @@ const STATUS_LABEL: Record<AppStatus, string> = {
  * matter for the same reason, since the inherited foreground is a light token.
  */
 const FIELD_CLASS =
-  "[color-scheme:light] w-full rounded-md border border-[#1a472a]/30 bg-white " +
+  "[color-scheme:light] w-full rounded-md border border-[#1a472a]/60 bg-white " +
   "text-[#1a472a] dark:text-[#1a472a] dark:bg-white " +
   "placeholder:text-[#1a472a]/75 dark:placeholder:text-[#1a472a]/75 " +
   "px-2.5 py-2 text-base md:text-sm pointer-coarse:min-h-11 " +
@@ -159,12 +160,14 @@ function ViewTabs({ view, onChange }: { view: FundingView; onChange: (v: Funding
             role="tab"
             aria-selected={active}
             onClick={() => onChange(v.id)}
-            className={`rounded-full border px-4 py-1.5 text-sm font-semibold pointer-coarse:min-h-11 ${
+            className={`inline-flex items-center gap-1 rounded-full border px-4 py-1.5 text-sm font-semibold pointer-coarse:min-h-11 ${
               active
                 ? "bg-[#1a472a] text-white border-[#1a472a]"
                 : "bg-white text-[#1a472a] border-[#1a472a]/30 hover:bg-[#1a472a]/5"
             }`}
           >
+            {/* The chosen view carries a tick, not only a colour. */}
+            {active && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
             {v.label}
           </button>
         );
@@ -491,7 +494,7 @@ export default function AdminFunding() {
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Name, notes, entity, next action"
+                  placeholder="Name, notes, next action"
                   aria-label="Search funders"
                   className={`${FIELD_CLASS} pl-8`}
                 />

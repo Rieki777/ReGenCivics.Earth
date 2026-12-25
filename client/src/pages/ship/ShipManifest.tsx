@@ -223,7 +223,7 @@ function InventoryOverview() {
   }, [items]);
 
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO
         title="The ReGen Ship — Inventory"
         description="Everything aboard the ReGen Ship and where she keeps it: the full inventory of the 2006 Fleetwood Revolution LE land yacht."
@@ -231,7 +231,7 @@ function InventoryOverview() {
       />
 
       <ShipSection className="pt-10 pb-4">
-        <Link href="/ship" className="text-sm text-[#2f5d3a] dark:text-[#ffd700] font-semibold hover:underline">← Back to the ship</Link>
+        <Link href="/ship" className="inline-flex min-h-6 pointer-coarse:min-h-11 items-center text-sm text-[#2f5d3a] dark:text-[#ffd700] font-semibold hover:underline">← Back to the ship</Link>
         <ShipEyebrow>The manifest</ShipEyebrow>
         <h1 className="text-3xl md:text-4xl font-bold mb-3 flex items-center gap-2">
           <Package className="w-7 h-7 text-[#2f5d3a] dark:text-[#ffd700]" /> What&apos;s aboard the ship
@@ -410,7 +410,7 @@ function InventoryDetail({ slug }: { slug: string }) {
   const m = item ? meta(item.category) : meta("comfort");
 
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO
         title={item ? `${item.name} — Ship's Inventory` : "Ship's Inventory"}
         description={item?.description || "A kit aboard the ReGen Ship and what is inside it."}

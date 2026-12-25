@@ -224,7 +224,7 @@ export default function ShipMap() {
   const d = detail.data;
 
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO title="The Sea Chart" description="Springs, waterfalls, food forests, free boondocks, and the land projects regenerating Cascadia. Chart your voyage." url="/ship/map" />
       <ShipNavRow current="/ship/map" />
 

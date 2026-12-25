@@ -120,7 +120,7 @@ function WinterHostForm() {
 
 export default function ShipWinter() {
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO
         title="Winter Anchorage"
         description="Off-season, the ReGen Ship becomes stationary sanctuary housing at a host land project. Host it, earn a share."

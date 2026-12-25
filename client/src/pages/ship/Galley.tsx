@@ -182,7 +182,7 @@ export default function Galley() {
   const crews = trpc.ship.galley.publicFeed.useQuery(undefined, { staleTime: 60_000 });
 
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO
         title="The Galley"
         description="Cook what you gather. The ReGen Ship's cookbook, two dietary tracks, and a remixer that turns your market haul into living food."
