@@ -2082,6 +2082,26 @@ export const STORIES: Record<string, Story> = {
             </svg>
           </button>
         </div>
+        {/* Something meant to stay in view: sticky inside a box that clips and
+            never scrolls (it can't hold) beside sticky inside a box that
+            scrolls; and sticky to the page while taller than the screen
+            beside a short one. Each sits in a parent of its own height, so
+            nothing here moves while the story is read. */}
+        <div className="flex gap-3">
+          <div className="h-24 w-48 overflow-hidden border border-[#1a472a]">
+            <p className="sticky top-0 bg-white px-2 text-sm text-[#1a472a]">Bad: sticky in a box that never scrolls</p>
+          </div>
+          <div className="h-24 w-48 overflow-y-auto border border-[#1a472a]" tabIndex={0} aria-label="A box that scrolls">
+            <p className="sticky top-0 bg-white px-2 text-sm text-[#1a472a]">Good: sticky in a box that scrolls</p>
+            <div className="h-48" />
+          </div>
+        </div>
+        <div className="h-[110vh] w-48">
+          <div className="sticky top-0 h-full border border-[#1a472a] px-2 text-sm text-[#1a472a]">Bad: sticky and taller than the screen</div>
+        </div>
+        <div className="h-10 w-48">
+          <div className="sticky top-0 h-full border border-[#1a472a] px-2 text-sm text-[#1a472a]">Good: sticky and short</div>
+        </div>
         {/* A control under something of its own page, beside one that is over
             it, and a link folded away where nobody sees it. */}
         <div className="relative h-20 w-64 border">

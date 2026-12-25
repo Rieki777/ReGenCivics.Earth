@@ -1506,8 +1506,9 @@ export default function CreateCampaign() {
           </p>
         </div>
         
-        {/* Live Total Tracker */}
-        <div className="sticky top-20 z-40 bg-white/95 backdrop-blur-sm rounded-2xl p-4 mb-6 border border-[#7dd87d]/30 shadow-lg">
+        {/* Live Total Tracker. It stays in view from md up; on a phone it
+            would take a quarter of the screen, so there it stays in place. */}
+        <div className="md:sticky md:top-4 z-40 bg-white/95 backdrop-blur-sm rounded-2xl p-4 mb-6 border border-[#7dd87d]/30 shadow-lg">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               <div className="flex flex-col gap-1">

@@ -644,8 +644,12 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
         />
       )}
 
-      {/* Mobile sticky toolbar — bottom, only on mobile */}
-      <div className="sm:hidden flex gap-0.5 p-1.5 border-t border-white/10 flex-wrap items-center overflow-x-auto sticky bottom-0 bg-[#1a472a]/95 backdrop-blur-sm rounded-b-lg">
+      {/* Phone toolbar, at the editor's foot. While a long post is read it
+          holds just above the site's bottom bar (64px, its border and the
+          safe area); at bottom-0 it would sit behind that bar. With the
+          keyboard open both stay behind the keyboard, and the toolbar shows
+          at the editor's own foot. */}
+      <div className="sm:hidden flex gap-0.5 p-1.5 border-t border-white/10 flex-wrap items-center overflow-x-auto sticky bottom-[calc(4rem+1px+env(safe-area-inset-bottom,0px))] bg-[#1a472a]/95 backdrop-blur-sm rounded-b-lg">
         <ToolbarContents {...toolbarProps} />
       </div>
 

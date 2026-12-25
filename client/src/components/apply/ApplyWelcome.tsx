@@ -52,7 +52,7 @@ export function ApplyWelcome({
       </div>
 
       <div className="relative mx-auto grid max-w-6xl gap-10 px-5 pb-16 pt-8 md:px-8 md:pt-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-14 lg:pt-20">
-        <header className="self-start lg:sticky lg:top-28">
+        <header className="self-start lg:sticky lg:top-8">
           {pill}
           <h1 className="mt-4 text-3xl font-bold leading-[1.15] text-white sm:text-4xl lg:text-5xl" style={display}>
             {title}
