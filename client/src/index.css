@@ -3793,6 +3793,7 @@ main p a[href]:not(.no-underline) {
 .ship-page .leaflet-container .leaflet-control-attribution a {
   color: #fff;
   text-decoration: underline;
+}
 
 /* Printed, or saved as a PDF, a page has everything on it. A section fades in
    when somebody reads down to it, so /season2 printed unread was 18 empty
