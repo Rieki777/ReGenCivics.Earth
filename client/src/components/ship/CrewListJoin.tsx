@@ -4,6 +4,7 @@
  * it can't be sent the form stays and says so.
  */
 import { useState } from "react";
+import { Check, Plus } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -58,17 +59,23 @@ export function CrewListJoin({ source = "week_card" }: { source?: string }) {
       <h3 className="font-semibold text-lg mb-1">Weeks filling up? Join the crew list</h3>
       <p className="text-sm text-muted-foreground mb-3">We'll send word when a week opens for you. One short note at a time, in the ship's voice.</p>
       <div className="flex flex-wrap gap-2 mb-3">
-        {INTERESTS.map((i) => (
-          <button
-            key={i.key}
-            type="button"
-            onClick={() => toggle(i.key)}
-            aria-pressed={picked.includes(i.key)}
-            className={`rounded-full px-3 py-1 text-sm border transition-colors min-h-9 ${picked.includes(i.key) ? "bg-[#2f5d3a] text-white border-[#2f5d3a]" : "bg-background text-foreground/70 hover:border-[#2f5d3a]"}`}
-          >
-            {i.label}
-          </button>
-        ))}
+        {INTERESTS.map((i) => {
+          const chosen = picked.includes(i.key);
+          // Chosen or not shows in the mark too, for those who can't tell the two greens apart.
+          const Mark = chosen ? Check : Plus;
+          return (
+            <button
+              key={i.key}
+              type="button"
+              onClick={() => toggle(i.key)}
+              aria-pressed={chosen}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm border transition-colors min-h-9 pointer-coarse:min-h-11 ${chosen ? "bg-[#2f5d3a] text-white border-[#2f5d3a]" : "bg-background text-foreground/80 hover:border-[#2f5d3a]"}`}
+            >
+              <Mark className="size-3.5" aria-hidden="true" />
+              {i.label}
+            </button>
+          );
+        })}
       </div>
       <Label htmlFor="crewlist-email" className="text-xs">Your email</Label>
       <div className="flex flex-col sm:flex-row gap-2 mt-1">
