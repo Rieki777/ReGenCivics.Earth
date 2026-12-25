@@ -17,6 +17,12 @@ export interface TocAction {
   href: string;
   icon: React.ElementType;
   external?: boolean;
+  /**
+   * A later action that also sits on the bar, as a round icon after the first
+   * one, its label its name for screen readers. It leaves the menu. Fits at
+   * 320 wide beside the section menu and a short first action.
+   */
+  onBar?: boolean;
 }
 
 interface MobileTableOfContentsProps {
@@ -35,9 +41,11 @@ export function MobileTableOfContents({ sections, fallbackTitle = 'Sections', ac
   const [isOpen, setIsOpen] = useState(() => tappedEarly("sections"));
   const [currentSection, setCurrentSection] = useState<string>('');
   const panelRef = usePanel(isOpen, () => setIsOpen(false));
-  // The first action sits on the bar beside the section menu; the rest are
-  // the menu's last entries.
-  const [primary, ...more] = actions ?? [];
+  // The first action sits on the bar beside the section menu, and so does any
+  // later one marked onBar, as an icon; the rest are the menu's last entries.
+  const [primary, ...rest] = actions ?? [];
+  const iconsOnBar = rest.filter((a) => a.onBar);
+  const more = rest.filter((a) => !a.onBar);
 
   // A jump to a section lands below the header and this bar, not under them
   // (--toc-bar in index.css is the bar's height on a phone, 0 above).
@@ -112,6 +120,22 @@ export function MobileTableOfContents({ sections, fallbackTitle = 'Sections', ac
               </a>
             );
           })()}
+          {iconsOnBar.map((action) => {
+            const Icon = action.icon;
+            return (
+              <a
+                key={action.href}
+                href={action.href}
+                target={action.external ? "_blank" : undefined}
+                rel={action.external ? "noopener noreferrer" : undefined}
+                aria-label={action.external ? `${action.label} (opens in a new tab)` : action.label}
+                title={action.label}
+                className="shrink-0 w-11 h-11 rounded-full border border-[#7dd87d]/50 bg-[#0d2818] text-[#9de89d] hover:bg-[#15331f] transition-colors flex items-center justify-center"
+              >
+                <Icon className="w-5 h-5" aria-hidden="true" />
+              </a>
+            );
+          })}
         </div>
       </div>
 
