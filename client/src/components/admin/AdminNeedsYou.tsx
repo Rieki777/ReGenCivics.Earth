@@ -95,7 +95,7 @@ function StatusDot({ ok, label }: { ok: boolean; label: string }) {
         className={`inline-block w-1.5 h-1.5 rounded-full ${ok ? "bg-emerald-500" : "bg-amber-400"}`}
         aria-hidden
       />
-      <span className="text-[10px] font-medium text-[#1a472a]/75">{label}</span>
+      <span className="text-[10px] font-medium text-[#1a472a]">{label}</span>
     </span>
   );
 }
@@ -211,7 +211,7 @@ export function AdminNeedsYou({
           </span>
         )}
         {fresh && (
-          <span className="text-xs text-[#1a472a]/75 ml-auto tabular-nums" title={data?.generatedAt}>
+          <span className="text-xs text-[#1a472a] ml-auto tabular-nums" title={data?.generatedAt}>
             Updated {fresh}
           </span>
         )}

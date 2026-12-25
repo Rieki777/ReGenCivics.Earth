@@ -80,7 +80,7 @@
             : '/images/backgrounds/fund-mobile-top.webp';
         } else if (p === '/land' || p === '/play' || p === '/ally') {
           // The top of each path's painting: client/src/lib/pathPaintings.ts.
-          href = '/images/backgrounds' + p + (window.matchMedia('(min-width: 768px)').matches ? '-desktop-top.webp' : '-mobile-top.webp');
+          href = '/images/backgrounds' + p + (window.matchMedia('(min-width: 768px)').matches ? '-desktop-top.webp' : '-mobile-top.webp') + (p === '/land' ? '' : '?v=2');
         } else if (p === '/bionomics' || p === '/economy' || p === '/local-food-economy') {
           href = '/blog-hero-bridging-worlds.webp';
         }
@@ -324,13 +324,33 @@
       /* Critical CSS for initial render */
       body { margin: 0; background: #1a472a; }
       #root { min-height: 100vh; }
+      /* The first thing on screen, drawn by server/_core/first-sign.tsx. It
+         stands where the app's own waiting screen will: half a screen down
+         from the header (4rem, its line and a phone's notch; none on a page
+         that fills the screen itself). One screen tall, or an early swipe took
+         the header away before it was there. No box sizes that the stylesheet
+         could change, and its borders from the start: with less motion asked
+         for they are "animated" away, which showed them, thick, for a frame. */
+      html, body, #root, .loading-placeholder, .loading-placeholder * { border: 0 solid; }
       .loading-placeholder {
-        display: flex;
-        align-items: center;
-        justify-content: center;
+        --head: calc(4rem + 1px + env(safe-area-inset-top, 0px));
+        position: relative;
         min-height: 100vh;
-        background: linear-gradient(to bottom, #1a472a, #2d5a3d);
+        background: linear-gradient(to bottom, #0d2818, #1a472a);
       }
+      .loading-placeholder > div {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: calc(var(--head) + 50vh);
+        transform: translateY(-50%);
+        text-align: center;
+      }
+      /* A phone held sideways: between the header and the bar at its foot. */
+      @media (max-height: 460px) { .loading-placeholder > div { top: calc((var(--head) + 100vh - 4rem) / 2); } }
+      .loading-placeholder .animate-seed-spin { animation: seed-spin 3s linear infinite; }
+      @keyframes seed-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .loading-placeholder .animate-seed-spin { animation: none; } }
     </style>
   </head>
 

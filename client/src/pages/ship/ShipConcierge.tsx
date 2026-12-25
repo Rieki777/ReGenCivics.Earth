@@ -94,7 +94,7 @@ export default function ShipConcierge() {
 
   if (mode === "log") {
     return (
-      <PageWrapper>
+      <PageWrapper className="ship-page">
         <SEO title="Log a Planting" description="Log a seed planting aboard the ReGen Ship." url="/ship/concierge" />
         <ShipNavRow />
         <SeedLogMode />
@@ -103,7 +103,7 @@ export default function ShipConcierge() {
   }
 
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO title="The First Mate" description="Ahoy. Let the First Mate chart your voyage through Cascadia." url="/ship/concierge" />
       <ShipNavRow />
       <ShipSection>

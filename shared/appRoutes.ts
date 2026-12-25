@@ -182,6 +182,7 @@ export const APP_ROUTE_PATTERNS: readonly string[] = [
   "/ship/winter",
   "/showcase",
   "/sign-in",
+  "/signin",
   "/socials",
   "/team",
   "/terms-of-use",

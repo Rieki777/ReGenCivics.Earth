@@ -11,6 +11,7 @@ import {
   Plus,
   Clock,
   Bell,
+  Check,
 } from "lucide-react";
 import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
@@ -134,7 +135,7 @@ const EventFormSaveButton = memo(function EventFormSaveButton({
   const missingRequired = useEventFormValue(store, (f) => !f.title || !f.startTime);
   return (
     <Button onClick={onSave} disabled={missingRequired || savePending}
-      className="bg-green-600 hover:bg-green-700 text-white min-h-11">
+      className="bg-[#1a472a] hover:bg-[#2f5d3a] text-white min-h-11">
       {savePending ? <Loader2 size={14} className="animate-spin mr-1" /> : null}
       {isEditing ? 'Save Changes' : 'Create Event'}
     </Button>
@@ -271,8 +272,9 @@ const SeasonRollupForm = memo(function SeasonRollupForm({ sendRollup, rollupPend
       <input
         value={rollupSeason}
         onChange={e => setRollupSeason(e.target.value)}
-        placeholder="Season name (e.g. Season 2)"
-        className="flex-1 bg-white/5 border border-white/45 rounded-lg px-3 py-1.5 text-white text-sm placeholder:text-white/70 focus:outline-none focus:border-[#7dd87d]/50"
+        aria-label="Season name"
+        placeholder="e.g. Season 2"
+        className="min-w-0 flex-1 pointer-coarse:min-h-11 bg-white/5 border border-white/45 rounded-lg px-3 py-1.5 text-white text-sm placeholder:text-white/70 focus:outline-none focus:border-[#7dd87d]/50"
       />
       <button
         onClick={() => {
@@ -282,7 +284,7 @@ const SeasonRollupForm = memo(function SeasonRollupForm({ sendRollup, rollupPend
           }
         }}
         disabled={rollupPending || !rollupSeason.trim()}
-        className="bg-[#7dd87d] hover:bg-[#9de89d] disabled:opacity-50 text-[#1a472a] px-4 py-1.5 rounded-lg font-medium text-sm transition-colors whitespace-nowrap"
+        className="shrink-0 pointer-coarse:min-h-11 bg-[#7dd87d] hover:bg-[#9de89d] disabled:opacity-50 text-[#1a472a] px-4 py-1.5 rounded-lg font-medium text-sm transition-colors whitespace-nowrap"
       >
         {rollupPending ? 'Sending...' : 'Send Rollup'}
       </button>
@@ -373,14 +375,14 @@ const EventAttendanceCard = memo(function EventAttendanceCard({ allEvents }: { a
   const { data: tokenLeaderboard = [] } = trpc.events.tokenLeaderboard.useQuery({ limit: 10 });
 
   return (
-    <Card className="bg-white/5 border border-white/10">
+    <Card className="bg-white border border-[#1a472a]/15">
       <CardHeader className="pb-2">
-        <CardTitle className="text-amber-400 text-sm flex items-center gap-2">
+        <CardTitle className="text-amber-800 text-sm flex items-center gap-2">
           ✦ Event Attendance + $ReGen Token Awards
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <p className="text-white/70 text-xs">
+        <p className="text-[#1a472a]/80 text-xs">
           Mark who actually attended a completed event. Each person earns 33 $ReGen tokens, recorded in the contribution ledger.
         </p>
 
@@ -389,7 +391,7 @@ const EventAttendanceCard = memo(function EventAttendanceCard({ allEvents }: { a
           <select
             value={attendanceEventId ?? ''}
             onChange={e => { setAttendanceEventId(e.target.value ? Number(e.target.value) : null); }}
-            className="flex-1 bg-white/10 text-white text-sm rounded px-3 py-2 border border-white/45"
+            className="flex-1 pointer-coarse:min-h-11 bg-white text-[#1a472a] text-sm rounded px-3 py-2 border border-[#1a472a]/60"
           >
             <option value="">Select an event...</option>
             {allEvents.filter(e => e.status === 'completed' || e.status === 'live').map(e => (
@@ -402,14 +404,14 @@ const EventAttendanceCard = memo(function EventAttendanceCard({ allEvents }: { a
           <div className="space-y-3">
             {/* Current attendance list */}
             {attendanceList.length > 0 && (
-              <div className="bg-white/5 rounded-lg p-3 space-y-2">
-                <p className="text-amber-400 text-xs font-medium">{attendanceList.length} confirmed attendees · {attendanceList.reduce((sum, a: any) => sum + (a.tokensAwarded ?? 0), 0)} $ReGen awarded</p>
+              <div className="bg-[#f0ebe3]/50 rounded-lg p-3 space-y-2">
+                <p className="text-amber-800 text-xs font-medium">{attendanceList.length} confirmed attendees · {attendanceList.reduce((sum, a: any) => sum + (a.tokensAwarded ?? 0), 0)} $ReGen awarded</p>
                 {attendanceList.map((a: any) => (
                   <div key={a.id} className="flex items-center justify-between gap-2">
                     <div>
-                      <span className="text-white text-sm">{a.name || a.email}</span>
-                      {a.name && <span className="text-white/60 text-xs ml-2">{a.email}</span>}
-                      <span className="text-amber-400 text-xs ml-2">+{a.tokensAwarded} $ReGen</span>
+                      <span className="text-[#1a472a] text-sm">{a.name || a.email}</span>
+                      {a.name && <span className="text-[#1a472a]/75 text-xs ml-2">{a.email}</span>}
+                      <span className="text-amber-800 text-xs ml-2">+{a.tokensAwarded} $ReGen</span>
                     </div>
                     <button
                       onClick={() => {
@@ -417,7 +419,7 @@ const EventAttendanceCard = memo(function EventAttendanceCard({ allEvents }: { a
                           removeAttendanceMutation.mutate({ eventId: attendanceEventId, email: a.email });
                         }
                       }}
-                      className="text-white/70 hover:text-red-400 text-xs px-2 py-1 rounded"
+                      className="text-[#1a472a]/80 hover:text-red-700 text-xs px-2 py-1 rounded"
                     >✕</button>
                   </div>
                 ))}
@@ -433,7 +435,7 @@ const EventAttendanceCard = memo(function EventAttendanceCard({ allEvents }: { a
                 markPending={markAttendanceMutation.isPending}
               />
               {markAttendanceMutation.isSuccess && (
-                <p className="text-amber-400 text-xs">
+                <p className="text-amber-800 text-xs">
                   Marked {(markAttendanceMutation.data as any)?.newlyMarked ?? 0} new attendees. {(markAttendanceMutation.data as any)?.tokensAwarded ?? 0} $ReGen awarded.
                 </p>
               )}
@@ -443,13 +445,13 @@ const EventAttendanceCard = memo(function EventAttendanceCard({ allEvents }: { a
 
         {/* $ReGen Leaderboard */}
         {tokenLeaderboard.length > 0 && (
-          <div className="border-t border-white/10 pt-3">
-            <p className="text-white/60 text-xs mb-2">$ReGen Leaderboard (top earners)</p>
+          <div className="border-t border-[#1a472a]/15 pt-3">
+            <p className="text-[#1a472a]/75 text-xs mb-2">$ReGen Leaderboard (top earners)</p>
             <div className="space-y-1">
               {tokenLeaderboard.map((entry: any, i: number) => (
                 <div key={entry.email} className="flex items-center justify-between text-xs">
-                  <span className="text-white/70">#{i + 1} {entry.email}</span>
-                  <span className="text-amber-400 font-medium">{entry.total} $ReGen</span>
+                  <span className="text-[#1a472a]/80">#{i + 1} {entry.email}</span>
+                  <span className="text-amber-800 font-medium">{entry.total} $ReGen</span>
                 </div>
               ))}
             </div>
@@ -631,7 +633,7 @@ export function AdminEventsTab() {
           <p className="text-sm text-[#1a472a]/80">Manage schedule events. Events appear on the Schedule page automatically.</p>
         </div>
         <Button onClick={() => { setShowCreate(true); setEditingId(null); eventForm.set(defaultForm); }}
-          className="bg-green-600 hover:bg-green-700 text-white">
+          className="bg-[#1a472a] hover:bg-[#2f5d3a] text-white">
           <Plus size={14} className="mr-1" /> Add Event
         </Button>
       </div>
@@ -719,12 +721,14 @@ export function AdminEventsTab() {
                       window.history.replaceState(null, "", url.pathname + url.search);
                     } catch { /* history unavailable */ }
                   }}
-                  className={`min-h-11 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
+                  className={`inline-flex min-h-11 items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
                     eventsFilter === value
                       ? "bg-[#1a472a] text-[#7dd87d]"
                       : "bg-[#1a472a]/10 text-[#1a472a] hover:bg-[#1a472a]/15"
                   }`}
                 >
+                  {/* The chosen tab carries a tick, not only a colour. */}
+                  {eventsFilter === value && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
                   {label}
                 </button>
               ))}

@@ -41,7 +41,7 @@ export default function ShipCrew() {
   const hail = crewDoorLink(flags.crewDoorUrl, "hail");
 
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO
         title="Join the crew: the ReGen Pirates"
         description="The ReGen Ship has a crew. They travel to regenerate and plant treasure wherever they sail. Here's the road aboard."

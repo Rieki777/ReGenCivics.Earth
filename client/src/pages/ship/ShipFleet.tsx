@@ -177,7 +177,7 @@ function FleetApplication() {
 
 export default function ShipFleet() {
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO
         title="The ReGen Fleet"
         description="A traveling festival of ships that moves from land project to land project, building homes, planting food forests, and healing waterways."

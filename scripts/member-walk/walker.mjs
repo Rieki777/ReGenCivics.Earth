@@ -15,6 +15,7 @@
  *   - a control was pressed and nothing on the page changed
  *   - an answer took longer than SLOW_MS
  *   - the page is wider than the screen
+ *   - somebody comes back to a page and it isn't at the words they left
  *
  * Every step leaves a picture, and the walk goes on after a failure, so one
  * run says everything that is wrong. A step that cannot make sense without an
@@ -101,6 +102,7 @@ class Person {
   #allowed = [];
   #pending = new Set();
   #requests = 0;
+  #slowLine = false;
 
   constructor({ walk, screen, context, page }) {
     Object.assign(this, { walk, screen, context, page });
@@ -251,13 +253,113 @@ class Person {
   }
 
   #waited(what) {
-    this.#waits.push({ what, ms: Date.now() - this.#actedAt });
+    // On a slow line the wait is the line's, and the step says itself what may take how long.
+    if (!this.#slowLine) this.#waits.push({ what, ms: Date.now() - this.#actedAt });
   }
 
   /** Goes to an address. */
   async open(to) {
     this.#act();
     await this.page.goto(to.startsWith("http") ? to : BASE + to, { waitUntil: "commit" });
+  }
+
+  /** Loads the page again. */
+  async loadsAgain() {
+    this.#act();
+    await this.page.reload({ waitUntil: "commit" });
+  }
+
+  /** Presses the browser's own Back. */
+  async goesBack() {
+    this.#act();
+    await this.page.goBack({ waitUntil: "commit" });
+  }
+
+  /**
+   * Does something on a phone's slow line, with nothing kept from an earlier
+   * page: what a first visitor out on the land has. The numbers are Chrome's
+   * own "Slow 4G".
+   */
+  async onSlowLine(act) {
+    const line = await this.context.newCDPSession(this.page);
+    const speed = (latency, down, up) => line.send("Network.emulateNetworkConditions", { offline: false, latency, downloadThroughput: down, uploadThroughput: up });
+    await line.send("Network.enable");
+    await line.send("Network.setCacheDisabled", { cacheDisabled: true });
+    await speed(150, (1.6 * 1024 * 1024) / 8, (750 * 1024) / 8);
+    this.#slowLine = true;
+    try {
+      await act();
+    } finally {
+      this.#slowLine = false;
+      await speed(0, -1, -1);
+      await line.send("Network.setCacheDisabled", { cacheDisabled: false });
+      await line.detach();
+    }
+  }
+
+  /** Reads down to `share` of the page, a screen at a time, and gives back the words they are at. */
+  async readsTo(share) {
+    await this.page.evaluate(async (share) => {
+      const goal = () => Math.round((document.documentElement.scrollHeight - innerHeight) * share);
+      for (let i = 0; i < 150 && scrollY < goal() - 2; i++) {
+        window.scrollTo({ top: Math.min(goal(), scrollY + innerHeight * 0.8), behavior: "instant" });
+        await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 60)));
+      }
+    }, share);
+    await this.#atRest();
+    const words = await this.page.evaluate(() => {
+      for (const el of document.querySelectorAll("main p, main li, main h2, main h3")) {
+        const { top, height } = el.getBoundingClientRect();
+        const say = el.textContent.trim().replace(/\s+/g, " ").slice(0, 80);
+        if (height > 0 && say.length > 20 && top > 90 && top < innerHeight * 0.7) return { say, top, down: scrollY / innerHeight };
+      }
+      return null;
+    });
+    if (!words) throw new Error("no words began on the screen where they stopped reading");
+    if (words.down < 1) throw new Error("the page is too short to read down");
+    return words;
+  }
+
+  /**
+   * They are at the words they left, within `within` pixels of where those
+   * stood, and stay there while the page's pictures come in. Every reload and
+   * every Back sent readers to the top or somewhere else on a long page, and
+   * no check looked (2026-12-25).
+   */
+  async atTheSameWords({ say, top }, within = 15) {
+    /** How far off the words are now, down as a plus; null when the page doesn't have them. */
+    const off = () => this.page.evaluate(({ say, top }) => {
+      let near = null;
+      for (const el of document.querySelectorAll("main p, main li, main h2, main h3")) {
+        const at = el.getBoundingClientRect();
+        if (!at.height || el.textContent.trim().replace(/\s+/g, " ").slice(0, 80) !== say) continue;
+        if (near === null || Math.abs(at.top - top) < Math.abs(near)) near = Math.round(at.top - top);
+      }
+      return near;
+    }, { say, top }).catch(() => null);
+    const same = (far) => far !== null && Math.abs(far) <= within;
+    const lost = (far, when) => this.#problem("lost place", far === null
+      ? `${when}the words "${say}" are not on the page`
+      : `${when}the words "${say}" stand ${Math.abs(far)} pixels ${far > 0 ? "further down" : "higher"} than they were left`);
+    let far = await off();
+    for (const end = Date.now() + 8000; !same(far) && Date.now() < end; far = await off()) await this.page.waitForTimeout(100);
+    if (!same(far)) return lost(far, "");
+    this.#waited("their place on the page");
+    await this.#atRest();
+    far = await off();
+    if (!same(far)) lost(far, "they were there, and then the page moved: ");
+  }
+
+  /** The pictures asked for so far are in, and the page has kept its height for a while. */
+  async #atRest() {
+    await this.page.waitForLoadState("networkidle", { timeout: 4000 }).catch(() => {});
+    await this.page.evaluate(async () => {
+      const latest = performance.now() + 4000;
+      for (let height = -1, since = performance.now(); performance.now() < latest && performance.now() - since < 600;) {
+        if (document.documentElement.scrollHeight !== height) [height, since] = [document.documentElement.scrollHeight, performance.now()];
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    }).catch(() => {});
   }
 
   /** Waits until it shows, and counts how long that took since the last thing the person did. */

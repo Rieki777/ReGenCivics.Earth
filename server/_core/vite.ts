@@ -1,6 +1,6 @@
 import { ALLIANCE_SHARE } from "../../shared/allianceApplication";
 import { BOUNTIES_META } from "../../shared/bountyCopy";
-import express, { type Express } from "express";
+import express, { type Express, type Request } from "express";
 import { COOP } from "../../shared/fund";
 import { SITE_DESCRIPTION } from "../../shared/siteCopy";
 import fs from "fs";
@@ -16,8 +16,12 @@ import { applyUpShell, getUpPageContent, UP_OG_IMAGE } from "./up-crawler";
 import { upUpgradeShare } from "../lib/upUpgradeShare";
 import { startUpWords, upWordsForPage } from "../lib/upWords";
 import { upFirstPaintHtml } from "./up-first-paint";
+import { withFirstSign } from "./first-sign";
+import { isReader } from "./readers";
+import { withLimit } from "../lib/timeLimit";
 import { hubFirstPaintHeadScript, hubFirstPaintHtml, startAppAfterFirstPaint } from "./hub-first-paint";
 import { COOKIE_NAME } from "@shared/const";
+import { isBareRoute } from "@shared/bareRoutes";
 import { isUpPage, upPageIsPersonal } from "@shared/upMeta";
 import { upAppPath, isUpHostname, UP_ORIGIN, UP_PATH_BASE } from "@shared/upRoutes";
 import { LEARN_SLUGS } from "@shared/learnContent";
@@ -200,6 +204,21 @@ function lowPriorityScripts(html: string): string {
     .replace(/<script type="module"(?![^>]*fetchpriority)/g, '<script type="module" fetchpriority="low"')
     .replace(/<link rel="modulepreload"(?![^>]*fetchpriority)/g, '<link rel="modulepreload" fetchpriority="low"');
 }
+
+/**
+ * How long a page may wait for its words (crawler-content.ts), in milliseconds.
+ *
+ * They are for programs that read a page without running it. Somebody's browser
+ * draws the page itself and shows nothing at all until this answer has begun,
+ * so it takes the words only when they are at hand: opened from California, a
+ * project's page stood white for a second and a half while they were put
+ * together (2026-12-25). They are finished all the same and kept for the next
+ * one who asks. A program waits, but not for a database that has gone, and so
+ * does whatever doesn't say that it is a browser opening a page: a link
+ * preview without a name would lose the page's title.
+ */
+const waitsForWords = (req: { headers: Request["headers"] }): number =>
+  req.headers["sec-fetch-mode"] === "navigate" && !isReader(String(req.headers["user-agent"] ?? "")) ? 100 : 4_000;
 
 /**
  * `buildDir` is for tests. server/not-found-serving.test.ts points it at a
@@ -465,7 +484,8 @@ export function serveStatic(app: Express, buildDir?: string) {
     const nonce = (res.locals.nonce as string) || "";
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "no-store, must-revalidate");
-    res.send(applyNonce(html, nonce));
+    // Most people come to a post from a search or a link, on a phone and for the first time.
+    res.send(applyNonce(withFirstSign(html, req), nonce));
   });
 
   app.use("*", async (_req, res) => {
@@ -618,7 +638,7 @@ export function serveStatic(app: Express, buildDir?: string) {
       };
     } else {
       try {
-        crawlerContent = await resolveCrawlerContent(reqPath);
+        crawlerContent = await withLimit(waitsForWords(_req), () => resolveCrawlerContent(reqPath));
       } catch { /* serve the plain shell on any failure */ }
     }
     if (crawlerContent?.title) meta = { ...meta, title: crawlerContent.title };
@@ -664,9 +684,12 @@ export function serveStatic(app: Express, buildDir?: string) {
         ? withHubFirstPaint(injected, hubFirstPaint)
         : injected;
     // The picture behind the page's first words, asked for along with the page.
-    const first = upPath === null && !isCoreHost(_req.headers.host) && !isNotFound ? firstPictureTag(reqPath, { signedIn: hasSession }) : "";
+    const hub = upPath === null && !isCoreHost(_req.headers.host);
+    const first = hub && !isNotFound ? firstPictureTag(reqPath, { signedIn: hasSession }) : "";
     const withPicture = first ? shaped.replace("</title>", () => `</title>\n    ${first}`) : shaped;
-    const withContent = crawlerContent ? injectCrawlerContent(withPicture, crawlerContent) : withPicture;
+    // Something to see within a second, where the page itself isn't drawn here.
+    const withSign = hub && !hubFirstPaint ? withFirstSign(withPicture, _req, { bare: isBareRoute(reqPath) }) : withPicture;
+    const withContent = crawlerContent ? injectCrawlerContent(withSign, crawlerContent) : withSign;
 
     // Per-request CSP nonce substitution. Same applyNonce helper used
     // by the dedicated /offline.html and / handlers above.

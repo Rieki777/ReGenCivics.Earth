@@ -1465,7 +1465,11 @@ export function installAuditLib() {
           words = document.elementsFromPoint(x, y).find((under) => root.contains(under) && !el.contains(under) && !pinnedBy(under) && wordsAt(under, x, y)) ?? null;
         }
       }
-      if (words) out.push(`floating over words: "${label(el)}" lies over "${label(words)}" while someone reads down; show it only when it's wanted, or move it clear`);
+      // A pinned thing with no name is said by its tag and classes. Miss that
+      // taught this: seven admin tabs reported a "DIV" on phones, which said
+      // nothing about where to look (signed-in walk, 2026-12-25).
+      const who = label(el) === el.tagName ? `${el.tagName.toLowerCase()}.${[...el.classList].slice(0, 6).join(".")}` : label(el);
+      if (words) out.push(`floating over words: "${who}" lies over "${label(words)}" while someone reads down; show it only when it's wanted, or move it clear`);
     }
     return out;
   }
@@ -1667,6 +1671,31 @@ export function installAuditLib() {
   window.__audit.floatingOverWords = floatingOverWords;
   window.__audit.gapAboveBars = gapAboveBars;
   window.__audit.pictureHidden = (n) => !drawnNow(overPictures[n].el);
+  // The page's own scroller: the window, or, when the window can't scroll, the
+  // biggest box that scrolls and fills most of the screen. Miss that taught
+  // this: the admin is a full-height frame that scrolls an inner box, the
+  // passes below scrolled only the window, and so read its first screen three
+  // times; the phone's shortcuts button, which steps aside as someone reads
+  // down, was reported over seven admin tabs (signed-in walk, 2026-12-25).
+  window.__audit.pageScroller = () => {
+    const doc = document.scrollingElement || document.documentElement;
+    if (doc.scrollHeight > innerHeight + 1) return doc;
+    let best = null;
+    for (const el of document.querySelectorAll("body *")) {
+      if (el.clientHeight < innerHeight * 0.6 || el.scrollHeight <= el.clientHeight + 1) continue;
+      const oy = getComputedStyle(el).overflowY;
+      if (oy !== "auto" && oy !== "scroll") continue;
+      if (!best || el.clientHeight * el.clientWidth > best.clientHeight * best.clientWidth) best = el;
+    }
+    return best || doc;
+  };
+  /** Scroll the page's own scroller to y, or to a fraction of the way down (0 to 1). */
+  window.__audit.scrollPage = (y, fraction = false) => {
+    const sc = window.__audit.pageScroller();
+    const top = fraction ? y * (sc.scrollHeight - sc.clientHeight) : y;
+    sc.scrollTo({ top: Math.max(0, top), behavior: "instant" });
+  };
+  window.__audit.scrollsInABox = () => window.__audit.pageScroller() !== (document.scrollingElement || document.documentElement);
 }
 
 /**
@@ -1949,7 +1978,7 @@ export async function runPageChecks(page, rootSel) {
   // Pinned controls come and go with scrolling (the sticky main button shows
   // after 400px), so look for covered ones at the top, middle and foot.
   for (const at of [0, 0.5, 1]) {
-    await page.evaluate((f) => window.scrollTo({ top: f * (document.documentElement.scrollHeight - innerHeight), behavior: "instant" }), at);
+    await page.evaluate((f) => window.__audit.scrollPage(f, true), at);
     await page.waitForTimeout(500);
     failures.push(...(await page.evaluate(() => window.__audit.coveredControls())));
   }
@@ -1959,16 +1988,18 @@ export async function runPageChecks(page, rootSel) {
   // over the words (floatingOverWords).
   {
     const phone = (page.viewportSize()?.width ?? 1280) < 768;
+    // A page that scrolls inside a box (the admin) is read down that box.
+    const inABox = await page.evaluate(() => window.__audit.scrollsInABox());
     const [top, height] = await page.evaluate((sel) => {
       const r = (document.querySelector(sel) || document.body).getBoundingClientRect();
       return [r.top + scrollY, r.height];
     }, rootSel);
-    await page.evaluate((y) => window.scrollTo({ top: Math.max(0, y), behavior: "instant" }), top - 400);
+    await page.evaluate(([y, box]) => (box ? window.__audit.scrollPage(0) : window.scrollTo({ top: Math.max(0, y), behavior: "instant" })), [top - 400, inABox]);
     await page.waitForTimeout(300);
     // Each pinned thing once, with the first words it was found over.
     const named = new Set();
     for (const at of [0.25, 0.5, 0.75]) {
-      await page.evaluate((y) => window.scrollTo({ top: Math.max(0, y), behavior: "instant" }), top + at * Math.max(0, height - 400));
+      await page.evaluate(([y, f, box]) => (box ? window.__audit.scrollPage(f, true) : window.scrollTo({ top: Math.max(0, y), behavior: "instant" })), [top + at * Math.max(0, height - 400), at, inABox]);
       await page.waitForTimeout(600);
       if (phone) {
         for (const f of await page.evaluate((sel) => window.__audit.floatingOverWords(sel), rootSel)) {
@@ -1982,7 +2013,7 @@ export async function runPageChecks(page, rootSel) {
       }
     }
   }
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await page.evaluate(() => { window.__audit.scrollPage(0); window.scrollTo({ top: 0, behavior: "instant" }); });
   await page.waitForTimeout(100);
   return [...new Set(failures)];
 }

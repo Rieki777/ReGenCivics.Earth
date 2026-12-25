@@ -38,6 +38,7 @@ import { beforeAll, describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
 import { APP_ROUTE_PATTERNS } from "@shared/appRoutes";
+import { isAdminRoute } from "@shared/bareRoutes";
 import { pictureAddress, readPictureAddress } from "@shared/pictureAddress";
 import { SITE_ORIGIN } from "@shared/siteContext";
 import { UP_PATH_BASE, UP_ROUTE_PATTERNS } from "@shared/upRoutes";
@@ -777,9 +778,8 @@ describe("client/public/robots.txt: every closed path is a real place", () => {
 });
 
 describe("client/public/robots.txt: it closes the admin area and eight member screens, and no other page", () => {
-  // The admin area, as the app itself draws its edge.
-  const isAdminPage = (pattern: string): boolean =>
-    pattern === "/admin" || pattern.startsWith("/admin/") || pattern === "/admin-create";
+  // The admin area, by the app's own rule.
+  const isAdminPage = isAdminRoute;
   // Screens for a person's own messages, applications, notifications and
   // settings, a land project's Village profile, and the form for a new forum
   // post. None holds words for anyone else. A signed-out visitor gets a line
@@ -803,10 +803,10 @@ describe("client/public/robots.txt: it closes the admin area and eight member sc
   ];
 
   it("draws the admin area where the app draws it", () => {
-    // If App.tsx moves this edge, look at the Disallow lines again.
-    expect(read("client/src/App.tsx")).toContain(
-      'return path === "/admin" || path.startsWith("/admin/") || path === "/admin-create";',
-    );
+    // One rule for the app and for this test. If the app stops using it, look at the Disallow lines again.
+    expect(read("client/src/App.tsx")).toMatch(/import \{[^}]*\bisAdminRoute\b[^}]*\} from "@shared\/bareRoutes";/);
+    expect(read("client/src/App.tsx")).toMatch(/= isAdminRoute\(location\)/);
+    expect(["/admin", "/admin/funding", "/admin-create", "/administration", "/"].map(isAdminPage)).toEqual([true, true, true, false, false]);
   });
 
   it("closes every admin page and the member screens, and nothing else the app routes", () => {

@@ -3762,3 +3762,55 @@ main p a[href]:not(.no-underline) {
     display: none;
   }
 }
+
+/* The ship pages (client/src/pages/ship, wrapper class ship-page) sit on a
+   lighter green than the rest of the site, about #1a492a. The site's quiet
+   grey read 3.9:1 on it, the field edges 2.2:1, and placeholders on the
+   fields' 30% wash about 3:1, on every ship page (live audit, signed in,
+   2026-12-25). Here the grey is lighter (5.9:1 on the ground, 4.8:1 on the
+   gold month tile), and fields sit a shade darker than the ground with a
+   3.7:1 edge, which puts placeholders over 7:1. Focus and error borders keep
+   their own colours. */
+.dark .ship-page {
+  --muted-foreground: oklch(0.82 0.03 85);
+}
+/* Native selects keep their own ground: some systems paint the option list
+   with it, and a see-through wash there would sit on white. */
+.dark .ship-page :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="file"], [type="color"]), textarea, [data-slot="select-trigger"]) {
+  background-color: rgb(0 0 0 / 0.25);
+}
+.dark .ship-page :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="file"], [type="color"]), textarea, select, [data-slot="select-trigger"]):not(:focus, [aria-invalid="true"]) {
+  border-color: oklch(0.68 0.05 145);
+}
+
+/* Leaflet's own credit line on the ship maps: its "Leaflet" link took the
+   page's link colour with no underline over the map (3.2:1, and set apart by
+   colour alone). Dark ground, white words, underlined links. */
+.ship-page .leaflet-container .leaflet-control-attribution {
+  background: rgb(0 0 0 / 0.7);
+  color: #fff;
+}
+.ship-page .leaflet-container .leaflet-control-attribution a {
+  color: #fff;
+  text-decoration: underline;
+}
+
+/* Printed, or saved as a PDF, a page has everything on it. A section fades in
+   when somebody reads down to it, so /season2 printed unread was 18 empty
+   green sections out of 19 (2026-12-25). */
+@media print {
+  [data-fades],
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}
+
+/* Sections far below the first screen wait while a visit's first page opens
+   (client/src/lib/firstScreen.ts). A guess at the height: each has its own by
+   the time anybody can have scrolled to it. */
+html[data-opening] .below-first-screen {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 1000px;
+}

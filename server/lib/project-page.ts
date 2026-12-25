@@ -24,8 +24,9 @@ import * as db from "../db";
 import { applications, campaigns as campaignsTable, type Campaign } from "../../drizzle/schema";
 import type { TrpcContext } from "../_core/context";
 import { parseProjectKey, projectPathForApplication, projectPathForCampaign, projectPathForCampaignFocus, projectRefFor } from "../../shared/projectKey";
-import { canStewardApplication, canStewardCampaign, isPublicCampaign } from "./project-steward";
+import { canStewardApplication, canStewardCampaign, isPublicCampaign, stewardsAskedOnce, type StewardIdsOf } from "./project-steward";
 import { isAdminUser } from "./public-projection";
+import { isPublicProject } from "../../shared/projectStatus";
 import { suggestAlternatives } from "./campaign-suggest";
 import { buildCampaignView, progressSummariesFor } from "../routes/campaigns";
 import { buildStewardQueue } from "../../shared/stewardQueue";
@@ -47,13 +48,9 @@ function newestFirst(a: Campaign, b: Campaign): number {
  * feeds the front campaign, the past campaigns, the switcher and whether
  * the project has a public page at all.
  */
-async function visibleCampaigns(user: SessionUser, list: Campaign[]): Promise<Campaign[]> {
-  const out: Campaign[] = [];
-  for (const c of list) {
-    if (isPublicCampaign(c)) out.push(c);
-    else if (await canStewardCampaign(user, c)) out.push(c);
-  }
-  return out.sort(newestFirst);
+async function visibleCampaigns(user: SessionUser, list: Campaign[], stewardIdsOf: StewardIdsOf): Promise<Campaign[]> {
+  const may = await Promise.all(list.map((c) => isPublicCampaign(c) || canStewardCampaign(user, c, stewardIdsOf)));
+  return list.filter((_, i) => may[i]).sort(newestFirst);
 }
 
 /**
@@ -101,13 +98,23 @@ export function stewardStartFor(
   };
 }
 
-/** The project page for `key`, as the viewer may see it. Throws NOT_FOUND when there is none. */
+/**
+ * The project page for `key`, as the viewer may see it. Throws NOT_FOUND when there is none.
+ *
+ * What can be asked together is asked together: first the project and its
+ * campaigns, then everything about them. It was ten questions in a row, a
+ * second and a half for people far from the database (server/page-rounds.test.ts).
+ */
 export async function resolveProjectPage({ key, user, focusId }: { key: string; user: SessionUser; focusId?: number | null }) {
   const notFound = () => new TRPCError({ code: "NOT_FOUND", message: "We couldn't find that project." });
   const parsed = parseProjectKey(key);
   if (!parsed) throw notFound();
   const database = await db.getDb();
   if (!database) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database unavailable" });
+
+  // Two answers more than one step needs, on their way from the start.
+  const stewardIdsOf = stewardsAskedOnce();
+  const loanRoutesOpen = db.loanRoutesOpen();
 
   let applicationId: number | null = parsed.kind === "application" ? parsed.id : null;
   let soleCampaign: Campaign | null = null;
@@ -132,57 +139,71 @@ export async function resolveProjectPage({ key, user, focusId }: { key: string; 
   } | null = null;
   let linked: Campaign[];
   if (applicationId != null) {
-    const [row] = await database
-      .select({
-        id: applications.id,
-        projectName: applications.projectName,
-        location: applications.location,
-        country: applications.country,
-        status: applications.status,
-        season: applications.season,
-        userId: applications.userId,
-        stewardUserId: applications.stewardUserId,
-      })
-      .from(applications)
-      .where(eq(applications.id, applicationId))
-      .limit(1);
+    if (user && !isAdminUser(user)) void stewardIdsOf(applicationId);
+    const [[row], campaignRows] = await Promise.all([
+      database
+        .select({
+          id: applications.id,
+          projectName: applications.projectName,
+          location: applications.location,
+          country: applications.country,
+          status: applications.status,
+          season: applications.season,
+          userId: applications.userId,
+          stewardUserId: applications.stewardUserId,
+        })
+        .from(applications)
+        .where(eq(applications.id, applicationId))
+        .limit(1),
+      database
+        .select()
+        .from(campaignsTable)
+        .where(eq(campaignsTable.applicationId, applicationId))
+        .orderBy(desc(campaignsTable.createdAt)),
+    ]);
     if (!row) throw notFound();
     app = row;
-    linked = await database
-      .select()
-      .from(campaignsTable)
-      .where(eq(campaignsTable.applicationId, applicationId))
-      .orderBy(desc(campaignsTable.createdAt));
+    linked = campaignRows;
   } else {
     linked = [soleCampaign!];
   }
 
-  const visible = await visibleCampaigns(user, linked);
-  let isSteward: boolean;
-  if (app) {
-    isSteward = await canStewardApplication(user, app.id);
-    if (!isSteward) {
-      for (const c of linked) {
-        if (await canStewardCampaign(user, c)) { isSteward = true; break; }
-      }
-    }
-  } else {
-    isSteward = await canStewardCampaign(user, soleCampaign!);
-  }
+  const holdsToolsOf = (c: Campaign) => canStewardCampaign(user, c, stewardIdsOf);
+  const [visible, holds] = await Promise.all([
+    visibleCampaigns(user, linked, stewardIdsOf),
+    Promise.all([app ? canStewardApplication(user, app.id, stewardIdsOf) : false, ...linked.map(holdsToolsOf)]),
+  ]);
+  const isSteward = holds.includes(true);
 
   // A project has a public page once its application passed review, or
   // once it has a campaign the viewer may see. A submitted or in-review
   // application with nothing live has no public page yet.
-  const appPublic = !!app && (app.status === "approved" || app.status === "active");
+  const appPublic = isPublicProject(app?.status);
   if (!appPublic && visible.length === 0 && !isSteward) throw notFound();
 
-  const frontRow = pickFrontCampaign(visible, isSteward, focusId ?? null);
-  const front = frontRow ? await buildCampaignView(frontRow, user) : null;
+  // Whether the signed-in viewer follows this project (build spec
+  // 2026-09-27, section 12.2): a project follow, or a campaign follow on any
+  // campaign of the project they may see. Guests and crawlers: false.
+  const projectRef = app ? `a${app.id}` : projectRefFor(soleCampaign!);
+  // Stewards: how much is waiting on them in one campaign, for the campaign
+  // switcher (same counting as the steward bar).
+  const waitingIn = async (c: Campaign): Promise<number | null> => {
+    if (!(await holdsToolsOf(c))) return null;
+    const [contribs, items] = await Promise.all([db.getContributionsByCampaign(c.id), db.getCampaignItems(c.id)]);
+    return buildStewardQueue({ contributions: contribs, items, campaignStatus: c.status }).total;
+  };
 
-  const images = await db.getCampaignImagesForMany(visible.map((c) => c.id));
-  // Each campaign's two-line reading, summary form, from one batched read
-  // (shared/campaignProgress.ts). The front campaign carries the full one.
-  const progress = await progressSummariesFor(visible);
+  const frontRow = pickFrontCampaign(visible, isSteward, focusId ?? null);
+  const [front, images, progress, waiting, alternatives, followsProject] = await Promise.all([
+    frontRow ? buildCampaignView(frontRow, user, { loanRoutesOpen }) : null,
+    db.getCampaignImagesForMany(visible.map((c) => c.id)),
+    // Each campaign's two-line reading, summary form, from one batched read
+    // (shared/campaignProgress.ts). The front campaign carries the full one.
+    progressSummariesFor(visible, { loanRoutesOpen }),
+    isSteward && visible.length > 1 ? Promise.all(visible.map(waitingIn)) : [],
+    frontRow && frontRow.status === "cancelled" ? suggestAlternatives(frontRow, 3) : [],
+    user ? db.userFollowsProject(user.id, projectRef, visible.map((c) => c.id)) : false,
+  ]);
   const campaignsOut = visible.map((c) => {
     const imgs = images[c.id] ?? [];
     const cover = imgs.find((i) => i.isCover === 1) ?? imgs[0] ?? null;
@@ -202,41 +223,23 @@ export async function resolveProjectPage({ key, user, focusId }: { key: string; 
     };
   });
 
-  // Stewards: how much is waiting on them in each campaign, for the
-  // campaign switcher (same counting as the steward bar).
   const stewardWaiting: Record<number, number> = {};
-  if (isSteward && visible.length > 1) {
-    for (const c of visible) {
-      if (!(await canStewardCampaign(user, c))) continue;
-      const [contribs, items] = await Promise.all([db.getContributionsByCampaign(c.id), db.getCampaignItems(c.id)]);
-      stewardWaiting[c.id] = buildStewardQueue({ contributions: contribs, items, campaignStatus: c.status }).total;
-    }
-  }
+  waiting.forEach((total, i) => { if (total !== null) stewardWaiting[visible[i]!.id] = total; });
 
-  const suggestions = frontRow && frontRow.status === "cancelled"
-    ? (await suggestAlternatives(frontRow, 3)).map((s) => ({
-        id: s.id,
-        title: s.title,
-        projectName: s.projectName,
-        location: s.location,
-        country: s.country,
-        isDemo: !!s.isDemo,
-        path: s.path,
-      }))
-    : [];
+  const suggestions = alternatives.map((s) => ({
+    id: s.id,
+    title: s.title,
+    projectName: s.projectName,
+    location: s.location,
+    country: s.country,
+    isDemo: !!s.isDemo,
+    path: s.path,
+  }));
 
   const nameSource = app?.projectName || soleCampaign?.projectName || soleCampaign?.title || frontRow?.projectName || "";
   const canonicalPath = app
     ? projectPathForApplication(app.id, app.projectName)
     : projectPathForCampaign(soleCampaign!);
-
-  // Whether the signed-in viewer follows this project (build spec
-  // 2026-09-27, section 12.2): a project follow, or a campaign follow on any
-  // campaign of the project they may see. Guests and crawlers: false.
-  const projectRef = app ? `a${app.id}` : projectRefFor(soleCampaign!);
-  const followsProject = user
-    ? await db.userFollowsProject(user.id, projectRef, visible.map((c) => c.id))
-    : false;
 
   return {
     canonicalPath,
