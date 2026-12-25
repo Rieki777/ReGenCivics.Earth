@@ -30,6 +30,7 @@ import {
 } from "@shared/regenYear";
 import { SEASON_THEMES } from "@/lib/seasons";
 import { SEASON_LOOK } from "@/lib/seasonLook";
+import { cdnImg } from "@/lib/utils";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { trpc } from "@/lib/trpc";
 
@@ -412,8 +413,8 @@ export function SeasonWheel({
                   {REGEN_SEASON_ORDER.filter((key) => painted.has(key)).map((key) => (
                     <image
                       key={key}
-                      href={LOOK[key].image}
-                      xlinkHref={LOOK[key].image}
+                      href={cdnImg(LOOK[key].image, 1000)}
+                      xlinkHref={cdnImg(LOOK[key].image, 1000)}
                       x={C - R_IMG * 1.78}
                       y={C - R_IMG}
                       width={R_IMG * 3.56}

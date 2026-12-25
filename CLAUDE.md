@@ -62,7 +62,7 @@ Community of contributors. Distributed, non-hierarchical, movement-style. Rye le
 ## Tech stack
 
 - Frontend: React 19 + TypeScript + Vite 6 + Wouter (router) + tRPC client + Tailwind 4 + shadcn/ui (Radix primitives). Backend: Node + Express + tRPC server + Drizzle ORM. Database: MySQL on Railway (DATABASE_URL in `.env`).
-- Storage: Cloudflare R2 (`assets.regencivics.earth`), proxied through `/api/img` for resize + caching. Hosting: Railway (production: regencivics.earth, gov.regencivics.earth). Email: Resend. Auth: Google OAuth + Apple OAuth + email magic link, JWT in HttpOnly cookie.
+- Storage: Cloudflare R2 (`assets.regencivics.earth`), proxied through `/api/img` for resize + caching. Hosting: Railway (production: regencivics.earth). Email: Resend. Auth: Google OAuth + Apple OAuth + email magic link, JWT in HttpOnly cookie.
 - Blockchain: Base (chain id 8453), JSON-RPC via Alchemy. Server-side reads only; writes happen via Hypha. Collaboration + code: Google Workspace, GitHub.
 
 ## Repository structure
@@ -104,7 +104,7 @@ The runner connects via DATABASE_URL, tracks applied migrations in `_migrations_
 
 ## Deployment (Railway)
 
-Production is the Railway `ReGenCivics.Earth` service (regencivics.earth); the governance app is `ReGen Governance App` (gov.regencivics.earth). **Pushing to `main` deploys.** Service map, the `pnpm railway:*` scripts, and why every call pins `-s "ReGenCivics.Earth"`: **`docs/DEPLOYMENT.md`**. If deploy output ever looks wrong, run `railway status`; anything other than `Service: ReGenCivics.Earth` means re-link.
+Production is the Railway `ReGenCivics.Earth` service (regencivics.earth); the governance app (`apps/gov`) is not running: gov.regencivics.earth answers 404 (checked 2026-12-23). **Pushing to `main` deploys.** Service map, the `pnpm railway:*` scripts, and why every call pins `-s "ReGenCivics.Earth"`: **`docs/DEPLOYMENT.md`**. If deploy output ever looks wrong, run `railway status`; anything other than `Service: ReGenCivics.Earth` means re-link.
 
 ### Standard deploy flow: Claude owns this end to end, without handing steps back to Rye
 
@@ -151,8 +151,11 @@ pnpm ui:audit:live --base http://localhost:3202 --as user|admin [--only /path]  
 pnpm perf:typing --base http://localhost:3202 [--signed-in]   # each keystroke's delay with the CPU slowed 4x
 pnpm perf:renders --base http://localhost:3000 [--as user|admin] [--forms]   # React renders per idle, scroll, keystroke, click; --forms types into every field
 pnpm perf:live --base http://localhost:3202 [--as user|admin] [--nav]   # click, key, scroll and navigation timings
+pnpm perf:pictures [--base http://localhost:3202] [/team ...]   # what each page's pictures weigh on a phone and a computer, and which are too large for their place (ADR-98)
 pnpm ui:audit:up-hub-css --base http://up.localhost:3312 [--rules]   # United Planet looks the same without the hub's stylesheet (ADR-84); rerun after changing the hub's base CSS
 ```
+
+Every pull request also runs the live audit, signed out, on the 26 routes in `harness/pr-routes.mjs` (`.github/workflows/live-audit.yml`, table on the run's summary page): findings fail nothing, except on a route the last run on main found clean, which is held at zero from then on.
 
 The checks live in `harness/audit-checks.mjs`; `harness/audit.mjs` runs them on stories and `harness/audit-live.mjs` on every route of the running app (public routes from `shared/appRoutes.ts`, every Admin tab and `/admin/*` page), both at 1280 wide and as a 390-wide touch phone, in the theme the app really uses (public pages `html.dark`, admin light). They fail on: text contrast under WCAG AA (4.5:1, or 3:1 for large text) against the real background; placeholders and typed text under 4.5:1; field outlines under 3:1 (WCAG 1.4.11); targets under 44px on touch and 24px for a mouse (links inside a sentence exempt); a control with no visible keyboard focus, or a focus ring under 3:1 (WCAG 2.4.7); a link in running text marked by colour alone, or a chosen toggle, tab or chip that differs from its siblings by colour alone (WCAG 1.4.1); sideways scroll; an endless animation the compositor cannot run (a shape inside an SVG, SVG `<animate>`, a blur or drop-shadow filter, or a property other than transform, opacity or filter), which makes every keystroke on the page wait (STEERING.md section 13); words over a picture that the pixels under them make hard to read; a mark drawn by CSS that joins a control's name; text cut off by a box that hides overflow, past its edge or below a fixed height, with no ellipsis or line clamp to say so; a pinned control that another bar covers at its middle or either end; on a phone, a small pinned thing (a round button, a ring) over the page's words while someone reads down; a control inside another whose Enter or Space the outer one takes; a control placed with `position: absolute` that the hub's touch rule knocks into the flow on phones; on a narrow screen, two controls or two passages of prose that CSS shows in the opposite order to the one Tab and screen readers follow; and page errors or the error screen. Screenshots land in `harness/shots/` (gitignored); look at them too, because the numbers cannot judge hierarchy or layout. The live run writes `harness/shots/live/<as>.md`, with findings on most pages grouped as site-wide (the shared chrome). Run the live audit only against a local server on the scratch database (memory `project_regen_scratch_db`, never `.env`), signed in with a session minted from a local JWT secret. ADR-73 has the history.
 

@@ -21,6 +21,7 @@ import { PWAInstallButton } from "@/components/PWAInstallButton";
 import { NewsletterSignupInline } from "@/components/NewsletterSignup";
 import { HoverPreview } from "@/components/HoverPreview";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { pictureSet } from "@/lib/utils";
 
 export default function SiteFooter() {
   const [gratitudeOpen, setGratitudeOpen] = useState(false);
@@ -43,7 +44,7 @@ export default function SiteFooter() {
         <div className="flex flex-col items-center text-center mb-6">
           <div className="flex items-center gap-2 mb-2">
             <img
-              src="/images/logos/regencivics-logo-dark-transparent-rounded.webp"
+              {...pictureSet("/images/logos/regencivics-logo-dark-transparent-rounded.webp", { phone: "56px", computer: "56px" }, [128, 240])}
               alt="ReGen Civics"
               width="56"
               height="56"

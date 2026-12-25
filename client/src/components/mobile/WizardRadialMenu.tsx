@@ -26,6 +26,7 @@
  * z-50 MobileTabBar; the focus scrim sits at z-[55] between them.
  */
 import { useEffect, useRef, useState, useCallback } from "react";
+import { useReadingDown } from "@/hooks/useReadingDown";
 import { Link, useLocation } from "wouter";
 import {
   MessageCircle, User, Music, Pause, Search, PenLine, Edit3, Play, Scroll, Wrench, Vote, Sparkles, Heart, StickyNote,
@@ -59,6 +60,11 @@ function haptic(ms = 8) {
 
 export function WizardRadialMenu() {
   const [open, setOpen] = useState(false);
+  // While someone reads down a page it steps aside, and comes back at the top
+  // and on the way back up. Docked over the page's foot, it lay over the
+  // words of every page read on a phone: 84 of 142 routes (live audit,
+  // 2026-12-24). An open menu stays.
+  const away = useReadingDown() && !open;
   const modalOpen = useModalOpen();
   const [location] = useLocation();
   const tint = useSeasonTint();
@@ -259,7 +265,7 @@ export function WizardRadialMenu() {
           sheet's send button (useModalOpen). */}
       <div
         data-testid="shortcuts-dock"
-        className={`fixed right-4 z-[60] md:hidden flex flex-col items-end pointer-events-none ${modalOpen || onMessages ? "hidden" : ""}`}
+        className={`fixed right-4 z-[60] md:hidden flex flex-col items-end pointer-events-none transition-[opacity,translate,visibility] duration-200 motion-reduce:transition-none ${modalOpen || onMessages ? "hidden" : ""} ${away ? "opacity-0 translate-y-6 invisible" : "opacity-100"}`}
         style={{
           bottom: "calc(env(safe-area-inset-bottom, 0px) + 3.5rem)",
         }}

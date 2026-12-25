@@ -43,10 +43,10 @@ describe("PathCardImage", () => {
   beforeEach(() => window.addEventListener("error", guard, true));
   afterEach(() => window.removeEventListener("error", guard, true));
 
-  it("offers the picture at three widths Cloudflare keeps", () => {
+  it("offers the picture at four widths Cloudflare keeps", () => {
     const img = card();
     expect(img).toHaveAttribute("src", "/img/480/one.png.webp");
-    expect(img).toHaveAttribute("srcset", "/img/240/one.png.webp 240w, /img/480/one.png.webp 480w, /img/720/one.png.webp 720w");
+    expect(img).toHaveAttribute("srcset", "/img/240/one.png.webp 240w, /img/320/one.png.webp 320w, /img/480/one.png.webp 480w, /img/720/one.png.webp 720w");
   });
 
   it("shows the untouched file when the small one fails, and only that picture", () => {

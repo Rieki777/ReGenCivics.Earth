@@ -14,7 +14,7 @@ describe("CORE picture files", () => {
   it("every width has an address the server reads back to that very file (ADR-95)", () => {
     for (const asset of Object.values(CORE_ASSETS)) {
       for (const width of asset.widths) {
-        const read = readPictureAddress(coreImgUrl(asset.id, width));
+        const read = readPictureAddress(coreImgUrl(asset.id, width)) as { key: string; width: number } | null;
         expect(read?.key).toBe(`core/${coreAssetFile(asset, width)}.webp`);
         // srcset promises the file's own width, whatever the address rounds to.
         expect(coreSrcSet(asset)).toContain(`${coreImgUrl(asset.id, width)} ${width}w`);

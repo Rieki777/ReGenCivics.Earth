@@ -137,6 +137,7 @@ export function RolePortalCard({ role }: { role: GameRole }) {
           {role.characterImage ? (
             <SmartImage
               src={role.characterImage}
+              drawn={{ phone: "330px", computer: "330px" }}
               alt={role.characterName}
               className="w-full h-full object-cover"
               style={{ objectPosition: role.cardImagePosition || "50% 18%" }}
@@ -204,6 +205,7 @@ export function RolePortalCard({ role }: { role: GameRole }) {
             {(role.sceneImage || role.characterImage) ? (
               <SmartImage
                 src={role.sceneImage || role.characterImage!}
+                drawn={{ phone: "510px", computer: "672px" }}
                 alt={role.characterName}
                 className="w-full h-full object-cover"
               />

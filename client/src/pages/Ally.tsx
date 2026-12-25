@@ -44,6 +44,7 @@ import { RelatedContent, relatedContentMap } from "@/components/RelatedContent";
 import { cdnImg } from "@/lib/utils";
 import { COOP } from "@shared/fund";
 import { SHADE_TO_EDGES, WordShade } from "@/components/WordShade";
+import { PATH_PAINTINGS, topsOf } from "@/lib/pathPaintings";
 
 function CollapsibleSection({
   title,
@@ -156,17 +157,17 @@ const SHADE_ALPHA = 0.75;
 // two straight lines on a computer.
 const SHADE_PLACE = SHADE_TO_EDGES;
 
+const HERO_IMAGES = topsOf("ally");
+
 export default function Ally() {
-  const heroImages = [cdnImg("https://assets.regencivics.earth/eXNPGpLcSCSGimHX.webp", 1920), cdnImg("https://assets.regencivics.earth/koFosXIQDWqRuiaq.webp", 900)];
   const [openHowToJoin, setOpenHowToJoin] = useState<Record<number, boolean>>({});
   const toggleHowToJoin = (i: number) =>
     setOpenHowToJoin(prev => ({ ...prev, [i]: !prev[i] }));
 
   return (
-    <HeroPageLoader images={heroImages}>
+    <HeroPageLoader images={HERO_IMAGES}>
     <PageBackground
-      backgroundImage={cdnImg("https://assets.regencivics.earth/eXNPGpLcSCSGimHX.webp", 1920)}
-      mobileBackgroundImage={cdnImg("https://assets.regencivics.earth/koFosXIQDWqRuiaq.webp", 900)}
+      {...PATH_PAINTINGS.ally}
       blurPlaceholder={cdnImg("https://assets.regencivics.earth/rUMeusROmsGTXuQF.webp")}
       mobileBlurPlaceholder={cdnImg("https://assets.regencivics.earth/oFcGbAHWTvIUIFjk.webp")}
       overlayOpacity={0.65}

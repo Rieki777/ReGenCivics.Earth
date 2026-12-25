@@ -9,7 +9,7 @@ import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { QuestCarousel } from "@/components/QuestCarousel";
 import { QuestStoryDetailModal } from "@/components/QuestStoryDetailModal";
-import { resolveAssetUrl } from "@/lib/utils";
+import { resolveAssetUrl, pictureSet } from "@/lib/utils";
 import { Play, ExternalLink, FileText, ImageIcon, Video as VideoIcon } from "lucide-react";
 
 interface QuestCompletionFeedProps {
@@ -143,7 +143,7 @@ function FeedCard({ entry, onOpen }: { entry: any; onOpen: (entry: any) => void 
         {showFallbackImage && (
           <>
             <img
-              src={fallbackImage}
+              {...pictureSet(fallbackImage, { phone: "100vw", computer: "400px" })}
               alt={entry.questTitle || ""}
               className="w-full h-full object-cover"
               loading="lazy"

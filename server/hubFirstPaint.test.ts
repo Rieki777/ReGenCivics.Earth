@@ -67,7 +67,7 @@ describe("the hub's first paint (ADR-89)", () => {
     expect(home).toContain(`src="${cdnImg("https://assets.regencivics.earth/lbnKFdCSSCxSsgLa.png", 480)}"`);
     const fund = hubFirstPaintHtml("/fund")!;
     expect(fund).toContain('.pb-fp-bg{background-image:url("/img/1920/OfqiIKxSsWfMhFwN.webp")}');
-    expect(fund).toContain('.pb-fp-bg{background-image:url("/img/900/AxJkbpktjcGvTnJs.webp")}');
+    expect(fund).toContain('.pb-fp-bg{background-image:url("/img/640/AxJkbpktjcGvTnJs.webp")}');
     for (const html of [home, fund]) expect(html).not.toContain("/api/img");
   });
 

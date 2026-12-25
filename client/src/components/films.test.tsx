@@ -37,7 +37,7 @@ describe("our own films", () => {
 
   it("ask for nothing but their picture until someone presses play", () => {
     render(film);
-    expect(asked()).toEqual(["/still.webp"]);
+    expect(asked()).toEqual(["/img/800/~/still.webp"]);
     expect(screen.getByRole("button")).toHaveTextContent("3:24");
   });
 
@@ -136,16 +136,16 @@ describe("our own films", () => {
     const { rerender } = render(film);
     fireEvent.click(screen.getByRole("button"));
     rerender(<AutoplayVideo videoId="XdhPXocPf9g" title="Liminal Village" thumbnailUrl="/other.webp" />);
-    expect(asked()).toEqual(["/other.webp"]);
+    expect(asked()).toEqual(["/img/800/~/other.webp"]);
     rerender(film);
-    expect(asked()).toEqual(["/still.webp"]);
+    expect(asked()).toEqual(["/img/800/~/still.webp"]);
   });
 
   it("offline, the first press keeps the still and says why, and a second one tries anyway", () => {
     const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     render(film);
     fireEvent.click(screen.getByRole("button"));
-    expect(asked()).toEqual(["/still.webp"]);
+    expect(asked()).toEqual(["/img/800/~/still.webp"]);
     expect(screen.getByRole("status")).toHaveTextContent("You're offline. This film needs a connection.");
     expect(screen.getByRole("button")).toHaveTextContent("You're offline. This film needs a connection.");
     fireEvent.click(screen.getByRole("button"));
@@ -231,7 +231,7 @@ describe("a member's film", () => {
 
 it("a quest's film waits under the quest's own art", () => {
   render(<QuestTier3Media questId={0} slug="quest" title="Quest 0: Fire" videoUrl="https://www.youtube.com/watch?v=U5ZTTy0SCaA" videoLength="6:26" picture="/images/quests/quest-00-fire.webp" />);
-  expect(asked()).toEqual(["/images/quests/quest-00-fire.webp"]);
+  expect(asked()).toEqual(["/img/800/~/images/quests/quest-00-fire.webp"]);
   fireEvent.click(screen.getByRole("button", { name: "Play video: Quest 0: Fire walkthrough, 6 minutes 26 seconds" }));
   expect(frame()?.src).toMatch(/youtube-nocookie\.com\/embed\/U5ZTTy0SCaA/);
 });
@@ -491,4 +491,14 @@ describe("players the page talks to", () => {
     expect(src.host).toBe("www.youtube-nocookie.com");
     expect([src.searchParams.get("start"), src.searchParams.get("end")]).toEqual(["60", "300"]);
   });
+});
+
+it("our own still comes in the size of the screen, and somebody else's as it is", async () => {
+  const { FilmButton } = await import("./FilmButton");
+  const { rerender } = render(<FilmButton name="Play video: The creek" picture="/img/1920/creek.jpg.webp" onPress={() => {}} />);
+  const still = () => screen.getByRole("button", { name: "Play video: The creek" }).querySelector("img")!;
+  expect(still().getAttribute("srcset")).toBe("/img/320/creek.jpg.webp 320w, /img/480/creek.jpg.webp 480w, /img/800/creek.jpg.webp 800w, /img/1200/creek.jpg.webp 1200w, /img/1600/creek.jpg.webp 1600w");
+  expect(still()).toHaveAttribute("sizes");
+  rerender(<FilmButton name="Play video: The creek" picture="https://i.ytimg.com/vi/abc/hqdefault.jpg" onPress={() => {}} />);
+  expect(still()).not.toHaveAttribute("srcset");
 });

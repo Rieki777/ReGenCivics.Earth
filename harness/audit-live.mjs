@@ -7,6 +7,7 @@
  *   AUDIT_SESSION=<admin cookie>   node harness/audit-live.mjs --base http://localhost:3202 --as admin
  *   node harness/audit-live.mjs --base ... --only /tools          (routes containing /tools)
  *   node harness/audit-live.mjs --base ... --up --as anon         (United Planet's app, ADR-81)
+ *   node harness/audit-live.mjs --base ... --as anon --pr         (the 26 routes every pull request reads, harness/pr-routes.mjs)
  *
  * Run it against a local server on the scratch database (CLAUDE.md, UI
  * readability gate), never production: signed-in pages need a session, and
@@ -26,6 +27,7 @@ import path from "path";
 import fs from "fs";
 import { missingPictures, revealAll, runFocusChecks, runKeyChecks, runPageChecks, watchPictures } from "./audit-checks.mjs";
 import { outsideContacts, watchOutsideHosts } from "./outside-hosts.mjs";
+import { PR_ROUTES } from "./pr-routes.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = Object.fromEntries(
@@ -77,6 +79,7 @@ function upRoutes() {
 
 function routes() {
   if (args.up) return ONLY ? upRoutes().filter((r) => r.includes(ONLY)) : upRoutes();
+  if (args.pr) return ONLY ? PR_ROUTES.filter((r) => r.includes(ONLY)) : [...PR_ROUTES];
   const src = fs.readFileSync(path.join(here, "..", "shared", "appRoutes.ts"), "utf8");
   const block = (src.match(/export const APP_ROUTE_PATTERNS[^=]*=\s*\[([\s\S]*?)\n\](?: as const)?;/) || [])[1] || "";
   const all = [...block.matchAll(/"(\/[^"]*)"/g)].map((m) => m[1]);
@@ -119,6 +122,16 @@ async function auditRoute(browser, route) {
     try {
       await page.goto(BASE + route, { waitUntil: "networkidle", timeout: 30_000 }).catch(() => page.waitForLoadState("load"));
       await page.waitForTimeout(1200);
+      // A page that has not drawn yet has no words, so it has no findings
+      // either, and reads as clean. The contrast check this replaced measured
+      // 800 ms after the network went quiet, and now and then counted a lazily
+      // loaded page as 0 on one side of a comparison and 10 on the other (PR
+      // 291, 2026-12-24). Wait for the page's own words, and say so when none
+      // come: a page not measured is not a clean page.
+      const drew = await page
+        .waitForFunction(() => ((document.querySelector("main") ?? document.body).innerText || "").trim().length > 20, null, { timeout: 15_000 })
+        .then(() => true, () => false);
+      if (!drew) failures.push("not measured: the page showed no words within 15 s");
       // A public page that asks for private data throws a signed-out visitor to
       // the sign-in page. /quest did for weeks: --as anon was never pointed at
       // the hub, and nothing here looked at where the page ended up (2026-12-22).

@@ -38,6 +38,7 @@ import { ReadableScrim } from "@/components/ReadableScrim";
 import { SessionsButton, useOpenCallAhead } from "@/components/SessionsButton";
 import { cdnImg } from "@/lib/utils";
 import { COOP } from "@shared/fund";
+import { PATH_PAINTINGS, topsOf } from "@/lib/pathPaintings";
 
 // Action card component with token info and linked button(s)
 function ActionCard({
@@ -325,15 +326,15 @@ function QuestAnimationVideo() {
   );
 }
 
+const HERO_IMAGES = topsOf("play");
+
 export default function Play() {
   const openCall = useOpenCallAhead();
-  const heroImages = [cdnImg("https://assets.regencivics.earth/MjNNpKCrJVSfNhoW.webp"), cdnImg("https://assets.regencivics.earth/ZokDJKuGchcGPgoK.webp")];
 
   return (
-    <HeroPageLoader images={heroImages}>
+    <HeroPageLoader images={HERO_IMAGES}>
     <PageBackground
-      backgroundImage={cdnImg("https://assets.regencivics.earth/MjNNpKCrJVSfNhoW.webp")}
-      mobileBackgroundImage={cdnImg("https://assets.regencivics.earth/ZokDJKuGchcGPgoK.webp")}
+      {...PATH_PAINTINGS.play}
       blurPlaceholder={cdnImg("https://assets.regencivics.earth/YnxggxEPecMtDtdd.webp")}
       mobileBlurPlaceholder={cdnImg("https://assets.regencivics.earth/WkKtePagbKLEHDCB.webp")}
       overlayOpacity={0.6}

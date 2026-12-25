@@ -10,7 +10,7 @@
  */
 import { useState, useMemo } from "react";
 import { originalOfPicture } from "@shared/pictureAddress";
-import { cdnImg } from "@/lib/utils";
+import { pictureSet } from "@/lib/utils";
 import { useServerFirstPaint } from "@/lib/firstPaint";
 import { places } from "@/lib/scatter";
 
@@ -31,13 +31,9 @@ interface PathCardImageProps {
   accentColor: string;
 }
 
-const WIDTHS = [240, 480, 720];
-
-/** The same picture at each width, for srcSet. Undefined when it isn't one of ours. */
-function buildSrcSet(address: string): string | undefined {
-  const original = originalOfPicture(address);
-  return original ? WIDTHS.map((w) => `${cdnImg(original, w)} ${w}w`).join(", ") : undefined;
-}
+/** On a phone the card is taller than wide, so the square picture is drawn as wide as the card is high. */
+const DRAWN = { phone: "175px", computer: "237px" };
+const WIDTHS = [240, 320, 480, 720];
 
 /**
  * The picture's address, or the untouched file once that one has failed. The
@@ -48,7 +44,7 @@ function buildSrcSet(address: string): string | undefined {
 function pictureProps(address: string, failed: boolean) {
   const original = originalOfPicture(address);
   if (failed && original) return { src: original };
-  return { src: address, srcSet: buildSrcSet(address), "data-no-img-fallback": original ? true : undefined };
+  return { ...pictureSet(address, DRAWN, WIDTHS), src: address, "data-no-img-fallback": original ? true : undefined };
 }
 
 export function PathCardImage({ cardId, image, activatedImage, title, accentColor, forceActivated = false }: PathCardImageProps) {
@@ -64,7 +60,6 @@ export function PathCardImage({ cardId, image, activatedImage, title, accentColo
       {/* Default illustration (visible by default, fades out on hover) */}
       <img
         {...defaultPicture}
-        sizes="(max-width: 768px) 168px, 237px"
         alt={title}
         className="path-card-img path-card-img-default"
         width="237"
@@ -81,7 +76,6 @@ export function PathCardImage({ cardId, image, activatedImage, title, accentColo
       {/* Activated illustration (hidden by default, fades in on hover) */}
       <img
         {...activatedPicture}
-        sizes="(max-width: 768px) 168px, 237px"
         alt={`${title} - activated`}
         className="path-card-img path-card-img-activated"
         width="237"

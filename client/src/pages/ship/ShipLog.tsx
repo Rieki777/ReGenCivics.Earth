@@ -40,6 +40,7 @@ export default function ShipLog() {
           <ShipImage
             name="ship-campfire-dusk.jpg"
             alt="A fire ring and chairs beside the ship at dusk."
+            drawn={{ phone: "100vw", computer: "1100px" }}
             className="h-full"
           />
         </div>

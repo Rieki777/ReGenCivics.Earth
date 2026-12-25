@@ -29,6 +29,9 @@ import { ShipQuestSteps, ShipArticleCTA, ShipPullQuote } from "@/components/blog
 import { WatchTgsCurrie, WatchTgsHamant, SteeringEmotions, ArticleQuestCTA } from "@/components/blog/PlaysArticleBlocks";
 import { useThrottledScroll } from "@/hooks/useThrottledScroll";
 import { extractYoutubeVideoId } from "@shared/youtubeVideoId";
+import { pictureSet } from "@/lib/utils";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { formatPostDate, postDateTime } from "@/lib/postDate";
 
 const SPECIAL_MARKERS: Record<string, React.ReactElement> = {
   '[FOOD_PRODUCTION_INFOGRAPHIC]': <FoodProductionInfographic />,
@@ -61,7 +64,7 @@ const MD_COMPONENTS = {
   em: ({children}: {children?: React.ReactNode}) => <em className="italic">{children}</em>,
   code: ({children}: {children?: React.ReactNode}) => <code className="bg-white/10 px-1 rounded text-sm font-mono">{children}</code>,
   pre: ({children}: {children?: React.ReactNode}) => <pre className="bg-white/10 p-4 rounded-lg overflow-x-auto my-4">{children}</pre>,
-  img: ({src, alt}: {src?: string; alt?: string}) => <img src={src} alt={alt ?? ''} loading="lazy" className="w-full rounded-2xl my-8 shadow-lg" />,
+  img: ({src, alt}: {src?: string; alt?: string}) => <img {...pictureSet(src ?? "", { phone: "100vw", computer: "768px" })} alt={alt ?? ''} loading="lazy" className="w-full rounded-2xl my-8 shadow-lg" />,
   table: ({children}: {children?: React.ReactNode}) => <div className="overflow-x-auto my-6"><table className="w-full text-sm border-collapse">{children}</table></div>,
   thead: ({children}: {children?: React.ReactNode}) => <thead className="bg-[#7dd87d]/15">{children}</thead>,
   th: ({children}: {children?: React.ReactNode}) => <th className="text-left font-semibold px-3 py-2 border-b border-[#7dd87d]/30">{children}</th>,
@@ -122,6 +125,7 @@ const ArticleBody = React.memo(function ArticleBody({ content }: { content: stri
 });
 
 export default function BlogPost() {
+  const { language } = useLanguage();
   const params = useParams<{ slug: string }>();
   const [, setLocation] = useLocation();
   const staticPost = getBlogPost(params.slug || '');
@@ -372,6 +376,7 @@ export default function BlogPost() {
         <div className="absolute inset-0">
           <BlurImage
             src={post.image}
+            drawn={{ phone: "560px", computer: "100vw" }}
             alt={post.title}
             className="w-full h-full"
             loading="eager"
@@ -412,8 +417,8 @@ export default function BlogPost() {
             
             <div className="flex flex-wrap items-center gap-6 text-white/85">
               <span className="flex items-center gap-2">
-                <Calendar className="w-5 h-5" />
-                {post.date}
+                <Calendar className="w-5 h-5" aria-hidden="true" />
+                <time dateTime={postDateTime(post.date)}>{formatPostDate(post.date, language)}</time>
               </span>
               <span className="flex items-center gap-2">
                 {post.isVideo ? <Play className="w-5 h-5" /> : <Clock className="w-5 h-5" />}
@@ -609,6 +614,7 @@ export default function BlogPost() {
                       <div className="aspect-[16/9] overflow-hidden relative">
                         <BlurImage
                           src={relatedPost.image}
+                          drawn={{ phone: "100vw", computer: "340px" }}
                           alt={relatedPost.title}
                           className="absolute inset-0 group-hover:scale-105 transition-transform duration-500"
                           loading="lazy"

@@ -8,6 +8,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { Play } from "lucide-react";
+import { pictureSet } from "@/lib/utils";
 
 export const OFFLINE = "You're offline. This film needs a connection.";
 
@@ -45,7 +46,7 @@ export function FilmButton({
       <button type="button" onClick={press} aria-label={name} className="group relative block h-full w-full cursor-pointer bg-[#1a472a]">
         {still && (
           <img
-            src={still}
+            {...pictureSet(still, { phone: "100vw", computer: "800px" })}
             alt={pictureAlt}
             width="1280"
             height="720"

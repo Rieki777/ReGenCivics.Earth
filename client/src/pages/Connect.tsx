@@ -23,7 +23,7 @@ import { SeedOfLifeIcon } from "@/components/SeedOfLifeIcon";
 import { PageWrapper } from "@/components/PageWrapper";
 import { FormCompanion } from "@/components/companion";
 import { markNewsletterSubscribed } from "@/utils/newsletter";
-import { cdnImg } from "@/lib/utils";
+import { pictureSet } from "@/lib/utils";
 import { waitOr } from "@/lib/requestErrors";
 import { COOP } from "@shared/fund";
 import { useUnsentWork } from "@/hooks/useUnsentWork";
@@ -1130,7 +1130,7 @@ export default function Connect() {
               {/* Logo */}
               <div className="mb-6">
                 <img
-                  src={cdnImg("https://assets.regencivics.earth/qtPtaaJfgElzmVAI.png")}
+                  {...pictureSet("https://assets.regencivics.earth/qtPtaaJfgElzmVAI.png", { phone: "80px", computer: "96px" }, [128, 240])}
                   alt="ReGen Civics"
                   className="w-20 h-20 md:w-24 md:h-24 mx-auto object-contain drop-shadow-lg"
                   width="96"

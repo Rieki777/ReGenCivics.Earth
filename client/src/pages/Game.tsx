@@ -50,7 +50,7 @@ import { SeedOfLifeIcon } from "@/components/SeedOfLifeIcon";
 import AutoplayVideo from "@/components/AutoplayVideo";
 import { RelatedContent, relatedContentMap } from "@/components/RelatedContent";
 import { pageCopy } from "@/data/pageCopy";
-import { cdnImg } from "@/lib/utils";
+import { cdnImg, pictureSet } from "@/lib/utils";
 import { Concept } from "@/components/Concept";
 // Calculator moved to separate page at /calculator
 
@@ -273,7 +273,7 @@ export default function Game() {
       <SEO {...pageSEO.game} breadcrumbs={[{ name: "Home", url: "/" }, { name: "The Game", url: "/game" }]} />
       
       {/* SEEDS Legacy Banner */}
-      <div className="bg-gradient-to-r from-amber-500 to-orange-500 text-white py-3 px-4">
+      <div className="bg-gradient-to-r from-amber-700 to-orange-700 text-white py-3 px-4">
         <div className="container flex flex-col md:flex-row items-center justify-center gap-2 md:gap-4 text-center md:text-left">
           <span className="text-2xl">🌱</span>
           <p className="text-sm md:text-base font-medium">
@@ -281,7 +281,7 @@ export default function Game() {
           </p>
           <a 
             href="#seeds-legacy" 
-            className="text-xs md:text-sm bg-white/20 hover:bg-white/30 px-3 py-1 rounded-full transition-colors whitespace-nowrap"
+            className="inline-flex items-center pointer-coarse:min-h-11 text-xs md:text-sm bg-black/25 hover:bg-black/35 px-3 py-1 rounded-full transition-colors whitespace-nowrap focus-visible:!outline-white"
           >
             Learn How →
           </a>
@@ -443,7 +443,7 @@ export default function Game() {
                   {/* Images */}
                   <div className="grid md:grid-cols-2 gap-4 mt-6">
                     <img
-                      src="/game-infinite-forest.webp"
+                      {...pictureSet("/game-infinite-forest.webp", { phone: "100vw", computer: "480px" })}
                       alt="A dreamlike regenerative forest village at dusk"
                       width="800"
                       height="600"
@@ -451,7 +451,7 @@ export default function Game() {
                       loading="lazy"
                     />
                     <img
-                      src="/game-bridge-worlds.webp"
+                      {...pictureSet("/game-bridge-worlds.webp", { phone: "100vw", computer: "480px" })}
                       alt="Two worlds connected by a bridge of light"
                       width="800"
                       height="600"
@@ -559,7 +559,7 @@ export default function Game() {
                 style={{ fontFamily: 'var(--font-display)' }}
               >
                 Players on Their{' '}
-                <span className="text-[#7dd87d]">Quests</span>
+                <span className="text-[#2d6b3f]">Quests</span>
               </h2>
             </div>
             
@@ -567,7 +567,7 @@ export default function Game() {
             <div className="grid md:grid-cols-2 gap-6">
               {/* Heal the Watershed */}
               <div>
-                <div className="mb-3 flex items-center gap-1.5 px-3 py-1.5 bg-[#7dd87d]/20 text-[#7dd87d] rounded-full text-xs font-bold w-fit">
+                <div className="mb-3 flex items-center gap-1.5 px-3 py-1.5 bg-[#7dd87d]/25 text-[#1a472a] rounded-full text-xs font-bold w-fit">
                   <Sparkles className="w-3 h-3" />
                   Heal the Watershed
                 </div>
@@ -581,7 +581,7 @@ export default function Game() {
 
               {/* Epic Quest: Corn to Paradise */}
               <div>
-                <div className="mb-3 flex items-center gap-1.5 px-3 py-1.5 bg-amber-400/20 text-amber-400 rounded-full text-xs font-bold w-fit">
+                <div className="mb-3 flex items-center gap-1.5 px-3 py-1.5 bg-amber-100 text-amber-900 rounded-full text-xs font-bold w-fit">
                   <Star className="w-3 h-3" />
                   Epic Quest: Cornfield to Hemp to Ecovillage
                 </div>
@@ -678,7 +678,7 @@ export default function Game() {
                     <span className="px-3 py-1 bg-[#7dd87d] text-[#1a472a] rounded-full text-xs font-bold">+1 RGVoice</span>
                   </div>
                   <Link href="/quest">
-                    <Button className="w-full bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white rounded-xl font-bold" style={{ fontFamily: 'var(--font-accent)' }}>
+                    <Button className="w-full bg-gradient-to-r from-orange-700 to-amber-700 hover:from-orange-800 hover:to-amber-800 text-white rounded-xl font-bold" style={{ fontFamily: 'var(--font-accent)' }}>
                       Start Your First Quest <ArrowRight className="w-4 h-4 ml-2" />
                     </Button>
                   </Link>
@@ -698,7 +698,7 @@ export default function Game() {
               style={{ fontFamily: 'var(--font-display)' }}
             >
               Join the{" "}
-              <span className="text-[#7dd87d]">Movement</span>
+              <span className="text-[#2d6b3f]">Movement</span>
             </h2>
             <p className="text-lg text-[#1a472a]/75 max-w-3xl mx-auto">
               There are many ways to participate in the ReGen Civics ecosystem. Find the path that resonates with you.
@@ -718,7 +718,7 @@ export default function Game() {
                 Collaborate with alliance organisations and land projects to co-create regenerative infrastructure, remotely or in person.
               </p>
               <Link href="/connect?path=create_with_regens">
-                <Button className="w-full bg-purple-500 hover:bg-purple-600 text-white rounded-xl">
+                <Button className="w-full bg-purple-700 hover:bg-purple-800 text-white rounded-xl">
                   Explore Opportunities <ArrowRight className="w-4 h-4 ml-2" />
                 </Button>
               </Link>
@@ -736,7 +736,7 @@ export default function Game() {
                 Join a regenerative land project and experience community living firsthand.
               </p>
               <Link href="/connect?path=live">
-                <Button className="w-full bg-teal-500 hover:bg-teal-600 text-white rounded-xl">
+                <Button className="w-full bg-teal-700 hover:bg-teal-800 text-white rounded-xl">
                   Find Your Home <ArrowRight className="w-4 h-4 ml-2" />
                 </Button>
               </Link>
@@ -754,7 +754,7 @@ export default function Game() {
                 Apply for a role in ReGen Civics and help shape the ReGenerative Renaissance.
               </p>
               <Link href="/team">
-                <Button className="w-full bg-rose-500 hover:bg-rose-600 text-white rounded-xl">
+                <Button className="w-full bg-rose-700 hover:bg-rose-800 text-white rounded-xl">
                   View Team & Roles <ArrowRight className="w-4 h-4 ml-2" />
                 </Button>
               </Link>
@@ -780,9 +780,9 @@ export default function Game() {
         <div className="container px-4">
           <div className="max-w-4xl mx-auto">
             <AnimatedSection animation="slide-up" className="text-center mb-8">
-              <div className="inline-flex items-center gap-2 px-4 py-2 bg-amber-500/20 rounded-full mb-4">
+              <div className="inline-flex items-center gap-2 px-4 py-2 bg-amber-100 rounded-full mb-4">
                 <span className="text-2xl">🌱</span>
-                <span className="text-amber-700 font-semibold">Contributions to the ReGenerative Renaissance</span>
+                <span className="text-amber-900 font-semibold">Contributions to the ReGenerative Renaissance</span>
               </div>
               <h2
                 className="text-2xl md:text-3xl font-bold text-[#1a472a] mb-4"
@@ -821,7 +821,7 @@ export default function Game() {
               <div className="flex flex-col sm:flex-row gap-3 justify-center mt-6">
                 <a
                   href="/claim-seeds"
-                  className="inline-flex items-center gap-2 px-6 py-3 bg-amber-500 text-white rounded-xl hover:bg-amber-600 transition-all font-bold text-sm shadow-[0_0_20px_rgba(245,158,11,0.4)] hover:shadow-[0_0_30px_rgba(245,158,11,0.6)]"
+                  className="inline-flex items-center gap-2 px-6 py-3 bg-amber-700 text-white rounded-xl hover:bg-amber-800 transition-all font-bold text-sm shadow-[0_0_20px_rgba(245,158,11,0.4)] hover:shadow-[0_0_30px_rgba(245,158,11,0.6)]"
                 >
                   <Coins className="w-5 h-5" />
                   Claim Your SEEDS Contributions
@@ -830,7 +830,7 @@ export default function Game() {
                   href="https://docs.google.com/spreadsheets/d/1Z6V3DSRHpA7fIjE2JYi4L5L2-vH6TbOIYKXHYJp_mHY/"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-amber-500/80 text-white rounded-xl hover:bg-amber-600 transition-colors font-medium text-sm"
+                  className="inline-flex items-center gap-2 pointer-coarse:min-h-11 px-5 py-2.5 bg-amber-700 text-white rounded-xl hover:bg-amber-800 transition-colors font-medium text-sm"
                 >
                   {pageCopy.game.contributions.buttons.calculator}
                 </a>
@@ -1048,7 +1048,7 @@ export default function Game() {
             </div>
             <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
               <TokenInfoCard
-                iconSrc={cdnImg("https://assets.regencivics.earth/dWhwxPMVWDYiuDpF.png")}
+                iconSrc={cdnImg("https://assets.regencivics.earth/dWhwxPMVWDYiuDpF.png", 240)}
                 title="RGVoice"
                 subtitle="Game Governance Token"
                 description="RGVoice represents how much 'weight your voice carries' in game decisions. We believe that the more you contribute, the wiser your decisions become."
@@ -1061,7 +1061,7 @@ export default function Game() {
                 color="border-purple-500/50"
               />
               <TokenInfoCard
-                iconSrc={cdnImg("https://assets.regencivics.earth/ZWOtkRNjdCWfFFed.png")}
+                iconSrc={cdnImg("https://assets.regencivics.earth/ZWOtkRNjdCWfFFed.png", 240)}
                 title="$ReGen"
                 subtitle="The Game's Token"
                 description="$ReGen is the Game's token. It records what you contribute to the Game and the movement."
@@ -1288,7 +1288,7 @@ export default function Game() {
               style={{ fontFamily: 'var(--font-display)' }}
             >
               Why{" "}
-              <span className="text-[#7dd87d]">Games?</span>
+              <span className="text-[#2d6b3f]">Games?</span>
             </h2>
             <p className="text-lg text-[#1a472a]/75 max-w-3xl mx-auto">
               Capitalism, Nation States, Companies... all just Games. For systemic change, we need better Games that are actually designed to meet our needs.
@@ -1520,7 +1520,7 @@ export default function Game() {
             {/* Journey Image */}
             <div className="max-w-4xl mx-auto mb-12">
               <img
-                src={cdnImg("https://assets.regencivics.earth/LbIXEUcDdcOLOHmP.jpg")}
+                {...pictureSet("https://assets.regencivics.earth/LbIXEUcDdcOLOHmP.jpg", { phone: "100vw", computer: "896px" })}
                 alt="ReGen Game path map"
                 width="1200"
                 height="800"
