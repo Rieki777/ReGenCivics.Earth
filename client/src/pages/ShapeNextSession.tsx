@@ -5,11 +5,14 @@
  * Purpose: Linked from recording-ready emails and forum posts.
  *   Three fields: name (optional), what to cover, whether attending.
  *   Submits to events.suggestAgendaItem tRPC mutation.
- *   Auto-detects the next upcoming event.
+ *   Auto-detects the next upcoming event. While no session has a date, what
+ *   people write is kept for the next one: all through the pause that began in
+ *   November 2026 the button stayed asleep under whatever they had written.
  */
 
 import { memo, useCallback, useState } from "react";
 import { DidNotLoad, honest } from "@/components/DidNotLoad";
+import { pressFailedWords } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { SEO } from "@/components/SEO";
 import { Button } from "@/components/ui/button";
@@ -86,7 +89,7 @@ export default function ShapeNextSession() {
 
   const submitMutation = trpc.events.suggestAgendaItem.useMutation({
     onSuccess: () => setSubmitted(true),
-    onError: (err) => setError(err.message ?? "Something went wrong. Please try again."),
+    onError: (err) => setError(pressFailedWords(err) ?? "That didn't go through. Please try again."),
   });
 
   function handleSubmit(e: React.FormEvent) {
@@ -97,20 +100,16 @@ export default function ShapeNextSession() {
       setError("Please tell us what you'd like covered.");
       return;
     }
-    if (!attending) {
+    if (nextEvent && !attending) {
       setError("Please let us know if you plan to attend.");
       return;
     }
-    if (!nextEvent) {
-      setError("No upcoming session found. Check back soon.");
-      return;
-    }
 
-    const attendingLabel = attendingOptions.find(a => a.value === attending)?.label ?? attending;
+    const attendingLabel = nextEvent ? attendingOptions.find(a => a.value === attending)?.label ?? attending : "no date yet";
     const fullSuggestion = `ATTENDING: ${attendingLabel}\n\nTOPIC: ${topic.trim()}`;
 
     submitMutation.mutate({
-      eventId: nextEvent.id,
+      eventId: nextEvent?.id,
       authorName: name.trim() || undefined,
       authorEmail: email.trim() || undefined,
       suggestion: fullSuggestion,
@@ -199,7 +198,7 @@ export default function ShapeNextSession() {
           </div>
         ) : (
           <div className="rounded-xl border border-[#7dd87d]/20 bg-[#1a472a]/40 p-4">
-            <p className="text-[#a8e6a8] text-sm">No upcoming session found. Check back soon or browse the schedule.</p>
+            <p className="text-[#a8e6a8] text-sm">The next session has no date yet. We keep what you write, and open with it when there is one.</p>
           </div>
         )}
 
@@ -246,6 +245,7 @@ export default function ShapeNextSession() {
               aria-describedby="topic-hint"
               value={topic}
               onChange={onTopicChange}
+              maxLength={3800}
               placeholder="A question, a theme, something you want to understand better, a practitioner you'd love to hear from..."
               rows={4}
               className="bg-[#0d2a0d] border-[#7dd87d]/60 text-white placeholder:text-[#a8c8a8] focus:border-[#7dd87d]/60 focus:ring-0 resize-none"
@@ -255,17 +255,18 @@ export default function ShapeNextSession() {
             </p>
           </div>
 
-          {/* Field 3: Attending */}
-          <div className="space-y-3">
-            <FieldLabel className="text-[#a8e6a8] text-sm font-medium block">
+          {/* Field 3: Attending. Nobody can say while there is no date. */}
+          {nextEvent && <div className="space-y-3">
+            <p id="attending-question" className="text-[#a8e6a8] text-sm font-medium block">
               Will you be at the next session?
-            </FieldLabel>
-            <div className="grid gap-2">
+            </p>
+            <div role="group" aria-labelledby="attending-question" className="grid gap-2">
               {attendingOptions.map(option => (
                 <button
                   key={option.value}
                   type="button"
                   onClick={() => setAttending(option.value)}
+                  aria-pressed={attending === option.value}
                   className={`w-full text-left p-4 rounded-xl border transition-all ${
                     attending === option.value
                       ? "border-[#7dd87d] bg-[#7dd87d]/10"
@@ -286,17 +287,17 @@ export default function ShapeNextSession() {
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
 
           {error && (
-            <p className="text-red-400 text-sm bg-red-400/10 border border-red-400/20 rounded-lg px-4 py-3">
+            <p role="alert" className="text-red-400 text-sm bg-red-400/10 border border-red-400/20 rounded-lg px-4 py-3">
               {error}
             </p>
           )}
 
           <Button
             type="submit"
-            disabled={submitMutation.isPending || !nextEvent}
+            disabled={submitMutation.isPending || eventsLoading}
             className="w-full bg-[#7dd87d] text-[#1a472a] hover:bg-[#a8e6a8] font-semibold h-12 text-base"
           >
             {submitMutation.isPending ? (

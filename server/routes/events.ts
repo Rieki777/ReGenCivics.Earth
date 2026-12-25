@@ -20,6 +20,7 @@ async function unsubscribeUrlFor(eventId: number, email: string): Promise<string
 }
 import { z } from "zod";
 import { getDb } from "../db";
+import { checkRateLimit } from "../rate-limit";
 import { rowsAsOf, seedIfEmpty, seriesOnBreak, settleAfterEdit, startEventsUpkeep } from "../lib/eventsUpkeep";
 import { eventStatusAt } from "../lib/eventStatusSweep";
 import { events, eventSignups, eventAttendance, eventAutoReminders, eventAutoReminderSends, regenTokenLedger, agendaSuggestions, type Event } from "../../drizzle/schema";
@@ -207,6 +208,9 @@ export const toPublicEvent = (event: Event, includeRoomLinks: boolean): PublicEv
 // ─────────────────────────────────────────────────────────────
 // Router
 // ─────────────────────────────────────────────────────────────
+/** Where a suggestion goes while no session has a date (agenda_suggestions.eventId). It is kept for the next one. */
+export const NO_DATE_YET = 0;
+
 export const eventsRouter = router({
   /** Which live series are paused (shared/livePause.ts). Public: the site hides calendar links on it. */
   livePause: publicProcedure.query(() => livePauseStatus()),
@@ -450,16 +454,18 @@ export const eventsRouter = router({
   // ── Public: submit an agenda suggestion (#9) ───────────────
   suggestAgendaItem: publicProcedure
     .input(z.object({
-      eventId: z.number(),
+      // Left out while no session has a date.
+      eventId: z.number().int().positive().optional(),
       authorEmail: z.string().email().optional(),
       authorName: z.string().max(255).optional(),
-      suggestion: z.string().min(5).max(1000),
+      suggestion: z.string().min(5).max(4000),
     }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
+      await checkRateLimit(ctx, "agenda_suggestion");
       const database = await getDb();
       if (!database) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
       await database.insert(agendaSuggestions).values({
-        eventId: input.eventId,
+        eventId: input.eventId ?? NO_DATE_YET,
         authorEmail: input.authorEmail ?? "anonymous@regencivics.earth",
         authorName: input.authorName ?? null,
         suggestion: input.suggestion,

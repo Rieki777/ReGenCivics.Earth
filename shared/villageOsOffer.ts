@@ -229,6 +229,9 @@ export const VILLAGE_OS_OFFER = {
     /**
      * lines[1] is the membership sentence. /village-os shows it only once
      * VILLAGE_OS_MEMBERSHIP_URL is set, after the Legal session rules on it.
+     * lines[3] is the weekly meeting. While our live calls are paused the page
+     * says `paused` in its place, and the button leads to the recordings: the
+     * call's own page would only say that nobody is there.
      */
     lines: [
       "The Church of the Regenerative Earth (CORE) is the spiritual heart of ReGen Civics. We are the Earth, choosing to heal itself.",
@@ -240,6 +243,7 @@ export const VILLAGE_OS_OFFER = {
     button: "Become a member of CORE",
     donateButton: "Donate",
     joinButton: "Join the call",
+    paused: "Game Creators meet on our live calls to walk through starting a village on Village OS. The calls are on pause at the moment, and these meetings come back with them.",
   },
 
   forge: {
