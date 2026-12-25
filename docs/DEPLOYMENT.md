@@ -5,7 +5,7 @@ The standard deploy flow (test, migrations, ship gate, commit and push, verify, 
 ## Services
 
 - **Production site:** the Railway service `ReGenCivics.Earth` (regencivics.earth), in the `ReGen Civics` project, `production` environment.
-- **Governance app:** a separate service, `ReGen Governance App` (gov.regencivics.earth).
+- **Governance app:** `apps/gov`, not running. Its address, gov.regencivics.earth, answers 404 (checked 2026-12-23).
 - **No release for notes and tests:** a push that changes only `docs/`, `.ai/`, `.claude/`, `archive/`, `harness/`, `.github/workflows/`, `SHIPPED_LOG.md` or test files is skipped (`watchPatterns` in `railway.toml`), because every release reloads the pages people have open. The commit's status then says no deployment was needed. To release anyway, use Deploy Latest Commit in Railway's command palette.
 - **Trigger:** pushing to `main` on GitHub. Railway watches the branch and builds with `railway.toml`: nixpacks builder, `pnpm run build`, start command `node dist/index.js`.
 - **Before pushing:** run `/ship` (`docs/GOLDEN_RULE.md`). Deploys do not run migrations, so apply any new `drizzle/NNNN_*.sql` with the migration runner first (`CLAUDE.md`, Database migrations).

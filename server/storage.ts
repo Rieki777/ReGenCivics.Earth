@@ -7,7 +7,7 @@
  * through /storage/* when the R2 public custom domain is unavailable.
  */
 
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import type { Readable } from "stream";
@@ -79,6 +79,18 @@ export async function storagePut(
   );
 
   return { key, url: publicUrl(key) };
+}
+
+/** What people put here themselves. Nothing else is ever deleted from code. */
+const PEOPLES_OWN = /^(?:uploads\/\d+|campaigns\/\d+\/images)\/[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/;
+
+/**
+ * Takes a person's file away for good, once they have taken it down on the
+ * site. Copies made for pages (/img) leave within a day (ADR-95).
+ */
+export async function storageDelete(key: string): Promise<void> {
+  if (!PEOPLES_OWN.test(key)) throw new Error("Not a file a person can take down");
+  await getS3Client().send(new DeleteObjectCommand({ Bucket: getBucket(), Key: key }));
 }
 
 export async function storageGet(relKey: string): Promise<{ key: string; url: string }> {
