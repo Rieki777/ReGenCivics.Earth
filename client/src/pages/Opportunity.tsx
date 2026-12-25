@@ -676,7 +676,8 @@ function ImageHeader({
         loading="lazy"
         decoding="async"
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-[#0d2818]/90 via-transparent to-transparent rounded-2xl" />
+      {/* On a narrow phone the image is short and the heading wraps to two lines: the shade reaches its top line too (2.1:1 at 320 before). */}
+      <div className="absolute inset-0 bg-gradient-to-t from-[#0d2818]/95 via-[#0d2818]/60 to-transparent rounded-2xl" />
       <div className="absolute bottom-0 left-0 right-0 p-5 md:p-8">
         <h2 className="text-xl md:text-2xl font-bold text-white" style={DISPLAY}>
           {title}
