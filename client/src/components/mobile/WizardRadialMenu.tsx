@@ -61,7 +61,9 @@ function haptic(ms = 8) {
 export function WizardRadialMenu() {
   const [open, setOpen] = useState(false);
   // While someone reads down a page it steps aside, and comes back at the top
-  // and on the way back up. Docked over the page's foot, it lay over the
+  // and on the way back up. It fades where it stands: sliding in from below,
+  // it lay over the top of the Home tab for the first part of the slide, and
+  // a tap there opened the shortcuts (live audit, 2026-12-24). Docked over the page's foot, it lay over the
   // words of every page read on a phone: 84 of 142 routes (live audit,
   // 2026-12-24). An open menu stays.
   const away = useReadingDown() && !open;
@@ -264,7 +266,7 @@ export function WizardRadialMenu() {
           sheet's send button (useModalOpen). */}
       <div
         data-testid="shortcuts-dock"
-        className={`fixed right-4 z-[60] md:hidden flex flex-col items-end pointer-events-none transition-[opacity,translate,visibility] duration-200 motion-reduce:transition-none ${modalOpen || onMessages ? "hidden" : ""} ${away ? "opacity-0 translate-y-6 invisible" : "opacity-100"}`}
+        className={`fixed right-4 z-[60] md:hidden flex flex-col items-end pointer-events-none transition-[opacity,visibility] duration-200 motion-reduce:transition-none ${modalOpen || onMessages ? "hidden" : ""} ${away ? "opacity-0 invisible" : "opacity-100"}`}
         style={{
           // 8px above the tab bar (h-16). Docked 10% over its top-right corner,
           // it lay over the top of the Home tab, which took the shortcuts' taps
