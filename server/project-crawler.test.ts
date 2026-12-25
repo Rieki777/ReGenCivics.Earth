@@ -75,6 +75,8 @@ describe("crawler content for /project/:key", () => {
     expect(body).toContain("1 need still open. 1 thing.");
     expect(body).toContain("<h2>What this project needs</h2>");
     expect(body).toContain("<li>Offer: Fence posts (No one has offered yet)</li>");
+    // The approved application's public facts, from the database: the fixture is an early-stage project.
+    expect(body).toContain("<li>Project type: Early stage</li>");
     // The name is escaped, never markup.
     expect(body).toContain("Test Crawler Hill &amp; &lt;b&gt;Orchard&lt;/b&gt;");
     expect(body).not.toContain("<b>Orchard</b>");

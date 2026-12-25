@@ -45,6 +45,29 @@ export async function getApplicationById(id: number) {
   return result[0];
 }
 
+/**
+ * The four columns a project's public facts are read from, and no other
+ * (server/lib/project-public-facts.ts): the application's status, and the
+ * type, website and video the public project feed publishes.
+ */
+export async function getApplicationPublicFields(id: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+
+  const result = await db
+    .select({
+      status: applications.status,
+      projectType: applications.projectType,
+      websiteUrl: applications.websiteUrl,
+      videoUrl: applications.videoUrl,
+    })
+    .from(applications)
+    .where(eq(applications.id, id))
+    .limit(1);
+
+  return result[0];
+}
+
 export async function getApplicationsByUserId(userId: number) {
   const db = await getDb();
   if (!db) return [];

@@ -5,12 +5,15 @@ import { JOIN_URL } from "@shared/sessionLinks";
 import {
   CORE_DONATE_PAGE_URL,
   VILLAGE_OS_GUIDE_URL,
+  VILLAGE_OS_HEAD,
   VILLAGE_OS_OFFER,
   VILLAGE_OS_REPO_URL,
   VILLAGE_OS_SETUP_PROMPT_URL,
   VILLAGE_OS_STARTER_KIT_URL,
 } from "@shared/villageOsOffer";
 
+/** What the page hands its head: the title and description a browser tab and a search result show. */
+const seoProps = vi.fn();
 const setupPrompt = vi.fn();
 const offerQuery = vi.fn(() => ({ data: undefined, isLoading: false }));
 const zeffyQuery = vi.fn((): { data: { enabled: boolean; embedUrl: string | null }; isLoading: boolean } => ({
@@ -33,7 +36,12 @@ vi.mock("@/lib/trpc", () => ({
   },
 }));
 
-vi.mock("@/components/SEO", () => ({ SEO: () => null }));
+vi.mock("@/components/SEO", () => ({
+  SEO: (props: { title: string; description: string; url?: string }) => {
+    seoProps(props);
+    return null;
+  },
+}));
 vi.mock("@/components/PageWrapper", () => ({
   PageWrapper: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
@@ -114,7 +122,19 @@ describe("Run it yourself, switched on", () => {
 describe("the world gate", () => {
   afterEach(() => {
     cleanup();
+    seoProps.mockClear();
     zeffyQuery.mockReturnValue({ data: { enabled: false, embedUrl: null }, isLoading: false });
+  });
+
+  it("gives the page the head the server serves for it: one title and one description for every reader", () => {
+    render(<VillageOs />);
+    expect(seoProps).toHaveBeenCalled();
+    const head = seoProps.mock.calls[seoProps.mock.calls.length - 1][0];
+    expect(head.title).toBe(VILLAGE_OS_HEAD.title);
+    expect(head.description).toBe(VILLAGE_OS_HEAD.description);
+    expect(head.url).toBe("https://regencivics.earth/village-os");
+    expect(head.title).toContain("Village OS");
+    expect(head.title).toContain("ReGen Civics");
   });
 
   it("promises no weekly call while the calls are paused, and points at the recordings", () => {

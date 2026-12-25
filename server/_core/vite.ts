@@ -23,6 +23,7 @@ import { upAppPath, isUpHostname, UP_ORIGIN, UP_PATH_BASE } from "@shared/upRout
 import { LEARN_SLUGS } from "@shared/learnContent";
 import { matchesAppRoute } from "@shared/appRoutes";
 import { firstPictureTag } from "@shared/firstPictures";
+import { ACTIVE_SEASON, SEASON_SCHEDULES } from "@shared/seasonSchedule";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -49,15 +50,23 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
  * values alike. `canonical` and `ogImage` are server-built from BASE_URL and a
  * matched numeric id, never from user text, but they get the same treatment so
  * there is no "which of these is safe" question to get wrong later.
+ *
+ * `robots` is given only for a page the app itself keeps out of search (its
+ * SEO component writes "noindex, nofollow" once the page loads). The shell
+ * says "index, follow" three times: once for every crawler and once each for
+ * two named ones. All three get the page's value, so the head a crawler is
+ * served says what the head a browser ends on says, and no tag in it says
+ * the opposite. Without `robots` the shell's tags stand.
  */
 export function injectMetaTags(
   shell: string,
-  meta: { title: string; description: string; canonical: string; ogImage: string },
+  meta: { title: string; description: string; canonical: string; ogImage: string; robots?: string },
 ): string {
   const title = escapeHtml(meta.title);
   const desc = escapeHtml(meta.description);
   const canonical = escapeHtml(meta.canonical);
   const ogImage = escapeHtml(meta.ogImage);
+  const robots = meta.robots ? escapeHtml(meta.robots) : null;
 
   // Non-global replaces on purpose: the shell carries exactly one of each tag
   // and a second one would be a shell bug, not something to paper over here.
@@ -68,7 +77,12 @@ export function injectMetaTags(
   // saying "we need $20,000" put the attribute's closing quote in the middle
   // of og:description and cut it off (escaping does not touch "$").
   const attr = (value: string) => (_m: string, open: string, close: string) => `${open}${value}${close}`;
-  return shell
+  // The one global replace: the three robots tags, each of which the shell
+  // carries once.
+  const head = robots === null
+    ? shell
+    : shell.replace(/(<meta name="(?:robots|googlebot|bingbot)" content=")[^"]*(")/g, attr(robots));
+  return head
     .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
     .replace(/(<meta name="description" content=")[^"]*(")/, attr(desc))
     // Open Graph
@@ -367,8 +381,12 @@ export function serveStatic(app: Express, buildDir?: string) {
     "/calculator":  { title: "Contribution Calculator: ReGen Civics", description: "Claim your regenerative work in the ReGen Game across the nine forms of capital." },
     "/newsletter":  { title: "Newsletter: ReGen Civics", description: "Stay updated on the ReGenerative Renaissance. Community news, season updates, and quest announcements." },
     // /crowd-pooling-projects answers a 301 to /campaigns before this handler
-    // runs (shared/redirects.ts), so the meta lives on the real route.
-    "/campaigns":   { title: "Crowd Pool Campaigns: ReGen Civics", description: CROWDPOOLING, image: `${BASE_URL}/og/crowd-pooling.jpg` },
+    // runs (shared/redirects.ts), so the meta lives on the real route. The
+    // title is the one the page sets once it has loaded
+    // (pageSEO.crowdPoolingProjects in client/src/components/SEO.tsx). The
+    // page's words describe themselves by the list (crawler-content.ts), so
+    // this description is served only when the list cannot be read.
+    "/campaigns":   { title: "Land Project Campaigns | ReGen Civics Crowd Pooling", description: CROWDPOOLING, image: `${BASE_URL}/og/crowd-pooling.jpg` },
     "/co-creators-guide": { title: "Co-Creators Guide: ReGen Civics", description: "A guide for co-creators building the ReGenerative Renaissance together." },
     "/claim-seeds": { title: "Claim SEEDS: ReGen Civics", description: "Former SEEDS token holders can claim their $ReGen allocation here." },
     // /risk-disclosure redirects to /disclaimers (Phase 0); mirror it meanwhile.
@@ -397,7 +415,27 @@ export function serveStatic(app: Express, buildDir?: string) {
     "/custom-games": { title: "Custom Games for Land Projects: ReGen Civics", description: "Your own coordination game: your domain, your brand, your data. Built with ReGen Civics, owned 100% by your project." },
     "/custom-games/apply": { title: "Design Your Game: Custom Games Application | ReGen Civics", description: "Start your project's coordination game: a guided intake that turns your community's vision, people, and economy into a working game design." },
     "/assembly":    { title: "Assembly | ReGen Civics", description: "The Game's community-governed space. Raise proposals, signal where you stand, and help decide what advances to an on-chain vote. Home of the Evolution Engine." },
+    // Four pages with a head of their own. Each entry is the title its page
+    // sets once it has loaded, and a description in its page's own words that
+    // is true in every state of the page (server/page-heads-served.test.ts
+    // holds them to the page files). Each is for its own page alone
+    // (OWN_PAGE_ONLY, below).
+    // /season-schedule's page describes itself by how to sign up while a
+    // session is ahead, and its words then carry that description in place of
+    // this one (server/_core/crawler-season.ts).
+    "/season2":     { title: "Season Two: Show Us Your Play in the Infinite Game | ReGen Civics", description: "Season Two selects thirteen regenerative land projects across every stage, scale, and approach. We build your models together, then launch the whole cohort, with every community project that's ready, into one shared crowdpooling campaign.", image: `${BASE_URL}/og/season2.jpg` },
+    "/season-schedule": { title: "Season Schedule | ReGen Civics", description: `The weeks of ${SEASON_SCHEDULES[ACTIVE_SEASON].name} so far, with their recordings, and the projects taking part.` },
+    "/showcase":    { title: "Project Showcase | ReGen Civics", description: "Explore the growing network of regenerative land projects and alliance organizations co-creating a sustainable future." },
+    "/plays":       { title: "Plays | ReGen Civics", description: "A library of plays: whole visions for how a community meets its needs, and packaged cultures from communities already running their own game." },
   };
+  // Entries that describe one page and are not passed down to the pages under
+  // it. A week's live board, a play and the form to submit one each set a
+  // title and a description of their own once they have loaded, and the
+  // parent's words are about the parent. Until those pages have a head of
+  // their own here they keep the general one, as they did before the four
+  // entries above were added, and each of the four titles is carried by one
+  // page.
+  const OWN_PAGE_ONLY = new Set(["/season2", "/season-schedule", "/showcase", "/plays"]);
 
   let indexHtmlCache: string | null = null;
   const blogHtmlCache = new Map<string, string>();
@@ -453,7 +491,7 @@ export function serveStatic(app: Express, buildDir?: string) {
     let meta = DEFAULT_META;
     let bestLen = 0;
     for (const [route, routeMeta] of Object.entries(ROUTE_META)) {
-      if (reqPath === route || reqPath.startsWith(route + "/")) {
+      if (reqPath === route || (!OWN_PAGE_ONLY.has(route) && reqPath.startsWith(route + "/"))) {
         if (route.length > bestLen) {
           bestLen = route.length;
           meta = { ...DEFAULT_META, ...routeMeta };
@@ -597,6 +635,8 @@ export function serveStatic(app: Express, buildDir?: string) {
       description: meta.description,
       canonical: pageCanonical,
       ogImage,
+      // Only a page the app itself keeps out of search sets this.
+      robots: crawlerContent?.robots,
     });
 
     // Inject crawler content: JSON-LD into <head>, prose before <div id="root">

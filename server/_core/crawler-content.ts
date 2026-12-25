@@ -9,9 +9,10 @@
  * off-screen aria-hidden div injected before <div id="root">. Humans get the
  * React app; crawlers get the prose. Same HTML for everyone, so no cloaking.
  *
- * Three content sources:
+ * Five content sources:
  *   1. PAGE_CONTENT: hand-written prose for stable marketing/info routes.
  *      Keep in sync with the live page copy when pages change substantially.
+ *      A fixed entry says nothing about live sessions.
  *   2. Learn hub articles: rendered from shared/learnContent, the same
  *      module the React page reads, so the crawler HTML and the human page
  *      cannot drift apart.
@@ -20,7 +21,26 @@
  *      JSON-LD. A project page reads through resolveProjectPage
  *      (server/lib/project-page.ts), the same read as projects.getPublic.
  *      /campaign/:id is not here: a public campaign answers a 301 to its
- *      project page (server/lib/campaign-redirect.ts).
+ *      project page (server/lib/campaign-redirect.ts). An example campaign
+ *      reads as an example here as it does on its page: labelled in the title
+ *      and the heading, with no Project node and no amounts, on its own page
+ *      and in the /campaigns list. An approved project's page also states
+ *      the facts the public project feed publishes about it, and only those
+ *      (server/lib/project-public-facts.ts).
+ *   4. /village-os and /village-os/host: rendered from shared/villageOsOffer,
+ *      the module the two pages read, with the page's own code link switch.
+ *      /village-os carries one SoftwareApplication node. /village-os/host is a
+ *      request form the app keeps out of search, and is served saying so.
+ *   5. Pages that speak of live sessions: /schedule, /play and /campaigns
+ *      here, /season2 and /season-schedule in crawler-season.ts. Each is built
+ *      when it is asked for, from one shared reading of the pause switches and
+ *      the Season's weeks (readLiveSessions), kept five minutes. On /play,
+ *      /campaigns and the two Season pages an invitation to a session is
+ *      written only while one is ahead, a pause is said in the site's own
+ *      words (shared/livePause.ts), and with no answer nothing is said about
+ *      live sessions. /schedule goes by the dated sessions themselves. It
+ *      lists the ones the events table holds, which a paused series' are not
+ *      among, and it says the pause when the switches answer.
  */
 import * as db from "../db";
 import { jsonLdAuthor, landProjectTeamAttribution, TEAM_USER_NAME } from "../lib/team-user";
@@ -28,18 +48,43 @@ import { COOP, COOP_LINEAGE_HEADING } from "../../shared/fund";
 import { NEEDS_SECTION, SITE_TAGLINE } from "../../shared/siteCopy";
 import { CROWDPOOLING_WORDING } from "../lib/content-canon";
 import { HOW_A_BOUNTY_STARTS, QUESTS_MEANWHILE, WHAT_A_BOUNTY_IS } from "../../shared/bountyCopy";
-import { HOW_IT_WORKS, START_DOOR } from "../../shared/crowdpoolCopy";
+import { EXAMPLE_BANNER, GALLERY, HOW_IT_WORKS, NEEDS_TAB, START_DOOR } from "../../shared/crowdpoolCopy";
 import { CROWDPOOL_READINESS, READINESS_INTRO, READINESS_TITLE } from "../../shared/crowdpoolReadiness";
 import { REGEN_SEASONS, REGEN_SEASON_ORDER, SEASON_ONE } from "../../shared/regenYear";
-import { ACCEPTANCE_LINE, APPLICATIONS, APPLICATIONS_HEADLINE, APPLICATIONS_STATUS } from "../../shared/applicationWindow";
+import {
+  APPLICATIONS,
+  APPLICATIONS_CLOSED_LINE,
+  APPLICATIONS_HEADLINE,
+  APPLICATIONS_STATUS,
+  CROWDPOOL_ROUND_LINE,
+  NEXT_SEASON_LINE,
+} from "../../shared/applicationWindow";
 import { SEASON2_CURRICULUM } from "../../shared/season2Curriculum";
 import { getNetworkFeed } from "../lib/network-feed";
+import { factLabel, readProjectPublicFacts } from "../lib/project-public-facts";
 import { livePauseStatus } from "../lib/livePause";
-import { LIVE_PAUSE_NOTICE, liveSeriesOf } from "../../shared/livePause";
+import type { seasonStanding } from "../lib/seasonSchedule";
+import { withLimit } from "../lib/timeLimit";
+import { LIVE_PAUSE_NOTICE, liveSeriesOf, type LivePauseStatus, type LiveSeries } from "../../shared/livePause";
+import { ACTIVE_SEASON, SEASON_SCHEDULES } from "../../shared/seasonSchedule";
+import { catalogOpenAccessRows } from "../../shared/sessionClock";
 import { serverCurrencyFormatter } from "../lib/currency-format";
 import { decodeBasicEntities } from "../../shared/htmlText";
-import { progressLines } from "../../shared/campaignProgress";
+import { parseProjectKey } from "../../shared/projectKey";
+import { exampleCampaignHead, isExampleProjectPage, progressLines, projectPageHead } from "../../shared/campaignProgress";
 import { kindForItem, needTitle, needVerb } from "../../shared/crowdpoolNeedAction";
+import {
+  AMORA_VILLAGE_URL,
+  VILLAGE_OS_HEAD,
+  VILLAGE_OS_HOST_PATH,
+  VILLAGE_OS_OFFER,
+  VILLAGE_OS_PATH,
+  VILLAGE_OS_SERVED_FACTS,
+  notEligibleCopy,
+  servedLines,
+  servedLinesWithoutCode,
+  type NotEligibleCopy,
+} from "../../shared/villageOsOffer";
 import {
   LEARN_ARTICLES,
   getLearnArticle,
@@ -79,6 +124,13 @@ export type CrawlerContent = {
    * current one as canonical (server/_core/vite.ts).
    */
   canonicalPath?: string;
+  /**
+   * What the page asks of search engines, when it asks to be left out: the
+   * value of its robots tag. Set on a page the app itself marks noindex, so
+   * the head it is served with says what the app says once it has loaded
+   * (server/_core/vite.ts). Every other page keeps the shell's own tag.
+   */
+  robots?: string;
 };
 
 // Wrap content the same way the blog prerender does: visible to no-JS
@@ -94,6 +146,14 @@ export function wrapForInjection(innerHtml: string): string {
 // ── Static page prose ────────────────────────────────────────────────────────
 // Answer-first: the opening sentences answer "what is this page" directly.
 // Written to match the live site copy and llms-full.txt. Plain language.
+//
+// A fixed entry says nothing about live sessions: whether one is ahead is a
+// switch an admin flips with no deploy, and these words are fixed at build. A
+// page that speaks of sessions is built when it is asked for instead
+// (/schedule, /play, /campaigns, and the Season pages in crawler-season.ts).
+// server/crawler-schedule.test.ts reads every entry here, on a date in each
+// state of the applications window, and fails on a sentence that promises a
+// session or tells a reader to follow or watch one.
 //
 // Every sentence about the cooperative comes from COOP (shared/fund.ts), and a
 // page that describes it carries COOP.notAnOffer once. Until 2026-09-27 this
@@ -112,6 +172,46 @@ const COOP_PRINCIPLES_HTML = `<ul>
             .map((p) => `<li><strong>${escapeHtml(p.title)}.</strong> ${escapeHtml(p.body)}</li>`)
             .join("\n          ")}
         </ul>`;
+
+/**
+ * Where applications stand, for a fixed entry. It is the status every page
+ * shows (shared/applicationWindow.ts), without the two lines of that status
+ * that speak of the sessions. A fixed entry reads no pause switch, so it can
+ * say neither of them truthfully through a pause:
+ *
+ *   - While a Season takes rolling applications, the status goes on to say
+ *     what being accepted means, and that sentence tells a project to watch
+ *     the sessions. The entry keeps the line that says applications are open.
+ *     The sentence is served where the pause can be said beside it, on
+ *     /season2 and /season-schedule (crawler-season.ts).
+ *   - While the status says anyone can follow along live, the entry keeps
+ *     the closed line and the two lines that follow it, and leaves the
+ *     invitation out.
+ */
+const APPLICATIONS_FIXED = APPLICATIONS.rolling
+  ? APPLICATIONS_HEADLINE
+  : APPLICATIONS.followAlong
+    ? `${APPLICATIONS_CLOSED_LINE} ${CROWDPOOL_ROUND_LINE} ${NEXT_SEASON_LINE}`
+    : APPLICATIONS_STATUS;
+
+/**
+ * Sentences copied word for word from two pages, for the two places below
+ * that say how to join: client/src/pages/Ally.tsx (the page's button and the
+ * first of its steps) and client/src/pages/Network.tsx (its closing section).
+ * server/crawler-network.test.ts reads both files and fails when one of these
+ * is no longer in its page.
+ */
+export const ALLY_PAGE_WORDS = {
+  applyLink: "Apply as Alliance Partner",
+  applyStep: "Submit your organization's profile, areas of expertise, and how you want to contribute. We review applications on a rolling basis.",
+} as const;
+
+export const NETWORK_PAGE_WORDS = {
+  joinHeading: "Put your land project on this page",
+  join: "Design your game in one conversation, watch a first draft come back, then build it out with your team over three to six months. You own the result.",
+  howLink: "How custom games work",
+  intakeLink: "Start the intake",
+} as const;
 
 const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
   "/": {
@@ -288,7 +388,7 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
     html: `
       <article>
         <h1>Apply to the ReGen Civics incubator</h1>
-        <p>The incubator (also called the Season 2 accelerator) is a 13-week program for regenerative land projects: ecovillages, farms, restoration projects, and intentional communities that want governance structures, economic design, and a crowdpool launch with their cohort. Season 2 began in September 2026. ${escapeHtml(APPLICATIONS_STATUS)}</p>
+        <p>The incubator (also called the Season 2 accelerator) is a 13-week program for regenerative land projects: ecovillages, farms, restoration projects, and intentional communities that want governance structures, economic design, and a crowdpool launch with their cohort. Season 2 began in September 2026. ${escapeHtml(APPLICATIONS_FIXED)}</p>
         <h2>What the program covers</h2>
         <ul>
           ${SEASON2_CURRICULUM.map((ep) => `<li>Week ${ep.week}: ${escapeHtml(ep.title)}.</li>`).join("\n          ")}
@@ -311,7 +411,7 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
             return `<li><strong>${escapeHtml(s.title)} (${escapeHtml(s.pattern.toLowerCase())}).</strong> ${escapeHtml(s.summary)}</li>`;
           }).join("\n          ")}
         </ul>
-        <p>Season 1 was the first incubator, in ${SEASON_ONE.year}: ${SEASON_ONE.applied} land projects applied, ${SEASON_ONE.presented} presented, and ${SEASON_ONE.selected} were selected. A long stretch of building the tools followed. Season 2 opened at the September 2026 equinox with a public Selection Day, and its 13-week Design Season runs to the December solstice. The cohort and every community project that's ready launch a shared crowdpool at the March equinox. ${escapeHtml(APPLICATIONS_STATUS)} <a href="/apply">Apply here</a>. To see what a season looks like from the inside, read <a href="/blog/remembering-season-1">Remembering Season 1</a>.</p>
+        <p>Season 1 was the first incubator, in ${SEASON_ONE.year}: ${SEASON_ONE.applied} land projects applied, ${SEASON_ONE.presented} presented, and ${SEASON_ONE.selected} were selected. A long stretch of building the tools followed. Season 2 opened at the September 2026 equinox with a public Selection Day. The cohort and every community project that's ready launch a shared crowdpool at the March equinox. ${escapeHtml(APPLICATIONS_FIXED)} <a href="/apply">Apply here</a>. To see what a season looks like from the inside, read <a href="/blog/remembering-season-1">Remembering Season 1</a>.</p>
       </article>
     `,
   },
@@ -408,28 +508,8 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
   // fifteen, and this file is exactly where an invention would be quoted back
   // as fact.
 
-  "/season2": {
-    html: `
-      <article>
-        <h1>Season Two: thirteen seats, selected on the Equinox</h1>
-        <p>Season Two selects thirteen regenerative land projects across every stage, scale, and approach to regeneration. The cohort builds its models together, then launches, with every community project that is ready, into one shared crowdpooling campaign where the world decides what to pool into. Projects that graduate become the foundation of what the cooperative is being designed to steward.</p>
-        ${APPLICATIONS.rolling
-          ? `<p><strong>${escapeHtml(APPLICATIONS_HEADLINE)}</strong> ${escapeHtml(ACCEPTANCE_LINE)}</p>`
-          : `<p><strong>Season Two applications are closed.</strong> You can follow along live, and you can apply for the next season at any time: applications are held, and no emails go out about them until the next season is closer.</p>`}
-        <h2>How a season works</h2>
-        <ul>
-          <li><strong>Selected.</strong> A season council of players from past seasons picks thirteen projects on the Equinox, built for range across maturity, scale, and approach.</li>
-          <li><strong>Built.</strong> Thirteen teams design their governance, legal, economic and financial models together, reviewing each other's work against the standard an investor will actually apply.</li>
-          <li><strong>Graduated.</strong> After thirteen weeks, projects that finish with everything they need go live together in one shared crowdpooling campaign. At least nine, and the aim is all thirteen. Community projects that are ready join them.</li>
-          <li><strong>Pooled and funded.</strong> The world decides which projects to pool money, land, equipment and labor into. What comes through becomes the foundation of what the cooperative is being designed to steward.</li>
-        </ul>
-        <h2>What it costs</h2>
-        <p>No fee to apply and no fee to take part. What a project brings is its team's time and a token swap that makes the alliance and the project co-invested in each other. Every model, template, legal structure and framework built during the season is open-sourced, because charging admission to the on-ramp would work against growing the ReGenerative Renaissance.</p>
-        <p>Thirteen weeks of accelerator covering governance, legal structure, economics and financing, designed alongside twelve other projects. A network that carries some of what usually falls on one or two founders. A shared crowdpooling launch, so a project raises alongside the network rather than alone.</p>
-        <p>See <a href="/apply">how to apply for the next season</a>, <a href="/schedule">the upcoming sessions</a>, or <a href="/create-campaign#ready">what a project needs to crowdpool</a>.</p>
-      </article>
-    `,
-  },
+  // No "/season2" here: it speaks of the Season's live sessions, so it is built
+  // when it is asked for (server/_core/crawler-season.ts).
 
   // A contributor's page (bundle 1, section 16.2): how helping works, from
   // the same constants the page reads, and one line for a land project.
@@ -489,31 +569,17 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
           <li><strong>Role in ReGen Civics.</strong> Apply for a role directly.</li>
           <li><strong>Something else.</strong> A unique way to contribute.</li>
         </ul>
-        <p>If you already have an account you can continue an existing application. See also <a href="/apply">applying to the incubator</a>, <a href="/loi">the cooperative treasury</a> and <a href="/schedule">the upcoming sessions</a>.</p>
+        <p>If you already have an account you can continue an existing application. See also <a href="/apply">applying to the incubator</a>, <a href="/loi">the cooperative treasury</a> and <a href="/schedule">the schedule</a>.</p>
       </article>
     `,
   },
 
-  "/play": {
-    html: `
-      <article>
-        <h1>Play the Infinite Game: ways in for five minutes or five years</h1>
-        <p>Everyone can play. Whether you have five minutes or five years, there is a way to participate in regenerating civilization, and the level is yours to choose. Quests can be browsed without an account; signing in is what lets you earn $ReGen and submit deliverables.</p>
-        <h2>Easy mode: low dedication, high impact</h2>
-        <ul>
-          <li><strong>Quest.</strong> Complete games and tasks.</li>
-          <li><strong>Trade.</strong> Take part as a bioregional merchant.</li>
-          <li><strong>Claim.</strong> Record the contributions you have already made.</li>
-        </ul>
-        <h2>High dedication</h2>
-        <p>For people who want to build, lead, or root in: <strong>join</strong> an existing organization or village, or <strong>catalyze</strong> a new one.</p>
-        <h2>Two tokens, and they are not the Fund's</h2>
-        <p>ReGen Game tokens are the in-game currency and RGVoice tokens carry governance. These are distinct from the Fund tokens; the two sides are explained in <a href="/bionomics">the living economy</a> and <a href="/tokenomics">tokenomics</a>.</p>
-        <p>If you are not sure where to start, <a href="/schedule">join an open session first</a>, or go straight to <a href="/quest">the quest board</a>. The mechanics are published in full at <a href="/game-mechanics">game mechanics</a>.</p>
-      </article>
-    `,
-  },
+  // No "/play" here: its last lines depend on whether an Open Access call is
+  // ahead, so it is built when it is asked for (playContent, below).
 
+  // "How to join" gives the page's first step in the page's own words
+  // (ALLY_PAGE_WORDS). The page's other steps are not here: one of them is a
+  // swap with ReGen Civics, and its words are not this file's to write.
   "/ally": {
     html: `
       <article>
@@ -522,12 +588,11 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
         <h2>What joining gives an organization</h2>
         <ul>
           <li>Connection to land projects across the network.</li>
-          <li>Fundraising alongside the alliance rather than alone.</li>
           <li>Shared infrastructure.</li>
           <li>Governance and voice in how the alliance runs.</li>
         </ul>
         <h2>How to join</h2>
-        <p>Five steps: apply, onboard, collaborate, agree an equity, service or token swap, then grow together. The alliance is looking for organizations across every domain needed to support regenerative land projects.</p>
+        <p><a href="/apply/alliance">${escapeHtml(ALLY_PAGE_WORDS.applyLink)}</a>. ${escapeHtml(ALLY_PAGE_WORDS.applyStep)} The alliance is looking for organizations across every domain needed to support regenerative land projects.</p>
         <p>See <a href="/network">the land projects your organization could support</a>, <a href="/crowd-pooling">crowd pooling</a>, <a href="/tools">the tools directory</a>, or <a href="/team">the people building this</a>.</p>
       </article>
     `,
@@ -952,6 +1017,12 @@ function plain(s: string | null | undefined): string {
   return decodeBasicEntities(String(s ?? "")).trim();
 }
 
+/** A link to a project's own address, shown without its scheme. The address is checked before it gets here. */
+function outsideLink(url: string): string {
+  const shown = url.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+  return `<a href="${escapeHtml(url)}">${escapeHtml(shown)}</a>`;
+}
+
 export async function getProjectContent(key: string): Promise<CrawlerContent | null> {
   const cached = projectCache.get(key);
   if (cached && Date.now() - cached.at < PROJECT_CACHE_TTL_MS) return cached.value;
@@ -961,12 +1032,26 @@ export async function getProjectContent(key: string): Promise<CrawlerContent | n
     // Loaded on demand: the page read pulls in the campaigns router, which
     // the static and Learn routes never need.
     const { resolvePublicProjectPage } = await import("../lib/project-page");
-    const page = await resolvePublicProjectPage(key);
+    // A key that names an application says which one to ask about, so its
+    // public facts are asked for beside the page read and the page waits no
+    // longer for them. A key that names a campaign does not: its facts are
+    // asked for once the page has said which application it belongs to.
+    const named = parseProjectKey(key);
+    const [page, factsBeside] = await Promise.all([
+      resolvePublicProjectPage(key),
+      named?.kind === "application" ? readProjectPublicFacts(named.id) : null,
+    ]);
     if (page) {
       const name = plain(page.project.name) || "Land project";
       const place = [plain(page.project.location), plain(page.project.country)].filter(Boolean).join(", ");
       const url = `${SITE}${page.canonicalPath}`;
       const front = page.front;
+      // An example campaign reads as an example here too, the way its page
+      // shows EXAMPLE_BANNER to a visitor. The flag is already on the page
+      // read: project.isDemo (every campaign shown is an example) and the
+      // front campaign's own reading (progress.isExample). The page asks the
+      // same function before it sets its own title.
+      const isExample = isExampleProjectPage(page);
 
       let campaignHtml = "";
       let openLine: string | null = null;
@@ -985,43 +1070,119 @@ export async function getProjectContent(key: string): Promise<CrawlerContent | n
             const np = front.progress.byNeed[it.id];
             return `<li>${escapeHtml(`${needVerb(kindForItem(it))}: ${plain(needTitle(it))} (${np.status.text})`)}</li>`;
           });
-        campaignHtml = `
+        // A real campaign's open needs are listed only while it is open for
+        // offers, the rule its title follows (projectPageHead). Once it has
+        // ended the words say how, in the line its page shows, and ask for
+        // nothing.
+        const takingOffers = front.status === "active";
+        const standing = takingOffers ? lines.open : lines.completion;
+        // An example's figures are made up, so its words carry no amounts:
+        // its own text, its needs under the Needs tab's example heading, and
+        // what complete means on a real campaign.
+        campaignHtml = isExample
+          ? `
+          <h2>${escapeHtml(plain(front.title))}</h2>
+          ${textToHtml(plain(front.description))}
+          ${open.length ? `<h2>${escapeHtml(NEEDS_TAB.examplesHeading)}</h2><ul>${open.join("")}</ul>` : ""}
+          ${lines.completion ? `<p>${escapeHtml(lines.completion)}</p>` : ""}
+        `
+          : `
           <h2>${escapeHtml(plain(front.title))}</h2>
           ${textToHtml(plain(front.description))}
           <p>${escapeHtml(lines.inKind)}</p>
           <p>${escapeHtml(lines.money)}</p>
-          ${lines.open ? `<p>${escapeHtml(lines.open)}</p>` : ""}
-          ${open.length ? `<h2>What this project needs</h2><ul>${open.join("")}</ul>` : ""}
+          ${standing ? `<p>${escapeHtml(standing)}</p>` : ""}
+          ${takingOffers && open.length ? `<h2>What this project needs</h2><ul>${open.join("")}</ul>` : ""}
         `;
       }
 
-      const inner = `
+      if (isExample) {
+        // The head is the one the page sets once it loads
+        // (exampleCampaignHead): the title is the example's share line, and
+        // the description leads with the banner. The heading is that title
+        // and the banner is the first paragraph. No Project node: a plain
+        // WebPage that names the page as an example, with no figure in it.
+        const head = exampleCampaignHead(name, descText);
+        const inner = `
         <article>
-          <h1>${escapeHtml(name)}</h1>
+          <h1>${escapeHtml(head.title)}</h1>
+          <p>${escapeHtml(EXAMPLE_BANNER)}</p>
           ${place ? `<p>${escapeHtml(place)}</p>` : ""}
           ${campaignHtml}
         </article>
       `;
+        value = {
+          title: head.title,
+          description: head.description,
+          bodyHtml: wrapForInjection(inner),
+          jsonld: {
+            "@context": "https://schema.org",
+            "@type": "WebPage",
+            name: head.title,
+            description: EXAMPLE_BANNER,
+            url,
+            isPartOf: { "@type": "WebSite", name: "ReGen Civics", url: SITE },
+          },
+          canonicalPath: page.canonicalPath,
+        };
+      } else {
+        // A real project's public facts, as the public project feed already
+        // publishes them (server/lib/project-public-facts.ts): its type, and
+        // its website and video when each is a whole http or https address.
+        // They are the ones asked for beside the page when the key named
+        // this application, and are asked for now when it named a campaign.
+        const applicationId = page.project.applicationId;
+        const facts =
+          applicationId == null
+            ? null
+            : named?.kind === "application" && named.id === applicationId
+              ? factsBeside
+              : await readProjectPublicFacts(applicationId);
+        const factItems = [
+          facts?.projectType ? `${escapeHtml(factLabel("projectType"))}: ${escapeHtml(facts.projectType)}` : "",
+          facts?.websiteUrl ? `${escapeHtml(factLabel("websiteUrl"))}: ${outsideLink(facts.websiteUrl)}` : "",
+          facts?.videoUrl ? `${escapeHtml(factLabel("videoUrl"))}: ${outsideLink(facts.videoUrl)}` : "",
+        ].filter(Boolean);
 
-      const jsonld = {
-        "@context": "https://schema.org",
-        "@type": "Project",
-        name,
-        ...(descText ? { description: descText.slice(0, 2000) } : {}),
-        url,
-        mainEntityOfPage: { "@type": "WebPage", "@id": url },
-        ...(place ? { location: { "@type": "Place", name: place } } : {}),
-        publisher: { "@type": "Organization", name: "ReGen Civics", url: SITE },
-      };
+        const inner = `
+        <article>
+          <h1>${escapeHtml(name)}</h1>
+          ${place ? `<p>${escapeHtml(place)}</p>` : ""}
+          ${factItems.length ? `<ul>${factItems.map((item) => `<li>${item}</li>`).join("")}</ul>` : ""}
+          ${campaignHtml}
+        </article>
+      `;
 
-      const description = [openLine, descText].filter(Boolean).join(" ").slice(0, 160);
-      value = {
-        title: `Contribute to ${name} | ReGen Civics`,
-        ...(description ? { description } : {}),
-        bodyHtml: wrapForInjection(inner),
-        jsonld,
-        canonicalPath: page.canonicalPath,
-      };
+        const jsonld = {
+          "@context": "https://schema.org",
+          "@type": "Project",
+          name,
+          ...(descText ? { description: descText.slice(0, 2000) } : {}),
+          url,
+          mainEntityOfPage: { "@type": "WebPage", "@id": url },
+          ...(place ? { location: { "@type": "Place", name: place } } : {}),
+          ...(facts?.websiteUrl ? { sameAs: [facts.websiteUrl] } : {}),
+          publisher: { "@type": "Organization", name: "ReGen Civics", url: SITE },
+        };
+
+        // The head is the one the page sets once it loads (projectPageHead):
+        // it asks for contributions only while the campaign is open for
+        // offers, and its description ends on a whole piece of the campaign's
+        // text. With no campaign text to describe the page, it is described
+        // by the project's own name and place, which is all the page itself
+        // is given. The project's type is in the words above.
+        const head = projectPageHead(name, {
+          place,
+          campaign: front ? { status: front.status, openLine, text: descText } : null,
+        });
+        value = {
+          title: head.title,
+          description: head.description,
+          bodyHtml: wrapForInjection(inner),
+          jsonld,
+          canonicalPath: page.canonicalPath,
+        };
+      }
     }
   } catch (err) {
     console.warn(`[crawler-content] project page render failed:`, (err as Error)?.message);
@@ -1080,9 +1241,9 @@ export async function getNetworkPageContent(): Promise<CrawlerContent | null> {
         <p>Land projects run their own coordination game: a web app on their domain, in their brand, holding their data, that shows residents, business builders, core team, and investors how the project actually works. Each game below was built with ReGen Civics and is owned outright by the project running it. ${feed.games.length} ${feed.games.length === 1 ? "game is" : "games are"} in the network today.</p>
         <h2>Games in the network</h2>
         ${entries}
-        <h2>How a game joins</h2>
-        <p>A land project designs its game through an intake conversation, then a generation session produces a working first draft, then three to six months of co-creation with their team, then handoff: their code, their data, their keys. Read <a href="/custom-games">how custom games work</a> or start with <a href="/custom-games/apply">the intake</a>.</p>
-        <p>Every game publishes a machine-readable directory of its own projects at /api/federation/projects.json, the same format ReGen Civics publishes at <a href="/api/federation/projects.json">its own federation feed</a>, so partner networks can read the whole network from one shape.</p>
+        <h2>${escapeHtml(NETWORK_PAGE_WORDS.joinHeading)}</h2>
+        <p>${escapeHtml(NETWORK_PAGE_WORDS.join)} <a href="/custom-games">${escapeHtml(NETWORK_PAGE_WORDS.howLink)}</a>. <a href="/custom-games/apply">${escapeHtml(NETWORK_PAGE_WORDS.intakeLink)}</a>.</p>
+        <p>ReGen Civics publishes a machine-readable directory of land projects at <a href="/api/federation/projects.json">/api/federation/projects.json</a>, and a game can publish its own at the same path on its own domain.</p>
       </article>
     `;
 
@@ -1124,6 +1285,201 @@ export async function getNetworkPageContent(): Promise<CrawlerContent | null> {
   }
 }
 
+// ── Where the live sessions stand ────────────────────────────────────────────
+// Season Two and the Open Access calls each have a switch an admin flips on
+// Admin > Events, with no deploy (shared/livePause.ts), and the Season's weeks
+// are rows that come and go with it (server/lib/seasonSchedule.ts). Every page
+// here that says anything about live sessions asks this one reader, so the
+// pages share one answer and one trip to the database.
+//
+// What a page may say is decided the way the pages themselves decide it. An
+// invitation to a session is written only while one is on the calendar and its
+// series reads running. Through a pause the page says what the site says, and
+// between dates it points to the recordings. With no answer it says nothing
+// about live sessions at all: it never guesses.
+//
+// /schedule is the one page that lists dated sessions, so it goes by the rows
+// of the events table as well as by this reading (scheduleContent). A session
+// it can read is listed whether or not the switches answer: a pause cancels
+// its series' rows, and a cancelled row is not among the ones read. With no
+// answer from the switches it says no pause.
+//
+// One read is five questions asked side by side, so one wait on the database:
+// the two switches, and the Season's rows, its switch and its settings. The
+// answer is kept for five minutes and shared by every page. A read that fails,
+// or takes longer than two seconds, counts as no answer and is asked again
+// after half a minute: most of these pages asked the database nothing until
+// now, and none of them waits on one that is slow to answer.
+const LIVE_KEPT_MS = 5 * 60 * 1000;
+const LIVE_RETRY_MS = 30 * 1000;
+const LIVE_READ_LIMIT_MS = 2000;
+
+/** Where the active Season's weekly sessions stand (server/lib/seasonSchedule.ts). */
+export type SeasonStanding = Awaited<ReturnType<typeof seasonStanding>>;
+
+/** What was read about the live sessions. A part is null when it could not be read. */
+export type LiveSessions = {
+  /** Which series are paused. */
+  pause: LivePauseStatus | null;
+  /** Where the active Season stands: its phase, the weeks that ran and the next one. */
+  season: SeasonStanding | null;
+};
+
+/** No answer: what a page gets when nothing could be read. */
+export const NO_LIVE_ANSWER: LiveSessions = { pause: null, season: null };
+
+let liveRead: { until: number; value: Promise<LiveSessions> } | null = null;
+
+/** One part of the answer, or null when its read fails. */
+async function orNull<T>(read: () => Promise<T>): Promise<T | null> {
+  try {
+    return await read();
+  } catch {
+    return null;
+  }
+}
+
+async function askLive(): Promise<LiveSessions> {
+  try {
+    // With no database there is no answer: the readers below would report
+    // every series as running.
+    const database = await db.getDb();
+    if (!database) return NO_LIVE_ANSWER;
+    // Loaded on demand, like the project page read: the Season's module brings
+    // in its letters and its sync, which no other route here needs.
+    const { seasonStanding: standing } = await import("../lib/seasonSchedule");
+    return await withLimit(LIVE_READ_LIMIT_MS, async () => {
+      const [pause, season] = await Promise.all([
+        orNull(() => livePauseStatus()),
+        orNull(() => standing(database, SEASON_SCHEDULES[ACTIVE_SEASON], new Date())),
+      ]);
+      return { pause, season };
+    });
+  } catch {
+    return NO_LIVE_ANSWER;
+  }
+}
+
+/** Where the live sessions stand, read once for every page that asks. */
+export function readLiveSessions(): Promise<LiveSessions> {
+  const now = Date.now();
+  if (liveRead && now < liveRead.until) return liveRead.value;
+  const entry = { until: now + LIVE_KEPT_MS, value: askLive() };
+  liveRead = entry;
+  void entry.value.then((live) => {
+    if (!live.pause || !live.season) entry.until = Math.min(entry.until, Date.now() + LIVE_RETRY_MS);
+  });
+  return entry.value;
+}
+
+/** What a page may say of one series' sessions. */
+export type CallsState =
+  /** A session is on the calendar and the series reads running. */
+  | "ahead"
+  | "paused"
+  /** The series reads running and no session is on the calendar. */
+  | "none"
+  /** It could not be read. */
+  | "unknown";
+
+/**
+ * The Open Access calls, by the rule the pages use (useOpenCallAhead in
+ * client/src/components/SessionsButton.tsx): a call is ahead while the
+ * catalog holds a date still to come and the switch reads running.
+ */
+export function openCalls(live: LiveSessions, now: Date = new Date()): CallsState {
+  if (!live.pause) return "unknown";
+  if (live.pause.open_access) return "paused";
+  return catalogOpenAccessRows().some((row) => row.startTime.getTime() > now.getTime()) ? "ahead" : "none";
+}
+
+/**
+ * The active Season's weekly sessions, by the rule its pages use
+ * (shared/seasonProgress.ts, which seasonStanding reads the rows through): a
+ * session is ahead while the Season is running or about to start.
+ */
+export function seasonCalls(live: LiveSessions): CallsState {
+  const phase = live.season?.phase ?? "unknown";
+  if (phase === "unknown") return "unknown";
+  if (phase === "paused") return "paused";
+  return phase === "running" || phase === "before" ? "ahead" : "none";
+}
+
+/** A link to the recordings, in the words the schedule uses. */
+export const RECORDINGS_LINE = `<a href="${SITE}${LIVE_PAUSE_NOTICE.recordingsHref}">Recordings of past sessions</a> are free to watch.`;
+
+/** What the site says while every live series is paused: its own notice (shared/livePause.ts). */
+const ALL_PAUSED_HTML = `${escapeHtml(LIVE_PAUSE_NOTICE.heading)}. ${escapeHtml(LIVE_PAUSE_NOTICE.body)} <a href="${SITE}${LIVE_PAUSE_NOTICE.recordingsHref}">${escapeHtml(LIVE_PAUSE_NOTICE.recordingsLabel)}</a>.`;
+
+/** What a page says of one series while the other still runs. */
+const ONE_PAUSED_HTML: Record<LiveSeries, string> = {
+  season2: `Season Two is on pause. ${RECORDINGS_LINE}`,
+  open_access: `The Open Access Sessions are on pause. ${RECORDINGS_LINE}`,
+};
+
+/** The pause in words: the site's notice when every series is paused, one sentence when only this one is. */
+export function pauseNoticeHtml(series: LiveSeries, everySeries: boolean): string {
+  return everySeries ? ALL_PAUSED_HTML : ONE_PAUSED_HTML[series];
+}
+
+/**
+ * What a page says about a paused series. Empty while the series runs, and
+ * when the switches cannot be read.
+ */
+export function pausedHtml(pause: LivePauseStatus | null, series: LiveSeries): string {
+  if (!pause || !pause[series]) return "";
+  return pauseNoticeHtml(series, pause.season2 && pause.open_access);
+}
+
+// ── /play: the player paths ──────────────────────────────────────────────────
+// Hand-written, like the static pages above, except where it speaks of the
+// Open Access calls. The page asks "Not sure where to start?" and answers with
+// a button that reads "Join an Open Session First" only while a call is ahead
+// (SessionsButton). These words follow the same rule: the invitation while a
+// call is ahead, the site's notice through a pause, the recordings between
+// dates, and no word about sessions when the switch cannot be read.
+//
+// The tokens are named as the page names them, and the one sentence about
+// what tokens are is COOP.tokensNote, which the page shows in the same place.
+
+/** /play, for one reading of where the live sessions stand. */
+export function playContent(live: LiveSessions, now: Date = new Date()): CrawlerContent {
+  const calls = openCalls(live, now);
+  const questBoard = `<a href="/quest">the quest board</a>`;
+  const start =
+    calls === "ahead"
+      ? `If you are not sure where to start, <a href="/schedule">join an open session first</a>, or go straight to ${questBoard}.`
+      : `If you are not sure where to start, go straight to ${questBoard}.`;
+  const sessions = calls === "paused" ? pausedHtml(live.pause, "open_access") : calls === "none" ? RECORDINGS_LINE : "";
+
+  const inner = `
+      <article>
+        <h1>Play the Infinite Game: ways in for five minutes or five years</h1>
+        <p>Everyone can play. Whether you have five minutes or five years, there is a way to participate in regenerating civilization, and the level is yours to choose. Quests can be browsed without an account; signing in is what lets you earn $ReGen and submit deliverables.</p>
+        <h2>Easy mode: low dedication, high impact</h2>
+        <ul>
+          <li><strong>Quest.</strong> Complete games and tasks.</li>
+          <li><strong>Trade.</strong> Take part as a bioregional merchant.</li>
+          <li><strong>Claim.</strong> Record the contributions you have already made.</li>
+        </ul>
+        <h2>High dedication</h2>
+        <p>For people who want to build, lead, or root in: <strong>join</strong> an existing organization or village, or <strong>catalyze</strong> a new one.</p>
+        <h2>ReGen Game Tokens + RGVoice</h2>
+        <p>ReGen Game tokens are the in-game currency and RGVoice tokens carry governance. ${escapeHtml(COOP.tokensNote)} See <a href="/bionomics">the living economy</a> and <a href="/tokenomics">tokenomics</a>.</p>
+        <p>${start} The mechanics are published in full at <a href="/game-mechanics">game mechanics</a>.</p>
+        ${sessions ? `<p>${sessions}</p>` : ""}
+      </article>
+    `;
+
+  // No title here: /play has its own in the route table (server/_core/vite.ts).
+  return { bodyHtml: wrapForInjection(inner) };
+}
+
+/** /play as it stands now. One wait on the database when the shared answer is not in hand, and none when it is. */
+export async function getPlayContent(): Promise<CrawlerContent | null> {
+  return playContent(await readLiveSessions());
+}
+
 // ── Route resolution ─────────────────────────────────────────────────────────
 // ── /schedule: the dated sessions ────────────────────────────────────────────
 // The highest-value route on the site for an agent, and it was blank to one.
@@ -1139,140 +1495,147 @@ export async function getNetworkPageContent(): Promise<CrawlerContent | null> {
 // stranger to a call that already happened. Future events only. How often the
 // calls run is said only of calls that are dated, and a pause is said as the
 // site says it (shared/livePause.ts).
-const SCHEDULE_CACHE_TTL_MS = 10 * 60 * 1000;
-let scheduleCache: { at: number; value: CrawlerContent | null } | null = null;
-
 const SESSION_KIND: Record<string, string> = {
   open: "Open Access Session",
   episode: "Season Two episode",
   special: "Special session",
 };
 
+/** The rows /schedule lists: the next events, as the events table holds them. */
+type UpcomingEvents = Awaited<ReturnType<typeof db.getUpcomingEventsSnapshot>>;
+
+/**
+ * /schedule as it stands now. The rows and the reading of the switches are
+ * each kept five minutes and asked for side by side: one wait on the database
+ * when they are due, and none while they are in hand. The words are put
+ * together for each request.
+ *
+ * The rows are kept no longer than the switches because the two change
+ * together. A pause cancels its series' sessions and a resume opens them
+ * again, so with the rows kept ten minutes a series that had come back read as
+ * "No sessions are currently scheduled" for up to ten minutes after the
+ * switch. Either change now shows within five.
+ */
 export async function getScheduleContent(): Promise<CrawlerContent | null> {
-  if (scheduleCache && Date.now() - scheduleCache.at < SCHEDULE_CACHE_TTL_MS) {
-    return scheduleCache.value;
-  }
-
-  let value: CrawlerContent | null = null;
+  const [upcoming, live] = await Promise.all([
+    cachedList<UpcomingEvents>("schedule", () => db.getUpcomingEventsSnapshot(12), LIVE_KEPT_MS),
+    readLiveSessions(),
+  ]);
+  if (!upcoming) return null;
   try {
-    const pause = await livePauseStatus().catch(() => null);
-    // A paused series' sessions are off the calendar. One added since the last
-    // sweep may not be yet, and the schedule page leaves it out too.
-    const rows = (await db.getUpcomingEventsSnapshot(12)).filter((e) => {
-      const series = liveSeriesOf(e);
-      return !(series && pause?.[series]);
-    });
-    const url = `${SITE}/schedule`;
-
-    const dated = rows.map((e) => {
-      const start = new Date(e.startTime as unknown as string);
-      const kind = SESSION_KIND[e.type] ?? "Session";
-      const episode =
-        e.type === "episode" && e.episodeNumber
-          ? ` (${e.season ? `${e.season}, ` : ""}episode ${e.episodeNumber})`
-          : "";
-      // Spelled out as well as ISO. A model reading prose lifts the readable
-      // form; a model reading JSON-LD takes the ISO one. Both are the same
-      // instant, and the timezone is named so neither has to guess.
-      const readable = start.toLocaleDateString("en-US", {
-        weekday: "long",
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-        timeZone: "UTC",
-      });
-      const time = start.toLocaleTimeString("en-US", {
-        hour: "numeric",
-        minute: "2-digit",
-        timeZone: "UTC",
-      });
-      return { e, start, kind, episode, readable, time };
-    });
-
-    const items = dated
-      .map(
-        ({ e, kind, episode, readable, time }) => `
-        <section>
-          <h3>${escapeHtml(e.title)}${escapeHtml(episode)}</h3>
-          <p><strong>${escapeHtml(kind)}.</strong> ${escapeHtml(readable)} at ${escapeHtml(time)} UTC.</p>
-          ${e.description ? textToHtml(e.description) : ""}
-          <p><a href="${SITE}/schedule">Register on the schedule page</a>.</p>
-        </section>`,
-      )
-      .join("\n");
-
-    const next = dated[0];
-    const recordings = `<a href="${SITE}${LIVE_PAUSE_NOTICE.recordingsHref}">Recordings of past sessions</a> are free to watch.`;
-    const paused =
-      pause?.season2 && pause.open_access
-        ? `${LIVE_PAUSE_NOTICE.heading}. ${LIVE_PAUSE_NOTICE.body} <a href="${SITE}${LIVE_PAUSE_NOTICE.recordingsHref}">${LIVE_PAUSE_NOTICE.recordingsLabel}</a>.`
-        : pause?.season2
-          ? `Season Two is on pause. ${recordings}`
-          : pause?.open_access
-            ? `The Open Access Sessions are on pause. ${recordings}`
-            : "";
-    const rhythm = [
-      rows.some((e) => liveSeriesOf(e) === "open_access") && "Open Access Sessions run monthly",
-      rows.some((e) => liveSeriesOf(e) === "season2") && "Season Two episodes run weekly through the incubator cohort",
-    ].filter(Boolean).join(", and ");
-    const lead = next
-      ? `<p>The next session is ${escapeHtml(next.e.title)} on ${escapeHtml(next.readable)} at ${escapeHtml(next.time)} UTC. Sessions are open calls anyone can join${rhythm ? `: ${rhythm}` : ""}. Attending one is the lowest-commitment way to meet the people involved, and nothing is asked of you beforehand.</p>`
-      : paused
-        ? ""
-        : `<p>No sessions are currently scheduled. ${recordings}</p>`;
-    const closing = next
-      ? `If none of these work, <a href="${SITE}/newsletter">the newsletter</a> carries the next dates, and <a href="${SITE}/community">the forum</a> is open to read without an account.`
-      : `<a href="${SITE}/community">The forum</a> is open to read without an account.`;
-
-    const inner = `
-      <article>
-        <h1>${next ? "Upcoming ReGen Civics sessions" : "ReGen Civics sessions"}</h1>
-        ${lead}
-        ${paused ? `<p>${paused}</p>` : ""}
-        <h2>The schedule</h2>
-        ${items || "<p>Nothing scheduled right now.</p>"}
-        <p>${closing}</p>
-      </article>
-    `;
-
-    // One Event node per session. This is the object a browsing agent extracts
-    // to offer "add to calendar", and the reason this route was prioritised.
-    const jsonld = {
-      "@context": "https://schema.org",
-      "@type": "ItemList",
-      name: "Upcoming ReGen Civics sessions",
-      url,
-      numberOfItems: dated.length,
-      itemListElement: dated.map(({ e, start, kind }, i) => ({
-        "@type": "ListItem",
-        position: i + 1,
-        item: {
-          "@type": "Event",
-          name: e.title,
-          description: e.description ?? kind,
-          startDate: start.toISOString(),
-          ...(e.endTime
-            ? { endDate: new Date(e.endTime as unknown as string).toISOString() }
-            : {}),
-          eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
-          eventStatus: "https://schema.org/EventScheduled",
-          // The join url is deliberately the schedule page, never the raw
-          // meeting link: an agent that hands a stranger a live Zoom url has
-          // routed round every gate the registration step exists to provide.
-          location: { "@type": "VirtualLocation", url },
-          organizer: { "@type": "Organization", name: "ReGen Civics", url: SITE },
-        },
-      })),
-    };
-
-    // With nothing ahead the page keeps its own title (server/_core/vite.ts).
-    value = { ...(next ? { title: "Upcoming sessions" } : {}), bodyHtml: wrapForInjection(inner), jsonld };
+    return scheduleContent(upcoming, live.pause);
   } catch {
-    value = null;
+    return null;
   }
+}
 
-  scheduleCache = { at: Date.now(), value };
-  return value;
+/** /schedule, for one reading of the upcoming rows and of the pause switches. */
+export function scheduleContent(upcoming: UpcomingEvents, pause: LivePauseStatus | null): CrawlerContent {
+  // A paused series' sessions are off the calendar. One added since the last
+  // sweep may not be yet, and the schedule page leaves it out too.
+  const rows = upcoming.filter((e) => {
+    const series = liveSeriesOf(e);
+    return !(series && pause?.[series]);
+  });
+  const url = `${SITE}/schedule`;
+
+  const dated = rows.map((e) => {
+    const start = new Date(e.startTime as unknown as string);
+    const kind = SESSION_KIND[e.type] ?? "Session";
+    const episode =
+      e.type === "episode" && e.episodeNumber
+        ? ` (${e.season ? `${e.season}, ` : ""}episode ${e.episodeNumber})`
+        : "";
+    // Spelled out as well as ISO. A model reading prose lifts the readable
+    // form; a model reading JSON-LD takes the ISO one. Both are the same
+    // instant, and the timezone is named so neither has to guess.
+    const readable = start.toLocaleDateString("en-US", {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+    const time = start.toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: "UTC",
+    });
+    return { e, start, kind, episode, readable, time };
+  });
+
+  const items = dated
+    .map(
+      ({ e, kind, episode, readable, time }) => `
+      <section>
+        <h3>${escapeHtml(e.title)}${escapeHtml(episode)}</h3>
+        <p><strong>${escapeHtml(kind)}.</strong> ${escapeHtml(readable)} at ${escapeHtml(time)} UTC.</p>
+        ${e.description ? textToHtml(e.description) : ""}
+        <p><a href="${SITE}/schedule">Register on the schedule page</a>.</p>
+      </section>`,
+    )
+    .join("\n");
+
+  const next = dated[0];
+  const recordings = RECORDINGS_LINE;
+  // The site's notice when every call is paused, or the one series that is.
+  const paused = pausedHtml(pause, "season2") || pausedHtml(pause, "open_access");
+  const rhythm = [
+    rows.some((e) => liveSeriesOf(e) === "open_access") && "Open Access Sessions run monthly",
+    rows.some((e) => liveSeriesOf(e) === "season2") && "Season Two episodes run weekly through the incubator cohort",
+  ].filter(Boolean).join(", and ");
+  const lead = next
+    ? `<p>The next session is ${escapeHtml(next.e.title)} on ${escapeHtml(next.readable)} at ${escapeHtml(next.time)} UTC. Sessions are open calls anyone can join${rhythm ? `: ${rhythm}` : ""}. Attending one is the lowest-commitment way to meet the people involved, and nothing is asked of you beforehand.</p>`
+    : paused
+      ? ""
+      : `<p>No sessions are currently scheduled. ${recordings}</p>`;
+  const closing = next
+    ? `If none of these work, <a href="${SITE}/newsletter">the newsletter</a> carries the next dates, and <a href="${SITE}/community">the forum</a> is open to read without an account.`
+    : `<a href="${SITE}/community">The forum</a> is open to read without an account.`;
+
+  const inner = `
+    <article>
+      <h1>${next ? "Upcoming ReGen Civics sessions" : "ReGen Civics sessions"}</h1>
+      ${lead}
+      ${paused ? `<p>${paused}</p>` : ""}
+      <h2>The schedule</h2>
+      ${items || "<p>Nothing scheduled right now.</p>"}
+      <p>${closing}</p>
+    </article>
+  `;
+
+  // One Event node per session. This is the object a browsing agent extracts
+  // to offer "add to calendar", and the reason this route was prioritised.
+  const jsonld = {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: "Upcoming ReGen Civics sessions",
+    url,
+    numberOfItems: dated.length,
+    itemListElement: dated.map(({ e, start, kind }, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      item: {
+        "@type": "Event",
+        name: e.title,
+        description: e.description ?? kind,
+        startDate: start.toISOString(),
+        ...(e.endTime
+          ? { endDate: new Date(e.endTime as unknown as string).toISOString() }
+          : {}),
+        eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
+        eventStatus: "https://schema.org/EventScheduled",
+        // The join url is deliberately the schedule page, never the raw
+        // meeting link: an agent that hands a stranger a live Zoom url has
+        // routed round every gate the registration step exists to provide.
+        location: { "@type": "VirtualLocation", url },
+        organizer: { "@type": "Organization", name: "ReGen Civics", url: SITE },
+      },
+    })),
+  };
+
+  // With nothing ahead the page keeps its own title (server/_core/vite.ts).
+  return { ...(next ? { title: "Upcoming sessions" } : {}), bodyHtml: wrapForInjection(inner), jsonld };
 }
 
 // ── /campaigns and /bounties: the two list routes ────────────────────────────
@@ -1286,15 +1649,21 @@ export async function getScheduleContent(): Promise<CrawlerContent | null> {
 // look further, and a link to the page that holds the rest. No contact
 // details, no internal ids.
 const LIST_CACHE_TTL_MS = 10 * 60 * 1000;
-const listCache = new Map<string, { at: number; value: CrawlerContent | null }>();
+const listCache = new Map<string, { at: number; value: unknown }>();
 
-async function cachedList(
+/**
+ * What `build` made, kept under `key` for ten minutes, or for `keptMs` when
+ * a list has to follow something that changes sooner. Null when it fails, and
+ * that is kept too.
+ */
+async function cachedList<T = CrawlerContent>(
   key: string,
-  build: () => Promise<CrawlerContent | null>,
-): Promise<CrawlerContent | null> {
+  build: () => Promise<T | null>,
+  keptMs: number = LIST_CACHE_TTL_MS,
+): Promise<T | null> {
   const hit = listCache.get(key);
-  if (hit && Date.now() - hit.at < LIST_CACHE_TTL_MS) return hit.value;
-  let value: CrawlerContent | null = null;
+  if (hit && Date.now() - hit.at < keptMs) return hit.value as T | null;
+  let value: T | null = null;
   try {
     value = await build();
   } catch {
@@ -1320,63 +1689,175 @@ function itemList(name: string, url: string, items: object[]): object {
   };
 }
 
-export async function getCampaignsListContent(): Promise<CrawlerContent | null> {
-  return cachedList("campaigns", async () => {
-    const rows = await db.listCampaigns("active");
-    const url = `${SITE}/campaigns`;
+/** A campaign row as the list reads it. isDemo marks a seeded example campaign. */
+type ListedCampaign = {
+  id: number;
+  title?: string | null;
+  projectName?: string | null;
+  location?: string | null;
+  description?: string | null;
+  financialTarget?: unknown;
+  currency?: string | null;
+  isDemo?: boolean | number | null;
+};
 
-    const money = (n: unknown, currency: string | null) => {
-      const v = Number(n ?? 0);
-      if (!Number.isFinite(v) || v <= 0) return null;
-      return `${currency || "USD"} ${v.toLocaleString("en-US")}`;
-    };
+/** The reading shared/campaignProgress.ts uses: any isDemo but 0 is an example. */
+function isExampleCampaign(c: ListedCampaign): boolean {
+  const n = Number(c.isDemo ?? 0);
+  return Number.isFinite(n) && n !== 0;
+}
 
-    const sections = rows
-      .map((c: any) => {
-        const target = money(c.financialTarget, c.currency);
-        const pledged = money(c.pledgedTotal, c.currency);
-        const where = c.location ? ` in ${escapeHtml(c.location)}` : "";
-        // Pledged is stated only alongside the target. A raised figure with
-        // nothing to compare it to reads as bigger or smaller than it is.
-        const progress =
-          target && pledged ? `<p>Pledged so far: ${escapeHtml(pledged)} of ${escapeHtml(target)}.</p>` : target ? `<p>Target: ${escapeHtml(target)}.</p>` : "";
-        return `
+/** The line that counts the real campaigns: "2 land project campaigns are open for contributions right now." */
+function openCampaignsLine(count: number): string {
+  return `${count} land project ${count === 1 ? "campaign is" : "campaigns are"} open for contributions right now.`;
+}
+
+/** The longest description a page's head carries. */
+const LIST_DESCRIPTION_MAX = 160;
+
+/**
+ * The description of a list with a real campaign on it: the count, and the
+ * campaigns by name when every name fits. A list cut short would read as the
+ * whole list, so when they do not all fit the count stands alone. Plain text;
+ * it is escaped where the head is written (injectMetaTags in server/_core/vite.ts).
+ */
+function openCampaignsDescription(titles: string[]): string {
+  const count = openCampaignsLine(titles.length);
+  const named = `${count.slice(0, -1)}: ${titles.join(", ")}.`;
+  return named.length <= LIST_DESCRIPTION_MAX ? named : count;
+}
+
+/** What /campaigns says when no campaign is listed, with no word about sessions. */
+const NO_CAMPAIGNS_LINE = "No campaigns are open for contributions right now. New ones are announced in the newsletter.";
+
+/**
+ * /campaigns, for one reading of the list and of where the live sessions
+ * stand. It has three states.
+ *
+ *   - A real campaign is listed. The page counts the real ones, lists them
+ *     first and lets the list speak: its description is the count and their
+ *     names, and its structured data is a list of them. None of the binding
+ *     crowdpooling wording is printed, because its last sentence says the
+ *     campaigns shown are examples. Examples, if any, follow under their own
+ *     heading.
+ *   - Every campaign listed is an example. The binding wording is printed
+ *     whole, in the words and as the description. The structured data is a
+ *     plain page with that description and no list: an example is never an
+ *     item, and a list of zero would contradict the page.
+ *   - Nothing is listed. The page says so. Its description says the same and
+ *     nothing about examples, and its structured data is an empty list.
+ *
+ * The binding wording (CROWDPOOLING_WORDING) is printed whole or not at all.
+ *
+ * Two lines speak of the calls, and both follow the Open Access switch the way
+ * the page's own link does (ForLandProjects in CrowdPoolingProjects.tsx): that
+ * new campaigns are announced at the open sessions, and where the next dated
+ * call is. They are written only while a call is ahead.
+ */
+export function campaignsListContent(rows: ListedCampaign[], live: LiveSessions, now: Date = new Date()): CrawlerContent {
+  const url = `${SITE}/campaigns`;
+  const real = rows.filter((c) => !isExampleCampaign(c));
+  const examples = rows.filter((c) => isExampleCampaign(c));
+  const calls = openCalls(live, now);
+  const titleOf = (c: ListedCampaign) => plain(c.title) || plain(c.projectName) || "Campaign";
+
+  const money = (n: unknown, currency: string | null | undefined) => {
+    const v = Number(n ?? 0);
+    if (!Number.isFinite(v) || v <= 0) return null;
+    return `${currency || "USD"} ${v.toLocaleString("en-US")}`;
+  };
+
+  // An example states no figure. A real campaign states the money it asks
+  // for and nothing more: how far it has come is read on its own page.
+  const section = (c: ListedCampaign, example: boolean): string => {
+    const where = [plain(c.projectName), plain(c.location)].filter(Boolean).join(" in ");
+    const description = plain(c.description);
+    const target = example ? null : money(c.financialTarget, c.currency);
+    return `
         <section>
-          <h3><a href="${SITE}/campaign/${c.id}">${escapeHtml(c.title ?? c.projectName ?? "Campaign")}</a></h3>
-          <p>${escapeHtml(c.projectName ?? "")}${where}.</p>
-          ${c.description ? textToHtml(String(c.description).slice(0, 600)) : ""}
-          ${progress}
+          <h3><a href="${SITE}/campaign/${c.id}">${escapeHtml(titleOf(c))}</a>${example ? ` (${escapeHtml(NEEDS_TAB.exampleTag)})` : ""}</h3>
+          ${where ? `<p>${escapeHtml(where)}.</p>` : ""}
+          ${description ? textToHtml(description.slice(0, 600)) : ""}
+          ${target ? `<p>Target: ${escapeHtml(target)}.</p>` : ""}
         </section>`;
-      })
-      .join("\n");
+  };
 
-    const lead = rows.length
-      ? `${rows.length} land project ${rows.length === 1 ? "campaign is" : "campaigns are"} open for contributions right now.`
-      : `No campaigns are open for contributions right now. New ones are announced in the newsletter and at the open sessions.`;
+  const lead = real.length
+    ? openCampaignsLine(real.length)
+    : examples.length
+      ? escapeHtml(CROWDPOOLING)
+      : calls === "ahead"
+        ? `${NO_CAMPAIGNS_LINE.slice(0, -1)} and at the open sessions.`
+        : NO_CAMPAIGNS_LINE;
 
-    const inner = `
+  const exampleBlock = examples.length
+    ? `
+        <h2>${escapeHtml(GALLERY.examplesHeading)}</h2>
+        <p>${escapeHtml(GALLERY.examplesCaption)}</p>
+        ${examples.map((c) => section(c, true)).join("\n")}`
+    : "";
+
+  const nextCall = calls === "ahead" ? ` Next dated call: <a href="${SITE}/schedule">the schedule</a>.` : "";
+  const sessions = calls === "paused" ? pausedHtml(live.pause, "open_access") : calls === "none" ? RECORDINGS_LINE : "";
+
+  const inner = `
       <article>
-        <h1>Land project campaigns open for contributions</h1>
-        <p>${lead} Crowd pooling means a campaign accepts land, money, equipment, skills, time and knowledge, not money alone, so there is a way in that does not depend on what you can spend. Each campaign below links to its own page with the full detail.</p>
-        ${sections || ""}
-        <p>How an offer works, and a map of what you could bring: <a href="${SITE}/crowd-pooling">crowd pooling</a>. Every open need: <a href="${SITE}/campaigns?tab=needs">the Needs tab</a>. Next dated call: <a href="${SITE}/schedule">the schedule</a>.</p>
+        <h1>Land project campaigns</h1>
+        <p>${lead}${rows.length ? " Each campaign below links to its own page with the full detail." : ""}</p>
+        ${real.map((c) => section(c, false)).join("\n")}
+        ${exampleBlock}
+        <p>How an offer works, and a map of what you could bring: <a href="${SITE}/crowd-pooling">crowd pooling</a>. Every open need: <a href="${SITE}/campaigns?tab=needs">the Needs tab</a>.${nextCall}</p>
+        ${sessions ? `<p>${sessions}</p>` : ""}
       </article>
     `;
 
-    const jsonld = itemList(
-      "Land project campaigns open for contributions",
-      url,
-      rows.map((c: any) => ({
-        "@type": "Project",
-        name: c.title ?? c.projectName ?? "Campaign",
-        description: c.description ? String(c.description).slice(0, 300) : undefined,
-        url: `${SITE}/campaign/${c.id}`,
-        ...(c.location ? { location: { "@type": "Place", name: c.location } } : {}),
-      })),
-    );
+  const jsonld =
+    real.length || !examples.length
+      ? // Real campaigns only: an example is never a Project node.
+        itemList(
+          "Land project campaigns",
+          url,
+          real.map((c) => {
+            const description = plain(c.description);
+            const location = plain(c.location);
+            return {
+              "@type": "Project",
+              name: titleOf(c),
+              description: description ? description.slice(0, 300) : undefined,
+              url: `${SITE}/campaign/${c.id}`,
+              ...(location ? { location: { "@type": "Place", name: location } } : {}),
+            };
+          }),
+        )
+      : {
+          "@context": "https://schema.org",
+          "@type": "WebPage",
+          name: "Land project campaigns",
+          description: CROWDPOOLING,
+          url,
+          isPartOf: { "@type": "WebSite", name: "ReGen Civics", url: SITE },
+        };
 
-    return { title: "Land project campaigns", bodyHtml: wrapForInjection(inner), jsonld };
-  });
+  return {
+    // No title here: /campaigns has its own in the route table (server/_core/vite.ts).
+    description: real.length ? openCampaignsDescription(real.map(titleOf)) : examples.length ? CROWDPOOLING : NO_CAMPAIGNS_LINE,
+    bodyHtml: wrapForInjection(inner),
+    jsonld,
+  };
+}
+
+/**
+ * /campaigns as it stands now. The list is kept ten minutes and the reading of
+ * the switches five, and the two are asked for side by side: one wait on the
+ * database when both are due, and none when both are in hand.
+ */
+export async function getCampaignsListContent(): Promise<CrawlerContent | null> {
+  const [rows, live] = await Promise.all([
+    // isDemo rides on every row, so examples are told apart with no second read.
+    cachedList<ListedCampaign[]>("campaigns", () => db.listCampaigns("active")),
+    readLiveSessions(),
+  ]);
+  return rows ? campaignsListContent(rows, live) : null;
 }
 
 export async function getBountiesListContent(): Promise<CrawlerContent | null> {
@@ -1511,8 +1992,262 @@ export async function getGuidelinesContent(): Promise<CrawlerContent | null> {
   });
 }
 
+// ── Village OS: /village-os and /village-os/host ─────────────────────────────
+// Every word comes from shared/villageOsOffer.ts, the module the two pages
+// read, in the page's order, so the page and these words cannot drift. The
+// Village OS repository names /village-os as the project's own page.
+//
+// The words say what Village OS is, who it is for and the three ways to
+// start, each with its price where the page states one.
+//
+// The code link switch is the page's own (villageOs.offer, from
+// VILLAGE_OS_SHOW_REPO). While it is off these words carry no link to the
+// code, the starter kit or either setup guide, no address into the
+// repository and no note that sends a reader to the setup guide, and the
+// node carries no codeRepository. No version is stated in
+// the words or the node; with the switch on, the links carry the pinned
+// release, as the page's do. The hosting page's words follow the same switch:
+// they say Village OS can be run today only once /village-os links to the code.
+//
+// They say nothing about membership or giving, whichever way the membership
+// switch is set, and the hosting notes keep their own line: hosting never
+// depends on giving.
+//
+// Some sentences the pages show are left out in every state of the switches
+// (VILLAGE_OS_HELD_BACK in the module): the line that says the code is still
+// to open, the fact about languages, and the sentences on who hosts a village
+// and who a custom build is contracted with.
+
+/** The two switches as villageOs.offer serves them to the page (server/routes/villageOs.ts). */
+export type VillageOsFlags = {
+  showRepo: boolean;
+  repoUrl: string | null;
+  starterKitUrl: string | null;
+  guideUrl: string | null;
+  setupPromptUrl: string | null;
+  membershipUrl: string | null;
+};
+
+/** Both switches off: what the page shows while its own switches load. */
+const VILLAGE_OS_CLOSED: VillageOsFlags = {
+  showRepo: false,
+  repoUrl: null,
+  starterKitUrl: null,
+  guideUrl: null,
+  setupPromptUrl: null,
+  membershipUrl: null,
+};
+
+/** An address the page would draw as a link: https only, the check the page itself makes. */
+function httpsOnly(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A link, or nothing when there is no address to link to. */
+function linkTo(href: string | null, label: string): string {
+  return href ? `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>` : "";
+}
+
+/** The code's address once the code link switch is on, and null while it is off. */
+function openCodeLink(flags: VillageOsFlags): string | null {
+  return flags.showRepo ? httpsOnly(flags.repoUrl) : null;
+}
+
+/** One way to get Village OS, as its card reads: the title, the tag or the price, and the notes. */
+type OfferDoor = { title: string; tag: string; priceBadge?: string; lines: readonly string[] };
+
+/**
+ * The notes of a card as these words carry them: the card's own, without the
+ * held-back sentences, and while the code link is off without the ones that
+ * speak of what it opens.
+ */
+function servedNotesHtml(lines: readonly string[], codeIsOpen = true): string {
+  const notes = codeIsOpen ? servedLines(lines) : servedLinesWithoutCode(lines);
+  return notes.map((line) => `<li>${escapeHtml(line)}</li>`).join("");
+}
+
+/** A door and what the page offers to do next from it. */
+function offerDoorHtml(card: OfferDoor, next: string, codeIsOpen = true): string {
+  return `
+        <section>
+          <h3>${escapeHtml(card.title)}</h3>
+          <p><strong>${escapeHtml(card.priceBadge ?? card.tag)}.</strong></p>
+          <ul>${servedNotesHtml(card.lines, codeIsOpen)}</ul>
+          ${next}
+        </section>`;
+}
+
+/** The hosting steps, as /village-os lists them under "The hosting quest". */
+function hostingStepsHtml(): string {
+  return VILLAGE_OS_OFFER.howHostingWorks
+    .map((step) => `<li><strong>${escapeHtml(step.title)}.</strong> ${escapeHtml(step.body)}</li>`)
+    .join("");
+}
+
+/**
+ * The facts /village-os lists under "Good to know", without the sentence
+ * about languages (VILLAGE_OS_SERVED_FACTS in shared/villageOsOffer.ts).
+ */
+function villageOsFactsHtml(): string {
+  return VILLAGE_OS_SERVED_FACTS.map((fact) => `<li>${escapeHtml(fact)}</li>`).join("");
+}
+
+/** /village-os, with the switches as given. */
+export function villageOsContent(flags: VillageOsFlags = VILLAGE_OS_CLOSED): CrawlerContent {
+  const o = VILLAGE_OS_OFFER;
+  const url = `${SITE}${VILLAGE_OS_PATH}`;
+  const repoUrl = openCodeLink(flags);
+
+  // Run it yourself: the setup guide, the starter kit, the step-by-step guide
+  // and the code once the switch is on. Before that the card's notes stand
+  // alone, without the one that sends a reader to the setup guide: the page's
+  // line that says these open soon is not served.
+  const selfLinks = [
+    linkTo(httpsOnly(flags.setupPromptUrl), o.selfOpenGuidePrompt),
+    linkTo(httpsOnly(flags.starterKitUrl), o.selfStarterKit),
+    linkTo(httpsOnly(flags.guideUrl), o.selfReadGuide),
+    linkTo(repoUrl, o.selfButton),
+  ].filter(Boolean);
+  const selfNext = repoUrl
+    ? `<p>${escapeHtml(o.selfGuideHint)}</p>
+          <ul>${selfLinks.map((link) => `<li>${link}</li>`).join("")}</ul>`
+    : "";
+
+  const inner = `
+      <article>
+        <h1>${escapeHtml(VILLAGE_OS_HEAD.name)}: ${escapeHtml(o.heroTitle)}</h1>
+        <p>${escapeHtml(VILLAGE_OS_HEAD.line)}</p>
+        <p>${linkTo(AMORA_VILLAGE_URL, o.amoraLine)}</p>
+        <h2>${escapeHtml(o.standardLabel)}</h2>
+        <ul>${o.standardModules.map((mod) => `<li><strong>${escapeHtml(mod.name)}.</strong> ${escapeHtml(mod.line)}</li>`).join("")}</ul>
+        <h2>${escapeHtml(o.title)}</h2>
+        ${offerDoorHtml(o.self, selfNext, repoUrl !== null)}
+        ${offerDoorHtml(o.hosted, `<p>${linkTo(VILLAGE_OS_HOST_PATH, o.hostedButton)}</p>`)}
+        ${offerDoorHtml(o.custom, `<p>${linkTo("/custom-games", o.customButton)}</p>`)}
+        <h2>${escapeHtml(o.questTitle)}</h2>
+        <ol>${hostingStepsHtml()}</ol>
+        <h2>${escapeHtml(o.fieldGuide.title)}</h2>
+        <ul>${villageOsFactsHtml()}</ul>
+      </article>
+    `;
+
+  // One software node. No offers, no price, no flag that stands in for one
+  // and no version; the repository is named only once the page itself links
+  // to it. That the software is free is said in the node's description and in
+  // the words, in the software's own sentence.
+  const jsonld = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "@id": `${url}#software`,
+    name: VILLAGE_OS_HEAD.product,
+    url,
+    description: VILLAGE_OS_HEAD.description,
+    disambiguatingDescription: VILLAGE_OS_HEAD.identity,
+    applicationCategory: VILLAGE_OS_HEAD.category,
+    publisher: { "@type": "Organization", "@id": `${SITE}/#organization`, name: "ReGen Civics", url: `${SITE}/` },
+    ...(repoUrl ? { codeRepository: repoUrl } : {}),
+  };
+
+  return {
+    title: VILLAGE_OS_HEAD.title,
+    description: VILLAGE_OS_HEAD.description,
+    bodyHtml: wrapForInjection(inner),
+    jsonld,
+  };
+}
+
+/**
+ * /village-os/host: a few lines on who hosting is for and how to ask.
+ *
+ * The page is a request form, and the app keeps it out of search (noIndex in
+ * client/src/pages/VillageOsHost.tsx). So it is served with the same robots
+ * tag, the title and description the page itself sets, no structured data of
+ * its own, and only these lines:
+ *   - the heading, the tag and the hosting notes, which the page shows every
+ *     reader before it asks them to sign in;
+ *   - `eligibility`, what a signed-in founder with no accepted project yet is
+ *     told. It follows the Season 2 intake window, so it is read at request
+ *     time;
+ *   - the four steps of asking, the ones /village-os lists.
+ * What a hosted village stores and where is on /village-os, which these
+ * words link to, and in the consent on the form itself.
+ *
+ * The sentence and the link about running Village OS yourself are served only
+ * once the code link switch is on. While it is off, the words of /village-os
+ * link to no code, and these words do not say it can be run today.
+ */
+export function villageOsHostContent(
+  flags: VillageOsFlags = VILLAGE_OS_CLOSED,
+  eligibility: NotEligibleCopy = notEligibleCopy(),
+): CrawlerContent {
+  const o = VILLAGE_OS_OFFER;
+  const codeIsOpen = openCodeLink(flags) !== null;
+  const nextLinks = [
+    eligibility.showApply ? linkTo("/apply", o.notEligible.applyButton) : "",
+    codeIsOpen ? linkTo(VILLAGE_OS_PATH, o.self.title) : "",
+  ].filter(Boolean);
+
+  const inner = `
+      <article>
+        <h1>${escapeHtml(o.hostedButton)}</h1>
+        <p>${linkTo(VILLAGE_OS_PATH, VILLAGE_OS_HEAD.name)}. ${escapeHtml(VILLAGE_OS_HEAD.line)}</p>
+        <p><strong>${escapeHtml(o.hosted.tag)}.</strong></p>
+        <ul>${servedNotesHtml(o.hosted.lines)}</ul>
+        <h2>${escapeHtml(eligibility.title)}</h2>
+        <p>${escapeHtml(codeIsOpen ? eligibility.body : eligibility.hosting)}</p>
+        ${nextLinks.length ? `<ul>${nextLinks.map((link) => `<li>${link}</li>`).join("")}</ul>` : ""}
+        <h2>${escapeHtml(o.questTitle)}</h2>
+        <ol>${hostingStepsHtml()}</ol>
+      </article>
+    `;
+
+  return {
+    title: VILLAGE_OS_HEAD.hostTitle,
+    description: VILLAGE_OS_HEAD.hostDescription,
+    bodyHtml: wrapForInjection(inner),
+    robots: VILLAGE_OS_HEAD.hostRobots,
+  };
+}
+
+/** The switches the page itself is served (villageOs.offer). Both off when they cannot be read. */
+async function readVillageOsFlags(): Promise<VillageOsFlags> {
+  try {
+    // Loaded on demand, like the project page read: the router is not needed
+    // by any other route here.
+    const [{ villageOsOfferFlags }, { ENV }] = await Promise.all([import("../routes/villageOs"), import("./env")]);
+    return villageOsOfferFlags(ENV);
+  } catch (err) {
+    // Both switches stay off, which is how the page looks before it has them.
+    console.warn("[crawler-content] village os switches not read:", (err as Error)?.message);
+    return VILLAGE_OS_CLOSED;
+  }
+}
+
+/** /village-os with the switches the page itself is served. */
+export async function getVillageOsContent(): Promise<CrawlerContent | null> {
+  return villageOsContent(await readVillageOsFlags());
+}
+
+/** /village-os/host with the same switches. */
+export async function getVillageOsHostContent(): Promise<CrawlerContent | null> {
+  return villageOsHostContent(await readVillageOsFlags());
+}
+
 export async function resolveCrawlerContent(reqPath: string): Promise<CrawlerContent | null> {
+  if (reqPath === VILLAGE_OS_PATH) return getVillageOsContent();
+  if (reqPath === VILLAGE_OS_HOST_PATH) return getVillageOsHostContent();
   if (reqPath === "/schedule") return getScheduleContent();
+  if (reqPath === "/play") return getPlayContent();
+  if (reqPath === "/season2" || reqPath === "/season-schedule") {
+    // Loaded on demand: the two Season pages have their own file, which reads this one.
+    const season = await import("./crawler-season");
+    return reqPath === "/season2" ? season.getSeason2Content() : season.getSeasonScheduleContent();
+  }
   if (reqPath === "/community/guidelines") return getGuidelinesContent();
   if (reqPath === "/campaigns") return getCampaignsListContent();
   if (reqPath === "/bounties") return getBountiesListContent();

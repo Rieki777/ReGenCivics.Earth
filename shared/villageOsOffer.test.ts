@@ -17,10 +17,14 @@ import {
   OFFER_FORBIDDEN_WORDS,
   SETUP_PROMPT_MAX_CHARS,
   VILLAGE_OS_GUIDE_URL,
+  VILLAGE_OS_HEAD,
+  VILLAGE_OS_HELD_BACK,
+  VILLAGE_OS_NEEDS_CODE_LINK,
   VILLAGE_OS_OFFER,
   VILLAGE_OS_RELEASE,
   VILLAGE_OS_RELEASE_COMMIT,
   VILLAGE_OS_REPO_URL,
+  VILLAGE_OS_SERVED_FACTS,
   VILLAGE_OS_SETUP_PROMPT_RAW_URL,
   VILLAGE_OS_SETUP_PROMPT_URL,
   VILLAGE_OS_STARTER_KIT_URL,
@@ -29,6 +33,8 @@ import {
   hostingRequestInput,
   isAcceptedForHosting,
   notEligibleCopy,
+  servedLines,
+  servedLinesWithoutCode,
   zeffyFormPageUrl,
 } from "./villageOsOffer";
 import { intakeStatus } from "./applicationWindow";
@@ -85,8 +91,12 @@ const NOT_ELIGIBLE_COPY = [
   ...strings(notEligibleCopy(AFTER_ROLLING), "notEligibleCopy(after)"),
 ];
 
+/** The head of /village-os and /village-os/host, which a crawler is served too. */
+const HEAD_COPY = strings(VILLAGE_OS_HEAD, "VILLAGE_OS_HEAD");
+
 const ALL_COPY = [
   ...strings(VILLAGE_OS_OFFER),
+  ...HEAD_COPY,
   ...NOT_ELIGIBLE_COPY,
   ...strings(HOSTING_STATUS_LABEL, "HOSTING_STATUS_LABEL"),
   ["CONSENT_DRAFT_LINE", CONSENT_DRAFT_LINE] as [string, string],
@@ -146,6 +156,133 @@ describe("hosting and giving", () => {
   });
 });
 
+describe("the head of the two pages", () => {
+  it("names Village OS and the site in both titles", () => {
+    for (const title of [VILLAGE_OS_HEAD.title, VILLAGE_OS_HEAD.hostTitle]) {
+      expect(title).toContain("Village OS");
+      expect(title).toContain("ReGen Civics");
+    }
+    expect(VILLAGE_OS_HEAD.hostTitle).not.toBe(VILLAGE_OS_HEAD.title);
+    expect(VILLAGE_OS_HEAD.hostTitle.startsWith(VILLAGE_OS_OFFER.hostedButton)).toBe(true);
+  });
+
+  it("opens the description with the software in one sentence, within 160 characters", () => {
+    expect(VILLAGE_OS_HEAD.line).toBe(
+      "Free and open source software for running a village: a land project, a co-op, a community of any size.",
+    );
+    expect(VILLAGE_OS_HEAD.description.startsWith(`${VILLAGE_OS_HEAD.line} `)).toBe(true);
+    expect(VILLAGE_OS_HEAD.description.length).toBeLessThanOrEqual(160);
+  });
+
+  it("says whose Village OS this is", () => {
+    expect(VILLAGE_OS_HEAD.name).toBe("Village OS by ReGen Civics");
+    expect(VILLAGE_OS_HEAD.product).toBe("Village OS");
+    expect(VILLAGE_OS_HEAD.identity.startsWith(VILLAGE_OS_HEAD.name)).toBe(true);
+    expect(VILLAGE_OS_HEAD.description).toContain("ReGen Civics");
+  });
+
+  it("is held to the same rules as the offer's words", () => {
+    expect(HEAD_COPY.length).toBe(Object.keys(VILLAGE_OS_HEAD).length);
+    expect(ALL_COPY.some(([path]) => path === "VILLAGE_OS_HEAD.title")).toBe(true);
+  });
+
+  it("describes the hosting request in the hosting card's own words: who it is for, then what happens", () => {
+    const hosted = VILLAGE_OS_OFFER.hosted;
+    expect(VILLAGE_OS_HEAD.hostDescription).toBe(`${hosted.tag}. ${hosted.lines[1]}`);
+    expect(VILLAGE_OS_HEAD.hostDescription).toBe(
+      "Free for accepted Season 2 projects. We draft a first version of your village from your Season 2 application. You review it and choose what goes live.",
+    );
+    expect(VILLAGE_OS_HEAD.hostDescription.length).toBeLessThanOrEqual(160);
+    // It carries none of the sentences the server holds back.
+    for (const line of Object.values(VILLAGE_OS_HELD_BACK).flat()) {
+      expect(VILLAGE_OS_HEAD.hostDescription, line).not.toContain(line);
+    }
+  });
+});
+
+describe("the sentences the server holds back", () => {
+  const held: string[] = Object.values(VILLAGE_OS_HELD_BACK).flat();
+  const shown = strings(VILLAGE_OS_OFFER).map(([, text]) => text);
+
+  it("are six, under four names", () => {
+    expect(Object.keys(VILLAGE_OS_HELD_BACK)).toEqual(["codeOpensSoon", "languages", "whoHosts", "whoContracts"]);
+    expect(held).toHaveLength(6);
+    expect(new Set(held).size).toBe(6);
+  });
+
+  it.each(held)("the pages still show %j", (line) => {
+    // Held back from what the server serves, never from the page: each is still the offer's own string.
+    expect(shown.filter((text) => text === line)).toHaveLength(1);
+  });
+
+  it("servedLines drops exactly those, and keeps the page's order", () => {
+    const o = VILLAGE_OS_OFFER;
+    expect(servedLines(o.self.lines)).toEqual([...o.self.lines]);
+    expect(servedLines(o.hosted.lines)).toEqual(o.hosted.lines.slice(1));
+    expect(servedLines(o.custom.lines)).toEqual([...o.custom.lines]);
+    expect(servedLines(o.facts)).toEqual(o.facts.slice(1));
+    expect(servedLines(o.circle.lines)).toEqual(o.circle.lines.filter((_line, i) => i !== 2));
+    expect(servedLines([o.selfPending, "A line of its own."])).toEqual(["A line of its own."]);
+    expect(servedLines([])).toEqual([]);
+  });
+
+  it("keeps every price the page states: the custom build's is in a line that is served", () => {
+    const priced = strings(VILLAGE_OS_OFFER).filter(([, text]) => /\$\d/.test(text));
+    expect(priced.map(([path]) => path)).toEqual(["VILLAGE_OS_OFFER.custom.priceBadge", "VILLAGE_OS_OFFER.custom.lines[1]"]);
+    for (const [, text] of priced) expect(held).not.toContain(text);
+  });
+});
+
+describe("the sentences the server serves only once the code link is on", () => {
+  const o = VILLAGE_OS_OFFER;
+
+  it("is the one note that sends a founder to the setup guide, which the page shows in both states", () => {
+    expect(VILLAGE_OS_NEEDS_CODE_LINK).toEqual([o.self.lines[1]]);
+    expect(o.self.lines[1]).toMatch(/^Give the setup guide to an AI assistant/);
+    // It is not held back in every state. It is served once the switch is on.
+    expect(Object.values(VILLAGE_OS_HELD_BACK).flat()).not.toContain(o.self.lines[1]);
+    expect(servedLines(o.self.lines)).toContain(o.self.lines[1]);
+  });
+
+  it("servedLinesWithoutCode drops it and the held-back sentences, and nothing else", () => {
+    expect(servedLinesWithoutCode(o.self.lines)).toEqual([o.self.lines[0], o.self.lines[2], o.self.lines[3]]);
+    for (const lines of [o.hosted.lines, o.custom.lines, o.facts, o.circle.lines]) {
+      expect(servedLinesWithoutCode(lines)).toEqual(servedLines(lines));
+    }
+    expect(servedLinesWithoutCode([])).toEqual([]);
+  });
+
+  it("is the only served sentence of the offer that speaks of the setup guide before a link to one is served", () => {
+    const servedWhileOff = [
+      ...servedLinesWithoutCode(o.self.lines),
+      ...servedLines(o.hosted.lines),
+      ...servedLines(o.custom.lines),
+      ...VILLAGE_OS_SERVED_FACTS,
+      ...o.howHostingWorks.map((step) => step.body),
+    ];
+    for (const line of servedWhileOff) expect(line, line).not.toMatch(/setup guide/i);
+  });
+});
+
+describe("the facts the server serves with the two pages", () => {
+  it("are the page's facts without the sentence about languages", () => {
+    // Village OS can be read in Spanish as well as English, so the sentence
+    // that says English is kept out of the HTML the server serves.
+    const held = VILLAGE_OS_OFFER.facts.filter((fact) => !VILLAGE_OS_SERVED_FACTS.includes(fact));
+    expect(held).toHaveLength(1);
+    expect(held[0]).toMatch(/\bEnglish\b/);
+    // Every other fact is served, in the page's order.
+    expect(VILLAGE_OS_SERVED_FACTS).toEqual(VILLAGE_OS_OFFER.facts.filter((fact) => fact !== held[0]));
+    expect(VILLAGE_OS_SERVED_FACTS.length).toBeGreaterThan(0);
+  });
+
+  it("say nothing about which languages the software is in", () => {
+    for (const fact of VILLAGE_OS_SERVED_FACTS) {
+      expect(fact, fact).not.toMatch(/\bEnglish\b|\bSpanish\b|\blanguages?\b/i);
+    }
+  });
+});
+
 describe("the modules a game ships with, and the tools beside them", () => {
   it("names the four core modules, in registry order", () => {
     expect(VILLAGE_OS_OFFER.standardModules.map((m) => m.name)).toEqual([
@@ -198,7 +335,7 @@ describe("the offer's words follow the writing rules", () => {
 describe("the free and hosted surfaces carry no fee or care words", () => {
   // Everything but the custom build, which may say it is paid.
   const { custom: _custom, customButton: _customButton, ...free } = VILLAGE_OS_OFFER;
-  const freeCopy = [...strings(free), ...NOT_ELIGIBLE_COPY];
+  const freeCopy = [...strings(free), ...HEAD_COPY, ...NOT_ELIGIBLE_COPY];
 
   it("covers the surfaces the ruling names", () => {
     const paths = freeCopy.map(([p]) => p);
@@ -263,6 +400,21 @@ describe("notEligibleCopy follows the intake window", () => {
 
   it("keeps no static body to go stale", () => {
     expect(Object.keys(VILLAGE_OS_OFFER.notEligible)).not.toContain("body");
+  });
+
+  it("gives the paragraph's two parts apart, so the one about running it yourself can be served on its own terms", () => {
+    // The server serves `selfHost` only once the code link switch is on
+    // (server/_core/crawler-content.ts). The page shows `body`, both parts.
+    for (const copy of [notEligibleCopy(ROLLING), notEligibleCopy(AFTER_ROLLING)]) {
+      expect(copy.body).toBe(`${copy.hosting} ${copy.selfHost}`);
+      expect(copy.selfHost).toMatch(/run Village OS yourself today\.$/);
+      expect(copy.hosting).not.toMatch(/yourself/i);
+      expect(copy.hosting).toMatch(/\.$/);
+    }
+    expect(notEligibleCopy(ROLLING).hosting).toBe(
+      "Season 2 applications are open and rolling until March 20. Apply, and once your project is accepted you can ask us to host your village.",
+    );
+    expect(notEligibleCopy(AFTER_ROLLING).hosting).toBe("Hosting this season is for projects accepted into Season 2.");
   });
 });
 

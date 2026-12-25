@@ -37,7 +37,7 @@ import { TaoSpinner } from "@/components/TaoSpinner";
 import { SEO } from "@/components/SEO";
 import { decodeBasicEntities } from "@shared/htmlText";
 import { canonicalRedirectTarget } from "@shared/projectKey";
-import { progressLines } from "@shared/campaignProgress";
+import { exampleCampaignHead, isExampleProjectPage, progressLines, projectPageHead } from "@shared/campaignProgress";
 import { CLOSE, CREATOR_PATH, EXAMPLE_BANNER, START_DOOR } from "@shared/crowdpoolCopy";
 import { APPLY_BUTTON_LABEL } from "@shared/applicationWindow";
 import {
@@ -392,7 +392,17 @@ export default function ProjectPage() {
   const description = front?.description ? decodeBasicEntities(front.description) : "";
   const shareText = description ? description.slice(0, 200) : `${name} on ReGen Civics`;
   const openLine = front ? progressLines(front.progress, makeCurrencyFormatter(front.currency)).open : null;
-  const seoDescription = ([openLine, description].filter(Boolean).join(" ") || `${name} on ReGen Civics`).slice(0, 160);
+  // The head is the one the server puts in the HTML it serves for this page
+  // (shared/campaignProgress.ts), so the tab and a search result read the same
+  // before and after the page loads. An example's says it is one. A real
+  // project's asks for contributions only while its campaign is open for offers.
+  const place = [data.project.location ? decodeBasicEntities(data.project.location) : "", data.project.country ? decodeBasicEntities(data.project.country) : ""]
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(", ");
+  const head = isExampleProjectPage(data)
+    ? exampleCampaignHead(name, description)
+    : projectPageHead(name, { place, campaign: front ? { status: front.status, openLine, text: description } : null });
   const sharePath = front ? `${data.canonicalPath}?campaign=${front.id}` : data.canonicalPath;
   // Follow sends the canonical key: it names the project however the visitor arrived.
   const projectKey = data.canonicalPath.replace(/^\/project\//, "");
@@ -408,8 +418,8 @@ export default function ProjectPage() {
   return (
     <>
       <SEO
-        title={`Contribute to ${name} | ReGen Civics`}
-        description={seoDescription}
+        title={head.title}
+        description={head.description}
         url={data.canonicalPath}
         type="website"
       />

@@ -154,6 +154,63 @@ describe("injectMetaTags, hostile input", () => {
   });
 });
 
+describe("injectMetaTags, a page the app keeps out of search", () => {
+  // client/index.html says index three times: for every crawler, and for two named ones.
+  const WITH_ROBOTS = SHELL.replace(
+    "<title>",
+    `<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <meta name="googlebot" content="index, follow" />
+    <meta name="bingbot" content="index, follow" />
+    <title>`,
+  );
+  const robotsTags = (html: string) =>
+    ["robots", "googlebot", "bingbot"].map((name) => new RegExp(`<meta name="${name}" content="([^"]*)"`).exec(html)?.[1]);
+
+  it("leaves the shell's robots tags as they are for a page with no value of its own", () => {
+    const html = injectMetaTags(WITH_ROBOTS, OK);
+    expect(robotsTags(html)).toEqual([
+      "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+      "index, follow",
+      "index, follow",
+    ]);
+    expect(html).not.toContain("noindex");
+  });
+
+  it("writes the page's value into all three, so no tag says the opposite", () => {
+    const html = injectMetaTags(WITH_ROBOTS, { ...OK, robots: "noindex, nofollow" });
+    expect(robotsTags(html)).toEqual(["noindex, nofollow", "noindex, nofollow", "noindex, nofollow"]);
+    expect(html).not.toMatch(/content="index, follow/);
+    for (const name of ["robots", "googlebot", "bingbot"]) expect(count(html, `<meta name="${name}"`), name).toBe(1);
+    // The rest of the head is written as for any other page.
+    expect(html).toContain(`<title>${OK.title}</title>`);
+    expect(html).toContain(`<link rel="canonical" href="${OK.canonical}"`);
+    expect(count(html, "<meta")).toBe(count(WITH_ROBOTS, "<meta"));
+  });
+
+  it("escapes the value like every other one", () => {
+    const html = injectMetaTags(WITH_ROBOTS, { ...OK, robots: 'noindex" /><script>x</script><meta x="' });
+    expect(html).not.toContain("<script>x</script>");
+    expect(html).not.toContain("<meta x=");
+    expect(count(html, "<meta")).toBe(count(WITH_ROBOTS, "<meta"));
+  });
+
+  it("is not moved by a title that carries a robots tag of its own", () => {
+    // A thread or a project a member titled this way stays in search as text,
+    // and cannot take a page out of it or put one back in.
+    const payload = '</title><meta name="robots" content="index, follow"><title>x';
+    const kept = injectMetaTags(WITH_ROBOTS, { ...OK, title: payload, robots: "noindex, nofollow" });
+    expect(robotsTags(kept)).toEqual(["noindex, nofollow", "noindex, nofollow", "noindex, nofollow"]);
+    expect(count(kept, '<meta name="robots"')).toBe(1);
+    const open = injectMetaTags(WITH_ROBOTS, { ...OK, title: payload.replace("index, follow", "noindex") });
+    expect(robotsTags(open)[0]).toMatch(/^index, follow/);
+    expect(count(open, '<meta name="robots"')).toBe(1);
+  });
+
+  it("does nothing to a shell that has no robots tag", () => {
+    expect(injectMetaTags(SHELL, { ...OK, robots: "noindex, nofollow" })).toBe(injectMetaTags(SHELL, OK));
+  });
+});
+
 describe("injectCrawlerContent, dollar patterns in people's text", () => {
   // The prose block carries a campaign description, need titles and forum
   // posts. escapeHtml leaves "$" alone, so a replacement string read "$'" as
