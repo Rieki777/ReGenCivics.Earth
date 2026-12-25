@@ -206,6 +206,11 @@ const BEFORE = {
     await page.getByText("ana@example.org").first().click();
     await page.getByText("Submitted answers").waitFor();
   },
+  "ship-crew-list-no-letter": async (page) => {
+    await page.getByLabel("Your email").fill("sailor@example.com");
+    await page.getByRole("button", { name: "Join the crew list" }).click();
+    await page.getByText("didn't go out").waitFor();
+  },
   "share-panel": async (page) => {
     await page.getByRole("button", { name: "Share this quest" }).click();
     await page.getByRole("dialog", { name: /^Share / }).waitFor();

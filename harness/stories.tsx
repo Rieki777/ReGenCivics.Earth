@@ -50,6 +50,7 @@ import VideoEmbed from "@/components/VideoEmbed";
 import { QuestDetailModal as QuestGuide, questDetailsData as QUEST_GUIDES } from "@/components/QuestDetailModal";
 import Ally from "@/pages/Ally";
 import ShipCrewListAction from "@/pages/ship/ShipCrewListAction";
+import { CrewListJoin } from "@/components/ship/CrewListJoin";
 import VillageOs from "@/pages/VillageOs";
 import { SeasonWheel } from "@/components/SeasonWheel";
 import { LivingTreeV2 } from "@/components/LivingTreeV2";
@@ -4247,6 +4248,16 @@ export const STORIES: Record<string, Story> = {
   "ship-crew-list-expired": {
     title: "/ship/crew-list/confirm with a link that no longer works",
     render: () => <div className="-m-6"><ShipCrewListAction mode="confirm" /></div>,
+  },
+  "ship-crew-list-off-already": {
+    title: "/ship/crew-list/unsubscribe with a link that is on no row",
+    render: () => <div className="-m-6"><ShipCrewListAction mode="unsubscribe" /></div>,
+  },
+  /** The booking page's crew list card, after a letter that couldn't be sent. */
+  "ship-crew-list-no-letter": {
+    title: "Join the crew list, when the letter to confirm couldn't go out",
+    setup: () => { mockData["ship.crewList.join.result"] = { ok: true, pendingConfirmation: true, letter: "notSent" }; },
+    render: () => <div className="mx-auto max-w-2xl"><CrewListJoin source="book_page" /></div>,
   },
   /**
    * Welcome Aboard's share icon with its panel open. The panel is full-screen,

@@ -1,6 +1,7 @@
 /**
  * Join the crew list — capture demand on non-open weeks (SHIP_V5_FLYWHEEL §4).
- * Email + interest tags. Double opt-in: a confirmation email follows.
+ * Email + interest tags. Double opt-in: a confirmation email follows, and when
+ * it can't be sent the form stays and says so.
  */
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
@@ -23,6 +24,8 @@ export function CrewListJoin({ source = "week_card" }: { source?: string }) {
   const [email, setEmail] = useState("");
   const [picked, setPicked] = useState<Interest[]>(["any_week"]);
   const [done, setDone] = useState(false);
+  /** Their address is kept, but the letter to confirm it didn't go. */
+  const [noLetter, setNoLetter] = useState<string | null>(null);
 
   function toggle(k: Interest) {
     setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
@@ -30,9 +33,12 @@ export function CrewListJoin({ source = "week_card" }: { source?: string }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!/.+@.+\..+/.test(email)) return toast.error("Add a real email so we can reach you.");
+    setNoLetter(null);
     try {
-      await join.mutateAsync({ email: email.trim(), interests: picked, source });
-      setDone(true);
+      const { letter } = await join.mutateAsync({ email: email.trim(), interests: picked, source });
+      if (letter === "refused") setNoLetter("We couldn't send a letter to that address. Please check the spelling and press Join again.");
+      else if (letter === "notSent") setNoLetter("We have your address, but the letter to confirm it didn't go out. Please press Join again in a few minutes.");
+      else setDone(true);
     } catch (err: any) {
       toast.error(err?.message ?? "Could not join the crew list.");
     }
@@ -69,6 +75,7 @@ export function CrewListJoin({ source = "week_card" }: { source?: string }) {
         <Input id="crewlist-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="text-base" inputMode="email" />
         <Button type="submit" disabled={join.isPending} className="min-h-11 bg-[#2f5d3a] text-white hover:bg-[#264a2f] shrink-0">{join.isPending ? "Joining…" : "Join the crew list"}</Button>
       </div>
+      <p role="status" className={noLetter ? "mt-3 text-sm font-medium" : "sr-only"}>{noLetter}</p>
     </form>
   );
 }

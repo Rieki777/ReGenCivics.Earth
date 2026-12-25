@@ -35,7 +35,7 @@ export default function ShipCrewListAction({ mode }: { mode: "confirm" | "unsubs
     unsubscribe: {
       working: "Taking you off the list…",
       done: { title: "You're off the crew list.", body: "No more crew-list notes. You're always welcome back aboard." },
-      error: { title: "We couldn't find that link.", body: "You may already be off the list. Nothing more to do." },
+      error: { title: "That link isn't on the list.", body: "You may be off it already. If our letters still come, press the link in the newest one, or write to us at regencivics.earth/connect." },
     },
   }[mode];
 
