@@ -91,6 +91,8 @@ export function PlayerBox({ picture, elsewhere, children }: { picture?: string |
   return (
     <div
       ref={box}
+      // A new version of the site waits for it (lib/playing.ts).
+      data-film=""
       tabIndex={-1}
       role={words && "group"}
       aria-label={words}

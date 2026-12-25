@@ -28,6 +28,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { isReading } from "@/lib/keepPlace";
 import { afterPageIdle } from "@/lib/pageIdle";
+import { somethingPlays } from "@/lib/playing";
 import { dictationListening, hasLosableWork, hasUnsentWords, writingFieldFocused } from "@/lib/unsentWords";
 import {
   controllerReloadAction,
@@ -49,6 +50,7 @@ const holding = (): Holding => ({
   dictationListening: dictationListening(),
   unsentWords: hasUnsentWords(),
   losableWork: hasLosableWork(),
+  playing: somethingPlays(),
 });
 
 /**

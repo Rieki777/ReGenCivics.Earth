@@ -10,7 +10,7 @@ import {
   UPDATE_READY_EVENT,
 } from "./serviceWorkerReload";
 
-const idle = { fieldFocused: false, dictationListening: false, unsentWords: false, losableWork: false, reading: false };
+const idle = { fieldFocused: false, dictationListening: false, unsentWords: false, losableWork: false, playing: false, reading: false };
 
 describe("service worker controllerchange guard", () => {
   it("does not reload on the first install", () => {
@@ -30,6 +30,13 @@ describe("service worker controllerchange guard", () => {
     // It costs a reader nothing once they leave the page or put the tab away.
     expect(quietMomentReload("page", idle)).toBe(true);
     expect(quietMomentReload("hidden", idle)).toBe(true);
+  });
+
+  it("cuts off no film and no song, with the tab in the background or on the next page either", () => {
+    const listening = { ...idle, playing: true };
+    expect(controllerReloadAction({ ...listening, hadController: true, refreshing: false })).toBe("later");
+    expect(quietMomentReload("hidden", listening)).toBe(false);
+    expect(quietMomentReload("page", listening)).toBe(false);
   });
 
   // Until 2026-12-23 only the week board held, and a half-written forum post
