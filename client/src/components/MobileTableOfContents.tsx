@@ -59,8 +59,12 @@ export function MobileTableOfContents({ sections, fallbackTitle = 'Sections', ac
   useEffect(() => {
     const place = placeRef.current;
     if (!place || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([entry]) => {
-      setPinned(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+    // The newest answer decides: on a busy phone several arrive in one
+    // delivery, oldest first, and a quick flick would leave the bar pinned
+    // at the top of the page, or loose further down.
+    const io = new IntersectionObserver((entries) => {
+      const now = entries[entries.length - 1]!;
+      setPinned(!now.isIntersecting && now.boundingClientRect.top < 0);
     });
     io.observe(place);
     return () => io.disconnect();
