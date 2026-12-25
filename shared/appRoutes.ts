@@ -197,16 +197,28 @@ export const APP_ROUTE_PATTERNS: readonly string[] = [
 ] as const;
 
 /**
- * Paths that reach the SPA catch-all without being client routes.
+ * No prefix is exempt from the list above.
  *
- * Most server-owned paths (/api/*, /sitemap.xml, /llms.txt, /feed.xml, static
- * assets) are answered by earlier middleware and never get here. These are the
- * ones that legitimately fall through, so they must not be treated as unknown.
+ * Server-owned paths (/api/*, the /embed widgets, /sitemap.xml, /llms.txt,
+ * /feed.xml, static assets) are answered by handlers mounted ahead of the SPA
+ * catch-all, so they never reach this file. Of the paths that do reach the
+ * catch-all, two kinds are judged by tables of their own: the church's pages
+ * on its own host (server/_core/core-crawler.ts) and United Planet's pages,
+ * on its own host or under /up (shared/upRoutes.ts). Any other path that
+ * matches no pattern above is an address nothing serves, and it answers 404.
+ *
+ * That holds under /.well-known and /embed too. Programs that look there for a
+ * manifest, a security contact or a widget read the status first, so an
+ * address there answers 200 in two cases and 404 in every other. One: a
+ * handler in server/ answers it (the widgets live in server/routes/embed.ts).
+ * Two: a file sits at that path in the build, and the static middleware in
+ * server/_core/vite.ts sends it as it is. The build copies client/public, so
+ * a file placed in client/public/.well-known is served this way, unless its
+ * own name starts with a dot. The middleware sets a one-year cache header on
+ * it (HTML and service worker files aside), so a document that changes
+ * belongs behind a handler. server/not-found-serving.test.ts checks each of
+ * these over HTTP.
  */
-export const SERVER_RENDERED_PREFIXES: readonly string[] = [
-  "/embed", // server-rendered widgets with live DB data (server/routes/embed.ts)
-  "/.well-known",
-] as const;
 
 /** Turns one wouter pattern into an anchored regex. */
 function patternToRegex(pattern: string): RegExp {
@@ -237,8 +249,5 @@ const COMPILED = APP_ROUTE_PATTERNS.map(patternToRegex);
  */
 export function matchesAppRoute(path: string): boolean {
   if (path === "/") return true;
-  if (SERVER_RENDERED_PREFIXES.some((p) => path === p || path.startsWith(p + "/"))) {
-    return true;
-  }
   return COMPILED.some((re) => re.test(path));
 }
