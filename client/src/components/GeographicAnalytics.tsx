@@ -132,18 +132,20 @@ export function GeographicAnalytics({ applications, investors, inquiries }: Geog
           <div className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
+                {/* Each country and its share in the legend, in forest green:
+                    without a nameKey the legend said "count" in the first
+                    slice's light green (1.7:1), and labels drawn outside the
+                    pie ran to its edge. The pie's own group leaves the tab
+                    order; Recharts drew no focus on it (live audit, 2026-12-25). */}
                 <Pie
-                  data={countryData}
+                  data={countryData.map((c) => ({ ...c, legend: `${c.country} (${c.percentage ?? 0}%)` }))}
                   cx="50%"
                   cy="50%"
-                  labelLine={false}
-                  label={(props) => {
-                    const slice = props.payload as { country?: string; percentage?: number };
-                    return `${slice.country ?? props.name} (${slice.percentage ?? 0}%)`;
-                  }}
                   outerRadius={80}
                   fill="#8884d8"
                   dataKey="count"
+                  nameKey="legend"
+                  rootTabIndex={-1}
                 >
                   {countryData.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
@@ -155,8 +157,10 @@ export function GeographicAnalytics({ applications, investors, inquiries }: Geog
                     border: "1px solid #4a7c59", 
                     borderRadius: "8px" 
                   }}
+                  itemStyle={{ color: "#1a472a" }}
+                  labelStyle={{ color: "#1a472a" }}
                 />
-                <Legend />
+                <Legend formatter={(value: string) => <span style={{ color: "#1a472a" }}>{value}</span>} />
               </PieChart>
             </ResponsiveContainer>
           </div>
@@ -194,6 +198,8 @@ export function GeographicAnalytics({ applications, investors, inquiries }: Geog
                       border: "1px solid #4a7c59", 
                       borderRadius: "8px" 
                     }}
+                    itemStyle={{ color: "#1a472a" }}
+                    labelStyle={{ color: "#1a472a" }}
                     formatter={(value, _name, item) => {
                       const row = item.payload as { city?: string; country?: string };
                       return [

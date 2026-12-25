@@ -391,7 +391,7 @@ const EventAttendanceCard = memo(function EventAttendanceCard({ allEvents }: { a
           <select
             value={attendanceEventId ?? ''}
             onChange={e => { setAttendanceEventId(e.target.value ? Number(e.target.value) : null); }}
-            className="flex-1 bg-white text-[#1a472a] text-sm rounded px-3 py-2 border border-[#1a472a]/60"
+            className="flex-1 pointer-coarse:min-h-11 bg-white text-[#1a472a] text-sm rounded px-3 py-2 border border-[#1a472a]/60"
           >
             <option value="">Select an event...</option>
             {allEvents.filter(e => e.status === 'completed' || e.status === 'live').map(e => (

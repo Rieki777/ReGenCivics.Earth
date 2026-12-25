@@ -200,7 +200,7 @@ export function AdminRecordingCloseoutQueue() {
               }`}
             >
               {FILTER_LABELS[f]}
-              <span className="ml-1 opacity-75">({counts[f] ?? 0})</span>
+              <span className="ml-1">({counts[f] ?? 0})</span>
             </button>
           ))}
           {counts.overdue > 0 && (
