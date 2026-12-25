@@ -225,6 +225,21 @@ export function toPublicCampaign(campaign: Campaign, user: TrpcContext["user"] |
   return isAdminUser(user) ? campaign : pickPublic(campaign, PUBLIC_CAMPAIGN_FIELDS);
 }
 
+/** Whether the signed-in viewer follows this campaign. */
+async function followsCampaign(userId: number, campaignId: number): Promise<boolean> {
+  const database = await getDb();
+  if (!database) return false;
+  const follow = await database.select({ id: userFollows.id })
+    .from(userFollows)
+    .where(and(
+      eq(userFollows.userId, userId),
+      eq(userFollows.targetType, 'campaign'),
+      eq(userFollows.targetId, String(campaignId)),
+    ))
+    .limit(1);
+  return follow.length > 0;
+}
+
 /**
  * What campaigns.getById returns for a campaign the viewer may see: the
  * public projection plus needs, images, cover, contributor count and whether
@@ -238,9 +253,17 @@ export function toPublicCampaign(campaign: Campaign, user: TrpcContext["user"] |
  * confirmed against the in-kind ask, money through verified routes against
  * the money ask. pledgedTotal and totalValue keep their meanings.
  */
-export async function buildCampaignView(campaign: Campaign, user: TrpcContext["user"] | undefined) {
-  const items = await db.getCampaignItems(campaign.id);
-  const progressInputs = (await db.getCampaignProgressInputs([campaign.id], { withItems: false })).get(campaign.id);
+export async function buildCampaignView(campaign: Campaign, user: TrpcContext["user"] | undefined, opts: { loanRoutesOpen?: Promise<boolean> } = {}) {
+  // Side by side: each question asked after another is one more trip for people far from the database (server/page-rounds.test.ts).
+  const [items, inputs, images, contributorsCount, isFollowing] = await Promise.all([
+    db.getCampaignItems(campaign.id),
+    db.getCampaignProgressInputs([campaign.id], { withItems: false, loanRoutesOpen: opts.loanRoutesOpen }),
+    db.getCampaignImages(campaign.id),
+    // Distinct contributor emails across accepted/fulfilled/thanked.
+    db.getCampaignContributorsCount(campaign.id),
+    user ? followsCampaign(user.id, campaign.id) : false,
+  ]);
+  const progressInputs = inputs.get(campaign.id);
   const progress = computeCampaignProgress({
     campaign,
     items,
@@ -248,28 +271,7 @@ export async function buildCampaignView(campaign: Campaign, user: TrpcContext["u
     lends: progressInputs?.lends ?? [],
     routes: progressInputs?.routes ?? [],
   });
-  const images = await db.getCampaignImages(campaign.id);
   const coverImage = images.find(img => img.isCover === 1) || images[0] || null;
-
-  // Distinct contributor emails across accepted/fulfilled/thanked.
-  const contributorsCount = await db.getCampaignContributorsCount(campaign.id);
-
-  // Whether the signed-in viewer follows this campaign (false for guests).
-  let isFollowing = false;
-  if (user) {
-    const db2 = await getDb();
-    if (db2) {
-      const follow = await db2.select({ id: userFollows.id })
-        .from(userFollows)
-        .where(and(
-          eq(userFollows.userId, user.id),
-          eq(userFollows.targetType, 'campaign'),
-          eq(userFollows.targetId, String(campaign.id)),
-        ))
-        .limit(1);
-      isFollowing = follow.length > 0;
-    }
-  }
 
   return {
     ...toPublicCampaign(campaign, user),
@@ -1049,6 +1051,8 @@ export const campaignsRouter = router({
   getById: publicProcedure
     .input(z.object({ id: z.number() }))
     .query(async ({ input, ctx }) => {
+      // Asked beside the campaign itself: the view needs it (server/page-rounds.test.ts).
+      const loanRoutesOpen = db.loanRoutesOpen();
       const campaign = await db.getCampaignById(input.id);
       if (!campaign) return null;
       // Enumerable id: without this, every draft and rejected pitch was
@@ -1056,7 +1060,7 @@ export const campaignsRouter = router({
       // steward, claim holders) see their own unpublished campaign.
       if (!(await canViewCampaign(ctx.user, campaign))) return null;
 
-      return await buildCampaignView(campaign, ctx.user);
+      return await buildCampaignView(campaign, ctx.user, { loanRoutesOpen });
     }),
 
   // Get campaign items for a campaign
