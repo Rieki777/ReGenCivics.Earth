@@ -5,6 +5,7 @@
  */
 import { useState } from "react";
 import { BookOpen, Plus, Trash2, Check, Sparkles, Loader2 } from "lucide-react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,7 +18,8 @@ const fieldClass =
 export default function KnowledgeMapAdminPanel() {
   const utils = trpc.useUtils();
 
-  const { data: allEntries = [], isLoading } = trpc.knowledgeMap.listAll.useQuery();
+  const entriesQuery = honest(trpc.knowledgeMap.listAll.useQuery());
+  const { data: allEntries = [], isLoading, failed: entriesFailed } = entriesQuery;
   const { data: pending = [] } = trpc.knowledgeMap.pendingSuggestions.useQuery();
   const { data: categories = [] } = trpc.forum.categories.useQuery();
 
@@ -185,7 +187,10 @@ export default function KnowledgeMapAdminPanel() {
           Approved entries ({approved.length})
         </p>
         {isLoading && <p className="text-sm text-[#1a472a]/75">Loading…</p>}
-        {!isLoading && approved.length === 0 && (
+        {entriesFailed && (
+          <DidNotLoad query={entriesQuery}>The entries didn't load.</DidNotLoad>
+        )}
+        {!entriesFailed && !isLoading && approved.length === 0 && (
           <p className="text-sm text-[#1a472a]/75">No entries yet. Use AI or add manually.</p>
         )}
         {approved.map(entry => (

@@ -1,4 +1,5 @@
 import React from "react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { X, Archive, Clock, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,10 +21,11 @@ interface Props {
 }
 
 export function AdminNotificationCenter({ open, onClose }: Props) {
-  const { data: notifications = [], refetch } = trpc.admin.notifications.list.useQuery(undefined, {
+  const notificationsQuery = honest(trpc.admin.notifications.list.useQuery(undefined, {
     enabled: open,
     refetchInterval: open ? 30000 : false,
-  });
+  }));
+  const { data: notifications = [], refetch, failed: notificationsFailed } = notificationsQuery;
 
   const handleMutation = trpc.admin.notifications.handle.useMutation({
     onSuccess: () => {
@@ -128,7 +130,9 @@ export function AdminNotificationCenter({ open, onClose }: Props) {
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-5">
-          {notifications.length === 0 ? (
+          {notificationsFailed ? (
+            <DidNotLoad query={notificationsQuery}>The notifications didn't load, so there may be some waiting.</DidNotLoad>
+          ) : notifications.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <CheckCircle className="w-8 h-8 text-green-400 mb-3" />
               <p className="text-sm font-medium text-[#1a472a]/75">All caught up</p>

@@ -6,7 +6,6 @@ import {
   formatOperatorPulsePingMessage,
   isApplicationWaitingReview,
   isInvestorNeedsActionStatus,
-  isOpenOrOverdueCallTask,
   isOutboundDraftWaiting,
   isOutboundFailedOrStuck,
   isReminderCronPulseIssue,
@@ -85,30 +84,6 @@ describe("isOutboundFailedOrStuck", () => {
   });
 });
 
-describe("isOpenOrOverdueCallTask", () => {
-  const now = Date.parse("2026-09-16T20:00:00.000Z");
-
-  it("counts open call_task statuses", () => {
-    expect(isOpenOrOverdueCallTask({ sourceType: "call_task", workStatus: "proposed" }, now)).toBe(true);
-    expect(isOpenOrOverdueCallTask({ sourceType: "call_task", workStatus: "in_review" }, now)).toBe(true);
-    expect(isOpenOrOverdueCallTask({ sourceType: "contribution", workStatus: "open" }, now)).toBe(false);
-    expect(isOpenOrOverdueCallTask({ sourceType: "call_task", workStatus: "completed" }, now)).toBe(false);
-  });
-
-  it("counts expired non-terminal", () => {
-    expect(
-      isOpenOrOverdueCallTask(
-        {
-          sourceType: "call_task",
-          workStatus: "claimed",
-          expiresAt: new Date(now - 1000).toISOString(),
-        },
-        now,
-      ),
-    ).toBe(true);
-  });
-});
-
 describe("buildOperatorPulseItems", () => {
   it("follows morning ops-arc order and omits zeros", () => {
     const items = buildOperatorPulseItems({
@@ -120,7 +95,7 @@ describe("buildOperatorPulseItems", () => {
       outboundDraftsWaiting: 2,
       outreachRipe: 5,
       reminderCronIssues: 1,
-      callTasksOpenOrOverdue: 7,
+      callTasksNeedingPeople: 7,
       liveRunbookNeedsOwners: 1,
       recordingsNeedCut: 2,
     });
@@ -169,7 +144,7 @@ describe("buildOperatorPulseItems", () => {
   it("deep-links call tasks to Stuck + Unassigned morning filter", () => {
     const items = buildOperatorPulseItems({
       ...emptyOperatorPulseCounts(),
-      callTasksOpenOrOverdue: 5,
+      callTasksNeedingPeople: 5,
     });
     expect(items).toHaveLength(1);
     expect(items[0].id).toBe("call-tasks");

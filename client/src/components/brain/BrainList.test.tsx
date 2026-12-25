@@ -158,7 +158,7 @@ describe("BrainList", () => {
     // brain_items does not exist in production yet. An empty list here would
     // read as "you have no work", which is the most expensive possible lie.
     listUseQuery.mockReturnValue(
-      result({ isError: true, error: { message: "Table 'brain_items' doesn't exist" } }),
+      result({ data: undefined, isError: true, error: { message: "Table 'brain_items' doesn't exist" } }),
     );
     render(<BrainList kinds={["build"]} heading="Build" emptyHint="none" onOpenItem={() => {}} />);
 

@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import { observable } from "@trpc/server/observable";
+import { NO_ANSWER_MSG } from "@/lib/askServer";
 import { trpc } from "@/lib/trpc";
 
 /** The server answered with an error, as the page receives it. */
@@ -14,7 +15,7 @@ export const refused = (code: string, message: string) =>
   TRPCClientError.from({ error: { code: -32000, message, data: { code } } } as never);
 
 /** Nothing came back: the connection dropped, or the site was restarting. */
-export const noAnswer = () => TRPCClientError.from(new TypeError("Failed to fetch"));
+export const noAnswer = () => TRPCClientError.from(new Error(NO_ANSWER_MSG));
 
 type Call = { path: string; input: any };
 

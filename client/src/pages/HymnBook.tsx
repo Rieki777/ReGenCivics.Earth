@@ -4,6 +4,8 @@
  * highest-voted song is added to the Hymn Book.
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
+import { pressFailed, quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useAudio, PLAYLIST } from "@/contexts/AudioContext";
@@ -18,13 +20,14 @@ export default function HymnBook() {
   const { isAuthenticated } = useAuth();
   const audio = useAudio();
   const utils = trpc.useUtils();
-  const list = trpc.songs.list.useQuery(undefined, { staleTime: 60_000 });
+  const list = honest(trpc.songs.list.useQuery(undefined, { staleTime: 60_000 }));
   const myVote = trpc.songs.myVote.useQuery(undefined, {
     enabled: isAuthenticated,
     staleTime: 60_000,
   });
 
   const submit = trpc.songs.submit.useMutation({
+    ...quietly,
     onSuccess: () => {
       utils.songs.list.invalidate();
       setForm({ title: "", artist: "", audioUrl: "", description: "" });
@@ -53,7 +56,8 @@ export default function HymnBook() {
       );
       return { prevList, prevVote };
     },
-    onError: (_err, _vars, rollback) => {
+    onError: (err, _vars, rollback) => {
+      pressFailed(err);
       if (rollback) {
         utils.songs.list.setData(undefined, rollback.prevList);
         utils.songs.myVote.setData(undefined, rollback.prevVote);
@@ -290,23 +294,10 @@ export default function HymnBook() {
               <ListMusic className="w-5 h-5 text-[#7dd87d]" /> This season's submissions
             </h2>
 
-            {/* Voting errors surface here instead of failing silently. */}
-            {vote.error && (
-              <div className="bg-red-500/10 border border-red-400/30 rounded-xl px-4 py-3 mb-4 text-sm text-red-200">
-                {vote.error.data?.code === "UNAUTHORIZED" ? (
-                  <>
-                    Your session expired.{" "}
-                    <a href="/api/auth/login" className="text-[#7dd87d] underline">Sign in again</a>{" "}
-                    to vote.
-                  </>
-                ) : (
-                  <>Your vote did not go through. {vote.error.message}</>
-                )}
-              </div>
-            )}
-
             {list.isLoading ? (
               <p className="text-white/60">Loading…</p>
+            ) : list.failed ? (
+              <DidNotLoad className="text-white" query={list}>The songs didn't load.</DidNotLoad>
             ) : (list.data?.length ?? 0) === 0 ? (
               <p className="text-white/60">No submissions yet. Be the first.</p>
             ) : (

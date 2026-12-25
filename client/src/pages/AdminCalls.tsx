@@ -9,6 +9,7 @@
  */
 import { useState } from "react";
 import { Link } from "wouter";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -89,7 +90,7 @@ function InsightRow({ insight, onChanged }: {
 
 export default function AdminCalls() {
   const [filter, setFilter] = useState<"all" | "suggested" | "accepted">("all");
-  const list = trpc.callIntelligence.list.useQuery({ status: filter === "all" ? "all" : filter, limit: 15 }, { retry: false, refetchOnWindowFocus: false });
+  const list = honest(trpc.callIntelligence.list.useQuery({ status: filter === "all" ? "all" : filter, limit: 15 }, { retry: false, refetchOnWindowFocus: false }));
   const open = trpc.callIntelligence.openSuggestions.useQuery(undefined, { retry: false, refetchOnWindowFocus: false });
   const utils = trpc.useUtils();
   const onChanged = () => {
@@ -100,7 +101,10 @@ export default function AdminCalls() {
   if (list.isLoading) {
     return <div className="min-h-screen flex items-center justify-center bg-[#f8f5f0]"><Loader2 className="w-6 h-6 animate-spin text-[#1a472a]" /></div>;
   }
-  if (list.isError || !list.data) {
+  if (list.unanswered) {
+    return <div className="min-h-screen flex items-center justify-center bg-[#f8f5f0]"><DidNotLoad query={list}>The calls didn't load.</DidNotLoad></div>;
+  }
+  if (!list.data) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#f8f5f0] p-6 text-center">
         <div>

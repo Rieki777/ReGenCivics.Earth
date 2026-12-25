@@ -5,6 +5,7 @@ import UpNav from "./UpNav";
 import UpFooter from "./UpFooter";
 import { UpBaseContext, UpSignInProvider, upImg } from "./upUi";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { unpressed } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { takeJoinCode } from "./upJoinKey";
 import { usePendingAfterSignIn } from "./usePendingAfterSignIn";
@@ -93,6 +94,7 @@ function useRecordJoinCode() {
   const { isAuthenticated } = useAuth();
   const utils = trpc.useUtils();
   const record = trpc.upGame.recordJoinCode.useMutation({
+    ...unpressed,
     onSettled: () => {
       utils.upGame.me.invalidate();
     },

@@ -12,6 +12,7 @@ import {
   Clock,
   Bell,
 } from "lucide-react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { AdminEventReminderCronHealth } from "@/components/admin/AdminEventReminderCronHealth";
@@ -460,7 +461,8 @@ const EventAttendanceCard = memo(function EventAttendanceCard({ allEvents }: { a
 });
 
 export function AdminEventsTab() {
-  const { data: allEvents = [], refetch, isLoading } = trpc.events.adminList.useQuery();
+  const allEventsQuery = honest(trpc.events.adminList.useQuery());
+  const { data: allEvents = [], refetch, isLoading } = allEventsQuery;
   const { data: signupCounts = [] } = trpc.events.signupCounts.useQuery();
   const { data: autoReminders = [] } = trpc.events.listAutoReminders.useQuery();
   const { data: agendaSuggestions = [] } = trpc.events.listAgendaSuggestions.useQuery({});
@@ -736,7 +738,9 @@ export function AdminEventsTab() {
                   </h3>
                   <p className="text-xs text-white/70 mt-0.5">Live and not-yet-started sessions. Reminder actions available here.</p>
                 </div>
-                {upcomingEvents.length === 0 ? (
+                {allEventsQuery.failed ? (
+                  <DidNotLoad query={allEventsQuery}>The events didn't load.</DidNotLoad>
+                ) : upcomingEvents.length === 0 ? (
                   <p className="text-sm text-[#1a472a]/70">No upcoming events.</p>
                 ) : (
                   upcomingEvents.map(renderEventCard)
@@ -770,9 +774,11 @@ export function AdminEventsTab() {
               </div>
             )}
 
-            {eventsFilter === "past" && pastEvents.length === 0 && (
+            {eventsFilter === "past" && (allEventsQuery.failed ? (
+              <DidNotLoad query={allEventsQuery}>The events didn't load.</DidNotLoad>
+            ) : pastEvents.length === 0 && (
               <p className="text-sm text-[#1a472a]/70" data-testid="admin-events-past-empty">No past events.</p>
-            )}
+            ))}
           </div>
         );
       })()}
@@ -815,7 +821,8 @@ export function AdminEventsTab() {
           </CardHeader>
           <CardContent className="space-y-2">
             {agendaSuggestions.map((s: any) => {
-              const eventTitle = allEvents.find(e => e.id === s.eventId)?.title ?? `Event #${s.eventId}`;
+              // 0 is a suggestion sent while no session had a date (NO_DATE_YET, server/routes/events.ts).
+              const eventTitle = s.eventId ? allEvents.find(e => e.id === s.eventId)?.title ?? `Event #${s.eventId}` : "For the next session";
               return (
                 <div key={s.id} className={`flex items-start gap-3 p-3 rounded-lg border ${s.status === 'pending' ? 'bg-white/5 border-white/10' : s.status === 'approved' ? 'bg-green-900/20 border-green-800/30 opacity-60' : 'bg-red-900/10 border-red-800/20 opacity-50'}`}>
                   <div className="flex-1 min-w-0">

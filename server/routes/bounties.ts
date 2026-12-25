@@ -42,6 +42,7 @@ import { payRole, reverseRole, getTierAmounts, meetsLargeTierFloor, getBountyPer
 import { computeBountyAmount, getCommittedEmission, type ImpactLevel, type ValuationBreakdown } from "../db/bountyValuation";
 import { getGameVariable } from "../game";
 import { sanitizeInput } from "../_core/security";
+import { callTaskOwners } from "../lib/callTaskOwners";
 import { isExampleBounty, isRealBounty } from "../lib/exampleBounties";
 
 type DbInstance = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -682,14 +683,8 @@ export const bountiesRouter = router({
         return { rows: [], examples, counts: emptyCallTaskBoardCounts() };
       }
 
-      const ids = rows.map((b) => b.id);
-      const doers = await db
-        .select()
-        .from(bountyRoles)
-        .where(and(inArray(bountyRoles.bountyId, ids), eq(bountyRoles.role, "doer")));
-      const doerByBounty = new Map(doers.map((r) => [r.bountyId, r]));
-
-      const ownerIds = [...new Set(doers.map((d) => d.userId).filter((id): id is number => id != null))];
+      const owners = await callTaskOwners(db, rows);
+      const ownerIds = [...new Set([...owners.values()].map((o) => o.userId))];
       const ownerRows = ownerIds.length
         ? await db
             .select({ id: users.id, name: users.name, email: users.email })
@@ -697,22 +692,6 @@ export const bountiesRouter = router({
             .where(inArray(users.id, ownerIds))
         : [];
       const ownerById = new Map(ownerRows.map((u) => [u.id, u]));
-
-      // Role-holder fallback when doer unassigned: match bounty.roleSlug → roleHolders.userId
-      const slugs = [...new Set(rows.map((r) => r.roleSlug).filter((s): s is string => Boolean(s)))];
-      const holderRows = slugs.length
-        ? await db.select().from(roleHolders).where(inArray(roleHolders.roleSlug, slugs))
-        : [];
-      const holderBySlug = new Map(holderRows.map((h) => [h.roleSlug, h]));
-      const holderUserIds = [...new Set(holderRows.map((h) => h.userId).filter((id): id is number => id != null))];
-      const missingHolderIds = holderUserIds.filter((id) => !ownerById.has(id));
-      if (missingHolderIds.length) {
-        const extra = await db
-          .select({ id: users.id, name: users.name, email: users.email })
-          .from(users)
-          .where(inArray(users.id, missingHolderIds));
-        for (const u of extra) ownerById.set(u.id, u);
-      }
 
       const recordingIds = [...new Set(rows.map((r) => r.recordingId).filter((id): id is number => id != null))];
       const recordingRows = recordingIds.length
@@ -737,16 +716,8 @@ export const bountiesRouter = router({
 
       const nowMs = Date.now();
       const enriched = rows.map((b) => {
-        const doer = doerByBounty.get(b.id) ?? null;
-        let ownerUserId = doer?.userId ?? null;
-        let ownerSource: "doer" | "role_holder" | null = ownerUserId != null ? "doer" : null;
-        if (ownerUserId == null && b.roleSlug) {
-          const holder = holderBySlug.get(b.roleSlug);
-          if (holder?.userId != null) {
-            ownerUserId = holder.userId;
-            ownerSource = "role_holder";
-          }
-        }
+        const ownerUserId = owners.get(b.id)?.userId ?? null;
+        const ownerSource = owners.get(b.id)?.source ?? null;
         const owner = ownerUserId != null ? ownerById.get(ownerUserId) ?? null : null;
         const recording = b.recordingId != null ? recordingById.get(b.recordingId) ?? null : null;
         const event = b.recordingId != null ? eventByRecordingId.get(b.recordingId) ?? null : null;

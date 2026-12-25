@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { Wrench, Sparkles, ExternalLink, Loader2, Users, Search, X, Handshake, Sprout } from "lucide-react";
 import { usedByLine } from "@shared/toolLibrary";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { SEO } from "@/components/SEO";
 import { AnimatedSection } from "@/components/AnimatedSection";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
+import { unpressed } from "@/lib/pressFailed";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { BackButton } from "@/components/BackButton";
 import { Link } from "wouter";
@@ -75,7 +77,7 @@ export default function ToolsLibrary() {
   const [matcherInput, setMatcherInput] = useState("");
   const [showMatcher, setShowMatcher] = useState(false);
 
-  const { data: tools = [], isLoading } = trpc.tools.list.useQuery(
+  const toolsQuery = honest(trpc.tools.list.useQuery(
     {
       categorySlug: activeCategory || undefined,
       pricingModel: pricing || undefined,
@@ -83,14 +85,15 @@ export default function ToolsLibrary() {
       sort: sortBy === "popular" ? "clicks" : sortBy === "newest" ? "newest" : "alpha",
     },
     { staleTime: 30_000 }
-  );
+  ));
+  const { data: tools = [], isLoading, failed: toolsFailed } = toolsQuery;
 
   // Only categories with a tool in them, so no choice leads to an empty page.
   const { data: categories = [] } = trpc.tools.categories.useQuery(undefined, { staleTime: 300_000 });
   const pills = [{ name: "All", slug: "" }, ...categories.filter((c) => Number(c.toolCount) > 0).map((c) => ({ name: String(c.name), slug: String(c.slug) }))];
 
   const aiMatch = trpc.tools.aiMatch.useMutation();
-  const trackClick = trpc.tools.trackClick.useMutation();
+  const trackClick = trpc.tools.trackClick.useMutation(unpressed);
 
   const handleMatch = () => {
     if (!matcherInput.trim()) return;
@@ -305,6 +308,8 @@ export default function ToolsLibrary() {
           <div className="flex justify-center py-20">
             <TaoSpinner size={48} />
           </div>
+        ) : toolsFailed ? (
+          <DidNotLoad className="text-white" query={toolsQuery}>The tools didn't load.</DidNotLoad>
         ) : tools.length === 0 ? (
           <div className="text-center py-20 border border-white/8 rounded-2xl bg-white/[0.02]">
             <Wrench className="w-10 h-10 text-white/70 mx-auto mb-3" />

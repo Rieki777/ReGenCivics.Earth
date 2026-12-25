@@ -9,15 +9,17 @@
  */
 
 import { useState } from "react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Mail, ChevronRight } from "lucide-react";
 
 export function EmailHistoryPanel({ email }: { email: string }) {
   const [open, setOpen] = useState(false);
-  const { data: logs, isLoading } = trpc.email.getLogsForEmail.useQuery(
+  const logsQuery = honest(trpc.email.getLogsForEmail.useQuery(
     { email },
     { enabled: open && !!email },
-  );
+  ));
+  const { data: logs, isLoading, failed: logsFailed } = logsQuery;
 
   return (
     <div className="border-t border-[#1a472a]/10 pt-4">
@@ -35,7 +37,10 @@ export function EmailHistoryPanel({ email }: { email: string }) {
       {open && (
         <div className="mt-2 space-y-2">
           {isLoading && <p className="text-xs text-[#1a472a]/75 py-2">Loading…</p>}
-          {!isLoading && !logs?.length && (
+          {logsFailed && (
+            <DidNotLoad query={logsQuery}>The emails didn't load.</DidNotLoad>
+          )}
+          {!logsFailed && !isLoading && !logs?.length && (
             <p className="text-xs text-[#1a472a]/75 py-2">
               No emails sent to this contact yet.
             </p>

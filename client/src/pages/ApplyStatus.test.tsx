@@ -28,6 +28,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
+    useUtils: () => ({}),
     events: { livePause: { useQuery: () => ({ data: h.pause, isLoading: h.pause === undefined }) } },
     applications: {
       myApplications: { useQuery: () => ({ data: h.apps, isLoading: false }) },

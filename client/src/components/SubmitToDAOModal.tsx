@@ -13,6 +13,7 @@ import { PanelLayer } from "@/components/PanelLayer";
 import { usePanel } from "@/hooks/usePanel";
 import { useLocation } from "wouter";
 import { X, ExternalLink, Link2, Leaf, AlertCircle, LogIn, Video, FileText } from "lucide-react";
+import { quietly, unpressed } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
@@ -67,9 +68,11 @@ export function SubmitToDAOModal({
   const [artifactType, setArtifactType] = useState<ArtifactType>("link");
   const panelRef = usePanel(isOpen, onClose);
 
-  const logCompletion = trpc.quest.logCompletion.useMutation();
+  // The quest journal's note of it. What they pressed is the proposal below.
+  const logCompletion = trpc.quest.logCompletion.useMutation(unpressed);
 
   const createBridge = trpc.hyphaBridge.createFromQuest.useMutation({
+    ...quietly,
     onSuccess(data) {
       onClose();
       navigate(data.bridgeUrl.replace(window.location.origin, ""));

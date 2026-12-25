@@ -123,7 +123,6 @@
     "lucide-react": "^0.453.0",
     "mysql2": "^3.24.4",
     "nanoid": "^5.1.11",
-    "open-graph-scraper": "^6.12.0",
     "pmtiles": "^4.5.0",
     "protomaps-leaflet": "^5.1.0",
     "qrcode": "^1.5.4",

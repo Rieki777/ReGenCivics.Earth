@@ -38,16 +38,6 @@ export const SEVERITY_RANK: Record<OperatorPulseSeverity, number> = {
 /** Stuck outbound: still "sending" longer than this. */
 export const OUTBOUND_STUCK_SENDING_MS = 60 * 60 * 1000;
 
-const OPEN_CALL_TASK_STATUSES = [
-  "proposed",
-  "open",
-  "accepted",
-  "claimed",
-  "in_review",
-] as const;
-
-const TERMINAL_CALL_TASK_STATUSES = ["completed", "declined", "expired"] as const;
-
 export function nonEmptyUrl(value: string | null | undefined): boolean {
   return Boolean((value ?? "").trim());
 }
@@ -121,30 +111,6 @@ export function isReminderCronPulseIssue(
   return status === "unconfigured" || status === "stale";
 }
 
-export type CallTaskLike = {
-  sourceType?: string | null;
-  workStatus?: string | null;
-  expiresAt?: string | Date | null;
-  roleSlug?: string | null;
-};
-
-/**
- * Open / overdue call tasks that need a human (role-holder queue).
- * Includes proposed + in-flight work, plus anything past expiresAt that is not terminal.
- */
-export function isOpenOrOverdueCallTask(
-  task: CallTaskLike,
-  nowMs: number = Date.now(),
-): boolean {
-  if ((task.sourceType || "") !== "call_task") return false;
-  const status = (task.workStatus || "").toLowerCase();
-  if ((OPEN_CALL_TASK_STATUSES as readonly string[]).includes(status)) return true;
-  if ((TERMINAL_CALL_TASK_STATUSES as readonly string[]).includes(status)) return false;
-  if (!task.expiresAt) return false;
-  const exp = new Date(task.expiresAt).getTime();
-  return Number.isFinite(exp) && exp < nowMs;
-}
-
 export type OperatorPulseCounts = {
   /** 0 or 1 — reminder cron unconfigured / stale (compose with Overview strip). */
   reminderCronIssues: number;
@@ -156,7 +122,8 @@ export type OperatorPulseCounts = {
   applicationsWaitingReview: number;
   outboundFailedOrStuck: number;
   outboundDraftsWaiting: number;
-  callTasksOpenOrOverdue: number;
+  /** What the list behind it shows: stuck, or nobody's yet (shared/callTaskBoard.ts). */
+  callTasksNeedingPeople: number;
   /** Harvest ripe ideas ready for outreach compose. */
   outreachRipe: number;
   /**
@@ -180,70 +147,72 @@ const CATALOG: Array<{
 }> = [
   {
     id: "reminder-cron",
-    label: "Event reminder cron needs attention",
+    // The server also sends the reminders itself, every five minutes, so this
+    // is all that is known (review of 2026-12-23).
+    label: "The hourly reminder job has stopped",
     severity: "high",
     href: "/admin?tab=events",
     countKey: "reminderCronIssues",
   },
   {
     id: "past-events-no-watch",
-    label: "Session closeout — past events with no Watch path",
+    label: "Past sessions with no recording to watch",
     severity: "medium",
     href: "/admin?tab=events&filter=past",
     countKey: "pastEventsNoWatch",
   },
   {
     id: "recordings-need-cut",
-    label: "Session closeout — recordings need cut",
+    label: "Recordings waiting to be cut",
     severity: "medium",
     href: "/admin?tab=edited-cuts&filter=needs_cut",
     countKey: "recordingsNeedCut",
   },
   {
     id: "live-runbook",
-    label: "Live session — assign runbook owners",
+    label: "Live sessions that still need people for their roles",
     severity: "high",
     href: "/admin?tab=events&filter=upcoming",
     countKey: "liveRunbookNeedsOwners",
   },
   {
     id: "call-tasks",
-    label: "Call tasks stuck or unassigned",
+    label: "Tasks from calls that need somebody",
     severity: "high",
     href: "/admin?tab=call-tasks&filter=needs_people",
-    countKey: "callTasksOpenOrOverdue",
+    countKey: "callTasksNeedingPeople",
   },
   {
     id: "investors",
-    label: "Investors need action",
+    label: "Investors waiting for an answer",
     severity: "medium",
     href: "/admin?tab=investors&filter=needs_action",
     countKey: "investorsNeedsAction",
   },
   {
     id: "outbound-failed",
-    label: "Failed or stuck Outbound sends",
+    label: "Letters that failed or got stuck",
     severity: "high",
     href: "/admin?tab=outbound&surface=history",
     countKey: "outboundFailedOrStuck",
   },
   {
     id: "outbound-drafts",
-    label: "Outbound drafts waiting",
+    label: "Letters still in draft",
     severity: "medium",
     href: "/admin?tab=outbound&surface=write",
     countKey: "outboundDraftsWaiting",
   },
   {
     id: "outreach",
-    label: "Outreach — Harvest ripe ideas",
+    label: "Ideas ready to be written up",
     severity: "low",
     href: "/admin-create",
     countKey: "outreachRipe",
   },
   {
     id: "applications",
-    label: "Applications waiting review",
+    label: "Applications waiting for a review",
     severity: "medium",
     href: "/admin?tab=applications&view=reviews",
     countKey: "applicationsWaitingReview",
@@ -288,7 +257,7 @@ export function emptyOperatorPulseCounts(): OperatorPulseCounts {
     applicationsWaitingReview: 0,
     outboundFailedOrStuck: 0,
     outboundDraftsWaiting: 0,
-    callTasksOpenOrOverdue: 0,
+    callTasksNeedingPeople: 0,
     outreachRipe: 0,
     moneyRoutesToCheck: 0,
   };
@@ -337,7 +306,7 @@ export function formatOperatorPulsePingMessage(
   const overview = `${root}/admin`;
   const total = items.reduce((n, i) => n + i.count, 0);
   const lines = items.map((i) => `• ${i.count} ${i.label}\n  ${root}${i.href}`);
-  const title = `Needs you today — ${items.length} item${items.length === 1 ? "" : "s"} (${total})`;
+  const title = `Needs you today: ${items.length} item${items.length === 1 ? "" : "s"} (${total})`;
   const body =
     `*Needs you today*\n\n` +
     `${items.length} open stack${items.length === 1 ? "" : "s"} · ${total} total\n\n` +

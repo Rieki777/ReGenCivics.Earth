@@ -26,6 +26,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FormCompanion } from "@/components/companion";
 import { NeedsOffersFields } from "@/components/NeedsOffersFields";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { analytics } from "@/lib/analytics";
 import { companionBool } from "@shared/companions";
@@ -702,7 +703,7 @@ function CustomGamesApplyContent() {
     if (companionFlags.data && !companionFlags.data.companion) setMode("review");
   }, [companionFlags.data]);
 
-  const submitMutation = trpc.customGameApplications.submit.useMutation();
+  const submitMutation = trpc.customGameApplications.submit.useMutation(quietly);
 
   // Stable, so the memoised fields below skip every keystroke but their own.
   const updateField = useCallback((field: keyof FormData, value: any) => {

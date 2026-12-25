@@ -25,7 +25,7 @@ vi.mock("@shared/applicationWindow", async (orig) => {
 
 import { mockData } from "../../../harness/trpc-stub";
 import { ApplicationsNotice } from "./ApplicationsNotice";
-import { ACCEPTANCE_LINE, FOLLOW_ALONG_LABEL } from "@shared/applicationWindow";
+import { ACCEPTANCE_LINE, APPLICATIONS_HEADLINE, FOLLOW_ALONG_LABEL } from "@shared/applicationWindow";
 import { READINESS_HREF } from "@shared/crowdpoolReadiness";
 import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
 
@@ -59,6 +59,20 @@ describe("ApplicationsNotice", () => {
     Object.assign(win, { rolling: false, followAlong: true, reviewing: false });
     render(<ApplicationsNotice />);
     expect(pause()).toBe(false);
+  });
+
+  it("folds to one short line for a steward who comes back, with all of it inside", () => {
+    const { container } = render(<ApplicationsNotice folded />);
+    const line = container.querySelector("summary")!.textContent!;
+    // About what fits beside the two icons at 390px. The headline took four lines.
+    expect(line.length).toBeLessThan(42);
+    expect(container.querySelector("details")!.open).toBe(false);
+    expect(container.querySelector("details")!.textContent).toContain(APPLICATIONS_HEADLINE);
+    // A pause may be news since they began: the line says it without being opened.
+    Object.assign(win, { rolling: true, followAlong: false, reviewing: true });
+    mockData["events.livePause"] = { season2: true, open_access: false };
+    const again = render(<ApplicationsNotice folded />);
+    expect(again.container.querySelector("summary")!.textContent).toBe(LIVE_PAUSE_NOTICE.heading);
   });
 
   it("outside the rolling and follow-along months: no What ready means link", () => {

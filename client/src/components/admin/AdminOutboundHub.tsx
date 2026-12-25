@@ -4,6 +4,7 @@
 import { useMemo, useState } from "react";
 import { Mail, Radio, Users, FileText, History, Send, Download, Loader2, CalendarClock } from "lucide-react";
 import { toast } from "sonner";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { AdminBroadcastPanel } from "@/components/AdminBroadcastPanel";
 import { AdminOutboundWrite, type OutboundWritePrefill } from "@/components/admin/AdminOutboundWrite";
@@ -325,7 +326,8 @@ function SentPanel() {
 }
 
 function PeoplePanel() {
-  const { data: subscribers, isLoading } = trpc.newsletter.list.useQuery();
+  const subscribersQuery = honest(trpc.newsletter.list.useQuery());
+  const { data: subscribers, isLoading } = subscribersQuery;
   const [status, setStatus] = useState<SubscriberStatusFilter>("active");
   const [source, setSource] = useState("all");
 
@@ -411,6 +413,8 @@ function PeoplePanel() {
           <div className="flex items-center justify-center py-8">
             <Loader2 className="w-8 h-8 animate-spin text-[#7dd87d]" />
           </div>
+        ) : subscribersQuery.failed ? (
+          <DidNotLoad query={subscribersQuery}>The subscribers didn't load.</DidNotLoad>
         ) : filtered.length === 0 ? (
           <div className="text-center py-8 text-[#1a472a]/75">
             <Mail className="w-12 h-12 mx-auto mb-4 opacity-30" />

@@ -14,6 +14,7 @@
  */
 import { useEffect } from "react";
 import { Link, useLocation, useParams } from "wouter";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { TaoSpinner } from "@/components/TaoSpinner";
@@ -26,7 +27,8 @@ export default function CampaignRedirect() {
   const campaignId = Number(id);
   const valid = Number.isInteger(campaignId) && campaignId > 0;
 
-  const { data, isLoading } = trpc.campaigns.getById.useQuery({ id: campaignId }, { enabled: valid, retry: false });
+  const campaign = honest(trpc.campaigns.getById.useQuery({ id: campaignId }, { enabled: valid, retry: false }));
+  const { data, isLoading } = campaign;
 
   useEffect(() => {
     if (!data) return;
@@ -34,6 +36,13 @@ export default function CampaignRedirect() {
   }, [data]);
 
   if (valid && (isLoading || data)) return <TaoSpinner fullPage size={72} />;
+  if (campaign.unanswered) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-[#1a472a] to-[#2d5a3d]">
+        <DidNotLoad className="text-white" query={campaign}>This campaign didn't load.</DidNotLoad>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-[#1a472a] to-[#2d5a3d] px-4">

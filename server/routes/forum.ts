@@ -8,13 +8,12 @@ import { eq, sql, count, and, desc, getTableColumns } from "drizzle-orm";
 import { forumPosts, forumReplies, forumCategories, postReactions, bioregions, ForumCategory, forumPerspectives, notifications, forumSubscriptions, forumUserMutes } from "../../drizzle/schema";
 import { sanitizeInput } from "../_core/security";
 import { getGameVariableOr, citizenshipTierRank } from "../game";
-import { assertSafeExternalUrl } from "../_core/ssrf";
 import { writingProcedure } from "../lib/mayWrite";
 import { otherPersonIn } from "../lib/conversations";
 import { cacheGet, cacheSet, cacheDel } from "../cache";
 import { generateImage } from "../_core/imageGeneration";
 import { logPictureFailure } from "../lib/pictureFailure";
-import ogs from "open-graph-scraper";
+import { linkPreview } from "../lib/linkPreview";
 import { maybePostVideoSummary } from "../lib/videoSummary";
 import { pingIndexNow } from "../lib/indexnow";
 import { isAdminRole } from "@shared/adminRole";
@@ -26,10 +25,6 @@ import {
   handleReactionAdded,
   handleGovernanceStage,
 } from "../lib/forum-notify";
-
-// In-memory cache for link preview OG data (TTL 24 hours)
-const linkPreviewCache = new Map<string, { data: any; timestamp: number }>();
-const LINK_PREVIEW_TTL = 86400000; // 24 hours
 
 // In-memory cache for forum categories (refreshed every 5 minutes)
 let cachedCategories: Awaited<ReturnType<typeof db.listForumCategories>> | null = null;
@@ -66,32 +61,7 @@ export const forumRouter = router({
         { message: "URL must start with http:// or https://" }
       ),
     }))
-    .query(async ({ input }) => {
-      const cached = linkPreviewCache.get(input.url);
-      if (cached && Date.now() - cached.timestamp < LINK_PREVIEW_TTL) {
-        return cached.data;
-      }
-
-      try {
-        // SSRF guard: refuse to fetch loopback / private / metadata addresses
-        // before handing the URL to open-graph-scraper.
-        await assertSafeExternalUrl(input.url);
-        const { result } = await ogs({ url: input.url, timeout: 5 });
-        const data = {
-          title: result.ogTitle || null,
-          description: result.ogDescription || null,
-          image: result.ogImage?.[0]?.url || null,
-          siteName: result.ogSiteName || null,
-          url: result.ogUrl || input.url,
-        };
-        linkPreviewCache.set(input.url, { data, timestamp: Date.now() });
-        return data;
-      } catch {
-        const fallback = { title: null, description: null, image: null, siteName: null, url: input.url };
-        linkPreviewCache.set(input.url, { data: fallback, timestamp: Date.now() });
-        return fallback;
-      }
-    }),
+    .query(({ input }) => linkPreview(input.url)),
 
   // Admin: create a new forum category
   createCategory: adminProcedure
@@ -243,12 +213,19 @@ export const forumRouter = router({
   search: publicProcedure
     .input(z.object({ q: z.string().min(1).max(200) }))
     .query(async ({ input }) => {
+      // Signs MySQL reads as commands. An email address or a word that ends in a
+      // dash was a mistake in them, so that search failed every time. Words in a
+      // pair of quotes stay together: "food forest" means the two side by side.
+      const plain = (text: string) => text.replace(/[+\-<>()~*"@]/g, " ").replace(/\s+/g, " ").trim();
+      const words = input.q.split(/("[^"]*")/)
+        .map((part) => (/^"[^"]*"$/.test(part) && plain(part) ? `"${plain(part)}"` : plain(part)))
+        .filter(Boolean).join(" ");
       const db2 = await getDb();
-      if (!db2) return [];
+      if (!db2 || !words) return [];
       const rows = await db2.select().from(forumPosts)
         .where(and(
           eq(forumPosts.isHidden, false),
-          sql`MATCH(${forumPosts.title}, ${forumPosts.content}) AGAINST(${input.q} IN BOOLEAN MODE)`,
+          sql`MATCH(${forumPosts.title}, ${forumPosts.content}) AGAINST(${words} IN BOOLEAN MODE)`,
         ))
         .limit(20);
       const authorsMap = await db.getUsersByIds(rows.map(p => p.authorId));
@@ -590,21 +567,10 @@ export const forumRouter = router({
       const urlMatch = input.content.match(/https?:\/\/[^\s<>"')\]]+/);
       if (urlMatch) {
         const targetUrl = urlMatch[0];
-        // SSRF guard runs first; only public URLs reach open-graph-scraper.
-        assertSafeExternalUrl(targetUrl)
-          .then(() => ogs({ url: targetUrl, timeout: 5 }))
-          .then(({ result }) => {
-            const preview = {
-              title: result.ogTitle || null,
-              description: result.ogDescription || null,
-              image: result.ogImage?.[0]?.url || null,
-              siteName: result.ogSiteName || null,
-              url: result.ogUrl || targetUrl,
-            };
-            return getDb().then(d =>
-              d?.update(forumPosts).set({ linkPreviews: JSON.stringify(preview) }).where(eq(forumPosts.id, postId))
-            );
-          }).catch(err => console.error(`Link preview fetch failed for forum post ${postId}:`, err));
+        linkPreview(targetUrl)
+          .then((preview) => getDb().then(d =>
+            d?.update(forumPosts).set({ linkPreviews: JSON.stringify(preview) }).where(eq(forumPosts.id, postId))
+          )).catch(err => console.error(`Link preview not kept for forum post ${postId}:`, err));
       }
 
       // Fire-and-forget video summary. If the post contains a YouTube URL with

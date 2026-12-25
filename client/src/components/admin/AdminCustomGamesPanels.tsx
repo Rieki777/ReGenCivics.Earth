@@ -1,16 +1,17 @@
 import { useState } from "react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Gamepad2, Mail, Loader2 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
-import { toast } from "sonner";
 import { CustomGameBlueprintAnswersPanel } from "@/components/admin/CustomGameBlueprintAnswersPanel";
 
 export function AdminCustomGameWaitlist() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [expanded, setExpanded] = useState<number | null>(null);
-  const { data: inquiries, refetch } = trpc.customGameInquiries.list.useQuery({});
+  const inquiriesQuery = honest(trpc.customGameInquiries.list.useQuery({}));
+  const { data: inquiries, refetch, failed: inquiriesFailed } = inquiriesQuery;
   const updateMut = trpc.customGameInquiries.updateStatus.useMutation({ onSuccess: () => refetch() });
 
   const filtered = (inquiries ?? []).filter(
@@ -43,7 +44,10 @@ export function AdminCustomGameWaitlist() {
         </select>
       </div>
 
-      {!filtered.length && (
+      {inquiriesFailed && (
+        <DidNotLoad query={inquiriesQuery}>The submissions didn't load, so there may be some waiting.</DidNotLoad>
+      )}
+      {!inquiriesFailed && !filtered.length && (
         <p className="text-[#1a472a]/75 text-sm py-8 text-center">No submissions yet.</p>
       )}
 
@@ -127,7 +131,8 @@ export function AdminCustomGameApplications() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<"score" | "newest">("score");
   const [expanded, setExpanded] = useState<number | null>(null);
-  const { data: apps, refetch } = trpc.customGameApplications.list.useQuery({});
+  const appsQuery = honest(trpc.customGameApplications.list.useQuery({}));
+  const { data: apps, refetch, failed: appsFailed } = appsQuery;
   const updateMut = trpc.customGameApplications.updateStatus.useMutation({ onSuccess: () => refetch() });
   const { data: expandedApp } = trpc.customGameApplications.get.useQuery(
     { id: expanded ?? 0 },
@@ -197,7 +202,10 @@ export function AdminCustomGameApplications() {
         </div>
       </div>
 
-      {!filtered.length && (
+      {appsFailed && (
+        <DidNotLoad query={appsQuery}>The applications didn't load, so there may be some waiting.</DidNotLoad>
+      )}
+      {!appsFailed && !filtered.length && (
         <p className="text-[#1a472a]/75 text-sm py-8 text-center">No applications yet.</p>
       )}
 

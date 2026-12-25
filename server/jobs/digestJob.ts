@@ -1,6 +1,7 @@
 // Runs weekly: pulls top forum threads by engagement, sends the digest, then saves the week.
-// The letter is built from forum excerpts or the rotating blog list. The archive
-// row stores a fixed note. It does not call a model.
+// The letter is built from forum excerpts and, when there are fewer than three,
+// three posts from the blog. The archive row stores a fixed note. It does not
+// call a model.
 // One server at a time: see runDigestJob.
 import * as db from "../db";
 import { sendEmail, getAppBaseUrl, msUntilStartupEmailGuardEnds } from "../_core/email";
@@ -20,6 +21,10 @@ import {
 } from "../../shared/communityLinks";
 import { ENV } from "../_core/env";
 import { COOP } from "../../shared/fund";
+import { decodeBasicEntities, escapeHtml, textForEmail } from "../../shared/htmlText";
+import { season2Rolling } from "../../shared/incubatorSeason";
+import { blogPosts } from "../../client/src/data/blogPosts";
+import { postDateTime } from "../../client/src/lib/postDate";
 
 const DIGEST_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 /**
@@ -67,24 +72,34 @@ export function digestFollowUpDelayMs(result: DigestJobResult): number {
   }
 }
 
-// Curated blog posts for fallback sections, rotated by week so each digest
-// surfaces different content. Keep this list in sync with blogPosts.ts.
-// `path` overrides the /blog/<slug> link. The two investment posts
-// (getting-investment-through-regen-civics, what-makes-land-project-good-investment)
-// are being rewritten, so until then the digest sends readers to the
-// cooperative page instead, as one entry so a single digest never lists it twice.
-const BLOG_HIGHLIGHTS: Array<{ title: string; slug: string; path?: string }> = [
-  { title: "What Makes ReGen Civics Different: 7 Unique Features", slug: "what-makes-regen-civics-different" },
-  { title: "Introducing Games and Quests: Play Your Way to Regeneration", slug: "introducing-games-and-quests" },
-  { title: `The ${COOP.name}: where the design stands`, slug: "cooperative", path: "/fund" },
-  { title: "How to Apply for Season 2: Complete Application Guide", slug: "how-to-apply-for-season-2" },
-  { title: "The Great American Chestnut: A Story of Abundance Lost and Hope Restored", slug: "great-american-chestnut-abundance" },
-  { title: "What If Organizations Were Actually Designed to Meet Human Needs?", slug: "what-if-organizations-met-needs" },
-  { title: "Your SEEDS Contributions Live On", slug: "your-seeds-contributions-live-on" },
-  { title: "Your Space Is Waiting: How to Claim Your Land Project or Organisation", slug: "claim-your-land-project-or-organisation" },
-  { title: "How to Set Up Your Player Profile: Connect to the Game", slug: "how-to-set-up-player-profile" },
-  { title: "You're Allowed to Have More Than One Honeymoon", slug: "more-than-one-honeymoon" },
-];
+const WEEK_MS = DIGEST_INTERVAL_MS;
+/** The week the letter's rotation is counted from: its first letter begins at the top of the blog. */
+const FIRST_WEEK = Date.UTC(2026, 11, 28);
+
+/** Weeks since then. It never starts again, as the number of a week in its year does. */
+export function letterWeek(now: Date): number {
+  return Math.floor((now.getTime() - FIRST_WEEK) / WEEK_MS);
+}
+
+/**
+ * The letter's three posts. One that came out since the last letter goes
+ * first. The rest take turns in the blog's own order: a letter has other posts
+ * than the one before it, and every post on the blog has its week. (A new post
+ * moves the turns by one, so one link may come back the week after.)
+ *
+ * Until 25 December 2026 this was a list of ten typed here by hand, moved on
+ * by one a week. Four of the five newest posts were never in it, and two of
+ * each letter's three links had stood in the letter before.
+ */
+export function letterReading(week: number, now: Date): Array<{ title: string; slug: string; excerpt: string }> {
+  const posts = blogPosts
+    .map((p) => ({ title: p.title, slug: p.slug, excerpt: p.excerpt, at: Date.parse(postDateTime(p.date) ?? "") || 0 }))
+    // The guide for Season 2's applications, for as long as they are taken.
+    .filter((p) => p.slug !== "how-to-apply-for-season-2" || season2Rolling(now));
+  const fresh = posts.filter((p) => p.at > now.getTime() - 8 * 24 * 60 * 60 * 1000);
+  const rest = posts.filter((p) => !fresh.includes(p));
+  return [...fresh, ...rotatePick(rest, 3, week * 3)].slice(0, 3);
+}
 
 // Site sections to rotate through in the "have you seen this?" block.
 const SITE_HIGHLIGHTS = [
@@ -97,12 +112,12 @@ const SITE_HIGHLIGHTS = [
   { label: "Feature Suggestions", url: "/features", desc: "Suggest and vote on new features. Your input shapes what gets built." },
   { label: "The Governance Page", url: "/governance", desc: "How decisions get made in a decentralized, voice-based organization." },
   { label: "The Connection Hub", url: "/marketplace", desc: "Share what you can offer and find help with what you need." },
-  { label: "The Opportunity Board", url: "/opportunity", desc: "Discover ways to contribute, collaborate, and grow within the ecosystem." },
+  { label: "The Bounty Board", url: "/bounties", desc: "Work the community needs, each with a $ReGen reward set before anyone starts." },
 ];
 
 /** Pick N items starting at a deterministic offset based on the week number. */
 function rotatePick<T>(arr: T[], n: number, weekOffset: number): T[] {
-  const start = weekOffset % arr.length;
+  const start = ((weekOffset % arr.length) + arr.length) % arr.length;
   const result: T[] = [];
   for (let i = 0; i < n; i++) {
     result.push(arr[(start + i) % arr.length]);
@@ -118,12 +133,12 @@ export function digestPublicUrl(pathWithQuery: string): string {
   return `${base}${path}`;
 }
 
-/** ISO week number, used to rotate content so each digest is fresh. */
-function isoWeekNumber(date: Date): number {
-  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
-  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  return Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+/** The first words of a thread, whole ones, as text. */
+function openingWords(content: string): string {
+  const text = decodeBasicEntities(content.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+  if (text.length <= 180) return escapeHtml(text);
+  const cut = text.slice(0, 180);
+  return `${escapeHtml(cut.slice(0, Math.max(cut.lastIndexOf(" "), 120)).trim())}...`;
 }
 
 /**
@@ -180,9 +195,8 @@ async function sendWeekIfDue(lock: JobLock): Promise<DigestJobResult> {
   }
 
   const threads = await db.getRecentForumPostsForDigest();
-  const weekNum = isoWeekNumber(new Date());
-
   const now = new Date();
+  const weekNum = letterWeek(now);
   const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
 
   const outcome = await sendDigestEmails(threads.slice(0, 5), weekNum, lock);
@@ -227,16 +241,22 @@ export function buildCommunityDigestHtml(input: {
   weekNum: number;
   weekLabel: string;
   assemblySection?: string;
+  now?: Date;
 }): string {
   const { posts, weekNum, weekLabel } = input;
   const assemblySection = input.assemblySection ?? "";
-    const hasLivePosts = posts.length >= 3;
+  const now = input.now ?? new Date();
+    // Under three threads the blog fills the letter, and the threads there are
+    // still come first. One or two used to be left out, under the words "The
+    // community has been quiet this week", which stood in nearly every letter
+    // from October to December 2026.
+    const fromBlog = posts.length < 3;
 
     // ── Forum section ─────────────────────────────────────────────────────────
     let mainSection = "";
-    if (hasLivePosts) {
+    if (posts.length > 0) {
       const postRows = posts.map((p, i) => {
-        const excerpt = p.content.replace(/<[^>]+>/g, '').slice(0, 180).trim();
+        const excerpt = openingWords(p.content);
         const postUrl = digestPublicUrl(
           p.id
             ? `/community/post/${p.id}?utm_source=email&utm_medium=digest&utm_campaign=weekly`
@@ -245,46 +265,41 @@ export function buildCommunityDigestHtml(input: {
         return `
           <tr>
             <td style="padding: 16px 0; border-bottom: 1px solid #e8e4de;">
-              <a href="${postUrl}" style="font-size: 16px; font-weight: 600; color: #1a472a; text-decoration: none;">${i + 1}. ${p.title}</a>
-              <p style="margin: 6px 0 8px; font-size: 14px; color: #4a5568; line-height: 1.5;">${excerpt}${excerpt.length >= 180 ? '...' : ''}</p>
-              <span class="rc-muted" style="font-size: 12px; color: #1a1a1a;">${p.replyCount} ${p.replyCount === 1 ? 'reply' : 'replies'}</span>
+              <a href="${postUrl}" style="font-size: 16px; font-weight: 600; color: #1a472a; text-decoration: none;">${posts.length > 1 ? `${i + 1}. ` : ""}${textForEmail(p.title)}</a>
+              <p style="margin: 6px 0 8px; font-size: 14px; color: #4a5568; line-height: 1.5;">${excerpt}</p>
+              <span class="rc-muted" style="font-size: 12px; color: #1a1a1a;">${p.replyCount === 0 ? "Be the first to reply" : `${p.replyCount} ${p.replyCount === 1 ? "reply" : "replies"}`}</span>
             </td>
           </tr>`;
       }).join('');
 
       mainSection = `
         <h2 style="color: #1a472a; font-size: 18px; margin: 0 0 16px;">What the community is talking about</h2>
-        <table style="width: 100%; border-collapse: collapse;">${postRows}</table>
-        <div style="text-align: center; margin-top: 28px;">
-          <a href="${digestPublicUrl("/community?utm_source=email&utm_medium=digest&utm_campaign=weekly")}"
-             class="rc-button" style="display: inline-block; background: #1a472a; color: #ffffff; padding: 12px 32px; border-radius: 9999px; font-weight: bold; text-decoration: none; font-size: 15px;">
-            Join the conversation
-          </a>
-        </div>`;
-    } else {
-      // Not enough live forum activity: fall back to blog suggestions
-      const blogPicks = rotatePick(BLOG_HIGHLIGHTS, 3, weekNum);
-      const blogRows = blogPicks.map(b => {
-        const url = digestPublicUrl(`${b.path ?? `/blog/${b.slug}`}?utm_source=email&utm_medium=digest&utm_campaign=weekly`);
+        <table style="width: 100%; border-collapse: collapse;${fromBlog ? " margin: 0 0 32px;" : ""}">${postRows}</table>`;
+    }
+    if (fromBlog) {
+      const blogRows = letterReading(weekNum, now).map(b => {
+        const url = digestPublicUrl(`/blog/${b.slug}?utm_source=email&utm_medium=digest&utm_campaign=weekly`);
         return `
           <tr>
-            <td style="padding: 14px 0; border-bottom: 1px solid #e8e4de;">
-              <a href="${url}" style="font-size: 15px; font-weight: 600; color: #1a472a; text-decoration: none;">${b.title}</a>
+            <td style="padding: 16px 0; border-bottom: 1px solid #e8e4de;">
+              <a href="${url}" style="font-size: 16px; font-weight: 600; color: #1a472a; text-decoration: none;">${textForEmail(b.title)}</a>
+              <p style="margin: 6px 0 0; font-size: 14px; color: #4a5568; line-height: 1.5;">${textForEmail(b.excerpt)}</p>
             </td>
           </tr>`;
       }).join('');
 
-      mainSection = `
+      mainSection += `
         <h2 style="color: #1a472a; font-size: 18px; margin: 0 0 8px;">From the blog</h2>
-        <p style="color: #4a5568; font-size: 14px; margin: 0 0 16px; line-height: 1.6;">The community has been quiet this week. Here are three pieces worth reading while things warm back up.</p>
-        <table style="width: 100%; border-collapse: collapse;">${blogRows}</table>
+        <p style="color: #4a5568; font-size: 14px; margin: 0 0 16px; line-height: 1.6;">Three pieces to read this week.</p>
+        <table style="width: 100%; border-collapse: collapse;">${blogRows}</table>`;
+    }
+    mainSection += `
         <div style="text-align: center; margin-top: 28px;">
           <a href="${digestPublicUrl("/community?utm_source=email&utm_medium=digest&utm_campaign=weekly")}"
              class="rc-button" style="display: inline-block; background: #1a472a; color: #ffffff; padding: 12px 32px; border-radius: 9999px; font-weight: bold; text-decoration: none; font-size: 15px;">
-            Start a conversation
+            ${posts.length > 0 ? "Join the conversation" : "Start a conversation"}
           </a>
         </div>`;
-    }
 
     // ── "Have you seen this?" section ─────────────────────────────────────────
     const sitePick = rotatePick(SITE_HIGHLIGHTS, 1, weekNum + 3)[0];

@@ -1,3 +1,4 @@
+import { askFirst } from '@/components/DidNotLoad'
 import { trpc } from '@/lib/trpc'
 import { useAuth } from '@/_core/hooks/useAuth'
 import { getLoginUrl } from '@/const'
@@ -21,10 +22,11 @@ interface EmojiReactionsProps {
 export function EmojiReactions({ postId, replyId }: EmojiReactionsProps) {
   const { user } = useAuth()
   const utils = trpc.useUtils()
-  const { data: reactions } = trpc.forum.reactions.get.useQuery(
+  const reactionsQuery = trpc.forum.reactions.get.useQuery(
     { postId, replyId },
     { staleTime: 30_000 }
   )
+  const reactions = reactionsQuery.data
   const toggleMutation = trpc.forum.reactions.toggle.useMutation({
     onMutate: async ({ emoji }) => {
       // Cancel any in-flight refetch
@@ -59,6 +61,7 @@ export function EmojiReactions({ postId, replyId }: EmojiReactionsProps) {
       window.location.href = getLoginUrl()
       return
     }
+    if (askFirst(reactionsQuery, "The reactions haven't loaded yet.")) return
     toggleMutation.mutate({ postId, replyId, emoji: emoji as typeof ALLOWED_EMOJIS[number] })
   }
 

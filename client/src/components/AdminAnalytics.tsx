@@ -1,3 +1,4 @@
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { trpc } from "@/lib/trpc";
 import { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
@@ -378,8 +379,8 @@ export function AdminAnalytics() {
  */
 function FirstPartyEventsPanel() {
   const days = 30;
-  const volume = trpc.analytics.volume.useQuery({ days });
-  const top = trpc.analytics.top.useQuery({ days, limit: 12 });
+  const volume = honest(trpc.analytics.volume.useQuery({ days }));
+  const top = honest(trpc.analytics.top.useQuery({ days, limit: 12 }));
   const funnel = trpc.analytics.funnel.useQuery({ days });
 
   // Pivot volume rows (day, event, count) into one stacked-bar row per day.
@@ -416,7 +417,9 @@ function FirstPartyEventsPanel() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
             <p className="text-sm font-semibold mb-2 text-[#1a472a]">Event volume by day</p>
-            {pivoted.length === 0 ? (
+            {volume.failed ? (
+              <DidNotLoad query={volume}>The events by day didn't load.</DidNotLoad>
+            ) : pivoted.length === 0 ? (
               <p className="text-sm text-muted-foreground py-6 text-center">No events yet. Browse the site and they will land here.</p>
             ) : (
               <ResponsiveContainer width="100%" height={240}>
@@ -437,7 +440,9 @@ function FirstPartyEventsPanel() {
 
           <div>
             <p className="text-sm font-semibold mb-2 text-[#1a472a]">Top events</p>
-            {(top.data ?? []).length === 0 ? (
+            {top.failed ? (
+              <DidNotLoad query={top}>The top events didn't load.</DidNotLoad>
+            ) : (top.data ?? []).length === 0 ? (
               <p className="text-sm text-muted-foreground py-6 text-center">No events yet.</p>
             ) : (
               <table className="w-full text-sm">

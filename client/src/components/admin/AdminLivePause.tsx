@@ -14,6 +14,7 @@ import { AdminSeasonReturn } from "@/components/admin/AdminSeasonReturn";
 import { AskFirst, OUTLINE_ON_DARK } from "@/components/admin/AskFirst";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { LIVE_SERIES, LIVE_SERIES_LABEL, type LiveSeries } from "@shared/livePause";
 
@@ -80,6 +81,7 @@ function SeriesCard({ series }: { series: LiveSeries }) {
     void utils.seasonSchedule.invalidate();
   };
   const setPaused = trpc.events.adminSetLivePause.useMutation({
+    ...quietly,
     onSuccess: () => {
       refresh();
       standing.current?.focus(); // the button pressed is about to be another one, or gone

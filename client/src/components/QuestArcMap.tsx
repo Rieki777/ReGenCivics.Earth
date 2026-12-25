@@ -3,7 +3,7 @@
  * Nodes are arranged in a loose spiral on a dark starfield background.
  * Element colors distinguish quest types. Completed quests glow.
  *
- * On a phone the same map is drawn taller, with circles a thumb can press and
+ * On a phone it is drawn taller, with circles a thumb can press and
  * the quests' names under them. Scaled down whole, its circles were 16 pixels
  * across and its numbers four (found by the member walk, 2026-12-23). Nothing
  * in it moves on its own: shapes inside an SVG animate on the main thread and
@@ -11,6 +11,7 @@
  */
 
 import { useState } from "react";
+import { questDetailsData } from "@/components/QuestDetailModal";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 interface QuestArcMapProps {
@@ -20,9 +21,9 @@ interface QuestArcMapProps {
 
 const ELEMENT_COLORS: Record<string, string> = {
   earth: "#7dd87d",
-  water: "#7dd87d",
+  water: "#7cc4f0",
   fire:  "#fb923c",
-  air:   "#7dd87d",
+  air:   "#f0e29a",
 };
 
 // Element per quest index (0-13)
@@ -31,35 +32,35 @@ const QUEST_ELEMENTS: Record<number, string> = {
   1:  "earth",
   2:  "water",
   3:  "earth",
-  4:  "earth",
-  5:  "air",
-  6:  "water",
-  7:  "fire",
-  8:  "earth",
-  9:  "water",
+  4:  "air",
+  5:  "water",
+  6:  "fire",
+  7:  "earth",
+  8:  "water",
+  9:  "earth",
   10: "air",
   11: "air",
   12: "air",
   13: "fire",
 };
 
-// Short display labels for each quest number
-const QUEST_LABELS: Record<number, string> = {
-  0:  "Fire",
-  1:  "Potions",
-  2:  "Seeds",
-  3:  "Healing Whole",
-  4:  "Food Foresting",
-  5:  "Dreaming",
-  6:  "Love",
-  7:  "Healing Circles",
-  8:  "Wild Foraging",
-  9:  "Medicine Path",
-  10: "NVC",
-  11: "Coordination",
-  12: "Breathplay",
-  13: "Fasting",
-};
+/**
+ * What a quest is called, from the quest itself. The map kept a list of its own
+ * from before Food Foresting moved, so six circles opened another quest than
+ * the one they named: "Quest 5: Dreaming" opened Rites of Love (2026-12-23).
+ */
+const questName = (quest: number) => (questDetailsData[`quest-${quest}`]?.title ?? "").replace(/^Quest \d+: /, "");
+
+/** A name in lines short enough to stand between two circles on a phone. */
+function inLines(name: string, most = 11): string[] {
+  const lines: string[] = [];
+  for (const word of name.split(" ")) {
+    const last = lines.at(-1);
+    if (last !== undefined && `${last} ${word}`.length <= most) lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
+  }
+  return lines;
+}
 
 // Node positions as percentages of viewBox 800x500
 const QUEST_POSITIONS: Record<number, [number, number]> = {
@@ -121,26 +122,40 @@ const STARS = [
 ];
 
 const HEIGHT = 510;
-/** How much taller the map is on a phone, and the room its legend takes there. */
-const PHONE_STRETCH = 1.9;
-const PHONE_LEGEND = 70;
-/** Moved apart on a phone, where each circle carries its name and they ran together. */
+/**
+ * A phone gets a map of its own shape: the same quests and the same lines,
+ * with room under each circle for its name. The letters are 36 of the 800
+ * across, which is 13 pixels on the narrowest phone; they were 9 (2026-12-23).
+ */
+const PHONE_HEIGHT = 1200;
+const PHONE_LETTERS = 36;
+const PHONE_LINE = 40;
 const PHONE_POSITIONS: Record<number, [number, number]> = {
-  9:  [315, 325],
-  10: [490, 325],
-  11: [262, 458],
-  12: [538, 458],
-  13: [400, 468],
+  0:  [400, 90],
+  1:  [190, 230],
+  2:  [610, 230],
+  3:  [100, 440],
+  4:  [698, 440],
+  5:  [100, 690],
+  6:  [700, 690],
+  7:  [300, 400],
+  8:  [500, 400],
+  9:  [310, 620],
+  10: [500, 620],
+  11: [180, 900],
+  12: [620, 900],
+  13: [400, 985],
 };
 
 export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcMapProps) {
   const [hoveredQuest, setHoveredQuest] = useState<number | null>(null);
+  /** The one the keyboard is on. The site's own ring is dark green, on near black here. */
+  const [focusedQuest, setFocusedQuest] = useState<number | null>(null);
   const completedSet = new Set(completedQuestIds);
   const phone = useMediaQuery("(max-width: 639px)");
   const NODE_RADIUS = phone ? 44 : 18;
-  const at = (y: number) => (phone ? y * PHONE_STRETCH : y);
-  const place = (quest: number) => (phone && PHONE_POSITIONS[quest]) || QUEST_POSITIONS[quest];
-  const height = phone ? HEIGHT * PHONE_STRETCH + PHONE_LEGEND : HEIGHT;
+  const places = phone ? PHONE_POSITIONS : QUEST_POSITIONS;
+  const height = phone ? PHONE_HEIGHT : HEIGHT;
 
   const questIds = Object.keys(QUEST_POSITIONS).map(Number);
 
@@ -187,7 +202,7 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
             <circle
               key={`star-${i}`}
               cx={sx}
-              cy={at(sy)}
+              cy={sy * (height / HEIGHT)}
               r={r}
               fill="white"
               fillOpacity={i % 3 === 0 ? 0.7 : i % 3 === 1 ? 0.5 : 0.3}
@@ -197,9 +212,8 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
 
         {/* Connection lines */}
         {CONNECTIONS.map(([fromIdx, toIdx]) => {
-          const [x1, fromY] = place(fromIdx);
-          const [x2, toY] = place(toIdx);
-          const [y1, y2] = [at(fromY), at(toY)];
+          const [x1, y1] = places[fromIdx];
+          const [x2, y2] = places[toIdx];
           const fromColor = ELEMENT_COLORS[QUEST_ELEMENTS[fromIdx]];
           const toColor   = ELEMENT_COLORS[QUEST_ELEMENTS[toIdx]];
           const isHovered = hoveredQuest === fromIdx || hoveredQuest === toIdx;
@@ -231,14 +245,14 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
 
         {/* Quest nodes */}
         {questIds.map((qNum) => {
-          const [cx, y] = place(qNum);
-          const cy = at(y);
+          const [cx, cy] = places[qNum];
           const element = QUEST_ELEMENTS[qNum];
           const color = ELEMENT_COLORS[element];
           const questId = `quest-${qNum}`;
           const isCompleted = completedSet.has(questId);
           const isHovered = hoveredQuest === qNum;
-          const label = QUEST_LABELS[qNum];
+          const label = questName(qNum);
+          const labelWidth = Math.max(120, label.length * 5.4 + 16);
 
           // Tooltip position: flip to left if node is far right, up if near bottom
           const tooltipX = cx > 650 ? cx - 8 : cx < 150 ? cx + 8 : cx;
@@ -251,14 +265,28 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
               onClick={() => onSelectQuest(questId)}
               onMouseEnter={() => setHoveredQuest(qNum)}
               onMouseLeave={() => setHoveredQuest(null)}
-              style={{ cursor: "pointer" }}
+              onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) { setFocusedQuest(qNum); setHoveredQuest(qNum); } }}
+              onBlur={() => { setFocusedQuest(null); setHoveredQuest(null); }}
+              style={{ cursor: "pointer", outline: "none" }}
               role="button"
-              aria-label={`Quest ${qNum}: ${label}`}
+              aria-label={`Quest ${qNum}: ${label}${isCompleted ? ", done" : ""}`}
               tabIndex={0}
               onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") onSelectQuest(questId);
+                if (e.key !== "Enter" && e.key !== " ") return;
+                e.preventDefault();
+                onSelectQuest(questId);
               }}
             >
+              {/* The room between the circle and its name is pressed with them. */}
+              {phone && (() => {
+                const lines = inLines(label);
+                const width = Math.max(2 * NODE_RADIUS, ...lines.map((line) => line.length * 20));
+                return <rect x={cx - width / 2} y={cy - NODE_RADIUS} width={width} height={2 * NODE_RADIUS + 14 + PHONE_LINE * lines.length} fill="transparent" />;
+              })()}
+              {focusedQuest === qNum && (
+                <circle cx={cx} cy={cy} r={NODE_RADIUS + (phone ? 14 : 10)} fill="none" stroke="#ffffff" strokeWidth={phone ? 6 : 3} />
+              )}
+
               {/* Outer ring for uncompleted nodes */}
               {!isCompleted && (
                 <circle
@@ -326,15 +354,15 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
               {phone && (
                 <text
                   x={cx}
-                  y={cy + NODE_RADIUS + 34}
+                  y={cy + NODE_RADIUS + 44}
                   textAnchor="middle"
-                  fontSize="25"
+                  fontSize={PHONE_LETTERS}
                   fontWeight="600"
                   fill="white"
                   aria-hidden="true"
                   style={{ userSelect: "none" }}
                 >
-                  {label}
+                  {inLines(label).map((line, i) => <tspan key={line} x={cx} dy={i ? PHONE_LINE : 0}>{line}</tspan>)}
                 </text>
               )}
 
@@ -344,8 +372,8 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
                   x={cx + NODE_RADIUS - 5}
                   y={cy - NODE_RADIUS + 5}
                   textAnchor="middle"
-                  fontSize={phone ? 22 : 8}
-                  fill="#0d1f10"
+                  fontSize={phone ? 40 : 16}
+                  fill="#ffffff"
                   fontWeight="bold"
                   style={{ userSelect: "none", pointerEvents: "none" }}
                 >
@@ -357,9 +385,9 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
               {isHovered && !phone && (
                 <g>
                   <rect
-                    x={tooltipAnchor === "end" ? tooltipX - 120 : tooltipAnchor === "start" ? tooltipX : tooltipX - 60}
+                    x={tooltipAnchor === "end" ? tooltipX - labelWidth : tooltipAnchor === "start" ? tooltipX : tooltipX - labelWidth / 2}
                     y={tooltipY - 20}
-                    width="120"
+                    width={labelWidth}
                     height="22"
                     rx="5"
                     fill="#0d1f10"
@@ -368,7 +396,7 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
                     fillOpacity="0.92"
                   />
                   <text
-                    x={tooltipAnchor === "end" ? tooltipX - 60 : tooltipAnchor === "start" ? tooltipX + 60 : tooltipX}
+                    x={tooltipAnchor === "end" ? tooltipX - labelWidth / 2 : tooltipAnchor === "start" ? tooltipX + labelWidth / 2 : tooltipX}
                     y={tooltipY - 5}
                     textAnchor="middle"
                     fontSize="9"
@@ -385,11 +413,11 @@ export function QuestArcMap({ completedQuestIds = [], onSelectQuest }: QuestArcM
         })}
 
         {/* Element legend */}
-        <g transform={phone ? `translate(60, ${height - 30})` : "translate(16, 482)"}>
+        <g transform={phone ? `translate(60, ${height - 50})` : "translate(16, 482)"}>
           {(["fire", "earth", "water", "air"] as const).map((el, i) => (
             <g key={el} transform={`translate(${i * (phone ? 185 : 110)}, 0)`}>
-              <circle cx="7" cy="7" r={phone ? 11 : 6} fill={ELEMENT_COLORS[el]} fillOpacity="0.85" />
-              <text x={phone ? 28 : 18} y={phone ? 16 : 11} fontSize={phone ? 25 : 9} fill={ELEMENT_COLORS[el]} fontWeight="500">
+              <circle cx="7" cy="7" r={phone ? 14 : 6} fill={ELEMENT_COLORS[el]} fillOpacity="0.85" />
+              <text x={phone ? 34 : 18} y={phone ? 20 : 11} fontSize={phone ? PHONE_LETTERS : 9} fill={ELEMENT_COLORS[el]} fontWeight="500">
                 {el.charAt(0).toUpperCase() + el.slice(1)}
               </text>
             </g>

@@ -4,23 +4,26 @@
  * the next project choosing one can see who already does. Saved as it is
  * ticked; only accepted projects count toward the public number.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
+import { quietly, withReason } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { Check, Plus, Search } from "lucide-react";
 
 export function ProjectToolsPicker({ applicationId, tone = "light" }: { applicationId: number | null; tone?: "light" | "dark" }) {
-  const options = trpc.tools.options.useQuery(undefined, { staleTime: 5 * 60_000 });
-  const current = trpc.tools.projectTools.useQuery({ applicationId: applicationId ?? 0 }, { enabled: !!applicationId });
-  const save = trpc.tools.setProjectTools.useMutation();
-  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const utils = trpc.useUtils();
+  const options = honest(trpc.tools.options.useQuery(undefined, { staleTime: 5 * 60_000 }));
+  const current = honest(trpc.tools.projectTools.useQuery({ applicationId: applicationId ?? 0 }, { enabled: !!applicationId }));
+  const save = trpc.tools.setProjectTools.useMutation({
+    ...quietly, // said under the tools
+    // One after the other, so the last answer is about the last tick.
+    scope: { id: "project-tools" },
+    onSuccess: (_saved, sent) => utils.tools.projectTools.setData({ applicationId: sent.applicationId }, sent.toolIds),
+  });
+  /** The ticks as just pressed, until the server has them. Then its word counts again. */
+  const [picking, setPicking] = useState<number[] | null>(null);
+  const picked = new Set(picking ?? current.data);
   const [query, setQuery] = useState("");
-  const loaded = useRef(false);
-
-  useEffect(() => {
-    if (loaded.current || !current.data) return;
-    loaded.current = true;
-    setPicked(new Set(current.data));
-  }, [current.data]);
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -35,12 +38,26 @@ export function ProjectToolsPicker({ applicationId, tone = "light" }: { applicat
   if (!applicationId) {
     return <p className={`text-sm ${muted}`}>Your tools list opens once your draft has saved.</p>;
   }
+  // A tick saves the whole list, so there is nothing to tick until the list is
+  // here: offered without it, one tick replaced everything they had chosen.
+  if (current.failed || options.failed) {
+    // Both, so that one press is enough.
+    const both = {
+      data: undefined,
+      error: current.error ?? options.error,
+      isFetching: current.isFetching || options.isFetching,
+      refetch: () => { void current.refetch(); void options.refetch(); },
+    };
+    return <DidNotLoad className={text} query={both}>Your project's tools didn't load. What you chose is safe.</DidNotLoad>;
+  }
+  if (!current.data || !options.data) return <p className={`text-sm ${muted}`}>Loading your tools.</p>;
 
   function toggle(id: number) {
     const next = new Set(picked);
     if (next.has(id)) next.delete(id); else next.add(id);
-    setPicked(next);
-    save.mutate({ applicationId: applicationId!, toolIds: [...next] });
+    setPicking([...next]);
+    // Either way the ticks go to where the server has them.
+    save.mutate({ applicationId: applicationId!, toolIds: [...next] }, { onSettled: () => setPicking(null) });
   }
 
   return (
@@ -49,7 +66,7 @@ export function ProjectToolsPicker({ applicationId, tone = "light" }: { applicat
         Tick the tools from the <a href="/tools" target="_blank" rel="noopener noreferrer" className="underline">ReGen Tools Library</a> your
         project uses. It helps the next project choose, and it saves as you tick.
       </p>
-      {(options.data?.length ?? 0) > 8 && (
+      {options.data.length > 8 && (
         <label className={`mt-3 flex min-h-11 items-center gap-2 rounded-lg border px-3 ${dark ? "border-white/50 bg-white/5" : "border-[#1a472a]/60 bg-white"}`}>
           <Search className={`h-4 w-4 ${muted}`} aria-hidden="true" />
           <input
@@ -83,7 +100,7 @@ export function ProjectToolsPicker({ applicationId, tone = "light" }: { applicat
         })}
       </div>
       <p className={`mt-3 text-sm ${muted}`} aria-live="polite">
-        {save.isPending ? "Saving…" : save.isError ? "Could not save that. Try again." : picked.size ? `${picked.size} picked.` : ""}{" "}
+        {save.isPending ? "Saving…" : save.isError ? withReason("The ticks are back where they were.", save.error) : picked.size ? `${picked.size} picked.` : ""}{" "}
         Missing one? <a href="/tools/submit" target="_blank" rel="noopener noreferrer" className="underline">Add it to the library</a>.
       </p>
     </div>

@@ -11,6 +11,7 @@
  */
 import { useMemo, useState } from "react";
 import { BookOpen, CalendarClock, CheckCircle2, Flag, Gift, HandHeart, History, XCircle } from "lucide-react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { decodeBasicEntities } from "@shared/htmlText";
@@ -55,7 +56,8 @@ export function WhatHasHappened({
 }) {
   const { isAuthenticated } = useAuth();
   const [showAll, setShowAll] = useState(false);
-  const { data: activity } = trpc.campaigns.getActivity.useQuery({ campaignId: campaign.id, limit: 50 });
+  const activityQuery = honest(trpc.campaigns.getActivity.useQuery({ campaignId: campaign.id, limit: 50 }));
+  const activity = activityQuery.data;
 
   const entries = useMemo(
     () => buildCampaignTimeline({
@@ -92,7 +94,8 @@ export function WhatHasHappened({
 
       {isAuthenticated && yourContributions && <YourContributions {...yourContributions} variant="inline" />}
 
-      {entries.length === 0 ? (
+      {activityQuery.failed && <DidNotLoad query={activityQuery}>Some of what happened didn't load.</DidNotLoad>}
+      {entries.length === 0 ? activityQuery.data && (
         <p className="text-sm text-[#1a472a]/80">{PAGE.whatHasHappenedEmpty}</p>
       ) : (
         <>

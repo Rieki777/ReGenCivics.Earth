@@ -7,6 +7,7 @@
  * Open weeks come from the live voyage grid, so a week that books up drops off.
  */
 import { useEffect, useState } from "react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,7 @@ function fmtWeek(ymd: string): string {
 
 export function CrewPooling() {
   const { isAuthenticated } = useAuth();
-  const status = trpc.ship.pool.status.useQuery(undefined, { enabled: isAuthenticated });
+  const status = honest(trpc.ship.pool.status.useQuery(undefined, { enabled: isAuthenticated }));
   const openCrews = trpc.ship.pool.openCrews.useQuery(undefined, { enabled: isAuthenticated });
   const utils = trpc.useUtils();
   const setAvail = trpc.ship.pool.setAvailability.useMutation();
@@ -47,6 +48,10 @@ export function CrewPooling() {
     }
   }, [s, hydrated]);
 
+  // Without a word the whole section was gone, their crew with it.
+  if (isAuthenticated && !s && status.unanswered) {
+    return <DidNotLoad className="text-foreground" query={status}>Your crew and your open weeks didn't load.</DidNotLoad>;
+  }
   if (!isAuthenticated || !s) return null;
 
   function refresh() {

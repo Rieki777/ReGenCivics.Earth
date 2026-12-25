@@ -8,6 +8,7 @@
  * are meaningful), and the server enforces that order.
  */
 import { useState } from "react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
@@ -169,7 +170,8 @@ function MetricCard({ row }: { row: MetricRow }) {
 export function MetricsPanel() {
   const { toast } = useToast();
   const utils = trpc.useUtils();
-  const { data, isLoading } = trpc.metrics.list.useQuery();
+  const metricsQuery = honest(trpc.metrics.list.useQuery());
+  const { data, isLoading, failed: metricsFailed } = metricsQuery;
   const refresh = trpc.metrics.refresh.useMutation({
     onSuccess: (res) => {
       utils.metrics.list.invalidate();
@@ -201,7 +203,9 @@ export function MetricsPanel() {
           Refresh live counts
         </Button>
       </div>
-      {rows.length === 0 ? (
+      {metricsFailed ? (
+        <DidNotLoad query={metricsQuery}>The metrics didn't load.</DidNotLoad>
+      ) : rows.length === 0 ? (
         <Card className="p-8 text-center bg-white">
           <p className="text-[#1a472a]/80">No metrics yet. The 0275 migration seeds them.</p>
         </Card>

@@ -14,6 +14,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TRPCClientError } from "@trpc/client";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -87,8 +88,8 @@ export function HarvestNoteComposer({ voiceEnabled }: { voiceEnabled: boolean })
   // composer can sit in a dialog over any page, so it counts while drawn.
   useUnsentWork(recording || transcribing || audioKey !== null, true, { drawn: textareaRef });
 
-  const createMutation = trpc.quickNotes.create.useMutation();
-  const transcribeMutation = trpc.quickNotes.transcribeVoice.useMutation();
+  const createMutation = trpc.quickNotes.create.useMutation(quietly);
+  const transcribeMutation = trpc.quickNotes.transcribeVoice.useMutation(quietly);
 
   const flushQueue = useCallback(async () => {
     const queue = readQueue();

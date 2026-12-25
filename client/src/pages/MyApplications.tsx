@@ -1,4 +1,5 @@
 import type { MouseEvent } from "react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -90,10 +91,11 @@ function statusConfigFor(status: string) {
 export default function MyApplications() {
   const { user, loading: authLoading } = useAuth();
   const [, navigate] = useLocation();
-  const { data: applications, isLoading } = trpc.applications.myApplications.useQuery(
+  const applicationsQuery = honest(trpc.applications.myApplications.useQuery(
     undefined,
     { enabled: !!user }
-  );
+  ));
+  const { data: applications, isLoading, failed } = applicationsQuery;
 
   if (authLoading || isLoading) {
     return <TaoSpinner fullPage size={72} />;
@@ -139,7 +141,7 @@ export default function MyApplications() {
               </p>
             )}
           </div>
-          {!hasAccepted && (
+          {applications && !hasAccepted && (
             <Link href="/apply">
               <Button className="bg-[#7dd87d] hover:bg-[#9de89d] text-[#1a472a]">
                 <Plus className="w-4 h-4 mr-2" />
@@ -150,7 +152,11 @@ export default function MyApplications() {
         </div>
 
         {/* Applications List */}
-        {!applications || applications.length === 0 ? (
+        {failed ? (
+          <Card className="bg-white">
+            <DidNotLoad query={applicationsQuery}>Your applications didn't load. If you sent any, they are safe.</DidNotLoad>
+          </Card>
+        ) : !applications || applications.length === 0 ? (
           <Card className="p-12 text-center bg-white">
             <FileText className="w-16 h-16 text-[#1a472a]/75 mx-auto mb-4" />
             <h2 className="text-2xl font-bold text-[#1a472a] mb-2">

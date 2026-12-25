@@ -6,6 +6,7 @@
 
 import { useRoute, Link } from "wouter";
 import { Calendar, Clock, Video, Play, MessageSquare, ExternalLink } from "lucide-react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { AnimatedSection } from "@/components/AnimatedSection";
@@ -23,10 +24,11 @@ export default function EventSeries() {
   const [, params] = useRoute("/series/:season");
   const season = decodeURIComponent(params?.season ?? "");
 
-  const { data: events = [], isLoading } = trpc.events.getBySeason.useQuery(
+  const eventsQuery = honest(trpc.events.getBySeason.useQuery(
     { season },
     { enabled: !!season }
-  );
+  ));
+  const { data: events = [], isLoading, failed: eventsFailed } = eventsQuery;
 
   const now = new Date();
   const pastEvents = events.filter(e => new Date(e.startTime) < now || e.status === "completed");
@@ -140,7 +142,10 @@ export default function EventSeries() {
           </AnimatedSection>
         )}
 
-        {!isLoading && events.length === 0 && (
+        {eventsFailed && (
+          <DidNotLoad className="text-white" query={eventsQuery}>The events didn't load.</DidNotLoad>
+        )}
+        {!eventsFailed && !isLoading && events.length === 0 && (
           <div className="text-center py-16">
             <p className="text-white/70 text-lg mb-4">No events found for "{season}"</p>
             <Link href="/schedule">

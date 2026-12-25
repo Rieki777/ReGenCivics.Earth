@@ -27,6 +27,13 @@ function useLegacyAuth(options?: UseAuthOptions) {
     refetchOnWindowFocus: false,
   });
 
+  // Only the first try since this piece of the page came. Asked again after a
+  // failure, "loading" took the page away, putting it back asked again, and
+  // /profile asked 50 times a second while the server was in trouble. Counted
+  // for the whole visit, one early failure sent members away from every page
+  // that opened later, before their own answer had come (2026-12-24).
+  const firstTry = meQuery.isLoading && !meQuery.isFetchedAfterMount;
+
   const logoutMutation = trpc.auth.logout.useMutation({
     onSuccess: () => {
       utils.auth.me.setData(undefined, null);
@@ -53,21 +60,21 @@ function useLegacyAuth(options?: UseAuthOptions) {
   const state = useMemo(() => {
     return {
       user: meQuery.data ?? null,
-      loading: meQuery.isLoading || logoutMutation.isPending,
+      loading: firstTry || logoutMutation.isPending,
       error: meQuery.error ?? logoutMutation.error ?? null,
       isAuthenticated: Boolean(meQuery.data),
     };
   }, [
     meQuery.data,
     meQuery.error,
-    meQuery.isLoading,
+    firstTry,
     logoutMutation.error,
     logoutMutation.isPending,
   ]);
 
   useEffect(() => {
     if (!redirectOnUnauthenticated) return;
-    if (meQuery.isLoading || logoutMutation.isPending) return;
+    if (firstTry || logoutMutation.isPending) return;
     if (state.user) return;
     if (typeof window === "undefined") return;
     if (window.location.pathname === redirectPath) return;
@@ -76,7 +83,7 @@ function useLegacyAuth(options?: UseAuthOptions) {
     redirectOnUnauthenticated,
     redirectPath,
     logoutMutation.isPending,
-    meQuery.isLoading,
+    firstTry,
     state.user,
   ]);
 

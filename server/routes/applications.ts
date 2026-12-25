@@ -85,8 +85,9 @@ export const applicationsRouter = router({
       // One-per-user guard: prevent duplicate applications
       const existing = await db.getApplicationsByUserId(ctx.user.id);
       if (existing.length > 0) {
-        // Return the existing application instead of creating a duplicate
-        return existing[0];
+        // Return the existing application instead of creating a duplicate. The
+        // page tells by what is in it whether it is one it hasn't seen.
+        return existing[0]!;
       }
 
       const applicationId = await db.createApplication({

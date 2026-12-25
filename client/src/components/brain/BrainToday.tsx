@@ -13,6 +13,8 @@
  */
 import { useState } from "react";
 import { Loader2, Sprout } from "lucide-react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
+import { withReason } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { HeartbeatStrip } from "./HeartbeatStrip";
 import { BrainRow, type BrainItemView } from "./BrainList";
@@ -88,19 +90,19 @@ export function BrainToday({ onGoToCreate }: BrainTodayProps) {
   const [openId, setOpenId] = useState<number | null>(null);
   const utils = trpc.useUtils();
 
-  const today = trpc.brain.today.useQuery(undefined, { retry: false, refetchOnWindowFocus: false });
-  const inFlight = trpc.brain.list.useQuery(
+  const today = honest(trpc.brain.today.useQuery(undefined, { retry: false, refetchOnWindowFocus: false }));
+  const inFlight = honest(trpc.brain.list.useQuery(
     { states: ["in_flight", "done_claimed"], limit: 20 },
     { retry: false, refetchOnWindowFocus: false },
-  );
-  const rawItems = trpc.brain.list.useQuery(
+  ));
+  const rawItems = honest(trpc.brain.list.useQuery(
     { state: "raw", limit: 200 },
     { retry: false, refetchOnWindowFocus: false },
-  );
-  const feed = trpc.harvest.listFeed.useQuery(
+  ));
+  const feed = honest(trpc.harvest.listFeed.useQuery(
     { tier: "ideas" },
     { retry: false, refetchOnWindowFocus: false },
-  );
+  ));
 
   const due = rankToday((today.data?.due ?? []) as BrainItemView[]);
   // Oldest raw first: the capture that has been waiting longest is the one most
@@ -129,13 +131,8 @@ export function BrainToday({ onGoToCreate }: BrainTodayProps) {
           and dismissible, because it stops being that after a week. */}
       <WeekOneCard />
 
-      {today.isError ? (
-        <p
-          data-testid="brain-today-error"
-          className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-900"
-        >
-          Today could not load. {today.error.message}
-        </p>
+      {today.failed ? (
+        <div data-testid="brain-today-error"><DidNotLoad query={today}>{withReason("Today didn't load, so something may be due.", today.error)}</DidNotLoad></div>
       ) : null}
 
       {counts ? (
@@ -167,7 +164,7 @@ export function BrainToday({ onGoToCreate }: BrainTodayProps) {
       <TriageQueue onAnswered={() => void utils.brain.invalidate()} />
 
       <Section title="Due and now" count={due.length}>
-        {due.length === 0 ? (
+        {!today.data ? null : due.length === 0 ? (
           <p className="text-sm text-[#2d5a3d]">
             Nothing is due and nothing is marked now. Almost no item has a date yet, so this stays
             quiet until you set one while shaping.
@@ -182,7 +179,9 @@ export function BrainToday({ onGoToCreate }: BrainTodayProps) {
       </Section>
 
       <Section title="In flight" count={inFlight.data?.length ?? 0}>
-        {(inFlight.data?.length ?? 0) === 0 ? (
+        {inFlight.failed ? (
+          <DidNotLoad query={inFlight}>This didn't load, so something may be in flight.</DidNotLoad>
+        ) : (inFlight.data?.length ?? 0) === 0 ? (
           <p className="text-sm text-[#2d5a3d]">
             Nothing handed to a session yet. Batches land here once the Forge exists.
           </p>
@@ -200,7 +199,9 @@ export function BrainToday({ onGoToCreate }: BrainTodayProps) {
       </Section>
 
       <Section title="Shape three" count={shapeThree.length}>
-        {shapeThree.length === 0 ? (
+        {rawItems.failed ? (
+          <DidNotLoad query={rawItems}>The raw items didn't load, so there may be some waiting.</DidNotLoad>
+        ) : shapeThree.length === 0 ? (
           <p className="text-sm text-[#2d5a3d]">No raw items waiting. Everything captured has a shape.</p>
         ) : (
           <>
@@ -217,11 +218,11 @@ export function BrainToday({ onGoToCreate }: BrainTodayProps) {
       </Section>
 
       <Section title="Ripest to write">
-        {!ripest ? (
+        {feed.failed ? (
+          <DidNotLoad query={feed}>{withReason("The Harvest feed didn't load.", feed.error)}</DidNotLoad>
+        ) : !ripest ? (
           <p className="text-sm text-[#2d5a3d]">
-            {feed.isError
-              ? `The Harvest feed could not load. ${feed.error.message}`
-              : "Nothing ripe right now. The bridge and the hourly worker keep this fresh."}
+            {feed.data ? "Nothing ripe right now. The bridge and the hourly worker keep this fresh." : "Loading."}
           </p>
         ) : (
           <button

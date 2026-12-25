@@ -13,6 +13,7 @@
  */
 import { useMemo, useRef, useState } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -62,17 +63,17 @@ export function GalleyRemixer() {
 
   const haulsQuery = trpc.ship.galley.myHauls.useQuery(undefined, { enabled: isAuthenticated, retry: false });
   const voyage = trpc.ship.myVoyage.useQuery(undefined, { enabled: isAuthenticated, retry: false });
-  const createHaul = trpc.ship.galley.createHaul.useMutation();
+  const createHaul = trpc.ship.galley.createHaul.useMutation(quietly);
   const renameHaul = trpc.ship.galley.renameHaul.useMutation();
-  const addItem = trpc.ship.galley.addItem.useMutation();
+  const addItem = trpc.ship.galley.addItem.useMutation(quietly);
   const removeItem = trpc.ship.galley.removeItem.useMutation();
   const setVisibility = trpc.ship.galley.setHaulVisibility.useMutation();
-  const remixMut = trpc.ship.galley.remix.useMutation();
-  const rollMut = trpc.ship.galley.roll.useMutation();
-  const cookMut = trpc.ship.galley.cook.useMutation();
+  const remixMut = trpc.ship.galley.remix.useMutation(quietly);
+  const rollMut = trpc.ship.galley.roll.useMutation(quietly);
+  const cookMut = trpc.ship.galley.cook.useMutation(quietly);
   const publishMut = trpc.ship.galley.publishToCookbook.useMutation();
   const logMut = trpc.ship.log.create.useMutation();
-  const upload = trpc.files.upload.useMutation();
+  const upload = trpc.files.upload.useMutation(quietly);
 
   const [activeHaulId, setActiveHaulId] = useState<number | null>(null);
   const [track, setTrack] = useState<TrackId>("table");

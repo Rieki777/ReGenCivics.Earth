@@ -29,6 +29,8 @@ import { ArrowRight, CheckCircle2, ClipboardList, ExternalLink, Loader2, LogIn, 
 import { SEO } from "@/components/SEO";
 import { PageWrapper } from "@/components/PageWrapper";
 import { AnimatedSection } from "@/components/AnimatedSection";
+import { quietly } from "@/lib/pressFailed";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { getLoginUrl } from "@/const";
 import type { AppRouter } from "../../../server/routers";
@@ -103,7 +105,7 @@ function browserTimeZone(): string {
 
 export default function VillageOsHost() {
   const utils = trpc.useUtils();
-  const eligibility = trpc.villageOs.eligibility.useQuery();
+  const eligibility = honest(trpc.villageOs.eligibility.useQuery());
   const offerQuery = trpc.villageOs.offer.useQuery(undefined, { staleTime: 5 * 60_000 });
   const membershipUrl = httpsOnly(offerQuery.data?.membershipUrl);
   const data = eligibility.data;
@@ -116,10 +118,8 @@ export default function VillageOsHost() {
   if (!data) {
     // Only a first load can fail here. A failed background refetch keeps the
     // data it already has, so the form or the thank-you stays on screen.
-    body = eligibility.isError ? (
-      <p className="text-red-300 mb-8" role="alert">
-        This page did not load. Try again in a minute.
-      </p>
+    body = eligibility.failed ? (
+      <DidNotLoad className="text-white mb-8" query={eligibility}>Your applications didn't load.</DidNotLoad>
     ) : (
       <p className="inline-flex items-center gap-2 text-white/70 mb-8" role="status">
         <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -473,6 +473,7 @@ function HostingForm({
   const wasSent = useRef(sent);
 
   const request = trpc.villageOs.request.useMutation({
+    ...quietly,
     onSuccess: () => {
       setSent(true);
       setGiftDismissed(false);
@@ -804,7 +805,7 @@ function YourRequests({ requests }: { requests: HostingRequestRow[] }) {
 /* --------------------------------------------------------------- the admin */
 
 function AdminQueue({ enabled }: { enabled: boolean }) {
-  const queue = trpc.villageOs.adminQueue.useQuery(undefined, { enabled });
+  const queue = honest(trpc.villageOs.adminQueue.useQuery(undefined, { enabled }));
   const rows = queue.data ?? [];
   return (
     <section className={`${PANEL} border-[#e3ac4f]/40`}>
@@ -813,8 +814,8 @@ function AdminQueue({ enabled }: { enabled: boolean }) {
       <p className="text-white/65 text-sm mb-6">Newest first. Seeds read only the application fields named in the consent.</p>
       {queue.isLoading ? (
         <p className="text-white/60">Loading requests.</p>
-      ) : queue.isError ? (
-        <p className="text-red-300">{queue.error.message}</p>
+      ) : queue.failed ? (
+        <DidNotLoad className="text-white" query={queue}>The requests didn't load.</DidNotLoad>
       ) : rows.length === 0 ? (
         <p className="text-white/60">No requests yet.</p>
       ) : (
@@ -855,6 +856,7 @@ function AdminRow({ row }: { row: AdminQueueRow }) {
     setChosen(status);
   }, [status]);
   const save = trpc.villageOs.adminSetStatus.useMutation({
+    ...quietly,
     onSuccess: () => {
       void utils.villageOs.adminQueue.invalidate();
     },

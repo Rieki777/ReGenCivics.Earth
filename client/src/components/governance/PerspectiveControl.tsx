@@ -11,6 +11,7 @@
  * Styled for the light post card it renders on. A serious concern is the only
  * perspective that pauses promotion; the legend under the buttons says so.
  */
+import { pressFailed } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
@@ -81,7 +82,8 @@ export function PerspectiveControl({ threadId }: Props) {
       });
       return { prev };
     },
-    onError: (_err, _vars, ctx) => {
+    onError: (err, _vars, ctx) => {
+      pressFailed(err);
       if (ctx?.prev) utils.forum.perspectives.get.setData({ threadId }, ctx.prev);
     },
     onSettled: () => {

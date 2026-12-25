@@ -1,3 +1,4 @@
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { Loader2, Trash2, Upload, X } from "lucide-react";
@@ -85,7 +86,7 @@ export function FileUpload({
   const dark = tone === "dark";
   const full = value.length >= maxFiles;
 
-  const uploadMutation = trpc.files.upload.useMutation();
+  const uploadMutation = trpc.files.upload.useMutation(quietly);
 
   const handleFiles = useCallback(
     async (files: FileList | null) => {

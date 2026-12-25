@@ -14,6 +14,7 @@ import {
   Upload, Sparkles, Link2, X, Loader2,
   Image as ImageIcon, Wand2,
 } from "lucide-react";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { resolveAssetUrl } from "@/lib/utils";
@@ -97,8 +98,8 @@ export function SmartImagePicker({
   const inputRef = useRef<HTMLInputElement>(null);
   const c = t(theme);
 
-  const uploadMutation = trpc.files.upload.useMutation();
-  const generateMutation = trpc.images.generate.useMutation();
+  const uploadMutation = trpc.files.upload.useMutation(quietly);
+  const generateMutation = trpc.images.generate.useMutation(quietly);
 
   const showGenerate = !hideGenerate && isAuthenticated;
 

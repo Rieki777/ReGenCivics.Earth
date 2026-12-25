@@ -13,6 +13,7 @@ import {
   User,
 } from "lucide-react";
 import { toast } from "sonner";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -126,10 +127,10 @@ export function AdminRecordingCloseoutQueue() {
   const [filter, setFilter] = useState<RecordingCloseoutFilter>(() => readFilterFromUrl());
   const focusId = useMemo(() => readFocusRecordingId(), []);
 
-  const queue = trpc.recordings.adminCloseoutQueue.useQuery(
+  const queue = honest(trpc.recordings.adminCloseoutQueue.useQuery(
     { filter, limit: 100 },
     { staleTime: 20_000 },
-  );
+  ));
   const utils = trpc.useUtils();
 
   const setMeta = trpc.recordings.setCloseoutMeta.useMutation({
@@ -214,6 +215,8 @@ export function AdminRecordingCloseoutQueue() {
           <div className="flex items-center gap-2 text-sm text-stone-500 py-6">
             <Loader2 className="w-4 h-4 animate-spin" /> Loading closeout queue…
           </div>
+        ) : queue.failed ? (
+          <DidNotLoad query={queue}>The queue didn't load, so there may be something in it.</DidNotLoad>
         ) : rows.length === 0 ? (
           <div className="rounded-lg border border-dashed border-stone-200 bg-stone-50 px-4 py-8 text-center">
             <p className="text-sm font-medium text-stone-800">Nothing in this filter</p>

@@ -8,6 +8,7 @@
 
 import { memo, useEffect, useState } from "react";
 import { Handshake, MapPin, Plus, Tag, X } from "lucide-react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
@@ -162,11 +163,11 @@ export default function Board() {
   const [filterTag, setFilterTag] = useState("");
   const [showForm, setShowForm] = useState(false);
 
-  const listQuery = trpc.needsOffers.list.useQuery({
+  const listQuery = honest(trpc.needsOffers.list.useQuery({
     kind,
     bioregionId: filterBioregionId ?? undefined,
     tag: filterTag.trim() || undefined,
-  });
+  }));
   const myPostsQuery = trpc.needsOffers.myPosts.useQuery(undefined, { enabled: isAuthenticated });
 
   const onPosted = () => {
@@ -294,6 +295,8 @@ export default function Board() {
           </h2>
           {listQuery.isLoading ? (
             <div className="text-white/60">Loading the board…</div>
+          ) : listQuery.failed ? (
+            <DidNotLoad className="text-white" query={listQuery}>The board didn't load.</DidNotLoad>
           ) : rows.length === 0 ? (
             <div className="rounded-2xl bg-white/5 border border-white/10 p-8 text-center text-white/60">
               Nothing here yet. Be the first to post {kind === "needs" ? "a need" : "an offer"}.

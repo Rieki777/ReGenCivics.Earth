@@ -8,6 +8,7 @@
  */
 import { useEffect } from "react";
 import { Link, useLocation, useParams } from "wouter";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { TaoSpinner } from "@/components/TaoSpinner";
@@ -19,10 +20,11 @@ export default function CampaignManage() {
   const campaignId = Number.parseInt(id ?? "", 10);
   const valid = Number.isInteger(campaignId) && campaignId > 0;
 
-  const { data: campaign, isLoading } = trpc.campaigns.getById.useQuery(
+  const campaignQuery = honest(trpc.campaigns.getById.useQuery(
     { id: campaignId },
     { enabled: valid, retry: false },
-  );
+  ));
+  const { data: campaign, isLoading } = campaignQuery;
 
   useEffect(() => {
     if (!campaign) return;
@@ -30,6 +32,13 @@ export default function CampaignManage() {
   }, [campaign]);
 
   if (valid && (isLoading || campaign)) return <TaoSpinner fullPage size={72} />;
+  if (campaignQuery.unanswered) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-[#1a472a] to-[#2d5a3d]">
+        <DidNotLoad className="text-white" query={campaignQuery}>This campaign didn't load.</DidNotLoad>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-[#1a472a] to-[#2d5a3d] px-4">

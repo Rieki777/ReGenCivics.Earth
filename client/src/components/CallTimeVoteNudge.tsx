@@ -13,6 +13,7 @@
  */
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
+import { unpressed } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { CheckCircle2, PauseCircle, Vote } from "lucide-react";
 import { useLivePause } from "@/components/LivePauseNotice";
@@ -108,6 +109,7 @@ export function SeasonVoteNudge() {
   const { phase: calls, voteOpen } = useSeasonStanding();
   const [voted, setVoted] = useState<boolean | null>(null);
   const link = trpc.seasonSchedule.linkMyVote.useMutation({
+    ...unpressed,
     onSuccess: (r) => setVoted(r.voted),
     onError: () => setVoted(null),
   });
@@ -141,6 +143,7 @@ export function SeasonVoteNudge() {
 export function CircleVoteNudge() {
   const [voted, setVoted] = useState<boolean | null>(null);
   const link = trpc.interopSessions.linkMyVote.useMutation({
+    ...unpressed,
     onSuccess: (r) => setVoted(r.voted),
     onError: () => setVoted(null),
   });

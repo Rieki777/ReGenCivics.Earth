@@ -11,6 +11,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { getUpQuest, UP_LEAGUES, upQuestsInLeague } from "@shared/upGame";
 import { formatTimecode } from "@shared/upTranscript";
+import { DidNotLoad, didNotLoad } from "./UpDidNotLoad";
 import { TwoStep } from "./UpCouncilTools";
 
 type Outputs = inferRouterOutputs<AppRouter>["upArchive"];
@@ -28,8 +29,10 @@ export default function UpCurateArchive() {
       <div className="up-card">
         <h2 className="up-h2">Transcripts</h2>
         {list.data && !list.data.canRead && <p className="up-error" role="status">The reader isn't connected on this server, so transcripts can be added and not yet read.</p>}
-        {list.isLoading ? (
+        {list.isLoading && !didNotLoad(list) ? (
           <p className="up-muted">Loading.</p>
+        ) : didNotLoad(list) ? (
+          <DidNotLoad query={list}>The transcripts didn't load.</DidNotLoad>
         ) : !list.data?.transcripts.length ? (
           <p className="up-muted">None yet. Add the first above.</p>
         ) : (

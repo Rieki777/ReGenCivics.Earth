@@ -11,6 +11,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { getUpQuest, UP_QUESTS } from "@shared/upGame";
 import { formatPartnerAmount, partnerTotal, UP_PARTNER_CURRENCIES, UP_PARTNER_INTERESTS, UP_PRIVATE_LINK_DAYS } from "@shared/upCouncil";
+import { DidNotLoad, didNotLoad } from "./UpDidNotLoad";
 import { CopyField, useUpUrl } from "./upUi";
 import UpCouncilTools, { TwoStep } from "./UpCouncilTools";
 
@@ -188,6 +189,8 @@ export function PartnersPanel() {
         <h2 className="up-h2">Partner pages</h2>
         {list.isLoading ? (
           <p className="up-muted">Loading.</p>
+        ) : didNotLoad(list) ? (
+          <DidNotLoad query={list}>The Partner pages didn't load.</DidNotLoad>
         ) : !list.data?.length ? (
           <p className="up-muted">None yet.</p>
         ) : (

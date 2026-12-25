@@ -48,8 +48,8 @@ export function NeedsOffersFields({
   const hint = variant === "dark" ? "text-white/80 text-xs" : "text-[#1a472a]/85 text-xs";
   const field =
     variant === "dark"
-      ? "w-full rounded-xl border bg-white/5 border-white/15 text-white placeholder-white/70 px-3 py-2 text-sm focus:outline-none focus:border-[#7dd87d]/40"
-      : "w-full rounded-md border bg-white border-[#1a472a]/20 text-[#1a472a] placeholder-[#1a472a]/75 px-3 py-2 text-sm focus:outline-none focus:border-[#7dd87d]/60";
+      ? "w-full rounded-xl border bg-white/5 border-white/45 text-white placeholder-white/70 px-3 py-2 text-sm focus:outline-none focus:border-[#7dd87d]/40"
+      : "w-full rounded-md border bg-white border-[#1a472a]/60 text-[#1a472a] placeholder-[#1a472a]/75 px-3 py-2 text-sm focus:outline-none focus:border-[#7dd87d]/60";
 
   return (
     <div className="space-y-4">

@@ -8,6 +8,7 @@
  * so editing a curated card never silently wipes its data.
  */
 import { useEffect, useState } from "react";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Input } from "@/components/ui/input";
@@ -69,8 +70,8 @@ export function InventoryEditorModal({
   onSaved: () => void;
 }) {
   const utils = trpc.useUtils();
-  const upsert = trpc.ship.admin.upsertInventory.useMutation();
-  const del = trpc.ship.admin.deleteInventory.useMutation();
+  const upsert = trpc.ship.admin.upsertInventory.useMutation(quietly);
+  const del = trpc.ship.admin.deleteInventory.useMutation(quietly);
 
   const [form, setForm] = useState<FormState>(() => initialForm(editing, defaultParentId));
   const [slugTouched, setSlugTouched] = useState(false);

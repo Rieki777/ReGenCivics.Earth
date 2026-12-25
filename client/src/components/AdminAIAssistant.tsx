@@ -10,6 +10,7 @@
  */
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -125,9 +126,9 @@ export function AdminAIAssistant({ context, onAction }: AdminAIAssistantProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  const chatMutation = trpc.adminAI.chat.useMutation();
-  const executeMutation = trpc.adminActions.execute.useMutation();
-  const undoMutation = trpc.adminActions.undo.useMutation();
+  const chatMutation = trpc.adminAI.chat.useMutation(quietly);
+  const executeMutation = trpc.adminActions.execute.useMutation(quietly);
+  const undoMutation = trpc.adminActions.undo.useMutation(quietly);
 
   // Harvest capture (Phase 1). Capture now lives as a dedicated "Add note" item
   // in the mobile radial menu (WizardRadialMenu → HarvestCaptureModal), because

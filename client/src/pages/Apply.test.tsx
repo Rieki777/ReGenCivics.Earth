@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event';
 // The applicant's saved applications, as applications.myApplications returns them.
 const myApps = vi.hoisted(() => ({ data: [] as any[] }));
 const updateSpy = vi.hoisted(() => ({ fn: null as any }));
+const submitSpy = vi.hoisted(() => ({ fn: null as any }));
+const createSpy = vi.hoisted(() => ({ fn: null as any }));
 
 // The Season 2 pause switch (Admin > Events).
 const live = vi.hoisted(() => ({ season2: true }));
@@ -20,11 +22,11 @@ vi.mock('@/lib/trpc', () => ({
     seasonSchedule: { state: { useQuery: () => ({ data: undefined, isLoading: false }) } },
     applications: {
       myApplications: {
-        useQuery: () => ({ data: myApps.data, isSuccess: true, isError: false }),
+        useQuery: () => ({ data: myApps.data, dataUpdatedAt: Date.now(), isSuccess: true, isError: false }),
       },
       create: {
         useMutation: () => ({
-          mutateAsync: vi.fn().mockResolvedValue({ id: 1 }),
+          mutateAsync: (createSpy.fn ??= vi.fn().mockResolvedValue({ id: 1, status: 'draft', landStatus: 'seeking', teamSize: 1 })),
           isPending: false,
         }),
       },
@@ -36,7 +38,7 @@ vi.mock('@/lib/trpc', () => ({
       },
       submit: {
         useMutation: () => ({
-          mutateAsync: vi.fn().mockResolvedValue({}),
+          mutateAsync: (submitSpy.fn ??= vi.fn().mockResolvedValue({})),
           isPending: false,
         }),
       },
@@ -86,6 +88,7 @@ vi.mock('@/components/ProjectToolsPicker', () => ({ ProjectToolsPicker: () => nu
 
 vi.mock('@/components/SEO', () => ({
   SEO: () => null,
+  pageSEO: {},
 }));
 
 vi.mock('@/components/BackButton', () => ({
@@ -100,7 +103,7 @@ vi.mock('@/components/PageWrapper', () => ({
   PageWrapper: ({ children }: any) => <div>{children}</div>,
 }));
 
-import Apply, { formDataFromApplication, gardenerContext, mergeDrafts } from './Apply';
+import Apply, { formDataFromApplication, gardenerContext, justMade, mergeDrafts, takeIn } from './Apply';
 import { APPLY_BUTTON_LABEL, applicationCopy, intakeStatus } from '@shared/applicationWindow';
 
 const savedDraft = {
@@ -135,6 +138,25 @@ describe('formDataFromApplication', () => {
     expect(f.mixedUse).toEqual(['residential']);
     expect(f.dietaryPatterns).toEqual([]);
     expect(f.documents[0].name).toBe('plan.pdf');
+  });
+
+  it('counts what applications.create writes as nobody\'s answers, until there is one', () => {
+    const made = { id: 1, status: 'draft', projectName: 'Untitled Project', projectType: 'early_stage', location: 'TBD', vision: '', landStatus: 'seeking', teamSize: 1, teamDescription: '', documentsUrl: null };
+    expect(justMade(made)).toBe(true);
+    expect(formDataFromApplication(made)).toMatchObject({ projectName: '', location: '', landStatus: '', teamSize: 0 });
+    for (const more of [{ vision: 'A farm.' }, { teamSize: 3 }, { landStatus: 'owned' }, { companionTranscript: '[]x' }, { status: 'submitted' }, { documentsUrl: savedDraft.documentsUrl }]) {
+      expect(justMade({ ...made, ...more })).toBe(false);
+    }
+    expect(formDataFromApplication({ ...made, vision: 'A farm.' })).toMatchObject({ landStatus: 'seeking', teamSize: 1 });
+  });
+
+  it('brings two copies together: what was written here wins, the documents of both stay', () => {
+    const doc = (url: string) => ({ name: url, url, size: 1, type: 'application/pdf' });
+    const row = { ...formDataFromApplication(savedDraft), documents: [doc('a'), doc('b')] };
+    const here = { ...formDataFromApplication({}), projectName: 'Another name', location: 'From the profile', needsText: 'Seeds', documents: [doc('b'), doc('c')] };
+    const both = takeIn(row, here, new Set(['projectName', 'vision']));
+    expect(both).toMatchObject({ projectName: 'Another name', location: savedDraft.location, vision: savedDraft.vision, needsText: 'Seeds' });
+    expect(both.documents.map((d) => d.url)).toEqual(['a', 'b', 'c']);
   });
 
   it('drops the placeholders applications.create writes', () => {
@@ -212,6 +234,8 @@ describe('Apply form', () => {
     vi.clearAllMocks();
     myApps.data = [];
     updateSpy.fn = null;
+    submitSpy.fn = null;
+    createSpy.fn = null;
     localStorage.clear();
     window.history.replaceState(null, '', '/apply');
   });
@@ -250,6 +274,56 @@ describe('Apply form', () => {
     expect(call.data.vision).toContain('mindfulness');
     expect(JSON.parse(call.data.documentsUrl)[0].name).toBe('plan.pdf');
     expect(await screen.findByText(/under Submissions/)).toBeDefined();
+  });
+
+  it('stays where the button is when it could not be sent, with the reason beside it', async () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    myApps.data = [savedDraft];
+    submitSpy.fn = vi.fn().mockRejectedValue({ message: 'No answer came back.', data: null });
+    window.history.replaceState(null, '', '/apply?id=42');
+    render(<Apply />);
+    await userEvent.click(await screen.findByText('Submit Application'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^That didn't go through\. Check your connection/);
+    expect(scrollTo).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  /** The line the dates fold into, for somebody who comes back. */
+  const foldedDates = () => document.querySelector('details summary');
+
+  it('leaves the dates open for somebody new, also once their first answers are saved', async () => {
+    render(<Apply />);
+    await userEvent.type(await screen.findByLabelText(/Project Name/), 'Quinta do Vale');
+    expect(foldedDates()).toBeNull();
+    await userEvent.click(screen.getByText('Save Draft'));
+    await screen.findByText(/under Submissions/);
+    expect(foldedDates()).toBeNull();
+  });
+
+  it('folds them for somebody who comes back to an application, or to a draft with an answer in it', async () => {
+    myApps.data = [savedDraft];
+    const { unmount } = render(<Apply />);
+    expect(foldedDates()).not.toBeNull();
+    unmount();
+    myApps.data = [];
+    localStorage.setItem('regen_apply_draft', JSON.stringify({ projectName: 'Quinta do Vale', _savedAt: 1 }));
+    render(<Apply />);
+    expect(foldedDates()).not.toBeNull();
+    expect(screen.getByText(/Draft restored/)).toBeDefined();
+  });
+
+  it('keeps no draft for somebody who only looks, and calls an empty one nothing', async () => {
+    // What every visit left behind before 23 December 2026.
+    localStorage.setItem('regen_apply_draft', JSON.stringify({ ...formDataFromApplication({}), _savedAt: 1 }));
+    render(<Apply />);
+    expect(foldedDates()).toBeNull();
+    expect(screen.queryByText(/Draft restored/)).toBeNull();
+    localStorage.clear();
+    await new Promise((ok) => setTimeout(ok, 1000));
+    expect(localStorage.getItem('regen_apply_draft')).toBeNull();
+    await userEvent.type(screen.getByLabelText(/Project Name/), 'Q');
+    await waitFor(() => expect(localStorage.getItem('regen_apply_draft')).toContain('"projectName":"Q"'), { timeout: 2000 });
   });
 
   it('renders the application form', async () => {

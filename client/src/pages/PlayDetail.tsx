@@ -21,12 +21,15 @@ import {
   Rocket,
   Loader2,
 } from "lucide-react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { SEO } from "@/components/SEO";
 import { AnimatedSection } from "@/components/AnimatedSection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
+import { quietly, unpressed } from "@/lib/pressFailed";
+import { leftToSend } from "@/lib/sending";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Link } from "wouter";
 import { TaoSpinner } from "@/components/TaoSpinner";
@@ -164,12 +167,13 @@ export default function PlayDetail() {
   const [adopted, setAdopted] = useState(false);
   const viewTracked = useRef(false);
 
-  const { data: play, isLoading } = trpc.plays.getBySlug.useQuery(
+  const playQuery = honest(trpc.plays.getBySlug.useQuery(
     { slug: slug! },
     { enabled: !!slug, staleTime: 30_000 }
-  );
+  ));
+  const { data: play, isLoading } = playQuery;
 
-  const trackViewMutation = trpc.plays.trackView.useMutation();
+  const trackViewMutation = trpc.plays.trackView.useMutation(unpressed);
 
   useEffect(() => {
     if (play?.id && !viewTracked.current) {
@@ -180,18 +184,20 @@ export default function PlayDetail() {
   }, [play?.id]);
 
   const adoptMutation = trpc.plays.adopt.useMutation({
+    ...quietly,
     onSuccess: () => {
       setAdopted(true);
     },
   });
 
   const endorseMutation = trpc.plays.endorse.useMutation({
-    onSuccess: () => {
-      setEndorseText("");
+    onSuccess: (_endorsement, sent) => {
+      setEndorseText((now) => leftToSend(now, sent.comment ?? ""));
     },
   });
 
   const launchCampaignMutation = trpc.plays.launchCampaign.useMutation({
+    ...quietly,
     onSuccess: (data) => {
       // The campaign key is enough: the project page fills in the slug, and
       // moves to the application key if the campaign has one.
@@ -212,6 +218,14 @@ export default function PlayDetail() {
     return (
       <div className="min-h-screen bg-gradient-to-b from-[#0d2818] via-[#1a472a] to-[#0d2818] flex items-center justify-center">
         <TaoSpinner size={48} />
+      </div>
+    );
+  }
+
+  if (playQuery.unanswered) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0d2818]">
+        <DidNotLoad className="text-white" query={playQuery}>This play didn't load.</DidNotLoad>
       </div>
     );
   }
