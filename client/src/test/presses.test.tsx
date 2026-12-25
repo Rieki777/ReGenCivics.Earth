@@ -231,7 +231,7 @@ describe("a land project's application", () => {
     written.mockReset();
     Object.assign(answers, {
       "companion.flags": () => ({ companion: false }),
-      "applications.update": (input) => { written(input); return { success: true }; },
+      "applications.update": (input: unknown) => { written(input); return { success: true }; },
       "tools.options": () => [], "tools.projectTools": () => [],
     });
     // An older copy, from before the words on the phone.
