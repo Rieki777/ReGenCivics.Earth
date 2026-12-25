@@ -1292,17 +1292,27 @@ export function installAuditLib() {
       if (opacityOf(el) < 0.05) continue;
       const r = el.getBoundingClientRect();
       if (!own) continue;
-      // The middle and a point near each end of the long side. Miss that
-      // taught this: Scroll to top lay on the left end of the full-width
-      // Apply button on phones, the middle was clear, and the check passed
-      // (review of PR 280, 2026-12-23).
+      // The middle and a point near each end of the long side, then points
+      // 3px inside each edge: a bar over more than a few pixels of any edge
+      // takes the taps there. Misses that taught this: Scroll to top lay on
+      // the left end of the full-width Apply button on phones, the middle was
+      // clear, and the check passed (review of PR 280, 2026-12-23); the
+      // site's 65px header lay over the top 9px of /fund's Sign and Sections,
+      // pinned 56px down, and the middle and ends were clear (2026-12-24).
       const wide = r.width >= r.height;
       const inset = (len) => Math.min(10, len / 4);
+      const edge = 3;
       const points = [
         ["middle", r.left + r.width / 2, r.top + r.height / 2],
         [wide ? "left end" : "top end", wide ? r.left + inset(r.width) : r.left + r.width / 2, wide ? r.top + r.height / 2 : r.top + inset(r.height)],
         [wide ? "right end" : "bottom end", wide ? r.right - inset(r.width) : r.left + r.width / 2, wide ? r.top + r.height / 2 : r.bottom - inset(r.height)],
       ];
+      if (r.height > edge * 3 && r.width > edge * 3) {
+        for (const f of [0.25, 0.5, 0.75]) {
+          points.push(["top edge", r.left + r.width * f, r.top + edge], ["bottom edge", r.left + r.width * f, r.bottom - edge]);
+        }
+        points.push(["left edge", r.left + edge, r.top + r.height / 2], ["right edge", r.right - edge, r.top + r.height / 2]);
+      }
       for (const [part, x, y] of points) {
         if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
         // Scrolled out of its own panel: nobody sees it there, so nothing covers it.
@@ -1341,6 +1351,51 @@ export function installAuditLib() {
    * was skipped as too big, so both lay over every line read past them on
    * phones, and the pill only showed up as a 1.69:1 excerpt (2026-12-24).
    */
+  /**
+   * Words through a gap above a pinned bar: a bar pinned across the screen
+   * (nine tenths of its width or more) whose top is below the top of the
+   * screen, with the page's words showing in the strip above it where no
+   * other pinned layer covers them. They slide past above the bar as the
+   * page scrolls, and its edge cuts a line in half. Asked at the same reading
+   * depths as floating over words, at every width. Miss that taught this:
+   * /fund's sections bar was fixed 56px down on phones, under a 65px header
+   * that scrolled away; once it had, a strip of the page's words slid past
+   * above the bar, and nothing looked above a pinned bar (2026-12-24).
+   */
+  function gapAboveBars(rootSel) {
+    const root = document.querySelector(rootSel) || document.body;
+    const out = [];
+    const pinned = [];
+    for (const el of document.body.querySelectorAll("*")) {
+      if (pinned.some((p) => p.contains(el))) continue;
+      const cs = getComputedStyle(el);
+      if (cs.position === "fixed" || (cs.position === "sticky" && isStuck(cs, el.getBoundingClientRect()))) pinned.push(el);
+    }
+    const wordsAt = (under, x, y) => [...under.childNodes].some((n) => {
+      if (n.nodeType !== 3 || !n.textContent.trim()) return false;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      return [...range.getClientRects()].some((q) => x >= q.left && x <= q.right && y >= q.top && y <= q.bottom);
+    });
+    for (const bar of pinned) {
+      const r = bar.getBoundingClientRect();
+      if (r.width < innerWidth * 0.9 || r.height > innerHeight / 3 || r.top < 3 || r.top > innerHeight / 3) continue;
+      if (getComputedStyle(bar).visibility === "hidden" || opacityOf(bar) < 0.05) continue;
+      if (bar.closest("[aria-modal='true'], [data-sonner-toaster], [role=dialog], [role=alertdialog]")) continue;
+      let words = null;
+      for (let y = 1; y < r.top - 1 && !words; y += 3) {
+        for (let x = 8; x < innerWidth - 8 && !words; x += 12) {
+          const stack = document.elementsFromPoint(x, y);
+          // Another pinned layer (a header) lies over this spot: nothing slides past here.
+          if (!stack[0] || pinnedBy(stack[0])) continue;
+          words = stack.find((under) => root.contains(under) && !pinnedBy(under) && wordsAt(under, x, y)) ?? null;
+        }
+      }
+      if (words) out.push(`gap over words: "${label(words)}" shows in the ${Math.round(r.top)}px above "${label(bar)}", pinned across the screen; pin the bar to the top of the screen, or right under the bar above it`);
+    }
+    return out;
+  }
+
   function floatingOverWords(rootSel) {
     const root = document.querySelector(rootSel) || document.body;
     const out = [];
@@ -1551,6 +1606,7 @@ export function installAuditLib() {
 
   window.__audit = { auditPage, snapFocusables, checkActiveFocus, coveredControls, coveredInPlaces, keysTaken, scorePictureShot, pictureLines, picturesLeft, bringPicture, pictureMissed, pictureFindings };
   window.__audit.floatingOverWords = floatingOverWords;
+  window.__audit.gapAboveBars = gapAboveBars;
 }
 
 /**
@@ -1819,10 +1875,12 @@ export async function runPageChecks(page, rootSel) {
     await page.waitForTimeout(500);
     failures.push(...(await page.evaluate(() => window.__audit.coveredControls())));
   }
-  // On a phone, read down the page (the story, in the harness): a quarter,
-  // half and three quarters of the way, each reached by scrolling down, and
-  // look for small pinned things over its words at each (floatingOverWords).
-  if ((page.viewportSize()?.width ?? 1280) < 768) {
+  // Read down the page (the story, in the harness): a quarter, half and three
+  // quarters of the way, each reached by scrolling down. At each, look for a
+  // gap above a pinned bar (gapAboveBars) and, on a phone, small pinned things
+  // over the words (floatingOverWords).
+  {
+    const phone = (page.viewportSize()?.width ?? 1280) < 768;
     const [top, height] = await page.evaluate((sel) => {
       const r = (document.querySelector(sel) || document.body).getBoundingClientRect();
       return [r.top + scrollY, r.height];
@@ -1834,8 +1892,14 @@ export async function runPageChecks(page, rootSel) {
     for (const at of [0.25, 0.5, 0.75]) {
       await page.evaluate((y) => window.scrollTo({ top: Math.max(0, y), behavior: "instant" }), top + at * Math.max(0, height - 400));
       await page.waitForTimeout(600);
-      for (const f of await page.evaluate((sel) => window.__audit.floatingOverWords(sel), rootSel)) {
-        const who = f.slice(0, f.indexOf(" lies over"));
+      if (phone) {
+        for (const f of await page.evaluate((sel) => window.__audit.floatingOverWords(sel), rootSel)) {
+          const who = f.slice(0, f.indexOf(" lies over"));
+          if (!named.has(who)) { named.add(who); failures.push(f); }
+        }
+      }
+      for (const f of await page.evaluate((sel) => window.__audit.gapAboveBars(sel), rootSel)) {
+        const who = f.slice(f.indexOf(" above "));
         if (!named.has(who)) { named.add(who); failures.push(f); }
       }
     }

@@ -1913,6 +1913,22 @@ export const STORIES: Record<string, Story> = {
           <a href="#clear" className="inline-flex h-11 items-center rounded-lg bg-[#1a472a] px-4 text-white">Good: above the bar</a>
         </div>
         <div className="fixed bottom-0 left-0 z-50 h-16 w-56 border-t border-[#1a472a] bg-white" role="region" aria-label="Pinned bar" />
+        {/* A bar pinned to the top of the screen (good: no gap above it), and
+            under it two pinned buttons wider than a third of a phone (so they
+            are not floating things). The bad one's top 8px lie under the bar,
+            its middle and ends clear, as the site's header lay over the top of
+            /fund's Sign; the good one only touches it. */}
+        <div className="fixed left-2 top-8 z-40 w-[45%]">
+          <a href="#edge-covered" className="flex h-11 w-full items-center rounded-lg bg-[#1a472a] px-2 text-xs text-white">Bad: edge</a>
+        </div>
+        <div className="fixed right-2 top-10 z-40 w-[45%]">
+          <a href="#edge-clear" className="flex h-11 w-full items-center rounded-lg bg-[#1a472a] px-2 text-xs text-white">Good: clear</a>
+        </div>
+        <div role="region" aria-label="Good: a bar pinned to the top" className="fixed inset-x-0 top-0 z-50 h-10 border-b border-[#1a472a] bg-white" />
+        {/* A bar pinned across the screen 112px down with only the buttons
+            above it: the page's words slide past in the gap, as /fund's
+            sections bar did once the header scrolled away. */}
+        <div role="region" aria-label="Bad: a bar with a gap above it" className="fixed inset-x-0 top-28 z-40 h-10 border-b border-[#1a472a] bg-white" />
         {/* A wide pinned button with a small pinned square on its left end:
             the middle is clear, the end is not. */}
         <div className="fixed bottom-36 left-2 z-40">
