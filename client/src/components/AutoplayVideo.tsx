@@ -11,6 +11,7 @@ import { Clock } from "lucide-react";
 import { FilmButton } from "@/components/FilmButton";
 import { PlayerFrame } from "@/components/PlayerFrame";
 import { lengthInWords } from "@/lib/filmLength";
+import { pictureSet } from "@/lib/utils";
 import { onYouTube, youtubePlayerUrl } from "@/lib/youtube";
 
 interface AutoplayVideoProps {
@@ -59,7 +60,7 @@ function Film({
     <div className={`relative w-full overflow-hidden rounded-xl ${className}`} style={{ aspectRatio: "16/9" }}>
       {comingSoon ? (
         <>
-          <img src={thumbnailUrl} alt={thumbnailAlt} width="1280" height="720" className="h-full w-full object-cover" loading="lazy" decoding="async" />
+          <img {...pictureSet(thumbnailUrl, { phone: "100vw", computer: "800px" })} alt={thumbnailAlt} width="1280" height="720" className="h-full w-full object-cover" loading="lazy" decoding="async" />
           <div className="absolute inset-0 flex items-center justify-center bg-black/40">
             {/* Solid amber, so the dark green words read at full contrast
                 whatever is in the picture (audit 2026-05-29). */}
