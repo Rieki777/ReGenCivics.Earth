@@ -237,7 +237,7 @@ export default function ReGenCoCreatorsGuide() {
       </section>
 
       {/* QUICK NAV */}
-      <section className="sticky top-16 z-40 bg-white/95 backdrop-blur border-b border-gray-200">
+      <section className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-gray-200">
         <div className="container py-4">
           <div className="overflow-x-auto">
             <div className="flex gap-2 min-w-min">
@@ -258,7 +258,7 @@ export default function ReGenCoCreatorsGuide() {
       </section>
 
       {/* HOW TO PLAY: scenario-based guide */}
-      <section id="how-to-play" className="py-20 bg-gray-50">
+      <section id="how-to-play" className="scroll-mt-20 py-20 bg-gray-50">
         <div className="container">
           <motion.div
             initial={{ opacity: 0 }}
@@ -333,7 +333,7 @@ export default function ReGenCoCreatorsGuide() {
       </section>
 
       {/* R-IKIGAI */}
-      <section id="r-ikigai" className="py-20 bg-white">
+      <section id="r-ikigai" className="scroll-mt-20 py-20 bg-white">
         <div className="container">
           <motion.div
             initial={{ opacity: 0 }}
@@ -392,7 +392,7 @@ export default function ReGenCoCreatorsGuide() {
       </section>
 
       {/* TOKEN ECONOMY */}
-      <section id="tokens" className="py-20 bg-emerald-50">
+      <section id="tokens" className="scroll-mt-20 py-20 bg-emerald-50">
         <div className="container">
           <motion.div
             initial={{ opacity: 0 }}
@@ -471,7 +471,7 @@ export default function ReGenCoCreatorsGuide() {
       </section>
 
       {/* VOICE & GOVERNANCE */}
-      <section id="voice" className="py-20 bg-white">
+      <section id="voice" className="scroll-mt-20 py-20 bg-white">
         <div className="container">
           <motion.div
             initial={{ opacity: 0 }}
@@ -536,7 +536,7 @@ export default function ReGenCoCreatorsGuide() {
       </section>
 
       {/* HYPHA PLATFORM */}
-      <section id="hypha" className="py-20 bg-teal-950 text-white">
+      <section id="hypha" className="scroll-mt-20 py-20 bg-teal-950 text-white">
         <div className="container">
           <motion.div
             initial={{ opacity: 0 }}
@@ -646,7 +646,7 @@ export default function ReGenCoCreatorsGuide() {
       </section>
 
       {/* CIRCLES */}
-      <section id="circles" className="py-20 bg-white">
+      <section id="circles" className="scroll-mt-20 py-20 bg-white">
         <div className="container">
           <motion.div
             initial={{ opacity: 0 }}
@@ -686,7 +686,7 @@ export default function ReGenCoCreatorsGuide() {
       </section>
 
       {/* PATH OF GROWTH */}
-      <section id="progression" className="py-20 bg-emerald-950 text-white">
+      <section id="progression" className="scroll-mt-20 py-20 bg-emerald-950 text-white">
         <div className="container">
           <motion.div
             initial={{ opacity: 0 }}

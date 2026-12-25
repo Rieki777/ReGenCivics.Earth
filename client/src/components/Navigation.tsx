@@ -159,7 +159,12 @@ export default function Navigation({ firstPaint = false }: { firstPaint?: boolea
     >
       Skip to main content
     </a>
-    <header className="sticky top-0 z-50 bg-[#1a472a]/95 backdrop-blur-sm border-b border-[#7dd87d]/20 [padding-top:env(safe-area-inset-top)]" role="banner">
+    {/* In the flow, and it goes away as the page scrolls, as people have
+        always known it: while body was a scroll box its `sticky` never
+        held, and the phone's sections bar is built on a header that goes
+        away (MobileTableOfContents). Whether it should stay pinned is Rye's
+        call. */}
+    <header className="relative z-50 bg-[#1a472a]/95 backdrop-blur-sm border-b border-[#7dd87d]/20 [padding-top:env(safe-area-inset-top)]" role="banner">
       <div className="container">
         <nav className="flex items-center justify-between h-16" aria-label="Main navigation">
           {/* Logo / Brand */}

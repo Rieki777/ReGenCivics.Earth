@@ -451,7 +451,58 @@ export function installAuditLib() {
     const root = document.querySelector(rootSel) || document.body;
     const layers = [...document.querySelectorAll(PORTALED)].filter((el) => !root.contains(el) && visible(el));
     const outermost = layers.filter((el) => !layers.some((other) => other !== el && other.contains(el)));
-    return [root, ...outermost].flatMap(auditRoot);
+    return [...[root, ...outermost].flatMap(auditRoot), ...stickyHolds(root)];
+  }
+
+  /**
+   * Stays in view: something meant to stay in view (position: sticky) that
+   * can't. (a) Its nearest box that clips or scrolls never scrolls, so it
+   * moves away with the page. (b) It holds to the screen while taller than the
+   * room it has there, so its own foot is out of reach until the page ends.
+   * Read from styles and sizes, without scrolling. Miss that taught this: an
+   * unlayered `html, body { overflow-x: hidden }` made body a scroll box that
+   * never scrolls, and eleven sticky places on the site, the header among
+   * them, scrolled away from April to December 2026 with nothing to say so.
+   */
+  function stickyHolds(root) {
+    const out = [];
+    const html = document.documentElement;
+    // While a modal window is open the page under it is locked on purpose
+    // (its scroll lock sets body's overflow), and nothing there is read.
+    // Miss that taught this: /profile's welcome window made its filters and
+    // settings rail read as unable to hold (probe, 2026-12-25).
+    const modalOpen = document.body.hasAttribute("data-scroll-locked") ||
+      [...document.querySelectorAll("[role='dialog'][aria-modal='true'], [role='alertdialog']")].some((d) => visible(d));
+    if (modalOpen) return out;
+    const scrolls = (v) => v !== "visible" && v !== "clip";
+    // Body's overflow goes to the screen, not to body, while html's is visible.
+    const bodyIsBox = scrolls(getComputedStyle(html).overflowX) || scrolls(getComputedStyle(html).overflowY);
+    const describe = (el) => el === document.body ? "body" : `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${[...el.classList].slice(0, 4).map((c) => "." + c).join("")}`;
+    for (const el of root.querySelectorAll("*")) {
+      const cs = getComputedStyle(el);
+      if (cs.position !== "sticky" || !visible(el)) continue;
+      if (cs.top === "auto" && cs.bottom === "auto") continue;
+      if (el.closest("[role='dialog'], [aria-modal='true'], [data-sonner-toaster]")) continue;
+      let box = el.parentElement;
+      for (; box && box !== html; box = box.parentElement) {
+        if (box === document.body && !bodyIsBox) continue;
+        const bs = getComputedStyle(box);
+        if (scrolls(bs.overflowX) || scrolls(bs.overflowY)) break;
+      }
+      const who = `"${label(el)}"`;
+      if (box && box !== html) {
+        if (box.scrollHeight > box.clientHeight + 1) continue; // it holds inside a box that scrolls
+        const bs = getComputedStyle(box);
+        out.push(`stays in view: ${who} is sticky, but ${describe(box)} (overflow-x: ${bs.overflowX}, overflow-y: ${bs.overflowY}) is a box that never scrolls, so it moves away with the page`);
+        continue;
+      }
+      const inset = cs.top !== "auto" ? parseFloat(cs.top) : parseFloat(cs.bottom);
+      const height = el.getBoundingClientRect().height;
+      if (inset + height > innerHeight + 1) {
+        out.push(`stays in view: ${who} holds to the screen but is ${Math.round(height)}px tall with ${Math.round(inset)}px kept ${cs.top !== "auto" ? "above" : "below"} it on a ${innerHeight}px screen, so its foot is out of reach until the page ends`);
+      }
+    }
+    return out;
   }
 
   function auditRoot(root) {
