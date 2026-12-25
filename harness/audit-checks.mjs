@@ -467,6 +467,13 @@ export function installAuditLib() {
   function stickyHolds(root) {
     const out = [];
     const html = document.documentElement;
+    // While a modal window is open the page under it is locked on purpose
+    // (its scroll lock sets body's overflow), and nothing there is read.
+    // Miss that taught this: /profile's welcome window made its filters and
+    // settings rail read as unable to hold (probe, 2026-12-25).
+    const modalOpen = document.body.hasAttribute("data-scroll-locked") ||
+      [...document.querySelectorAll("[role='dialog'][aria-modal='true'], [role='alertdialog']")].some((d) => visible(d));
+    if (modalOpen) return out;
     const scrolls = (v) => v !== "visible" && v !== "clip";
     // Body's overflow goes to the screen, not to body, while html's is visible.
     const bodyIsBox = scrolls(getComputedStyle(html).overflowX) || scrolls(getComputedStyle(html).overflowY);
