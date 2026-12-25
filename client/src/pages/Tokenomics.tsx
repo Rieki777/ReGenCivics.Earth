@@ -133,13 +133,11 @@ function AnimatedTokenFlow() {
             className={`focus-ring flex-1 flex flex-col items-center gap-1 p-2 min-h-[44px] rounded-xl transition-all ${
               i === step
                 ? 'bg-white/15 scale-105'
-                : i < step
-                ? 'bg-white/5 opacity-70'
-                : 'bg-white/5 opacity-40'
+                : 'bg-white/5'
             }`}
           >
             <span className="text-xl sm:text-2xl">{s.icon}</span>
-            <span className="text-[10px] sm:text-xs text-white/70 hidden sm:block text-center leading-tight break-words">{s.label}</span>
+            <span className={`text-[10px] sm:text-xs hidden sm:block text-center leading-tight break-words ${i === step ? "text-white font-semibold" : "text-white/80"}`}>{s.label}</span>
             <div className={`w-2 h-2 rounded-full transition-all ${
               i === step ? 'bg-white scale-125' : i < step ? 'bg-[#7dd87d]' : 'bg-white/20'
             }`} />
@@ -227,12 +225,12 @@ function AnimatedTokenFlow() {
             key={s.id}
             // touch-ok: a pointer shortcut; the numbered step buttons above do the same by keyboard
             className={`rounded-lg p-2 sm:p-3 text-center border transition-all cursor-pointer min-h-[68px] flex flex-col items-center justify-center ${
-              i === step ? 'border-white/40 bg-white/10 font-bold' : 'border-white/10 bg-white/5 hover:bg-white/8'
+              i === step ? 'border-white/50 bg-[#0d2818]/80 font-bold' : 'border-white/15 bg-[#0d2818]/60 hover:bg-[#0d2818]/70'
             }`}
             onClick={() => { setIsPlaying(false); setStep(i); }}
           >
             <div className="text-base sm:text-lg mb-1">{s.icon}</div>
-            <p className="text-[9px] sm:text-xs text-white/60 leading-tight break-words text-balance">{s.label}</p>
+            <p className="text-[9px] sm:text-xs text-white/85 leading-tight break-words text-balance">{s.label}</p>
           </div>
         ))}
       </div>
@@ -405,7 +403,7 @@ function GameTokens() {
           ))}
         </div>
         <div className="bg-[#c8a8e0]/10 rounded-xl p-4 border border-[#c8a8e0]/20">
-          <p className="text-[#c8a8e0] text-xs font-semibold mb-1">Where binding votes happen</p>
+          <p className="text-[#e2d0f0] text-xs font-semibold mb-1">Where binding votes happen</p>
           <p className="text-white/70 text-sm">Formal governance and binding votes happen on Hypha, where vote weight comes from RGVoice held.</p>
         </div>
       </div>
@@ -515,7 +513,7 @@ export default function Tokenomics() {
             <ReadingTime words={1200} />
             <div className="bg-[#1a472a]/60 backdrop-blur-sm rounded-2xl border border-[#7dd87d]/20 p-6 md:p-8 mb-8 text-left">
               <p className="text-white/90 text-lg leading-relaxed mb-4 safe-prose">
-                <strong className="text-[#7dd87d]">Tokenomics = Token Economics.</strong> Tokens are the things we create through our governance process to account for things. And economics? The word comes from the Ancient Greek{" "}
+                <strong className="text-[#9de89d]">Tokenomics = Token Economics.</strong> Tokens are the things we create through our governance process to account for things. And economics? The word comes from the Ancient Greek{" "}
                 <em className="text-[#d4a574]">oikonomia</em> (οἰκονομία), a compound of <em className="text-[#d4a574]">oikos</em> (οἶκος), meaning "household," and <em className="text-[#d4a574]">nomos</em> (νόμος), meaning "law" or "custom."
               </p>
               <p className="text-white/75 text-base leading-relaxed safe-prose">
@@ -536,7 +534,7 @@ export default function Tokenomics() {
                 <Button
                   size="lg"
                   variant="outline"
-                  className="rounded-xl border-2 border-[#d4a574]/60 text-[#d4a574] hover:bg-[#d4a574]/10 px-8"
+                  className="rounded-xl border-2 border-[#d4a574]/60 bg-[#0d2818]/70 text-[#e8c9a0] hover:bg-[#0d2818]/85 px-8"
                   style={{ fontFamily: "var(--font-accent)" }}
                 >
                   <Vote className="mr-2 w-5 h-5" /> Governance Model
@@ -615,7 +613,7 @@ export default function Tokenomics() {
               <div className="w-11 h-11 rounded-full bg-[#d4a574]/20 border border-[#d4a574]/40 flex items-center justify-center flex-shrink-0">
                 <Landmark className="w-5 h-5 text-[#d4a574]" />
               </div>
-              <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#d4a574]/15 text-[#d4a574] border border-[#d4a574]/40">
+              <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#0d2818]/70 text-[#e8c9a0] border border-[#d4a574]/50">
                 {COOP.statusLabel}
               </span>
             </div>

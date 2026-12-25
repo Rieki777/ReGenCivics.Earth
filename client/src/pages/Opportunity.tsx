@@ -29,7 +29,6 @@ import { useState, useRef, useCallback, useId, type ReactNode, type FormEvent, t
 import { Link } from "wouter";
 import {
   AlertTriangle,
-  ArrowLeft,
   ArrowRight,
   BarChart3,
   Building,
@@ -120,7 +119,11 @@ const SECTIONS: TocSection[] = [
   { id: "sign", title: "Sign a letter of intent" },
 ];
 
-const MOBILE_ACTIONS: TocAction[] = [{ label: "Sign a letter of intent", shortLabel: "Sign", href: LOI_HREF, icon: FileSignature }];
+// "Book a call" sat in the page's own bar, which lay over the site's navigation; it lives here now, and beside the letter of intent on a computer.
+const MOBILE_ACTIONS: TocAction[] = [
+  { label: "Sign a letter of intent", shortLabel: "Sign", href: LOI_HREF, icon: FileSignature },
+  { label: "Book a call", href: CALL_URL, icon: Calendar, external: true, onBar: true },
+];
 
 /**
  * Anchor offset for every section. index.css gives every [id] a 112px
@@ -588,7 +591,8 @@ function CoopStatusBanner() {
 
   if (minimized) {
     return (
-      <div className="hidden md:block fixed top-[73px] right-4 z-40">
+      <div className="hidden md:flex items-center gap-2 fixed top-[73px] right-4 z-40">
+        <BookACall className="bg-[#0d2818]/90 border border-[#ffd700]/60 text-[#ffe9a3] hover:bg-[#0d2818] px-4 py-2 rounded-full font-semibold text-sm shadow-lg" />
         <Link
           href={LOI_HREF}
           className="bg-gradient-to-r from-[#d4a574] to-[#ffd700] text-[#1a472a] px-4 py-2 rounded-full font-bold text-sm shadow-[0_0_15px_rgba(255,215,0,0.4)] hover:shadow-[0_0_20px_rgba(255,215,0,0.6)] transition-all flex items-center gap-2"
@@ -616,9 +620,20 @@ function CoopStatusBanner() {
           >
             Sign a letter of intent
           </Link>
+          <BookACall className="border border-[#1a472a] text-[#1a472a] hover:bg-[#1a472a]/10 text-sm px-3 py-1 rounded-md font-medium" />
         </div>
       </div>
     </div>
+  );
+}
+
+/** "Book a call", beside the letter of intent on a computer. */
+function BookACall({ className }: { className: string }) {
+  return (
+    <a href={CALL_URL} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1.5 transition-colors ${className}`}>
+      <Calendar className="w-4 h-4" aria-hidden="true" />
+      Book a call<span className="sr-only"> (opens in a new tab)</span>
+    </a>
   );
 }
 
@@ -661,7 +676,8 @@ function ImageHeader({
         loading="lazy"
         decoding="async"
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-[#0d2818]/90 via-transparent to-transparent rounded-2xl" />
+      {/* On a narrow phone the image is short and the heading wraps to two lines: the shade reaches its top line too (2.1:1 at 320 before). */}
+      <div className="absolute inset-0 bg-gradient-to-t from-[#0d2818]/95 via-[#0d2818]/60 to-transparent rounded-2xl" />
       <div className="absolute bottom-0 left-0 right-0 p-5 md:p-8">
         <h2 className="text-xl md:text-2xl font-bold text-white" style={DISPLAY}>
           {title}
@@ -926,31 +942,6 @@ export default function Opportunity() {
         <MobileTableOfContents sections={SECTIONS} actions={MOBILE_ACTIONS} />
       )}
 
-      {/* Fixed header. 44px targets on phones; the tighter padding there keeps
-          the bar the same 56px height the mobile contents are pinned under. */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-[#1a472a]/95 backdrop-blur-md border-b border-[#ffd700]/30">
-        <div className="container mx-auto px-4 py-1.5 md:py-3 flex items-center justify-between">
-          <Link
-            href="/"
-            aria-label="Home"
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 text-white hover:text-[#ffd700] transition-colors"
-          >
-            <ArrowLeft className="w-5 h-5" aria-hidden="true" />
-            <span className="font-medium hidden sm:inline">Home</span>
-          </Link>
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="rounded-xl border-2 border-[#7dd87d]/50 text-[#7dd87d] hover:bg-[#7dd87d]/10 min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0"
-          >
-            <a href={CALL_URL} target="_blank" rel="noopener noreferrer" aria-label="Book a call">
-              <Calendar className="w-4 h-4 sm:mr-2" aria-hidden="true" />
-              <span className="hidden sm:inline">Book a call</span>
-            </a>
-          </Button>
-        </div>
-      </header>
 
       <CoopStatusBanner />
 
