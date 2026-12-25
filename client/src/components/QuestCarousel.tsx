@@ -35,10 +35,11 @@ export function QuestCarousel({ children, totalCount, fadeColor = "#f0ebe3" }: Q
     const el = scrollRef.current;
     if (!el) return;
     
-    checkScroll();
     el.addEventListener('scroll', checkScroll, { passive: true });
     
-    // Also check on resize
+    // On resize, and once by itself right after the first layout. Asked here as
+    // well, each of the page's rows had /quest laid out again: a second of a
+    // phone's visit (2026-12-25).
     const resizeObserver = new ResizeObserver(checkScroll);
     resizeObserver.observe(el);
     

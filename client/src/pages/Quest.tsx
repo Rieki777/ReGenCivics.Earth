@@ -690,7 +690,7 @@ function SeasonCarousels({
         const completedInSeason = rites.filter(q => checkCompleted(`quest-${q.id}`)).length;
 
         return (
-          <ParallaxSection key={season} imageSrc={palette.parallax}>
+          <ParallaxSection key={season} imageSrc={palette.parallax} className="below-first-screen">
             <div className="container">
               {/* Season header */}
               <div className={`flex items-center gap-3 mb-2 bg-[#0d2818]/75 backdrop-blur-sm -mx-4 px-4 py-3 rounded-xl border ${isCurrentSeason ? "border-[#7dd87d]/50" : "border-white/15"}`}>
@@ -1252,7 +1252,7 @@ export default function Quest() {
       {/* Token info is shown on quest cards, removed duplicate callout per Fix 110-C */}
 
       {/* Quest 0 - Starting Point */}
-      <section className="py-16">
+      <section className="below-first-screen py-16">
         <div className="container">
           <div className="max-w-4xl mx-auto">
             <h2 
@@ -1335,7 +1335,7 @@ export default function Quest() {
       </section>
 
       {/* Quest Philosophy Box */}
-      <section className="py-12 bg-[#f0ebe3]">
+      <section className="below-first-screen py-12 bg-[#f0ebe3]">
         <div className="container">
           <div className="max-w-4xl mx-auto">
             <div className="bg-white p-8 rounded-2xl border-2 border-[#7dd87d]/30 shadow-lg">
@@ -1357,7 +1357,7 @@ export default function Quest() {
       <MultiplayerQuestsBanner />
 
       {/* All Quests by Season - Header */}
-      <section id="rites-of-passage" className="py-12 bg-[#f0ebe3]">
+      <section id="rites-of-passage" className="below-first-screen py-12 bg-[#f0ebe3]">
         <div className="container">
           <h2
             className="text-3xl md:text-4xl font-bold mb-4 text-[#1a472a] text-center"
@@ -1463,7 +1463,7 @@ export default function Quest() {
       <ParallaxSection
         id="routine-quests"
         imageSrc="/backgrounds/quest-anytime-baked.webp"
-        className="py-20"
+        className="below-first-screen"
       >
         <div className="container">
           {/* Section Header: on its painting, so a shade sits behind the words. */}
@@ -1594,7 +1594,7 @@ export default function Quest() {
       </div>
 
       {/* Token Info Section */}
-      <section className="relative overflow-hidden py-20 bg-gradient-to-b from-[#f4efe7] via-[#f0ebe3] to-[#e9e2d6]">
+      <section className="below-first-screen relative overflow-hidden py-20 bg-gradient-to-b from-[#f4efe7] via-[#f0ebe3] to-[#e9e2d6]">
         {/* Soft ambient glows */}
         <div className="pointer-events-none absolute -top-24 -left-24 w-80 h-80 rounded-full bg-[#7dd87d]/20 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-32 -right-20 w-96 h-96 rounded-full bg-[#1a472a]/10 blur-3xl" />

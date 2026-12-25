@@ -6,11 +6,12 @@
  * Session Replay, Feedback and the rest of the SDK in the chunk, about 157 KB
  * compressed for the two functions used here (2026-12-17, ADR-83).
  */
-import { browserTracingIntegration, init } from "@sentry/react";
+import { browserTracingIntegration, captureException, init } from "@sentry/react";
 import { readCookieChoice } from "@/lib/cookieChoice";
 import { sentryPrivacyOptions } from "@/lib/sentryScrub";
 
-export function startSentry(dsn: string, environment: string): void {
+/** `early` is what broke before this module was here (main.tsx kept it). */
+export function startSentry(dsn: string, environment: string, early: readonly unknown[] = []): void {
   init({
     dsn,
     sampleRate: 1.0,
@@ -24,4 +25,5 @@ export function startSentry(dsn: string, environment: string): void {
     // private token there (client/src/lib/sentryScrub.ts).
     ...sentryPrivacyOptions(),
   });
+  for (const failure of early) captureException(failure);
 }

@@ -5,6 +5,7 @@ import { lazy, Suspense, ReactNode, type ComponentType } from "react";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { captureOfferTokenFromLocation } from "./lib/offerStatusToken";
 import { captureUpPrivateLink, watchUpPrivateLinks } from "./lib/upPrivateLink";
+import { isAdminRoute, isSessionBoardRoute } from "@shared/bareRoutes";
 import { isUpBasePath, isUpHostname, UP_PATH_BASE } from "@shared/upRoutes";
 
 // A private offer status link (/offer#<token>) leaves the address bar before
@@ -52,6 +53,9 @@ const HarvestCaptureModal = lazy(() => import("./components/HarvestCaptureModal"
 const MobileMoreMenu = lazy(() => import("./components/mobile/MobileMoreMenu").then(m => ({ default: m.MobileMoreMenu })));
 const SiteFooter = lazy(() => import("./components/SiteFooter"));
 import { AfterPageIdle } from "./components/AfterPageIdle";
+import { PageIsHere } from "./components/PageIsHere";
+import { firstScreenFirst } from "./lib/firstScreen";
+import { justCameBack, leaveFirstPage, openedAtItsTop } from "./lib/firstPage";
 import { HARVEST_CAPTURE_EVENT } from "./components/harvestCaptureEvent";
 import { endFirstPaintMode, removeHubFirstPaint } from "./lib/firstPaint";
 import { StructuredData } from "./components/StructuredData";
@@ -95,17 +99,6 @@ const PALETTE_EVENTS = ["open-command-palette"] as const;
 /** Pages where the first-visit welcome stays closed: a private offer, and the forms people are sent to fill in. */
 export function skipsIntroGate(path: string): boolean {
   return path === "/offer" || path === "/apply" || path.startsWith("/apply/") || path === "/tools/submit" || path === "/sign-in";
-}
-
-// Routes that bypass site chrome (nav, footer, background effects)
-const ADMIN_ROUTES = ["/admin", "/admin/"];
-function isAdminRoute(path: string) {
-  return path === "/admin" || path.startsWith("/admin/") || path === "/admin-create";
-}
-
-/** A live session board fills the screen: no site navigation, footer, or overlays (ADR-68). */
-function isSessionBoardRoute(path: string) {
-  return path.startsWith("/season2/week/");
 }
 
 function AdminLocked({ children }: { children: ReactNode }) {
@@ -323,6 +316,7 @@ function EB({ children }: { children: ReactNode }) {
     <ErrorBoundary>
       <Suspense fallback={<PageLoader />}>
         {children}
+        <PageIsHere />
       </Suspense>
     </ErrorBoundary>
   );
@@ -597,6 +591,19 @@ function MainApp() {
     endFirstPaintMode();
     removeHubFirstPaint();
   }, [location, firstLocation]);
+  // In the frame a page is put in, before it is drawn.
+  useLayoutEffect(() => {
+    if (location !== firstLocation) leaveFirstPage();
+    // Firefox puts a reader who comes Back where they were, but no further down
+    // than the page it last measured goes, and that is the one they are
+    // leaving. Asked for the height, it measures this one (/land from /apply:
+    // 1,715px down instead of 5,000).
+    if (justCameBack()) void document.documentElement.scrollHeight;
+  }, [location, firstLocation]);
+  // The far sections wait on the page a visit begins with, and on no other:
+  // held back on Back as well, /team put Safari's readers 7,700px from the
+  // words they had left (2026-12-25).
+  useLayoutEffect(() => { if (openedAtItsTop()) firstScreenFirst(); }, []);
   const adminMode = isAdminRoute(location);
   // Admin pages and live session boards both drop the site chrome.
   const bareMode = adminMode || isSessionBoardRoute(location);
@@ -639,14 +646,6 @@ function MainApp() {
         <TooltipProvider>
           <Toaster />
           {!bareMode && <StructuredData />}
-          {!bareMode && (
-            <a
-              href="#main-content"
-              className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[10000] focus:px-4 focus:py-2 focus:bg-[#7dd87d] focus:text-[#1a472a] focus:rounded-lg focus:font-bold focus:text-sm focus:shadow-lg"
-            >
-              Skip to main content
-            </a>
-          )}
           {!bareMode && <div className={`seasonal-wash seasonal-wash--${getCurrentSeason()}`} />}
           {!bareMode && (
             <AfterPageIdle>
@@ -658,6 +657,8 @@ function MainApp() {
           {!bareMode && <Navigation />}
           <main
             id="main-content"
+            // The skip link leads here, so the keyboard has to be able to stand here.
+            tabIndex={-1}
             className={
               adminMode && location === "/admin"
                 ? "h-[100dvh] overflow-hidden p-0"
@@ -726,6 +727,7 @@ function CoreShell() {
         <Toaster />
         <Suspense fallback={<TaoSpinner size={72} fullPage={true} />}>
           <CoreApp />
+          <PageIsHere />
         </Suspense>
       </TooltipProvider>
     </ErrorBoundary>
@@ -756,6 +758,7 @@ function UpShell({ base }: { base: string }) {
         <Toaster />
         <Suspense fallback={<div style={{ minHeight: "100vh", background: "#0b0420" }} aria-hidden="true" />}>
           <UpApp base={base} />
+          <PageIsHere />
         </Suspense>
       </TooltipProvider>
     </ErrorBoundary>

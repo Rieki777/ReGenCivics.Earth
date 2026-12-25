@@ -24,6 +24,11 @@ const PAGES = {
   "/wide": page(`<style>html,body{overflow-x:clip}</style><h1>Wide</h1><div style="width:3000px">Too wide</div>`),
   "/slow": page(`<h1>Slow</h1><script>setTimeout(() => document.body.append("At last"), ${SLOW_MS + 600})</script>`),
 };
+// Long enough to read down, and one that opens at its top again as the site's own pages did.
+const LONG = `<main><h1>Long</h1>${Array.from({ length: 60 }, (_, i) => `<p style="height:120px;margin:0">Passage number ${i} of a long page to read</p>`).join("")}</main>`;
+PAGES["/long"] = page(LONG);
+PAGES["/forgets"] = page(`<script>history.scrollRestoration = "manual"</script>${LONG}`);
+PAGES["/slides"] = page(`${LONG}<script>if (performance.getEntriesByType("navigation")[0].type === "reload") setTimeout(() => scrollBy({ top: 300, behavior: "instant" }), 700)</script>`);
 const server = http.createServer((req, res) => {
   if (req.url?.startsWith("/api/trpc/")) {
     res.writeHead(207, { "Content-Type": "application/json" });
@@ -75,6 +80,15 @@ for (const screen of ["phone", "computer"]) {
   await expect("/slit", ["little room"], () => me.hasRoom(me.page.locator("#words"), "the words"));
   await expect("/wide", ["sideways"]);
   await expect("/slow", ["slow"], () => me.sees("At last"));
+  const readsAndLoadsAgain = async () => {
+    const words = await me.readsTo(0.5);
+    await me.loadsAgain();
+    await me.atTheSameWords(words);
+  };
+  await expect("/long", [], readsAndLoadsAgain);
+  await expect("/forgets", ["lost place"], readsAndLoadsAgain);
+  await expect("/slides", ["lost place"], readsAndLoadsAgain);
+  await expect("/slow", [], () => me.onSlowLine(() => me.sees("At last")));
 }
 await leave();
 server.close();
