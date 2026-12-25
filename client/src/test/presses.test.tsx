@@ -57,9 +57,13 @@ describe("the switches for our letters", () => {
   it("go back when the server doesn't have it, and say so under the one that was pressed", async () => {
     await open();
     const save = answers["newsletter.savePreferences"]!;
-    answers["newsletter.savePreferences"] = () => NETWORK;
+    // Held until the switch has been looked at: on a busy computer the failure was there first.
+    let fail: () => void = () => {};
+    answers["newsletter.savePreferences"] = () => new Promise((_, no) => { fail = () => no(new TypeError("Failed to fetch")); });
     await press(switches()[1]);
+    await settle(30);
     expect(switches()[1]!.getAttribute("aria-pressed")).toBe("false");
+    fail();
     await settle();
     expect(switches().map((s) => s.getAttribute("aria-pressed"))).toEqual(["true", "true", "true", "true", "true"]);
     expect(switches()[1]!.parentElement!.querySelector("[role=alert]")!.textContent).toBe(`The switch is back where it was. ${NO_ANSWER_MSG}`);
