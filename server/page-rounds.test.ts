@@ -36,6 +36,7 @@ import { campaignsRouter } from "./routes/campaigns";
 import { eventsRouter } from "./routes/events";
 import { forumRouter } from "./routes/forum";
 import { interopSessionsRouter } from "./routes/interopSessions";
+import { projectsRouter } from "./routes/projects";
 import { seasonScheduleRouter } from "./routes/seasonSchedule";
 import { sessionBoardRouter } from "./routes/sessionBoard";
 import { shipRouter } from "./routes/ship";
@@ -50,6 +51,10 @@ const ctx = (user: { id: number; role: string } | null) => ({
 const VISITOR = ctx(null);
 const MEMBER = ctx({ id: 7, role: "user" });
 const ADMIN = ctx({ id: 1, role: "admin" });
+/** Signed in, and nothing to do with any of the rows. */
+const STRANGER = ctx({ id: 9, role: "user" });
+/** Started one campaign of a project that is somebody else's. */
+const STARTER = ctx({ id: 8, role: "user" });
 
 /** Enough of every kind of row that no question can be skipped for want of one. */
 async function fill(): Promise<void> {
@@ -113,17 +118,28 @@ async function fill(): Promise<void> {
     { id: 51, userId: 7, title: "Food forest", description: "d", projectName: "Hill Farm", status: "active", startedAt: hours(-240), totalValue: 1000, pledgedTotal: 400 },
     { id: 52, userId: 8, title: "Tool shed", description: "d", projectName: "Shore Farm", status: "active", startedAt: hours(-24), totalValue: 1000, pledgedTotal: 100 },
     { id: 53, userId: 7, title: "Not ready", description: "d", projectName: "Hill Farm", status: "draft" },
+    // An accepted project's own: its page leads with it, and offers others beside one that was called off.
+    { id: 54, userId: 7, applicationId: 31, title: "First build", description: "d", projectName: "Farm 1", status: "completed", startedAt: hours(-900), completedAt: hours(-200), totalValue: 1000, pledgedTotal: 900 },
+    // Still in review, and started by somebody else than the project's steward: only the two of them and admins see it.
+    { id: 56, userId: 8, applicationId: 31, title: "Second build", description: "d", projectName: "Farm 1", status: "pending_review" },
+    { id: 55, userId: 8, title: "Called off", description: "d", projectName: "Shore Farm", status: "cancelled", startedAt: hours(-500), totalValue: 1000, pledgedTotal: 0 },
   ]);
   await put(campaignItems, [
     { id: 61, campaignId: 51, kind: "item", category: "equipment", equipmentName: "Chipper", quantityWanted: 2, estimatedValue: 300 },
     { id: 62, campaignId: 52, kind: "role", category: "labor", roleTitle: "Builder", quantityWanted: 10, estimatedValue: 500 },
+    { id: 64, campaignId: 54, kind: "item", category: "equipment", equipmentName: "Water tank", quantityWanted: 1, estimatedValue: 700 },
   ]);
   await put(campaignContributions, [
     { id: 71, campaignId: 51, campaignItemId: 61, contributorName: "Secret Name", contributorEmail: "secret@example.org", contributionType: "equipment", title: "Chipper", status: "accepted", quantityPledged: 1, estimatedValue: 150 },
     { id: 72, campaignId: 52, campaignItemId: 62, contributorName: "Second", contributorEmail: "second@example.org", contributionType: "labor", title: "Hours", status: "accepted", quantityPledged: 4, estimatedValue: 200 },
     { id: 73, campaignId: 52, campaignItemId: 62, contributorName: "Third", contributorEmail: "third@example.org", contributionType: "labor", title: "Hours", status: "accepted", quantityPledged: 1, estimatedValue: 50 },
+    { id: 74, campaignId: 54, campaignItemId: 64, contributorName: "Fourth", contributorEmail: "fourth@example.org", contributionType: "equipment", title: "Tank", status: "thanked", quantityPledged: 1, estimatedValue: 700 },
+    { id: 75, campaignId: 54, campaignItemId: 64, contributorName: "Fifth", contributorEmail: "fifth@example.org", contributionType: "equipment", title: "Pump", status: "pending", quantityPledged: 1, estimatedValue: 90 },
   ]);
-  await put(campaignImages, [{ campaignId: 51, uploadedByUserId: 7, url: "https://a.example/1.jpg", fileKey: "1", isCover: 1 }]);
+  await put(campaignImages, [
+    { campaignId: 51, uploadedByUserId: 7, url: "https://a.example/1.jpg", fileKey: "1", isCover: 1 },
+    { campaignId: 54, uploadedByUserId: 7, url: "https://a.example/2.jpg", fileKey: "2", isCover: 0 },
+  ]);
   await put(campaignPartnerLinks, [
     { campaignId: 51, partner: "maearth", label: "Ma Earth", url: "https://maearth.example/x", status: "verified" },
     { campaignId: 51, partner: "gosteward", label: "Steward", url: "https://steward.example/x", status: "verified" },
@@ -200,6 +216,15 @@ const PAGES: Array<[name: string, inARow: number, ask: () => Promise<unknown>]> 
   ["events.adminList", 1, () => eventsRouter.createCaller(ADMIN).adminList()],
   ["campaigns.list, a visitor", 2, () => campaignsRouter.createCaller(VISITOR).list()],
   ["campaigns.list by contributors, their owner", 2, () => campaignsRouter.createCaller(MEMBER).list({ sort: "most-contributors" })],
+  ["projects.getPublic, a visitor", 2, () => projectsRouter.createCaller(VISITOR).getPublic({ key: "31-farm-1" })],
+  ["projects.getPublic, its steward", 2, () => projectsRouter.createCaller(MEMBER).getPublic({ key: "31-farm-1" })],
+  ["projects.getPublic, another member", 2, () => projectsRouter.createCaller(STRANGER).getPublic({ key: "31-farm-1" })],
+  ["projects.getPublic, who started its second campaign", 2, () => projectsRouter.createCaller(STARTER).getPublic({ key: "31-farm-1", campaign: 56 })],
+  ["projects.getPublic, an admin", 2, () => projectsRouter.createCaller(ADMIN).getPublic({ key: "31-farm-1" })],
+  ["projects.getPublic, a campaign's address on its project's page", 3, () => projectsRouter.createCaller(VISITOR).getPublic({ key: "c54-farm-1" })],
+  ["campaigns.getById, a member", 2, () => campaignsRouter.createCaller(STRANGER).getById({ id: 51 })],
+  ["projects.getPublic, a campaign of its own", 2, () => projectsRouter.createCaller(VISITOR).getPublic({ key: "c51-hill-farm" })],
+  ["projects.getPublic, one that was called off", 2, () => projectsRouter.createCaller(VISITOR).getPublic({ key: "c55-shore-farm" })],
   ["campaigns.listOpenNeeds", 2, () => campaignsRouter.createCaller(VISITOR).listOpenNeeds()],
   ["assembly.forming, a visitor", 2, () => assemblyRouter.createCaller(VISITOR).forming()],
   ["assembly.forming, a member", 2, () => assemblyRouter.createCaller(MEMBER).forming()],
