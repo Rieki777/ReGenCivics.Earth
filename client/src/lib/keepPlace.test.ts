@@ -1,0 +1,81 @@
+/** The site's own reload opens the page at the words somebody had left. */
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { goBackToPlace, isReading, keepPlace } from "./keepPlace";
+
+let grow: () => void;
+let height: number;
+const scrolledTo = (y: number) => Object.defineProperty(window, "scrollY", { value: y, configurable: true });
+const show = (state: "visible" | "hidden") => {
+  Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+  document.dispatchEvent(new Event("visibilitychange"));
+};
+const went = () => vi.mocked(window.scrollTo).mock.calls.map(([to]) => (to as ScrollToOptions).top);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal("ResizeObserver", class { constructor(cb: () => void) { grow = cb; } observe() {} disconnect() { grow = () => {}; } });
+  Object.defineProperty(document.documentElement, "scrollHeight", { get: () => height, configurable: true });
+  window.innerHeight = 800;
+  window.scrollTo = vi.fn() as never;
+  window.history.replaceState(null, "", "/blog/the-regen-ship");
+  sessionStorage.clear();
+  height = 900;
+});
+afterEach(() => { show("visible"); scrolledTo(0); vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+it("waits until the page is tall enough, then stays with the place while the page settles", () => {
+  scrolledTo(3_000);
+  keepPlace();
+  goBackToPlace();
+  expect(went()).toEqual([]);
+  height = 9_000;
+  grow();
+  grow();
+  expect(went()).toEqual([3_000, 3_000]);
+  vi.advanceTimersByTime(5_001);
+  grow();
+  expect(went()).toHaveLength(2);
+});
+
+it("lets go as soon as the person moves", () => {
+  scrolledTo(3_000);
+  keepPlace();
+  height = 9_000;
+  goBackToPlace();
+  window.dispatchEvent(new Event("wheel"));
+  grow();
+  expect(went()).toEqual([3_000]);
+});
+
+it("takes its time only while the tab is on screen: a phone freezes one that was put away", () => {
+  scrolledTo(3_000);
+  keepPlace();
+  show("hidden");
+  goBackToPlace();
+  vi.advanceTimersByTime(3_600_000);
+  height = 9_000;
+  show("visible");
+  expect(went()).toEqual([3_000]);
+  grow();
+  expect(went()).toHaveLength(2);
+});
+
+it("is for that page and for once, and not for somebody near the top", () => {
+  scrolledTo(3_000);
+  keepPlace();
+  window.history.replaceState(null, "", "/blog");
+  expect(goBackToPlace()).toBeNull();
+  window.history.replaceState(null, "", "/blog/the-regen-ship");
+  expect(goBackToPlace()).toBeNull();
+  scrolledTo(100);
+  keepPlace();
+  expect(goBackToPlace()).toBeNull();
+});
+
+it("knows a reader from somebody who has just arrived, and from a tab that was put away", () => {
+  expect(isReading()).toBe(false);
+  scrolledTo(1_200);
+  expect(isReading()).toBe(true);
+  show("hidden");
+  expect(isReading()).toBe(false);
+});

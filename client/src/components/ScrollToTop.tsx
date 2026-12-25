@@ -16,6 +16,7 @@ import { useLocation } from "wouter";
 import { ArrowUp } from "lucide-react";
 import { onFirstPage, openedAtItsTop } from "@/lib/firstPage";
 import { useFirstPaint } from "@/lib/firstPaint";
+import { goBackToPlace } from "@/lib/keepPlace";
 
 /** How long a page opened at a section goes back to it when its height changes. */
 const HOLD_MS = 5_000;
@@ -110,6 +111,9 @@ export function ScrollToTop() {
       }
       return stop;
     }
+    // The site reloaded itself for a new version: back to the words they had left.
+    const stop = onFirstPage() ? goBackToPlace() : null;
+    if (stop) return stop;
     if (!(onFirstPage() && openedAtItsTop())) window.scrollTo({ top: 0, behavior: "instant" });
   }, [location]);
 

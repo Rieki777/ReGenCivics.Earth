@@ -12,6 +12,12 @@
  * and reloads by itself at the next moment that costs nothing: the person
  * goes to another page on the site, or hides the tab, with nothing unsent.
  * A hidden tab with unsent words waits: people leave to copy a link.
+ *
+ * Nor under someone's eyes: a page they have read into waits for the same two
+ * moments, without a button, since they have nothing to finish first. It used
+ * to reload in the middle of a sentence and open at its top, after every
+ * release (2026-12-25). A tab that was put away opens at the words they had
+ * left (lib/keepPlace.ts).
  */
 export function shouldReloadOnControllerChange(hadController: boolean, refreshing: boolean): boolean {
   return hadController && !refreshing;
@@ -31,12 +37,14 @@ export function reloadWouldCost(h: Holding): boolean {
   return h.fieldFocused || h.dictationListening || h.unsentWords;
 }
 
-export type ControllerReload = "skip" | "reload" | "hold";
+/** "later": hold it, and say nothing. */
+export type ControllerReload = "skip" | "reload" | "hold" | "later";
 
 /** One decision for the controllerchange event. */
-export function controllerReloadAction(input: Holding & { hadController: boolean; refreshing: boolean }): ControllerReload {
+export function controllerReloadAction(input: Holding & { reading: boolean; hadController: boolean; refreshing: boolean }): ControllerReload {
   if (!shouldReloadOnControllerChange(input.hadController, input.refreshing)) return "skip";
-  return reloadWouldCost(input) ? "hold" : "reload";
+  if (reloadWouldCost(input)) return "hold";
+  return input.reading ? "later" : "reload";
 }
 
 /**
