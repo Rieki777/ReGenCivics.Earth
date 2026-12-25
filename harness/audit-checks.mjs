@@ -1560,6 +1560,14 @@ export function installAuditLib() {
    * this: a passage was scored only when all of it was on the screen at once,
    * so a long one never was (review of PR 283, 2026-12-23).
    */
+  // Whether the page draws this element now: not faded to nothing, not hidden.
+  // A line is measured only while it is drawn. Miss that taught this: the
+  // phone's shortcuts button fades away while someone reads down, the pass's
+  // first scroll is down, and the one shot that measured its icon showed the
+  // painting where the button had been: 2.3:1 on /seasons for a white icon
+  // on dark green (2026-12-24).
+  const drawnNow = (el) => typeof el.checkVisibility !== "function" ||
+    el.checkVisibility({ opacityProperty: true, visibilityProperty: true, checkOpacity: true, checkVisibilityCSS: true });
   async function scorePictureShot(b64) {
     const img = new Image();
     img.src = "data:image/png;base64," + b64;
@@ -1573,7 +1581,7 @@ export function installAuditLib() {
     for (const it of overPictures) {
       it.rects().forEach((l, j) => {
         if (l.clipped) { it.measured.add(j); return; }
-        if (it.measured.has(j) || !onScreen(l) || underBar(it.el, l)) return;
+        if (it.measured.has(j) || !onScreen(l) || underBar(it.el, l) || !drawnNow(it.el)) return;
         const [x, y, w, h] = [Math.round(l.left * k), Math.round(l.top * k), Math.max(1, Math.round(l.width * k)), Math.max(1, Math.round(l.height * k))];
         const data = cx.getImageData(x, y, w, h).data;
         const ratios = [];
@@ -1636,6 +1644,8 @@ export function installAuditLib() {
   };
   const pictureMissed = (i) => {
     const it = overPictures[i];
+    // Not drawn even on the way back up: nobody reads it there, as a closed panel.
+    if (!drawnNow(it.el)) return null;
     const left = it.rects().filter((l, j) => !l.clipped && !it.measured.has(j) && seenAt(l));
     if (!left.length || left.every((l) => behindDialog(it.el, l))) return null;
     // A line wider than the screen is never whole on it, whatever lies over its middle.
@@ -1653,6 +1663,7 @@ export function installAuditLib() {
   window.__audit = { auditPage, snapFocusables, checkActiveFocus, coveredControls, coveredInPlaces, keysTaken, scorePictureShot, pictureLines, picturesLeft, bringPicture, pictureMissed, pictureFindings };
   window.__audit.floatingOverWords = floatingOverWords;
   window.__audit.gapAboveBars = gapAboveBars;
+  window.__audit.pictureHidden = (n) => !drawnNow(overPictures[n].el);
 }
 
 /**
@@ -1805,6 +1816,13 @@ async function sampleOverPictures(page) {
       await page.evaluate(([n, b]) => window.__audit.bringPicture(n, b), [i, block]);
       await shoot();
       if (!(await page.evaluate((n) => window.__audit.picturesLeft().includes(n), i))) { measured = true; break; }
+    }
+    // One the page hides while someone reads down (the phone's shortcuts
+    // button) comes back on the way up, as it does for a person.
+    if (!measured && (await page.evaluate((n) => window.__audit.pictureHidden(n), i))) {
+      await page.evaluate(() => window.scrollBy({ top: -240, behavior: "instant" }));
+      await shoot();
+      measured = !(await page.evaluate((n) => window.__audit.picturesLeft().includes(n), i));
     }
     if (!measured) await page.evaluate((n) => window.__audit.pictureMissed(n), i);
   }
