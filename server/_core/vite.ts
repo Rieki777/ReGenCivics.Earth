@@ -16,6 +16,7 @@ import { applyUpShell, getUpPageContent, UP_OG_IMAGE } from "./up-crawler";
 import { upUpgradeShare } from "../lib/upUpgradeShare";
 import { startUpWords, upWordsForPage } from "../lib/upWords";
 import { upFirstPaintHtml } from "./up-first-paint";
+import { withFirstSign } from "./first-sign";
 import { hubFirstPaintHeadScript, hubFirstPaintHtml, startAppAfterFirstPaint } from "./hub-first-paint";
 import { COOKIE_NAME } from "@shared/const";
 import { isUpPage, upPageIsPersonal } from "@shared/upMeta";
@@ -613,9 +614,12 @@ export function serveStatic(app: Express) {
         ? withHubFirstPaint(injected, hubFirstPaint)
         : injected;
     // The picture behind the page's first words, asked for along with the page.
-    const first = upPath === null && !isCoreHost(_req.headers.host) && !isNotFound ? firstPictureTag(reqPath, { signedIn: hasSession }) : "";
+    const hub = upPath === null && !isCoreHost(_req.headers.host);
+    const first = hub && !isNotFound ? firstPictureTag(reqPath, { signedIn: hasSession }) : "";
     const withPicture = first ? shaped.replace("</title>", () => `</title>\n    ${first}`) : shaped;
-    const withContent = crawlerContent ? injectCrawlerContent(withPicture, crawlerContent) : withPicture;
+    // Something to see within a second, where the page itself isn't drawn here.
+    const withSign = hub && !hubFirstPaint ? withFirstSign(withPicture, String(_req.headers["user-agent"] ?? "")) : withPicture;
+    const withContent = crawlerContent ? injectCrawlerContent(withSign, crawlerContent) : withSign;
 
     // Per-request CSP nonce substitution. Same applyNonce helper used
     // by the dedicated /offline.html and / handlers above.

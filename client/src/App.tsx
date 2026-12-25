@@ -52,6 +52,8 @@ const HarvestCaptureModal = lazy(() => import("./components/HarvestCaptureModal"
 const MobileMoreMenu = lazy(() => import("./components/mobile/MobileMoreMenu").then(m => ({ default: m.MobileMoreMenu })));
 const SiteFooter = lazy(() => import("./components/SiteFooter"));
 import { AfterPageIdle } from "./components/AfterPageIdle";
+import { PageIsHere } from "./components/PageIsHere";
+import { firstScreenFirst } from "./lib/firstScreen";
 import { HARVEST_CAPTURE_EVENT } from "./components/harvestCaptureEvent";
 import { endFirstPaintMode, removeHubFirstPaint } from "./lib/firstPaint";
 import { StructuredData } from "./components/StructuredData";
@@ -323,6 +325,7 @@ function EB({ children }: { children: ReactNode }) {
     <ErrorBoundary>
       <Suspense fallback={<PageLoader />}>
         {children}
+        <PageIsHere />
       </Suspense>
     </ErrorBoundary>
   );
@@ -597,6 +600,8 @@ function MainApp() {
     endFirstPaintMode();
     removeHubFirstPaint();
   }, [location, firstLocation]);
+  // In the frame a page is put in, before it is drawn.
+  useLayoutEffect(() => firstScreenFirst(), [location]);
   const adminMode = isAdminRoute(location);
   // Admin pages and live session boards both drop the site chrome.
   const bareMode = adminMode || isSessionBoardRoute(location);
@@ -726,6 +731,7 @@ function CoreShell() {
         <Toaster />
         <Suspense fallback={<TaoSpinner size={72} fullPage={true} />}>
           <CoreApp />
+          <PageIsHere />
         </Suspense>
       </TooltipProvider>
     </ErrorBoundary>
@@ -756,6 +762,7 @@ function UpShell({ base }: { base: string }) {
         <Toaster />
         <Suspense fallback={<div style={{ minHeight: "100vh", background: "#0b0420" }} aria-hidden="true" />}>
           <UpApp base={base} />
+          <PageIsHere />
         </Suspense>
       </TooltipProvider>
     </ErrorBoundary>

@@ -9,7 +9,7 @@
  * well over a second (STEERING.md section 13).
  */
 import { useState, useEffect, useCallback, ReactNode } from "react";
-import { TaoSpinner } from "./TaoSpinner";
+import { TaoSpinner, quoteShownFor } from "./TaoSpinner";
 import { useFirstPaint } from "@/lib/firstPaint";
 
 const QUOTE_SEEN_KEY = "hero-quote-seen";
@@ -94,9 +94,10 @@ function HeroQuoteLoader({
     return () => { mounted = false; clearTimeout(safety); };
   }, [images]);
 
-  // Minimum display time so the spinner doesn't flash
+  // Minimum display time so the spinner doesn't flash. The quote may have been
+  // up already while the page's own code was on its way; that time counts.
   useEffect(() => {
-    const timer = setTimeout(() => setMinTimeElapsed(true), minDisplayTime);
+    const timer = setTimeout(() => setMinTimeElapsed(true), Math.max(0, minDisplayTime - quoteShownFor()));
     return () => clearTimeout(timer);
   }, [minDisplayTime]);
 
@@ -128,10 +129,13 @@ function HeroQuoteLoader({
 
   return (
     <>
-      {/* Loading screen - removed from DOM after fade to free GPU layers */}
+      {/* Loading screen - removed from DOM after fade to free GPU layers.
+          It looks like App.tsx's PageLoader, which it follows, and stands in
+          the same place: under the 65px header, the quote half a screen
+          further down. The header and the phone's bar stay in reach over it. */}
       {!loaderDismissed && (
         <div
-          className={`fixed inset-0 z-[9999] bg-[#0d2818] flex items-center justify-center transition-opacity duration-700 ${
+          className={`fixed inset-x-0 top-0 h-screen pt-[130px] z-40 bg-gradient-to-b from-[#0d2818] to-[#1a472a] flex items-center justify-center transition-opacity duration-700 ${
             revealed ? "opacity-0 pointer-events-none" : "opacity-100"
           }`}
           onTransitionEnd={() => {

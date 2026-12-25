@@ -6,7 +6,7 @@ import { useState, useEffect } from "react";
 import { SeedOfLifeSpinner } from "./SeedOfLifeSpinner";
 
 // Curated quotes relevant to regeneration, nature, and growth
-const taoQuotes = [
+export const taoQuotes = [
   // Tao Te Ching
   { text: "Nature does not hurry, yet everything is accomplished.", attribution: "Tao Te Ching, ch. 15" },
   { text: "A journey of a thousand miles begins with a single step.", attribution: "Tao Te Ching, ch. 64" },
@@ -88,8 +88,83 @@ const taoQuotes = [
   { text: "What we are doing to the forests of the world is but a mirror reflection of what we are doing to ourselves.", attribution: "Mahatma Gandhi" },
 ];
 
+type TaoQuote = (typeof taoQuotes)[number];
+
 function getRandomQuote() {
   return taoQuotes[Math.floor(Math.random() * taoQuotes.length)];
+}
+
+/**
+ * The quote on screen, and since when. One spinner often hands over to the
+ * next: a page's code arrives, and its painting or its data is still on the
+ * way. Each drew a quote of its own, so the first one was gone before anybody
+ * could read it (2026-12-25).
+ */
+const onScreen = { quote: null as TaoQuote | null, since: 0, gone: 0, spinners: 0 };
+const HANDOVER_MS = 400;
+
+/** The very first one came with the page (server/_core/first-sign.tsx). The app's first drawing takes its place. */
+export const FIRST_QUOTE_ID = "first-quote";
+const first = typeof document === "undefined" ? null : document.getElementById(FIRST_QUOTE_ID);
+if (first) {
+  onScreen.quote = taoQuotes[Number(first.dataset.quote)] ?? null;
+  onScreen.since = performance.getEntriesByType?.("paint")[0]?.startTime ?? 0;
+}
+
+function stillOnScreen(): boolean {
+  return onScreen.quote !== null && (onScreen.spinners > 0 || !!first?.isConnected || performance.now() - onScreen.gone < HANDOVER_MS);
+}
+
+function quoteToShow() {
+  if (!stillOnScreen()) {
+    onScreen.quote = getRandomQuote();
+    onScreen.since = performance.now();
+  }
+  return onScreen.quote!;
+}
+
+/** How long the quote on screen has been there, through however many spinners. 0 when there is none. */
+export function quoteShownFor(): number {
+  return stillOnScreen() ? performance.now() - onScreen.since : 0;
+}
+
+/**
+ * What a wait looks like: the turning seed over a quote. The server draws the
+ * first one before any stylesheet has come, so all of its look is written on
+ * the elements, and its letters are ones every device has: a quote in a font
+ * that is still on its way would change its shape under the reader's eyes.
+ */
+const SERIF = 'Georgia, "Iowan Old Style", "Times New Roman", serif';
+/** Heard, not seen: a quote out of nowhere tells a screen reader user nothing about the wait. */
+const HEARD = { position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" } as const;
+export function SeedAndQuote({ size, quote, showQuote = true, faded = false, onFaded }: {
+  size: number;
+  quote: TaoQuote;
+  showQuote?: boolean;
+  faded?: boolean;
+  onFaded?: () => void;
+}) {
+  const fade = { opacity: faded ? 0 : 1, transition: "opacity 300ms" };
+  return (
+    <>
+      <span style={HEARD}>Loading. </span>
+      <div style={{ color: "#7dd87d", margin: "0 auto 20px" }}><SeedOfLifeSpinner size={size} /></div>
+      {showQuote && (
+        // One width and no padding: the stylesheet measures boxes the other way, and the lines would break anew as it arrives.
+        <div style={{ width: "min(352px, calc(100vw - 48px))", margin: "0 auto" }}>
+          <p
+            style={{ ...fade, margin: 0, color: "rgba(255,255,255,0.88)", font: `italic 400 17px/1.6 ${SERIF}` }}
+            onTransitionEnd={onFaded}
+          >
+            "{quote.text}"
+          </p>
+          <p style={{ ...fade, margin: "10px 0 0", color: "#9de89d", font: `400 13px/1.4 ${SERIF}`, letterSpacing: "0.04em" }}>
+            {quote.attribution}
+          </p>
+        </div>
+      )}
+    </>
+  );
 }
 
 interface TaoSpinnerProps {
@@ -105,9 +180,18 @@ export function TaoSpinner({
   showQuote = true,
   fullPage = true
 }: TaoSpinnerProps) {
-  const [quote, setQuote] = useState(getRandomQuote);
+  const [quote, setQuote] = useState(() => (showQuote ? quoteToShow() : getRandomQuote()));
   const [nextQuote, setNextQuote] = useState<typeof quote | null>(null);
   const [phase, setPhase] = useState<"visible" | "fading-out" | "fading-in">("visible");
+
+  useEffect(() => {
+    if (!showQuote) return;
+    onScreen.spinners += 1;
+    return () => {
+      onScreen.spinners -= 1;
+      onScreen.gone = performance.now();
+    };
+  }, [showQuote]);
 
   // Rotate quotes every 5 seconds with clean phase-based transitions.
   // Uses a single interval with phase tracking instead of nested setTimeout,
@@ -132,6 +216,8 @@ export function TaoSpinner({
   const handleTransitionEnd = () => {
     if (phase === "fading-out" && nextQuote) {
       setQuote(nextQuote);
+      onScreen.quote = nextQuote;
+      onScreen.since = performance.now();
       setNextQuote(null);
       setPhase("fading-in");
     } else if (phase === "fading-in") {
@@ -139,30 +225,11 @@ export function TaoSpinner({
     }
   };
 
-  const opacity = phase === "fading-out" ? "opacity-0" : "opacity-100";
-
   // data-loading lets harness/perf-live.mjs tell a page that is still loading
   // from one that is ready.
   const content = (
     <div className={`text-center ${className}`} data-loading="">
-      <SeedOfLifeSpinner size={size} className="text-[#7dd87d] mx-auto mb-5" />
-      {showQuote && (
-        <div className="max-w-sm mx-auto px-4">
-          <p
-            className={`text-white/80 text-sm italic leading-relaxed transition-opacity duration-300 ${opacity}`}
-            style={{ fontFamily: "var(--font-body)" }}
-            onTransitionEnd={handleTransitionEnd}
-          >
-            "{quote.text}"
-          </p>
-          <p
-            className={`text-[#7dd87d]/75 text-xs mt-2 transition-opacity duration-300 ${opacity}`}
-            style={{ fontFamily: "var(--font-accent)" }}
-          >
-            {quote.attribution}
-          </p>
-        </div>
-      )}
+      <SeedAndQuote size={size} quote={quote} showQuote={showQuote} faded={phase === "fading-out"} onFaded={handleTransitionEnd} />
     </div>
   );
 

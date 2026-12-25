@@ -489,7 +489,7 @@ export default function Team() {
       </section>
 
       {/* Roles Cards: Toggle + Game & Fund Role Cards */}
-      <section className="py-20 px-4">
+      <section className="below-first-screen py-20 px-4">
         <div className="container mx-auto max-w-6xl">
           {/* Segmented toggle */}
           <div className="flex justify-center mb-8" role="tablist" aria-label="Role view selector">
@@ -608,7 +608,7 @@ export default function Team() {
       </section>
 
       {/* Two Sides: How the Roles Work Together narrative */}
-      <section className="py-20 px-4">
+      <section className="below-first-screen py-20 px-4">
         <div className="container mx-auto max-w-6xl">
           <div className="text-center mb-10">
             <div className="inline-flex items-center gap-2 bg-[#0d2818]/70 px-4 py-2 rounded-full mb-4 border border-[#d4a574]/50">
@@ -679,7 +679,7 @@ export default function Team() {
       <HowToApplySection />
 
       {/* Regenerative Ikigai */}
-      <section className="py-20 px-4 bg-[#0d2818]">
+      <section className="below-first-screen py-20 px-4 bg-[#0d2818]">
         <div className="container mx-auto max-w-5xl">
           <div className="text-center mb-8">
             <h2 className="text-4xl font-bold text-white mb-4" style={{ fontFamily: 'var(--font-display)' }}>
@@ -714,7 +714,7 @@ export default function Team() {
       </section>
 
       {/* Core Values */}
-      <section className="py-20 px-4 bg-[#0d2818]">
+      <section className="below-first-screen py-20 px-4 bg-[#0d2818]">
         <div className="container mx-auto max-w-5xl">
           <div className="text-center mb-12">
             <h2 className="text-4xl font-bold text-white mb-4" style={{ fontFamily: 'var(--font-display)' }}>
@@ -744,7 +744,7 @@ export default function Team() {
       </section>
 
       {/* 5 Archetypal Contributions - Now Clickable */}
-      <section className="py-20 px-4 bg-[#0d2818]">
+      <section className="below-first-screen py-20 px-4 bg-[#0d2818]">
         <div className="container mx-auto max-w-5xl">
           <div className="text-center mb-12">
             <h2 className="text-4xl font-bold text-white mb-4" style={{ fontFamily: 'var(--font-display)' }}>
@@ -774,7 +774,7 @@ export default function Team() {
       <SeasonScorecardSection />
 
       {/* Key Principles */}
-      <section className="py-20 px-4 bg-[#0d2818]">
+      <section className="below-first-screen py-20 px-4 bg-[#0d2818]">
         <div className="container mx-auto max-w-4xl">
           <div className="text-center mb-12">
             <h2 className="text-4xl font-bold text-white mb-4" style={{ fontFamily: 'var(--font-display)' }}>
@@ -827,7 +827,7 @@ export default function Team() {
       </section>
 
       {/* Transparent Governance Section (migrated from old homepage) */}
-      <section className="py-20 px-4 bg-gradient-to-b from-[#1a472a] to-[#0d2818]">
+      <section className="below-first-screen py-20 px-4 bg-gradient-to-b from-[#1a472a] to-[#0d2818]">
         <div className="container mx-auto max-w-4xl text-center">
           <AnimatedSection animation="slide-up">
             <div
@@ -916,7 +916,7 @@ export default function Team() {
       </section>
 
       {/* CTA */}
-      <section className="py-20 px-4 bg-gradient-to-b from-[#0d2818] to-[#1a472a]">
+      <section className="below-first-screen py-20 px-4 bg-gradient-to-b from-[#0d2818] to-[#1a472a]">
         <div className="container mx-auto max-w-3xl text-center">
           <h2 className="text-4xl font-bold text-white mb-6" style={{ fontFamily: 'var(--font-display)' }}>
             Ready to <span className="text-[#7dd87d]">Explore</span>?
