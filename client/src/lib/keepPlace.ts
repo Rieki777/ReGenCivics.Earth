@@ -1,19 +1,24 @@
 /**
- * A page that is loaded again opens where it was left, as any page of the web
- * does. The browser tries, but before our page is there to go back to: Chrome
- * went as far down as the loading screen (145px), and the app then sent it to
- * its top. So the place is written down as a page is left, and the page goes
- * back to it as it is put in.
+ * A page opens where it was left, as any page of the web does: loaded again,
+ * come back to from another site, and on Back and Forward between our own
+ * pages. The browser tries, but before our page is there to go back to:
+ * Chrome went as far down as the loading screen (145px), and the app then sent
+ * it to its top. So the place is written down as a page is left, and the page
+ * goes back to it as it is put in.
  *
  * The place is the first words on the screen and where they stood. A number
  * alone misses them in a blog post, whose pictures further up haven't loaded
- * again yet. The number is there for a page that has changed since.
+ * again yet, and on a slow line, where the site's letters may come after
+ * somebody has left: then every line above breaks differently, and Back to
+ * /season2 stood 466px off (2026-12-25). The number is there for a page that
+ * has changed since.
  *
- * It counts for a reload and for coming back from another site, whoever asked.
  * After every release open tabs load again by themselves
- * (ServiceWorkerRegister), and readers lost their place each time (2026-12-25).
+ * (ServiceWorkerRegister), and readers lost their place each time.
  */
-const KEY = "regen-kept-place";
+const KEY = "regen-kept-places";
+/** How many pages back we remember. */
+const MOST = 20;
 /**
  * How long we wait for the page to be tall enough, and how long it is brought
  * back to its place while pictures and fonts still change its height. Both
@@ -32,6 +37,20 @@ export const isReading = (): boolean => onScreen() && screensDown() > 0.8;
 
 interface Place { path: string; y: number; words?: { n: number; mark: number; top: number } }
 
+/**
+ * The browser's own name for a step in its history, the same after a reload.
+ * One page can be there twice, read to different places. A browser without
+ * such names gets the address, whose last visit counts.
+ */
+const stepNow = (): string =>
+  (window as { navigation?: { currentEntry?: { key?: string } | null } }).navigation?.currentEntry?.key || window.location.pathname;
+
+/** Where each page was left, by its step. */
+let places = new Map<string, Place>();
+/** The page on screen, and its step: the address moves on before the page does. */
+let shown = { step: "", path: "" };
+let backOrForward = false;
+
 const passages = () => document.querySelectorAll<HTMLElement>("main :is(p, li, h2, h3)");
 const start = (el: Element) => (el.textContent ?? "").trim().slice(0, 60);
 /** A number to know the words by. Not the words: they can be somebody's message. */
@@ -46,21 +65,59 @@ function firstWords(): Place["words"] {
   return undefined;
 }
 
-/** As the page is left ("pagehide"). Near its top there is no place to keep. */
-export function keepPlace(): void {
-  try {
-    if (screensDown() > 0.3) sessionStorage.setItem(KEY, JSON.stringify({ path: window.location.pathname, y: Math.round(window.scrollY), words: firstWords() } satisfies Place));
-    else sessionStorage.removeItem(KEY);
-  } catch { /* storage is blocked: the page opens at its top */ }
+/** Writes down where the page on screen is left. Near its top there is no place to keep. */
+function keepPlace(): void {
+  places.delete(shown.step);
+  if (screensDown() > 0.3) places.set(shown.step, { path: shown.path, y: Math.round(window.scrollY), words: firstWords() });
 }
+
+/** A page has been put in (App.tsx, before it is drawn). */
+export function pageIsShown(): void {
+  shown = { step: stepNow(), path: window.location.pathname };
+}
+
+/** The last move was Back or Forward, and not a link. */
+export const cameBack = (): boolean => backOrForward;
+
+/**
+ * Listens for people leaving a page: by a link or Back (the router's own
+ * events, heard before it changes the page), or by leaving the site. Called as
+ * the app starts, and again only by tests.
+ */
+export function watchPlaces(): () => void {
+  try {
+    places = new Map(JSON.parse(sessionStorage.getItem(KEY) ?? "[]") as [string, Place][]);
+  } catch { places = new Map(); }
+  pageIsShown();
+  const moved = (event: Event) => {
+    backOrForward = event.type === "popstate";
+    // Another tab or section of the same page: the page stays, under a new step.
+    if (window.location.pathname === shown.path) pageIsShown();
+    else keepPlace();
+  };
+  const left = () => {
+    keepPlace();
+    try {
+      sessionStorage.setItem(KEY, JSON.stringify([...places].slice(-MOST)));
+    } catch { /* storage is blocked: a page that is loaded again opens at its top */ }
+  };
+  window.addEventListener("pushState", moved);
+  window.addEventListener("popstate", moved, { capture: true });
+  window.addEventListener("pagehide", left);
+  return () => {
+    window.removeEventListener("pushState", moved);
+    window.removeEventListener("popstate", moved, { capture: true });
+    window.removeEventListener("pagehide", left);
+  };
+}
+if (typeof window !== "undefined") watchPlaces();
 
 /** The place this page was left at, once. */
 function takePlace(): Place | null {
-  try {
-    const kept = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Place | null;
-    sessionStorage.removeItem(KEY);
-    return kept?.path === window.location.pathname && typeof kept.y === "number" ? kept : null;
-  } catch { return null; }
+  const step = stepNow();
+  const kept = places.get(step);
+  places.delete(step);
+  return kept?.path === window.location.pathname && typeof kept.y === "number" ? kept : null;
 }
 
 /** How far down the page the kept words want it now. */
@@ -80,16 +137,20 @@ export function goBackToPlace(): (() => void) | null {
   const place = takePlace();
   if (!place || typeof ResizeObserver === "undefined") return null;
   let there = false;
+  let stopped = false;
   let timer = 0;
   const go = () => {
+    if (stopped) return;
     const y = wantedAt(place);
     const furthest = document.documentElement.scrollHeight - window.innerHeight;
     // A page may come back a little shorter (a banner fewer). Its foot is near
     // enough then, but not the foot of a waiting screen.
     const near = furthest >= y - window.innerHeight / 2 && !document.querySelector(".loading-placeholder, [data-loading]");
     if (furthest >= y - 1 || near) {
-      window.scrollTo({ top: Math.min(y, furthest), behavior: "instant" });
-      if (!there) { there = true; count(); }
+      const to = Math.max(0, Math.min(y, furthest));
+      if (Math.abs(window.scrollY - to) > 1) window.scrollTo({ top: to, behavior: "instant" });
+      // The browser goes back as well, by pixels, in the next frame at the latest.
+      if (!there) { there = true; count(); requestAnimationFrame(go); }
     }
   };
   /** From when it is on screen: a while to get there, and then a while to stay. */
@@ -101,6 +162,7 @@ export function goBackToPlace(): (() => void) | null {
   const theirs = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
   const grows = new ResizeObserver(go);
   function stop() {
+    stopped = true;
     grows.disconnect();
     window.clearTimeout(timer);
     document.removeEventListener("visibilitychange", seen);
