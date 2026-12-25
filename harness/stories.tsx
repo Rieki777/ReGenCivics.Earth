@@ -4599,6 +4599,21 @@ export const STORIES: Record<string, Story> = {
     },
     render: () => <div className="-m-6"><ThreadPage /></div>,
   },
+  /** A thread with a link in it, and one in a reply: their cards on white. No story had a link or a card, so pale green and pale grey on white went by (2026-12-25). */
+  "community-thread-link": {
+    title: "/community/post/7: a thread with a link, and its card",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["forum.postById"] = { ...OWN_THREAD, content: `${OWN_THREAD.content} What we did last year: https://example.org/seed-swap` };
+      mockData["forum.replies"] = [{ ...THREAD_REPLIES[0], content: "We wrote ours down too: https://www.example.org/beans" }];
+      mockData["forum.fetchLinkPreview"] = {
+        title: "A seed swap in one afternoon: tables, labels and what to do with the squash nobody takes home",
+        description: "How forty people found new homes for three hundred jars, and what we would do differently next spring.",
+        image: null, siteName: null, url: "https://example.org/seed-swap",
+      };
+    },
+    render: () => <div className="-m-6"><ThreadPage /></div>,
+  },
   /** The thread with a reply's More menu open, its flag choices in words (audit.mjs opens it). */
   "community-reply-flag": {
     title: "/community/post/7: flagging a reply",
