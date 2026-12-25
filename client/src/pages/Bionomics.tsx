@@ -445,7 +445,7 @@ function P2PFoodEconomyImage() {
       </figure>
       <figure className="max-w-md mx-auto opacity-80">
         <img
-          src="/images/economy/p2p-food-system-2017.webp"
+          {...pictureSet("/images/economy/p2p-food-system-2017.webp", { phone: "300px", computer: "448px" })}
           alt="The original 2017 sketch that started the idea: grower, courier, cook, eater, neighbor cycling back to the grower with $ReGen moving alongside the food."
           className="w-full rounded-lg"
           loading="lazy"
