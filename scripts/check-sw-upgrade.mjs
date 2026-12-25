@@ -867,7 +867,17 @@ try {
 
   // ── 3. The deploy, and the visitor comes back ─────────────────────────────
   if (LIVE) await goLive();
-  else await serve(NEW, "new");
+  else {
+    await serve(NEW, "new");
+    // A change that reaches none of the browser's files leaves the worker as it
+    // was, and nothing takes over: five updates of server packages "failed"
+    // here that way (2026-12-25). A comment makes it a new worker, as in step 5.
+    const worker = (build) => fs.readFileSync(path.join(build, "dist", "public", "sw.js"), "utf8");
+    if (worker(OLD) === worker(NEW)) {
+      deploys++;
+      note("this change reaches none of the browser's files, so the new worker differs by a comment");
+    }
+  }
   phase = "upgrade";
   const fromUpgrade = requests.length;
   const reloaded = home.waitForEvent("load", { timeout: 120_000 }).then(() => true, () => false);
