@@ -475,7 +475,7 @@ describe("a link in a letter from the ship", () => {
     expect(text()).toContain("You're still on the list. Please open the link again in a few minutes.");
     answers["ship.crewList.unsubscribe"] = () => new Refused("BAD_REQUEST", "The token is too short.");
     await show(<ShipCrewListAction mode="unsubscribe" />);
-    expect(text()).toContain("We couldn't find that link.");
+    expect(text()).toContain("That link isn't on the list.");
   });
 });
 
