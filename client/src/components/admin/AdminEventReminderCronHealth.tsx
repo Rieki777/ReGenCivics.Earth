@@ -100,13 +100,13 @@ export function AdminEventReminderCronHealth({
         <span className={`text-xs font-medium ${badge.className}`}>
           {badge.text}
         </span>
-        <span className="text-xs text-[#1a472a]/65 tabular-nums">
+        <span className="text-xs text-[#1a472a]/80 tabular-nums">
           Next: {formatWhen(data.nextCronAt)}
         </span>
-        <span className="text-xs text-[#1a472a]/65 tabular-nums">
+        <span className="text-xs text-[#1a472a]/80 tabular-nums">
           Last OK: {data.lastCronOkAt ? formatWhen(data.lastCronOkAt) : "not tracked yet"}
         </span>
-        <span className="text-xs text-[#1a472a]/65 tabular-nums">
+        <span className="text-xs text-[#1a472a]/80 tabular-nums">
           Last delivery: {data.lastDeliveryAt ? formatWhen(data.lastDeliveryAt) : "none yet"}
         </span>
       </div>
@@ -124,35 +124,35 @@ export function AdminEventReminderCronHealth({
         <p className={`font-semibold ${badge.className}`}>{badge.text}</p>
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
           <div>
-            <dt className="text-white/45">CRON_SECRET</dt>
+            <dt className="text-white/70">CRON_SECRET</dt>
             <dd className="text-white/85">{data.cronSecretConfigured ? "set" : "missing"}</dd>
           </div>
           <div>
-            <dt className="text-white/45">Schedule</dt>
+            <dt className="text-white/70">Schedule</dt>
             <dd className="text-white/85 font-mono">
-              {data.scheduleCron} <span className="text-white/50">(UTC)</span>
+              {data.scheduleCron} <span className="text-white/70">(UTC)</span>
             </dd>
           </div>
           <div>
-            <dt className="text-white/45">In-process sweep</dt>
+            <dt className="text-white/70">In-process sweep</dt>
             <dd className="text-white/85">every {data.inProcessSweepMinutes} minutes</dd>
           </div>
           <div>
-            <dt className="text-white/45">Endpoint</dt>
+            <dt className="text-white/70">Endpoint</dt>
             <dd className="text-white/85 font-mono break-all">POST {data.endpoint}</dd>
           </div>
           <div>
-            <dt className="text-white/45">HTTP cron service</dt>
+            <dt className="text-white/70">HTTP cron service</dt>
             <dd className="text-white/85">None in production. The in-process sweep covers auto-reminder offsets.</dd>
           </div>
           <div>
-            <dt className="text-white/45">Last cron success</dt>
+            <dt className="text-white/70">Last cron success</dt>
             <dd className="text-white/85 tabular-nums">
               {data.lastCronOkAt ? formatWhen(data.lastCronOkAt) : "not tracked yet"}
             </dd>
           </div>
           <div>
-            <dt className="text-white/45">Last delivery</dt>
+            <dt className="text-white/70">Last delivery</dt>
             <dd className="text-white/85 tabular-nums">
               {data.lastDeliveryAt
                 ? formatWhen(data.lastDeliveryAt)
@@ -160,11 +160,11 @@ export function AdminEventReminderCronHealth({
             </dd>
           </div>
           <div>
-            <dt className="text-white/45">Enabled auto-reminders</dt>
+            <dt className="text-white/70">Enabled auto-reminders</dt>
             <dd className="text-white/85 tabular-nums">{data.enabledAutoReminderEvents}</dd>
           </div>
         </dl>
-        <p className="text-white/45 pt-1">{data.scheduleNote}</p>
+        <p className="text-white/70 pt-1">{data.scheduleNote}</p>
       </CardContent>
     </Card>
   );

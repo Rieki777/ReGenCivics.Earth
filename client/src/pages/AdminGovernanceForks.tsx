@@ -160,7 +160,7 @@ export default function AdminGovernanceForks() {
         <div className="container px-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-center gap-3 md:gap-4">
-              <Link href="/admin" className="text-white/80 hover:text-white" aria-label="Back to admin dashboard">
+              <Link href="/admin" className="inline-flex h-11 w-11 items-center justify-center rounded-full text-white/80 hover:text-white" aria-label="Back to admin dashboard">
                 <ArrowLeft className="w-5 h-5" />
               </Link>
               <GitFork className="w-8 h-8 md:w-10 md:h-10 flex-shrink-0" />
@@ -447,7 +447,7 @@ export default function AdminGovernanceForks() {
           </div>
         )}
 
-        <p className="text-xs text-[#1a472a]/60">
+        <p className="text-xs text-[#1a472a]/80">
           Deliveries retry automatically with backoff (5 min doubling, capped at 6 h) on every incoming on-chain
           event. "Flush queue" retries everything whose backoff has elapsed; rows still inside their window are
           reported as waiting, not silently skipped.

@@ -16,7 +16,7 @@ import { useLocation } from "wouter";
 import { ArrowUp } from "lucide-react";
 import { onFirstPage, openedAtItsTop } from "@/lib/firstPage";
 import { useFirstPaint } from "@/lib/firstPaint";
-import { goBackToPlace, keepPlace } from "@/lib/keepPlace";
+import { cameBack, goBackToPlace } from "@/lib/keepPlace";
 
 /** How long a page opened at a section goes back to it when its height changes. */
 const HOLD_MS = 5_000;
@@ -52,10 +52,10 @@ export function ScrollToTop() {
   // the top of the page (9 of 9 on a slow phone, same day).
   useEffect(() => {
     const hash = typeof window !== "undefined" ? window.location.hash : "";
-    // Loaded again, or come back to from another site: to the words that were
-    // left. A drawn page as well: it is shorter than the whole one, so the
-    // browser got no further down the home page than 296px.
-    const stay = onFirstPage() && !openedAtItsTop() ? goBackToPlace() : null;
+    // Loaded again, or come back to, from here or from another site: to the
+    // words that were left. A drawn page as well: it is shorter than the whole
+    // one, so the browser got no further down the home page than 296px.
+    const stay = (onFirstPage() ? !openedAtItsTop() : cameBack()) ? goBackToPlace() : null;
     if (stay) {
       alreadyThere.current = false;
       return stay;
@@ -121,11 +121,6 @@ export function ScrollToTop() {
     }
     if (!(onFirstPage() && openedAtItsTop())) window.scrollTo({ top: 0, behavior: "instant" });
   }, [location]);
-
-  useEffect(() => {
-    window.addEventListener("pagehide", keepPlace);
-    return () => window.removeEventListener("pagehide", keepPlace);
-  }, []);
 
   // Show the button once the page has scrolled past 500px. A marker covering
   // the top 500px of the page tells us through an IntersectionObserver, so

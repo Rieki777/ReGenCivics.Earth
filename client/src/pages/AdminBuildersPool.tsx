@@ -114,7 +114,7 @@ export default function AdminBuildersPool() {
             <p className="text-sm">
               <span className="text-2xl font-semibold">{fmt(poolVariable.value)}</span> $ReGen per lunar cycle
               {poolVariable.minValue !== null && poolVariable.maxValue !== null ? (
-                <span className="opacity-60">
+                <span className="opacity-80">
                   {" "}(allowed {fmt(poolVariable.minValue)} to {fmt(poolVariable.maxValue)})
                 </span>
               ) : null}

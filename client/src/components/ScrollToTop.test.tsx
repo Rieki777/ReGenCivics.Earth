@@ -4,6 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/react";
+import { pageIsShown } from "@/lib/keepPlace";
 import { ScrollToTop } from "./ScrollToTop";
 
 let grow: (() => void) | null = null;
@@ -66,6 +67,7 @@ describe("as the app starts", () => {
     section();
     Object.defineProperty(document.documentElement, "scrollHeight", { value: 9_000, configurable: true });
     const { unmount } = render(<ScrollToTop />);
+    pageIsShown();
     Object.defineProperty(window, "scrollY", { value: 3_000, configurable: true });
     window.dispatchEvent(new Event("pagehide"));
     unmount();
@@ -76,6 +78,33 @@ describe("as the app starts", () => {
     render(<ScrollToTop />);
     expect(vi.mocked(window.scrollTo).mock.calls).toEqual([[{ top: 3_000, behavior: "instant" }]]);
     expect(jump).not.toHaveBeenCalled();
+  });
+
+  it("Back goes to where the page was left, and a link to its top", async () => {
+    arrivedBy("navigate");
+    vi.resetModules();
+    const { leaveFirstPage } = await import("@/lib/firstPage");
+    const { pageIsShown: isShown } = await import("@/lib/keepPlace");
+    const { ScrollToTop: Fresh } = await import("./ScrollToTop");
+    Object.defineProperty(document.documentElement, "scrollHeight", { value: 9_000, configurable: true });
+    const go = (to: string, by: "pushState" | "popstate") => {
+      window.history.replaceState(null, "", to);
+      window.dispatchEvent(new Event(by));
+      Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+      leaveFirstPage();
+      isShown();
+      vi.mocked(window.scrollTo).mockClear();
+      cleanup();
+      render(<Fresh />);
+      return vi.mocked(window.scrollTo).mock.calls.map(([to]) => (to as unknown as ScrollToOptions).top);
+    };
+    isShown();
+    Object.defineProperty(window, "scrollY", { value: 3_000, configurable: true });
+    expect(go("/apply", "pushState")).toEqual([0]);
+    expect(go("/team", "popstate")).toEqual([3_000]);
+    Object.defineProperty(window, "scrollY", { value: 2_000, configurable: true });
+    go("/apply", "pushState");
+    expect(go("/team", "pushState")).toEqual([0]);
   });
 
   it("a page somebody goes to from a session board opens at its top, although all of this is new there", async () => {

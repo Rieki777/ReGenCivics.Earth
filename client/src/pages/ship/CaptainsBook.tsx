@@ -144,7 +144,7 @@ export default function CaptainsBook() {
   }
 
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO title="The Captain's Book" description="Your active-voyage hub aboard the ReGen Ship: the Shipwright, the maintenance log, crew roles, and the pre-sail checklist." url="/ship/voyage" />
       <ShipNavRow />
 

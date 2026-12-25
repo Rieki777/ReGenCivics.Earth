@@ -392,7 +392,7 @@ export default function BlogPost() {
           <AnimatedSection animation="slide-up">
             <button 
               onClick={() => setLocation('/blog')}
-              className="inline-flex items-center gap-2 min-h-6 pointer-coarse:min-h-11 text-white/90 hover:text-white mb-6 transition-colors"
+              className="inline-flex items-center gap-2 min-h-6 pointer-coarse:min-h-11 rounded-full bg-black/55 px-3 text-white hover:bg-black/70 mb-6 transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
               Back to Blog

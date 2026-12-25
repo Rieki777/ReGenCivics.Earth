@@ -55,7 +55,8 @@ const SiteFooter = lazy(() => import("./components/SiteFooter"));
 import { AfterPageIdle } from "./components/AfterPageIdle";
 import { PageIsHere } from "./components/PageIsHere";
 import { firstScreenFirst } from "./lib/firstScreen";
-import { justCameBack, leaveFirstPage, openedAtItsTop } from "./lib/firstPage";
+import { leaveFirstPage, openedAtItsTop } from "./lib/firstPage";
+import { pageIsShown } from "./lib/keepPlace";
 import { HARVEST_CAPTURE_EVENT } from "./components/harvestCaptureEvent";
 import { endFirstPaintMode, removeHubFirstPaint } from "./lib/firstPaint";
 import { StructuredData } from "./components/StructuredData";
@@ -594,11 +595,7 @@ function MainApp() {
   // In the frame a page is put in, before it is drawn.
   useLayoutEffect(() => {
     if (location !== firstLocation) leaveFirstPage();
-    // Firefox puts a reader who comes Back where they were, but no further down
-    // than the page it last measured goes, and that is the one they are
-    // leaving. Asked for the height, it measures this one (/land from /apply:
-    // 1,715px down instead of 5,000).
-    if (justCameBack()) void document.documentElement.scrollHeight;
+    pageIsShown();
   }, [location, firstLocation]);
   // The far sections wait on the page a visit begins with, and on no other:
   // held back on Back as well, /team put Safari's readers 7,700px from the
