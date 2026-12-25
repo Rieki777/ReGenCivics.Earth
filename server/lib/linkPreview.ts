@@ -9,7 +9,12 @@
  *
  * It replaced a package that brought a whole HTML parser and an HTTP client
  * along for four lines of a page's head (2026-12-25).
+ *
+ * A film on YouTube has its own way: YouTube keeps robots out with an empty
+ * page, "- YouTube", for most films when a server asks, and has a door for
+ * cards beside it.
  */
+import { extractYoutubeVideoId } from "../../shared/youtubeVideoId";
 import { assertSafeExternalUrl } from "../_core/ssrf";
 
 export type LinkPreview = {
@@ -144,10 +149,23 @@ export function previewFrom(html: string, url: string, page: string = url): Link
   };
 }
 
+/** Title, channel and still, from YouTube's own service for cards. Null for a film that is private or gone. */
+async function filmCard(film: string, url: string, signal: AbortSignal): Promise<LinkPreview | null> {
+  const page = encodeURIComponent(`https://www.youtube.com/watch?v=${film}`);
+  const res = await fetch(`https://www.youtube.com/oembed?format=json&url=${page}`, { signal, redirect: "error", headers: { accept: "application/json" } });
+  if (!res.ok) return null;
+  const card = (await res.json()) as { title?: unknown; author_name?: unknown; thumbnail_url?: unknown };
+  const text = (v: unknown) => (typeof v === "string" ? v : undefined);
+  const title = words(text(card.title), 300);
+  return title ? { title, description: words(text(card.author_name), 100), image: pictureAt(text(card.thumbnail_url), url), siteName: "YouTube", url } : null;
+}
+
 /** Never throws: a page that can't be read has an empty card, and the forum shows none. */
 export async function readLinkPreview(url: string): Promise<LinkPreview> {
   try {
     const signal = AbortSignal.timeout(WAIT_MS);
+    const film = extractYoutubeVideoId(url);
+    if (film) return (await filmCard(film, url, signal)) ?? nothing(url);
     const answer = await ask(url, signal);
     if (!answer) return nothing(url);
     const { res, at } = answer;
