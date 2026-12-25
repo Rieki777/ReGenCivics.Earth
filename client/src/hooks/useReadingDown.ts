@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 
 /**
- * True while someone reads down a page, past its first screen. A control that
+ * True while someone reads down a page, past its first screen (or the first
+ * third of a page too short to have one). A control that
  * floats over the page (the phone's shortcuts button) steps aside then, and
  * comes back at the top of the page and as soon as they scroll back up: the
  * back-to-top button's rule (ScrollToTop.tsx), the other way round.
@@ -20,7 +21,12 @@ export function useReadingDown(firstScreen = 400): boolean {
     let timer = 0;
     const judge = () => {
       const y = window.scrollY;
-      if (y <= firstScreen) setReadingDown(false);
+      // On a short page the top is the first third of what it scrolls. Miss
+      // that taught this: a short admin tab never scrolled past 400px, so the
+      // shortcuts button never stepped aside and sat over its last rows'
+      // buttons on phones (signed-in walk, 2026-12-25).
+      const top = Math.min(firstScreen, (document.documentElement.scrollHeight - window.innerHeight) / 3);
+      if (y <= top) setReadingDown(false);
       else if (y > last + 2) setReadingDown(true);
       else if (y < last - 2) setReadingDown(false);
       last = y;
