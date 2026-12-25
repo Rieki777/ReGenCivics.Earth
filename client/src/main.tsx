@@ -91,6 +91,7 @@ import App from "./App";
 import { ServiceWorkerRegister } from "./components/ServiceWorkerRegister";
 import { getLoginUrl } from "./const";
 import { askServer } from "@/lib/askServer";
+import { askForLetters } from "@/lib/siteLetters";
 import { sayWhenHeld } from "@/lib/pressFailed";
 import { queryDefaults } from "@/lib/queryDefaults";
 import { LanguageProvider } from "@/contexts/LanguageContext";
@@ -209,6 +210,7 @@ try {
 }
 
 function start() {
+  askForLetters(window.location.pathname);
   createRoot(document.getElementById("root")!).render(
     <trpc.Provider client={trpcClient} queryClient={queryClient}>
       <QueryClientProvider client={queryClient}>
