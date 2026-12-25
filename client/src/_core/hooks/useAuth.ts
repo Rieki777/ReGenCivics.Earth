@@ -1,4 +1,5 @@
 import { getLoginUrl } from "@/const";
+import { dropApplyCopy } from "@/lib/applyCopy";
 import { trpc } from "@/lib/trpc";
 import { TRPCClientError } from "@trpc/client";
 import { useCallback, useEffect, useMemo } from "react";
@@ -52,6 +53,7 @@ function useLegacyAuth(options?: UseAuthOptions) {
       }
       throw error;
     } finally {
+      dropApplyCopy();
       utils.auth.me.setData(undefined, null);
       await utils.auth.me.invalidate();
     }

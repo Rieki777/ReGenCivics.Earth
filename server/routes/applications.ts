@@ -154,19 +154,20 @@ export const applicationsRouter = router({
           "monthly",
           "2_3x_year",
           "yearly_plus"
-        ]).optional(),
+        ]).nullable().optional(),
         dietaryPatterns: z.string().optional(), // JSON array string
         additionalNotes: z.string().optional(),
-        latitude: z.number().optional(),
-        longitude: z.number().optional(),
+        // Null takes an answer back: the page sends a cleared field, and only what was changed.
+        latitude: z.number().nullable().optional(),
+        longitude: z.number().nullable().optional(),
         country: z.string().optional(),
         // Size + community metrics. The form always sent these; zod strips
         // unknown keys, so before this they were silently dropped (bug fix).
-        projectSizeHectares: z.number().optional(),
-        currentPeopleCount: z.number().optional(),
-        currentHouseholdCount: z.number().optional(),
-        intendedPeopleCount: z.number().optional(),
-        intendedHouseholdCount: z.number().optional(),
+        projectSizeHectares: z.number().nullable().optional(),
+        currentPeopleCount: z.number().nullable().optional(),
+        currentHouseholdCount: z.number().nullable().optional(),
+        intendedPeopleCount: z.number().nullable().optional(),
+        intendedHouseholdCount: z.number().nullable().optional(),
         mixedUse: z.string().optional(), // JSON array string
         // Conversation record from the Gardener companion on /apply. JSON array
         // of turns; capped well above the client's 60-turn ceiling.

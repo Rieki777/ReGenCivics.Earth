@@ -39,8 +39,10 @@ const signal = {
 
 /**
  * The page's own file couldn't be fetched. It comes by itself (ServiceWorkerRegister),
- * unless words somebody hasn't sent hold it: then it says so. The button opens
- * it in any case, because a browser can be wrong about having no signal.
+ * unless words somebody hasn't sent hold it: then it says so. A browser can be
+ * wrong about having no signal, so the button asks the server itself, and opens
+ * the page only when there is an answer. Opened without one, the browser's own
+ * error page took the site's place, and a half-written message with it.
  */
 function NoSignal() {
   const online = useSyncExternalStore(signal.subscribe, signal.here);
@@ -51,18 +53,32 @@ function NoSignal() {
     const timer = window.setInterval(look, 1000);
     return () => window.clearInterval(timer);
   }, []);
+  const [asked, setAsked] = useState<"not yet" | "asking" | "no answer">("not yet");
+  useEffect(() => setAsked("not yet"), [online]);
+  const open = async () => {
+    if (asked === "asking") return;
+    setAsked("asking");
+    // A server in trouble answers with an error page of its own, which is no better.
+    const there = await fetch(window.location.pathname + window.location.search, { method: "HEAD", cache: "no-store" }).then((answer) => answer.status < 500, () => false);
+    if (there) window.location.reload();
+    else setAsked("no answer");
+  };
   return (
     <section role="status" className="w-full min-h-[40vh] flex items-center justify-center bg-[#f0ebe3] px-4 py-16 text-center">
       <div className="max-w-md">
         <h2 className="text-2xl font-bold text-[#1a472a] mb-3" style={{ fontFamily: "var(--font-display)" }}>{online ? "The signal is back" : "No signal"}</h2>
         <p className="text-[#1a472a]">
-          {!online ? "This page opens by itself when the signal is back."
-            : held ? "You have words that aren't sent yet, so this page waits for them. Send them first, or open it now without them."
-            : "This page opens in a moment."}
+          {held ? `You have words that aren't sent yet, so this page waits for them. Send them ${online ? "first" : "when the signal is back"}, or open it without them.`
+            : online ? "This page opens in a moment."
+            : "This page opens by itself when the signal is back."}
         </p>
+        {asked !== "not yet" && (
+          <p className="mt-3 font-semibold text-[#1a472a]">{asked === "asking" ? "Asking the site…" : "There is still no answer from the site."}</p>
+        )}
         <button
           type="button"
-          onClick={() => window.location.reload()}
+          onClick={() => void open()}
+          aria-disabled={asked === "asking"}
           className="mt-6 inline-flex min-h-11 items-center rounded-full border border-[#1a472a] px-6 text-sm font-semibold text-[#1a472a] hover:bg-[#1a472a]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a472a]"
         >
           Open this page

@@ -9,7 +9,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FileUpload } from "@/components/FileUpload";
 import { DidNotLoad } from "@/components/DidNotLoad";
+import { useKeptAnswers } from "@/hooks/useKeptAnswers";
 import { readNow, useSavedRow } from "@/hooks/useSavedRow";
+import { dropApplyCopy, readApplyCopy, writeApplyCopy, type ApplyCopy } from "@/lib/applyCopy";
+import { parseCompanionTranscript } from "@shared/companionTranscript";
 import { pressFailedWords, quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { ProjectToolsPicker } from "@/components/ProjectToolsPicker";
@@ -85,19 +88,12 @@ type FormData = {
   documents: UploadedFile[];
 };
 
-const LS_KEY = 'regen_apply_draft';
-
-type LocalDraft = { data: Partial<FormData>; savedAt: number | null };
-
-function loadDraft(): LocalDraft | null {
-  try {
-    const raw = localStorage.getItem(LS_KEY);
-    if (!raw) return null;
-    const { _savedAt, ...data } = JSON.parse(raw);
-    // An empty form isn't a draft. One used to be kept for everybody who only looked.
-    if (Object.values(data).every(isBlank)) return null;
-    return { data, savedAt: typeof _savedAt === "number" ? _savedAt : null };
-  } catch { return null; }
+/** This browser's copy, when there is anything in it that the server hasn't. */
+function loadCopy(userId: number): ApplyCopy | null {
+  const copy = readApplyCopy(userId);
+  // An empty form isn't a draft. One used to be kept for everybody who only looked.
+  if (!copy || (copy.unsaved ? !copy.unsaved.length : Object.values(copy.answers).every(isBlank))) return null;
+  return copy;
 }
 
 /** Statuses the server refuses to change from /apply (LOCKED_APPLICATION_STATUSES). */
@@ -163,23 +159,44 @@ export function formDataFromApplication(app: Record<string, any>): FormData {
 const isBlank = (v: unknown) =>
   v === null || v === undefined || v === "" || v === 0 || (Array.isArray(v) && v.length === 0);
 
+/** The boxes with room for two answers. Needs and offers take 2,000 letters at most, so theirs aren't put together. */
+const LONG = new Set<keyof FormData>([
+  "vision", "teamDescription", "regenerativePractices", "governanceApproach", "communityEngagement",
+  "timeCommitment", "currentFunding", "fundingNeeds", "additionalNotes",
+]);
+const CREATE_WRITES: Partial<FormData> = { projectType: "early_stage", landStatus: "seeking", teamSize: 1 };
+/** Two answers to one question, the first on top, unless one holds the other already. */
+const bothOf = (first: string, second: string) =>
+  first.includes(second.trim()) ? first : second.includes(first.trim()) ? second : `${first.trimEnd()}\n\n${second.trimStart()}`;
+
+const bothLists = (theirs: UploadedFile[], mine: UploadedFile[]) => [...theirs, ...mine.filter((one) => !theirs.some((other) => other.url === one.url))];
+
 /**
- * The server draft is the record; the browser copy only fills in what it
- * lacks, or wins outright when it was written after the server's last save
- * (typing in the review form that never reached Save). A browser copy for a
- * different project (another account on a shared computer) is ignored.
+ * The server's row is the record, and the browser's copy brings the words that
+ * never reached it, a cleared answer included. When somebody has written on
+ * another device since, their answer stands where both have one, and of two
+ * long texts both stay.
+ *
+ * A copy from before copies said what was unsaved, and whose they are, is all
+ * there is of some people's words, so it still counts: field by field, and not
+ * for a project of another name.
  */
-export function mergeDrafts(server: FormData, local: LocalDraft | null, serverUpdatedAt: number): FormData {
-  if (!local) return server;
-  const localName = local.data.projectName;
-  if (!isBlank(localName) && !isBlank(server.projectName) && localName !== server.projectName) return server;
-  const localNewer = local.savedAt !== null && local.savedAt > serverUpdatedAt;
+export function mergeDrafts(server: FormData, copy: ApplyCopy | null, serverUpdatedAt: number): FormData {
+  if (!copy) return server;
+  const mine = copy.answers as Partial<FormData>;
+  if (!copy.unsaved && !isBlank(mine.projectName) && !isBlank(server.projectName) && mine.projectName !== server.projectName) return server;
+  const newer = copy.seen === serverUpdatedAt || (copy.savedAt !== null && copy.savedAt > serverUpdatedAt);
   const out: FormData = { ...server };
   for (const key of FIELDS()) {
-    if (key === "documents") continue;
-    const lv = local.data[key];
-    if (isBlank(lv)) continue;
-    if (localNewer || isBlank(server[key])) (out as any)[key] = lv;
+    if (copy.unsaved ? !copy.unsaved.includes(key) : key === "documents" || isBlank(mine[key])) continue;
+    if (key === "documents") {
+      const files = (Array.isArray(mine.documents) ? mine.documents : []).filter(isUploadedFile);
+      out.documents = newer ? files : bothLists(server.documents, files);
+    } else if (newer || (isBlank(server[key]) && !isBlank(mine[key]))) {
+      (out as any)[key] = mine[key] ?? INITIAL_FORM_DATA[key];
+    } else if (copy.unsaved && LONG.has(key) && typeof mine[key] === "string" && !isBlank(mine[key])) {
+      (out as any)[key] = bothOf(mine[key] as string, server[key] as string);
+    }
   }
   return out;
 }
@@ -187,25 +204,75 @@ export function mergeDrafts(server: FormData, local: LocalDraft | null, serverUp
 /**
  * An application that turns out to exist while this page is open, and what the
  * page holds. What was written here wins, everything else comes from the row,
- * and the documents of both stay.
+ * and the documents of both stay. Of two long answers to one question both
+ * stay, or an evening's writing on the phone was gone with one press.
  */
-export function takeIn(row: FormData, here: FormData, writtenHere: ReadonlySet<string>): FormData {
-  const out: FormData = { ...row };
+export function takeIn(row: FormData, here: FormData, writtenHere: ReadonlySet<string>): { form: FormData; bothTexts: boolean; mineStays: boolean } {
+  const form: FormData = { ...row };
+  let bothTexts = false, mineStays = false;
   for (const key of FIELDS()) {
     if (key === "documents" || isBlank(here[key])) continue;
-    if (writtenHere.has(key) || isBlank(row[key])) (out as any)[key] = here[key];
+    if (isBlank(row[key])) { (form as any)[key] = here[key]; continue; }
+    if (!writtenHere.has(key) || JSON.stringify(row[key]) === JSON.stringify(here[key])) continue;
+    if (LONG.has(key)) {
+      const text = bothOf(here[key] as string, row[key] as string);
+      (form as any)[key] = text;
+      bothTexts ||= text !== here[key] && text !== row[key];
+    } else {
+      (form as any)[key] = here[key];
+      // What applications.create puts there by itself is nobody's answer.
+      mineStays ||= row[key] !== CREATE_WRITES[key];
+    }
   }
-  out.documents = [...row.documents, ...here.documents.filter((mine) => !row.documents.some((theirs) => theirs.url === mine.url))];
+  // A place keeps its own pin, or this page's town stood at the other's coordinates.
+  if (form.location !== row.location) Object.assign(form, { latitude: here.latitude, longitude: here.longitude, country: here.country });
+  form.documents = bothLists(row.documents, here.documents);
+  return { form, bothTexts, mineStays };
+}
+
+/** What the server is told for an answer that was cleared, where a row can't be without one. */
+const CLEARED: Partial<Record<keyof FormData, unknown>> = { projectName: "Untitled Project", projectType: "early_stage", location: "TBD", landStatus: "seeking" };
+/** Answers with no empty text of their own. */
+const NOTHING = new Set<keyof FormData>(["latitude", "longitude", "projectSizeHectares", "currentPeopleCount", "currentHouseholdCount", "intendedPeopleCount", "intendedHouseholdCount", "meetingFrequency"]);
+
+/** Changed answers as applications.update takes them. */
+function forServer(answers: Partial<FormData>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(answers) as Array<[keyof FormData, unknown]>) {
+    if (key === "documents") out.documentsUrl = JSON.stringify(value);
+    else if (key === "mixedUse" || key === "dietaryPatterns") out[key] = JSON.stringify(value);
+    else if (isBlank(value) && key in CLEARED) out[key] = CLEARED[key];
+    else out[key] = isBlank(value) && NOTHING.has(key) ? null : value;
+  }
   return out;
 }
+
+const TALK_ROOM = 400_000;
+/** Every conversation with the Gardener so far. If it ever fills its room, the oldest words go first. */
+function talkForServer(before: CompanionTurn[], now: CompanionTurn[]): string {
+  const turns = [...before, ...now];
+  let text = JSON.stringify(turns);
+  while (text.length > TALK_ROOM && turns.length > 1) {
+    turns.splice(0, Math.ceil(turns.length / 10));
+    text = JSON.stringify(turns);
+  }
+  return text;
+}
+const talkOf = (app: Record<string, any>): CompanionTurn[] =>
+  (parseCompanionTranscript(app.companionTranscript) ?? []).map(({ role, content }) => ({ role, content }) as CompanionTurn);
+const rowTime = (app: Record<string, any>) => new Date(app.updatedAt).getTime() || 0;
 
 /** A save that stopped because the application was already there. Its answers are on the page now. */
 class CameTogether extends Error {
   data = { code: "CONFLICT" };
-  constructor(status: string) {
+  constructor(status: string, { bothTexts = false, mineStays = false } = {}) {
     super(LOCKED_STATUSES.includes(status)
       ? "This application is already accepted, so this form can't change it."
-      : `You also ${SENT_STATUSES.includes(status) ? "sent" : "started"} this application on another device. Its answers are here now, together with yours.`);
+      : [
+          `You also ${SENT_STATUSES.includes(status) ? "sent" : "started"} this application on another device. Its answers are here now, together with yours.`,
+          bothTexts && "Where both had a longer text, both are in the box.",
+          mineStays && (bothTexts ? "Of other answers, the one on this page stays." : "Where both had an answer, the one on this page stays."),
+        ].filter(Boolean).join(" "));
     this.pressAgain = !LOCKED_STATUSES.includes(status);
   }
   pressAgain: boolean;
@@ -806,28 +873,27 @@ export default function Apply() {
   const calls = useSeasonCalls();
   const [, navigate] = useLocation();
   const [currentStep, setCurrentStep] = useState(1);
-  const [formData, setFormData] = useState<FormData>(() => {
-    const draft = loadDraft();
-    return draft ? { ...INITIAL_FORM_DATA, ...draft.data } : INITIAL_FORM_DATA;
-  });
-  /** This browser's copy, as the page found it. */
-  const [restored] = useState(loadDraft);
-  const [draftRestored, setDraftRestored] = useState(restored !== null);
+  const [formData, setFormData] = useState<FormData>(INITIAL_FORM_DATA);
+  /** What the server has of it, and what was changed here since. */
+  const kept = useKeptAnswers(formData, setFormData);
+  /** What was written or chosen here. What the profile fills in is no draft, and no answer. */
+  const typed = useRef(new Set<string>());
+  /** This browser's copy, as the page found it: words from an earlier visit. */
+  const restored = useRef<ApplyCopy | null>(null);
+  const [draftRestored, setDraftRestored] = useState(false);
   // Clear & start over wiped the whole application in one press. It still
   // clears at once, and Undo in the note that follows puts it all back.
   const clearAndStartOver = () => {
     const before = formData;
-    let kept: string | null = null;
-    try { kept = localStorage.getItem(LS_KEY); } catch { /* ignore */ }
+    // Cleared by them, so every empty field is an answer now, on the server too.
+    FIELDS().forEach((key) => typed.current.add(key));
     setFormData(INITIAL_FORM_DATA);
-    try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
     setDraftRestored(false);
     toast("Cleared. Your application starts over.", {
       action: {
         label: "Undo",
         onClick: () => {
           setFormData(before);
-          try { if (kept !== null) localStorage.setItem(LS_KEY, kept); } catch { /* ignore */ }
           setDraftRestored(true);
         },
       },
@@ -846,6 +912,8 @@ export default function Apply() {
   const [reviewAll, setReviewAll] = useState(false);
   const [fromGardener, setFromGardener] = useState(false);
   const [transcript, setTranscript] = useState<CompanionTurn[]>([]);
+  const talkNow = useRef(transcript);
+  talkNow.current = transcript;
   /** Status of a pre-existing application (the server returns it instead of
    *  creating a duplicate). Pauses autosave for anything already submitted. */
   const [existingAppStatus, setExistingAppStatus] = useState<string | null>(null);
@@ -864,25 +932,54 @@ export default function Apply() {
   // open for somebody new. Decided once a visit: decided again after the first
   // autosave, they folded away under the fingers of whoever was filling this in.
   const [cameBack, setCameBack] = useState<boolean | null>(null);
-  if (cameBack === null && myApps.data) setCameBack(draftRestored || myApps.data.length > 0);
+  if (cameBack === null && user && myApps.data) setCameBack(myApps.data.length > 0 || loadCopy(user.id) !== null);
+  /** The conversations before this one, from the saved application, and what the server was last given of all of them. */
+  const earlierTalk = useRef<CompanionTurn[]>([]);
+  const talkSaved = useRef<string | null>(null);
   const hydratedRef = useRef(false);
   useEffect(() => {
-    if (hydratedRef.current || !myApps.data) return;
+    if (!user || !myApps.data) return;
+    if (hydratedRef.current) {
+      // Read again, when somebody comes back to this tab. What another device
+      // has written meanwhile fills every field that wasn't touched here.
+      const again = myApps.data.find((a: any) => a.id === applicationId);
+      if (!again || !kept.another(formDataFromApplication(again), rowTime(again))) return;
+      setExistingAppStatus(again.status);
+      setExistingAppName(again.projectName);
+      if (again.companionTranscript && again.companionTranscript !== talkSaved.current) {
+        const mine = new Set(talkNow.current.map((turn) => JSON.stringify([turn.role, turn.content])));
+        earlierTalk.current = talkOf(again).filter((turn) => !mine.has(JSON.stringify([turn.role, turn.content])));
+        talkSaved.current = null;
+      }
+      return;
+    }
     hydratedRef.current = true;
+    const copy = restored.current = loadCopy(user.id);
     const requestedId = Number(new URLSearchParams(window.location.search).get("id"));
     const app = myApps.data.find((a: any) => a.id === requestedId) ?? myApps.data[0];
-    if (!app) return;
+    if (!app) {
+      kept.start(INITIAL_FORM_DATA, 0);
+      if (copy) {
+        setFormData((here) => mergeDrafts(here, { ...copy, seen: 0 }, 0));
+        setDraftRestored(true);
+      }
+      return;
+    }
     setApplicationId(app.id);
     setExistingAppStatus(app.status);
     setExistingAppName(app.projectName);
-    if (LOCKED_STATUSES.includes(app.status)) return;
-    setFormData(mergeDrafts(formDataFromApplication(app), loadDraft(), new Date(app.updatedAt).getTime()));
+    const row = formDataFromApplication(app);
+    kept.start(row, rowTime(app));
+    earlierTalk.current = talkOf(app);
+    if (LOCKED_STATUSES.includes(app.status)) { setFormData(row); return; }
+    setFormData(mergeDrafts(row, copy, rowTime(app)));
     setDraftRestored(true);
     if (requestedId === app.id) {
       setReviewAll(true);
       setMode("form");
     }
-  }, [myApps.data]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myApps.data, user]);
 
   // If the companion is not aboard (no LLM configured), fall back to the form.
   const companionFlags = trpc.companion.flags.useQuery(undefined, { staleTime: 60_000 });
@@ -905,21 +1002,21 @@ export default function Apply() {
     }));
   }, [userProfile]);
 
-  // Autosave to localStorage (debounced 800ms) - docs/files excluded to avoid quota issues
+  /** The words that aren't on the server yet, kept in this browser. None left, no copy. */
+  const keepCopy = usePersistFn(() => {
+    if (!user) return;
+    const written = new Set([...typed.current, ...(restored.current?.unsaved ?? Object.keys(restored.current?.answers ?? {}))]);
+    const unsaved = Object.keys(kept.unsaved()).filter((key) => written.has(key));
+    if (unsaved.length) writeApplyCopy(user.id, kept.now(), unsaved, kept.at());
+    else dropApplyCopy();
+  });
   const lsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** What was written or chosen here. What the profile fills in is no draft, and no answer. */
-  const typed = useRef(new Set<string>());
   useEffect(() => {
     if (!typed.current.size) return;
     if (lsTimerRef.current) clearTimeout(lsTimerRef.current);
-    lsTimerRef.current = setTimeout(() => {
-      try {
-        const { documents: _docs, ...rest } = formData;
-        localStorage.setItem(LS_KEY, JSON.stringify({ ...rest, _savedAt: Date.now() }));
-      } catch { /* storage quota exceeded - ignore */ }
-    }, 800);
+    lsTimerRef.current = setTimeout(keepCopy, 800);
     return () => { if (lsTimerRef.current) clearTimeout(lsTimerRef.current); };
-  }, [formData]);
+  }, [formData, keepCopy]);
 
   const utils = trpc.useUtils();
   const createMutation = trpc.applications.create.useMutation(quietly);
@@ -948,6 +1045,8 @@ export default function Apply() {
       location: formData.location || "TBD",
     }).then((made) => {
       setApplicationId(made.id);
+      kept.start(formDataFromApplication(made), rowTime(made));
+      earlierTalk.current = talkOf(made);
       // An application from another device, made since this page opened. Written
       // over it, this page would replace it, so the two come together here and
       // the next press saves. One with nothing in it is this page's own: made a
@@ -955,40 +1054,34 @@ export default function Apply() {
       if (!justMade(made)) {
         setExistingAppStatus(made.status);
         setExistingAppName(made.projectName);
-        if (!LOCKED_STATUSES.includes(made.status)) {
-          const writtenHere = new Set(typed.current);
-          if (restored?.savedAt && restored.savedAt > new Date(made.updatedAt).getTime()) Object.keys(restored.data).forEach((key) => writtenHere.add(key));
-          setFormData((here) => takeIn(formDataFromApplication(made), here, writtenHere));
-        }
-        throw new CameTogether(made.status);
+        if (LOCKED_STATUSES.includes(made.status)) throw new CameTogether(made.status);
+        // Words from an earlier visit, kept in this browser, were written here too.
+        const copy = restored.current;
+        const writtenHere = new Set([...typed.current, ...(copy ? copy.unsaved ?? Object.keys(copy.answers) : [])]);
+        const together = takeIn(formDataFromApplication(made), kept.now(), writtenHere);
+        setFormData(together.form);
+        throw new CameTogether(made.status, together);
       }
       analytics.applyStarted();
       return made.id;
     }).catch((failure) => { started.current = null; throw failure; }));
-    // Update the application - filter out empty strings
-    const updateData: any = {};
-    Object.entries(formData).forEach(([key, value]) => {
-      if (key === "documents") {
-        // Store documents as JSON string
-        updateData.documentsUrl = JSON.stringify(value);
-      } else if (key === "mixedUse") {
-        // Store mixedUse as JSON string
-        updateData.mixedUse = JSON.stringify(value);
-      } else if (key === "dietaryPatterns") {
-        updateData.dietaryPatterns = JSON.stringify(value);
-      } else if (value !== "" && value !== null && value !== undefined) {
-        updateData[key] = value;
-      }
-    });
-    // Keep the Gardener conversation with the draft so reviewers can read
-    // how the applicant talked about their project, not just the fields.
-    if (transcript.length > 0) {
-      updateData.companionTranscript = JSON.stringify(transcript).slice(0, 400_000);
+    // Only what was changed here, and again when something was written while
+    // that was on its way: without a signal that can be a long time.
+    for (let round = 0; round < 3; round++) {
+      const answers = kept.unsaved();
+      // The reviewers read how somebody talked about the project, and not just
+      // the fields. A new conversation goes behind the ones before.
+      const talk = talkNow.current.some((turn) => turn.role === "user") ? talkForServer(earlierTalk.current, talkNow.current) : talkSaved.current;
+      const talkedMore = talk !== null && talk !== talkSaved.current;
+      if (!Object.keys(answers).length && !talkedMore) break;
+      const saved = await updateMutation.mutateAsync({
+        id,
+        data: { ...forServer(answers), ...(talkedMore ? { companionTranscript: talk } : {}) } as Parameters<typeof updateMutation.mutateAsync>[0]["data"],
+      });
+      kept.saved(answers, rowTime(saved));
+      talkSaved.current = talk;
+      keepCopy();
     }
-    await updateMutation.mutateAsync({
-      id,
-      data: updateData,
-    });
     // Refresh the profile's Submissions list and /apply/status.
     void utils.applications.invalidate();
     return id;
@@ -1128,7 +1221,18 @@ export default function Apply() {
       // Or the next page still calls it a draft for a minute.
       void utils.applications.myApplications.invalidate();
       analytics.applyFormSubmitted();
-      try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
+      // Every box stays open while it goes, and without a signal for long. What
+      // was written after the press goes with it.
+      if (Object.keys(kept.unsaved()).length) {
+        try {
+          await saveDraft();
+        } catch {
+          setExistingAppStatus("submitted");
+          setSubmitError("Your application is sent. The last things you wrote aren't in it yet, so press Save changes.");
+          return;
+        }
+      }
+      keepCopy();
       navigate("/apply/success");
     } catch (err: any) {
       // It stands right above the button they pressed, so the page stays there.
@@ -1157,7 +1261,7 @@ export default function Apply() {
     setSubmitError(null);
     try {
       await saveDraft();
-      try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
+      keepCopy();
       navigate("/profile?tab=submissions");
     } catch (err: any) {
       setSubmitError(notSaved(err));

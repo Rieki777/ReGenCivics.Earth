@@ -106,7 +106,7 @@ export default function CommunityGuidelines() {
   const [sortBy, setSortBy] = useState<'votes' | 'newest'>('votes');
   const draft = useRef<AgreementDraft>(EMPTY_DRAFT);
 
-  const ratifiedQuery = trpc.agreements.list.useQuery({ status: 'ratified', sortBy: 'newest' });
+  const ratifiedQuery = honest(trpc.agreements.list.useQuery({ status: 'ratified', sortBy: 'newest' }));
   const proposalsQuery = honest(trpc.agreements.list.useQuery({ status: 'open', sortBy }));
   const myVotesQuery = trpc.agreements.myVotes.useQuery(undefined, { enabled: isAuthenticated });
 
@@ -224,7 +224,7 @@ export default function CommunityGuidelines() {
             <h2 className="text-xl font-bold text-white" style={{ fontFamily: 'var(--font-display)' }}>
               Active Agreements
             </h2>
-            <span className="text-white/60 text-sm ml-1">({ratified.length})</span>
+            {ratifiedQuery.data && <span className="text-white/60 text-sm ml-1">({ratified.length})</span>}
           </div>
 
           {ratifiedQuery.isLoading ? (
@@ -236,6 +236,8 @@ export default function CommunityGuidelines() {
                 </div>
               ))}
             </div>
+          ) : ratifiedQuery.failed ? (
+            <DidNotLoad className="text-white" query={ratifiedQuery}>The agreements didn't load.</DidNotLoad>
           ) : (
             <div className="space-y-3">
               {ratified.map((agreement, index) => (
