@@ -821,7 +821,8 @@ export function AdminEventsTab() {
           </CardHeader>
           <CardContent className="space-y-2">
             {agendaSuggestions.map((s: any) => {
-              const eventTitle = allEvents.find(e => e.id === s.eventId)?.title ?? `Event #${s.eventId}`;
+              // 0 is a suggestion sent while no session had a date (NO_DATE_YET, server/routes/events.ts).
+              const eventTitle = s.eventId ? allEvents.find(e => e.id === s.eventId)?.title ?? `Event #${s.eventId}` : "For the next session";
               return (
                 <div key={s.id} className={`flex items-start gap-3 p-3 rounded-lg border ${s.status === 'pending' ? 'bg-white/5 border-white/10' : s.status === 'approved' ? 'bg-green-900/20 border-green-800/30 opacity-60' : 'bg-red-900/10 border-red-800/20 opacity-50'}`}>
                   <div className="flex-1 min-w-0">

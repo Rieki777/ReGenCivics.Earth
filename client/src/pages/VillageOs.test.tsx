@@ -18,8 +18,11 @@ const zeffyQuery = vi.fn((): { data: { enabled: boolean; embedUrl: string | null
   isLoading: false,
 }));
 
+const pauseQuery = vi.fn((): { data?: { season2: boolean; open_access: boolean }; isLoading: boolean } => ({ data: undefined, isLoading: false }));
+
 vi.mock("@/lib/trpc", () => ({
   trpc: {
+    events: { livePause: { useQuery: () => pauseQuery() } },
     villageOs: {
       setupPrompt: { useQuery: () => setupPrompt() },
       offer: { useQuery: () => offerQuery() },
@@ -112,6 +115,25 @@ describe("the world gate", () => {
   afterEach(() => {
     cleanup();
     zeffyQuery.mockReturnValue({ data: { enabled: false, embedUrl: null }, isLoading: false });
+  });
+
+  it("promises no weekly call while the calls are paused, and points at the recordings", () => {
+    const weekly = "Each week, Game Creators meet to walk through starting a village on Village OS.";
+    render(<VillageOs />);
+    expect(screen.getByText(weekly)).toBeTruthy();
+    cleanup();
+    pauseQuery.mockReturnValue({ data: { season2: true, open_access: true }, isLoading: false });
+    render(<VillageOs />);
+    expect(screen.queryByText(weekly)).toBeNull();
+    expect(screen.getByText(o.circle.paused)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: o.circle.joinButton })).toBeNull();
+    expect(screen.getByRole("link", { name: "Watch the Season 2 recordings" }).getAttribute("href")).toBe("/recordings");
+    // One series back on is a call to join.
+    pauseQuery.mockReturnValue({ data: { season2: false, open_access: true }, isLoading: false });
+    cleanup();
+    render(<VillageOs />);
+    expect(screen.getByRole("link", { name: o.circle.joinButton })).toBeTruthy();
+    pauseQuery.mockReturnValue({ data: undefined, isLoading: false });
   });
 
   it("names the four core modules and keeps the agreed facts behind the gates", async () => {
