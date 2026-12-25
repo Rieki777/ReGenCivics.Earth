@@ -520,7 +520,7 @@ export function installAuditLib() {
       const box = icon.getBoundingClientRect();
       if (pictureBehind(icon, [box])) {
         icon.setAttribute("data-audit-pix-icon", "");
-        overPictures.push({ el: icon, rects: () => [icon.getBoundingClientRect()], fg, need: 3, kind: "icon", who: `the icon on "${label(ctl)}"`, detail: "its only label", measured: new Set(), worst: Infinity });
+        overPictures.push({ el: icon, ctl, rects: () => [icon.getBoundingClientRect()], fg, need: 3, kind: "icon", who: `the icon on "${label(ctl)}"`, detail: "its only label", measured: new Set(), worst: Infinity });
         continue;
       }
       const bg = bgOf(icon);
@@ -1568,13 +1568,32 @@ export function installAuditLib() {
         const data = cx.getImageData(x, y, w, h).data;
         const ratios = [];
         const step = Math.max(1, Math.floor(Math.sqrt((w * h) / 4000)));
+        // An icon is scored only on what lies inside its own control's shape
+        // (its box and rounded corners). Miss that taught this: a 52px icon
+        // in a 56px round button had its square box's corners outside the
+        // circle, on the page's painting, and the button's white icon read
+        // 2.4:1 once the button sat over a lighter part of /seasons
+        // (2026-12-24).
+        let inside = null;
+        if (it.kind === "icon" && it.ctl) {
+          const c = it.ctl.getBoundingClientRect();
+          const rad = Math.min(parseFloat(getComputedStyle(it.ctl).borderTopLeftRadius) || 0, c.width / 2, c.height / 2);
+          inside = (px, py) => {
+            if (px < c.left || px > c.right || py < c.top || py > c.bottom) return false;
+            const cx0 = Math.min(Math.max(px, c.left + rad), c.right - rad);
+            const cy0 = Math.min(Math.max(py, c.top + rad), c.bottom - rad);
+            return (px - cx0) ** 2 + (py - cy0) ** 2 <= rad * rad;
+          };
+        }
         for (let yy = 0; yy < h; yy += step) {
           for (let xx = 0; xx < w; xx += step) {
+            if (inside && !inside(l.left + xx / k, l.top + yy / k)) continue;
             const o = (yy * w + xx) * 4;
             const px = { r: data[o], g: data[o + 1], b: data[o + 2], a: 1 };
             ratios.push(ratio(blend(it.fg, px), px));
           }
         }
+        if (!ratios.length) { it.measured.add(j); measured += 1; return; }
         ratios.sort((a, b) => a - b);
         it.worst = Math.min(it.worst, ratios[Math.floor(ratios.length * 0.05)]);
         it.measured.add(j);

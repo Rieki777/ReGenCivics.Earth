@@ -2040,6 +2040,20 @@ export const STORIES: Record<string, Story> = {
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
+        {/* A dark round button painted with a gradient, over a white picture,
+            with a 52px icon whose square box reaches past the circle: only
+            what lies inside the button counts (as the shortcuts button on
+            /seasons, whose icon box corners read the painting). */}
+        <div className="relative h-20 w-40">
+          <img alt="" className="absolute inset-0 h-full w-full" src={"data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#ffffff"/></svg>')} />
+          <button type="button" aria-label="Good: a big icon in a round button" className="no-touch-extend relative m-3 flex h-14 w-14 items-center justify-center rounded-full text-white" style={{ background: "linear-gradient(to top, #0a1f0f, #1a472a)" }}>
+            <svg width="52" height="52" viewBox="0 0 52 52" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <circle cx="26" cy="26" r="10" />
+              <circle cx="26" cy="16" r="10" />
+              <circle cx="26" cy="36" r="10" />
+            </svg>
+          </button>
+        </div>
         {/* A picture of ours that never arrives (the harness answers a
             missing file with a page, status 200), beside two that come from
             the live site, at the new address and the old one. */}
