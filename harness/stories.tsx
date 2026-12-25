@@ -4582,7 +4582,7 @@ export const STORIES: Record<string, Story> = {
     },
     render: () => <div className="-m-6"><ThreadPage /></div>,
   },
-  /** A thread with a link in it, and one in a reply: their cards on white. No story had a card, so pale grey on white went by (2026-12-25). */
+  /** A thread with a link in it, and one in a reply: their cards on white. No story had a link or a card, so pale green and pale grey on white went by (2026-12-25). */
   "community-thread-link": {
     title: "/community/post/7: a thread with a link, and its card",
     setup: () => {
