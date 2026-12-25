@@ -62,6 +62,9 @@ describe("crawler content for /project/:key", () => {
     const applicationId = await createApprovedApplication(OWNER, { name });
     await campaignFor(applicationId, "Live", true);
     const path = projectPathForApplication(applicationId, name);
+    // The project's own website, as its application holds it.
+    const stored = await dbHelpers.getDb();
+    await stored!.update(applications).set({ websiteUrl: "https://test-crawler.example.org/land" }).where(eq(applications.id, applicationId));
 
     const { resolveCrawlerContent } = await import("./_core/crawler-content");
     const content = await resolveCrawlerContent(`/project/${applicationId}-old-slug`);
@@ -75,8 +78,9 @@ describe("crawler content for /project/:key", () => {
     expect(body).toContain("1 need still open. 1 thing.");
     expect(body).toContain("<h2>What this project needs</h2>");
     expect(body).toContain("<li>Offer: Fence posts (No one has offered yet)</li>");
-    // The approved application's public facts, from the database: the fixture is an early-stage project.
-    expect(body).toContain("<li>Project type: Early stage</li>");
+    // The approved application's public facts, from the database: its website, and never its stored type.
+    expect(body).toContain('<li>Website: <a href="https://test-crawler.example.org/land">test-crawler.example.org/land</a></li>');
+    expect(body).not.toMatch(/Project type|Early stage/);
     // The name is escaped, never markup.
     expect(body).toContain("Test Crawler Hill &amp; &lt;b&gt;Orchard&lt;/b&gt;");
     expect(body).not.toContain("<b>Orchard</b>");
