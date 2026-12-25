@@ -39,6 +39,9 @@ export default function EmailPreferences() {
   const [pressed, setPressed] = useState<EmailTopicKey | null>(null);
   const [mutedLabel, setMutedLabel] = useState<string | null>(null);
   const [savedFlash, setSavedFlash] = useState(false);
+  /** One end for the word, which every save moves on. */
+  const flashEnds = useRef(0);
+  useEffect(() => () => window.clearTimeout(flashEnds.current), []);
   const [confirmUnsub, setConfirmUnsub] = useState(false);
   const muteOnce = useRef(false);
   const utils = trpc.useUtils();
@@ -59,7 +62,8 @@ export default function EmailPreferences() {
     onSuccess: (data) => {
       keep(data);
       setSavedFlash(true);
-      window.setTimeout(() => setSavedFlash(false), 2500);
+      window.clearTimeout(flashEnds.current);
+      flashEnds.current = window.setTimeout(() => setSavedFlash(false), 2500);
     },
   });
   const muteMutation = trpc.newsletter.muteTopic.useMutation({
@@ -182,7 +186,7 @@ export default function EmailPreferences() {
                 </p>
               )}
 
-              {savedFlash && !saveMutation.isPending && (
+              {savedFlash && saveMutation.isSuccess && (
                 <p className="text-[#7dd87d] text-sm flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4" />
                   Saved.

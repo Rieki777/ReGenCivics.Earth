@@ -12,7 +12,9 @@ import { LIGHT_CARD_FIELD } from "@/lib/fieldStyles";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { DidNotLoad } from "@/components/DidNotLoad";
+import { useKeptAnswers } from "@/hooks/useKeptAnswers";
 import { readNow, useSavedRow } from "@/hooks/useSavedRow";
+import { pressFailedWords, quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { SEO } from "@/components/SEO";
 import { Button } from "@/components/ui/button";
@@ -211,6 +213,31 @@ const SendButton = memo(function SendButton({ busy, label }: { busy: boolean; la
   );
 });
 
+/** A saved application as the form holds it. */
+function formOf(app: Record<string, any>): Form {
+  return {
+    contactName: app.contactName ?? "",
+    organizationName: app.organizationName ?? "",
+    organizationUrl: app.organizationUrl ?? "",
+    roles: cleanRoles(app.roles),
+    otherSupport: app.otherSupport ?? "",
+    scope: app.scope ?? "local",
+    location: app.location ?? "",
+    country: app.country ?? "",
+    latitude: app.latitude ?? null,
+    longitude: app.longitude ?? null,
+    supportDescription: app.supportDescription ?? "",
+    partnershipDescription: app.partnershipDescription ?? "",
+    // A repo saved before the tools section existed becomes its first tool.
+    tools: (() => {
+      const saved = cleanDraftTools(app.tools);
+      if (saved.length || !app.toolRepoUrl) return saved;
+      return [{ name: "", url: app.toolRepoUrl, description: "", kind: "software" as const, isOpenSource: false }];
+    })(),
+  };
+}
+const rowTime = (app: { updatedAt?: string | Date } | null | undefined) => (app?.updatedAt ? new Date(app.updatedAt).getTime() : 0);
+
 export default function AllianceApply() {
   const { user, loading } = useAuth();
   const [, navigate] = useLocation();
@@ -218,59 +245,63 @@ export default function AllianceApply() {
   const mine = useSavedRow(trpc.allianceApplications.mine.useQuery(undefined, { ...readNow, enabled: !!user }));
   const app = mine.data?.[0] ?? null;
   const [form, setForm] = useState<Form>(EMPTY);
-  const [dirty, setDirty] = useState(false);
-  const loaded = useRef(false);
+  /** What the server has of it, and what was changed here since. */
+  const kept = useKeptAnswers(form, setForm);
+  const dirty = Object.keys(kept.unsaved()).length > 0;
 
-  // Fill the form once from the saved application (or the account's name).
+  // Fill the form from the saved application, or with the account's name, which
+  // the server puts there by itself. Read again later, a row that another
+  // device has written fills every field that wasn't touched here.
   useEffect(() => {
-    if (loaded.current || !mine.data || !user) return;
-    loaded.current = true;
-    if (!app) {
-      setForm((f) => ({ ...f, contactName: user.name ?? "" }));
+    if (!mine.data || !user) return;
+    if (kept.at() !== null) {
+      if (app) kept.another(formOf(app), rowTime(app));
       return;
     }
-    setForm({
-      contactName: app.contactName ?? "",
-      organizationName: app.organizationName ?? "",
-      organizationUrl: app.organizationUrl ?? "",
-      roles: cleanRoles(app.roles),
-      otherSupport: app.otherSupport ?? "",
-      scope: app.scope ?? "local",
-      location: app.location ?? "",
-      country: app.country ?? "",
-      latitude: app.latitude ?? null,
-      longitude: app.longitude ?? null,
-      supportDescription: app.supportDescription ?? "",
-      partnershipDescription: app.partnershipDescription ?? "",
-      // A repo saved before the tools section existed becomes its first tool.
-      tools: (() => {
-        const saved = cleanDraftTools(app.tools);
-        if (saved.length || !app.toolRepoUrl) return saved;
-        return [{ name: "", url: app.toolRepoUrl, description: "", kind: "software" as const, isOpenSource: false }];
-      })(),
+    const row = app ? formOf(app) : { ...EMPTY, contactName: user.name ?? "" };
+    kept.start(row, rowTime(app));
+    setForm(row);
+  }, [app, mine.data, user, kept]);
+
+  const save = trpc.allianceApplications.save.useMutation(quietly); // said by saveChanges
+  const submit = trpc.allianceApplications.submit.useMutation(quietly); // said by handleSend
+
+  /** The answers a save was refused for. The same ones aren't tried over and over. */
+  const refused = useRef<Form | null>(null);
+  const line = useRef<Promise<unknown>>(Promise.resolve());
+  /**
+   * Sends what was changed, one save after the other. Held back without a
+   * signal and let go together, three of them made three applications.
+   */
+  const saveChanges = usePersistFn((): Promise<void> => {
+    const next = line.current.catch(() => {}).then(async () => {
+      const [changes, on] = [kept.unsaved(), kept.now()];
+      if (!Object.keys(changes).length) return;
+      try {
+        const row = await save.mutateAsync(changes);
+        // Only what was sent. Words that came while it was on its way are still to go.
+        kept.saved(changes, rowTime(row));
+        void utils.allianceApplications.mine.invalidate();
+      } catch (failure) {
+        refused.current = on;
+        throw failure;
+      }
     });
-  }, [app, mine.data, user]);
-
-  const save = trpc.allianceApplications.save.useMutation({
-    onSuccess: () => {
-      setDirty(false);
-      utils.allianceApplications.mine.invalidate();
-    },
-    onError: (e) => toast.error(e.message),
+    line.current = next;
+    return next;
   });
-  const submit = trpc.allianceApplications.submit.useMutation();
 
-  // Autosave a moment after typing stops.
+  // Autosave a moment after typing stops, and after the save before it.
   useEffect(() => {
-    if (!dirty || !user || !loaded.current) return;
-    const t = setTimeout(() => save.mutate(form), 1200);
+    if (!dirty || !user || save.isPending || refused.current === form) return;
+    const t = setTimeout(() => {
+      saveChanges().catch((failure) => { const words = pressFailedWords(failure); if (words) toast.error(words); });
+    }, 1200);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form, dirty, user]);
+  }, [form, dirty, user, save.isPending, saveChanges]);
 
   const set = useCallback(<K extends keyof Form>(key: K, value: Form[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
-    setDirty(true);
   }, []);
   const toggleRole = usePersistFn((id: string) =>
     set("roles", form.roles.includes(id) ? form.roles.filter((r) => r !== id) : [...form.roles, id]));
@@ -292,13 +323,22 @@ export default function AllianceApply() {
       return;
     }
     try {
-      await save.mutateAsync(form);
+      await saveChanges();
       if (!sent) await submit.mutateAsync();
+      // Every box stays open while it goes. What was written after the press goes too.
+      try {
+        await saveChanges();
+      } catch {
+        void utils.allianceApplications.mine.invalidate();
+        toast.error("Your application is sent. The last things you wrote aren't in it yet, so press Save changes.");
+        return;
+      }
       await utils.allianceApplications.mine.invalidate();
       toast.success(sent ? "Changes saved." : "Application sent. We will email you when it is reviewed.");
       navigate(ALLIANCE_STATUS_PATH);
     } catch (e: any) {
-      toast.error(e?.message || "Could not send the application.");
+      const words = pressFailedWords(e);
+      if (words) toast.error(words);
     }
   }
 

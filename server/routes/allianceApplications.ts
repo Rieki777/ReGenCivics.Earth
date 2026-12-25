@@ -15,7 +15,7 @@ import { TRPCError } from "@trpc/server";
 import { adminProcedure, protectedProcedure, rateLimited, router } from "../_core/trpc";
 import * as db from "../db";
 import { getDb } from "../db";
-import { allianceApplicationEvents, allianceApplications, generalInquiries } from "../../drizzle/schema";
+import { allianceApplicationEvents, allianceApplications, generalInquiries, users } from "../../drizzle/schema";
 import { sendEmail, toAbsoluteUrl } from "../_core/email";
 import { notifyOwner } from "../_core/notification";
 import { textForEmail, textForSubject } from "@shared/htmlText";
@@ -155,15 +155,20 @@ export const allianceApplicationsRouter = router({
         if (!ctx.user.email) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Your account needs an email address before you can apply." });
         }
-        const res = await d.insert(allianceApplications).values({
-          userId: ctx.user.id,
-          contactEmail: ctx.user.email,
-          contactName: ctx.user.name ?? null,
-          organizationName: "",
-          status: "draft",
-          ...fields,
+        const first = { userId: ctx.user.id, contactEmail: ctx.user.email, contactName: ctx.user.name ?? null, organizationName: "", status: "draft" as const };
+        // One application for one account. Two first saves that arrive together
+        // both found nothing, and each made one; now the second waits for the
+        // first and adds its answers to it.
+        const id = await d.transaction(async (tx) => {
+          await tx.select({ id: users.id }).from(users).where(eq(users.id, ctx.user.id)).for("update");
+          const [there] = await tx.select({ id: allianceApplications.id }).from(allianceApplications).where(eq(allianceApplications.userId, ctx.user.id)).limit(1);
+          if (there) {
+            if (Object.keys(fields).length > 0) await tx.update(allianceApplications).set(fields).where(eq(allianceApplications.id, there.id));
+            return there.id;
+          }
+          const res = await tx.insert(allianceApplications).values({ ...first, ...fields });
+          return (Array.isArray(res) ? (res[0] as { insertId?: number }) : (res as { insertId?: number }))?.insertId;
         });
-        const id = (Array.isArray(res) ? (res[0] as { insertId?: number }) : (res as { insertId?: number }))?.insertId;
         return id ? await getAllianceApplication(id) : null;
       }
       if ((ALLIANCE_LOCKED as readonly string[]).includes(existing.status)) {
