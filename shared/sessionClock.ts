@@ -4,6 +4,8 @@
  * events-table sync cannot drift.
  */
 
+import { dateFormat } from "./dateFormat";
+
 export const SESSION_TIME_ZONE = "America/Los_Angeles";
 export const SESSION_EASTERN_ZONE = "America/New_York";
 export const SESSION_START_HOUR_PT = 11;
@@ -16,7 +18,7 @@ export function wallTimeInZoneToUtc(ymd: string, hour: number, minute: number, t
   const wanted = Date.UTC(year, month - 1, day, hour, minute, 0);
 
   for (let i = 0; i < 4; i++) {
-    const parts = new Intl.DateTimeFormat("en-US", {
+    const parts = dateFormat("en-US", {
       timeZone,
       year: "numeric",
       month: "2-digit",
@@ -44,7 +46,7 @@ export function sessionEndUtc(ymd: string): Date {
 }
 
 export function zoneName(d: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-US", {
+  return dateFormat("en-US", {
     timeZone,
     timeZoneName: "short",
   }).formatToParts(d).find((p) => p.type === "timeZoneName")?.value ?? "";
@@ -52,19 +54,16 @@ export function zoneName(d: Date, timeZone: string): string {
 
 /** "Wednesday, January 27 at 10:00 AM PST": how our letters name a session's time. */
 export function sessionWhen(start: Date): string {
-  const date = start.toLocaleDateString("en-US", {
+  const date = dateFormat("en-US", {
     weekday: "long", month: "long", day: "numeric", timeZone: SESSION_TIME_ZONE,
-  });
-  const time = start.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: SESSION_TIME_ZONE });
+  }).format(start);
+  const time = dateFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: SESSION_TIME_ZONE }).format(start);
   return `${date} at ${time} ${zoneName(start, SESSION_TIME_ZONE)}`;
 }
 
 function ymdWeekdayUtc(ymd: string): string {
   const [y, m, d] = ymd.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d, 12, 0, 0)).toLocaleDateString("en-US", {
-    weekday: "long",
-    timeZone: "UTC",
-  });
+  return dateFormat("en-US", { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d, 12, 0, 0)));
 }
 
 function addUtcDays(ymd: string, days: number): string {

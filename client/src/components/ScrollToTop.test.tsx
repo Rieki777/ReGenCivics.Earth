@@ -45,6 +45,55 @@ it("waits for the section, then goes back to it each time the page changes heigh
   expect(grow).toBeNull();
 });
 
+describe("as the app starts", () => {
+  const arrivedBy = (type: string) => vi.spyOn(performance, "getEntriesByType").mockReturnValue([{ type }] as never);
+  beforeEach(() => window.history.replaceState(null, "", "/team"));
+
+  it("a page that was opened is at its top, and isn't asked to go there", () => {
+    arrivedBy("navigate");
+    render(<ScrollToTop />);
+    expect(window.scrollTo).not.toHaveBeenCalled();
+  });
+
+  it.each(["reload", "back_forward"])("a page left near its top that came by %s goes to its top: Chrome has put it part of the way down", (type) => {
+    arrivedBy(type);
+    render(<ScrollToTop />);
+    expect(vi.mocked(window.scrollTo).mock.calls).toEqual([[{ top: 0, behavior: "instant" }]]);
+  });
+
+  it("a page loaded again goes to where it was left, also past the #section it was opened at", () => {
+    window.history.replaceState(null, "", "/season-schedule#weeks");
+    section();
+    Object.defineProperty(document.documentElement, "scrollHeight", { value: 9_000, configurable: true });
+    const { unmount } = render(<ScrollToTop />);
+    Object.defineProperty(window, "scrollY", { value: 3_000, configurable: true });
+    window.dispatchEvent(new Event("pagehide"));
+    unmount();
+    Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+    vi.mocked(window.scrollTo).mockClear();
+    jump.mockClear();
+    arrivedBy("reload");
+    render(<ScrollToTop />);
+    expect(vi.mocked(window.scrollTo).mock.calls).toEqual([[{ top: 3_000, behavior: "instant" }]]);
+    expect(jump).not.toHaveBeenCalled();
+  });
+
+  it("a page somebody goes to from a session board opens at its top, although all of this is new there", async () => {
+    arrivedBy("navigate");
+    vi.resetModules();
+    (await import("@/lib/firstPage")).leaveFirstPage();
+    const { ScrollToTop: Later } = await import("./ScrollToTop");
+    render(<Later />);
+    expect(window.scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it("nor does a browser that doesn't say how the page came leave it part of the way down", () => {
+    vi.spyOn(performance, "getEntriesByType").mockReturnValue([]);
+    render(<ScrollToTop />);
+    expect(window.scrollTo).toHaveBeenCalledTimes(1);
+  });
+});
+
 it("a tap before the section is there is a first visitor closing the welcome: the page still opens at it", () => {
   render(<ScrollToTop />);
   fireEvent(window, new Event("pointerdown"));

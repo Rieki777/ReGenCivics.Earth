@@ -1,5 +1,7 @@
 import { dictationListening, hasUnsentWords, registerUnsentWords, watchTypedWords, writingFieldFocused } from "@/lib/unsentWords";
 import { mayReloadForMissingFile, refreshWhenOnline, UPDATE_READY_EVENT } from "@/components/serviceWorkerReload";
+import { afterPageIdle } from "@/lib/pageIdle";
+import { whenStyled } from "@/lib/whenStyled";
 
 // What someone types, pastes or chooses from here on, so no reload throws it
 // away: the update rule in ServiceWorkerRegister and the reload below both ask.
@@ -54,23 +56,30 @@ window.addEventListener(
   true,
 );
 
-// Sentry is deferred until after page load, it's non-essential for rendering.
-// Initialises on whichever happens first: page `load`, first user interaction
-// (pointerdown / keydown), or a 10s safety-net timer for PWA installs and
-// aggressive battery savers that can suppress the load event on mobile.
+// Sentry comes with the menus, once the page is up (lib/pageIdle.ts): on the
+// load event it went ahead of the page's own code, half a second of a phone's
+// first visit (2026-12-25). What breaks before then isn't lost. The first
+// failure fetches it at once, and it hears of everything that came before it.
 if (import.meta.env.VITE_SENTRY_DSN) {
-  let sentryLoaded = false;
+  const early: unknown[] = [];
+  let asked = false;
   const initSentry = () => {
-    if (sentryLoaded) return;
-    sentryLoaded = true;
+    if (asked) return;
+    asked = true;
     import("@/lib/sentryInit").then(({ startSentry }) => {
-      startSentry(import.meta.env.VITE_SENTRY_DSN, import.meta.env.MODE);
+      window.removeEventListener("error", onEarly);
+      window.removeEventListener("unhandledrejection", onEarly);
+      startSentry(import.meta.env.VITE_SENTRY_DSN, import.meta.env.MODE, early.splice(0));
     });
   };
-  window.addEventListener("load", initSentry, { once: true });
-  window.addEventListener("pointerdown", initSentry, { once: true, passive: true });
-  window.addEventListener("keydown", initSentry, { once: true });
-  setTimeout(initSentry, 10_000);
+  const onEarly = (e: ErrorEvent | PromiseRejectionEvent) => {
+    const failure = "reason" in e ? e.reason : e.error;
+    if (failure) early.push(failure);
+    initSentry();
+  };
+  window.addEventListener("error", onEarly);
+  window.addEventListener("unhandledrejection", onEarly);
+  afterPageIdle().then(initSentry);
 }
 import { trpc } from "@/lib/trpc";
 import { UNAUTHED_ERR_MSG } from '@shared/const';
@@ -82,6 +91,7 @@ import App from "./App";
 import { ServiceWorkerRegister } from "./components/ServiceWorkerRegister";
 import { getLoginUrl } from "./const";
 import { askServer } from "@/lib/askServer";
+import { askForLetters } from "@/lib/siteLetters";
 import { sayWhenHeld } from "@/lib/pressFailed";
 import { queryDefaults } from "@/lib/queryDefaults";
 import { LanguageProvider } from "@/contexts/LanguageContext";
@@ -171,6 +181,36 @@ for (const id of ["__crawler_content__", "__prerendered_blog_post__"]) {
 // Error recovery for installed PWA users: if React fails to mount,
 // clear caches and reload so they don't get stuck on a broken screen.
 try {
+  whenStyled(() => { try { start(); } catch { recover(); } });
+  // ── Service Worker lifecycle ──────────────────────────────────────────────
+  // Reloads live in ServiceWorkerRegister. This block only checks for updates
+  // and drops caches that an older worker left behind. A controllerchange
+  // listener here reloaded every fresh visit: skipWaiting + clientsClaim fires
+  // that event on the first install, about 17s after the page opens.
+  if ('serviceWorker' in navigator) {
+    // Proactive update checks: 30s after load, then every 10 minutes.
+    // Without this, the browser only checks on navigation or every ~24h,
+    // so deployed fixes can take a full day to reach open tabs.
+    navigator.serviceWorker.ready.then((registration) => {
+      setTimeout(() => registration.update().catch(() => {}), 30_000);
+      setInterval(() => registration.update().catch(() => {}), 10 * 60_000);
+    });
+
+    // Nuke stale runtime caches from old SW configs (renamed across versions).
+    // These one-shot deletes run once per user then become no-ops.
+    // images-v2 was poisoned by CloudFront 503s before we added cacheableResponse;
+    // explicitly nuking it on next load ensures users see fresh fetches.
+    if ('caches' in window) {
+      caches.delete('images');     // pre-v2 name
+      caches.delete('images-v2');  // poisoned by 5xx, replaced by images-v3
+    }
+  }
+} catch {
+  recover();
+}
+
+function start() {
+  askForLetters(window.location.pathname);
   createRoot(document.getElementById("root")!).render(
     <trpc.Provider client={trpcClient} queryClient={queryClient}>
       <QueryClientProvider client={queryClient}>
@@ -183,31 +223,10 @@ try {
       </QueryClientProvider>
     </trpc.Provider>
   );
-// ── Service Worker lifecycle ────────────────────────────────────────────────
-// Reloads live in ServiceWorkerRegister. This block only checks for updates
-// and drops caches that an older worker left behind. A controllerchange
-// listener here reloaded every fresh visit: skipWaiting + clientsClaim fires
-// that event on the first install, about 17s after the page opens.
-if ('serviceWorker' in navigator) {
-  // Proactive update checks: 30s after load, then every 10 minutes.
-  // Without this, the browser only checks on navigation or every ~24h,
-  // so deployed fixes can take a full day to reach open tabs.
-  navigator.serviceWorker.ready.then((registration) => {
-    setTimeout(() => registration.update().catch(() => {}), 30_000);
-    setInterval(() => registration.update().catch(() => {}), 10 * 60_000);
-  });
-
-  // Nuke stale runtime caches from old SW configs (renamed across versions).
-  // These one-shot deletes run once per user then become no-ops.
-  // images-v2 was poisoned by CloudFront 503s before we added cacheableResponse;
-  // explicitly nuking it on next load ensures users see fresh fetches.
-  if ('caches' in window) {
-    caches.delete('images');     // pre-v2 name
-    caches.delete('images-v2');  // poisoned by 5xx, replaced by images-v3
-  }
 }
 
-} catch (err) {
+/** Also when the app starts later, because its stylesheet came after it. */
+function recover() {
   const root = document.getElementById("root");
   if (root) {
     root.innerHTML = `

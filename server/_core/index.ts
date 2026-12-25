@@ -5,6 +5,7 @@ import { logger } from "./logger";
 const log = logger("server");
 import * as Sentry from "@sentry/node";
 import { scrubServerEvent } from "../lib/sentryServerScrub";
+import { AI_READERS } from "./readers";
 import { startWeeklyDigest } from "../jobs/digestJob";
 import { runNotificationDigestJob } from "../jobs/notificationDigestJob";
 import { runForumAffinityJob } from "../jobs/forumAffinityJob";
@@ -183,11 +184,10 @@ async function startServer() {
   // AI crawler telemetry: one greppable log line per AI-bot page fetch so we
   // can verify from Railway logs which engines crawl us and what they read.
   // Grep with: railway logs | grep '\[ai-crawler\]'
-  const AI_CRAWLER_RE = /(GPTBot|ChatGPT-User|OAI-SearchBot|ClaudeBot|Claude-User|Claude-SearchBot|Claude-Web|Anthropic-AI|PerplexityBot|Perplexity-User|Google-Extended|CCBot|Bytespider|Meta-ExternalAgent|Meta-ExternalFetcher|Applebot|cohere-ai|MistralAI-User|Amazonbot|DuckAssistBot|YouBot)/i;
   app.use((req, _res, next) => {
     const ua = req.headers["user-agent"];
     if (ua && !req.path.startsWith("/assets/") && req.path !== "/health") {
-      const m = ua.match(AI_CRAWLER_RE);
+      const m = ua.match(AI_READERS);
       if (m) console.log(`[ai-crawler] ${m[1]} ${req.method} ${req.path}`);
     }
     next();

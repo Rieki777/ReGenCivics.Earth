@@ -6,6 +6,11 @@ import { useEffect, useRef, useState } from "react";
  * transform the compositor animates; React renders only when the bar appears
  * or disappears. It used to re-render and read layout on every scroll event,
  * on about 40 pages (STEERING.md section 13).
+ *
+ * It starts hidden, as at the top of a page, and measures nothing until a
+ * scroll (one put back by the browser, or a link to a section, is a scroll
+ * too). Measuring as the page was put in laid it out twice: 0.4 s of a
+ * phone's first visit to /blog (2026-12-25).
  */
 export function ReadingProgressBar() {
   const bar = useRef<HTMLDivElement>(null);
@@ -28,7 +33,6 @@ export function ReadingProgressBar() {
       if (!frame) frame = requestAnimationFrame(measure);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
-    measure();
     return () => {
       window.removeEventListener("scroll", onScroll);
       if (frame) cancelAnimationFrame(frame);

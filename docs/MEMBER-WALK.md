@@ -18,7 +18,7 @@ It takes about ten minutes. Read the table on the run's page. The pictures of ev
 
 | Person | What they do | File |
 |---|---|---|
-| A new visitor | the welcome, the four paths, a thread, an account through an emailed link, a first quest | `visitor.mjs` |
+| A new visitor | the welcome, the four paths, a blog post and the team's page and back to the same words, a thread, an account through an emailed link, a first quest | `visitor.mjs` |
 | A member with some history | posts, replies, thanks, messages, a bounty, a vote, their profile, an application, a letter of intent, a tool | `member.mjs` |
 | A land steward | the project's page, its needs, an offer, a new campaign up to review | `steward.mjs` |
 | An admin | every Admin tab and page, an approval and its letter, events, claims, offers | `admin.mjs` |
@@ -38,6 +38,9 @@ Each step says what the person did and what they should see. It fails when they 
 - the Tab key going somewhere the screen doesn't show, or the page sliding away to follow it (`tabsThrough`)
 - words they came to read with less than 200 pixels of the screen's height (`hasRoom`)
 - a page wider than the screen
+- a page that isn't at the words they left, after it loaded again or after Back (`readsTo`, then `atTheSameWords`)
+
+A step can also be done on a slow line, with nothing kept from an earlier page (`onSlowLine`). The 5 seconds don't count there.
 
 `selftest.mjs` has a small bad page for each of these and runs before the visitor's walk: a new check gets a bad case there.
 

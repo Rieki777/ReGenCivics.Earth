@@ -9,6 +9,7 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useFirstPaint, useServerFirstPaint } from "@/lib/firstPaint";
 import { scatter } from "@/lib/scatter";
 
@@ -682,11 +683,12 @@ function SectionOverlayLayer({
   const [drawnByServer] = useState(useFirstPaint());
 
   useLayoutEffect(() => {
+    if (!sectionOverlays || sectionOverlays.length === 0 || !overlayRef.current?.parentElement) return;
     // On mobile: skip the per-scroll DOM query entirely, use a static gradient instead.
     // The getBoundingClientRect() loop on every scroll frame causes layout thrashing on mobile.
-    const isMobileDevice = window.innerWidth < 768;
-    if (!sectionOverlays || sectionOverlays.length === 0 || !overlayRef.current?.parentElement) return;
-    if (isMobileDevice) return;
+    // Asked of the media query: window.innerWidth lays the page out first, which
+    // cost a phone half a second here as /land and /play were put in (2026-12-25).
+    if (window.matchMedia("(max-width: 767px)").matches) return;
 
     let ticking = false;
     const updateOverlay = () => {
@@ -804,20 +806,11 @@ export default function PageBackground({
   const [bgFailed, setBgFailed] = useState(false);
   const [mobileBgFailed, setMobileBgFailed] = useState(false);
   // Read on the first render (not only in an effect), so the image effects
-  // below already know which picture this screen shows.
-  const [isMobile, setIsMobile] = useState(
-    () => typeof window !== "undefined" && window.innerWidth < 768,
-  );
+  // below already know which picture this screen shows. From the media query:
+  // window.innerWidth lays the whole page out to answer (2026-12-25).
+  const isMobile = useMediaQuery("(max-width: 767px)");
 
   const effectiveBlendColor = blendColor || overlayColor;
-
-  // Detect mobile viewport
-  useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth < 768);
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
-    return () => window.removeEventListener("resize", checkMobile);
-  }, []);
 
   // Preload blur placeholder first (tiny, loads fast). A page the server drew
   // already shows the full picture, so it needs no placeholder.

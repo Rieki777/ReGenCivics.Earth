@@ -4,7 +4,7 @@
  * Content: Game mechanics, Voice tokens, ReGen tokens, and game philosophy
  */
 
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { COOP } from "@shared/fund";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -52,6 +52,7 @@ import { RelatedContent, relatedContentMap } from "@/components/RelatedContent";
 import { pageCopy } from "@/data/pageCopy";
 import { cdnImg, pictureSet } from "@/lib/utils";
 import { Concept } from "@/components/Concept";
+import { TypewriterText } from "@/components/TypewriterText";
 // Calculator moved to separate page at /calculator
 
 // Game Way Card Component
@@ -207,54 +208,6 @@ function PhilosophyCard({
         {description}
       </p>
     </div>
-  );
-}
-
-function TypewriterText({ className }: { className?: string }) {
-  const fullText = "Let's explore how we can turn the transition into a growing diversity of Regenerative Civilizations into a real-world Game for players of all ages.";
-  const [displayed, setDisplayed] = useState("");
-  const [started, setStarted] = useState(false);
-  const ref = useRef<HTMLParagraphElement>(null);
-
-  useEffect(() => {
-    if (!ref.current) return;
-    const observer = new IntersectionObserver(
-      // Every answer, not the first: on a busy phone "not in view" and "in view" arrive together, oldest first.
-      (entries) => { if (entries.some((e) => e.isIntersecting)) setStarted(true); },
-      { threshold: 0.5 }
-    );
-    observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (!started) return;
-    if (displayed.length >= fullText.length) return;
-    const timer = setTimeout(() => {
-      setDisplayed(fullText.slice(0, displayed.length + 1));
-    }, 30);
-    return () => clearTimeout(timer);
-  }, [started, displayed]);
-
-  // Highlight "Regenerative Civilizations" once fully typed
-  const rcStart = fullText.indexOf("Regenerative Civilizations");
-  const rcEnd = rcStart + "Regenerative Civilizations".length;
-
-  const before = displayed.slice(0, Math.min(displayed.length, rcStart));
-  const highlight = displayed.length > rcStart
-    ? displayed.slice(rcStart, Math.min(displayed.length, rcEnd))
-    : "";
-  const after = displayed.length > rcEnd ? displayed.slice(rcEnd) : "";
-
-  return (
-    <p ref={ref} className={className}>
-      {before}
-      {highlight && <span className="font-semibold text-[#4a7c59]">{highlight}</span>}
-      {after}
-      {displayed.length < fullText.length && started && (
-        <span className="inline-block w-0.5 h-5 bg-[#4a7c59] ml-0.5 animate-pulse align-middle" />
-      )}
-    </p>
   );
 }
 
@@ -623,7 +576,14 @@ export default function Game() {
             </div>
             
             {/* Exploration statement - typewriter effect */}
-            <TypewriterText className="text-lg md:text-xl text-[#1a472a]/80 leading-relaxed max-w-3xl mx-auto" />
+            <p className="text-lg md:text-xl text-[#1a472a]/80 leading-relaxed max-w-3xl mx-auto">
+              <TypewriterText
+                text="Let's explore how we can turn the transition into a growing diversity of Regenerative Civilizations into a real-world Game for players of all ages."
+                speed={30}
+                delay={0}
+                highlight={{ phrase: "Regenerative Civilizations", className: "font-semibold text-[#4a7c59]" }}
+              />
+            </p>
             
             {/* Animated icons row */}
             <div className="flex justify-center gap-6 mt-10">

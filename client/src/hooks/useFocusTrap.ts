@@ -8,7 +8,9 @@
  * Behaviour:
  *   - On open: moves focus to the first focusable child (or the container itself),
  *     unless a field inside asked for it with autoFocus.
- *   - On Tab / Shift+Tab: cycles focus within the container.
+ *   - On Tab / Shift+Tab: cycles focus within the container. From the container
+ *     itself, or from nowhere (the button someone was on has gone), both ways
+ *     lead back in.
  *   - On close: restores focus to the element that was active before the trap opened.
  */
 import { useEffect, useRef } from "react";
@@ -31,7 +33,8 @@ export function useFocusTrap(active: boolean) {
   const wasActiveRef = useRef(false);
   if (active !== wasActiveRef.current) {
     wasActiveRef.current = active;
-    if (active) previousFocusRef.current = document.activeElement;
+    // No document while the server draws a panel that is open (ADR-89).
+    if (active && typeof document !== "undefined") previousFocusRef.current = document.activeElement;
   }
 
   useEffect(() => {
@@ -64,14 +67,16 @@ export function useFocusTrap(active: boolean) {
 
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
+      const at = document.activeElement;
+      const nowhere = !at || at === document.body;
 
       if (e.shiftKey) {
-        if (document.activeElement === first) {
+        if (at === first || at === container || nowhere) {
           e.preventDefault();
           last.focus({ preventScroll: true });
         }
       } else {
-        if (document.activeElement === last) {
+        if (at === last || nowhere) {
           e.preventDefault();
           first.focus({ preventScroll: true });
         }
