@@ -13,21 +13,24 @@
  * the app waits for the stylesheet before it draws (client/src/lib/whenStyled.ts).
  *
  * Not on the pages the server draws in full (ADR-89), not on CORE or United
- * Planet, and not for crawlers, who would read a stray quote as the page's text.
+ * Planet, and only for a browser that is opening a page: a program that reads
+ * it would take a stray quote for the page's text.
  */
+import type { Request } from "express";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FIRST_QUOTE_ID, SeedAndQuote, taoQuotes } from "../../client/src/components/TaoSpinner";
+import { isReader } from "./readers";
+import { isPageLoad } from "./security";
 
-const NOT_A_PERSON = /bot\b|crawl|spider|slurp|GPT|Claude|Perplexity|facebookexternalhit|preview/i;
 const PLACEHOLDER = /<div class="loading-placeholder"[^>]*><\/div>/;
 /** The hub's own stylesheet, as the build writes it. */
 const STYLESHEET = /<link rel="stylesheet" crossorigin href="(\/assets\/index-[\w-]+\.css)">/;
 
 /** The shell with its first sign of life, or the shell as it was. */
-export function withFirstSign(html: string, userAgent: string, draw: () => number = Math.random): string {
+export function withFirstSign(html: string, req: { headers: Request["headers"] }, draw: () => number = Math.random): string {
   const sheet = html.match(STYLESHEET)?.[1];
   // Without the built stylesheet (dev) or the placeholder there is nothing to put it on.
-  if (!sheet || !PLACEHOLDER.test(html) || NOT_A_PERSON.test(userAgent)) return html;
+  if (!sheet || !PLACEHOLDER.test(html) || !isPageLoad(req) || isReader(String(req.headers["user-agent"] ?? ""))) return html;
   const n = Math.floor(draw() * taoQuotes.length) % taoQuotes.length;
   const sign = renderToStaticMarkup(<SeedAndQuote size={72} quote={taoQuotes[n]!} />);
   return html
@@ -35,8 +38,10 @@ export function withFirstSign(html: string, userAgent: string, draw: () => numbe
       `<link rel="preload" as="style" crossorigin href="${sheet}">`,
       // A print stylesheet is fetched without holding anything up. It counts for the screen as soon as it is here.
       `<link rel="stylesheet" crossorigin href="${sheet}" media="print" data-hub-css>`,
-      `<script nonce="{{NONCE}}">(function(){var l=document.querySelector("link[data-hub-css]"),on=function(){l.media="all"};l.sheet?on():l.addEventListener("load",on,{once:true})})()</script>`,
-      `<noscript><link rel="stylesheet" href="${sheet}"></noscript>`,
+      // One that failed is noted, so the app doesn't wait for it (client/src/lib/whenStyled.ts).
+      `<script nonce="{{NONCE}}">(function(){var l=document.querySelector("link[data-hub-css]"),on=function(){l.media="all"};l.sheet?on():(l.addEventListener("load",on,{once:true}),l.addEventListener("error",function(){l.dataset.failed="1"},{once:true}))})()</script>`,
+      // Without scripts nothing is on its way.
+      `<noscript><link rel="stylesheet" href="${sheet}"><style>#${FIRST_QUOTE_ID}{display:none}</style></noscript>`,
     ].join("\n    "))
     .replace(PLACEHOLDER, () => `<div class="loading-placeholder" id="${FIRST_QUOTE_ID}" data-quote="${n}" data-nosnippet><div>${sign}</div></div>
       <script nonce="{{NONCE}}">document.querySelectorAll("#${FIRST_QUOTE_ID} svg").forEach(function(s){s.getAnimations&&s.getAnimations().forEach(function(a){a.startTime=0})})</script>`);

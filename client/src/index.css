@@ -3763,7 +3763,19 @@ main p a[href]:not(.no-underline) {
   }
 }
 
-/* Sections far below the first screen wait while their page opens
+/* Printed, or saved as a PDF, a page has everything on it. A section fades in
+   when somebody reads down to it, so /season2 printed unread was 18 empty
+   green sections out of 19 (2026-12-25). */
+@media print {
+  [data-fades],
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}
+
+/* Sections far below the first screen wait while a visit's first page opens
    (client/src/lib/firstScreen.ts). A guess at the height: each has its own by
    the time anybody can have scrolled to it. */
 html[data-opening] .below-first-screen {

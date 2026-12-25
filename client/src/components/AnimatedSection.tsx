@@ -90,6 +90,8 @@ export function AnimatedSection({
     <Component
       ref={ref as any}
       id={id}
+      // On paper everything shows (@media print in index.css).
+      data-fades=""
       className={className}
       style={getInitialStyles()}
     >

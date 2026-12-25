@@ -421,7 +421,8 @@ export function serveStatic(app: Express) {
     const nonce = (res.locals.nonce as string) || "";
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "no-store, must-revalidate");
-    res.send(applyNonce(html, nonce));
+    // Most people come to a post from a search or a link, on a phone and for the first time.
+    res.send(applyNonce(withFirstSign(html, req), nonce));
   });
 
   app.use("*", async (_req, res) => {
@@ -618,7 +619,7 @@ export function serveStatic(app: Express) {
     const first = hub && !isNotFound ? firstPictureTag(reqPath, { signedIn: hasSession }) : "";
     const withPicture = first ? shaped.replace("</title>", () => `</title>\n    ${first}`) : shaped;
     // Something to see within a second, where the page itself isn't drawn here.
-    const withSign = hub && !hubFirstPaint ? withFirstSign(withPicture, String(_req.headers["user-agent"] ?? "")) : withPicture;
+    const withSign = hub && !hubFirstPaint ? withFirstSign(withPicture, _req) : withPicture;
     const withContent = crawlerContent ? injectCrawlerContent(withSign, crawlerContent) : withSign;
 
     // Per-request CSP nonce substitution. Same applyNonce helper used

@@ -8,8 +8,9 @@ const LATEST_MS = 5_000;
 
 export function whenStyled(start: () => void): void {
   const sheet = document.querySelector<HTMLLinkElement>("link[data-hub-css]");
-  if (!sheet || sheet.sheet) {
-    // The head's own script turns it on as it loads; this one may be a step ahead of it.
+  if (!sheet || sheet.sheet || sheet.dataset.failed) {
+    // The head's own script turns it on as it loads; this one may be a step
+    // ahead of it. One that has failed is asked for once more by being turned on.
     if (sheet) sheet.media = "all";
     start();
     return;

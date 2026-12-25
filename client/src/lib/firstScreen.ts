@@ -1,5 +1,5 @@
 /**
- * The first screen first, on the pages that are many screens long.
+ * The first screen first, when a visit begins on a page many screens long.
  *
  * Give a section that begins below the second screen of a phone and a laptop the
  * class `below-first-screen`. While its page opens the browser leaves the
@@ -10,7 +10,8 @@
  *
  * Only sections that far down. Tried on every section of a page, /blog and
  * /quest jumped while they opened: what stands near the top has to have its
- * real height from the first frame.
+ * real height from the first frame. And only on a visit's first page (App.tsx):
+ * a browser that goes Back to a page needs all of its heights at once.
  */
 const LATER = ".below-first-screen";
 const LATEST_MS = 3_000;
@@ -30,7 +31,7 @@ function handAllBack(): void {
   for (const section of document.querySelectorAll<HTMLElement>(LATER)) section.style.contentVisibility = "";
 }
 
-/** As a page is put in, before it is drawn. */
+/** As the first page of a visit is put in, before it is drawn. */
 export function firstScreenFirst(): void {
   handAllBack();
   // On the way to a section (/quest#rites-of-passage) everything above it counts.

@@ -3,9 +3,11 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { withFirstSign } from "./_core/first-sign";
+import { AI_READERS } from "./_core/readers";
 import { taoQuotes } from "../client/src/components/TaoSpinner";
 
-const PERSON = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Version/18.1 Mobile/15E148 Safari/604.1";
+const opening = (userAgent: string, headers: Record<string, string> = {}) => ({ headers: { "user-agent": userAgent, accept: "text/html,*/*;q=0.8", ...headers } });
+const PERSON = opening("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Version/18.1 Mobile/15E148 Safari/604.1");
 /** The shell as it is, with the stylesheet the build adds to it. */
 const shell = readFileSync(resolve(__dirname, "../client/index.html"), "utf8")
   .replace("</head>", `  <link rel="stylesheet" crossorigin href="/assets/index-D6c6TU0y.css">\n  </head>`);
@@ -28,15 +30,23 @@ describe("the first sign of life", () => {
     const sheets = [...html.replace(/<noscript>[\s\S]*?<\/noscript>/g, "").matchAll(/<link rel="stylesheet"[^>]*>/g)].map((m) => m[0]);
     expect(sheets).toEqual(['<link rel="stylesheet" crossorigin href="/assets/index-D6c6TU0y.css" media="print" data-hub-css>']);
     expect(html).toContain('<link rel="preload" as="style" crossorigin href="/assets/index-D6c6TU0y.css">');
-    expect(html).toContain('<noscript><link rel="stylesheet" href="/assets/index-D6c6TU0y.css"></noscript>');
+    // Without scripts nothing is on its way, so no seed turns for ever.
+    expect(html).toContain('<noscript><link rel="stylesheet" href="/assets/index-D6c6TU0y.css"><style>#first-quote{display:none}</style></noscript>');
     // Both of its scripts pass the page's content rules.
     expect(html.match(/<script nonce="\{\{NONCE\}\}">/g)!.length).toBe(shell.match(/<script nonce="\{\{NONCE\}\}">/g)!.length + 2);
   });
 
-  it("is not for crawlers, and not for a shell without its stylesheet or its place", () => {
-    for (const reader of ["Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", "GPTBot/1.0", "Mozilla/5.0 AppleWebKit/537.36 (compatible; ClaudeBot/1.0)", "PerplexityBot", "facebookexternalhit/1.1"]) {
-      expect(withFirstSign(shell, reader), reader).toBe(shell);
-    }
+  it("is not for programs that read the page: every name the site knows, a few it doesn't, and anything that isn't opening a page", () => {
+    const names = AI_READERS.source.replace(/[()]/g, "").split("|");
+    expect(names.length).toBeGreaterThan(18);
+    const others = ["Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", "facebookexternalhit/1.1", "Mozilla/5.0 (compatible; Yeti/1.1)", "Mozilla/5.0 (compatible; Qwantify/2.4w)"];
+    for (const reader of [...names, ...others]) expect(withFirstSign(shell, opening(reader)), reader).toBe(shell);
+    expect(withFirstSign(shell, { headers: { "user-agent": "curl/8.9", accept: "*/*" } })).toBe(shell);
+    expect(withFirstSign(shell, opening("Mozilla/5.0 Chrome/140", { "sec-fetch-mode": "cors" }))).toBe(shell);
+    expect(withFirstSign(shell, opening("Mozilla/5.0 Chrome/140", { "sec-fetch-mode": "navigate" }))).not.toBe(shell);
+  });
+
+  it("needs the shell's stylesheet and its place", () => {
     const dev = shell.replace(/<link rel="stylesheet"[^>]*>/, "");
     expect(withFirstSign(dev, PERSON)).toBe(dev);
     const other = shell.replace(/<div class="loading-placeholder"[^>]*><\/div>/, "");

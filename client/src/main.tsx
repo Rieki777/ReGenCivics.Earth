@@ -180,7 +180,36 @@ for (const id of ["__crawler_content__", "__prerendered_blog_post__"]) {
 // Error recovery for installed PWA users: if React fails to mount,
 // clear caches and reload so they don't get stuck on a broken screen.
 try {
-  whenStyled(() => createRoot(document.getElementById("root")!).render(
+  whenStyled(() => { try { start(); } catch { recover(); } });
+  // ── Service Worker lifecycle ──────────────────────────────────────────────
+  // Reloads live in ServiceWorkerRegister. This block only checks for updates
+  // and drops caches that an older worker left behind. A controllerchange
+  // listener here reloaded every fresh visit: skipWaiting + clientsClaim fires
+  // that event on the first install, about 17s after the page opens.
+  if ('serviceWorker' in navigator) {
+    // Proactive update checks: 30s after load, then every 10 minutes.
+    // Without this, the browser only checks on navigation or every ~24h,
+    // so deployed fixes can take a full day to reach open tabs.
+    navigator.serviceWorker.ready.then((registration) => {
+      setTimeout(() => registration.update().catch(() => {}), 30_000);
+      setInterval(() => registration.update().catch(() => {}), 10 * 60_000);
+    });
+
+    // Nuke stale runtime caches from old SW configs (renamed across versions).
+    // These one-shot deletes run once per user then become no-ops.
+    // images-v2 was poisoned by CloudFront 503s before we added cacheableResponse;
+    // explicitly nuking it on next load ensures users see fresh fetches.
+    if ('caches' in window) {
+      caches.delete('images');     // pre-v2 name
+      caches.delete('images-v2');  // poisoned by 5xx, replaced by images-v3
+    }
+  }
+} catch {
+  recover();
+}
+
+function start() {
+  createRoot(document.getElementById("root")!).render(
     <trpc.Provider client={trpcClient} queryClient={queryClient}>
       <QueryClientProvider client={queryClient}>
         <GoogleTranslateProvider>
@@ -191,32 +220,11 @@ try {
         </GoogleTranslateProvider>
       </QueryClientProvider>
     </trpc.Provider>
-  ));
-// ── Service Worker lifecycle ────────────────────────────────────────────────
-// Reloads live in ServiceWorkerRegister. This block only checks for updates
-// and drops caches that an older worker left behind. A controllerchange
-// listener here reloaded every fresh visit: skipWaiting + clientsClaim fires
-// that event on the first install, about 17s after the page opens.
-if ('serviceWorker' in navigator) {
-  // Proactive update checks: 30s after load, then every 10 minutes.
-  // Without this, the browser only checks on navigation or every ~24h,
-  // so deployed fixes can take a full day to reach open tabs.
-  navigator.serviceWorker.ready.then((registration) => {
-    setTimeout(() => registration.update().catch(() => {}), 30_000);
-    setInterval(() => registration.update().catch(() => {}), 10 * 60_000);
-  });
-
-  // Nuke stale runtime caches from old SW configs (renamed across versions).
-  // These one-shot deletes run once per user then become no-ops.
-  // images-v2 was poisoned by CloudFront 503s before we added cacheableResponse;
-  // explicitly nuking it on next load ensures users see fresh fetches.
-  if ('caches' in window) {
-    caches.delete('images');     // pre-v2 name
-    caches.delete('images-v2');  // poisoned by 5xx, replaced by images-v3
-  }
+  );
 }
 
-} catch (err) {
+/** Also when the app starts later, because its stylesheet came after it. */
+function recover() {
   const root = document.getElementById("root");
   if (root) {
     root.innerHTML = `

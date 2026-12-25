@@ -23,6 +23,15 @@ it("starts at once when the stylesheet is here, or when the page has the ordinar
   expect(here.media).toBe("all");
 });
 
+it("doesn't wait for one that has failed before the app was here", () => {
+  const start = vi.fn();
+  const failed = link(null);
+  failed.dataset.failed = "1"; // as the script in the head notes it
+  whenStyled(start);
+  expect(start).toHaveBeenCalledOnce();
+  expect(failed.media).toBe("all");
+});
+
 it("waits for one still on its way, and starts once", () => {
   const start = vi.fn();
   const late = link(null);
