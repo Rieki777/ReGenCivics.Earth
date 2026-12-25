@@ -45,6 +45,29 @@ it("waits for the section, then goes back to it each time the page changes heigh
   expect(grow).toBeNull();
 });
 
+describe("as the app starts", () => {
+  const arrivedBy = (type: string) => vi.spyOn(performance, "getEntriesByType").mockReturnValue([{ type }] as never);
+  beforeEach(() => window.history.replaceState(null, "", "/team"));
+
+  it("a page that was opened is at its top, and isn't asked to go there", () => {
+    arrivedBy("navigate");
+    render(<ScrollToTop />);
+    expect(window.scrollTo).not.toHaveBeenCalled();
+  });
+
+  it.each(["reload", "back_forward"])("a page that came by %s goes to its top: Chrome has put it part of the way down", (type) => {
+    arrivedBy(type);
+    render(<ScrollToTop />);
+    expect(window.scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it("nor does a browser that doesn't say how the page came leave it part of the way down", () => {
+    vi.spyOn(performance, "getEntriesByType").mockReturnValue([]);
+    render(<ScrollToTop />);
+    expect(window.scrollTo).toHaveBeenCalledTimes(1);
+  });
+});
+
 it("a tap before the section is there is a first visitor closing the welcome: the page still opens at it", () => {
   render(<ScrollToTop />);
   fireEvent(window, new Event("pointerdown"));

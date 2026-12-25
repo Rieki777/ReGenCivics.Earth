@@ -7,7 +7,8 @@
  * on a short page a cut covers less of the screen: 960 rows filled the first
  * screen of /land, and 556 of the 780 px /ally shows on a phone, whose lower
  * part then came nine seconds later on a slow line (2026-12-25). The two short
- * pages get more rows, at the 640 across their whole paintings have there.
+ * pages get more rows, on a phone at the 640 across their whole paintings have
+ * there. For computers the measure is an upright tablet and a 1080p screen.
  *
  * Run it again when one of these paintings changes, and give the cut a new
  * name or a ?v= in client/src/lib/pathPaintings.ts and client/index.html,
@@ -21,9 +22,9 @@ import sharp from "sharp";
 const PAINTINGS = [
   ["land-desktop-top", "UfviEsVKlfgomHkn.webp", 1000],
   ["land-mobile-top", "qpgHkSSnOsTrFhXQ.webp", 960],
-  ["play-desktop-top", "MjNNpKCrJVSfNhoW.webp", 1000],
+  ["play-desktop-top", "MjNNpKCrJVSfNhoW.webp", 1200],
   ["play-mobile-top", "ZokDJKuGchcGPgoK.webp", 1500, 640],
-  ["ally-desktop-top", "eXNPGpLcSCSGimHX.webp", 1000],
+  ["ally-desktop-top", "eXNPGpLcSCSGimHX.webp", 1400],
   ["ally-mobile-top", "koFosXIQDWqRuiaq.webp", 1500, 640],
 ];
 

@@ -80,7 +80,7 @@
             : '/images/backgrounds/fund-mobile-top.webp';
         } else if (p === '/land' || p === '/play' || p === '/ally') {
           // The top of each path's painting: client/src/lib/pathPaintings.ts.
-          href = '/images/backgrounds' + p + (window.matchMedia('(min-width: 768px)').matches ? '-desktop-top.webp' : p === '/land' ? '-mobile-top.webp' : '-mobile-top.webp?v=2');
+          href = '/images/backgrounds' + p + (window.matchMedia('(min-width: 768px)').matches ? '-desktop-top.webp' : '-mobile-top.webp') + (p === '/land' ? '' : '?v=2');
         } else if (p === '/bionomics' || p === '/economy' || p === '/local-food-economy') {
           href = '/blog-hero-bridging-worlds.webp';
         }

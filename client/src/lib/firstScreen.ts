@@ -1,7 +1,7 @@
 /**
  * The first screen first, on the pages that are many screens long.
  *
- * Give a section that begins below the second screen, at every width, the
+ * Give a section that begins below the second screen of a phone and a laptop the
  * class `below-first-screen`. While its page opens the browser leaves the
  * inside of it for later (index.css). Right after the first screen has been
  * shown, this hands the sections back, one in each frame, so a tap gets in

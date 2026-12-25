@@ -19,6 +19,16 @@ import { useFirstPaint } from "@/lib/firstPaint";
 /** How long a page opened at a section goes back to it when its height changes. */
 const HOLD_MS = 5_000;
 
+/**
+ * Opened by a link or an address, a page is at its top, and asking it to go
+ * there lays it out while it is still being put in. Reloaded, or come back to
+ * from another site, it may not be: Chrome puts it back where it was, as far
+ * down as the loading screen goes. Left alone it opened 145px down, with its
+ * menu out of sight (37 of 43 reloads, a reader's find of 2026-12-25).
+ */
+const openedAtItsTop = () =>
+  (performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "navigate";
+
 export function ScrollToTop() {
   const [location] = useLocation();
   // Past 500px (the marker below), and scrolling up rather than reading on.
@@ -32,7 +42,7 @@ export function ScrollToTop() {
   // the app's own start doesn't scroll. The browser has already been to a hash
   // that the drawn page has.
   const alreadyThere = useRef(useFirstPaint());
-  /** The app's own start. The browser opens a page at its top, or where a reload left it. */
+  /** The app's own start. */
   const starting = useRef(true);
 
   // Scroll to top on route change, UNLESS the URL carries a hash fragment.
@@ -113,7 +123,7 @@ export function ScrollToTop() {
       }
       return stop;
     }
-    if (!atStart) window.scrollTo({ top: 0, behavior: "instant" });
+    if (!atStart || !openedAtItsTop()) window.scrollTo({ top: 0, behavior: "instant" });
   }, [location]);
 
   // Show the button once the page has scrolled past 500px. A marker covering

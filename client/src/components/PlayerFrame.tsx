@@ -62,7 +62,8 @@ export function PlayerBox({ picture, elsewhere, children }: { picture?: string |
   const [stage, setStage] = useState<"loading" | "stuck" | "there">("loading");
   useLayoutEffect(() => {
     const el = box.current!;
-    if (document.activeElement === document.body) el.focus({ preventScroll: true });
+    // Nobody has it, or the window around the film does (the welcome).
+    if (document.activeElement?.contains(el)) el.focus({ preventScroll: true });
     const loaded = ({ target }: Event) => {
       // YouTube's script puts its frame there empty, and gives it an address after.
       if (!(target instanceof HTMLIFrameElement) || !target.src) return;
