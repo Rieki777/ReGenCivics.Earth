@@ -15,7 +15,10 @@ export function useReadingDown(firstScreen = 400): boolean {
   const [location] = useLocation();
   const [readingDown, setReadingDown] = useState(false);
   useEffect(() => {
-    let last = window.scrollY;
+    // Not read from the page: asking where it stands while it is being put in
+    // makes the browser lay it out then and there (a quarter of a second on a
+    // phone). The first scroll is compared with the top, and its end sets it right.
+    let last = 0;
     let moving = false;
     let timer = 0;
     const judge = () => {

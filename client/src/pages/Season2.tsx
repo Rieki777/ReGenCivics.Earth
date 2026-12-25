@@ -837,7 +837,7 @@ export default function Season2() {
       </AnimatedSection>
 
       {/* ── WHAT A PROJECT GETS, AND WHAT IT COSTS ── */}
-      <AnimatedSection as="section" animation="slide-up" id="what-you-get" className="py-20 md:py-28 px-4">
+      <AnimatedSection as="section" animation="slide-up" id="what-you-get" className="below-first-screen py-20 md:py-28 px-4">
         <div className="max-w-4xl mx-auto">
           <div className="text-[#d4a574] text-xs font-semibold tracking-[0.22em] uppercase mb-4">
             What it costs
@@ -903,7 +903,7 @@ export default function Season2() {
       <Season2Calendar />
 
       {/* ── WHAT ── */}
-      <AnimatedSection as="section" animation="slide-up" id="what" className="py-20 md:py-28 px-4">
+      <AnimatedSection as="section" animation="slide-up" id="what" className="below-first-screen py-20 md:py-28 px-4">
         <div className="max-w-3xl mx-auto">
           <div className="text-[#d4a574] text-xs font-semibold tracking-[0.22em] uppercase mb-4">
             What is ReGen Civics
@@ -1017,7 +1017,7 @@ export default function Season2() {
       </figure>
 
       {/* ── ROADMAP ── */}
-      <AnimatedSection as="section" animation="slide-up" id="journey" className="py-20 md:py-28 px-4 bg-[#0d2818]/50">
+      <AnimatedSection as="section" animation="slide-up" id="journey" className="below-first-screen py-20 md:py-28 px-4 bg-[#0d2818]/50">
         <div className="max-w-3xl mx-auto">
           <div className="text-[#d4a574] text-xs font-semibold tracking-[0.22em] uppercase mb-4">
             The incubation roadmap
@@ -1146,7 +1146,7 @@ export default function Season2() {
       </AnimatedSection>
 
       {/* ── QUESTS IN PLAY: the two animations from /game ── */}
-      <AnimatedSection as="section" animation="slide-up" id="quests" className="py-16 md:py-24 px-4">
+      <AnimatedSection as="section" animation="slide-up" id="quests" className="below-first-screen py-16 md:py-24 px-4">
         <div className="max-w-5xl mx-auto">
           <div className="text-[#d4a574] text-xs font-semibold tracking-[0.22em] uppercase mb-4">
             What your players do
@@ -1216,7 +1216,7 @@ export default function Season2() {
       </figure>
 
       {/* ── WHO ── */}
-      <AnimatedSection as="section" animation="slide-up" id="who" className="py-20 md:py-28 px-4">
+      <AnimatedSection as="section" animation="slide-up" id="who" className="below-first-screen py-20 md:py-28 px-4">
         <div className="max-w-4xl mx-auto">
           <div className="text-[#d4a574] text-xs font-semibold tracking-[0.22em] uppercase mb-4">
             Who this is for
@@ -1263,7 +1263,7 @@ export default function Season2() {
       </AnimatedSection>
 
       {/* ── WHAT YOU GET ── */}
-      <AnimatedSection as="section" animation="slide-up" id="receive" className="py-20 md:py-28 px-4 bg-[#0d2818]/50">
+      <AnimatedSection as="section" animation="slide-up" id="receive" className="below-first-screen py-20 md:py-28 px-4 bg-[#0d2818]/50">
         <div className="max-w-5xl mx-auto">
           <div className="text-[#d4a574] text-xs font-semibold tracking-[0.22em] uppercase mb-4">
             What accepted projects receive
@@ -1305,7 +1305,7 @@ export default function Season2() {
       <img {...pictureSet("/season2/div-myc.jpg", { phone: "100vw", computer: "100vw" })} alt="" aria-hidden="true" loading="lazy" className="block w-full h-16 md:h-20 object-cover opacity-60" />
 
       {/* ── WHAT TO BRING ── */}
-      <AnimatedSection as="section" animation="slide-up" id="requirements" className="py-20 md:py-28 px-4">
+      <AnimatedSection as="section" animation="slide-up" id="requirements" className="below-first-screen py-20 md:py-28 px-4">
         <div className="max-w-3xl mx-auto">
           <div className="text-[#d4a574] text-xs font-semibold tracking-[0.22em] uppercase mb-4">
             What we're looking for
@@ -1346,7 +1346,7 @@ export default function Season2() {
       </AnimatedSection>
 
       {/* ── CROWDPOOLING: the second filter, decided in public ── */}
-      <AnimatedSection as="section" animation="slide-up" id="crowdpooling" className="py-20 md:py-28 px-4">
+      <AnimatedSection as="section" animation="slide-up" id="crowdpooling" className="below-first-screen py-20 md:py-28 px-4">
         <div className="max-w-3xl mx-auto">
           <div className="text-[#d4a574] text-xs font-semibold tracking-[0.22em] uppercase mb-4">
             The second filter
@@ -1430,7 +1430,7 @@ export default function Season2() {
       </AnimatedSection>
 
       {/* ── TOKEN SWAP ── */}
-      <AnimatedSection as="section" animation="slide-up" className="py-20 md:py-28 px-4 bg-[#0d2818]/50">
+      <AnimatedSection as="section" animation="slide-up" className="below-first-screen py-20 md:py-28 px-4 bg-[#0d2818]/50">
         <div className="max-w-2xl mx-auto">
           <div className="text-[#d4a574] text-xs font-semibold tracking-[0.22em] uppercase mb-4">
             How the token swap works
@@ -1492,7 +1492,7 @@ export default function Season2() {
       </AnimatedSection>
 
       {/* ── THE NETWORK: what the pooled cohort adds up to ── */}
-      <AnimatedSection as="section" animation="slide-up" id="network" className="py-20 md:py-28 px-4">
+      <AnimatedSection as="section" animation="slide-up" id="network" className="below-first-screen py-20 md:py-28 px-4">
         <div className="max-w-3xl mx-auto">
           <div className="text-[#d4a574] text-xs font-semibold tracking-[0.22em] uppercase mb-4">
             Why the standard matters
@@ -1634,7 +1634,7 @@ export default function Season2() {
       </figure>
 
       {/* ── SELECTION ── */}
-      <AnimatedSection as="section" animation="slide-up" id="process" className="py-20 md:py-28 px-4">
+      <AnimatedSection as="section" animation="slide-up" id="process" className="below-first-screen py-20 md:py-28 px-4">
         <div className="max-w-3xl mx-auto">
           <div className="text-[#d4a574] text-xs font-semibold tracking-[0.22em] uppercase mb-4">
             The selection process
@@ -1706,7 +1706,7 @@ export default function Season2() {
       <img {...pictureSet("/season2/div-canopy.jpg", { phone: "100vw", computer: "100vw" })} alt="" aria-hidden="true" loading="lazy" className="block w-full h-16 md:h-20 object-cover opacity-60" />
 
       {/* ── SEASON ONE ── */}
-      <AnimatedSection as="section" animation="slide-up" className="py-20 md:py-28 px-4 bg-[#0d2818]/50">
+      <AnimatedSection as="section" animation="slide-up" className="below-first-screen py-20 md:py-28 px-4 bg-[#0d2818]/50">
         <div className="max-w-5xl mx-auto">
           <div className="text-[#d4a574] text-xs font-semibold tracking-[0.22em] uppercase mb-4">
             From Season One
@@ -1791,7 +1791,7 @@ export default function Season2() {
       </AnimatedSection>
 
       {/* ── AMORA SNEAK PEEK ── */}
-      <AnimatedSection as="section" animation="slide-up" id="amora" className="py-20 md:py-28 px-4">
+      <AnimatedSection as="section" animation="slide-up" id="amora" className="below-first-screen py-20 md:py-28 px-4">
         <div className="max-w-5xl mx-auto">
           <div className="text-[#d4a574] text-xs font-semibold tracking-[0.22em] uppercase mb-4">
             Sneak peek · a live Infinite Game
@@ -1973,7 +1973,7 @@ export default function Season2() {
       </figure>
 
       {/* ── FAQ ── */}
-      <AnimatedSection as="section" animation="slide-up" id="faq" className="py-20 md:py-28 px-4">
+      <AnimatedSection as="section" animation="slide-up" id="faq" className="below-first-screen py-20 md:py-28 px-4">
         <div className="max-w-3xl mx-auto">
           <div className="text-[#d4a574] text-xs font-semibold tracking-[0.22em] uppercase mb-4">
             Common questions

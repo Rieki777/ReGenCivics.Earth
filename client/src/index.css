@@ -3746,3 +3746,11 @@ main p a[href]:not(.no-underline) {
     transition: none !important;
   }
 }
+
+/* Sections far below the first screen wait while their page opens
+   (client/src/lib/firstScreen.ts). A guess at the height: each has its own by
+   the time anybody can have scrolled to it. */
+html[data-opening] .below-first-screen {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 1000px;
+}

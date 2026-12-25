@@ -9,7 +9,7 @@
  * well over a second (STEERING.md section 13).
  */
 import { useState, useEffect, useCallback, ReactNode } from "react";
-import { TaoSpinner } from "./TaoSpinner";
+import { TaoSpinner, quoteShownFor } from "./TaoSpinner";
 import { useFirstPaint } from "@/lib/firstPaint";
 
 const QUOTE_SEEN_KEY = "hero-quote-seen";
@@ -94,9 +94,10 @@ function HeroQuoteLoader({
     return () => { mounted = false; clearTimeout(safety); };
   }, [images]);
 
-  // Minimum display time so the spinner doesn't flash
+  // Minimum display time so the spinner doesn't flash. The quote may have been
+  // up already while the page's own code was on its way; that time counts.
   useEffect(() => {
-    const timer = setTimeout(() => setMinTimeElapsed(true), minDisplayTime);
+    const timer = setTimeout(() => setMinTimeElapsed(true), Math.max(0, minDisplayTime - quoteShownFor()));
     return () => clearTimeout(timer);
   }, [minDisplayTime]);
 

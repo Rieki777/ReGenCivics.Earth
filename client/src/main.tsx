@@ -1,5 +1,6 @@
 import { dictationListening, hasUnsentWords, registerUnsentWords, watchTypedWords, writingFieldFocused } from "@/lib/unsentWords";
 import { mayReloadForMissingFile, UPDATE_READY_EVENT } from "@/components/serviceWorkerReload";
+import { afterPageIdle } from "@/lib/pageIdle";
 
 // What someone types, pastes or chooses from here on, so no reload throws it
 // away: the update rule in ServiceWorkerRegister and the reload below both ask.
@@ -51,23 +52,30 @@ window.addEventListener(
   true,
 );
 
-// Sentry is deferred until after page load, it's non-essential for rendering.
-// Initialises on whichever happens first: page `load`, first user interaction
-// (pointerdown / keydown), or a 10s safety-net timer for PWA installs and
-// aggressive battery savers that can suppress the load event on mobile.
+// Sentry comes with the menus, once the page is up (lib/pageIdle.ts): on the
+// load event it went ahead of the page's own code, half a second of a phone's
+// first visit (2026-12-25). What breaks before then isn't lost. The first
+// failure fetches it at once, and it hears of everything that came before it.
 if (import.meta.env.VITE_SENTRY_DSN) {
-  let sentryLoaded = false;
+  const early: unknown[] = [];
+  let asked = false;
   const initSentry = () => {
-    if (sentryLoaded) return;
-    sentryLoaded = true;
+    if (asked) return;
+    asked = true;
     import("@/lib/sentryInit").then(({ startSentry }) => {
-      startSentry(import.meta.env.VITE_SENTRY_DSN, import.meta.env.MODE);
+      window.removeEventListener("error", onEarly);
+      window.removeEventListener("unhandledrejection", onEarly);
+      startSentry(import.meta.env.VITE_SENTRY_DSN, import.meta.env.MODE, early.splice(0));
     });
   };
-  window.addEventListener("load", initSentry, { once: true });
-  window.addEventListener("pointerdown", initSentry, { once: true, passive: true });
-  window.addEventListener("keydown", initSentry, { once: true });
-  setTimeout(initSentry, 10_000);
+  const onEarly = (e: ErrorEvent | PromiseRejectionEvent) => {
+    const failure = "reason" in e ? e.reason : e.error;
+    if (failure) early.push(failure);
+    initSentry();
+  };
+  window.addEventListener("error", onEarly);
+  window.addEventListener("unhandledrejection", onEarly);
+  afterPageIdle().then(initSentry);
 }
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";

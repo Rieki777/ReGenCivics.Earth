@@ -6,7 +6,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { AnimatedSection, StaggeredContainer } from "./AnimatedSection";
 import { OptimizedImage } from "./OptimizedImage";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 
@@ -26,8 +25,6 @@ beforeEach(() => {
     matches: false, media: query, onchange: null,
     addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
   }));
-  // Below the screen when it is drawn.
-  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ top: 4_000, bottom: 5_000, left: 0, right: 0, width: 0, height: 1_000, x: 0, y: 4_000, toJSON: () => ({}) });
 });
 afterEach(() => {
   cleanup();
@@ -41,21 +38,11 @@ function Follows({ once }: { once: boolean }) {
 }
 
 describe("two answers in one delivery", () => {
-  it("shows a section that was out of view and is in view by now", () => {
-    render(<AnimatedSection><p>The dates</p></AnimatedSection>);
-    const section = screen.getByText("The dates").parentElement!;
-    expect(section.style.opacity).toBe("0");
-    say(false);
-    expect(section.style.opacity).toBe("0");
-    say(false, true);
-    expect(section.style.opacity).toBe("1");
-  });
-
-  it("shows a list one after another, and loads a picture", () => {
-    render(<><StaggeredContainer>{[<p key="a">First</p>]}</StaggeredContainer><OptimizedImage src="/a.webp" alt="A field" /></>);
+  // AnimatedSection has its own observer and its own test (lib/whenSeen.test.tsx).
+  it("loads a picture", () => {
+    render(<OptimizedImage src="/a.webp" alt="A field" />);
     expect(screen.getByAltText("A field")).not.toHaveAttribute("src");
     say(false, true);
-    expect(screen.getByText("First").parentElement!.style.opacity).toBe("1");
     expect(screen.getByAltText("A field")).toHaveAttribute("src");
   });
 

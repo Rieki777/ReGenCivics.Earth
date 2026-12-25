@@ -92,6 +92,32 @@ function getRandomQuote() {
   return taoQuotes[Math.floor(Math.random() * taoQuotes.length)];
 }
 
+/**
+ * The quote on screen, and since when. One spinner often hands over to the
+ * next: a page's code arrives, and its painting or its data is still on the
+ * way. Each drew a quote of its own, so the first one was gone before anybody
+ * could read it (2026-12-25).
+ */
+const onScreen = { quote: null as (typeof taoQuotes)[number] | null, since: 0, gone: 0, spinners: 0 };
+const HANDOVER_MS = 400;
+
+function stillOnScreen(): boolean {
+  return onScreen.quote !== null && (onScreen.spinners > 0 || performance.now() - onScreen.gone < HANDOVER_MS);
+}
+
+function quoteToShow() {
+  if (!stillOnScreen()) {
+    onScreen.quote = getRandomQuote();
+    onScreen.since = performance.now();
+  }
+  return onScreen.quote!;
+}
+
+/** How long the quote on screen has been there, through however many spinners. 0 when there is none. */
+export function quoteShownFor(): number {
+  return stillOnScreen() ? performance.now() - onScreen.since : 0;
+}
+
 interface TaoSpinnerProps {
   size?: number;
   className?: string;
@@ -105,9 +131,18 @@ export function TaoSpinner({
   showQuote = true,
   fullPage = true
 }: TaoSpinnerProps) {
-  const [quote, setQuote] = useState(getRandomQuote);
+  const [quote, setQuote] = useState(() => (showQuote ? quoteToShow() : getRandomQuote()));
   const [nextQuote, setNextQuote] = useState<typeof quote | null>(null);
   const [phase, setPhase] = useState<"visible" | "fading-out" | "fading-in">("visible");
+
+  useEffect(() => {
+    if (!showQuote) return;
+    onScreen.spinners += 1;
+    return () => {
+      onScreen.spinners -= 1;
+      onScreen.gone = performance.now();
+    };
+  }, [showQuote]);
 
   // Rotate quotes every 5 seconds with clean phase-based transitions.
   // Uses a single interval with phase tracking instead of nested setTimeout,
@@ -132,6 +167,8 @@ export function TaoSpinner({
   const handleTransitionEnd = () => {
     if (phase === "fading-out" && nextQuote) {
       setQuote(nextQuote);
+      onScreen.quote = nextQuote;
+      onScreen.since = performance.now();
       setNextQuote(null);
       setPhase("fading-in");
     } else if (phase === "fading-in") {

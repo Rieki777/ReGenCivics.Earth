@@ -14,6 +14,7 @@
  * date and any page can read it.
  */
 import { defaultCrowdpoolOpening } from "./crowdpoolCalendar";
+import { dateFormat } from "./dateFormat";
 import { SESSION_TIME_ZONE } from "./sessionClock";
 
 export type SeasonWeekRow = {
@@ -122,7 +123,7 @@ export function countWord(n: number): string {
 
 /** "September 26", on the Pacific calendar the sessions run on. */
 export function sessionDay(d: Date): string {
-  return d.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: SESSION_TIME_ZONE });
+  return dateFormat("en-US", { month: "long", day: "numeric", timeZone: SESSION_TIME_ZONE }).format(d);
 }
 
 /**
@@ -130,14 +131,14 @@ export function sessionDay(d: Date): string {
  * differ: a Season that came back after a pause ends in another year.
  */
 export function sessionSpan(first: Date, last: Date): string {
-  const year = (d: Date) => d.toLocaleDateString("en-US", { year: "numeric", timeZone: SESSION_TIME_ZONE });
+  const year = (d: Date) => dateFormat("en-US", { year: "numeric", timeZone: SESSION_TIME_ZONE }).format(d);
   const [from, to] = [year(first), year(last)];
   return `${sessionDay(first)}${from === to ? "" : `, ${from}`} through ${sessionDay(last)}, ${to}`;
 }
 
 /** "March 17, 2027" */
 export function sessionDate(d: Date): string {
-  return d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: SESSION_TIME_ZONE });
+  return dateFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: SESSION_TIME_ZONE }).format(d);
 }
 
 /** "Weeks 1 to 6", "Week 13", "Weeks 1, 2 and 4 to 6". */
@@ -183,6 +184,6 @@ export function restLine(ran: readonly SeasonWeekAt[], total: number): string {
  */
 export function roundLine(now: Date): string {
   const round = defaultCrowdpoolOpening(now);
-  const day = round.date.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+  const day = dateFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" }).format(round.date);
   return `The crowdpooling round ${round.state === "open" ? "opened" : "opens"} ${day}`;
 }

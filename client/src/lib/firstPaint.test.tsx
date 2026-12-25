@@ -88,14 +88,18 @@ describe("the app taking over", () => {
     expect(document.activeElement).toBe(document.querySelectorAll("#root a")[2]);
   });
 
-  it("focuses the app's own page, not the copy that is about to go", async () => {
+  it("leaves the first page's focus at its top, and then focuses the app's own page, not the copy", async () => {
     await drawnPage("/fund", "<main>The drawn copy</main>");
     const { useFocusOnNavigation } = await import("@/hooks/useFocusOnNavigation");
+    const { navigate } = await import("wouter/use-browser-location");
     const Page = () => {
       useFocusOnNavigation();
       return <main>The app</main>;
     };
     render(<Page />, root());
+    // The first Tab of a visit offers "Skip to main content", then the menu.
+    expect(document.activeElement).toBe(document.body);
+    act(() => navigate("/team"));
     expect(document.activeElement?.textContent).toBe("The app");
   });
 });
