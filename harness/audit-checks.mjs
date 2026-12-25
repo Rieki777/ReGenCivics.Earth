@@ -1739,6 +1739,17 @@ async function sampleOverPictures(page) {
   const shoot = async () => {
     await settlePictures(page);
     await page.waitForTimeout(150);
+    // Fades and slides that a scroll started finish first (endless ones are
+    // left alone; at most 1.5s). Miss that taught this: the shortcuts button
+    // fades out while someone reads down and back on the way up, and caught
+    // mid-fade its white icon read 2.4:1 on the picture showing through it,
+    // on a page where it reads fine (first live run of the fade, 2026-12-24).
+    await page.evaluate(() => Promise.race([
+      Promise.all(document.getAnimations()
+        .filter((an) => an.playState === "running" && Number.isFinite(an.effect?.getComputedTiming?.().endTime ?? Infinity))
+        .map((an) => an.finished.catch(() => undefined))),
+      new Promise((done) => setTimeout(done, 1500)),
+    ]));
     const shot = (await page.screenshot({ type: "png" })).toString("base64");
     return page.evaluate((b64) => window.__audit.scorePictureShot(b64), shot);
   };
