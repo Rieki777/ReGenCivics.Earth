@@ -324,13 +324,25 @@
       /* Critical CSS for initial render */
       body { margin: 0; background: #1a472a; }
       #root { min-height: 100vh; }
+      /* The first thing on screen, drawn by server/_core/first-sign.tsx. It
+         stands where the app's own waiting screen will: half a screen down
+         from the 65px header. No box sizes that the stylesheet could change. */
       .loading-placeholder {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 100vh;
-        background: linear-gradient(to bottom, #1a472a, #2d5a3d);
+        position: relative;
+        min-height: calc(100vh + 65px);
+        background: linear-gradient(to bottom, #0d2818, #1a472a);
       }
+      .loading-placeholder > div {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: calc(65px + 50vh);
+        transform: translateY(-50%);
+        text-align: center;
+      }
+      .loading-placeholder .animate-seed-spin { animation: seed-spin 3s linear infinite; }
+      @keyframes seed-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .loading-placeholder .animate-seed-spin { animation: none; } }
     </style>
   </head>
 

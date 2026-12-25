@@ -27,7 +27,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-const quote = () => document.querySelector("p.italic")!.textContent;
+const quote = () => document.querySelector("[data-loading] p")!.textContent;
 /** In small steps, so what one timer changes is on the page before the next one is due. */
 const wait = async (ms: number) => { for (let left = ms; left > 0; left -= 20) await act(() => vi.advanceTimersByTimeAsync(Math.min(20, left))); };
 
@@ -41,6 +41,21 @@ it("the next spinner carries the quote on, and a later wait draws its own", asyn
   await wait(5_000);
   rerender(<TaoSpinner key="another page" />);
   expect(quote()).not.toBe(first);
+});
+
+it("carries on the quote that came with the page, once", async () => {
+  vi.resetModules();
+  document.body.innerHTML = '<div id="root"><div id="first-quote" data-quote="5"></div></div>';
+  const { TaoSpinner: Fresh, taoQuotes } = await import("./TaoSpinner");
+  const root = document.getElementById("root")!;
+  const { rerender } = render(<Fresh key="the app" />, { container: root });
+  expect(quote()).toBe(`"${taoQuotes[5]!.text}"`);
+  // The app's first drawing has taken its place.
+  document.getElementById("first-quote")?.remove();
+  rerender(<p>The page</p>);
+  await wait(5_000);
+  rerender(<Fresh key="a later wait" />);
+  expect(quote()).not.toBe(`"${taoQuotes[5]!.text}"`);
 });
 
 it("a page behind a quote waits only for what is left of the 0.8 seconds", async () => {

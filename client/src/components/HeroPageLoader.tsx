@@ -129,10 +129,13 @@ function HeroQuoteLoader({
 
   return (
     <>
-      {/* Loading screen - removed from DOM after fade to free GPU layers */}
+      {/* Loading screen - removed from DOM after fade to free GPU layers.
+          It looks like App.tsx's PageLoader, which it follows, and stands in
+          the same place: under the 65px header, the quote half a screen
+          further down. The header and the phone's bar stay in reach over it. */}
       {!loaderDismissed && (
         <div
-          className={`fixed inset-0 z-[9999] bg-[#0d2818] flex items-center justify-center transition-opacity duration-700 ${
+          className={`fixed inset-x-0 top-0 h-screen pt-[130px] z-40 bg-gradient-to-b from-[#0d2818] to-[#1a472a] flex items-center justify-center transition-opacity duration-700 ${
             revealed ? "opacity-0 pointer-events-none" : "opacity-100"
           }`}
           onTransitionEnd={() => {

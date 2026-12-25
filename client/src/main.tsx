@@ -1,6 +1,7 @@
 import { dictationListening, hasUnsentWords, registerUnsentWords, watchTypedWords, writingFieldFocused } from "@/lib/unsentWords";
 import { mayReloadForMissingFile, UPDATE_READY_EVENT } from "@/components/serviceWorkerReload";
 import { afterPageIdle } from "@/lib/pageIdle";
+import { whenStyled } from "@/lib/whenStyled";
 
 // What someone types, pastes or chooses from here on, so no reload throws it
 // away: the update rule in ServiceWorkerRegister and the reload below both ask.
@@ -209,7 +210,7 @@ for (const id of ["__crawler_content__", "__prerendered_blog_post__"]) {
 // Error recovery for installed PWA users: if React fails to mount,
 // clear caches and reload so they don't get stuck on a broken screen.
 try {
-  createRoot(document.getElementById("root")!).render(
+  whenStyled(() => createRoot(document.getElementById("root")!).render(
     <trpc.Provider client={trpcClient} queryClient={queryClient}>
       <QueryClientProvider client={queryClient}>
         <GoogleTranslateProvider>
@@ -220,7 +221,7 @@ try {
         </GoogleTranslateProvider>
       </QueryClientProvider>
     </trpc.Provider>
-  );
+  ));
 // ── Service Worker lifecycle ────────────────────────────────────────────────
 // Reloads live in ServiceWorkerRegister. This block only checks for updates
 // and drops caches that an older worker left behind. A controllerchange
