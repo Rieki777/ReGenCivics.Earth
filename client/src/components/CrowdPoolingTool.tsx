@@ -6,6 +6,7 @@
 
 import React, { useState, useMemo, useEffect, useRef, useCallback, memo } from 'react';
 import { useLocation, useSearch } from 'wouter';
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { useAuth } from '@/_core/hooks/useAuth';
 import { trpc } from '@/lib/trpc';
 import { getLoginUrl } from '@/const';
@@ -1017,9 +1018,9 @@ export default function CrowdPoolingTool({
   const [showLoadDialog, setShowLoadDialog] = useState(false);
   
   // tRPC mutations for saving contributions
-  const savedContributionsQuery = trpc.savedContributions.list.useQuery(undefined, {
+  const savedContributionsQuery = honest(trpc.savedContributions.list.useQuery(undefined, {
     enabled: isAuthenticated,
-  });
+  }));
   const createSavedContribution = trpc.savedContributions.create.useMutation({
     onSuccess: () => {
       toast.success('Contribution form saved to your profile!');
@@ -1802,6 +1803,8 @@ export default function CrowdPoolingTool({
             </DialogHeader>
             {savedContributionsQuery.isLoading ? (
               <p className="text-[#1a472a]/80 text-center py-8">Loading...</p>
+            ) : savedContributionsQuery.failed ? (
+              <DidNotLoad query={savedContributionsQuery}>Your saved forms didn't load.</DidNotLoad>
             ) : savedContributionsQuery.data?.length === 0 ? (
               <p className="text-[#1a472a]/80 text-center py-8">No saved forms yet. Create one by clicking "Save to Profile".</p>
             ) : (

@@ -15,6 +15,7 @@
  *
  * Spec: docs/planning/ASSEMBLY_PAGE_SPEC.md
  */
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { SEO } from "@/components/SEO";
@@ -56,9 +57,9 @@ export default function Assembly() {
   const { isAuthenticated, user } = useAuth();
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
 
-  const queueQuery = trpc.governance.myDecisionQueue.useQuery(undefined, { enabled: isAuthenticated });
+  const queueQuery = honest(trpc.governance.myDecisionQueue.useQuery(undefined, { enabled: isAuthenticated }));
   const loadQuery = trpc.governance.communityLoad.useQuery();
-  const formingQuery = trpc.assembly.forming.useQuery(undefined, { refetchInterval: 15_000, staleTime: 10_000 });
+  const formingQuery = honest(trpc.assembly.forming.useQuery(undefined, { refetchInterval: 15_000, staleTime: 10_000 }));
   const decidingQuery = trpc.proposals.list.useQuery({ status: "in_governance", limit: 25 });
   const recentlyRatifiedQuery = trpc.governance.recentlyRatified.useQuery({ limit: 8 });
   const recordQuery = trpc.assembly.record.useQuery({ limit: 12 }, { staleTime: 60_000 });
@@ -112,6 +113,8 @@ export default function Assembly() {
         <SectionShell icon={<Vote className="w-4 h-4 text-[#7dd87d]" />} title="Needs you">
           {queueQuery.isLoading ? (
             <p className="text-white/70 text-sm">Loading...</p>
+          ) : queueQuery.failed ? (
+            <DidNotLoad className="text-white" query={queueQuery}>This didn't load, so something may be waiting on you.</DidNotLoad>
           ) : (queueQuery.data?.length ?? 0) === 0 ? (
             <p className="text-white/65 text-sm">
               Nothing is waiting on you right now. When a decision opens that needs your voice, it lands here.
@@ -154,6 +157,8 @@ export default function Assembly() {
       <SectionShell icon={<Users className="w-4 h-4 text-[#7dd87d]" />} title="Forming">
         {formingQuery.isLoading ? (
           <p className="text-white/70 text-sm">Loading...</p>
+        ) : formingQuery.failed ? (
+          <DidNotLoad className="text-white" query={formingQuery}>What is forming didn't load.</DidNotLoad>
         ) : forming.length === 0 ? (
           <div className="text-white/65 text-sm safe-prose space-y-2">
             <p>

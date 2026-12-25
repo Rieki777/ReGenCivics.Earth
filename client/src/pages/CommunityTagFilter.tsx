@@ -8,6 +8,7 @@ import { useEffect } from "react";
 import {
   MessageCircle, ArrowLeft, Clock, Eye, ChevronRight, Pin, BookOpen, Heart, Users
 } from "lucide-react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { TaoSpinner } from "@/components/TaoSpinner";
 import { Badge } from "@/components/ui/badge";
 import { BackButton } from "@/components/BackButton";
@@ -89,10 +90,11 @@ export default function CommunityTagFilter() {
     ? (tag as ValidTag)
     : null;
 
-  const { data: posts, isLoading } = trpc.forum.getTaggedPosts.useQuery(
+  const postsQuery = honest(trpc.forum.getTaggedPosts.useQuery(
     { tag: validTag! },
     { enabled: !!validTag }
-  );
+  ));
+  const { data: posts, isLoading, failed: postsFailed } = postsQuery;
 
   if (!isAuthenticated) return null;
 
@@ -145,7 +147,9 @@ export default function CommunityTagFilter() {
 
         {/* Post list */}
         <section className="container px-4 max-w-4xl mx-auto py-6">
-          {!posts || posts.length === 0 ? (
+          {postsFailed ? (
+            <DidNotLoad query={postsQuery}>The posts didn't load.</DidNotLoad>
+          ) : !posts || posts.length === 0 ? (
             <div className="text-center py-16">
               <MessageCircle className="w-16 h-16 text-[#4a7c59]/20 mx-auto mb-4" />
               <h2 className="text-lg font-bold text-[#1a472a] mb-2" style={{ fontFamily: "var(--font-display)" }}>

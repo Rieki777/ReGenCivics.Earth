@@ -3,6 +3,7 @@
  * seed plantings, and passport stamps, and those logs become the ongoing story
  * of the fleet.
  */
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { SEO } from "@/components/SEO";
 import { PageWrapper } from "@/components/PageWrapper";
 import { trpc } from "@/lib/trpc";
@@ -17,7 +18,7 @@ function formatDate(value: unknown): string {
 }
 
 export default function ShipLog() {
-  const q = trpc.ship.log.list.useQuery({});
+  const q = honest(trpc.ship.log.list.useQuery({}));
   const entries = [...(q.data ?? [])].sort((a, b) => {
     const ta = new Date(a.createdAt as string | number | Date).getTime();
     const tb = new Date(b.createdAt as string | number | Date).getTime();
@@ -59,6 +60,8 @@ export default function ShipLog() {
       <ShipSection className="pt-0">
         {q.isLoading ? (
           <p className="text-muted-foreground">Loading the log...</p>
+        ) : q.failed ? (
+          <DidNotLoad className="text-foreground" query={q}>The log didn't load.</DidNotLoad>
         ) : entries.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#4a7c59]/40 bg-[#4a7c59]/5 p-10 text-center">
             <p className="text-lg font-medium mb-1">No entries yet.</p>

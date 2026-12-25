@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Link, useLocation } from "wouter";
@@ -73,6 +74,7 @@ export default function ToolSubmit() {
   );
 
   const submitTool = trpc.tools.submitTool.useMutation({
+    ...quietly,
     onSuccess: (res) => {
       setExisting(res?.existing ?? null);
       setStep("success");

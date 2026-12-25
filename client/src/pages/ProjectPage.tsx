@@ -27,7 +27,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearch } from "wouter";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../server/routers";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
+import { unpressed } from "@/lib/pressFailed";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { ChevronDown, ShieldCheck } from "lucide-react";
@@ -298,10 +300,11 @@ export default function ProjectPage() {
   const { isAuthenticated } = useAuth();
   const [cancelNotice, setCancelNotice] = useState<string | null>(null);
 
-  const { data, isLoading, error, refetch, isPlaceholderData } = trpc.projects.getPublic.useQuery(
+  const projectQuery = honest(trpc.projects.getPublic.useQuery(
     { key: key ?? "", ...(focusCampaign ? { campaign: focusCampaign } : {}) },
     { enabled: !!key, retry: false, placeholderData: (prev) => prev },
-  );
+  ));
+  const { data, isLoading, refetch, isPlaceholderData } = projectQuery;
   const front = data?.front ?? null;
   const isSteward = !!data?.isSteward;
 
@@ -322,11 +325,13 @@ export default function ProjectPage() {
     { enabled: !!front },
   );
 
-  // The steward bar's count shares its queries with the tools below.
-  const { data: ownerContributions, isError: ownerContributionsFailed } = trpc.campaigns.getContributionsForOwner.useQuery(
+  // The steward bar's count shares its queries with the tools below. When the
+  // offers can't be read (a network error, or a steward of another linked
+  // campaign), the pill opens the tools instead of checking forever.
+  const { data: ownerContributions, failed: waitingFailed } = honest(trpc.campaigns.getContributionsForOwner.useQuery(
     { campaignId: front?.id ?? 0 },
     { enabled: !!front && isSteward, retry: false },
-  );
+  ));
   // The Ready to crowdpool ticks: the same query key StewardTools and the
   // list read, so no extra request. "Waiting on you" lists a row for them.
   const readinessOpen = !!front && isSteward && READINESS_STATUSES.includes(front.status);
@@ -343,9 +348,6 @@ export default function ProjectPage() {
     const queue = buildStewardQueue({ contributions: ownerContributions, items: front.items, campaignStatus: front.status });
     return stewardWaitingTotal(queue, readyTickedCount(front.status, readinessTicks));
   }, [front, ownerContributions, readinessOpen, readinessLoading, readinessTicks]);
-  // The offers could not be read (a network error, or a steward of another
-  // linked campaign): the pill opens the tools instead of checking forever.
-  const waitingFailed = ownerContributionsFailed && !ownerContributions;
 
   const utils = trpc.useUtils();
   const refreshAll = useCallback(() => {
@@ -359,7 +361,7 @@ export default function ProjectPage() {
 
   // A visit, for /campaign/:id/analytics: once per front campaign per page
   // load, never for the previous campaign's placeholder data.
-  const trackView = trpc.campaigns.trackView.useMutation();
+  const trackView = trpc.campaigns.trackView.useMutation(unpressed);
   const tracked = useRef<Set<number>>(new Set());
   useEffect(() => {
     if (!front || isPlaceholderData || tracked.current.has(front.id)) return;
@@ -369,7 +371,14 @@ export default function ProjectPage() {
   }, [front?.id, isPlaceholderData]);
 
   if (isLoading && !data) return <TaoSpinner fullPage size={72} />;
-  if (error || !data) return <NotFound />;
+  if (projectQuery.unanswered) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0d2818]">
+        <DidNotLoad className="text-white" query={projectQuery}>This project didn't load.</DidNotLoad>
+      </div>
+    );
+  }
+  if (!data) return <NotFound />;
 
   const name = decodeBasicEntities(data.project.name || front?.title || "Land project");
   const cancelledMessage = front?.status === "cancelled" && updates && updates[0]

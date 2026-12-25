@@ -23,6 +23,7 @@ vi.mock("@/components/SEO", () => ({ SEO: () => null }));
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
+    useUtils: () => ({ newsletter: { getPreferences: { setData: vi.fn() } } }),
     newsletter: {
       getPreferences: {
         useQuery: (_input: { token: string }, opts: { enabled: boolean }) => ({

@@ -23,6 +23,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { quietly, unpressed } from "@/lib/pressFailed";
+import { didNotLoad } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import {
@@ -301,7 +303,7 @@ export function useClaimGuest(onClaimed?: (r: ClaimOutcome) => void): void {
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const claimM = trpc.sessionBoard.claimGuest.useMutation();
-  const countM = trpc.sessionBoard.guestRows.useMutation();
+  const countM = trpc.sessionBoard.guestRows.useMutation(unpressed);
   const utils = trpc.useUtils();
   const mutateRef = useRef(claimM.mutateAsync);
   mutateRef.current = claimM.mutateAsync;
@@ -379,7 +381,7 @@ export function useCheckInTiles(week: number, version: number | undefined) {
     tiles: q.data?.tiles ?? [],
     loading: q.isLoading,
     /** True when the tiles couldn't load and none are cached, so the page says so instead of "nobody's here". */
-    failed: q.isError && !q.data,
+    failed: didNotLoad(q),
     retry: () => void refetchRef.current(),
   };
 }
@@ -503,7 +505,7 @@ export function useSessionBoard(week: number) {
   }, []);
   const [whoCheckins, setWhoCheckins] = useState<number[]>([]);
   const [whoEarlier, setWhoEarlier] = useState<CardRef[]>([]);
-  const whoami = trpc.sessionBoard.whoami.useMutation();
+  const whoami = trpc.sessionBoard.whoami.useMutation(unpressed);
   const whoamiRef = useRef(whoami.mutateAsync);
   whoamiRef.current = whoami.mutateAsync;
   // A read that came back while a tap was still saving is set aside, and read
@@ -628,23 +630,23 @@ export function useSessionBoard(week: number) {
     toast.success(SUBMISSIONS_COPY.claimed);
   });
 
-  const addItemM = trpc.sessionBoard.addItem.useMutation();
-  const removeItemM = trpc.sessionBoard.removeItem.useMutation();
-  const addProjectM = trpc.sessionBoard.addProject.useMutation();
-  const updateProjectM = trpc.sessionBoard.updateProject.useMutation();
-  const voteM = trpc.sessionBoard.vote.useMutation();
-  const handM = trpc.sessionBoard.hand.useMutation();
-  const offerM = trpc.sessionBoard.offer.useMutation();
-  const actM = trpc.sessionBoard.act.useMutation();
-  const curateItemM = trpc.sessionBoard.curateItem.useMutation();
-  const curateProjectM = trpc.sessionBoard.curateProject.useMutation();
-  const promoteM = trpc.sessionBoard.promote.useMutation();
-  const importM = trpc.sessionBoard.importRegister.useMutation();
-  const statusM = trpc.sessionBoard.setStatus.useMutation();
-  const answerM = trpc.sessionBoard.answer.useMutation();
-  const checkInM = trpc.sessionBoard.checkIn.useMutation();
-  const mergeProjectM = trpc.sessionBoard.mergeProject.useMutation();
-  const confirmCarryM = trpc.sessionBoard.confirmCarry.useMutation();
+  const addItemM = trpc.sessionBoard.addItem.useMutation(quietly);
+  const removeItemM = trpc.sessionBoard.removeItem.useMutation(quietly);
+  const addProjectM = trpc.sessionBoard.addProject.useMutation(quietly);
+  const updateProjectM = trpc.sessionBoard.updateProject.useMutation(quietly);
+  const voteM = trpc.sessionBoard.vote.useMutation(quietly);
+  const handM = trpc.sessionBoard.hand.useMutation(quietly);
+  const offerM = trpc.sessionBoard.offer.useMutation(quietly);
+  const actM = trpc.sessionBoard.act.useMutation(quietly);
+  const curateItemM = trpc.sessionBoard.curateItem.useMutation(quietly);
+  const curateProjectM = trpc.sessionBoard.curateProject.useMutation(quietly);
+  const promoteM = trpc.sessionBoard.promote.useMutation(quietly);
+  const importM = trpc.sessionBoard.importRegister.useMutation(quietly);
+  const statusM = trpc.sessionBoard.setStatus.useMutation(quietly);
+  const answerM = trpc.sessionBoard.answer.useMutation(quietly);
+  const checkInM = trpc.sessionBoard.checkIn.useMutation(quietly);
+  const mergeProjectM = trpc.sessionBoard.mergeProject.useMutation(quietly);
+  const confirmCarryM = trpc.sessionBoard.confirmCarry.useMutation(quietly);
 
   const name = displayName.trim() || undefined;
   const projectWrites = useRef(new Map<number, ProjectWrite>());
@@ -1155,20 +1157,22 @@ export function useSessionBoard(week: number) {
     curateProjectM, promoteM, importM, statusM, answerM, checkInM, mergeProjectM, confirmCarryM,
   ]);
 
+  const carryFailed = didNotLoad(carryQ);
   const carry = useMemo<BoardCarry>(() => ({
     on: carries,
     data: carryQ.data ?? null,
     loading: carries && carryQ.isLoading,
-    failed: carries && carryQ.isError && !carryQ.data,
+    failed: carries && carryFailed,
     retry: () => void carryRefetch.current(),
     earlier: whoEarlier,
     last: readLastProject(week),
-  }), [carries, carryQ.data, carryQ.isLoading, carryQ.isError, whoEarlier, week]);
+  }), [carries, carryQ.data, carryQ.isLoading, carryFailed, whoEarlier, week]);
 
   return {
     board: boardQ.data ?? null,
     loading: boardQ.isLoading,
-    error: boardQ.error,
+    /** No board, and none on its way: no answer, or no signal. */
+    error: didNotLoad(boardQ),
     serverNow,
     mine,
     actions,

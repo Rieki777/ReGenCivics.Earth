@@ -13,6 +13,7 @@ import { Link } from "wouter";
 import { useState } from "react";
 import { AdminAuthGate } from "@/components/admin/AdminAuthGate";
 import { AdminChrome } from "@/components/admin/AdminChrome";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { isAdminRole } from "@shared/adminRole";
 import {
   Shield, Flag, Ban, ArrowLeft, Plus,
@@ -20,11 +21,6 @@ import {
 } from "lucide-react";
 
 type Tab = 'reports' | 'moderators' | 'bans' | 'hidden';
-
-/** A list that could not load says so. "No reports" would read as all is well. */
-function DidNotLoad({ what }: { what: string }) {
-  return <p role="alert" className="text-white text-center py-12">The {what} didn't load, so there may be some we can't see. Reload the page to try again.</p>;
-}
 
 function AdminModerationPanel() {
   const { user, isAuthenticated: userAuthenticated } = useAuth();
@@ -38,10 +34,10 @@ function AdminModerationPanel() {
 
   const isAuthorized = userAuthenticated && isAdminRole(user?.role);
 
-  const reportsQuery = trpc.moderation.reports.useQuery({ status: reportFilter }, { enabled: isAuthorized });
-  const moderatorsQuery = trpc.moderation.moderators.useQuery(undefined, { enabled: isAuthorized });
-  const bannedUsersQuery = trpc.moderation.bannedUsers.useQuery(undefined, { enabled: isAuthorized });
-  const hiddenQuery = trpc.moderation.hidden.useQuery(undefined, { enabled: isAuthorized });
+  const reportsQuery = honest(trpc.moderation.reports.useQuery({ status: reportFilter }, { enabled: isAuthorized }));
+  const moderatorsQuery = honest(trpc.moderation.moderators.useQuery(undefined, { enabled: isAuthorized }));
+  const bannedUsersQuery = honest(trpc.moderation.bannedUsers.useQuery(undefined, { enabled: isAuthorized }));
+  const hiddenQuery = honest(trpc.moderation.hidden.useQuery(undefined, { enabled: isAuthorized }));
 
   const updateReportMutation = trpc.moderation.updateReport.useMutation({
     onSuccess: () => reportsQuery.refetch(),
@@ -76,7 +72,7 @@ function AdminModerationPanel() {
       <SEO title="Forum Moderation | Admin | ReGen Civics" description="Moderate the community forum" />
 
       <div className="max-w-4xl mx-auto pb-8">
-        <Link href="/admin" className="inline-flex items-center gap-2 text-[#7dd87d]/70 hover:text-[#7dd87d] text-sm mb-6 transition-colors">
+        <Link href="/admin" className="inline-flex min-h-11 items-center gap-2 text-[#7dd87d] hover:text-white text-sm mb-3 transition-colors">
           <ArrowLeft className="w-4 h-4" /> Back to Admin
         </Link>
 
@@ -91,7 +87,8 @@ function AdminModerationPanel() {
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex gap-1 bg-white/5 rounded-xl p-1 mb-6">
+        {/* Two rows of two on a phone: side by side, the icons lay over the words. */}
+        <div className="grid grid-cols-2 gap-1 bg-white/5 rounded-xl p-1 mb-6 sm:flex">
           {tabs.map((tab) => (
             <button
               key={tab.key}
@@ -119,17 +116,17 @@ function AdminModerationPanel() {
         {activeTab === 'reports' && (
           <div>
             {/* Severity filter */}
-            <div className="flex gap-2 mb-3">
+            <div className="flex flex-wrap gap-2 mb-3">
               {(["all", "soft", "hard"] as const).map((sev) => (
                 <button
                   key={sev}
                   onClick={() => setSeverityFilter(sev)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                  className={`shrink-0 whitespace-nowrap px-4 py-1.5 rounded-full text-xs font-semibold transition-colors ${
                     severityFilter === sev
                       ? sev === "hard"
                         ? "bg-red-700 text-white"
                         : sev === "soft"
-                        ? "bg-amber-500 text-white"
+                        ? "bg-amber-300 text-[#1a472a]"
                         : "bg-white/20 text-white"
                       : "bg-white/5 text-white/70 hover:bg-white/10"
                   }`}
@@ -139,12 +136,12 @@ function AdminModerationPanel() {
               ))}
             </div>
 
-            <div className="flex gap-2 mb-4">
+            <div className="flex flex-wrap gap-2 mb-4">
               {['pending', 'reviewed', 'actioned', 'dismissed', undefined].map((status) => (
                 <button
                   key={status || 'all'}
                   onClick={() => setReportFilter(status)}
-                  className={`px-3 py-1.5 rounded-full text-xs transition-all ${
+                  className={`shrink-0 whitespace-nowrap px-4 py-1.5 rounded-full text-xs transition-all ${
                     reportFilter === status
                       ? 'bg-[#7dd87d] text-[#1a472a] font-semibold'
                       : 'bg-white/10 text-white/80 hover:bg-white/20'
@@ -163,8 +160,8 @@ function AdminModerationPanel() {
             <div className="space-y-3">
               {reportsQuery.isLoading ? (
                 <div className="text-white/65 text-center py-8">Loading reports...</div>
-              ) : reportsQuery.isError ? (
-                <DidNotLoad what="reports" />
+              ) : reportsQuery.failed ? (
+                <DidNotLoad className="text-white" query={reportsQuery}>The reports didn't load, so there may be some we can't see.</DidNotLoad>
               ) : displayedReports.length === 0 ? (
                 <div className="text-center py-12">
                   <Check className="w-12 h-12 text-[#7dd87d]/75 mx-auto mb-3" />
@@ -173,25 +170,25 @@ function AdminModerationPanel() {
               ) : (
                 displayedReports.map((report) => (
                   <div key={report.id} className="bg-white/5 border border-white/10 rounded-xl p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-1">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1 basis-60">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
                           {(report as any).severity === "hard" ? (
-                            <span className="text-xs font-semibold text-red-400 bg-red-400/10 px-2 py-0.5 rounded-full">🚩 Hard Stop</span>
+                            <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-red-200 bg-red-400/10 px-2 py-0.5 rounded-full">🚩 Hard Stop</span>
                           ) : (
-                            <span className="text-xs font-semibold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full">🖐 Tend to</span>
+                            <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-amber-200 bg-amber-400/10 px-2 py-0.5 rounded-full">🖐 Tend to</span>
                           )}
                           <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                            report.reason === 'spam' ? 'bg-yellow-500/20 text-yellow-400' :
-                            report.reason === 'harassment' ? 'bg-red-500/20 text-red-400' :
-                            report.reason === 'inappropriate' ? 'bg-orange-500/20 text-orange-400' :
-                            'bg-blue-500/20 text-blue-400'
+                            report.reason === 'spam' ? 'bg-yellow-500/20 text-yellow-200' :
+                            report.reason === 'harassment' ? 'bg-red-500/20 text-red-200' :
+                            report.reason === 'inappropriate' ? 'bg-orange-500/20 text-orange-200' :
+                            'bg-blue-500/20 text-blue-200'
                           }`}>
                             {report.reason}
                           </span>
                           <span className={`text-xs px-2 py-0.5 rounded-full ${
-                            report.status === 'pending' ? 'bg-yellow-500/20 text-yellow-400' :
-                            report.status === 'actioned' ? 'bg-green-500/20 text-green-400' :
+                            report.status === 'pending' ? 'bg-yellow-500/20 text-yellow-200' :
+                            report.status === 'actioned' ? 'bg-green-500/20 text-green-200' :
                             'bg-white/10 text-white/70'
                           }`}>
                             {report.status}
@@ -199,7 +196,7 @@ function AdminModerationPanel() {
                         </div>
                         <p className="text-white/70 text-sm">
                           Reported by <span className="text-white font-medium">{report.reporterName}</span>
-                          {report.postId && <span> on post #{report.postId}</span>}
+                          {report.postId && <span> on <Link href={`/community/post/${report.postId}`} className="font-medium text-[#7dd87d] underline underline-offset-2">post #{report.postId}</Link></span>}
                           {report.replyId && <span> on reply #{report.replyId}</span>}
                         </p>
                         {report.details && (
@@ -214,7 +211,7 @@ function AdminModerationPanel() {
                           <Button
                             size="sm"
                             onClick={() => updateReportMutation.mutate({ id: report.id, status: 'actioned' })}
-                            className="bg-red-500/20 text-red-400 hover:bg-red-500/30 h-8 px-2"
+                            className="bg-red-500/20 text-red-200 hover:bg-red-500/30 h-8 px-2"
                           >
                             <AlertTriangle className="w-3 h-3 mr-1" /> Action
                           </Button>
@@ -265,7 +262,7 @@ function AdminModerationPanel() {
 
             {/* Moderator List */}
             <div className="space-y-2">
-              {moderatorsQuery.isError ? <DidNotLoad what="moderators" /> : moderatorsQuery.data?.length === 0 ? (
+              {moderatorsQuery.failed ? <DidNotLoad className="text-white" query={moderatorsQuery}>The moderators didn't load, so there may be some we can't see.</DidNotLoad> : moderatorsQuery.data?.length === 0 ? (
                 <div className="text-center py-8">
                   <Shield className="w-10 h-10 text-white/60 mx-auto mb-3" />
                   <p className="text-white/65 text-sm">No moderators assigned yet</p>
@@ -281,7 +278,7 @@ function AdminModerationPanel() {
                       size="sm"
                       variant="outline"
                       onClick={() => removeModMutation.mutate({ userId: mod.userId })}
-                      className="border-red-500/30 text-red-400 hover:bg-red-500/10 h-8"
+                      className="border-red-500/30 text-red-200 hover:bg-red-500/10 h-8"
                     >
                       <Trash2 className="w-3 h-3 mr-1" /> Remove
                     </Button>
@@ -329,7 +326,7 @@ function AdminModerationPanel() {
                     days: banDays ? parseInt(banDays) : undefined,
                   })}
                   disabled={!banUserId || banMutation.isPending}
-                  className="bg-red-500/20 text-red-400 hover:bg-red-500/30"
+                  className="bg-red-500/20 text-red-200 hover:bg-red-500/30"
                 >
                   <Ban className="w-4 h-4 mr-1" /> Ban User
                 </Button>
@@ -338,7 +335,7 @@ function AdminModerationPanel() {
 
             {/* Banned Users List */}
             <div className="space-y-2">
-              {bannedUsersQuery.isError ? <DidNotLoad what="banned users" /> : bannedUsersQuery.data?.length === 0 ? (
+              {bannedUsersQuery.failed ? <DidNotLoad className="text-white" query={bannedUsersQuery}>The banned users didn't load, so there may be some we can't see.</DidNotLoad> : bannedUsersQuery.data?.length === 0 ? (
                 <div className="text-center py-8">
                   <Check className="w-10 h-10 text-[#7dd87d]/75 mx-auto mb-3" />
                   <p className="text-white/65 text-sm">No banned users</p>
@@ -378,7 +375,7 @@ function AdminModerationPanel() {
             <div>
               <h2 className="text-white font-semibold mb-3">Posts</h2>
               <div className="space-y-3">
-                {hiddenQuery.isError ? <DidNotLoad what="hidden posts" /> : (hiddenQuery.data?.posts.length ?? 0) === 0 ? (
+                {hiddenQuery.failed ? <DidNotLoad className="text-white" query={hiddenQuery}>The hidden posts didn't load, so there may be some we can't see.</DidNotLoad> : (hiddenQuery.data?.posts.length ?? 0) === 0 ? (
                   <div className="bg-white/5 border border-white/10 rounded-xl p-6 text-center">
                     <p className="text-white/65 text-sm">No hidden posts</p>
                   </div>
@@ -403,7 +400,7 @@ function AdminModerationPanel() {
             <div>
               <h2 className="text-white font-semibold mb-3">Replies</h2>
               <div className="space-y-3">
-                {hiddenQuery.isError ? <DidNotLoad what="hidden replies" /> : (hiddenQuery.data?.replies.length ?? 0) === 0 ? (
+                {hiddenQuery.failed ? <DidNotLoad className="text-white" query={hiddenQuery}>The hidden replies didn't load, so there may be some we can't see.</DidNotLoad> : (hiddenQuery.data?.replies.length ?? 0) === 0 ? (
                   <div className="bg-white/5 border border-white/10 rounded-xl p-6 text-center">
                     <p className="text-white/65 text-sm">No hidden replies</p>
                   </div>

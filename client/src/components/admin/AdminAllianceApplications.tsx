@@ -8,6 +8,7 @@
  * and emails the letter, once.
  */
 import { useState } from "react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -232,7 +233,7 @@ function ApplicationSheetBody({ id }: { id: number }) {
 
 export function AdminAllianceApplications() {
   const [showDrafts, setShowDrafts] = useState(false);
-  const list = trpc.allianceApplications.list.useQuery({ includeDrafts: showDrafts });
+  const list = honest(trpc.allianceApplications.list.useQuery({ includeDrafts: showDrafts }));
   const rows = list.data ?? [];
 
   return (
@@ -254,6 +255,8 @@ export function AdminAllianceApplications() {
       <CardContent className="p-0">
         {list.isLoading ? (
           <div className="p-6"><Loader2 className="h-5 w-5 animate-spin text-[#1a472a]" /></div>
+        ) : list.failed ? (
+          <DidNotLoad query={list}>The applications didn't load, so there may be some waiting.</DidNotLoad>
         ) : rows.length === 0 ? (
           <p className="p-6 text-sm text-[#1a472a]/75">No alliance applications yet.</p>
         ) : (

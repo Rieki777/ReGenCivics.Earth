@@ -4,6 +4,7 @@
 import { memo, useEffect, useMemo, useState } from "react";
 import { CalendarClock, Loader2, Send } from "lucide-react";
 import { toast } from "sonner";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { EmailMarkdownComposer } from "@/components/admin/EmailMarkdownComposer";
@@ -173,10 +174,10 @@ export function AdminOutboundWrite({
   const [scheduleLocal, setScheduleLocal] = useState(() => defaultScheduleLocal());
 
   const savedQuery = trpc.email.getCustomTemplates.useQuery();
-  const saveDraft = trpc.outbound.saveDraft.useMutation();
-  const sendPreview = trpc.outbound.sendPreview.useMutation();
-  const confirmSend = trpc.outbound.confirmSend.useMutation();
-  const scheduleSend = trpc.outbound.scheduleSend.useMutation();
+  const saveDraft = trpc.outbound.saveDraft.useMutation(quietly);
+  const sendPreview = trpc.outbound.sendPreview.useMutation(quietly);
+  const confirmSend = trpc.outbound.confirmSend.useMutation(quietly);
+  const scheduleSend = trpc.outbound.scheduleSend.useMutation(quietly);
   const listActive = trpc.newsletter.listActive.useQuery();
   const listAudiences = trpc.outbound.listAudiences.useQuery();
 

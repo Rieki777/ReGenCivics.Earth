@@ -20,6 +20,7 @@ import { Link } from "wouter";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../server/routers";
 import { trpc } from "@/lib/trpc";
+import { quietly } from "@/lib/pressFailed";
 import { SEO } from "@/components/SEO";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -91,9 +92,9 @@ export default function OfferStatus() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  const viewMutation = trpc.offerStatus.view.useMutation();
-  const withdrawMutation = trpc.offerStatus.withdraw.useMutation();
-  const replyMutation = trpc.offerStatus.reply.useMutation();
+  const viewMutation = trpc.offerStatus.view.useMutation(quietly);
+  const withdrawMutation = trpc.offerStatus.withdraw.useMutation(quietly);
+  const replyMutation = trpc.offerStatus.reply.useMutation(quietly);
 
   const [state, setState] = useState<"loading" | "ready" | "bad" | "error">(wellFormed ? "loading" : "bad");
   const [view, setView] = useState<OfferView | null>(null);

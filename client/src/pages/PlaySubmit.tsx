@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { quietly, withReason } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Link } from "wouter";
@@ -91,6 +92,9 @@ function sectionStateKey(shortName: string): string {
     shortName.slice(1)
   );
 }
+
+/** What plays.analyzeDocument takes. */
+const DOCUMENT_LIMIT = 50_000;
 
 export default function PlaySubmit() {
   const { isAuthenticated } = useAuth();
@@ -178,6 +182,9 @@ export default function PlaySubmit() {
     },
   });
 
+  // The server answers with empty sections when it could not read the document.
+  const nothingRead = analyzeMutation.isSuccess && !Object.values(analyzeMutation.data.sections ?? {}).some((words) => typeof words === "string" && words.trim());
+
   // The steps keep their answers in this page's state, and step 4 has no
   // field on screen, so the page says itself that it holds unsent work until
   // the success screen, on its first screen too, where going back leaves the
@@ -190,6 +197,7 @@ export default function PlaySubmit() {
   );
 
   const submitMutation = trpc.plays.submitPlay.useMutation({
+    ...quietly,
     onSuccess: () => {
       setStep(5); // success screen
     },
@@ -415,9 +423,16 @@ export default function PlaySubmit() {
                   <Textarea
                     value={analyzeInput}
                     onChange={(e) => setAnalyzeInput(e.target.value)}
+                    maxLength={DOCUMENT_LIMIT}
+                    aria-describedby={analyzeInput.length >= DOCUMENT_LIMIT ? "document-full" : undefined}
                     placeholder="Paste your community's documentation here..."
                     className="bg-white/5 border-white/45 text-white placeholder:text-white/70 min-h-[150px] mb-3"
                   />
+                  {analyzeInput.length >= DOCUMENT_LIMIT && (
+                    <p id="document-full" role="status" className="text-amber-200 text-sm mb-3">
+                      The box is full at {DOCUMENT_LIMIT.toLocaleString("en-US")} characters. Anything after that isn't in it.
+                    </p>
+                  )}
                   <Button
                     onClick={handleAnalyze}
                     disabled={
@@ -469,6 +484,11 @@ export default function PlaySubmit() {
             {/* ── Step 2: Section Content ── */}
             {kind !== null && step === 2 && (
               <div className="space-y-6">
+                {(analyzeMutation.isError || nothingRead) && (
+                  <p role="alert" className="rounded-xl border border-amber-300/50 bg-amber-300/10 p-4 text-sm text-amber-100">
+                    {withReason("Nothing was read from your document.", analyzeMutation.error)} You can fill these in yourself.
+                  </p>
+                )}
                 {/* Progress bar */}
                 <div className="bg-white/5 border border-white/10 rounded-xl p-4 flex items-center justify-between">
                   <span className="text-white/70 text-sm">

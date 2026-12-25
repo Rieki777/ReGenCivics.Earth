@@ -16,6 +16,8 @@ import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from
 import { Link } from "wouter";
 import { Check, Circle, Clock, Download, Copy, RotateCcw } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { SEO } from "@/components/SEO";
 import { sessionBoardHref } from "@shared/sessionBoard";
@@ -426,15 +428,15 @@ export function VillageProfileView({ data, actions, onClaim, onGiveBack, admin }
 export default function VillageProfile() {
   const { user, loading } = useAuth();
   const utils = trpc.useUtils();
-  const mine = trpc.villageProfile.mine.useQuery(undefined, { enabled: !!user });
+  const mine = honest(trpc.villageProfile.mine.useQuery(undefined, { enabled: !!user }));
   const asked = queryApplicationId();
   const applicationId = asked ?? mine.data?.projects[0]?.applicationId ?? null;
-  const profile = trpc.villageProfile.get.useQuery({ applicationId: applicationId ?? 0 }, { enabled: !!user && !!applicationId, retry: false });
-  const confirm = trpc.villageProfile.confirm.useMutation();
-  const answer = trpc.villageProfile.answer.useMutation();
-  const clear = trpc.villageProfile.clear.useMutation();
-  const claim = trpc.villageProfile.claimCard.useMutation();
-  const unclaim = trpc.villageProfile.unclaimCard.useMutation();
+  const profile = honest(trpc.villageProfile.get.useQuery({ applicationId: applicationId ?? 0 }, { enabled: !!user && !!applicationId, retry: false }));
+  const confirm = trpc.villageProfile.confirm.useMutation(quietly);
+  const answer = trpc.villageProfile.answer.useMutation(quietly);
+  const clear = trpc.villageProfile.clear.useMutation(quietly);
+  const claim = trpc.villageProfile.claimCard.useMutation(quietly);
+  const unclaim = trpc.villageProfile.unclaimCard.useMutation(quietly);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
 
@@ -495,7 +497,9 @@ export default function VillageProfile() {
     );
   }
   if (mine.isLoading || (applicationId && profile.isLoading)) return shell(<p className={soft}>{VILLAGE_PROFILE_COPY.loading}</p>);
-  if (!applicationId || profile.error) {
+  const missing = !applicationId && mine.unanswered ? mine : profile.unanswered ? profile : null;
+  if (missing) return shell(<div className={card}><DidNotLoad query={missing}>Your village profile didn't load. What you kept is safe.</DidNotLoad></div>);
+  if (!applicationId || (profile.error && !profile.data)) {
     return shell(
       <div className={card}>
         <p className={ink}>{profile.error?.message ?? VILLAGE_PROFILE_COPY.none}</p>

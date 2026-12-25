@@ -16,6 +16,8 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { Loader2, X } from "lucide-react";
+import { quietly, withReason } from "@/lib/pressFailed";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { BRAIN_KIND_KEYS, BRAIN_REALMS, KIND_LABEL, REALM_LABEL, STATE_LABEL, realmOf } from "./BrainList";
 import type { BrainItemView, BrainKindKey, BrainRealm } from "./BrainList";
@@ -107,11 +109,11 @@ export interface BrainItemSheetProps {
 }
 
 export function BrainItemSheet({ id, onClose, onChanged }: BrainItemSheetProps) {
-  const item = trpc.brain.get.useQuery({ id }, { retry: false, refetchOnWindowFocus: false });
-  const update = trpc.brain.update.useMutation();
-  const setState = trpc.brain.setState.useMutation();
-  const promote = trpc.brain.promote.useMutation();
-  const split = trpc.brain.split.useMutation();
+  const item = honest(trpc.brain.get.useQuery({ id }, { retry: false, refetchOnWindowFocus: false }));
+  const update = trpc.brain.update.useMutation(quietly);
+  const setState = trpc.brain.setState.useMutation(quietly);
+  const promote = trpc.brain.promote.useMutation(quietly);
+  const split = trpc.brain.split.useMutation(quietly);
 
   const [draft, setDraft] = useState<Draft | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -245,11 +247,7 @@ export function BrainItemSheet({ id, onClose, onChanged }: BrainItemSheetProps) 
           </div>
         ) : null}
 
-        {item.isError ? (
-          <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-900">
-            This item could not load. {item.error.message}
-          </p>
-        ) : null}
+        {item.failed ? <DidNotLoad query={item}>{withReason("This item didn't load.", item.error)}</DidNotLoad> : null}
 
         {data && draft ? (
           <>

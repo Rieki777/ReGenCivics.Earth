@@ -3,6 +3,7 @@
  * Low-confidence rows stay off the public board until they are saved with a change.
  */
 import { useEffect, useState } from "react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { LAST_BOARD_WEEK } from "@shared/sessionBoard";
@@ -40,7 +41,7 @@ function testHref(videoId: string, start: string): string | null {
 
 export function CourseTimestamps() {
   const [week, setWeek] = useState(2);
-  const query = trpc.sessionBoard.courseAdmin.useQuery({ week }, { retry: false });
+  const query = honest(trpc.sessionBoard.courseAdmin.useQuery({ week }, { retry: false }));
   const save = trpc.sessionBoard.saveCourse.useMutation({
     onSuccess: () => {
       toast.success("Course times saved");
@@ -110,7 +111,7 @@ export function CourseTimestamps() {
       </div>
 
       {query.isLoading ? <p className="mt-3 text-sm text-[#1a472a]/80">Loading course times.</p> : null}
-      {query.error ? <p className="mt-3 text-sm text-[#9b2c2c]">{query.error.message}</p> : null}
+      {query.failed ? <DidNotLoad query={query}>The course times didn't load.</DidNotLoad> : null}
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-semibold text-[#1a472a]">
@@ -190,7 +191,8 @@ export function CourseTimestamps() {
         type="button"
         className="min-h-11 rounded-md bg-[#1a472a] px-4 font-semibold text-white disabled:opacity-60"
         data-testid="course-save"
-        disabled={save.isPending || rows.length === 0}
+        // Until this week's have loaded, the fields still hold the week before's.
+        disabled={save.isPending || rows.length === 0 || query.data?.week !== week}
         onClick={() => save.mutate({
           week,
           liveVideoId: liveId.trim() || null,

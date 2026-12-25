@@ -9,6 +9,7 @@ import {
   AlertCircle, Flag, Shield, User, Globe2, Languages, Check, Pencil, X, Save, Link2, Sparkles,
   BellRing, BellOff, MoreHorizontal, Hand, type LucideIcon
 } from "lucide-react";
+import { askFirst, DidNotLoad, honest } from "@/components/DidNotLoad";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,6 +19,8 @@ import { SEO } from "@/components/SEO";
 import { SmartImagePicker } from "@/components/SmartImagePicker";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
+import { unpressed } from "@/lib/pressFailed";
+import { leftToSend } from "@/lib/sending";
 import { getLoginUrl } from "@/const";
 import { useState, useEffect, useRef, useCallback, useMemo, memo } from "react";
 import type { inferRouterOutputs } from "@trpc/server";
@@ -176,8 +179,8 @@ const ReplyComposer = memo(function ReplyComposer({
   const { preview: replyLinkPreview, isLoading: replyLinkPreviewLoading, url: replyLinkPreviewUrl } = useLinkPreview(replyContent);
 
   const createReplyMutation = trpc.forum.createReply.useMutation({
-    onSuccess: () => {
-      setReplyContent("");
+    onSuccess: (_reply, sent) => {
+      setReplyContent((now) => leftToSend(now, sent.content));
       onPosted();
       utils.forum.replies.invalidate({ postId });
       utils.forum.postById.invalidate({ id: postId });
@@ -299,7 +302,8 @@ type PostCardProps = {
   effectiveStage: string | null;
   perspectiveVoices: number;
   likedPost: boolean;
-  postLikes: number;
+  /** null until they have loaded: 0 would be a claim. */
+  postLikes: number | null;
   onLikePost: () => void;
   onDeletePost: (id: number) => void;
 };
@@ -383,6 +387,9 @@ const flagActions = (what: string, report: (severity: "soft" | "hard") => void):
   { kind: "item", label: "Tend to", hint: "Needs attention, not urgent. Notifies mods.", icon: Hand, tone: "warn", onSelect: () => report("soft") },
   { kind: "item", label: "Hard stop", hint: "Serious violation. Hides it at once.", icon: Flag, tone: "danger", onSelect: () => report("hard") },
 ];
+
+const LIKES_UNKNOWN = "The likes haven't loaded yet.";
+const likesInWords = (count: number | null) => (count === null ? "" : `, ${count} ${count === 1 ? "like" : "likes"}`);
 
 const PostCard = memo(function PostCard({
   post, language, isAuthenticated, canDeletePost, following, effectiveStage,
@@ -645,7 +652,7 @@ const PostCard = memo(function PostCard({
         <div className="px-4 md:px-6 pb-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#e8e4de] pt-3">
           <button
             onClick={onLikePost}
-            aria-label={`Like this thread, ${postLikes} ${postLikes === 1 ? "like" : "likes"}`}
+            aria-label={`Like this thread${likesInWords(postLikes)}`}
             aria-pressed={likedPost}
             className={`inline-flex min-h-9 items-center gap-1.5 text-sm transition-colors pointer-coarse:min-h-11 ${
               likedPost
@@ -693,7 +700,7 @@ type ReplyItemProps = {
   canReply: boolean;
   canFlag: boolean;
   liked: boolean;
-  likeCount: number;
+  likeCount: number | null;
   triedCount: number;
   triedPending: boolean;
   showTranslate: boolean;
@@ -786,7 +793,7 @@ const ReplyItem = memo(function ReplyItem({
             <div className="flex items-center gap-1 mt-2 flex-wrap">
               <button
                 onClick={() => onLike(replyId)}
-                aria-label={`Like this reply, ${likeCount} ${likeCount === 1 ? "like" : "likes"}`}
+                aria-label={`Like this reply${likesInWords(likeCount)}`}
                 aria-pressed={liked}
                 className={`${SMALL_TARGET} ${
                   liked
@@ -898,20 +905,26 @@ export default function CommunityPost() {
     setTranslatedReplies(prev => { const n = {...prev}; delete n[replyId]; return n; });
   }, []);
 
-  const { data: post, isLoading: postLoading } = trpc.forum.postById.useQuery(
+  const postQuery = honest(trpc.forum.postById.useQuery(
     { id: postId },
     { enabled: postId > 0 }
-  );
+  ));
+  const { data: post, isLoading: postLoading } = postQuery;
 
-  const { data: replies, isLoading: repliesLoading } = trpc.forum.replies.useQuery(
+  const repliesQuery = honest(trpc.forum.replies.useQuery(
     { postId },
     { enabled: postId > 0 }
-  );
+  ));
+  const { data: replies, isLoading: repliesLoading, failed: repliesFailed } = repliesQuery;
 
-  const { data: likes } = trpc.forum.likes.useQuery(
+  const likesQuery = trpc.forum.likes.useQuery(
     { postId, userId: user?.id },
     { enabled: postId > 0 }
   );
+  const likes = likesQuery.data;
+  /** The latest, for the handlers that stay the same functions across renders. */
+  const likesNow = useRef(likesQuery);
+  likesNow.current = likesQuery;
 
   // Participation context for the governance actions ("N people have weighed in")
   const { data: threadPerspectives } = trpc.forum.perspectives.get.useQuery(
@@ -933,7 +946,7 @@ export default function CommunityPost() {
 
   // Read tracking (Phase 2): viewing the thread clears its unread state
   // everywhere. Fires once per visit, after replies settle.
-  const markPostRead = trpc.forumFeed.markPostRead.useMutation();
+  const markPostRead = trpc.forumFeed.markPostRead.useMutation(unpressed);
   const markedReadRef = useRef(false);
   useEffect(() => {
     if (markedReadRef.current || !user || postId <= 0 || repliesLoading) return;
@@ -1087,7 +1100,7 @@ export default function CommunityPost() {
       window.location.href = getLoginUrl();
       return;
     }
-    toggleLike({ postId });
+    if (!askFirst(likesNow.current, LIKES_UNKNOWN)) toggleLike({ postId });
   }, [isAuthenticated, toggleLike, postId]);
 
   const handleLikeReply = useCallback((replyId: number) => {
@@ -1095,7 +1108,7 @@ export default function CommunityPost() {
       window.location.href = getLoginUrl();
       return;
     }
-    toggleLike({ replyId });
+    if (!askFirst(likesNow.current, LIKES_UNKNOWN)) toggleLike({ replyId });
   }, [isAuthenticated, toggleLike]);
 
   const handleDeletePost = useCallback((id: number) => setDeleteTarget({ type: 'post', id }), []);
@@ -1126,6 +1139,14 @@ export default function CommunityPost() {
         <div className="flex items-center justify-center min-h-[60vh]">
           <Loader2 className="w-8 h-8 text-[#7dd87d] animate-spin" />
         </div>
+      </div>
+    );
+  }
+
+  if (postQuery.unanswered) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0d2818]">
+        <DidNotLoad className="text-white" query={postQuery}>This thread didn't load.</DidNotLoad>
       </div>
     );
   }
@@ -1244,7 +1265,7 @@ export default function CommunityPost() {
           effectiveStage={effectiveStage}
           perspectiveVoices={perspectiveVoices}
           likedPost={!!likes?.likedPost}
-          postLikes={likes?.postLikes || 0}
+          postLikes={likes?.postLikes ?? null}
           onLikePost={handleLikePost}
           onDeletePost={handleDeletePost}
         />
@@ -1299,7 +1320,9 @@ export default function CommunityPost() {
             That reply is no longer here.
           </div>
         )}
-        {repliesLoading ? (
+        {repliesFailed ? (
+          <DidNotLoad className="text-white" query={repliesQuery}>The replies didn't load.</DidNotLoad>
+        ) : repliesLoading ? (
           <div className="space-y-3">
             {[1, 2].map(i => (
               <div key={i} className="bg-white rounded-xl p-4 animate-pulse">
@@ -1338,7 +1361,7 @@ export default function CommunityPost() {
                 canReply={isAuthenticated && post.isLocked !== 1}
                 canFlag={isAuthenticated}
                 liked={!!likes?.likedReplies?.includes(reply.id)}
-                likeCount={likes?.replyLikes?.[reply.id] || 0}
+                likeCount={likes ? likes.replyLikes[reply.id] || 0 : null}
                 triedCount={triedThisCounts[reply.id] ?? reply.triedThis ?? 0}
                 triedPending={incrementTriedThisMutation.isPending && incrementTriedThisMutation.variables?.replyId === reply.id}
                 showTranslate={language !== 'en'}

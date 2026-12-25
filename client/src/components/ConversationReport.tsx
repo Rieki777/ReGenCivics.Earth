@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 
 const REASONS = [
@@ -24,6 +25,7 @@ export function ConversationReport({ conversationId, name, onClose }: { conversa
   // A thumb above the window, or Escape, took their words with it.
   const holdWords = (e: { preventDefault: () => void }) => { if (details.trim()) e.preventDefault(); };
   const report = trpc.moderation.submitReport.useMutation({
+    ...quietly, // said inside the window
     onSuccess: () => {
       toast.success("Thank you. Your report is with the people who look after the community.");
       onClose();

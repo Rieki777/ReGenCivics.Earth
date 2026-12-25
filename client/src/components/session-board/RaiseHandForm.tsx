@@ -6,6 +6,7 @@
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import type { BoardOfferKey } from "@shared/sessionBoard";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { sessionVoterKey } from "./useSessionBoard";
 import "./raise-hand.css";
@@ -70,7 +71,7 @@ export function RaiseHand({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [thanks, setThanks] = useState<{ name: string; email: string } | null>(null);
-  const signUp = trpc.sessionBoard.signUp.useMutation();
+  const signUp = trpc.sessionBoard.signUp.useMutation(quietly);
 
   useEffect(() => {
     if (seeded || !user) return;

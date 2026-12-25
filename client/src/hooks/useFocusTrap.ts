@@ -84,7 +84,8 @@ export function useFocusTrap(active: boolean) {
       document.removeEventListener("keydown", handleKeyDown);
       // Restore focus to the previously active element, without scrolling the
       // page back to wherever that element sits.
-      if (previousFocusRef.current instanceof HTMLElement) {
+      // The quest map's circles are SVG, and take focus like any button.
+      if (previousFocusRef.current instanceof HTMLElement || previousFocusRef.current instanceof SVGElement) {
         previousFocusRef.current.focus({ preventScroll: true });
       }
     };

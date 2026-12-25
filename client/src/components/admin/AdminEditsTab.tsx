@@ -7,6 +7,7 @@
  * stores `editedYoutubeUrl` on the recording.
  */
 import { useEffect, useMemo, useState } from "react";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -63,6 +64,7 @@ function RecordingCard({ row, onChanged }: { row: RecordingRow; onChanged: () =>
     setDraft(row.editedYoutubeUrl ?? "");
   }, [row.editedYoutubeUrl]);
   const setCut = trpc.recordings.setEditedCut.useMutation({
+    ...quietly,
     onSuccess: () => {
       onChanged();
       void utils.recordings.adminCloseoutQueue.invalidate();

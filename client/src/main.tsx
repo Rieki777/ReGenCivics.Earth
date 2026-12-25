@@ -1,5 +1,5 @@
 import { dictationListening, hasUnsentWords, registerUnsentWords, watchTypedWords, writingFieldFocused } from "@/lib/unsentWords";
-import { mayReloadForMissingFile, UPDATE_READY_EVENT } from "@/components/serviceWorkerReload";
+import { mayReloadForMissingFile, refreshWhenOnline, UPDATE_READY_EVENT } from "@/components/serviceWorkerReload";
 
 // What someone types, pastes or chooses from here on, so no reload throws it
 // away: the update rule in ServiceWorkerRegister and the reload below both ask.
@@ -23,7 +23,10 @@ window.addEventListener("vite:preloadError", (e: Event) => {
   }
   // Reloaded for this page a moment ago and the file is still missing: let the
   // import fail, so the page says what is wrong.
-  if (!mayReloadForMissingFile(window.location.pathname)) return;
+  if (!mayReloadForMissingFile(window.location.pathname)) {
+    if (!navigator.onLine) refreshWhenOnline();
+    return;
+  }
   window.location.reload();
   e.preventDefault();           // suppress the uncaught error in Sentry
 });
@@ -69,9 +72,8 @@ if (import.meta.env.VITE_SENTRY_DSN) {
   window.addEventListener("keydown", initSentry, { once: true });
   setTimeout(initSentry, 10_000);
 }
-import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
-import { CANT_WRITE_MSG, UNAUTHED_ERR_MSG } from '@shared/const';
+import { UNAUTHED_ERR_MSG } from '@shared/const';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { httpBatchLink, httpLink, splitLink, TRPCClientError } from "@trpc/client";
 import { createRoot } from "react-dom/client";
@@ -79,6 +81,9 @@ import superjson from "superjson";
 import App from "./App";
 import { ServiceWorkerRegister } from "./components/ServiceWorkerRegister";
 import { getLoginUrl } from "./const";
+import { askServer } from "@/lib/askServer";
+import { sayWhenHeld } from "@/lib/pressFailed";
+import { queryDefaults } from "@/lib/queryDefaults";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { GoogleTranslateProvider } from "@/components/GoogleTranslate";
 import "./index.css";
@@ -88,39 +93,8 @@ import "./index.css";
 import "@/components/PathCardImage.css";
 
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      // Keep data fresh for 60s, prevents redundant refetches on tab switch / navigation
-      staleTime: 60_000,
-      // Keep unused query data in cache for 5 minutes
-      gcTime: 5 * 60_000,
-      // Don't retry on 4xx errors (auth failures, not-found), only on network errors
-      retry: (failureCount, error: unknown) => {
-        if (error instanceof Error && error.message.includes("UNAUTHORIZED")) return false;
-        if (error instanceof Error && error.message.includes("FORBIDDEN")) return false;
-        if (error instanceof Error && error.message.includes("NOT_FOUND")) return false;
-        return failureCount < 2;
-      },
-    },
-    mutations: {
-      onError: (error: any) => {
-        if (error?.data?.code === 'TOO_MANY_REQUESTS') {
-          // Extract time remaining from error message if possible
-          const match = error?.message?.match(/(\d+) minute/);
-          const minutes = match ? match[1] : 'a few';
-          toast.error(`The garden needs a moment to breathe. Try again in about ${minutes} minute${minutes !== '1' ? 's' : ''}.`, {
-            duration: 8000,
-            icon: '🌱',
-          });
-        } else if (error?.message === CANT_WRITE_MSG) {
-          // A reaction that quietly went back would look like a dead button.
-          toast.error(CANT_WRITE_MSG, { duration: 8000 });
-        }
-      },
-    },
-  },
-});
+const queryClient = new QueryClient({ defaultOptions: queryDefaults });
+sayWhenHeld(queryClient.getMutationCache());
 
 // A save or an upload on its way to the server is unsent work: a reload now
 // would cut it off (lib/unsentWords.ts). Uploads go through tRPC mutations.
@@ -166,10 +140,6 @@ queryClient.getMutationCache().subscribe(event => {
   }
 });
 
-function trpcFetch(input: RequestInfo | URL, init?: RequestInit) {
-  return globalThis.fetch(input, { ...(init ?? {}), credentials: "include" });
-}
-
 // A query that passes `trpc: { context: { skipBatch: true } }` goes on its
 // own. A batch answers when its slowest member does, so anything that decides
 // what a page may show, like the live-pause flag, doesn't ride with the rest.
@@ -181,8 +151,8 @@ const trpcClient = trpc.createClient({
   links: [
     splitLink({
       condition: (op) => op.context.skipBatch === true || op.path === "files.upload",
-      true: httpLink({ url: "/api/trpc", transformer: superjson, fetch: trpcFetch }),
-      false: httpBatchLink({ url: "/api/trpc", transformer: superjson, fetch: trpcFetch }),
+      true: httpLink({ url: "/api/trpc", transformer: superjson, fetch: askServer }),
+      false: httpBatchLink({ url: "/api/trpc", transformer: superjson, fetch: askServer }),
     }),
   ],
 });

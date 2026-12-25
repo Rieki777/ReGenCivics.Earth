@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConversationReport } from "@/components/ConversationReport";
-import { DidNotLoad } from "@/components/DidNotLoad";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   Dialog,
@@ -34,6 +34,7 @@ import { SEO, pageSEO } from "@/components/SEO";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { drafts, leftToSend, sendTrouble } from "@/lib/sending";
 import { trpc } from "@/lib/trpc";
+import { saysItWaits, unpressed } from "@/lib/pressFailed";
 import { resolveAssetUrl } from "@/lib/utils";
 import React, {
   useState,
@@ -347,9 +348,10 @@ interface InboxPanelProps {
 }
 
 function InboxPanel({ selectedId, currentUserId, onSelect, onCompose, cameFrom = null }: InboxPanelProps) {
-  const { data: conversations, isLoading, isError, isFetching, refetch } = trpc.messages.conversations.list.useQuery(undefined, {
+  const conversationsQuery = honest(trpc.messages.conversations.list.useQuery(undefined, {
     refetchInterval: 10_000,
-  });
+  }));
+  const { data: conversations, isLoading, failed } = conversationsQuery;
 
   // Search across all conversations the caller participates in.
   const [rawQuery, setRawQuery] = useState("");
@@ -358,10 +360,10 @@ function InboxPanel({ selectedId, currentUserId, onSelect, onCompose, cameFrom =
     const t = setTimeout(() => setDebouncedQuery(rawQuery), 300);
     return () => clearTimeout(t);
   }, [rawQuery]);
-  const searchResultsQuery = trpc.messages.messages.search.useQuery(
+  const searchResultsQuery = honest(trpc.messages.messages.search.useQuery(
     { query: debouncedQuery },
     { enabled: debouncedQuery.trim().length >= 2 }
-  );
+  ));
   const isSearching = debouncedQuery.trim().length >= 2;
 
   function highlightMatch(text: string, needle: string): React.ReactElement {
@@ -426,8 +428,8 @@ function InboxPanel({ selectedId, currentUserId, onSelect, onCompose, cameFrom =
             {searchResultsQuery.isLoading && (
               <div className="p-4 text-center text-[#1a472a]/80 text-sm">Searching…</div>
             )}
-            {searchResultsQuery.isError && (
-              <DidNotLoad onRetry={() => searchResultsQuery.refetch()} retrying={searchResultsQuery.isFetching}>The search didn't go through.</DidNotLoad>
+            {searchResultsQuery.failed && (
+              <DidNotLoad query={searchResultsQuery}>The search didn't go through.</DidNotLoad>
             )}
             {searchResultsQuery.data?.length === 0 && (
               <div className="p-6 text-center text-[#1a472a]/80 text-sm">
@@ -474,8 +476,8 @@ function InboxPanel({ selectedId, currentUserId, onSelect, onCompose, cameFrom =
               </div>
             )}
 
-            {isError && !conversations && (
-              <DidNotLoad onRetry={() => refetch()} retrying={isFetching}>Your messages didn't load.</DidNotLoad>
+            {failed && (
+              <DidNotLoad query={conversationsQuery}>Your messages didn't load.</DidNotLoad>
             )}
 
             {conversations?.length === 0 && (
@@ -563,14 +565,14 @@ function ThreadPanel({ conversationId, currentUserId, otherUser, onBack, isMobil
   const listRef = useRef<HTMLDivElement>(null);
   const utils = trpc.useUtils();
 
-  const { data, isLoading, isError, isFetching, refetch, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError } =
-    trpc.messages.messages.list.useInfiniteQuery(
+  const loadedQuery = honest(trpc.messages.messages.list.useInfiniteQuery(
       { conversationId },
       {
         getNextPageParam: (lastPage: { messages: MessageItem[]; nextCursor?: number | null }) => lastPage.nextCursor ?? undefined,
         refetchInterval: 5_000,
       }
-    );
+    ));
+  const { data, isLoading, failed, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError } = loadedQuery;
 
   const deleteMessage = trpc.messages.messages.delete.useMutation({
     onSuccess: (_answer, { messageId }) => {
@@ -583,6 +585,7 @@ function ThreadPanel({ conversationId, currentUserId, otherUser, onBack, isMobil
   });
 
   const markRead = trpc.messages.conversations.markRead.useMutation({
+    ...unpressed,
     onSuccess: ({ bellCleared }) => {
       utils.messages.unreadCount.invalidate();
       utils.messages.conversations.list.invalidate();
@@ -815,8 +818,8 @@ function ThreadPanel({ conversationId, currentUserId, otherUser, onBack, isMobil
           </div>
         )}
 
-        {isError && !data && (
-          <DidNotLoad onRetry={() => refetch()} retrying={isFetching}>This conversation didn't load.</DidNotLoad>
+        {failed && (
+          <DidNotLoad query={loadedQuery}>This conversation didn't load.</DidNotLoad>
         )}
 
         {data && messages.length === 0 && otherUser && (
@@ -955,6 +958,7 @@ function ThreadComposer({ draftKey, conversationId, name, isMobile }: { draftKey
   const utils = trpc.useUtils();
 
   const sendMessage = trpc.messages.messages.send.useMutation({
+    ...saysItWaits,
     onMutate: () => drafts.set(draftKey, { onItsWay: true, outcome: null }),
     onSuccess: (message, sent) => {
       // In the conversation before it leaves the box, so that the words are

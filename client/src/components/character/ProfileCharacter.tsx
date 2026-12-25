@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
 import { trpc } from "@/lib/trpc";
+import { resolveAssetUrl } from "@/lib/utils";
 import {
   archetypeByKey,
   buildGiftRecord,
@@ -88,7 +89,7 @@ export default function ProfileCharacter({
   const portrait = (profile?.portraitPresentation === "f" || profile?.portraitPresentation === "m")
     ? profile.portraitPresentation
     : null;
-  const displayName = profile?.displayName || user?.name || "Your sheet";
+  const person = profile?.displayName || user?.name || null;
 
   const write = (next: { primary: string | null; party: string[]; portrait: PortraitPresentation | null }) => {
     setCharacter.mutate({
@@ -111,10 +112,12 @@ export default function ProfileCharacter({
   return (
     <div>
       <CharacterSheet
-        displayName={displayName}
+        displayName={person ?? "Your sheet"}
+        person={person}
         primaryKey={primaryKey}
         partyKeys={partyKeys.length > 0 ? partyKeys : (primaryKey ? [primaryKey] : [])}
         portraitPresentation={portrait}
+        memberPicture={profile?.avatarUrl ? resolveAssetUrl(profile.avatarUrl, 320) : null}
         standing={figures}
         editable={Boolean(profile)}
         signedIn={isAuthenticated}

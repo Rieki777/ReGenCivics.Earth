@@ -1261,24 +1261,34 @@ export function installAuditLib() {
         if ((cs.overflowY !== "visible" && (y < b.top || y > b.bottom)) || (cs.overflowX !== "visible" && (x < b.left || x > b.right))) return null;
       }
       const hit = document.elementFromPoint(x, y);
-      if (!hit || el.contains(hit) || hit.contains(el) || pinnedBy(hit) !== own || hit.closest("label")?.contains(el) || hit.closest("label")?.control === el) return null;
+      if (!hit || el.contains(hit) || hit.contains(el) || hit.closest("label")?.contains(el) || hit.closest("label")?.control === el) return null;
+      if (pinnedBy(hit) !== own) return undefined; // a pinned bar is in the way here: ask again elsewhere
       over = hit;
     }
     return `covered: "${label(el)}" lies under "${label(over)}" in its own place, so a tap on it does nothing`;
   };
-  /** Every control on the page and in what is open over it, each brought onto the screen first. */
+  /**
+   * Every control on the page and in what is open over it, each brought onto
+   * the screen first. One folded away in a closed <details> keeps a size and a
+   * place, and nobody sees it (/apply's folded notice, 2026-12-23).
+   */
   function coveredInPlaces() {
     const from = scrollY;
     const failures = [];
     for (const el of document.querySelectorAll(PRESSABLE)) {
       if (!visible(el) || el.matches(":disabled, [aria-disabled='true']") || el.closest("[aria-hidden='true'], [inert]") || opacityOf(el) < 0.05) continue;
+      if (el.checkVisibility && !el.checkVisibility()) continue;
       const own = pinnedBy(el);
-      let r = el.getBoundingClientRect();
-      if (!own && (r.top < innerHeight * 0.2 || r.bottom > innerHeight * 0.8)) {
-        window.scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight / 2, behavior: "instant" });
-        r = el.getBoundingClientRect();
+      let under;
+      for (const at of own ? [0] : [0.5, 0.3, 0.7]) {
+        let r = el.getBoundingClientRect();
+        if (at) {
+          window.scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight * at, behavior: "instant" });
+          r = el.getBoundingClientRect();
+        }
+        under = coveredInPlace(el, r, own);
+        if (under !== undefined) break;
       }
-      const under = coveredInPlace(el, r, own);
       if (under) failures.push(under);
     }
     window.scrollTo({ top: from, behavior: "instant" });

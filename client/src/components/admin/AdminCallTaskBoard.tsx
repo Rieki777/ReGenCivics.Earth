@@ -5,6 +5,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { AlertTriangle, Loader2, ScrollText } from "lucide-react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { trpc } from "@/lib/trpc";
 import {
@@ -60,10 +61,10 @@ function readFilterFromUrl(): CallTaskBoardFilter {
 export function AdminCallTaskBoard() {
   const [filter, setFilter] = useState<CallTaskBoardFilter>(() => readFilterFromUrl());
 
-  const board = trpc.bounties.adminCallTaskBoard.useQuery(
+  const board = honest(trpc.bounties.adminCallTaskBoard.useQuery(
     { filter, limit: 100 },
     { staleTime: 30_000 },
-  );
+  ));
 
   const rows = (board.data?.rows ?? []) as BoardRow[];
   const counts = board.data?.counts ?? emptyCallTaskBoardCounts();
@@ -130,6 +131,8 @@ export function AdminCallTaskBoard() {
           <div className="text-sm text-[#1a472a]/70 inline-flex items-center gap-2 py-6">
             <Loader2 className="w-4 h-4 animate-spin" /> loading board
           </div>
+        ) : board.failed ? (
+          <DidNotLoad query={board}>The board didn't load.</DidNotLoad>
         ) : rows.length === 0 ? (
           <p className="text-sm text-[#1a472a]/85 py-6 text-center">
             No call tasks in this filter.

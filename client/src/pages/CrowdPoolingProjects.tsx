@@ -58,6 +58,7 @@ import { SEO, pageSEO } from "@/components/SEO";
 import { pageCopy } from "@/data/pageCopy";
 import { SeedOfLifeIcon } from "@/components/SeedOfLifeIcon";
 import { useEffect, useState, useMemo } from "react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { useCountUp } from "@/hooks/useCountUp";
@@ -306,14 +307,16 @@ export default function CrowdPoolingProjects() {
 
   // Real campaigns from the database. Example campaigns (isDemo = 1) come back
   // like any other row and are labelled, never merged with hardcoded data.
-  const { data: campaignRows, isLoading } = trpc.campaigns.list.useQuery({}, {
+  const campaignsQuery = honest(trpc.campaigns.list.useQuery({}, {
     refetchInterval: 5 * 60 * 1000,
-  });
+  }));
+  const { data: campaignRows, isLoading } = campaignsQuery;
   // Every open need across live campaigns (cached 60 s on the server). The
   // tab count and the "Needs a hand" sort both read it.
-  const { data: openNeeds, isLoading: needsLoading } = trpc.campaigns.listOpenNeeds.useQuery(undefined, {
+  const needsQuery = honest(trpc.campaigns.listOpenNeeds.useQuery(undefined, {
     staleTime: 60 * 1000,
-  });
+  }));
+  const { data: openNeeds, isLoading: needsLoading } = needsQuery;
 
   const campaigns = useMemo<GalleryCampaign[]>(() => {
     return (campaignRows ?? [])
@@ -376,9 +379,7 @@ export default function CrowdPoolingProjects() {
   const showGallery = activeTab === "active" || activeTab === "complete";
   // While no real campaign is open, the Needs tab carries the waitlist form
   // itself, so the one at the foot of the page steps aside (one form, one id).
-  const needsTabShowsNotify = activeTab === "needs" && (openNeeds
-    ? openNeeds.needs.length === 0 && openNeeds.realCampaignCount === 0
-    : !needsLoading);
+  const needsTabShowsNotify = activeTab === "needs" && !!openNeeds && openNeeds.needs.length === 0 && openNeeds.realCampaignCount === 0;
 
   return (
     <div
@@ -542,7 +543,10 @@ export default function CrowdPoolingProjects() {
           <p className="text-sm text-white/80 mb-4">{GALLERY.howLine}</p>
 
           {/* The Needs tab */}
-          {activeTab === "needs" && (
+          {activeTab === "needs" && needsQuery.failed && (
+            <DidNotLoad className="text-white" query={needsQuery}>What the campaigns need didn't load.</DidNotLoad>
+          )}
+          {activeTab === "needs" && !needsQuery.failed && (
             <NeedsTab
               data={openNeeds}
               isLoading={needsLoading}
@@ -640,7 +644,11 @@ export default function CrowdPoolingProjects() {
                 </div>
               )}
 
-              {!isLoading && campaigns.length === 0 && (
+              {campaignsQuery.failed && (
+                <DidNotLoad className="text-white" query={campaignsQuery}>The campaigns didn't load.</DidNotLoad>
+              )}
+
+              {campaignRows && campaigns.length === 0 && (
                 <div className="text-center py-16 text-white/75">
                   <Sparkles className="w-10 h-10 mx-auto mb-3 opacity-30" aria-hidden="true" />
                   <p className="text-white/85 font-medium mb-1">{GALLERY.noCampaigns}</p>

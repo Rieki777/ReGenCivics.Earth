@@ -3,6 +3,7 @@
  * The collective-ownership story, live and provable. Public, cached 5 minutes.
  * "She belongs to the movement, and here is the proof, live."
  */
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Sprout, Anchor, TreePine } from "lucide-react";
 
@@ -17,8 +18,10 @@ function Tile({ icon, value, label }: { icon: React.ReactNode; value: string; la
 }
 
 export function StateOfShip() {
-  const { data, isLoading } = trpc.ship.stateOfShip.useQuery(undefined, { staleTime: 5 * 60 * 1000 });
-  if (isLoading || !data) {
+  const charts = honest(trpc.ship.stateOfShip.useQuery(undefined, { staleTime: 5 * 60 * 1000 }));
+  const { data } = charts;
+  if (charts.failed) return <DidNotLoad className="text-foreground" query={charts}>Her charts didn't load.</DidNotLoad>;
+  if (!data) {
     return <p className="text-sm text-muted-foreground py-6 text-center">Reading her charts…</p>;
   }
   return (

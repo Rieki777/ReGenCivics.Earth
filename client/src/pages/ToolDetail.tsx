@@ -12,11 +12,14 @@
  */
 import { useState } from "react";
 import { Wrench, ExternalLink, ArrowLeft, ThumbsUp, Users, Globe, Tag, Loader2, Handshake, Sprout, Pencil } from "lucide-react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { SEO } from "@/components/SEO";
 import { AnimatedSection } from "@/components/AnimatedSection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { trpc } from "@/lib/trpc";
+import { unpressed } from "@/lib/pressFailed";
+import { leftToSend } from "@/lib/sending";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Link, useParams } from "wouter";
 import { TaoSpinner } from "@/components/TaoSpinner";
@@ -136,17 +139,18 @@ export default function ToolDetail() {
   const [endorseText, setEndorseText] = useState("");
   const utils = trpc.useUtils();
 
-  const { data: tool, isLoading } = trpc.tools.getBySlug.useQuery(
+  const toolQuery = honest(trpc.tools.getBySlug.useQuery(
     { slug },
     { enabled: !!slug, staleTime: 30_000 }
-  );
+  ));
+  const { data: tool, isLoading } = toolQuery;
   const mine = trpc.tools.mine.useQuery(undefined, { enabled: isAuthenticated, staleTime: 60_000 });
 
-  const trackClick = trpc.tools.trackClick.useMutation();
+  const trackClick = trpc.tools.trackClick.useMutation(unpressed);
 
   const endorseMutation = trpc.tools.endorse.useMutation({
-    onSuccess: () => {
-      setEndorseText("");
+    onSuccess: (_endorsement, sent) => {
+      setEndorseText((now) => leftToSend(now, sent.comment ?? ""));
       utils.tools.getBySlug.invalidate({ slug });
     },
   });
@@ -160,6 +164,14 @@ export default function ToolDetail() {
     return (
       <div className="min-h-screen bg-gradient-to-b from-[#0d2818] via-[#1a472a] to-[#0d2818] flex items-center justify-center">
         <TaoSpinner size={48} />
+      </div>
+    );
+  }
+
+  if (toolQuery.unanswered) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0d2818]">
+        <DidNotLoad className="text-white" query={toolQuery}>This tool didn't load.</DidNotLoad>
       </div>
     );
   }

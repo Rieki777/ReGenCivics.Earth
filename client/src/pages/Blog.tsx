@@ -17,6 +17,7 @@ import AutoplayVideo from '@/components/AutoplayVideo';
 import { JsonLD } from '@/components/JsonLD';
 import { SEO } from '@/components/SEO';
 import { blogPosts, getFeaturedPost } from '@/data/blogPosts';
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from '@/lib/trpc';
 import { toast } from 'sonner';
 import { PageWrapper } from "@/components/PageWrapper";
@@ -323,7 +324,8 @@ export default function Blog() {
   const [selectedSuggestionId, setSelectedSuggestionId] = useState<number | null>(null);
   
   // Fetch video suggestions
-  const { data: suggestions, refetch: refetchSuggestions } = trpc.videoSuggestions.list.useQuery();
+  const suggestionsQuery = honest(trpc.videoSuggestions.list.useQuery());
+  const { data: suggestions, refetch: refetchSuggestions } = suggestionsQuery;
   
   const handleVoteClick = (id: number) => {
     setSelectedSuggestionId(id);
@@ -503,7 +505,9 @@ export default function Blog() {
                   
                   {votingExpanded && (
                     <>
-                      {suggestions && suggestions.length > 0 ? (
+                      {suggestionsQuery.failed ? (
+                        <DidNotLoad className="text-white" query={suggestionsQuery}>The suggestions didn't load.</DidNotLoad>
+                      ) : suggestions && suggestions.length > 0 ? (
                         <div className="grid md:grid-cols-2 gap-3 mb-4">
                           {suggestions.slice(0, 6).map((suggestion) => (
                             <VideoSuggestionCard 

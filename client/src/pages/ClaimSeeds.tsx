@@ -24,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CustomClaimFields, FieldProblem, TruthNotice } from "@/components/claim/CustomClaimFields";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import {
   ArrowRight,
@@ -155,7 +156,7 @@ export default function ClaimSeeds() {
     cardRef.current?.focus({ preventScroll: true });
   }, [step, outcome]);
 
-  const lookupMutation = trpc.seedsClaims.lookup.useMutation();
+  const lookupMutation = trpc.seedsClaims.lookup.useMutation(quietly);
   const submitMutation = trpc.seedsClaims.submit.useMutation({
     onSuccess: (result) => {
       setOutcome({

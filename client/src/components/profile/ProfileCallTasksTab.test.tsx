@@ -78,7 +78,7 @@ describe("the GitHub part of the tab", () => {
   it("when it can't check, says that, and nothing about linking", () => {
     mockData[`${GITHUB}.error`] = true;
     arrive("/profile?tab=tasks");
-    expect(screen.getByText("We couldn't check your GitHub just now. Reload the page to try again.")).toBeInTheDocument();
+    expect(screen.getByText("We couldn't check your GitHub just now.")).toBeInTheDocument();
     expect(screen.queryByText(/isn't working yet/)).toBeNull();
     expect(linkButton()).toBeNull();
   });

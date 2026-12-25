@@ -31,6 +31,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Send, Sparkles, Plus, Check } from 'lucide-react';
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from '@/lib/trpc';
 import {
   analyzeCoverage,
@@ -106,12 +107,12 @@ export const DesignCompanion = memo(function DesignCompanion({
   const companion = (trpc as unknown as {
     campaigns: {
       designCompanion: {
-        useMutation: () => {
+        useMutation: (options: typeof quietly) => {
           mutateAsync: (input: unknown) => Promise<CompanionResponse>;
         };
       };
     };
-  }).campaigns.designCompanion.useMutation();
+  }).campaigns.designCompanion.useMutation(quietly);
 
   const [history, setHistory] = useState<ChatTurn[]>([]);
   const [suggestions, setSuggestions] = useState<CompanionSuggestion[]>([]);

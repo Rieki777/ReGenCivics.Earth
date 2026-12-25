@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Link, useLocation } from "wouter";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { isJoinCode, rememberJoinCode, takeJoinCode } from "./upJoinKey";
@@ -12,6 +13,7 @@ export default function UpJoin({ code }: { code: string }) {
   const [, navigate] = useLocation();
   const utils = trpc.useUtils();
   const record = trpc.upGame.recordJoinCode.useMutation({
+    ...quietly,
     onSettled: () => {
       utils.upGame.me.invalidate();
       navigate("/passport");

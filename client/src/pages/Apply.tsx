@@ -8,9 +8,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FileUpload } from "@/components/FileUpload";
+import { DidNotLoad } from "@/components/DidNotLoad";
+import { readNow, useSavedRow } from "@/hooks/useSavedRow";
+import { pressFailedWords, quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { ProjectToolsPicker } from "@/components/ProjectToolsPicker";
-import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, Loader2, Save, MapPin, Map as MapIcon, HelpCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, Loader2, Save, MapPin, Map as MapIcon } from "lucide-react";
 import { useState, useRef, useCallback, useEffect, useMemo, memo, createContext, useContext, type ChangeEvent, type ComponentProps, type ReactNode } from "react";
 import { useLocation, Link } from "wouter";
 import { FormCompanion } from "@/components/companion";
@@ -91,6 +94,8 @@ function loadDraft(): LocalDraft | null {
     const raw = localStorage.getItem(LS_KEY);
     if (!raw) return null;
     const { _savedAt, ...data } = JSON.parse(raw);
+    // An empty form isn't a draft. One used to be kept for everybody who only looked.
+    if (Object.values(data).every(isBlank)) return null;
     return { data, savedAt: typeof _savedAt === "number" ? _savedAt : null };
   } catch { return null; }
 }
@@ -118,10 +123,12 @@ const isString = (v: unknown): v is string => typeof v === "string";
 const isUploadedFile = (v: unknown): v is UploadedFile =>
   !!v && typeof v === "object" && typeof (v as UploadedFile).url === "string";
 
-/** A saved application row from the server, as the form's state. */
-export function formDataFromApplication(app: Record<string, any>): FormData {
+const FIELDS = () => Object.keys(INITIAL_FORM_DATA) as Array<keyof FormData>;
+
+/** The fields as they stand in the row, without the placeholders. */
+function fieldsOf(app: Record<string, any>): FormData {
   const out: FormData = { ...INITIAL_FORM_DATA };
-  for (const key of Object.keys(INITIAL_FORM_DATA) as Array<keyof FormData>) {
+  for (const key of FIELDS()) {
     if (key === "documents" || key === "mixedUse" || key === "dietaryPatterns") continue;
     const v = app[key];
     if (v === null || v === undefined) continue;
@@ -132,6 +139,25 @@ export function formDataFromApplication(app: Record<string, any>): FormData {
   out.dietaryPatterns = parseJsonList(app.dietaryPatterns, isString);
   out.documents = parseJsonList(app.documentsUrl, isUploadedFile);
   return out;
+}
+
+/**
+ * A row that holds only what applications.create writes: a name, a kind and a
+ * place, "seeking" and a team of 1, and nobody's answers yet. When the answer
+ * to a first save is lost on the way, this is what the next one finds.
+ */
+export function justMade(app: Record<string, any>): boolean {
+  if (app.status !== "draft" || app.companionTranscript) return false;
+  const row = fieldsOf(app);
+  return FIELDS().every((key) =>
+    key === "projectName" || key === "projectType" || key === "location" || isBlank(row[key])
+    || (key === "landStatus" && row[key] === "seeking") || (key === "teamSize" && row[key] === 1));
+}
+
+/** A saved application row from the server, as the form's state. */
+export function formDataFromApplication(app: Record<string, any>): FormData {
+  const row = fieldsOf(app);
+  return justMade(app) ? { ...row, landStatus: "", teamSize: 0 } : row;
 }
 
 const isBlank = (v: unknown) =>
@@ -149,7 +175,7 @@ export function mergeDrafts(server: FormData, local: LocalDraft | null, serverUp
   if (!isBlank(localName) && !isBlank(server.projectName) && localName !== server.projectName) return server;
   const localNewer = local.savedAt !== null && local.savedAt > serverUpdatedAt;
   const out: FormData = { ...server };
-  for (const key of Object.keys(INITIAL_FORM_DATA) as Array<keyof FormData>) {
+  for (const key of FIELDS()) {
     if (key === "documents") continue;
     const lv = local.data[key];
     if (isBlank(lv)) continue;
@@ -157,6 +183,36 @@ export function mergeDrafts(server: FormData, local: LocalDraft | null, serverUp
   }
   return out;
 }
+
+/**
+ * An application that turns out to exist while this page is open, and what the
+ * page holds. What was written here wins, everything else comes from the row,
+ * and the documents of both stay.
+ */
+export function takeIn(row: FormData, here: FormData, writtenHere: ReadonlySet<string>): FormData {
+  const out: FormData = { ...row };
+  for (const key of FIELDS()) {
+    if (key === "documents" || isBlank(here[key])) continue;
+    if (writtenHere.has(key) || isBlank(row[key])) (out as any)[key] = here[key];
+  }
+  out.documents = [...row.documents, ...here.documents.filter((mine) => !row.documents.some((theirs) => theirs.url === mine.url))];
+  return out;
+}
+
+/** A save that stopped because the application was already there. Its answers are on the page now. */
+class CameTogether extends Error {
+  data = { code: "CONFLICT" };
+  constructor(status: string) {
+    super(LOCKED_STATUSES.includes(status)
+      ? "This application is already accepted, so this form can't change it."
+      : `You also ${SENT_STATUSES.includes(status) ? "sent" : "started"} this application on another device. Its answers are here now, together with yours.`);
+    this.pressAgain = !LOCKED_STATUSES.includes(status);
+  }
+  pressAgain: boolean;
+}
+/** What stands above the buttons when a save that somebody pressed didn't go. */
+const notSaved = (failure: any): string | null =>
+  failure instanceof CameTogether && failure.pressAgain ? `${failure.message} Look them over, then press again.` : pressFailedWords(failure);
 
 const INITIAL_FORM_DATA: FormData = {
   projectName: "",
@@ -607,23 +663,12 @@ const DietaryPatterns = memo(function DietaryPatterns({
 }) {
   return (
     <div className="space-y-2">
-      <div className="flex items-start gap-2">
-        <Label className="text-base font-semibold text-[#1a472a]">Dietary Patterns</Label>
-        <button
-          type="button"
-          aria-label="Dietary pattern info"
-          className="group relative cursor-help focus:outline-none"
-        >
-          <HelpCircle className="w-4 h-4 text-[#1a472a]/80 mt-0.5" />
-          <div className="absolute left-0 bottom-full mb-2 w-64 bg-[#1a472a] text-white text-xs rounded-lg p-3 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity z-10 shadow-lg pointer-events-none">
-            Dietary alignment matters for community cohesion. Shared meals are central to regenerative living. Knowing the community's dietary culture helps prospective members assess fit before applying.
-          </div>
-        </button>
-      </div>
-      <p className="text-sm text-[#1a472a]/80">Select all that apply to your community. This helps prospective members find aligned communities.</p>
-      <div className="grid grid-cols-2 gap-2">
+      <p id="dietary-patterns" className="text-base font-semibold text-[#1a472a]">Dietary Patterns</p>
+      {/* This was half behind a question mark, whose box ran off a phone's right edge. */}
+      <p className="text-sm text-[#1a472a]/80">Select all that apply to your community. Meals are often shared, so this helps people see whether they would feel at home.</p>
+      <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby="dietary-patterns">
         {DIETARY_PATTERNS.map(({ value, label }) => (
-          <label key={value} className="flex items-center gap-2 cursor-pointer p-2 rounded-lg hover:bg-[#1a472a]/5 transition-colors">
+          <label key={value} className="flex items-center gap-2 cursor-pointer p-2 rounded-lg hover:bg-[#1a472a]/5 transition-colors pointer-coarse:min-h-11">
             <input
               type="checkbox"
               checked={patterns.includes(value)}
@@ -664,6 +709,7 @@ const FormNav = memo(function FormNav({
   currentStep,
   totalSteps,
   isLoading,
+  isSending,
   isLocked,
   isSentEdit,
   onBack,
@@ -675,6 +721,8 @@ const FormNav = memo(function FormNav({
   currentStep: number;
   totalSteps: number;
   isLoading: boolean;
+  /** The application itself is on its way. Any other save is only a draft. */
+  isSending: boolean;
   isLocked: boolean;
   isSentEdit: boolean;
   onBack: () => void;
@@ -717,7 +765,10 @@ const FormNav = memo(function FormNav({
             className="bg-[#7dd87d] hover:bg-[#9de89d] text-[#1a472a] w-full sm:w-auto"
           >
             {isLoading ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
+                Saving
+              </>
             ) : (
               <>
                 Next
@@ -732,7 +783,10 @@ const FormNav = memo(function FormNav({
             className="bg-gradient-to-r from-[#ffd700] to-[#7dd87d] hover:from-[#ffed4e] hover:to-[#9de89d] text-[#1a472a] w-full sm:w-auto"
           >
             {isLoading ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
+                {isSending ? "Sending" : "Saving"}
+              </>
             ) : (
               <>
                 {isSentEdit ? "Save changes" : "Submit Application"}
@@ -756,7 +810,9 @@ export default function Apply() {
     const draft = loadDraft();
     return draft ? { ...INITIAL_FORM_DATA, ...draft.data } : INITIAL_FORM_DATA;
   });
-  const [draftRestored, setDraftRestored] = useState(() => loadDraft() !== null);
+  /** This browser's copy, as the page found it. */
+  const [restored] = useState(loadDraft);
+  const [draftRestored, setDraftRestored] = useState(restored !== null);
   // Clear & start over wiped the whole application in one press. It still
   // clears at once, and Undo in the note that follows puts it all back.
   const clearAndStartOver = () => {
@@ -802,8 +858,13 @@ export default function Apply() {
   // another device (or before the browser copy was cleared) opens where the
   // applicant left it. One application per account; ?id= comes from the
   // profile's Submissions tab and opens the review form directly.
-  const myApps = trpc.applications.myApplications.useQuery(undefined, { enabled: !!user });
-  const myAppsSettled = !user || myApps.isSuccess || myApps.isError;
+  const myApps = useSavedRow(trpc.applications.myApplications.useQuery(undefined, { ...readNow, enabled: !!user }));
+  const myAppsRead = myApps.data !== undefined;
+  // The dates are one line for somebody who comes back to an application, and
+  // open for somebody new. Decided once a visit: decided again after the first
+  // autosave, they folded away under the fingers of whoever was filling this in.
+  const [cameBack, setCameBack] = useState<boolean | null>(null);
+  if (cameBack === null && myApps.data) setCameBack(draftRestored || myApps.data.length > 0);
   const hydratedRef = useRef(false);
   useEffect(() => {
     if (hydratedRef.current || !myApps.data) return;
@@ -846,7 +907,10 @@ export default function Apply() {
 
   // Autosave to localStorage (debounced 800ms) - docs/files excluded to avoid quota issues
   const lsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** What was written or chosen here. What the profile fills in is no draft, and no answer. */
+  const typed = useRef(new Set<string>());
   useEffect(() => {
+    if (!typed.current.size) return;
     if (lsTimerRef.current) clearTimeout(lsTimerRef.current);
     lsTimerRef.current = setTimeout(() => {
       try {
@@ -858,39 +922,49 @@ export default function Apply() {
   }, [formData]);
 
   const utils = trpc.useUtils();
-  const createMutation = trpc.applications.create.useMutation();
-  const updateMutation = trpc.applications.update.useMutation();
-  const submitMutation = trpc.applications.submit.useMutation();
+  const createMutation = trpc.applications.create.useMutation(quietly);
+  const updateMutation = trpc.applications.update.useMutation(quietly);
+  const submitMutation = trpc.applications.submit.useMutation(quietly);
 
   const totalSteps = APPLY_STEPS.length;
 
   const updateField: UpdateField = useCallback((field, value) => {
+    typed.current.add(field);
     setFormData(prev => ({ ...prev, [field]: value }));
   }, []);
 
-  const saveDraft = async () => {
-    let id = applicationId;
-    if (!id) {
-      // Create new application. The server returns the user's existing
-      // application if they already have one, so check its status: the talk
-      // autosave must never silently rewrite a submitted application.
-      const result = await createMutation.mutateAsync({
-        projectName: formData.projectName || "Untitled Project",
-        projectType: formData.projectType || "early_stage",
-        location: formData.location || "TBD",
-      });
-      analytics.applyStarted();
-      id = result.id;
-      setApplicationId(id);
-      const status = (result as any).status as string | undefined;
-      if (status && status !== "draft") {
-        setExistingAppStatus(status);
-        setExistingAppName((result as any).projectName ?? "");
-        return id;
+  /** The application being made. Two saves at once make one. */
+  const started = useRef<Promise<number> | null>(null);
+
+  // Always the latest: a timer or a moved page ran an older one, without the id.
+  const saveDraft = usePersistFn(async () => {
+    // Whatever starts it: the talk, a button, or moving on to the review.
+    if (!myAppsRead) throw new Error("The saved application hasn't been read.");
+    // A new draft carries only these three fields. Everything else typed so far
+    // is saved right after, not on the next save.
+    const id = applicationId ?? await (started.current ??= createMutation.mutateAsync({
+      projectName: formData.projectName || "Untitled Project",
+      projectType: formData.projectType || "early_stage",
+      location: formData.location || "TBD",
+    }).then((made) => {
+      setApplicationId(made.id);
+      // An application from another device, made since this page opened. Written
+      // over it, this page would replace it, so the two come together here and
+      // the next press saves. One with nothing in it is this page's own: made a
+      // moment ago, and its answer was lost on the way.
+      if (!justMade(made)) {
+        setExistingAppStatus(made.status);
+        setExistingAppName(made.projectName);
+        if (!LOCKED_STATUSES.includes(made.status)) {
+          const writtenHere = new Set(typed.current);
+          if (restored?.savedAt && restored.savedAt > new Date(made.updatedAt).getTime()) Object.keys(restored.data).forEach((key) => writtenHere.add(key));
+          setFormData((here) => takeIn(formDataFromApplication(made), here, writtenHere));
+        }
+        throw new CameTogether(made.status);
       }
-      // A new draft carries only the three create fields; fall through so
-      // everything else typed so far is saved now, not on the next save.
-    }
+      analytics.applyStarted();
+      return made.id;
+    }).catch((failure) => { started.current = null; throw failure; }));
     // Update the application - filter out empty strings
     const updateData: any = {};
     Object.entries(formData).forEach(([key, value]) => {
@@ -918,7 +992,7 @@ export default function Apply() {
     // Refresh the profile's Submissions list and /apply/status.
     void utils.applications.invalidate();
     return id;
-  };
+  });
 
   // ── The Gardener (chat-first application) ──────────────────────────────────
 
@@ -973,38 +1047,53 @@ export default function Apply() {
   }, [updateField]);
 
   /** Move from the conversation to the full review (all sections on one page). */
+  const [movedOn, setMovedOn] = useState(0);
   const goToReview = useCallback((viaGardener: boolean) => {
     setFromGardener(viaGardener);
     setReviewAll(true);
     setMode("form");
     setCurrentStep(1);
     window.scrollTo({ top: 0, behavior: "smooth" });
-    void saveDraft().catch(() => { /* autosave retries on next change */ });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formData, transcript, applicationId]);
+    setMovedOn((times) => times + 1);
+  }, []);
+
+  /** A save nobody pressed, always of what is on the page now. */
+  const byItself = useRef<"idle" | "saving" | "once more">("idle");
+  const saveByItself = usePersistFn(async () => {
+    if (byItself.current !== "idle") { byItself.current = "once more"; return; }
+    // Never over an application that is already in review or beyond.
+    if (!myAppsRead || (existingAppStatus && !["draft", "changes_requested"].includes(existingAppStatus))) return;
+    const asked = () => byItself.current;
+    do {
+      byItself.current = "saving";
+      try {
+        await saveDraft();
+      } catch (failure) {
+        // Anything else the next change tries again.
+        if (!(failure instanceof CameTogether)) continue;
+        toast(failure.message, { id: "apply-together", duration: 60_000 });
+        break;
+      }
+    } while (asked() === "once more");
+    byItself.current = "idle";
+  });
+  // After the page has taken in the Gardener's last answer, which comes with it.
+  useEffect(() => { if (movedOn) void saveByItself(); }, [movedOn, saveByItself]);
 
   // Debounced server autosave while talking, so a closed tab loses nothing.
   const talkSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const talkSaveBusy = useRef(false);
   useEffect(() => {
     if (mode !== "talk") return;
     // Wait for the saved application to load, so a draft from another device
     // is merged in before anything here can write over it.
-    if (!myAppsSettled) return;
-    // Never autosave over an application that is already in review or beyond.
-    if (existingAppStatus && !["draft", "changes_requested"].includes(existingAppStatus)) return;
+    if (!myAppsRead) return;
     const hasContent = Object.keys(companionCollected).length > 0 || transcript.length > 1;
     if (!hasContent) return;
     if (talkSaveTimer.current) clearTimeout(talkSaveTimer.current);
-    talkSaveTimer.current = setTimeout(async () => {
-      if (talkSaveBusy.current) return;
-      talkSaveBusy.current = true;
-      try { await saveDraft(); } catch { /* transient; next change retries */ }
-      finally { talkSaveBusy.current = false; }
-    }, 3000);
+    talkSaveTimer.current = setTimeout(() => void saveByItself(), 3000);
     return () => { if (talkSaveTimer.current) clearTimeout(talkSaveTimer.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [companionCollected, transcript, mode, myAppsSettled]);
+  }, [companionCollected, transcript, mode, myAppsRead]);
 
   const handleNext = async () => {
     setSubmitError(null);
@@ -1012,7 +1101,7 @@ export default function Apply() {
       if (!isLocked) await saveDraft();
     } catch (err: any) {
       // Next saves first. Without a word here a weak signal looked like a dead button.
-      setSubmitError(err?.data ? err.message : "Your answers couldn't be saved just now. They are still here, so please try again.");
+      setSubmitError(err?.data ? notSaved(err) : "Your answers couldn't be saved just now. They are still here, so please try again.");
       return;
     }
     if (currentStep < totalSteps) {
@@ -1029,8 +1118,10 @@ export default function Apply() {
     }
   };
 
+  const [sending, setSending] = useState(false);
   const handleSubmit = async () => {
     setSubmitError(null);
+    setSending(true);
     try {
       const id = await saveDraft();
       await submitMutation.mutateAsync({ id });
@@ -1040,9 +1131,10 @@ export default function Apply() {
       try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
       navigate("/apply/success");
     } catch (err: any) {
-      const msg = err?.message || "Submission failed. Please try again.";
-      setSubmitError(msg);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      // It stands right above the button they pressed, so the page stays there.
+      setSubmitError(notSaved(err));
+    } finally {
+      setSending(false);
     }
   };
 
@@ -1056,7 +1148,7 @@ export default function Apply() {
         ? "Changes saved."
         : "Draft saved. Find it any time in your profile, under Submissions.");
     } catch (err: any) {
-      setSubmitError(err?.message || "Saving failed. Please try again.");
+      setSubmitError(notSaved(err));
     }
   };
 
@@ -1068,8 +1160,7 @@ export default function Apply() {
       try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
       navigate("/profile?tab=submissions");
     } catch (err: any) {
-      setSubmitError(err?.message || "Saving failed. Please try again.");
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      setSubmitError(notSaved(err));
     }
   };
 
@@ -1084,7 +1175,19 @@ export default function Apply() {
   const setNeedsText = useCallback((v: string) => updateField("needsText", v), [updateField]);
   const setOffersText = useCallback((v: string) => updateField("offersText", v), [updateField]);
 
-  if (authLoading) {
+  if (user && myApps.failed) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f0ebe3]">
+        <ApplyHead />
+        <BackButton />
+        <DidNotLoad query={myApps}>Your application didn't load. What you have written is safe.</DidNotLoad>
+      </div>
+    );
+  }
+
+  // No form before the saved application has been read: what stands at the top
+  // and every answer come from it, and this page saves by itself.
+  if (authLoading || (user && !myAppsRead)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#0d2818]">
         <ApplyHead />
@@ -1128,7 +1231,7 @@ export default function Apply() {
           </p>
         </div>
 
-        <StillApplicationsNotice tone="light" showLink={false} className="mb-8" />
+        <StillApplicationsNotice tone="light" showLink={false} folded={!!cameBack} className={cameBack ? "mb-4" : "mb-8"} />
 
         {/* Chat-first: the Gardener leads the application. */}
         {mode === "talk" && (
@@ -1138,7 +1241,7 @@ export default function Apply() {
                 <span>Draft restored from your last session. The Gardener can pick up where you left off.</span>
                 <button
                   type="button"
-                  className="text-xs underline opacity-70 hover:opacity-100"
+                  className="min-h-6 shrink-0 text-xs underline underline-offset-2 hover:no-underline pointer-coarse:min-h-11"
                   onClick={clearAndStartOver}
                 >
                   Clear &amp; start over
@@ -1277,7 +1380,7 @@ export default function Apply() {
               <span>Draft restored from your last session.</span>
               <button
                 type="button"
-                className="text-xs underline opacity-70 hover:opacity-100"
+                className="min-h-6 shrink-0 text-xs underline underline-offset-2 hover:no-underline pointer-coarse:min-h-11"
                 onClick={clearAndStartOver}
               >
                 Clear &amp; start over
@@ -1311,7 +1414,7 @@ export default function Apply() {
                   onField={updateField}
                   placeholder="Select project type"
                   options={PROJECT_TYPES}
-                  triggerClassName="mt-1"
+                  triggerClassName="mt-1 w-full"
                 />
                 <p className="text-sm text-[#1a472a]/80 mt-1">
                   Early stage: Just past land acquisition. Mature: Established and ready for funding.
@@ -1415,7 +1518,7 @@ export default function Apply() {
                   onField={updateField}
                   placeholder="Select land status"
                   options={LAND_STATUSES}
-                  triggerClassName="mt-1"
+                  triggerClassName="mt-1 w-full"
                 />
               </div>
 
@@ -1742,8 +1845,9 @@ export default function Apply() {
                   onField={updateField}
                   placeholder="https://youtube.com/..."
                   className="mt-1"
+                  aria-describedby="video-hint"
                 />
-                <p className="text-sm text-[#1a472a]/80 mt-1">
+                <p id="video-hint" className="text-sm text-[#1a472a]/80 mt-1">
                   Optional: Share a video introducing your project
                 </p>
               </div>
@@ -1793,7 +1897,7 @@ export default function Apply() {
 
           {/* Submit error summary */}
           {submitError && (
-            <div role="alert" className="mt-6 bg-red-900/30 border border-red-500/40 rounded-lg p-3 text-sm text-red-400">
+            <div role="alert" className="mt-6 rounded-lg border border-red-700/50 bg-red-50 p-3 text-sm text-red-900">
               {submitError}
             </div>
           )}
@@ -1808,6 +1912,7 @@ export default function Apply() {
             currentStep={currentStep}
             totalSteps={totalSteps}
             isLoading={isLoading}
+            isSending={sending}
             isLocked={isLocked}
             isSentEdit={isSentEdit}
             onBack={onBack}

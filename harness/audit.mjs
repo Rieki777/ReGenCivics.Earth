@@ -110,6 +110,14 @@ const SLOWED = { "season-schedule-from-letter": 4, "interop-from-letter": 4 };
 
 /** Story-specific steps before measuring (e.g. try to send so the errors show). */
 const BEFORE = {
+  "email-preferences-not-saved": async (page) => {
+    await page.getByRole("button", { name: /^Event reminders/ }).click();
+    await page.getByRole("alert").waitFor();
+  },
+  "apply-not-sent": async (page) => {
+    await page.getByRole("button", { name: "Submit Application" }).click();
+    await page.getByRole("alert").waitFor();
+  },
   // Bringing Season 2 back (ADR-97): a time the admin sets, on an evening that
   // clashes with another call, with the second date skipped.
   "admin-sessions-back-by-hand": async (page) => {

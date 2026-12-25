@@ -9,6 +9,7 @@
  */
 
 import { memo, useCallback, useState } from "react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { SEO } from "@/components/SEO";
 import { Button } from "@/components/ui/button";
@@ -75,10 +76,11 @@ export default function ShapeNextSession() {
   const onTopicChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => setTopic(e.target.value), []);
 
   // Load upcoming events, pick the first one
-  const { data: events = [], isLoading: eventsLoading } = trpc.events.list.useQuery({
+  const eventsQuery = honest(trpc.events.list.useQuery({
     includeCompleted: false,
     limit: 5,
-  });
+  }));
+  const { data: events = [], isLoading: eventsLoading, failed: eventsFailed } = eventsQuery;
 
   const nextEvent = events.find(e => e.status === "upcoming" || e.status === "live") ?? events[0];
 
@@ -182,6 +184,8 @@ export default function ShapeNextSession() {
             <Loader2 className="w-4 h-4 text-[#7dd87d] animate-spin" />
             <span className="text-[#a8e6a8] text-sm">Loading next session...</span>
           </div>
+        ) : eventsFailed ? (
+          <DidNotLoad className="text-white" query={eventsQuery}>The next session didn't load.</DidNotLoad>
         ) : nextEvent ? (
           <div className="rounded-xl border border-[#7dd87d]/25 bg-[#1a472a]/50 p-5 space-y-1">
             <div className="flex items-center gap-2 text-[#7dd87d]/80 text-xs uppercase tracking-wider mb-2">

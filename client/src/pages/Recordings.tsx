@@ -8,6 +8,7 @@ import { Video } from "lucide-react";
 import { PageWrapper } from "@/components/PageWrapper";
 import { SEO, pageSEO } from "@/components/SEO";
 import { BackButton } from "@/components/BackButton";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { ChapterJumpList } from "@/components/recording/ChapterJumpList";
 import { formatDurationSeconds, resolveWatchUrl, truncateOneLine } from "@/lib/eventTemporal";
@@ -34,7 +35,8 @@ function formatWhen(value: Date | string | null): string {
 }
 
 export default function Recordings() {
-  const { data = [], isLoading, isError, refetch } = trpc.recordings.library.useQuery();
+  const library = honest(trpc.recordings.library.useQuery());
+  const { data = [], isLoading, failed } = library;
   const [filter, setFilter] = useState<SeriesFilter>("all");
   const shown = data.filter((row) => filter === "all" || row.series === filter);
 
@@ -86,16 +88,9 @@ export default function Recordings() {
 
             {isLoading && <p className="text-center text-white/60">Loading recordings…</p>}
 
-            {isError && (
-              <div className="text-center text-white/70 py-12">
-                <p>The library didn't load.</p>
-                <button type="button" className="mt-3 min-h-11 px-4 text-[#7dd87d] font-semibold underline" onClick={() => void refetch()}>
-                  Try again
-                </button>
-              </div>
-            )}
+            {failed && <DidNotLoad className="text-white" query={library}>The library didn't load.</DidNotLoad>}
 
-            {!isLoading && !isError && shown.length === 0 && (
+            {!isLoading && !failed && shown.length === 0 && (
               <p className="text-center text-white/70 py-12">
                 {data.length === 0
                   ? "Recordings land here after a session ends."

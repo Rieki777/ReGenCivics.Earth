@@ -6,6 +6,7 @@ import { useState, useMemo, useRef, useEffect, type MutableRefObject } from "rea
 import { ChevronUp, MessageCircle, Plus, X, Send, Lightbulb, CheckCircle2, Hammer, Rocket, Download } from "lucide-react";
 import { SEO } from "@/components/SEO";
 import { Button } from "@/components/ui/button";
+import { askFirst } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
@@ -175,7 +176,7 @@ export default function FeatureSuggestions() {
               <AnimatedSection key={s.id} delay={i * 0.03}>
                 <div className="bg-white/5 border border-white/10 rounded-xl p-5 hover:border-white/20 transition-colors">
                   <div className="flex gap-3">
-                    <button onClick={() => { if (!isAuthenticated) { window.location.href = getLoginUrl(); return; } voteMutation.mutate({ suggestionId: s.id }); }} className={`flex flex-col items-center gap-0.5 min-w-[44px] pt-1 transition-colors ${hasVoted ? "text-[#7dd87d]" : "text-white/60 hover:text-[#7dd87d]"}`} aria-label={hasVoted ? "Remove vote" : "Vote"}>
+                    <button onClick={() => { if (!isAuthenticated) { window.location.href = getLoginUrl(); return; } if (!askFirst(myVotesQuery, "Your earlier votes haven't loaded yet.")) voteMutation.mutate({ suggestionId: s.id }); }} className={`flex flex-col items-center gap-0.5 min-w-[44px] pt-1 transition-colors ${hasVoted ? "text-[#7dd87d]" : "text-white/60 hover:text-[#7dd87d]"}`} aria-label={hasVoted ? "Remove vote" : "Vote"}>
                       <ChevronUp className="w-5 h-5" />
                       <span className="text-sm font-bold">{s.voteCount}</span>
                     </button>

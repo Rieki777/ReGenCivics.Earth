@@ -18,6 +18,7 @@ import { XShareButton, LinkedinShareButton, FacebookShareButton, BlueskyShareBut
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { SendGratitudeModal } from "@/components/SendGratitudeModal";
 import { moonPhaseName } from "@shared/lunar";
@@ -263,7 +264,7 @@ export function GratitudeTab({ userId }: { userId?: number }) {
   const overview = trpc.gratitude.myOverview.useQuery();
   const journal = trpc.gratitude.myJournal.useQuery({ direction, cursor, limit: 20 });
 
-  const requestClaim = trpc.playerProfiles.requestClaim.useMutation();
+  const requestClaim = trpc.playerProfiles.requestClaim.useMutation(quietly);
   const runClaim = async () => {
     setClaimError(null);
     // Open a tab synchronously on the gesture so iOS Safari allows the

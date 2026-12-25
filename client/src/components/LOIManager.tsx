@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +15,8 @@ export function LOIManager() {
   const [selectedLOI, setSelectedLOI] = useState<any>(null);
   const [detailOpen, setDetailOpen] = useState(false);
 
-  const { data: lois, isLoading, isError, refetch } = trpc.loi.list.useQuery();
+  const loisQuery = honest(trpc.loi.list.useQuery());
+  const { data: lois, isLoading, failed, refetch } = loisQuery;
   const { data: stats } = trpc.loi.stats.useQuery();
   const updateStatus = trpc.loi.updateStatus.useMutation({
     onSuccess: () => {
@@ -73,7 +75,7 @@ export function LOIManager() {
             <div className="flex items-center gap-2">
               <DollarSign className="w-5 h-5 text-[#7dd87d]" />
               <span className="text-2xl font-bold text-[#1a472a]">
-                ${(stats?.totalAmount || 0).toLocaleString()}
+                {stats ? `$${(stats.totalAmount || 0).toLocaleString()}` : "?"}
               </span>
             </div>
           </CardContent>
@@ -86,7 +88,7 @@ export function LOIManager() {
           <CardContent>
             <div className="flex items-center gap-2">
               <FileText className="w-5 h-5 text-[#1a472a]" />
-              <span className="text-2xl font-bold text-[#1a472a]">{stats?.count || 0}</span>
+              <span className="text-2xl font-bold text-[#1a472a]">{stats ? stats.count || 0 : "?"}</span>
             </div>
           </CardContent>
         </Card>
@@ -98,7 +100,7 @@ export function LOIManager() {
           <CardContent>
             <div className="flex items-center gap-2">
               <Calendar className="w-5 h-5 text-yellow-600" />
-              <span className="text-2xl font-bold text-[#1a472a]">{stats?.pending || 0}</span>
+              <span className="text-2xl font-bold text-[#1a472a]">{stats ? stats.pending || 0 : "?"}</span>
             </div>
           </CardContent>
         </Card>
@@ -110,7 +112,7 @@ export function LOIManager() {
           <CardContent>
             <div className="flex items-center gap-2">
               <TrendingUp className="w-5 h-5 text-green-600" />
-              <span className="text-2xl font-bold text-[#1a472a]">{stats?.confirmed || 0}</span>
+              <span className="text-2xl font-bold text-[#1a472a]">{stats ? stats.confirmed || 0 : "?"}</span>
             </div>
           </CardContent>
         </Card>
@@ -141,8 +143,8 @@ export function LOIManager() {
           <CardDescription>Newest first</CardDescription>
         </CardHeader>
         <CardContent>
-          {isError ? (
-            <p role="alert" className="py-12 text-center text-[#1a472a]">The letters didn't load, so there may be some waiting. Reload the page to try again.</p>
+          {failed ? (
+            <DidNotLoad query={loisQuery}>The letters didn't load, so there may be some waiting.</DidNotLoad>
           ) : !lois || lois.length === 0 ? (
             <div className="text-center py-12 text-[#1a472a]/80">
               <FileText className="w-12 h-12 mx-auto mb-4 opacity-50" />

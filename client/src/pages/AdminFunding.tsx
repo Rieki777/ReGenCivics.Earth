@@ -26,6 +26,7 @@
  *    en-dashes ("$250K-$5M+") and STEERING section 1.1 bans them on screen.
  */
 import { useMemo, useState } from "react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { BackButton } from "@/components/BackButton";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -314,7 +315,12 @@ export default function AdminFunding() {
     [priority, appStatus, category, search]
   );
 
-  const { data: rows, isLoading } = trpc.adminFunding.list.useQuery(filters, { enabled: isAdmin });
+  const fundersQuery = honest(trpc.adminFunding.list.useQuery(filters, {
+    enabled: isAdmin,
+    // The last list stays while a letter is asked about: the page became a spinner after each one.
+    placeholderData: (prev) => prev,
+  }));
+  const { data: rows, isLoading, failed: fundersFailed } = fundersQuery;
   const { data: stats } = trpc.adminFunding.stats.useQuery(undefined, { enabled: isAdmin });
   const { data: categories } = trpc.adminFunding.categories.useQuery(undefined, { enabled: isAdmin });
 
@@ -512,7 +518,9 @@ export default function AdminFunding() {
           </div>
         </Card>
 
-        {list.length === 0 ? (
+        {fundersFailed ? (
+          <DidNotLoad query={fundersQuery}>The funders didn't load.</DidNotLoad>
+        ) : list.length === 0 ? (
           <Card className="p-12 text-center bg-white">
             <p className="text-[#1a472a]/80">No funders match these filters.</p>
           </Card>
@@ -842,11 +850,20 @@ function ApplicationsPanel({
   onGenerate: () => void;
   generating: boolean;
 }) {
-  const { data, isLoading } = trpc.adminFunding.getApplications.useQuery({ pipelineId });
+  const positioningQuery = honest(trpc.adminFunding.getApplications.useQuery({ pipelineId }));
+  const { data, isLoading, failed: positioningFailed } = positioningQuery;
   const generations = (data ?? []) as Generation[];
 
   if (isLoading) {
     return <p className="text-sm text-[#1a472a]/75">Loading positioning history.</p>;
+  }
+
+  if (positioningFailed) {
+    return (
+      <div>
+        <DidNotLoad query={positioningQuery}>The positioning didn't load.</DidNotLoad>
+      </div>
+    );
   }
 
   if (generations.length === 0) {

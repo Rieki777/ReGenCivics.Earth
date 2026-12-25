@@ -10,9 +10,11 @@
 
 import React, { useRef, useState } from "react";
 import { X, MapPin, ChevronsUpDown, Check, Plus } from "lucide-react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { BioregionListbox } from "@/components/BioregionListbox";
 import { nearestBioregions } from "@shared/bioregionCentroids";
+import { pressFailed } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { whereAmI } from "@/lib/whereAmI";
@@ -40,10 +42,11 @@ export function BioregionMultiSelect({
   const [geoDetecting, setGeoDetecting] = useState(false);
   const [geoSuggestions, setGeoSuggestions] = useState<typeof bioregions>([]);
   const [geoProblem, setGeoProblem] = useState("");
-  const { data: bioregions = [], isLoading } = trpc.bioregions.list.useQuery();
+  const bioregionsQuery = honest(trpc.bioregions.list.useQuery());
+  const { data: bioregions = [], isLoading, failed: bioregionsFailed } = bioregionsQuery;
   const suggestMut = trpc.bioregions.suggest.useMutation({
     onSuccess: () => { setSuggestDone(true); setSuggestPending(false); },
-    onError: () => setSuggestPending(false),
+    onError: (err) => { setSuggestPending(false); pressFailed(err); },
   });
 
   // Worked out here, from our own list: where they are goes nowhere.
@@ -181,7 +184,9 @@ export function BioregionMultiSelect({
             onPick={handleToggle}
             search={searchValue}
             onSearchChange={(v) => { setSearchValue(v); setSuggestDone(false); }}
-            renderEmpty={() => (
+            renderEmpty={() => bioregionsFailed ? (
+                  <DidNotLoad className="text-foreground" query={bioregionsQuery}>The bioregions didn't load.</DidNotLoad>
+                ) : (
                 <div className="px-3 py-3 space-y-2 text-center">
                   <p className="text-sm text-muted-foreground">No bioregion found.</p>
                   {searchValue.length >= 2 && (

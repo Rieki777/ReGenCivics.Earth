@@ -12,6 +12,7 @@
  */
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -54,7 +55,7 @@ export function ComposeBox({ onComposed }: { onComposed: (publicationId: number)
   const [preview, setPreview] = useState<{ ideas: Array<{ id: number; title: string }>; sourceRefs: string[] } | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const composePreview = trpc.harvest.composePreview.useMutation();
-  const compose = trpc.harvest.compose.useMutation();
+  const compose = trpc.harvest.compose.useMutation(quietly);
 
   return (
     <div className="rounded-2xl border-2 border-[#1a472a]/30 bg-white p-4 space-y-2">
@@ -123,7 +124,7 @@ function TargetRow({ publicationId, target, item, onChanged }: {
   // voice-learning and reset the fact-check exactly as they do there.
   const editItem = trpc.harvest.editItem.useMutation();
   const approve = trpc.harvest.approveTarget.useMutation();
-  const publish = trpc.harvest.publishTarget.useMutation();
+  const publish = trpc.harvest.publishTarget.useMutation(quietly);
   const verify = trpc.harvest.verifyTarget.useMutation();
   const updateFields = trpc.harvest.updateTargetFields.useMutation();
   const isSocial = SOCIAL_SURFACES.has(target.surface);
@@ -402,7 +403,7 @@ function TargetRow({ publicationId, target, item, onChanged }: {
 
 export function PublicationReview({ publicationId }: { publicationId: number }) {
   const review = trpc.harvest.publicationReview.useQuery({ publicationId }, { retry: false });
-  const generateImages = trpc.harvest.generateImages.useMutation();
+  const generateImages = trpc.harvest.generateImages.useMutation(quietly);
   const chooseImage = trpc.harvest.chooseImage.useMutation();
   const unpublish = trpc.harvest.unpublishArticle.useMutation();
   const utils = trpc.useUtils();

@@ -12,6 +12,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { SEO } from "@/components/SEO";
 import { Button } from "@/components/ui/button";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { CheckCircle, Loader2, MailX } from "lucide-react";
@@ -37,7 +38,7 @@ export default function CampaignUpdatesUnsubscribe() {
   const token = readUnsubscribeToken(search);
   const listKind = readUnsubscribeList(search);
   const { isAuthenticated } = useAuth();
-  const unsubscribe = trpc.campaigns.unsubscribeEmailFollow.useMutation();
+  const unsubscribe = trpc.campaigns.unsubscribeEmailFollow.useMutation(quietly);
   const [state, setState] = useState<"choose" | "done" | "error">(token ? "choose" : "error");
 
   const stop = async (scope: "this" | "all") => {

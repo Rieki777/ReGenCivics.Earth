@@ -7,6 +7,7 @@
  */
 import type { ReactNode } from "react";
 import { Link } from "wouter";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { SEO } from "@/components/SEO";
@@ -71,7 +72,7 @@ function message(status: string, org: string, circle: CallsState): ReactNode {
 
 export default function AllianceApplyStatus() {
   const { user, loading } = useAuth();
-  const mine = trpc.allianceApplications.mine.useQuery(undefined, { enabled: !!user });
+  const mine = honest(trpc.allianceApplications.mine.useQuery(undefined, { enabled: !!user }));
   const app = mine.data?.[0];
   const approved = app && (app.status === "approved" || app.status === "active");
   const circle = useCircleCalls(!!approved);
@@ -105,7 +106,11 @@ export default function AllianceApplyStatus() {
           Alliance Partner application
         </h1>
 
-        {!app ? (
+        {mine.failed ? (
+          <div className="rounded-2xl border border-[#1a472a]/10 bg-white">
+            <DidNotLoad query={mine}>Your application didn't load. If you sent one, it is safe.</DidNotLoad>
+          </div>
+        ) : !app ? (
           <div className="bg-white rounded-2xl p-8 text-center border border-[#1a472a]/10">
             <Circle className="w-12 h-12 text-[#7dd87d]/75 mx-auto mb-4" aria-hidden="true" />
             <h2 className="text-xl font-semibold text-[#1a472a] mb-2">No application yet</h2>

@@ -12,7 +12,9 @@
  */
 import { useParams, Link } from "wouter";
 import { useState } from "react";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
+import { unpressed } from "@/lib/pressFailed";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { SEO } from "@/components/SEO";
 import { ArrowRight, ExternalLink, AlertCircle, ArrowLeft, Sparkles, FileText, Wallet, Coins, Zap } from "lucide-react";
@@ -29,12 +31,12 @@ export default function BridgeHypha() {
   const bridgeKey = params.bridgeKey ?? "";
   const [redirecting, setRedirecting] = useState(false);
 
-  const bridgeQuery = trpc.hyphaBridge.get.useQuery({ bridgeKey }, { enabled: bridgeKey.length >= 6 });
-  const redirectQuery = trpc.hyphaBridge.buildRedirectUrl.useQuery(
+  const bridgeQuery = honest(trpc.hyphaBridge.get.useQuery({ bridgeKey }, { enabled: bridgeKey.length >= 6 }));
+  const redirectQuery = honest(trpc.hyphaBridge.buildRedirectUrl.useQuery(
     { bridgeKey },
     { enabled: bridgeKey.length >= 6 },
-  );
-  const markSent = trpc.hyphaBridge.markHandoffSent.useMutation();
+  ));
+  const markSent = trpc.hyphaBridge.markHandoffSent.useMutation(unpressed);
   // The balance line is extra: asked for only when there is someone to ask about.
   const { isAuthenticated } = useAuth();
   const claimQuery = trpc.governance.getClaimEligibility.useQuery(undefined, {
@@ -50,7 +52,15 @@ export default function BridgeHypha() {
     );
   }
 
-  if (bridgeQuery.isError || !bridgeQuery.data) {
+  if (bridgeQuery.unanswered) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0d2818]">
+        <DidNotLoad className="text-white" query={bridgeQuery}>This page didn't load. What you were carrying over to Hypha is safe.</DidNotLoad>
+      </div>
+    );
+  }
+
+  if (bridgeQuery.failed || !bridgeQuery.data) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-[#0d2818] via-[#1a472a] to-[#0d2818] flex flex-col items-center justify-center text-center px-4">
         <AlertCircle className="w-10 h-10 text-amber-400 mb-3" />
@@ -204,7 +214,8 @@ export default function BridgeHypha() {
           )}
 
           {/* Continue button */}
-          <button
+          {redirectQuery.failed && <DidNotLoad className="text-white" query={redirectQuery}>The way to Hypha didn't load. What you were carrying over is safe.</DidNotLoad>}
+          {!redirectQuery.failed && <button
             onClick={handleContinue}
             disabled={redirecting || !redirectQuery.data?.url}
             className="w-full inline-flex items-center justify-center gap-2 bg-[#7dd87d] hover:bg-[#9de89d] text-[#1a472a] font-bold py-3 rounded-xl transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
@@ -212,7 +223,7 @@ export default function BridgeHypha() {
             {redirecting ? "Redirecting..." : "Continue to Hypha"}
             <ArrowRight className="w-4 h-4" />
             <ExternalLink className="w-3 h-3 opacity-70" />
-          </button>
+          </button>}
 
           <p className="text-white/70 text-[11px] text-center mt-3">
             Bridge key <code className="font-mono">{bridgeKey}</code> · Source <code className="font-mono">{(bridge as any).source}</code>

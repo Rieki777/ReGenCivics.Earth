@@ -13,6 +13,7 @@
  *   arrives machine-to-machine (assembly.recordHyphaProposal).
  */
 import { useState } from "react";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { Bot, Gauge, Hourglass, ShieldCheck, OctagonPause, Link2, Check, ChevronDown, Sparkles } from "lucide-react";
 
@@ -36,6 +37,7 @@ export function EvolutionEngineSection({ isAuthenticated }: { isAuthenticated: b
   const statusQuery = trpc.assembly.evolutionStatus.useQuery(undefined, { staleTime: 60_000 });
   const utils = trpc.useUtils();
   const pauseMutation = trpc.assembly.pauseShip.useMutation({
+    ...quietly,
     onSuccess: () => utils.assembly.evolutionStatus.invalidate(),
   });
   const [pauseReason, setPauseReason] = useState<Record<number, string>>({});
@@ -274,6 +276,7 @@ export function HyphaLinkRow({ proposal, currentUserId, isAdmin }: {
   const [link, setLink] = useState("");
   const [linked, setLinked] = useState(false);
   const linkMutation = trpc.assembly.recordHyphaProposal.useMutation({
+    ...quietly,
     onSuccess: () => setLinked(true),
   });
 

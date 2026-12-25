@@ -16,6 +16,7 @@ import { copyToClipboard } from "@/lib/clipboard";
 import { computeImpactSummaries } from "@/config/impactRules";
 import { Sparkline } from "@/components/simulator/Sparkline";
 import { Link } from "wouter";
+import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useGameMechanics } from "@/hooks/useGameMechanics";
 import { SEO } from "@/components/SEO";
@@ -334,10 +335,11 @@ function LiveVariablesDashboard() {
   const { user } = useAuth();
   const canEdit = user?.email === SUPER_ADMIN_EMAIL;
 
-  const { data: variables = [], isLoading, isError, refetch } = trpc.game.listVariables.useQuery(
+  const variablesQuery = honest(trpc.game.listVariables.useQuery(
     undefined,
     { retry: 1 }
-  );
+  ));
+  const { data: variables = [], isLoading, failed, refetch } = variablesQuery;
 
   const updateMutation = trpc.game.updateVariable.useMutation({
     onSuccess: () => {
@@ -394,17 +396,7 @@ function LiveVariablesDashboard() {
     return map;
   }, [filtered]);
 
-  if (isError) {
-    return (
-      <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
-        <CardContent className="py-12 text-center">
-          <p className="text-white/70 text-sm">
-            Couldn't load the live variables right now. Try refreshing the page.
-          </p>
-        </CardContent>
-      </Card>
-    );
-  }
+  if (failed) return <DidNotLoad className="text-white" query={variablesQuery}>The live variables didn't load.</DidNotLoad>;
 
   return (
     <div className="space-y-6">
@@ -1539,7 +1531,8 @@ const IMPACT_OPTIONS: Array<{ value: "low" | "normal" | "high"; label: string }>
 
 function BountyValuationSection() {
   const { data: variables = [] } = trpc.game.listVariables.useQuery(undefined, { staleTime: 60_000 });
-  const { data: info } = trpc.bounties.valuationInfo.useQuery(undefined, { staleTime: 60_000 });
+  const infoQuery = honest(trpc.bounties.valuationInfo.useQuery(undefined, { staleTime: 60_000 }));
+  const { data: info } = infoQuery;
 
   const [scopeTier, setScopeTier] = useState<"trivial" | "small" | "medium" | "large">("medium");
   const [impactLevel, setImpactLevel] = useState<"low" | "normal" | "high">("normal");
@@ -1603,7 +1596,9 @@ function BountyValuationSection() {
           Demand factors per circle and size. Above 1 means that kind of bounty kept going unclaimed, so the reward
           rose. Precedent is the median of what similar work has actually paid.
         </p>
-        {demandFactors.length === 0 ? (
+        {infoQuery.failed ? (
+          <DidNotLoad className="text-white" query={infoQuery}>The factors didn't load.</DidNotLoad>
+        ) : demandFactors.length === 0 ? (
           <p className="text-white/70 text-sm italic">No learned factors yet. The engine starts everything at 1.0x and calibrates as bounties are claimed and completed.</p>
         ) : (
           <div className="overflow-x-auto">
@@ -1636,7 +1631,9 @@ function BountyValuationSection() {
       {/* Season budget */}
       <div className="rounded-md bg-white/5 px-4 py-3 max-w-md">
         <h3 className="text-white/90 font-semibold mb-1 text-sm">Season budget</h3>
-        {info?.seasonBudget ? (
+        {infoQuery.failed ? (
+          <DidNotLoad className="text-white" query={infoQuery}>The season's budget didn't load.</DidNotLoad>
+        ) : info?.seasonBudget ? (
           <p className="text-white/70 text-sm">
             <span className="font-mono text-[#7dd87d]">{fmtNum(info.committed)}</span> committed of{" "}
             <span className="font-mono">{fmtNum(info.seasonBudget)}</span> $ReGen

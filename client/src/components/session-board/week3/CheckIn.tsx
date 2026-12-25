@@ -293,7 +293,7 @@ export function CheckIn(props: StageProps) {
                     );
                   })}
                 </ul>
-              ) : failed ? (
+              ) : failed && !loading ? (
                 <p className="sb-empty">
                   {CHECKIN_COPY.loadFailed}{" "}
                   <button type="button" className="sb-btn sb-small" onClick={retry}>{CHECKIN_COPY.retry}</button>

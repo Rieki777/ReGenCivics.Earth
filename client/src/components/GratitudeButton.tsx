@@ -8,6 +8,7 @@
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
 import { Sparkles, Send, X } from "lucide-react";
+import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
@@ -89,6 +90,7 @@ export function GratitudeButton({ recipientHandle, sourceType, sourceId, compact
   }, [open]);
 
   const sendMutation = trpc.gratitude.send.useMutation({
+    ...quietly,
     onSuccess: () => {
       setSent(true);
       setMessage("");
