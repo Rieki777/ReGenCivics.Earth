@@ -25,14 +25,3 @@ export function leaveFirstPage(): void {
  */
 export const openedAtItsTop = (): boolean =>
   (performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "navigate";
-
-let cameBack = false;
-// Added as the app loads, so it hears of a Back or Forward before the router does.
-if (typeof window !== "undefined") window.addEventListener("popstate", () => { cameBack = true; }, { capture: true });
-
-/** Has Back or Forward just brought this page? Answers yes once. */
-export function justCameBack(): boolean {
-  const yes = cameBack;
-  cameBack = false;
-  return yes;
-}
