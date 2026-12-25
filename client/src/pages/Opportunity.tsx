@@ -77,6 +77,7 @@ import { RelatedContent, relatedContentMap } from "@/components/RelatedContent";
 import { ReadingProgress } from "@/components/ReadingProgress";
 import { TableOfContents } from "@/components/TableOfContents";
 import { MobileTableOfContents, type TocAction, type TocSection } from "@/components/MobileTableOfContents";
+import { pictureSet } from "@/lib/utils";
 
 // =============================================
 // PAGE DATA
@@ -653,7 +654,7 @@ function ImageHeader({
   return (
     <div className="relative rounded-2xl overflow-hidden mb-6">
       <img
-        src={src}
+        {...pictureSet(src, { phone: "100vw", computer: "896px" })}
         alt={alt}
         className={`w-full rounded-2xl border border-[#7dd87d]/20 ${crop ? "aspect-[4/3] md:aspect-[16/9] object-cover object-center" : "object-contain"}`}
         width={width}

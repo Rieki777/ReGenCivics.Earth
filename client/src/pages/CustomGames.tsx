@@ -47,6 +47,7 @@ import { CustomGameWaitlistForm } from "@/components/CustomGameWaitlistForm";
 import { PageWrapper } from "@/components/PageWrapper";
 import { analytics } from "@/lib/analytics";
 import { VILLAGE_OS_OFFER, VILLAGE_OS_PATH } from "@shared/villageOsOffer";
+import { pictureSet } from "@/lib/utils";
 
 const display = { fontFamily: "var(--font-display)" } as const;
 
@@ -102,7 +103,7 @@ function AmoraShot({
   return (
     <figure className={className}>
       <img
-        src={`${SHOT_BASE}/${name}.webp`}
+        {...pictureSet(`${SHOT_BASE}/${name}.webp`, { phone: "100vw", computer: "1024px" })}
         alt={alt ?? caption}
         loading="lazy"
         onError={() => setFailed(true)}
@@ -455,7 +456,7 @@ export default function CustomGames() {
         <section className="relative min-h-[88vh] flex flex-col items-center justify-center overflow-hidden px-4 py-24 text-center">
           <div className="absolute inset-0">
             <img
-              src="/season2/hero.jpg"
+              {...pictureSet("/season2/hero.jpg", { phone: "1330px", computer: "100vw" })}
               alt=""
               aria-hidden="true"
               className="w-full h-full object-cover"

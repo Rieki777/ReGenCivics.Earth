@@ -20,6 +20,7 @@ import {
   VOYAGE, SEASON, STOPS, LEGS, LOGISTICS, LOGISTICS_FRAME, MAP_IMAGE, TOTAL_MILES,
   type Stop,
 } from "./featuredVoyageData";
+import { pictureSet } from "@/lib/utils";
 
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -37,7 +38,7 @@ function InteractiveMapView({ active, onSelect, onExpand }: { active: number | n
   return (
     <div className="relative w-full h-full overflow-hidden">
       <img
-        src={shipImg(MAP_IMAGE)}
+        {...pictureSet(shipImg(MAP_IMAGE), { phone: "100vw", computer: "1024px" })}
         alt={`Illustrated bird's-eye map of the ${VOYAGE.title}, a grand loop from Ashland up the Oregon coast and Cascades and south to Mount Shasta and Northern California`}
         className="block w-full h-full object-contain"
         loading="lazy"

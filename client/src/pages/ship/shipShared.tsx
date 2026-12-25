@@ -7,7 +7,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { Anchor } from "lucide-react";
 import { trpc } from "@/lib/trpc";
-import { cn } from "@/lib/utils";
+import { cn, pictureSet, type Drawn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -86,11 +86,15 @@ export function ShipImage({
   alt,
   className,
   rounded = true,
+  // One that isn't rounded fills the screen behind a page's first words, under
+  // a dark tint. The rest stand in a card half a page wide.
+  drawn = rounded ? { phone: "490px", computer: "680px" } : { phone: "520px", computer: "100vw" },
 }: {
   name: string;
   alt: string;
   className?: string;
   rounded?: boolean;
+  drawn?: Drawn;
 }) {
   const [err, setErr] = useState(false);
   if (err) {
@@ -110,7 +114,7 @@ export function ShipImage({
   }
   return (
     <img
-      src={shipImg(name)}
+      {...pictureSet(shipImg(name), drawn)}
       alt={alt}
       loading="lazy"
       onError={() => setErr(true)}
@@ -141,7 +145,7 @@ export function ShipInteriorCard({ name, label, alt }: { name: string; label: st
   return (
     <figure className="relative aspect-[4/3] overflow-hidden rounded-2xl group">
       <img
-        src={shipImg(name)}
+        {...pictureSet(shipImg(name), { phone: "490px", computer: "680px" })}
         alt={alt}
         loading="lazy"
         onError={() => setErr(true)}
@@ -238,7 +242,7 @@ export function ShipNavRow({ current }: { current?: string }) {
               )}
             >
               <img
-                src={shipImg(c.image)}
+                {...pictureSet(shipImg(c.image), { phone: "200px", computer: "180px" }, [240, 320, 480])}
                 alt={c.alt}
                 loading="lazy"
                 className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"

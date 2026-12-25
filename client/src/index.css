@@ -287,6 +287,18 @@
     -webkit-tap-highlight-color: rgba(125, 216, 125, 0.15);
     touch-action: manipulation;
   }
+  /* An icon or a badge keeps its shape beside long words. Everything in a row
+     shrinks by default, and .flex lets it shrink to nothing, so on phones 128
+     of them were squeezed, a 64px circle to 14 (2026-12-24). A class such as
+     shrink still wins, because this is the base layer. */
+  .lucide,
+  :is(
+    .w-2.h-2, .w-2\.5.h-2\.5, .w-3.h-3, .w-3\.5.h-3\.5, .w-4.h-4, .w-5.h-5,
+    .w-6.h-6, .w-7.h-7, .w-8.h-8, .w-9.h-9, .w-10.h-10, .w-11.h-11,
+    .w-12.h-12, .w-14.h-14, .w-16.h-16, .w-20.h-20
+  ) {
+    flex-shrink: 0;
+  }
   /* 44px touch targets on phones and coarse pointers. Desktop mice keep
      the denser control sizes. max-width covers a resized browser that
      still reports a fine pointer. */
@@ -3051,6 +3063,10 @@ html[data-contrast="high"] *:focus-visible {
 @media (pointer: coarse) {
   main :is(a[href], button, [role="button"], [role="tab"], summary):is([class*="flex"], [class*="block"], button, summary, [role="button"], [role="tab"]):not(p *):not(.tap-exempt) {
     min-height: 44px;
+  }
+  /* A round button made 44px high for a thumb grows as wide, or it is an oval. */
+  button.rounded-full:is(.w-7.h-7, .w-8.h-8, .w-9.h-9, .w-10.h-10) {
+    min-width: 44px;
   }
 }
 main p a[href]:not(.no-underline) {

@@ -8,10 +8,13 @@
  */
 
 import { useState, useRef } from "react";
+import { pictureSet, type Drawn } from "@/lib/utils";
 
 interface LazyImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   src: string;
   alt: string;
+  /** How wide it is drawn, so each screen gets the size that fits. */
+  drawn?: Drawn;
   /** Aspect ratio placeholder while loading, e.g. "16/9" or "1/1". Defaults to no placeholder. */
   aspect?: string;
   /** Custom placeholder element shown while loading */
@@ -20,7 +23,7 @@ interface LazyImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   fallbackSrc?: string;
 }
 
-export function LazyImage({ src, alt, className = "", aspect, placeholder, fallbackSrc, style, ...rest }: LazyImageProps) {
+export function LazyImage({ src, alt, drawn, className = "", aspect, placeholder, fallbackSrc, style, ...rest }: LazyImageProps) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -58,7 +61,7 @@ export function LazyImage({ src, alt, className = "", aspect, placeholder, fallb
       {failed && !fallbackSrc && errorFallback}
       <img
         ref={handleRef}
-        src={failed && fallbackSrc ? fallbackSrc : src}
+        {...(drawn && !failed ? pictureSet(src, drawn) : { src: failed && fallbackSrc ? fallbackSrc : src })}
         alt={alt}
         className={`${className} transition-opacity duration-300 ${loaded ? "opacity-100" : "opacity-0 absolute inset-0 w-full h-full"}`}
         style={style}

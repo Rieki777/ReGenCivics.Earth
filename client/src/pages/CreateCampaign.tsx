@@ -121,7 +121,7 @@ import { useSearch } from 'wouter';
 import { CampaignStartDoor, type StartDoorState } from '@/components/crowdpool/CampaignStartDoor';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { cdnImg } from "@/lib/utils";
+import { pictureSet } from "@/lib/utils";
 import { CapitalBalanceMeter } from '@/components/crowdpool/CapitalBalanceMeter';
 import { TeachingTip } from '@/components/crowdpool/TeachingTip';
 import { DesignCompanion, type CompanionSuggestion } from '@/components/crowdpool/DesignCompanion';
@@ -1324,7 +1324,7 @@ export default function CreateCampaign() {
       {/* Hero Image */}
       <div className="relative w-full h-[250px] md:h-[350px] overflow-hidden">
         <img
-          src={cdnImg("https://assets.regencivics.earth/LITCLobaccHmqZcc.jpg")}
+          {...pictureSet("https://assets.regencivics.earth/LITCLobaccHmqZcc.jpg", { phone: "450px", computer: "100vw" })}
           alt="Crowd Pooling - Create your campaign"
           className="w-full h-full object-cover object-center"
           width={1200}
@@ -1483,7 +1483,7 @@ export default function CreateCampaign() {
       {/* Hero Image */}
       <div className="relative w-full h-[300px] md:h-[400px] overflow-hidden">
         <img
-          src={cdnImg("https://assets.regencivics.earth/LITCLobaccHmqZcc.jpg")}
+          {...pictureSet("https://assets.regencivics.earth/LITCLobaccHmqZcc.jpg", { phone: "450px", computer: "100vw" })}
           alt="Crowd Pooling - We don't need as much money as we think we do!"
           className="w-full h-full object-cover object-center"
           width={1200}

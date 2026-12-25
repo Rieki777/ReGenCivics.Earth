@@ -100,6 +100,7 @@ import { useLivePause } from "@/components/LivePauseNotice";
 import { useSeasonStanding } from "@/components/CallTimeVoteNudge";
 import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
 import { DATES_BY_EMAIL } from "@shared/seasonProgress";
+import { pictureSet } from "@/lib/utils";
 
 const display = { fontFamily: "var(--font-display)" } as const;
 
@@ -679,7 +680,7 @@ export default function Season2() {
         <div className="absolute inset-0">
           <img
             ref={heroImgRef}
-            src="/season2/hero.jpg"
+            {...pictureSet("/season2/hero.jpg", { phone: "1330px", computer: "100vw" })}
             alt=""
             aria-hidden="true"
             className="w-full h-full object-cover will-change-transform"
@@ -983,7 +984,7 @@ export default function Season2() {
           {/* Season One projects map: the thirteen that went through. */}
           <figure className="mt-12">
             <img
-              src="/season2/s1-projects-map.webp"
+              {...pictureSet("/season2/s1-projects-map.webp", { phone: "100vw", computer: "768px" })}
               alt="The thirteen Season One projects: Ubuntu, Finca Sagrada, Tabi, Liminal Village, collaborative housing, TDF, TioGA, la tierra, StarSeed Village, Nyx, ReGen Campus, LaLa Gardens Cooperative, and more, growing out from ReGen Civics"
               loading="lazy"
               onError={(e) => {
@@ -1071,7 +1072,7 @@ export default function Season2() {
 
           <figure className="mb-12">
             <img
-              src="/season2/game-journey.jpg"
+              {...pictureSet("/season2/game-journey.jpg", { phone: "100vw", computer: "768px" })}
               alt="The ReGen Game path map: Vision Values and Image, Patterns of Co-Creation, Legal, Initial Circles Roles and Quests, Membership Criteria and Conflict Evolution Processes, Crowd Pooling Structure, and Governance Process, drawn as a glowing river winding through a landscape"
               width={960}
               height={540}
@@ -1133,7 +1134,7 @@ export default function Season2() {
                 </p>
               </div>
               <img
-                src="/season2/launch-game.webp"
+                {...pictureSet("/season2/launch-game.webp", { phone: "300px", computer: "341px" }, [320, 480, 640, 800])}
                 alt="An open blueprint book in an enchanted forest, a glowing seed rising from its pages into a thriving miniature village-world"
                 loading="lazy"
                 className="w-full rounded-2xl border border-[#7dd87d]/20 shadow-[0_10px_40px_rgba(0,0,0,0.45)]"
@@ -1205,7 +1206,7 @@ export default function Season2() {
       {/* Community gathering: a celebratory band leading into who this is for */}
       <figure className="relative w-full h-64 md:h-[26rem] overflow-hidden">
         <img
-          src="/season2/season2-gathering.webp"
+          {...pictureSet("/season2/season2-gathering.webp", { phone: "600px", computer: "100vw" })}
           alt="A large diverse community gathered around a fire at golden dusk, holding lanterns and seedlings, celebrating beneath banners reading A New Season and Community Returning"
           loading="lazy"
           className="w-full h-full object-cover"
@@ -1242,7 +1243,7 @@ export default function Season2() {
                 className="group relative min-h-[20rem] rounded-2xl overflow-hidden border border-[#7dd87d]/15 hover:border-[#7dd87d]/45 transition-all duration-300"
               >
                 <img
-                  src={w.img}
+                  {...pictureSet(w.img, { phone: "100vw", computer: "320px" }, [320, 480, 640, 800])}
                   alt=""
                   loading="lazy"
                   className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
@@ -1272,7 +1273,7 @@ export default function Season2() {
 
           <figure className="relative mb-12 rounded-2xl overflow-hidden border border-[#7dd87d]/15">
             <img
-              src="/season2/alliance-network.webp"
+              {...pictureSet("/season2/alliance-network.webp", { phone: "100vw", computer: "1022px" })}
               alt="Many small luminous project-worlds suspended in a forest, each holding a different regenerative project, all interconnected by glowing gold threads into one living alliance"
               loading="lazy"
               className="w-full h-40 md:h-56 object-cover"
@@ -1300,7 +1301,7 @@ export default function Season2() {
         </div>
       </AnimatedSection>
 
-      <img src="/season2/div-myc.jpg" alt="" aria-hidden="true" loading="lazy" className="block w-full h-16 md:h-20 object-cover opacity-60" />
+      <img {...pictureSet("/season2/div-myc.jpg", { phone: "100vw", computer: "100vw" })} alt="" aria-hidden="true" loading="lazy" className="block w-full h-16 md:h-20 object-cover opacity-60" />
 
       {/* ── WHAT TO BRING ── */}
       <AnimatedSection as="section" animation="slide-up" id="requirements" className="py-20 md:py-28 px-4">
@@ -1320,7 +1321,7 @@ export default function Season2() {
 
           <figure className="relative mb-10 rounded-2xl overflow-hidden border border-[#7dd87d]/15">
             <img
-              src="/season2/your-team.webp"
+              {...pictureSet("/season2/your-team.webp", { phone: "415px", computer: "766px" })}
               alt="A small diverse team standing together on their land at golden hour, holding a seedling and tools in front of a partly-built regenerative community"
               loading="lazy"
               className="w-full h-44 md:h-60 object-cover"
@@ -1444,7 +1445,7 @@ export default function Season2() {
           </p>
 
           <img
-            src="/season2/token-swap.jpg"
+            {...pictureSet("/season2/token-swap.jpg", { phone: "100vw", computer: "576px" })}
             alt="Two projects exchanging tokens within the alliance ring"
             loading="lazy"
             className="w-full max-w-xl mx-auto mt-8 select-none drop-shadow-[0_0_50px_rgba(125,216,125,0.16)]"
@@ -1618,7 +1619,7 @@ export default function Season2() {
       {/* Cohort constellation: a band leading into how thirteen get chosen */}
       <figure className="relative w-full h-64 md:h-[26rem] overflow-hidden">
         <img
-          src="/season2/season2-constellation.webp"
+          {...pictureSet("/season2/season2-constellation.webp", { phone: "600px", computer: "100vw" })}
           alt="Thirteen glowing project-worlds arranged in a circle around a radiant tree of light in a forest, connected by golden threads into one living constellation"
           loading="lazy"
           className="w-full h-full object-cover"
@@ -1646,7 +1647,7 @@ export default function Season2() {
 
           <div className="relative mb-10 rounded-2xl overflow-hidden border border-[#7dd87d]/15">
             <img
-              src="/season2/selection-day.jpg"
+              {...pictureSet("/season2/selection-day.jpg", { phone: "100vw", computer: "766px" })}
               alt="Community selection day gathering at the equinox"
               loading="lazy"
               className="w-full max-h-72 object-cover"
@@ -1701,7 +1702,7 @@ export default function Season2() {
         </div>
       </AnimatedSection>
 
-      <img src="/season2/div-canopy.jpg" alt="" aria-hidden="true" loading="lazy" className="block w-full h-16 md:h-20 object-cover opacity-60" />
+      <img {...pictureSet("/season2/div-canopy.jpg", { phone: "100vw", computer: "100vw" })} alt="" aria-hidden="true" loading="lazy" className="block w-full h-16 md:h-20 object-cover opacity-60" />
 
       {/* ── SEASON ONE ── */}
       <AnimatedSection as="section" animation="slide-up" className="py-20 md:py-28 px-4 bg-[#0d2818]/50">
@@ -1723,7 +1724,7 @@ export default function Season2() {
               TODO(rye): optional, add one short participant quote nearby for social proof. */}
           <div className="relative mb-10 rounded-2xl overflow-hidden border border-[#7dd87d]/15">
             <img
-              src="/season2/s1map.jpg"
+              {...pictureSet("/season2/s1map.jpg", { phone: "460px", computer: "1022px" })}
               alt="Season One projects connected across the globe"
               loading="lazy"
               className="w-full h-64 md:h-80 object-cover"
@@ -1754,7 +1755,7 @@ export default function Season2() {
                 className="group relative aspect-[3/2] rounded-2xl overflow-hidden border border-[#7dd87d]/12 hover:border-[#7dd87d]/40 transition-all duration-300"
               >
                 <img
-                  src={p.img}
+                  {...pictureSet(p.img, { phone: "100vw", computer: "330px" }, [320, 480, 640, 800])}
                   alt={p.name}
                   loading="lazy"
                   className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
@@ -1879,14 +1880,14 @@ export default function Season2() {
 
               {/* GRATITUDE + VOICE token coins */}
               <img
-                src="/season2/amora-gratitude.webp"
+                {...pictureSet("/season2/amora-gratitude.webp", { phone: "80px", computer: "96px" }, [128, 240])}
                 alt="Amora GRATITUDE token"
                 width={480}
                 height={480}
                 className="absolute -bottom-8 -left-6 w-20 md:w-24 h-auto rounded-full shadow-[0_10px_30px_rgba(0,0,0,0.5)] rotate-[-8deg]"
               />
               <img
-                src="/season2/amora-voice.webp"
+                {...pictureSet("/season2/amora-voice.webp", { phone: "64px", computer: "80px" }, [128, 240])}
                 alt="Amora VOICE token"
                 width={480}
                 height={480}
@@ -1957,7 +1958,7 @@ export default function Season2() {
       {/* Threshold: an inviting pause before the practical questions */}
       <figure className="relative w-full h-64 md:h-[26rem] overflow-hidden">
         <img
-          src="/season2/threshold.webp"
+          {...pictureSet("/season2/threshold.webp", { phone: "600px", computer: "100vw" })}
           alt="A lantern-lit path winding through a glowing enchanted forest toward a warm gathering around a fire, an inviting threshold at dusk"
           loading="lazy"
           className="w-full h-full object-cover"
@@ -2119,7 +2120,7 @@ export default function Season2() {
           <div className="relative mx-auto mb-7 w-40 h-48">
             <div aria-hidden="true" className="absolute -inset-3 rounded-3xl bg-[#7dd87d]/15 blur-2xl" />
             <img
-              src="/season2/cta-character.jpg"
+              {...pictureSet("/season2/cta-character.jpg", { phone: "160px", computer: "160px" }, [320, 480])}
               alt=""
               aria-hidden="true"
               loading="lazy"

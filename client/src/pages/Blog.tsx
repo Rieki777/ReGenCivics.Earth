@@ -21,7 +21,7 @@ import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from '@/lib/trpc';
 import { toast } from 'sonner';
 import { PageWrapper } from "@/components/PageWrapper";
-import { cdnImg } from "@/lib/utils";
+import { cdnImg, pictureSet } from "@/lib/utils";
 import { youtubeStill } from "@/lib/youtube";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { formatPostDate, postDateTime } from "@/lib/postDate";
@@ -450,7 +450,7 @@ export default function Blog() {
                         <div className="group bg-white/5 rounded-xl overflow-hidden border border-[#7dd87d]/20 hover:border-[#7dd87d]/40 transition-all cursor-pointer">
                           <div className="aspect-video overflow-hidden relative">
                             <img
-                              src={post.image}
+                              {...pictureSet(post.image, { phone: "280px", computer: "450px" })}
                               alt={post.title}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                               width="400"
@@ -569,7 +569,7 @@ export default function Blog() {
                 <div className="group bg-white/5 backdrop-blur-sm rounded-2xl overflow-hidden border border-[#7dd87d]/20 hover:border-[#7dd87d]/40 transition-all duration-300 cursor-pointer">
                   <div className="aspect-[21/9] overflow-hidden relative">
                     <img
-                      src={featuredPost.image}
+                      {...pictureSet(featuredPost.image, { phone: "100vw", computer: "960px" })}
                       alt={featuredPost.title}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       width="1200"
@@ -632,7 +632,7 @@ export default function Blog() {
                   <div className="group bg-white/5 backdrop-blur-sm rounded-2xl overflow-hidden border border-[#7dd87d]/20 hover:border-[#7dd87d]/40 transition-all duration-300 cursor-pointer h-full">
                     <div className="aspect-[16/9] overflow-hidden relative">
                       <img
-                        src={post.image}
+                        {...pictureSet(post.image, { phone: "100vw", computer: "470px" })}
                         alt={post.title}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         width="800"

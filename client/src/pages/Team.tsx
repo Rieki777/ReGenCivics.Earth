@@ -46,7 +46,7 @@ import { AnimatedSection } from '@/components/AnimatedSection';
 import { SEO, pageSEO } from '@/components/SEO';
 import { RelatedContent, relatedContentMap } from "@/components/RelatedContent";
 import { LazyImage } from "@/components/LazyImage";
-import { cdnImg } from "@/lib/utils";
+
 
 const coreValues = [
   { icon: Heart, title: "Honesty (with Empathy)", description: "We speak truth with care, pairing directness with compassion for each other's paths." },
@@ -399,7 +399,7 @@ export default function Team() {
       <section className="relative min-h-[60vh] flex items-center justify-center overflow-hidden">
         <div className="absolute inset-0">
           <LazyImage
-            src={cdnImg("https://assets.regencivics.earth/PPEoXqTcNBKerkDe.jpg")}
+            src="https://assets.regencivics.earth/PPEoXqTcNBKerkDe.jpg" drawn={{ phone: "100vw", computer: "100vw" }}
             alt="Regenerative Ikigai"
             className="blur-up w-full h-full object-cover"
             placeholder={<div className="w-full h-full bg-[#1a472a]" />}
@@ -697,7 +697,7 @@ export default function Team() {
           {/* Static Ikigai Diagram Image */}
           <div className="relative max-w-2xl mx-auto mb-8">
             <LazyImage
-              src={cdnImg("https://assets.regencivics.earth/sceUJeMUZWMBHqFi.png")}
+              src="https://assets.regencivics.earth/sceUJeMUZWMBHqFi.png" drawn={{ phone: "100vw", computer: "672px" }}
               alt="Regenerative Ikigai - The intersection of what you love creating, what you're good at, what the renaissance needs, and what ReGen Civics will pay you for"
               className="w-full h-auto"
               aspect="1/1"

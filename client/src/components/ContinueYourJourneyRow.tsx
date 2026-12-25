@@ -12,6 +12,7 @@ import { seasonalQuestsData } from "@/data/seasonalQuestsData";
 import { QUEST_MASTER_CONTENT } from "@/data/questMasterContent";
 import { QuestCarousel } from "@/components/QuestCarousel";
 import { ArrowRight, Play } from "lucide-react";
+import { pictureSet } from "@/lib/utils";
 
 const QUEST_IMG_BASE = "/images/quests";
 
@@ -62,7 +63,7 @@ function ResumeCard({ entry }: { entry: ResumeEntry }) {
         <div className="relative w-full aspect-[16/9] bg-gradient-to-br from-[#1a472a]/40 via-[#2d5a3d]/30 to-[#4a7c59]/20 overflow-hidden">
           {entry.imgUrl && (
             <img
-              src={entry.imgUrl}
+              {...pictureSet(entry.imgUrl, { phone: "100vw", computer: "400px" })}
               alt={entry.title}
               className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
               loading="lazy"

@@ -16,6 +16,7 @@ import {
 } from "@shared/communityLinks";
 import { Button } from "@/components/ui/button";
 import { SEO, pageSEO } from "@/components/SEO";
+import { cdnImg } from "@/lib/utils";
 
 // Floating leaf animation component
 function FloatingLeaves() {
@@ -162,7 +163,7 @@ export default function Socials() {
           </Link>
           <div className="flex items-center gap-2">
             <img
-              src="/images/logos/regencivics-logo-dark-transparent-rounded.webp"
+              src={cdnImg("/images/logos/regencivics-logo-dark-transparent-rounded.webp", 128)}
               alt="ReGen Civics"
               width="32"
               height="32"

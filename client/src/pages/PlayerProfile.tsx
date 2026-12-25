@@ -96,7 +96,7 @@ import VouchSection from "@/components/VouchSection";
 import SeasonalIntention from "@/components/SeasonalIntention";
 import ContributionTimeline from "@/components/ContributionTimeline";
 import { getCurrentSeason } from "@/lib/seasons";
-import { cdnImg } from "@/lib/utils";
+import { pictureSet } from "@/lib/utils";
 import { ProfileCallTasksTab } from "@/components/profile/ProfileCallTasksTab";
 import { YourCrewsTab } from "@/components/profile/YourCrewsTab";
 import { MemorySettings } from "@/components/profile/MemorySettings";
@@ -349,7 +349,7 @@ function CreateProfileForm({ onSuccess }: { onSuccess: () => void }) {
                       <h4 className="font-semibold text-[#1a472a] text-sm">Where do I find this?</h4>
                     </div>
                     <div className="p-3">
-                      <img src={cdnImg("https://assets.regencivics.earth/KAyoJaDXiKUFGzWz.png")} alt="Hypha profile showing account address with copy icon" className="w-full rounded-lg border border-[#1a472a]/10 mb-3" width={600} height={400} loading="lazy" />
+                      <img {...pictureSet("https://assets.regencivics.earth/KAyoJaDXiKUFGzWz.png", { phone: "100vw", computer: "600px" })} alt="Hypha profile showing account address with copy icon" className="w-full rounded-lg border border-[#1a472a]/10 mb-3" width={600} height={400} loading="lazy" />
                       <ol className="text-sm text-[#1a472a]/75 space-y-2 list-decimal list-inside">
                         <li>Go to <a href="https://app.hypha.earth/en/dho/regen-games/" target="_blank" rel="noopener noreferrer" className="text-[#7dd87d] underline">app.hypha.earth/en/dho/regen-games/</a></li>
                         <li>Look at the top right of the page</li>
@@ -466,7 +466,7 @@ function LinkBaseAccountDialog({ onSuccess }: { onSuccess: () => void }) {
                   </div>
                   <div className="p-3">
                     <img
-                      src={cdnImg("https://assets.regencivics.earth/KAyoJaDXiKUFGzWz.png")}
+                      {...pictureSet("https://assets.regencivics.earth/KAyoJaDXiKUFGzWz.png", { phone: "100vw", computer: "600px" })}
                       alt="Hypha profile showing account address with copy icon"
                       width="400"
                       height="300"
@@ -493,7 +493,7 @@ function LinkBaseAccountDialog({ onSuccess }: { onSuccess: () => void }) {
           
           <div className="bg-[#f0ebe3] border border-[#7dd87d]/30 rounded-lg p-3">
             <img
-              src={cdnImg("https://assets.regencivics.earth/KAyoJaDXiKUFGzWz.png")}
+              {...pictureSet("https://assets.regencivics.earth/KAyoJaDXiKUFGzWz.png", { phone: "100vw", computer: "600px" })}
               alt="Hypha profile showing account address"
               width="400"
               height="300"

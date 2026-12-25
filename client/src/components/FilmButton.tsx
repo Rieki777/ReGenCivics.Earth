@@ -8,17 +8,9 @@
  */
 import { useState, type ReactNode } from "react";
 import { Play } from "lucide-react";
-import { originalOfPicture } from "@shared/pictureAddress";
-import { cdnImg } from "@/lib/utils";
+import { pictureSet } from "@/lib/utils";
 
 export const OFFLINE = "You're offline. This film needs a connection.";
-
-/** One of our own pictures at the sizes a film is shown at. A phone took the one for a large screen, up to 280 KB. */
-function sizesOf(picture: string): { srcSet?: string; sizes?: string } {
-  const original = originalOfPicture(picture);
-  if (!original) return {};
-  return { srcSet: [480, 800, 1200, 1600].map((w) => `${cdnImg(original, w)} ${w}w`).join(", "), sizes: "(max-width: 800px) 100vw, 800px" };
-}
 
 /**
  * A press on a film. Offline, the player would only be the browser's own error
@@ -54,8 +46,7 @@ export function FilmButton({
       <button type="button" onClick={press} aria-label={name} className="group relative block h-full w-full cursor-pointer bg-[#1a472a]">
         {still && (
           <img
-            src={still}
-            {...sizesOf(still)}
+            {...pictureSet(still, { phone: "100vw", computer: "800px" })}
             alt={pictureAlt}
             width="1280"
             height="720"

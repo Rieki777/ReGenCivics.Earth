@@ -38,7 +38,7 @@ import {
   Info,
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { cdnImg } from "@/lib/utils";
+import { pictureSet } from "@/lib/utils";
 import { Link } from "wouter";
 import {
   EMPTY_SEEDS_CLAIM,
@@ -686,7 +686,7 @@ export default function ClaimSeeds() {
                         </div>
                         <div className="p-3">
                           <img
-                            src={cdnImg("https://assets.regencivics.earth/KAyoJaDXiKUFGzWz.png")}
+                            {...pictureSet("https://assets.regencivics.earth/KAyoJaDXiKUFGzWz.png", { phone: "100vw", computer: "600px" })}
                             alt="Hypha profile showing account address with copy icon"
                             className="w-full rounded-lg border border-[#1a472a]/10 mb-3"
                             width={600}

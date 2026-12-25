@@ -21,7 +21,7 @@ import { useState } from "react";
 import { PageWrapper } from "@/components/PageWrapper";
 import { SEO, pageSEO } from "@/components/SEO";
 import { JsonLD } from "@/components/JsonLD";
-import { cdnImg } from "@/lib/utils";
+import { cdnImg, pictureSet } from "@/lib/utils";
 import { Pullquote } from "@/components/Pullquote";
 import { TLDR } from "@/components/TLDR";
 import { MobileTableOfContents, type TocSection } from "@/components/MobileTableOfContents";
@@ -84,7 +84,7 @@ function VoiceToggle({ onModeChange }: { onModeChange?: (mode: Space) => void })
         <div className="bg-gradient-to-br from-purple-900/30 to-[#1a472a]/60 rounded-2xl p-8 border border-purple-500/40 space-y-6">
           <div className="flex flex-col sm:flex-row items-center gap-6">
             <img
-              src={cdnImg("https://assets.regencivics.earth/dWhwxPMVWDYiuDpF.png")}
+              src={cdnImg("https://assets.regencivics.earth/dWhwxPMVWDYiuDpF.png", 240)}
               alt="RGVoice Game Token"
               width="96"
               height="96"
@@ -182,7 +182,7 @@ function TwoTokensSection() {
         <div className="bg-[#0d2818]/70 rounded-xl p-6 border-l-4 border-[#7dd87d] transition-all">
           <div className="flex items-center gap-4 mb-4">
             <img
-              src={cdnImg("https://assets.regencivics.earth/ZWOtkRNjdCWfFFed.png")}
+              src={cdnImg("https://assets.regencivics.earth/ZWOtkRNjdCWfFFed.png", 128)}
               alt="$ReGen Token"
               width="48"
               height="48"
@@ -350,7 +350,7 @@ export default function Governance() {
                     <th className="py-4 px-4 w-1/3">
                       <div className="flex flex-col items-center gap-2">
                         <img
-                          src={cdnImg("https://assets.regencivics.earth/dWhwxPMVWDYiuDpF.png")}
+                          src={cdnImg("https://assets.regencivics.earth/dWhwxPMVWDYiuDpF.png", 240)}
                           alt="RGVoice"
                           width="40"
                           height="40"
@@ -473,7 +473,7 @@ export default function Governance() {
             </p>
             <div className="flex justify-center mb-8">
               <img
-                src="/images/governance/two-tokens-bridge.webp"
+                {...pictureSet("/images/governance/two-tokens-bridge.webp", { phone: "100vw", computer: "1024px" })}
                 alt="Two rivers meeting at a living bridge, one carrying coins and scales, the other carrying seeds, wreaths and open hands"
                 width="1200"
                 height="675"
@@ -573,7 +573,7 @@ export default function Governance() {
               </p>
               <div className="flex justify-center">
                 <img
-                  src="/images/governance/seasonal-cycle.webp"
+                  {...pictureSet("/images/governance/seasonal-cycle.webp", { phone: "100vw", computer: "672px" })}
                   alt="Seasonal cycle showing the four seasons and the Seasonal Ceremony that begins each new cycle"
                   className="w-full max-w-2xl rounded-xl"
                   loading="lazy"

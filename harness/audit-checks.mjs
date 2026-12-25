@@ -19,6 +19,8 @@
  *   cut off       text a box that hides overflow cuts at its edge or below a
  *                 fixed height, with no ellipsis or clamp to say so
  *   spills out    a button or chip whose words run past its own sides
+ *   squeezed      an icon, or a badge meant to be as wide as it is high,
+ *                 that a row or a touch rule pressed out of shape
  *   typed text    what people type, against the field's fill
  *   field edge    text fields' outline or fill (or the row line a bare search
  *                 box sits on), 3:1 (WCAG 1.4.11)
@@ -1013,6 +1015,26 @@ export function installAuditLib() {
         }
       }
     }
+    // An icon or a badge pressed out of shape: its classes ask for a square
+    // (w-10 h-10) and it is drawn narrower, because words beside it took the
+    // room, or higher, because a touch rule made it 44px one way. The site had
+    // 128 on phones, some circles a quarter as wide as high, and every check
+    // passed: contrast, size and place were fine (2026-12-24).
+    const side = /^(w|h)-(\d+(?:\.5)?|\[[^\]]+\])$/;
+    const squeezed = new Set();
+    for (const el of root.querySelectorAll("[class]")) {
+      const classes = (el.getAttribute("class") ?? "").split(/\s+/);
+      const w = classes.filter((c) => side.test(c) && c[0] === "w").map((c) => c.slice(2));
+      const h = classes.filter((c) => side.test(c) && c[0] === "h").map((c) => c.slice(2));
+      // Another width or height on the same element (sm:w-auto, min-w-40) means it isn't always a square.
+      if (w.length !== 1 || h.length !== 1 || w[0] !== h[0] || classes.some((c) => /(^|:)(min-|max-)?[wh]-/.test(c) && !side.test(c) && !/^(pointer-coarse:)?min-[wh]-(0|11)$/.test(c))) continue;
+      if (!visible(el)) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4 || Math.min(r.width, r.height) >= 0.88 * Math.max(r.width, r.height)) continue;
+      const beside = (el.closest("button, a, li, p, h1, h2, h3, h4, label") ?? el.parentElement)?.textContent.trim().replace(/\s+/g, " ").slice(0, 40) || (el.parentElement?.parentElement?.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
+      squeezed.add(`squeezed: ${el.tagName.toLowerCase() === "svg" ? "an icon" : "a square"} (w-${w[0]} h-${w[0]}) is drawn ${Math.round(r.width)}x${Math.round(r.height)}, beside "${beside}"`);
+    }
+    failures.push(...squeezed);
     // A hint under a field that the field doesn't point to (aria-describedby):
     // a screen reader reads the label and never the hint. Miss that taught
     // this: Week 4's seat form said "Ask them first: this board is public"

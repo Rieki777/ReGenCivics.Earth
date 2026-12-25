@@ -161,7 +161,7 @@ export function MobileMoreMenu({ open: openProp, onClose: onCloseProp }: Props =
               feels like part of the same brand world as the rest of the
               mobile experience. */}
           <img
-            src="https://assets.regencivics.earth/qtPtaaJfgElzmVAI.png"
+            src={cdnImg("https://assets.regencivics.earth/qtPtaaJfgElzmVAI.png", 240)}
             alt="ReGen Civics"
             width={96}
             height={96}

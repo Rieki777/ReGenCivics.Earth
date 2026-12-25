@@ -52,7 +52,7 @@ import { BannerDisplay } from "@/components/BannerDisplay";
 import { trpc } from "@/lib/trpc";
 import { analytics } from "@/lib/analytics";
 import { LiveActivityFeed } from "@/components/LiveActivityFeed";
-import { cdnImg } from "@/lib/utils";
+import { cdnImg, pictureSet } from "@/lib/utils";
 import { AmbientParticles } from "@/components/AmbientParticles";
 import { ReadableScrim } from "@/components/ReadableScrim";
 
@@ -385,7 +385,7 @@ export default function Home() {
                 <div className="relative w-full overflow-hidden rounded-2xl shadow-xl">
                   <img
                     aria-hidden="true"
-                    src="/images/village-map-scroll.webp?v=5"
+                    {...pictureSet("/images/village-map-scroll.webp?v=5", { phone: "100vw", computer: "1152px" })}
                     alt=""
                     className="w-full h-auto block"
                     style={{
@@ -450,7 +450,7 @@ export default function Home() {
                 <div className="relative w-full overflow-hidden rounded-2xl shadow-xl">
                   <img
                     aria-hidden="true"
-                    src="/images/village-map-scroll-portrait.webp"
+                    {...pictureSet("/images/village-map-scroll-portrait.webp", { phone: "100vw", computer: "448px" })}
                     alt=""
                     className="w-full h-auto block"
                     style={{
@@ -742,7 +742,7 @@ export default function Home() {
               </div>
               {/* Desktop version - landscape layout */}
               <img
-                src={cdnImg("https://assets.regencivics.earth/zfElEQNBAtFioaGj.jpg")}
+                {...pictureSet("https://assets.regencivics.earth/zfElEQNBAtFioaGj.jpg", { phone: "100vw", computer: "1100px" })}
                 alt="Impact metrics: Acres under regeneration, community members supported, biodiversity restored"
                 width={1200}
                 height={675}
@@ -752,7 +752,7 @@ export default function Home() {
               />
               {/* Mobile version - portrait layout optimized for phone screens */}
               <img
-                src={cdnImg("https://assets.regencivics.earth/FfLefvCNHfDcTYUt.png")}
+                {...pictureSet("https://assets.regencivics.earth/FfLefvCNHfDcTYUt.png", { phone: "100vw", computer: "448px" })}
                 alt="Impact metrics: Acres under regeneration, community members supported, biodiversity restored"
                 width={800}
                 height={1200}

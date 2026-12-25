@@ -11,6 +11,7 @@ import { recordAdminVisit } from "@/lib/adminUsage";
 import { honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { inquiryTypeForPath } from "@/lib/adminInquiry";
+import { cdnImg } from "@/lib/utils";
 
 function openAssistant() {
   window.dispatchEvent(new CustomEvent("admin-ea-open"));
@@ -239,7 +240,7 @@ export function AdminChrome({
             >
               <Menu className="w-6 h-6" />
             </button>
-            <img src="/images/logos/regencivics-logo-dark-transparent-rounded.webp" alt="" className="hidden md:block w-10 h-10 object-contain flex-shrink-0" width={40} height={40} />
+            <img src={cdnImg("/images/logos/regencivics-logo-dark-transparent-rounded.webp", 128)} alt="" className="hidden md:block w-10 h-10 object-contain flex-shrink-0" width={40} height={40} />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <h1 className="text-base md:text-2xl font-bold truncate" style={{ fontFamily: "var(--font-display)" }}>

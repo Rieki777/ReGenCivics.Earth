@@ -7,6 +7,11 @@
  * It ends in .webp, so Cloudflare keeps it at its edge without a rule. The
  * browser and the server both build it here, which is what lets the page the
  * server draws (ADR-89) and the app ask for the same file.
+ *
+ * A picture that ships with the site (client/public) has one too (ADR-98),
+ * with a tilde where a stored one's name begins:
+ *
+ *   /images/roles/build.webp at 480 -> /img/480/~/images/roles/build.webp
  */
 
 export const PICTURE_HOST = "assets.regencivics.earth";
@@ -28,6 +33,9 @@ export function pictureWidth(asked?: number | null): number {
   if (!asked || !Number.isFinite(asked) || asked <= 0) return DEFAULT_PICTURE_WIDTH;
   return PICTURE_WIDTHS.find((w) => w >= asked) ?? LARGEST;
 }
+
+/** Stands where a stored picture's name begins, for one of the site's own. */
+const OWN = "~";
 
 /** Sound, film and papers live in the same storage. They are never pictures. */
 const NOT_A_PICTURE = /\.(?:mp4|m4v|webm|mov|mp3|m4a|wav|ogg|pdf|pmtiles)$/i;
@@ -109,12 +117,42 @@ export function pictureAddress(url: string, width?: number | null): string | nul
   const key = storageKeyOf(url);
   if (!key || !isPictureKey(key)) return null;
   const parts = key.split("/");
+  if (parts[0] === OWN) return null; // nothing is stored there, and the address would mean another picture
   parts.push(addressName(parts.pop()!));
   return `/img/${pictureWidth(width)}/${parts.map(encodePart).join("/")}`;
 }
 
-/** The storage key and width in an address (its path, still encoded), or null when there is no such address. */
-export function readPictureAddress(path: string): { key: string; width: number } | null {
+/** Photos and paintings. Not a drawing (.svg), which fits any size, nor a .gif, which would stop moving. */
+const OWN_PICTURE = /[^/]\.(?:webp|jpe?g|png)$/i;
+
+/** The address of one of the site's own pictures, from its path on the site, or null for any other address. */
+export function ownPictureAddress(path: string, width: number): string | null {
+  if (!path.startsWith("/") || /^\/(?:\/|img\/|api\/)/.test(path)) return null;
+  const [file = "", version] = path.split(/\?(.*)/s);
+  let key: string;
+  try {
+    key = decodeURIComponent(file.slice(1));
+  } catch {
+    return null;
+  }
+  if (!OWN_PICTURE.test(key) || !keyParts(key)) return null;
+  const parts = key.split("/");
+  parts.push(addressName(parts.pop()!));
+  // "?v=2" says the file changed under its old name, so it stays: it makes this a new address as well.
+  return `/img/${pictureWidth(width)}/${OWN}/${parts.map(encodePart).join("/")}${version ? `?${version}` : ""}`;
+}
+
+/** Where one of the site's own pictures is, untouched. */
+export function ownPath(file: string): string {
+  return `/${file.split("/").map(encodePart).join("/")}`;
+}
+
+/**
+ * What an address (its path, still encoded) asks for: a stored picture by its
+ * key, or one of the site's own by its file, at a width. Null when there is no
+ * such address.
+ */
+export function readPictureAddress(path: string): ({ key: string } | { file: string }) & { width: number } | null {
   const m = /^\/img\/([1-9]\d{0,3})\/(.+)$/.exec(path);
   if (!m) return null;
   const width = Number(m[1]);
@@ -128,6 +166,10 @@ export function readPictureAddress(path: string): { key: string; width: number }
   if (parts.some((part) => part.includes("/"))) return null;
   const name = storedName(parts.pop()!);
   if (!name) return null;
+  if (parts[0] === OWN) {
+    const file = [...parts.slice(1), name].join("/");
+    return keyParts(file) && OWN_PICTURE.test(file) ? { file, width } : null;
+  }
   const key = [...parts, name].join("/");
   return keyParts(key) && isPictureKey(key) ? { key, width } : null;
 }
@@ -149,5 +191,6 @@ export function originalOfPicture(address: string): string | null {
     return key ? originalUrl(key) : null;
   }
   const read = readPictureAddress(parsed.pathname);
-  return read ? originalUrl(read.key) : null;
+  if (!read) return null;
+  return "key" in read ? originalUrl(read.key) : ownPath(read.file) + parsed.search;
 }

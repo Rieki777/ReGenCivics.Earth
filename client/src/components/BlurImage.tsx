@@ -1,9 +1,11 @@
 // A simple blur-up image that shows a tiny placeholder until the full image loads
 import React, { useState } from 'react';
-import { cn } from "@/lib/utils";
+import { cn, pictureSet, type Drawn } from "@/lib/utils";
 
 interface BlurImageProps {
   src: string;
+  /** How wide it is drawn, so each screen gets the size that fits. */
+  drawn?: Drawn;
   alt: string;
   className?: string;
   placeholderColor?: string; // fallback color while loading
@@ -17,6 +19,7 @@ interface BlurImageProps {
 
 export function BlurImage({
   src,
+  drawn,
   alt,
   className = '',
   placeholderColor = '#1c1917',
@@ -37,7 +40,7 @@ export function BlurImage({
       style={{ backgroundColor: placeholderColor, ...style }}
     >
       <img
-        src={src}
+        {...(drawn ? pictureSet(src, drawn) : { src })}
         alt={alt}
         loading={loading}
         {...(fetchPriority ? { fetchPriority } : {})}
