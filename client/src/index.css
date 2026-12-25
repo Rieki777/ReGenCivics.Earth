@@ -2499,8 +2499,12 @@ html[data-typing] .decor-layer * {
    on its root, the CSS draws the ring. */
 /* Mobile Safari A1: prevent any element wider than the viewport from
    leaking horizontal scroll. Pages should still cap their own widths,
-   but this is a global safety net. */
-html, body {
+   but this is a global safety net. On html alone: set on body too, only
+   html's goes to the viewport and body becomes a scroll box that never
+   scrolls, so nothing `sticky` on the site could stick; eleven places
+   didn't from April to December 2026. Body keeps the base layer's
+   `overflow-x: clip`, which holds the width without making a scroll box. */
+html {
   overflow-x: hidden;
 }
 body {

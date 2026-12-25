@@ -2936,7 +2936,7 @@ export default function PlayerProfile() {
                 <div className="flex flex-col md:flex-row gap-6">
                   {/* Sidebar nav */}
                   <nav className="md:w-48 flex-shrink-0">
-                    <div className="md:sticky md:top-24 flex md:flex-col gap-1 overflow-x-auto md:overflow-x-visible pb-2 md:pb-0">
+                    <div className="md:sticky md:top-6 flex md:flex-col gap-1 overflow-x-auto md:overflow-x-visible pb-2 md:pb-0">
                       {([
                         { key: "profile" as const, label: "Profile", icon: Sprout },
                         { key: "game" as const, label: "Game & Wallet", icon: Leaf },

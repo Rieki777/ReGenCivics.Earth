@@ -485,9 +485,11 @@ export default function PlayDetail() {
             </AnimatedSection>
           </div>
 
-          {/* Sidebar (1/3 width on desktop, sticky) */}
+          {/* Sidebar (1/3 width on desktop). Not sticky: with the cover and
+              its boxes it can be taller than the screen, and a sticky column
+              that is keeps its own foot out of reach until the page ends. */}
           <div className="lg:col-span-1">
-            <div className="lg:sticky lg:top-24 space-y-4">
+            <div className="space-y-4">
               {/* Cover image */}
               {play.coverImageUrl ? (
                 <img

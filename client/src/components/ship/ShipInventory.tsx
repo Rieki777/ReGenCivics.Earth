@@ -30,11 +30,11 @@ const ACTIVITIES = [
   { key: "repairs", label: "Repairs" },
 ];
 
-/** Count every item nested under a container, at any depth. */
 // The chosen chip carries a tick and bolder words, not only a colour.
 const inventoryChip = (on: boolean) =>
   `inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm border transition-colors min-h-9 ${on ? "bg-[#2f5d3a] text-white border-[#2f5d3a] font-semibold" : "bg-background text-foreground/70 hover:border-[#2f5d3a]"}`;
 
+/** Count every item nested under a container, at any depth. */
 function buildDescendantCounts(items: InventoryItem[]): Map<number, number> {
   const childrenOf = new Map<number, InventoryItem[]>();
   for (const it of items) {
