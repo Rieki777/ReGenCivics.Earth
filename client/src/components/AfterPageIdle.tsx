@@ -7,9 +7,13 @@
  * the command palette on "open-command-palette") would miss a tap that lands
  * before they mount. List those events in `replay`: one arriving early mounts
  * the children at once, and it is sent again after they have mounted and
- * started listening.
+ * started listening. Early means until then, and not until the page is idle:
+ * the finger going down ends the idle wait, while the menu's file has only
+ * just been asked for, and the tap that followed reached nobody. The menus
+ * come after the page now, so that was every first tap on Home or Search in
+ * the page's first seconds on a slow phone (2026-12-25).
  */
-import { Component, Suspense, useEffect, useState, type ReactNode } from "react";
+import { Component, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { usePageIdle } from "@/lib/pageIdle";
 
 /**
@@ -41,39 +45,43 @@ export function AfterPageIdle({
   children: ReactNode;
 }) {
   const idle = usePageIdle();
-  const [missed, setMissed] = useState<CustomEvent[]>([]);
+  const missed = useRef<CustomEvent[]>([]);
+  const [asked, setAsked] = useState(false);
+  /** The children are there, and listen for themselves. */
+  const [here, setHere] = useState(false);
 
   useEffect(() => {
-    if (idle || !replay?.length) return;
+    if (here || !replay?.length) return;
     const onEvent = (e: Event) => {
       if (resent.has(e)) return;
-      setMissed((m) => [...m, e as CustomEvent]);
+      missed.current.push(e as CustomEvent);
+      setAsked(true);
     };
     replay.forEach((type) => window.addEventListener(type, onEvent));
     return () => replay.forEach((type) => window.removeEventListener(type, onEvent));
-  }, [idle, replay]);
+  }, [here, replay]);
 
-  if (!idle && missed.length === 0) return null;
+  if (!idle && !asked) return null;
   return (
     <QuietBoundary>
       <Suspense fallback={null}>
         {children}
         {/* After the children: its effect runs once theirs have added their listeners. */}
-        <Resend events={missed} />
+        <Resend missed={missed} then={setHere} />
       </Suspense>
     </QuietBoundary>
   );
 }
 
-function Resend({ events }: { events: CustomEvent[] }) {
-  // Only what was missed before mounting; later events reach the children directly.
-  const [toSend] = useState(events);
+/** Sends on, once, what came before the children listened. Later events reach them directly. */
+function Resend({ missed, then }: { missed: RefObject<CustomEvent[]>; then: (here: true) => void }) {
   useEffect(() => {
-    for (const e of toSend) {
+    for (const e of missed.current.splice(0)) {
       const again = new CustomEvent(e.type, { detail: e.detail });
       resent.add(again);
       window.dispatchEvent(again);
     }
-  }, [toSend]);
+    then(true);
+  }, [missed, then]);
   return null;
 }

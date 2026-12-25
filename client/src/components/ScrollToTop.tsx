@@ -14,6 +14,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useLocation } from "wouter";
 import { ArrowUp } from "lucide-react";
+import { onFirstPage } from "@/lib/firstPage";
 import { useFirstPaint } from "@/lib/firstPaint";
 
 /** How long a page opened at a section goes back to it when its height changes. */
@@ -42,8 +43,6 @@ export function ScrollToTop() {
   // the app's own start doesn't scroll. The browser has already been to a hash
   // that the drawn page has.
   const alreadyThere = useRef(useFirstPaint());
-  /** The app's own start. */
-  const starting = useRef(true);
 
   // Scroll to top on route change, UNLESS the URL carries a hash fragment.
   // When there's a hash (e.g. /bionomics#local-food-economies), scroll to that
@@ -62,8 +61,6 @@ export function ScrollToTop() {
   // the top of the page (9 of 9 on a slow phone, same day).
   useEffect(() => {
     const hash = typeof window !== "undefined" ? window.location.hash : "";
-    const atStart = starting.current;
-    starting.current = false;
     if (alreadyThere.current) {
       alreadyThere.current = false;
       if (hash.length < 2 || document.getElementById(decodeURIComponent(hash.slice(1)))) return;
@@ -123,7 +120,7 @@ export function ScrollToTop() {
       }
       return stop;
     }
-    if (!atStart || !openedAtItsTop()) window.scrollTo({ top: 0, behavior: "instant" });
+    if (!(onFirstPage() && openedAtItsTop())) window.scrollTo({ top: 0, behavior: "instant" });
   }, [location]);
 
   // Show the button once the page has scrolled past 500px. A marker covering

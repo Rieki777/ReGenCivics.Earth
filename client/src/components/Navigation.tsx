@@ -151,7 +151,14 @@ export default function Navigation({ firstPaint = false }: { firstPaint?: boolea
 
   return (
     <>
-    {/* "Skip to main content" stands before this, in App.tsx. There were two, in the same place, so the second Tab of a visit seemed to do nothing. */}
+    {/* The only one: App.tsx had another in the same place, so the second Tab
+        of a visit seemed to do nothing. This one is in the server's drawn page too. */}
+    <a
+      href="#main-content"
+      className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[10000] focus:px-4 focus:py-2 focus:bg-[#7dd87d] focus:text-[#1a472a] focus:rounded-lg focus:font-bold focus:text-sm focus:shadow-lg"
+    >
+      Skip to main content
+    </a>
     <header className="sticky top-0 z-50 bg-[#1a472a]/95 backdrop-blur-sm border-b border-[#7dd87d]/20 [padding-top:env(safe-area-inset-top)]" role="banner">
       <div className="container">
         <nav className="flex items-center justify-between h-16" aria-label="Main navigation">

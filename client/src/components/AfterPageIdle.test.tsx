@@ -66,6 +66,19 @@ describe("AfterPageIdle", () => {
     expect(screen.getByTestId("overlay").textContent).toBe("opened 1");
   });
 
+  it("keeps a tap that comes while the menu's file is on its way, after the finger has ended the wait", async () => {
+    let arrive: () => void = () => {};
+    const Slow = lazy(() => new Promise<{ default: typeof Overlay }>((resolve) => { arrive = () => resolve({ default: Overlay }); }));
+    render(<AfterPageIdle replay={EVENTS}><Slow /></AfterPageIdle>);
+    act(() => idle.set(true)); // the finger goes down
+    act(() => { window.dispatchEvent(new CustomEvent("open-test-overlay")); }); // the click
+    await act(async () => arrive());
+    expect((await screen.findByTestId("overlay")).textContent).toBe("opened 1");
+    // It listens for itself from here on, and hears each tap once.
+    act(() => { window.dispatchEvent(new CustomEvent("open-test-overlay")); });
+    expect(screen.getByTestId("overlay").textContent).toBe("opened 2");
+  });
+
   it("hides a child that throws instead of breaking the page", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     function Broken(): null {

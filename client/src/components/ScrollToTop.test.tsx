@@ -61,6 +61,15 @@ describe("as the app starts", () => {
     expect(window.scrollTo).toHaveBeenCalledTimes(1);
   });
 
+  it("a page somebody goes to from a session board opens at its top, although all of this is new there", async () => {
+    arrivedBy("navigate");
+    vi.resetModules();
+    (await import("@/lib/firstPage")).leaveFirstPage();
+    const { ScrollToTop: Later } = await import("./ScrollToTop");
+    render(<Later />);
+    expect(window.scrollTo).toHaveBeenCalledTimes(1);
+  });
+
   it("nor does a browser that doesn't say how the page came leave it part of the way down", () => {
     vi.spyOn(performance, "getEntriesByType").mockReturnValue([]);
     render(<ScrollToTop />);

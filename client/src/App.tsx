@@ -54,6 +54,7 @@ const SiteFooter = lazy(() => import("./components/SiteFooter"));
 import { AfterPageIdle } from "./components/AfterPageIdle";
 import { PageIsHere } from "./components/PageIsHere";
 import { firstScreenFirst } from "./lib/firstScreen";
+import { leaveFirstPage } from "./lib/firstPage";
 import { HARVEST_CAPTURE_EVENT } from "./components/harvestCaptureEvent";
 import { endFirstPaintMode, removeHubFirstPaint } from "./lib/firstPaint";
 import { StructuredData } from "./components/StructuredData";
@@ -601,7 +602,10 @@ function MainApp() {
     removeHubFirstPaint();
   }, [location, firstLocation]);
   // In the frame a page is put in, before it is drawn.
-  useLayoutEffect(() => firstScreenFirst(), [location]);
+  useLayoutEffect(() => {
+    if (location !== firstLocation) leaveFirstPage();
+    firstScreenFirst();
+  }, [location, firstLocation]);
   const adminMode = isAdminRoute(location);
   // Admin pages and live session boards both drop the site chrome.
   const bareMode = adminMode || isSessionBoardRoute(location);
@@ -644,14 +648,6 @@ function MainApp() {
         <TooltipProvider>
           <Toaster />
           {!bareMode && <StructuredData />}
-          {!bareMode && (
-            <a
-              href="#main-content"
-              className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[10000] focus:px-4 focus:py-2 focus:bg-[#7dd87d] focus:text-[#1a472a] focus:rounded-lg focus:font-bold focus:text-sm focus:shadow-lg"
-            >
-              Skip to main content
-            </a>
-          )}
           {!bareMode && <div className={`seasonal-wash seasonal-wash--${getCurrentSeason()}`} />}
           {!bareMode && (
             <AfterPageIdle>
@@ -663,6 +659,8 @@ function MainApp() {
           {!bareMode && <Navigation />}
           <main
             id="main-content"
+            // The skip link leads here, so the keyboard has to be able to stand here.
+            tabIndex={-1}
             className={
               adminMode && location === "/admin"
                 ? "h-[100dvh] overflow-hidden p-0"

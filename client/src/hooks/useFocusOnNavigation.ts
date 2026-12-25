@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { useLocation } from 'wouter'
+import { onFirstPage } from '@/lib/firstPage'
 import { HUB_FIRST_PAINT_ID } from '@/lib/firstPaint'
 
 /**
@@ -11,10 +12,8 @@ import { HUB_FIRST_PAINT_ID } from '@/lib/firstPaint'
  */
 export function useFocusOnNavigation() {
   const [location] = useLocation()
-  const opened = useRef(location)
   useEffect(() => {
-    if (opened.current === location) return
-    opened.current = location
+    if (onFirstPage()) return
     // The server's copy of the page (ADR-89) has a <main> too, and it comes
     // first and is about to go. Focus already on it is handed over as it goes.
     const drawn = document.getElementById(HUB_FIRST_PAINT_ID)

@@ -99,6 +99,7 @@ describe("the app taking over", () => {
     render(<Page />, root());
     // The first Tab of a visit offers "Skip to main content", then the menu.
     expect(document.activeElement).toBe(document.body);
+    (await import("@/lib/firstPage")).leaveFirstPage(); // as App does when the address changes
     act(() => navigate("/team"));
     expect(document.activeElement?.textContent).toBe("The app");
   });
