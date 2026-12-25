@@ -81,8 +81,12 @@ export function goBackToPlace(): (() => void) | null {
   let timer = 0;
   const go = () => {
     const y = wantedAt(place);
-    if (document.documentElement.scrollHeight - window.innerHeight >= y - 1) {
-      window.scrollTo({ top: y, behavior: "instant" });
+    const furthest = document.documentElement.scrollHeight - window.innerHeight;
+    // A page may come back a little shorter (a banner fewer). Its foot is near
+    // enough then, but not the foot of a waiting screen.
+    const near = furthest >= y - window.innerHeight / 2 && !document.querySelector(".loading-placeholder, [data-loading]");
+    if (furthest >= y - 1 || near) {
+      window.scrollTo({ top: Math.min(y, furthest), behavior: "instant" });
       if (!there) { there = true; count(); }
     }
   };

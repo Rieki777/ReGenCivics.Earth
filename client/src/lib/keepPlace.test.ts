@@ -100,6 +100,20 @@ it("goes by the words that stood there, when the page above them has another hei
   main.remove();
 });
 
+it("takes the foot of a page that came back a little shorter, but not of a waiting screen", () => {
+  scrolledTo(1_000);
+  keepPlace();
+  const waiting = document.body.appendChild(document.createElement("div"));
+  waiting.dataset.loading = "";
+  height = 1_500;
+  goBackToPlace();
+  expect(went()).toEqual([]);
+  waiting.remove();
+  height = 1_750;
+  grow();
+  expect(went()).toEqual([950]);
+});
+
 it("gives up on a page that doesn't get tall enough while somebody looks at it", () => {
   scrolledTo(3_000);
   keepPlace();
