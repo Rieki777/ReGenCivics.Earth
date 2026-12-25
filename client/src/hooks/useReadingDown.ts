@@ -16,16 +16,35 @@ export function useReadingDown(firstScreen = 400): boolean {
   const [location] = useLocation();
   const [readingDown, setReadingDown] = useState(false);
   useEffect(() => {
-    let last = window.scrollY;
+    // The page's own scroller: the window, or a box that fills most of the
+    // screen. Miss that taught this: the admin scrolls inside such a box, the
+    // window never moved, and the shortcuts button never stepped aside over
+    // seven admin tabs on phones (signed-in walk, 2026-12-25). Scroll events
+    // don't bubble, so they are caught on their way down to the box.
+    const windowScroller = () => document.scrollingElement ?? document.documentElement;
+    const pageScroller = (target: EventTarget | null): Element | null => {
+      if (target === document || target === window) return windowScroller();
+      if (target instanceof Element && target.clientHeight >= window.innerHeight * 0.6) return target;
+      return null;
+    };
+    let scroller: Element = windowScroller();
+    let last = scroller.scrollTop;
     let moving = false;
     let timer = 0;
+    const follow = (target: EventTarget | null) => {
+      const el = pageScroller(target);
+      if (el && el !== scroller) {
+        scroller = el;
+        last = el.scrollTop;
+      }
+      return el;
+    };
     const judge = () => {
-      const y = window.scrollY;
+      const y = scroller.scrollTop;
       // On a short page the top is the first third of what it scrolls. Miss
       // that taught this: a short admin tab never scrolled past 400px, so the
-      // shortcuts button never stepped aside and sat over its last rows'
-      // buttons on phones (signed-in walk, 2026-12-25).
-      const top = Math.min(firstScreen, (document.documentElement.scrollHeight - window.innerHeight) / 3);
+      // shortcuts button sat over its last rows' buttons on phones.
+      const top = Math.min(firstScreen, (scroller.scrollHeight - scroller.clientHeight) / 3);
       if (y <= top) setReadingDown(false);
       else if (y > last + 2) setReadingDown(true);
       else if (y < last - 2) setReadingDown(false);
@@ -36,7 +55,8 @@ export function useReadingDown(firstScreen = 400): boolean {
       moving = false;
       judge();
     };
-    const onScroll = () => {
+    const onScroll = (e: Event) => {
+      if (!follow(e.target)) return;
       // A fallback for browsers without scrollend, and for a scroll that never
       // sends one: settle 200ms after the last scroll event.
       window.clearTimeout(timer);
@@ -45,11 +65,15 @@ export function useReadingDown(firstScreen = 400): boolean {
       moving = true;
       requestAnimationFrame(judge);
     };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("scrollend", settle, { passive: true });
+    const onScrollEnd = (e: Event) => {
+      if (follow(e.target)) settle();
+    };
+    const options = { capture: true, passive: true } as const;
+    document.addEventListener("scroll", onScroll, options);
+    document.addEventListener("scrollend", onScrollEnd, options);
     return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("scrollend", settle);
+      document.removeEventListener("scroll", onScroll, options);
+      document.removeEventListener("scrollend", onScrollEnd, options);
       window.clearTimeout(timer);
     };
   }, [firstScreen]);
