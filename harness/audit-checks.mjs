@@ -1377,9 +1377,26 @@ export function installAuditLib() {
       range.selectNodeContents(n);
       return [...range.getClientRects()].some((q) => x >= q.left && x <= q.right && y >= q.top && y <= q.bottom);
     });
-    for (const bar of pinned) {
+    // A bar is drawn: it paints its own ground across the screen. A pinned
+    // wrapper with nothing of its own to see is not one; a bar inside it may
+    // be. Miss that taught this: the empty full-width holder of the "new
+    // version" notice, 72px down on every page, read as a bar with a gap
+    // (first live run, 2026-12-24).
+    const painted = (el) => {
+      const cs = getComputedStyle(el);
+      return (parse(cs.backgroundColor)?.a ?? 0) >= 0.5 || cs.backgroundImage !== "none";
+    };
+    const bars = [];
+    const findBar = (el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width < innerWidth * 0.9 || r.height < 8) return;
+      if (painted(el)) { bars.push(el); return; }
+      for (const c of el.children) findBar(c);
+    };
+    for (const el of pinned) findBar(el);
+    for (const bar of bars) {
       const r = bar.getBoundingClientRect();
-      if (r.width < innerWidth * 0.9 || r.height > innerHeight / 3 || r.top < 3 || r.top > innerHeight / 3) continue;
+      if (r.height > innerHeight / 3 || r.top < 3 || r.top > innerHeight / 3) continue;
       if (getComputedStyle(bar).visibility === "hidden" || opacityOf(bar) < 0.05) continue;
       if (bar.closest("[aria-modal='true'], [data-sonner-toaster], [role=dialog], [role=alertdialog]")) continue;
       let words = null;
