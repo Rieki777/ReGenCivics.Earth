@@ -12,7 +12,7 @@ import { AnimatedSection } from '@/components/AnimatedSection';
 import { PathCardImage } from '@/components/PathCardImage';
 import { trpc } from '@/lib/trpc';
 import { useAuth } from '@/_core/hooks/useAuth';
-import { cdnImg } from "@/lib/utils";
+import { cdnImg, pictureSet } from "@/lib/utils";
 import { COOP } from "@shared/fund";
 import { SITE_TAGLINE } from "@shared/siteCopy";
 import { earlyTaps, useFirstPaint, useServerFirstPaint } from "@/lib/firstPaint";
@@ -213,7 +213,7 @@ function PersonalizedCards() {
                       <Icon className="w-7 h-7" style={{ color: card.accentColor }} />
                     ) : (
                       <img
-                        src={card.image}
+                        {...pictureSet(card.image, { phone: "160px", computer: "192px" }, [320, 480])}
                         alt={card.title}
                         className="w-full h-full object-cover"
                         width="340"

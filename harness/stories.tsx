@@ -39,6 +39,7 @@ import Governance from "@/pages/Governance";
 import Tokenomics from "@/pages/Tokenomics";
 import Glossary from "@/pages/Glossary";
 import Bionomics from "@/pages/Bionomics";
+import { WizardRadialMenu } from "@/components/mobile/WizardRadialMenu";
 import Game from "@/pages/Game";
 import Watch from "@/pages/Watch";
 import AutoplayVideo from "@/components/AutoplayVideo";
@@ -1706,6 +1707,16 @@ export const STORIES: Record<string, Story> = {
           <input className="audit-field audit-faint-ink" defaultValue="Bad: faint typed words" aria-label="Bad typed text" />
           <input className="audit-field audit-faint-ink" aria-label="Bad: an empty box that will type faint words" />
           <input className="audit-field" defaultValue="Good: clear typed words" aria-label="Good typed text" />
+        </div>
+        {/* Shape: words that don't break press a round badge into an oval (bad),
+            and one that keeps its place keeps its shape (good). */}
+        <div className="flex w-48 items-center gap-2">
+          <span className="h-10 w-10 shrink rounded-full bg-[#1a472a]" aria-hidden="true" />
+          <p className="shrink-0 whitespace-nowrap text-sm">Bad: this badge is an oval</p>
+        </div>
+        <div className="flex w-48 items-center gap-2">
+          <span className="h-10 w-10 rounded-full bg-[#1a472a]" aria-hidden="true" />
+          <p className="min-w-0 text-sm">Good: this one stays round beside long words</p>
         </div>
         {/* Sideways scroll: a box wider than the screen moves the whole page
             sideways (bad); a wide table in its own scrolling box does not
@@ -4378,7 +4389,7 @@ export const STORIES: Record<string, Story> = {
    * /play and /custom-games, and no story had the two together (2026-12-23).
    */
   "pinned-phone-actions": {
-    title: "A long page, scrolled: the sticky main button, Scroll to top and the bottom bar",
+    title: "A long page, scrolled: the sticky main button, Scroll to top, the shortcuts button and the bottom bar",
     render: () => (
       <div className="-m-6">
         <div className="space-y-4 p-6">
@@ -4390,6 +4401,7 @@ export const STORIES: Record<string, Story> = {
         </div>
         <StickyThumbCta href="/loi" label="Sign a letter of intent" where="story" page="/fund" tone="amber" />
         <ScrollToTop />
+        <AudioProvider><WizardRadialMenu /></AudioProvider>
         <BottomNavStandIn />
       </div>
     ),

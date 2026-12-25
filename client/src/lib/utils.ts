@@ -1,6 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { pictureAddress } from "@shared/pictureAddress";
+import { originalOfPicture, ownPictureAddress, pictureAddress } from "@shared/pictureAddress";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -10,11 +10,49 @@ export function cn(...inputs: ClassValue[]) {
  * A picture from our storage at the width it shows, as WebP that Cloudflare
  * keeps (ADR-95). Give the width in screen dots: about twice the CSS width.
  * It rounds up to the next width on the list, and is 1920 without one.
- * Anything else (another site, a video, a file of this site) comes back as
+ * One of the site's own pictures ("/images/...") comes at the width too, when
+ * one is given (ADR-98). Anything else (another site, a video) comes back as
  * it is.
  */
 export function cdnImg(url: string, widthPx?: number): string {
-  return pictureAddress(url, widthPx) ?? url;
+  return pictureAddress(url, widthPx) ?? (widthPx ? ownPictureAddress(url, widthPx) : null) ?? url;
+}
+
+/**
+ * How wide a picture is drawn on a phone (up to 767 pixels) and on anything
+ * wider, as CSS lengths. One that is cropped to fill its box (object-cover) can
+ * be drawn wider than the box: as wide as the box's height asks for.
+ */
+export type Drawn = { phone: string; computer: string };
+
+/** From a phone's half-width card to a large screen. */
+const WIDTHS_ON_OFFER = [320, 480, 800, 1200, 1600] as const;
+
+/**
+ * One of our pictures at every width a screen may need, to spread on an <img>:
+ *
+ *   <img {...pictureSet("/images/roles/build.webp", { phone: "100vw", computer: "380px" })} alt="" className="w-full" />
+ *
+ * The browser takes the file that fits. Before (2026-12-24) every screen got
+ * the largest: /ship sent a phone 9 MB of pictures and /team 6. A phone with
+ * three dots to a pixel gets two; nobody sees the third in a photo.
+ *
+ * Give the <img> its width in CSS: with a srcset, a picture left to its own
+ * size may show smaller than it is. Somebody else's picture comes back as it is.
+ */
+export function pictureSet(
+  url: string,
+  drawn: Drawn,
+  widths: readonly number[] = WIDTHS_ON_OFFER,
+): { src: string; srcSet?: string; sizes?: string } {
+  const original = originalOfPicture(url) ?? url;
+  if (cdnImg(original, 800) === original) return { src: url };
+  return {
+    // For a browser that doesn't read srcset.
+    src: cdnImg(original, widths[(widths.length - 1) >> 1]!),
+    srcSet: widths.map((w) => `${cdnImg(original, w)} ${w}w`).join(", "),
+    sizes: `(max-width: 767px) and (min-resolution: 2.5dppx) calc(${drawn.phone} * 0.6), (max-width: 767px) ${drawn.phone}, ${drawn.computer}`,
+  };
 }
 
 /**

@@ -56,6 +56,7 @@ import {
   SEASON_LABELS as SHARED_SEASON_LABELS, SEASON_PALETTE,
   getRotatedSeasons, type Season as SeasonKey,
 } from "@/data/seasonConstants";
+import { pictureSet } from "@/lib/utils";
 
 // Quest art ships with the site: drop files named quest-NN-slug.webp in
 // client/public/images/quests.
@@ -235,7 +236,7 @@ export const QuestCard = React.memo(function QuestCard({ quest, colorClass, onOp
           <div className="relative w-full aspect-[16/9] bg-gradient-to-br from-[#1a472a]/40 via-[#2d5a3d]/30 to-[#4a7c59]/20 rounded-t-xl overflow-hidden">
             {imgUrl && (
               <img
-                src={imgUrl}
+                {...pictureSet(imgUrl, { phone: "340px", computer: "390px" }, [320, 480, 640, 800])}
                 alt={`Quest ${quest.id}: ${quest.title}`}
                 width={640} height={360}
                 className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
@@ -298,7 +299,7 @@ export const QuestCard = React.memo(function QuestCard({ quest, colorClass, onOp
           <div className="flex items-start gap-3 mb-4">
             {imgUrl && (
               <img
-                src={imgUrl}
+                {...pictureSet(imgUrl, { phone: "80px", computer: "80px" }, [128, 240])}
                 alt="" className="w-20 h-20 rounded-lg object-cover flex-shrink-0"
                 loading="lazy"
               />

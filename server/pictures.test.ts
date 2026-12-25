@@ -3,14 +3,14 @@
  * with a stand-in for storage. The last registered routes are stand-ins for
  * the static files and the app's catch-all, which answer everything.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { Readable } from "node:stream";
 import express from "express";
 import sharp from "sharp";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { pictureAddress } from "@shared/pictureAddress";
+import { ownPictureAddress, pictureAddress } from "@shared/pictureAddress";
 
 const files = new Map<string, Buffer>();
 const storageStream = vi.fn(async (key: string) => {
@@ -152,6 +152,38 @@ describe("/img/<width>/<key>.webp", () => {
     expect(res.status).toBe(302);
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect((await get(base, "/img/480/painting.png.webp")).status).toBe(200);
+  });
+});
+
+describe("/img/<width>/~/<file>.webp, a picture of the site itself (ADR-98)", () => {
+  it("is the site's file at that width, kept for a year, without going to storage", async () => {
+    const base = await start();
+    const address = ownPictureAddress("/images/quests/quest-00-fire.webp?v=2", 300)!;
+    const res = await get(base, address);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("image/webp");
+    expect(res.headers.get("cache-control")).toBe(YEAR);
+    const body = Buffer.from(await res.arrayBuffer());
+    expect(await sharp(body).metadata()).toMatchObject({ format: "webp", width: 320 });
+    expect(body.length).toBeLessThan(statSync("client/public/images/quests/quest-00-fire.webp").size);
+    expect(storageStream).not.toHaveBeenCalled();
+  });
+
+  it("a file that isn't there, or a name that leads somewhere else, is a 404 that nothing keeps", async () => {
+    const base = await start();
+    for (const path of ["/img/480/~/images/gone.webp", "/img/480/~/images/quests/quest-00-fire.webp/x.webp", "/img/480/~/images.webp", "/img/480/~/%2e%2e/%2e%2e/package.json.webp", "/img/480/~/..%2F..%2Fa.png.webp"]) {
+      const res = await get(base, path);
+      expect(res.status, path).toBe(404);
+      expect(res.headers.get("cache-control"), path).toBe("no-store");
+    }
+  });
+
+  it("sends people to the file itself when it can't be made", async () => {
+    const base = await start(createPictures({ encode: async () => { throw new Error("no"); } }));
+    const res = await get(base, "/img/480/~/images/quests/quest-00-fire.webp");
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/images/quests/quest-00-fire.webp");
+    expect(res.headers.get("cache-control")).toBe("no-store");
   });
 });
 

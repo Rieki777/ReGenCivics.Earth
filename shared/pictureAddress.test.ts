@@ -3,6 +3,7 @@ import {
   PICTURE_WIDTHS,
   originalOfPicture,
   originalUrl,
+  ownPictureAddress,
   pictureAddress,
   pictureWidth,
   readPictureAddress,
@@ -111,6 +112,30 @@ describe("the address of a picture (ADR-95)", () => {
     ]) {
       expect(readPictureAddress(path), path).toBeNull();
     }
+  });
+
+  it("is there for the site's own pictures too, and keeps their version (ADR-98)", () => {
+    for (const [path, address, file] of [
+      ["/images/roles/build.webp", "/img/480/~/images/roles/build.webp", "images/roles/build.webp"],
+      ["/season2/hero.jpg", "/img/480/~/season2/hero.jpg.webp", "season2/hero.jpg"],
+      ["/images/a.png?v=2", "/img/480/~/images/a.png.webp?v=2", "images/a.png"],
+      ["/images/a%20b.webp", "/img/480/~/images/a%20b.webp", "images/a b.webp"],
+    ] as const) {
+      expect(ownPictureAddress(path, 400), path).toBe(address);
+      expect(readPictureAddress(address.split("?")[0]!), address).toEqual({ file, width: 480 });
+      expect(originalOfPicture(address), address).toBe(path);
+    }
+  });
+
+  it("is nothing for a file of the site that isn't a picture to resize", () => {
+    for (const path of ["", "images/a.webp", "//example.com/a.webp", "https://example.com/a.webp", "/api/og/1.png", "/img/480/a.webp", "/images/a.svg", "/images/a.gif", "/a.mp4", "/images/../secret.png", "/images/%2e%2e/a.png", "/images/", "/"]) {
+      expect(ownPictureAddress(path, 480), path).toBeNull();
+    }
+    for (const path of ["/img/480/~/../a.webp", "/img/480/~/%2e%2e/%2e%2e/a.png.webp", "/img/480/~/index.html.webp.webp/x", "/img/480/~/index.html.file.webp", "/img/480/~/a.svg.webp", "/img/480/~/.webp", "/img/480/~", "/img/480/~/", "/img/481/~/a.webp"]) {
+      expect(readPictureAddress(path), path).toBeNull();
+    }
+    // Two places can't share an address.
+    expect(pictureAddress(`${HOST}~/a.webp`, 480)).toBeNull();
   });
 
   it("finds the original behind new and old addresses", () => {

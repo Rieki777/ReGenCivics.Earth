@@ -8,7 +8,7 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
-import { originalUrl, readPictureAddress } from "../shared/pictureAddress";
+import { originalUrl, ownPath, readPictureAddress } from "../shared/pictureAddress";
 
 const here = import.meta.dirname;
 
@@ -18,7 +18,8 @@ const here = import.meta.dirname;
  * through it (/fund's, /ally's) was missing, the words on it were measured
  * against a flat colour, and they passed (review of PR 283, 2026-12-23). The
  * live site returns the same picture visitors get. Both kinds are asked for at
- * its older address, which works whichever version is live.
+ * its older address, which works whichever version is live. One of the site's
+ * own (/img/480/~/images/..., ADR-98) is the file in client/public, whole.
  *
  * So these pictures need the network. Offline, each one is reported as a
  * missing picture (audit-checks.mjs, watchPictures) with the browser's
@@ -32,12 +33,15 @@ const livePictures: Plugin = {
       // The self-test's picture that never answers: the request stays open.
       if (req.url === "/__audit/never-answers.webp") return;
       const asked = readPictureAddress((req.url ?? "").split("?")[0]!);
-      const address = asked
-        ? `/api/img?${new URLSearchParams({ url: originalUrl(asked.key), w: String(asked.width) })}`
-        : /^\/api\/img(\?|$)/.test(req.url ?? "") && req.url;
+      const live = (path: string) => `https://regencivics.earth${path}`;
+      const address = !asked
+        ? /^\/api\/img(\?|$)/.test(req.url ?? "") && live(req.url!)
+        : "file" in asked
+          ? ownPath(asked.file)
+          : live(`/api/img?${new URLSearchParams({ url: originalUrl(asked.key), w: String(asked.width) })}`);
       if (!address) return next();
       res.statusCode = 302;
-      res.setHeader("Location", `https://regencivics.earth${address}`);
+      res.setHeader("Location", address);
       res.end();
     });
   },

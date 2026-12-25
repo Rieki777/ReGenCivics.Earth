@@ -58,6 +58,7 @@ import { LandscapeSVG } from "@/components/backgrounds/LandscapeSVG";
 import { RiverDivider } from "@/components/dividers/RiverDivider";
 import { getBionomicsCopy } from "@/content/bionomicsContent";
 import { COOP } from "@shared/fund";
+import { pictureSet } from "@/lib/utils";
 
 // Binding crowdpooling wording from the crowdpool lane (Phase 0 spec). Used
 // verbatim wherever this page describes crowdpooling.
@@ -430,7 +431,7 @@ function P2PFoodEconomyImage() {
     <div className="my-8 space-y-6">
       <figure>
         <img
-          src="/images/economy/p2p-food-system-bionomics.webp"
+          {...pictureSet("/images/economy/p2p-food-system-bionomics.webp", { phone: "100vw", computer: "768px" })}
           alt="Peer-to-peer food economy: grower, courier, cook, eater, and neighbor cycling compost back to the grower, with $ReGen circulating alongside the food."
           className="w-full max-w-3xl mx-auto rounded-2xl border border-white/10 shadow-xl"
           loading="lazy"
@@ -1084,7 +1085,7 @@ export default function Bionomics() {
                 blurb={getBionomicsCopy('twelve_attributes_blurb')}
               />
               <img
-                src="/bionomics-12-attributes.webp"
+                {...pictureSet("/bionomics-12-attributes.webp", { phone: "100vw", computer: "704px" })}
                 alt="A circular mandala of twelve woven attributes around a central living tree"
                 width="1376"
                 height="768"
@@ -1230,7 +1231,7 @@ export default function Bionomics() {
                 accent={C.teal}
               />
               <img
-                src="/bionomics-three-legs.webp"
+                {...pictureSet("/bionomics-three-legs.webp", { phone: "100vw", computer: "832px" })}
                 alt="A triangular composition of an organizing team, a bioregional hub, and a bioregional financing facility connected by mycelial threads"
                 width="1408"
                 height="768"
@@ -1514,7 +1515,7 @@ export default function Bionomics() {
                 accent={C.green}
               />
               <img
-                src="/bionomics-regenerators.webp"
+                {...pictureSet("/bionomics-regenerators.webp", { phone: "100vw", computer: "832px" })}
                 alt="A wide bioregional landscape: hands cupping seedlings in the foreground, a regenerative farm in the midground, a forested valley with a sun shaped like the bridge glyph in the sky"
                 width="1584"
                 height="672"
