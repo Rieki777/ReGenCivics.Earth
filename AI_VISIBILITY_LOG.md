@@ -8,6 +8,48 @@ Read this newest-first. Each entry: results table (query | cited? | position/not
 
 ---
 
+## 2026-12-25, evening: A third reading, after pull request 347. 404 failing checks
+
+Instrument: `scripts/llm-audit/audit.mjs`, run by hand against the live sites on 2026-12-25 at 21:03 UTC (751 requests), a quarter of an hour after pull request 347 went live. The reading before it is the morning's, below.
+
+**Failing checks, by test of the plan.** Each cell is failing checks of checks run.
+
+| Test | 2026-12-25, 10:33 UTC | 2026-12-25, 21:03 UTC |
+|---|---|---|
+| A, readable | 345 of 2,338 | 338 of 2,334 |
+| B, understandable | 30 of 720 | 28 of 720 |
+| C, accurate | 27 of 17,391 | 20 of 17,391 |
+| D, current | 18 of 2,147 | 18 of 2,147 |
+| All four | 420 | 404 |
+
+**By host at 21:03 UTC.**
+
+| Host | A | B | C | D |
+|---|---|---|---|---|
+| regencivics.earth | 310 | 24 | 3 | 7 |
+| up.regencivics.earth | 7 | 3 | 3 | 5 |
+| core.regencivics.earth | 17 | 1 | 2 | 6 |
+| multiplayer.earth | 0 | 0 | 9 | 0 |
+| The Village OS repository | 0 | no check | 3 | 0 |
+| The one village on the hub's public list (the platform's own documents only) | 4 | 0 | no check | no check |
+
+### What moved
+
+1. **An example campaign says it is one.** The five pages that named an example campaign without saying so (the four example pages and `/campaigns`) now say it, and `/campaigns` no longer tells a reader that campaigns are open while every one listed is an example. Under C the hub went from 10 failing checks to 3.
+2. **Six pages carry a title of their own**: `/season2`, `/season-schedule`, `/showcase`, `/plays`, `/village-os` and `/village-os/host` each answered with the home page's title until today.
+3. **`/village-os` names the software in full and carries its software node.** Three pages that gave a plain reader no words now give them: `/village-os`, `/village-os/host` and `/season-schedule`. Their words sit in the same hidden block as every other page's, so they move from "no words" to "words where some readers drop them" (plan row 2.11b).
+
+The same day's change also took an invented project type and a doubled country off 22 real project pages. The audit holds no check for either, so the count does not show it. A hand reading of all 22 on the live site found none left.
+
+### The largest kinds left
+
+- 151 pages keep their words inside `noscript` or a hidden block (row 2.11b), and 84 give a plain reader no words (rows 2.5a and 2.5b).
+- 22 made-up addresses in families such as `/blog/:slug` answer as if the page exists (row 2.12).
+- 18 places say something the live state no longer backs. Most are the Season 2 lines in the two `llms` files, which the generated file replaces (rows 1.2, 1.14 and 4.1).
+- The Village OS repository's README says the software speaks English only. Its correction is in the repository's next release.
+
+---
+
 ## 2026-12-25: The audit's first two readings. 521 failing checks, then 420
 
 Instrument: `scripts/llm-audit/audit.mjs`, run by hand by the llm-discoverability session against the live sites on 2026-12-24 (01:27 UTC, 735 requests) and on 2026-12-25 (10:33 UTC, 751 requests). It fetches every public address of six hosts the way a reader that runs no JavaScript does, and a fixed sample of pages under each assistant's crawler name. It asks no assistant a question. So it measures what machines can read on our sites and whether that is true and current. What assistants answer about us is the model panel's to measure, and the panel has not run yet.
