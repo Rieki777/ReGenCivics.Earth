@@ -38,6 +38,7 @@ import { getDb } from "../db";
 import { sendEmail, toAbsoluteUrl, type EmailSendStatus } from "../_core/email";
 import { notifyOwner } from "../_core/notification";
 import { getOrCreateTeamUserId, LAND_PROJECTS_CATEGORY_SLUG } from "./team-user";
+import { publicFunding } from "./public-projects";
 import { clearBadgeCache } from "./memberBadges";
 import { moveFooterHtml, seasonStanding, sessionWhen } from "./seasonSchedule";
 import { ACTIVE_SEASON, SEASON_SCHEDULES } from "@shared/seasonSchedule";
@@ -45,6 +46,7 @@ import { ACCEPTANCE_LINE } from "@shared/applicationWindow";
 import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
 import { DATES_NOT_SET, type SeasonPhase } from "@shared/seasonProgress";
 import { textForEmail, textForSubject } from "@shared/htmlText";
+import { ownHttpUrl } from "@shared/ownAddress";
 
 export type ApplicationStatus = (typeof applications.$inferSelect)["status"];
 
@@ -280,7 +282,18 @@ function landProjectThreadTitle(app: Pick<HandoffApplication, "projectName" | "l
   return `${app.projectName} - ${app.location}`.slice(0, 300);
 }
 
+/**
+ * The words of the project's thread. Everybody can read it, search engines
+ * too, so money and addresses follow the list the map and the public feed
+ * follow (server/lib/public-projects.ts): funding needs, where the money comes
+ * from only for a project that was told so when it applied, and no address of
+ * a file somebody sent with the application.
+ */
 function landProjectThreadContent(app: HandoffApplication): string {
+  const funding = publicFunding(app);
+  const site = app.websiteUrl?.trim();
+  // People write "example.org" as often as the whole address.
+  const website = ownHttpUrl(site) ?? ownHttpUrl(`https://${site}`);
   const typeLabel = app.projectType === "early_stage" ? "early-stage" : "mature";
   const landStatusLabel: Record<string, string> = { owned: "owned", leased: "leased", committed: "committed to purchase", seeking: "seeking land" };
 
@@ -317,11 +330,11 @@ function landProjectThreadContent(app: HandoffApplication): string {
     "",
     `**Team:** ${app.teamDescription} (${app.teamSize} people)`,
     "",
-    `**Current funding:** ${app.currentFunding || "Not disclosed"}`,
-    `**Funding needs:** ${app.fundingNeeds}`,
+    funding.currentFunding ? `**Current funding:** ${funding.currentFunding}` : "",
+    funding.fundingNeeds ? `**Funding needs:** ${funding.fundingNeeds}` : "",
     "",
     app.timeCommitment ? `**Time commitment:** ${app.timeCommitment}` : "",
-    app.websiteUrl ? `**Website:** ${app.websiteUrl}` : "",
+    website ? `**Website:** ${website}` : "",
     "",
     `---`,
     `Follow this thread for updates from the team. Ask questions, offer support, or share resources below.`,

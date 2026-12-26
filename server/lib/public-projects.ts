@@ -51,7 +51,8 @@ const SEEDED_FUNDING_NEEDS = "Seeking investment through the ReGen Civics Fund."
  */
 const OFFERS_OWNERSHIP: ReadonlySet<number> = new Set([930001]);
 
-function publicFunding(app: Application) {
+/** The two funding answers as anybody may read them. The thread an approval writes uses it too. */
+export function publicFunding(app: Application) {
   const needs = OFFERS_OWNERSHIP.has(app.id) ? null : app.fundingNeeds?.trim();
   const told = !!app.submittedAt && new Date(app.submittedAt) >= FUNDING_SAID_PUBLIC_SINCE;
   return {
