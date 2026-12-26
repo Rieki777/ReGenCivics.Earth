@@ -13,6 +13,17 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-26 (hub): the Village profile's open findings, a wider hosting consent, and funding needs on the map
+
+- **Taking an answer out** of the Village profile (/apply/village) says what it does. "Undo" deleted a steward's text without asking and answered "Saved."; "Take it out" asks first when the words can't come back.
+- **Links go where the question is**: tools lead to the application, and a block nobody has answered leads to the week its chip names (first quests led to Week 5 under "Week 4 asks this").
+- **A co-founder who isn't a steward** is no longer sent to apply a second time.
+- **Launch decisions match Village OS today**: three founders by name, and a cap that counts each token on its own.
+- **Smaller**: a kept suggestion that cleaning changed no longer reads as changed for good; a project whose only human need is its own can keep it; a kept role brings its circle into the 1.0 file; "the boards have moved on" names the page the words come from; a claimable card counts things written, not "answers".
+- **The hosting consent** covers anything a founder gives us, and each request keeps which wording was ticked. ADR-102.
+- **Funding needs are back on the map** for accepted projects, and the application form says so. Current funding shows for projects that apply from now on. ADR-102.
+- Open: signed guest keys for the boards (from 2026-10-21).
+
 ## 2026-12-26 (hub): the church's address answers for the church's pages, and llms.txt leads to the land projects
 
 - **The church's host** (`core.regencivics.earth`) has the church's nine pages and no others. A hub page asked for there leads to its address on regencivics.earth (301, kept an hour); anything else answers 404 in the church's name. Before, every hub address answered 200 there with the hub's words, `/fund` among them, while the church's app drew "not found".

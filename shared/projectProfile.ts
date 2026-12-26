@@ -41,6 +41,7 @@ import { stripHiddenText } from "./hiddenText";
 import { cardsForProject, gameLines, toVillageOsCard, type VillageOsCard } from "./villageOsCard";
 import {
   CAP_KEEP_DEFAULT,
+  FOUNDERS_MIN,
   MODULE_NEEDS,
   PURPOSE_MIN_WORDS,
   VILLAGE_DECISIONS,
@@ -270,7 +271,8 @@ function suggestionFor(d: VillageDecision, src: ProfileSources, view: ProjectVie
       return draft ? { value: draft, from: "A first draft from your own answers" } : null;
     }
     case "needs.scope": {
-      if (!card.needs.length) return null;
+      // A project whose only human need is one it named itself still has something to keep.
+      if (!card.needs.length && !card.customNeeds.length) return null;
       // Human needs the project picked but set no goal for: Village OS's defaults stand in, and the page says so.
       const unset = card.needs.filter((n) => !n.needKey.startsWith("custom:") && !view.perNeed[n.needKey as keyof ProjectView["perNeed"]]?.goal.value).map((n) => n.needKey);
       return { value: { needs: card.needs, variables: card.variables, customNeeds: card.customNeeds, unset }, from: boards };
@@ -318,7 +320,7 @@ export function decisionLines(d: VillageDecision, value: unknown): string[] {
     case "number":
       return [String(value)];
     case "cap":
-      return [value === CAP_KEEP_DEFAULT ? "Keep Village OS's 10,000 for now" : `${Number(value).toLocaleString("en-US")} tokens a lunar cycle`];
+      return [value === CAP_KEEP_DEFAULT ? "Keep Village OS's 10,000 for now" : `Up to ${Number(value).toLocaleString("en-US")} of each token a lunar cycle`];
     case "choice":
       return [optionLabel(d.options, value)];
     case "multi":
@@ -398,6 +400,17 @@ function blockLines(key: string, value: unknown): string[] {
 
 /* ------------------------------------------------------------- the profile */
 
+/**
+ * A suggestion the way keeping it would store it. Cleaning can change words (a
+ * double space, a pasted hidden character), and a raw suggestion held against
+ * its cleaned, kept twin would read as changed for good.
+ */
+function asKept(d: VillageDecision, suggestion: unknown): unknown {
+  if (suggestion == null || d.kind === "block") return suggestion;
+  const checked = checkAnswer(d, suggestion);
+  return checked.ok ? checked.value : suggestion;
+}
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /** One project's profile, from all its sources. */
@@ -412,7 +425,7 @@ export function buildProfile(src: ProfileSources): VillageProfile {
   const decisions: DecisionState[] = VILLAGE_DECISIONS.map((d) => {
     const s = suggestionFor(d, src, view, card, weeks);
     const stored = src.stored[d.key] ?? null;
-    const suggestion = s?.value ?? null;
+    const suggestion = asKept(d, s?.value ?? null);
     const shared = {
       key: d.key,
       suggestion,
@@ -477,15 +490,18 @@ export type CheckedAnswer = { ok: true; value: unknown } | { ok: false; message:
 export const PROFILE_REFUSALS = {
   unknown: "That isn't one of your village's decisions.",
   block: "This part comes from the weekly boards. Change it on the board, then keep it here.",
+  onApplication: "This part comes from your application. Change it there, then keep it here.",
   empty: "Write something first, or take it back.",
   tooLong: "That's longer than this one keeps. Make it shorter.",
   number: "Give a whole number.",
   range: "That number is outside what Village OS takes.",
+  zero: "Choose 1 or more. At zero your village couldn't issue any tokens.",
   option: "Pick one of the choices.",
   nothingToConfirm: "There's nothing here to keep yet.",
-  moved: "The boards changed while you were reading. Look again, then keep it.",
+  moved: "This changed while you were reading. Look again, then keep it.",
   blanks: "Fill in each ___ first, then save it as your own.",
   purposeShort: `Village OS asks for at least ${PURPOSE_MIN_WORDS} words. Add a little more to each part.`,
+  founders: "Village OS's launch vote needs at least three founders. Write each name on its own line.",
   address: "Use small letters, digits and hyphens, with no hyphen at either end.",
   currency: "Use the three-letter code, like USD, EUR or CRC.",
   timezone: "Use a timezone name like America/Costa_Rica or Europe/Lisbon.",
@@ -504,11 +520,21 @@ function isTimezone(tz: string): boolean {
   }
 }
 
+/** The different names in a founders answer: one per line, or with commas between them. */
+export function founderNames(text: string): string[] {
+  const seen = new Map<string, string>();
+  for (const part of text.split(/[\n,;]+/)) {
+    const name = part.trim();
+    if (/\p{L}/u.test(name) && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name);
+  }
+  return [...seen.values()];
+}
+
 /** Words or a choice, checked and cleaned for its decision. Blocks are kept from the boards, never written. */
 export function checkAnswer(d: VillageDecision, raw: unknown): CheckedAnswer {
   switch (d.kind) {
     case "block":
-      return { ok: false, message: PROFILE_REFUSALS.block };
+      return { ok: false, message: d.changedOn === "application" ? PROFILE_REFUSALS.onApplication : PROFILE_REFUSALS.block };
     case "text":
     case "longtext": {
       if (typeof raw !== "string") return { ok: false, message: PROFILE_REFUSALS.empty };
@@ -533,6 +559,8 @@ export function checkAnswer(d: VillageDecision, raw: unknown): CheckedAnswer {
           if (text.includes("___")) return { ok: false, message: PROFILE_REFUSALS.blanks };
           if (text.split(/\s+/).filter(Boolean).length < PURPOSE_MIN_WORDS) return { ok: false, message: PROFILE_REFUSALS.purposeShort };
           return { ok: true, value: text };
+        case "founders":
+          return founderNames(text).length >= FOUNDERS_MIN ? { ok: true, value: text } : { ok: false, message: PROFILE_REFUSALS.founders };
         default:
           return { ok: true, value: text };
       }
@@ -543,6 +571,7 @@ export function checkAnswer(d: VillageDecision, raw: unknown): CheckedAnswer {
       const n = typeof raw === "number" ? raw : typeof raw === "string" && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : NaN;
       if (!Number.isInteger(n)) return { ok: false, message: PROFILE_REFUSALS.number };
       const [lo, hi] = d.range ?? [0, Number.MAX_SAFE_INTEGER];
+      if (d.kind === "cap" && n === 0) return { ok: false, message: PROFILE_REFUSALS.zero };
       if (n < lo || n > hi) return { ok: false, message: PROFILE_REFUSALS.range };
       return { ok: true, value: n };
     }

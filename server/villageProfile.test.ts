@@ -276,7 +276,7 @@ describe.skipIf(skipIfNoDb)("village profiles: the database layer", () => {
     // Someone adds a seat while the steward reads: the old stamp is refused.
     await answer(b4, w4card, "seat-2", cardText("seat", { name: "Water carrier", circle: "water", need: "play", aim: "Water for every gathering", answersFor: "The barrels", heldBy: "open", who: "", contribution: "" }));
     await expect(confirmDecision(db, { season: SEASON, applicationId: appId, key: "seats.cards", seen, userId: STEWARD, appSeason: APP_SEASON }))
-      .rejects.toMatchObject({ code: "CONFLICT", message: "The boards changed while you were reading. Look again, then keep it." });
+      .rejects.toMatchObject({ code: "CONFLICT", message: "This changed while you were reading. Look again, then keep it." });
     await confirmDecision(db, { season: SEASON, applicationId: appId, key: "seats.cards", seen: await stampOf("seats.cards"), userId: STEWARD, appSeason: APP_SEASON });
     let r = await read();
     expect(r!.profile.decisions.find((d) => d.key === "seats.cards")).toMatchObject({ status: "yours", changed: false });

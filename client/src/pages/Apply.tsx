@@ -389,7 +389,7 @@ const GARDENER_FIELD_KEYS: Array<keyof FormData> = [
  */
 /** True because of server/lib/public-projects.ts. Change the two together. */
 export const WHO_SEES_AN_APPLICATION =
-  "Our team reads your application. If your project is accepted, what you wrote about the land, the people and how you work together also shows on our map. What you wrote about money, and your notes to us, stay with our team.";
+  "Our team reads your application. If your project is accepted, what you wrote about the land, the people, how you work together and your funding also shows on our map, so people can decide if they want to commit to it. Your notes to us stay with our team.";
 
 export function gardenerContext(intake: IntakeStatus, calls: SeasonPhase): string {
   const noDates = calls === "paused" ? LIVE_PAUSE_NOTICE.heading : calls === "between" ? "Season 2's next live sessions" : null;
@@ -1892,6 +1892,10 @@ export default function Apply() {
                   className="mt-1"
                 />
               </div>
+
+              <p className="text-sm text-[#1a472a]/80">
+                If your project is accepted, your two funding answers show on our map, so people can decide if they want to commit to it.
+              </p>
 
               <div>
                 <StillLabel htmlFor="currentFunding">Current Funding</StillLabel>

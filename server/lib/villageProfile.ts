@@ -252,7 +252,7 @@ async function readWeeks(db: Db, read: SeasonRead, ids: ReadonlySet<number>): Pr
 }
 
 /** An earlier card the project's stewards may claim from the profile page. */
-export type ClaimableCard = { cardId: number; week: number; name: string; answers: number; why: "name" | "yours" };
+export type ClaimableCard = { cardId: number; week: number; name: string; /** Everything written on it: answers, pains, ideas and questions. */ things: number; why: "name" | "yours" };
 /** A card this project claimed from its profile page, which its stewards can give back. */
 export type ClaimedCard = { cardId: number; week: number; name: string };
 
@@ -297,7 +297,7 @@ export function claimableCards(
   ids: ReadonlySet<number>,
   names: readonly string[],
   stewardIds: readonly number[],
-  answers: ReadonlyMap<number, number>,
+  things: ReadonlyMap<number, number>,
   facilitatorKeys: ReadonlySet<string> = new Set(),
   otherNames: readonly string[] = [],
 ): ClaimableCard[] {
@@ -315,12 +315,12 @@ export function claimableCards(
     const yours = !nobody && stewardKeys.has(c.authorKey!) && !othersFolded.has(name);
     const byName = nobody && folded.has(name);
     if (!yours && !byName) continue;
-    out.push({ cardId: c.id, week: c.week, name: c.name, answers: answers.get(c.id) ?? 0, why: yours ? "yours" : "name" });
+    out.push({ cardId: c.id, week: c.week, name: c.name, things: things.get(c.id) ?? 0, why: yours ? "yours" : "name" });
   }
   return out.sort((a, b) => a.week - b.week || a.cardId - b.cardId);
 }
 
-async function answerCounts(db: Db, cardIds: readonly number[]): Promise<Map<number, number>> {
+async function thingsWritten(db: Db, cardIds: readonly number[]): Promise<Map<number, number>> {
   if (!cardIds.length) return new Map();
   const counts = await db
     .select({ projectId: sessionBoardItems.projectId, n: sql<number>`COUNT(*)` })
@@ -377,8 +377,8 @@ export async function readVillageProfile(
     ]);
     const names = [app.projectName, request?.villageName ?? ""].filter(Boolean);
     const candidates = claimableCards(read, app.id, ids, names, stewardIds, new Map(), facilitatorKeys, otherNames);
-    const counts = await answerCounts(db, candidates.map((c) => c.cardId));
-    claimable = candidates.map((c) => ({ ...c, answers: counts.get(c.cardId) ?? 0 }));
+    const counts = await thingsWritten(db, candidates.map((c) => c.cardId));
+    claimable = candidates.map((c) => ({ ...c, things: counts.get(c.cardId) ?? 0 }));
     claimed = await readClaimed(db, read, app.id);
   }
   return { profile: buildProfile(sources), claimable, claimed, applicationStatus: app.status };

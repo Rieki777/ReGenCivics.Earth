@@ -67,7 +67,7 @@ export type DecisionOption = { key: string; label: string };
 export type DecisionLands = "setting" | "editor" | "note";
 
 /** Checks beyond length, each with its own refusal (shared/projectProfile.ts checkAnswer). */
-export type DecisionFormat = "address" | "currency" | "timezone" | "purpose";
+export type DecisionFormat = "address" | "currency" | "timezone" | "purpose" | "founders";
 
 export type VillageDecision = {
   /** Permanent: stewards' answers are stored by this key. Change the words freely, never the key. */
@@ -83,6 +83,8 @@ export type VillageDecision = {
   /** number and cap: the whole numbers allowed. */
   range?: readonly [number, number];
   format?: DecisionFormat;
+  /** A block that comes from the project's application, so it is changed there and never on a weekly board. */
+  changedOn?: "application";
   /** Where it lands in Village OS, for a reader. */
   villageOs: string;
   lands: DecisionLands;
@@ -145,13 +147,16 @@ export const HEMISPHERES: readonly DecisionOption[] = [
  */
 export const CAP_KEEP_DEFAULT = "declined";
 
+/** How many founders Village OS's launch vote needs to say yes (village-os shared/ballotSubjects.ts VILLAGE_LAUNCH). */
+export const FOUNDERS_MIN = 3;
+
 /** The words Village OS's launch needs at least of a governing purpose (village-os shared/governingPurpose.ts). */
 export const PURPOSE_MIN_WORDS = 80;
 
 export const VILLAGE_DECISIONS: readonly VillageDecision[] = [
   // Who you are
   { key: "identity.name", module: "identity", title: "Your village's name", kind: "text", max: 120, villageOs: "brand.project.name", lands: "setting", weeks: [1], default: null, blocksLaunch: true },
-  { key: "identity.tagline", module: "identity", title: "Its tagline", hint: "One line people see under the name.", kind: "text", max: 160, villageOs: "brand.project.tagline", lands: "setting", weeks: [1, 3], default: null, blocksLaunch: false },
+  { key: "identity.tagline", module: "identity", title: "Its tagline", hint: "One line people see under the name.", kind: "text", max: 160, villageOs: "brand.project.tagline", lands: "setting", weeks: [3], default: null, blocksLaunch: false },
   { key: "identity.location", module: "identity", title: "Where on Earth", kind: "text", max: 200, villageOs: "brand.project.location", lands: "setting", weeks: [1], default: null, blocksLaunch: false },
   { key: "identity.memberWord", module: "identity", title: "What a member is called", kind: "text", max: 40, villageOs: "brand.project.memberName", lands: "setting", weeks: [1, 6], default: "Village member", blocksLaunch: false },
   { key: "identity.timezone", module: "identity", title: "Your timezone", hint: "Like America/Costa_Rica or Europe/Lisbon.", kind: "text", max: 64, format: "timezone", villageOs: "season.timezone", lands: "setting", weeks: [5], default: null, blocksLaunch: false },
@@ -178,7 +183,7 @@ export const VILLAGE_DECISIONS: readonly VillageDecision[] = [
   // Who decides
   { key: "decide.together", module: "decide", title: "What the whole village decides together, and your first agreement", kind: "block", villageOs: "village brief, governance", lands: "note", weeks: [3, 4], default: null, blocksLaunch: false },
   { key: "decide.voting", module: "decide", title: "Voting thresholds and how long a vote runs", kind: "text", max: 200, villageOs: "governance.unity_pct, quorum_pct, vote_days", lands: "note", weeks: [4], default: "80% unity, 20% quorum, seven days", blocksLaunch: false },
-  { key: "decide.founders", module: "decide", title: "Your founders, and at least three people for the launch vote", hint: "Names, one per line. Every founder says yes to launch.", kind: "longtext", max: 1000, villageOs: "users.role founder, the launch vote", lands: "note", weeks: [13], default: null, blocksLaunch: true },
+  { key: "decide.founders", module: "decide", title: "Your founders, at least three for the launch vote", hint: "Names, one per line. The launch vote carries when three founders say yes and none says no.", kind: "longtext", max: 1000, format: "founders", villageOs: "users.role founder, the launch vote", lands: "note", weeks: [13], default: null, blocksLaunch: true },
   { key: "decide.stewards", module: "decide", title: "Your first season's stewards", hint: "Founders only for the first season.", kind: "longtext", max: 1000, villageOs: "the steward slate", lands: "note", weeks: [13], default: null, blocksLaunch: false },
 
   // Coming in
@@ -200,7 +205,7 @@ export const VILLAGE_DECISIONS: readonly VillageDecision[] = [
   { key: "modules.on", module: "modules", title: "What your village runs", hint: "Quests, gratitude, progression and profiles always run. Payments, exchange, redemption, stays and the crowdpool view start off until the legal weeks.", kind: "multi", options: VILLAGE_OS_MODULES, villageOs: "module_settings", lands: "setting", weeks: [5, 6, 12], default: null, blocksLaunch: true },
 
   // Economy
-  { key: "economy.issuanceCap", module: "economy", title: "The most new tokens your village can make each lunar cycle", hint: "Counted in whole tokens. Village OS starts at 10,000 and asks every village to set its own number, or keep that one, before it launches.", kind: "cap", range: [1, 10_000_000], villageOs: "ledger.admin_mint_cycle_cap", lands: "setting", weeks: [8, 9], default: null, blocksLaunch: true },
+  { key: "economy.issuanceCap", module: "economy", title: "The most of any one token your village can issue each lunar cycle", hint: "Counted in whole tokens, for each token on its own. Pay for quests, roles and accepted proposals isn't counted, and neither is the gratitude pool. Village OS starts at 10,000 and asks every village to set its own number, or keep that one, before it launches.", kind: "cap", range: [1, 10_000_000], villageOs: "ledger.admin_mint_cycle_cap", lands: "setting", weeks: [8, 9], default: null, blocksLaunch: true },
   { key: "economy.poolToken", module: "economy", title: "Which of your tokens people receive each lunar cycle", hint: "Shared out by the thanks they were given. One your village issues itself, like its credits, and never the recognition token.", kind: "text", max: 40, villageOs: "gratitude.pool_token", lands: "note", weeks: [8, 9], default: "Your village's credits", blocksLaunch: false },
 
   // Legal and land
@@ -210,7 +215,7 @@ export const VILLAGE_DECISIONS: readonly VillageDecision[] = [
   { key: "legal.care", module: "legal", title: "How tensions get raised and repaired, and who holds it", kind: "longtext", max: 2000, villageOs: "readiness: care", lands: "note", weeks: [4, 6, 11], default: null, blocksLaunch: false },
 
   // The network
-  { key: "network.tools", module: "network", title: "Tools you already use", kind: "block", villageOs: "tools", lands: "note", weeks: [1, 7], default: null, blocksLaunch: false },
+  { key: "network.tools", module: "network", title: "Tools you already use", kind: "block", changedOn: "application", villageOs: "tools", lands: "note", weeks: [1, 7], default: null, blocksLaunch: false },
 
   // Going live
   { key: "launch.address", module: "launch", title: "The web address you'd like", hint: "Small letters, digits and hyphens.", kind: "text", max: 63, format: "address", villageOs: "domain", lands: "note", weeks: [13], default: null, blocksLaunch: false },

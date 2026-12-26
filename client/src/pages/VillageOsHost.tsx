@@ -66,7 +66,7 @@ const BUTTON_BASE =
 const BUTTON_GREEN = `${BUTTON_BASE} bg-[#7dd87d] hover:bg-[#9de89d] text-[#1a472a]`;
 const BUTTON_QUIET = `${BUTTON_BASE} bg-white/10 hover:bg-white/20 text-white border border-white/20`;
 const FIELD =
-  "w-full min-h-11 bg-white/10 border border-white/20 rounded-xl px-4 py-2 text-base md:text-sm text-white placeholder-white/40 focus:border-[#7dd87d] aria-[invalid=true]:border-red-300";
+  "w-full min-h-11 bg-white/10 border border-white/45 rounded-xl px-4 py-2 text-base md:text-sm text-white placeholder-white/70 focus:border-[#7dd87d] aria-[invalid=true]:border-red-300";
 const PANEL = "bg-white/5 backdrop-blur-sm rounded-2xl border p-6 md:p-8 mb-8";
 const NEW_TAB_NOTE = " (opens in a new tab)";
 
@@ -299,7 +299,7 @@ const FIELD_HELP: Record<FieldKey, string> = {
   memberWord: "Shorten what members are called to 40 characters or fewer.",
   currencyName: "Shorten what your gratitude or credits are called to 40 characters or fewer.",
   tagline: "Shorten the welcome line to 160 characters or fewer.",
-  consentDraft: "Check the box that lets us draft your village from your application.",
+  consentDraft: "Check the box that lets us use what you give us to draft your village.",
   consentHosting: "Check the box about hosting so we can run your village.",
 };
 
@@ -814,7 +814,7 @@ function AdminQueue({ enabled }: { enabled: boolean }) {
     <section className={`${PANEL} border-[#e3ac4f]/40`}>
       <p className="text-[#e3ac4f] text-xs font-semibold tracking-[0.2em] uppercase mb-2">Admin</p>
       <h2 className="text-2xl font-bold text-white mb-1">Hosting requests</h2>
-      <p className="text-white/65 text-sm mb-6">Newest first. Seeds read only the application fields named in the consent.</p>
+      <p className="text-white/65 text-sm mb-6">Newest first. A first-draft seed reads the application and this request, and nothing else.</p>
       {queue.isLoading ? (
         <p className="text-white/60">Loading requests.</p>
       ) : queue.failed ? (
@@ -889,6 +889,17 @@ function AdminRow({ row }: { row: AdminQueueRow }) {
       <p className="text-white/65 text-sm mb-4">
         {row.projectName ?? "Application not found"} · application {row.applicationId} · user {row.userId}
         {row.circleInterest ? " · wants to hear about the founders circles" : ""}
+      </p>
+
+      <p className="text-white/80 text-sm mb-4">
+        {row.agreedTo === "everything"
+          ? "Agreed that we use anything they give us. "
+          : "Agreed to a draft from their Season 2 application only. Ask before you use anything else they've told us. "}
+        {row.agreedTo === "everything" && (
+          <Link href={`/apply/village?a=${row.applicationId}`} className="inline-flex items-center min-h-11 text-[#7dd87d] underline underline-offset-2 hover:text-[#9de89d]">
+            Open their Village profile
+          </Link>
+        )}
       </p>
 
       <div className="grid gap-4 sm:grid-cols-[minmax(0,14rem)_1fr] mb-4" aria-busy={save.isPending || undefined}>

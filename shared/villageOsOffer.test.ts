@@ -13,6 +13,7 @@ import {
   HOSTING_REQUEST_STATUSES,
   HOSTING_STATUS_LABEL,
   CONSENT_DRAFT_LINE,
+  CONSENT_DRAFT_VERSION,
   CONSENT_HOSTING_LINE,
   OFFER_FORBIDDEN_WORDS,
   SETUP_PROMPT_MAX_CHARS,
@@ -31,6 +32,7 @@ import {
   applicationToVillageSeed,
   setupPromptBody,
   hostingRequestInput,
+  draftConsentOf,
   isAcceptedForHosting,
   notEligibleCopy,
   servedLines,
@@ -440,6 +442,23 @@ describe("isAcceptedForHosting", () => {
   ];
   it.each(cases)("%o is %s", (app, expected) => {
     expect(isAcceptedForHosting(app)).toBe(expected);
+  });
+});
+
+describe("what a founder agrees we may use", () => {
+  it("covers anything they give us, and names where it comes from", () => {
+    expect(CONSENT_DRAFT_LINE).toMatch(/^Use any information we give ReGen Civics, now or later,/);
+    for (const source of ["our application", "this request", "our answers in the weekly sessions", "our Village profile"]) {
+      expect(CONSENT_DRAFT_LINE).toContain(source);
+    }
+  });
+
+  it("a request keeps which words were ticked, and the first wording never widens", () => {
+    expect(CONSENT_DRAFT_VERSION).toBe(2);
+    expect(draftConsentOf(CONSENT_DRAFT_VERSION)).toBe("everything");
+    expect(draftConsentOf(1)).toBe("application");
+    expect(draftConsentOf(0)).toBe("none");
+    expect(draftConsentOf(null)).toBe("none");
   });
 });
 

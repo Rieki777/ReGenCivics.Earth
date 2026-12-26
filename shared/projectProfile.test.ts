@@ -11,6 +11,7 @@ import type { AnswerRow } from "./humanNeeds";
 import {
   buildProfile,
   checkAnswer,
+  decisionLines,
   mergedRows,
   stampOf,
   PROFILE_REFUSALS,
@@ -208,6 +209,40 @@ describe("buildProfile", () => {
     expect(gone.decisions.find((d) => d.key === "seats.cards")).toMatchObject({ changed: true, suggestion: null });
   });
 
+  it("a kept suggestion that cleaning changed doesn't read as moved on for good", () => {
+    // A double space and a pasted non-breaking space: what is kept is cleaned, so the suggestion has to be too.
+    const nbsp = String.fromCharCode(0xa0);
+    const messy = (stored: ProfileSources["stored"] = {}) => buildProfile(base({
+      application: { ...base().application, projectName: `Toa${nbsp}Hermitage`, location: "Ashland,  Oregon" },
+      stored,
+    }));
+    const seen = new Map(messy().decisions.map((d) => [d.key, d]));
+    expect(seen.get("identity.location")!.suggestion).toBe("Ashland, Oregon, United States");
+    expect(seen.get("identity.name")!.suggestion).toBe("Toa Hermitage");
+    const after = new Map(messy({
+      "identity.location": kept(seen.get("identity.location")!.suggestion, "confirmed"),
+      "identity.name": kept(seen.get("identity.name")!.suggestion, "confirmed"),
+    }).decisions.map((d) => [d.key, d]));
+    expect(after.get("identity.location")!.changed).toBe(false);
+    expect(after.get("identity.name")!.changed).toBe(false);
+  });
+
+  it("a project whose only human need is one it named itself has something to keep", () => {
+    const p = buildProfile(base({ weeks: [week(3, 33, [row("other", "Spiritual practice", 33)])] }));
+    const needs = p.decisions.find((d) => d.key === "needs.scope")!;
+    expect(needs.status).toBe("suggested");
+    expect(needs.lines).toEqual(["Your own human needs, still to add: Spiritual practice."]);
+    const file = toVillageFile(buildProfile(base({ stored: { "needs.scope": kept(needs.suggestion, "confirmed") } })));
+    expect(file.card.customNeeds.map((n) => n.label)).toEqual(["Spiritual practice"]);
+  });
+
+  it("every open decision names a week that asks it, and only the boards' own blocks point at a board", () => {
+    // The application has no tagline question: Week 3's first line is where one comes from.
+    expect(villageDecision("identity.tagline")!.weeks).toEqual([3]);
+    expect(VILLAGE_DECISIONS.filter((d) => d.changedOn === "application").map((d) => d.key)).toEqual(["network.tools"]);
+    expect(checkAnswer(villageDecision("network.tools")!, "Hypha")).toEqual({ ok: false, message: PROFILE_REFUSALS.onApplication });
+  });
+
   it("counts launch decisions: the stewards' own that pass their checks, and Village OS defaults", () => {
     expect(buildProfile(base()).launch).toMatchObject({ total: 6, ready: 0 });
     const p = buildProfile(base({
@@ -220,6 +255,10 @@ describe("buildProfile", () => {
     }));
     expect(p.launch.ready).toBe(4);
     expect(p.launch.open.sort()).toEqual(["decide.founders", "modules.on"].sort());
+    // One name saved before the check: kept, and not counted as ready.
+    const one = buildProfile(base({ stored: { "decide.founders": kept("Ana") } }));
+    expect(one.launch.open).toContain("decide.founders");
+    expect(buildProfile(base({ stored: { "decide.founders": kept("Ana\nBen\nCarla") } })).launch.open).not.toContain("decide.founders");
   });
 
   it("suggests modules from the answers, with what each runs on, and never a money module", () => {
@@ -256,10 +295,19 @@ describe("checkAnswer", () => {
   it("takes a number in Village OS's range, or keeping its 10,000", () => {
     expect(checkAnswer(d("economy.issuanceCap"), CAP_KEEP_DEFAULT)).toEqual({ ok: true, value: CAP_KEEP_DEFAULT });
     expect(checkAnswer(d("economy.issuanceCap"), "5000")).toEqual({ ok: true, value: 5000 });
-    // Zero would stop the village making any new tokens.
-    expect(checkAnswer(d("economy.issuanceCap"), 0)).toEqual({ ok: false, message: PROFILE_REFUSALS.range });
+    // Village OS takes zero and reads it as "issue nothing", so the refusal is ours and says why.
+    expect(checkAnswer(d("economy.issuanceCap"), 0)).toEqual({ ok: false, message: PROFILE_REFUSALS.zero });
+    expect(decisionLines(d("economy.issuanceCap"), 5000)).toEqual(["Up to 5,000 of each token a lunar cycle"]);
     expect(checkAnswer(d("economy.issuanceCap"), 20_000_000)).toEqual({ ok: false, message: PROFILE_REFUSALS.range });
     expect(checkAnswer(d("economy.issuanceCap"), "lots")).toEqual({ ok: false, message: PROFILE_REFUSALS.number });
+  });
+  it("asks for three founders by name, one per line or with commas", () => {
+    const f = d("decide.founders");
+    expect(checkAnswer(f, "Ana")).toEqual({ ok: false, message: PROFILE_REFUSALS.founders });
+    expect(checkAnswer(f, "Ana\nBen\nana")).toEqual({ ok: false, message: PROFILE_REFUSALS.founders });
+    expect(checkAnswer(f, "Ana\n\n1\n-\nBen")).toEqual({ ok: false, message: PROFILE_REFUSALS.founders });
+    expect(checkAnswer(f, "Ana\nBen\nCarla")).toEqual({ ok: true, value: "Ana\nBen\nCarla" });
+    expect(checkAnswer(f, "Ana, Ben, José").ok).toBe(true);
   });
   it("takes only listed choices, keeps a multi-pick in the list's order, and asks for what a module runs on", () => {
     expect(checkAnswer(d("identity.hemisphere"), "south")).toEqual({ ok: true, value: "south" });
@@ -309,6 +357,22 @@ describe("the 1.0 file", () => {
     // With the human needs kept too, the seat's link comes back.
     const both = toVillageFile(buildProfile(base({ stored: { "seats.cards": kept(get("seats.cards"), "confirmed"), "needs.scope": kept(get("needs.scope"), "confirmed") } })));
     expect(both.card.seats[0].needLinks).toEqual([{ needKey: "vitality", subjectType: "role", weight: "primary" }]);
+  });
+
+  it("a kept role brings its circle, by name only, when that circle wasn't kept", () => {
+    const first = buildProfile(base());
+    const get = (k: string) => first.decisions.find((d) => d.key === k)!.suggestion;
+    const seats = kept(get("seats.cards"), "confirmed");
+    const alone = toVillageFile(buildProfile(base({ stored: { "seats.cards": seats } })));
+    expect(alone.card.circles).toEqual([
+      { circle: "water", label: "Living Water", needs: [], decidesOn: [], decidesBy: null, decidesByGloss: null, decidesByAnswers: [], startsWith: false },
+    ]);
+    // Circles kept too: each once, as the stewards kept it, and none added.
+    const both = toVillageFile(buildProfile(base({ stored: { "seats.cards": seats, "circles.list": kept(get("circles.list"), "confirmed") } })));
+    expect(both.card.circles.filter((c) => c.circle === "water")).toHaveLength(1);
+    expect(both.card.circles.find((c) => c.circle === "water")!.decidesBy).toBe("lead_decides");
+    // Every role sits in a circle the file names.
+    for (const file of [alone, both]) for (const s of file.card.seats) expect(file.card.circles.some((c) => c.circle === s.circle)).toBe(true);
   });
 
   it("pins the top-level shape Village OS's importer reads", () => {

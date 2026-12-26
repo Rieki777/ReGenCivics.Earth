@@ -27,6 +27,7 @@ import { cleanBoardLine, cleanBoardText } from "@shared/sessionBoard";
 import {
   AMORA_CIRCLES_EMBED_URL,
   AMORA_CIRCLES_URL,
+  CONSENT_DRAFT_VERSION,
   DRAFT_FIELDS,
   HOSTING_REQUEST_STATUSES,
   HOSTING_SEASON,
@@ -37,6 +38,7 @@ import {
   VILLAGE_OS_SETUP_PROMPT_URL,
   VILLAGE_OS_STARTER_KIT_URL,
   applicationToVillageSeed,
+  draftConsentOf,
   hostingRequestInput,
   isAcceptedForHosting,
   type DraftField,
@@ -287,7 +289,7 @@ export const villageOsRouter = router({
         currencyName: cleanBoardLine(input.currencyName, STORED.currencyName),
         tagline: cleanBoardLine(input.tagline, STORED.tagline),
         circleInterest: input.circleInterest ? 1 : 0,
-        consentDraft: 1,
+        consentDraft: CONSENT_DRAFT_VERSION,
         consentHosting: 1,
       };
 
@@ -384,6 +386,7 @@ export const villageOsRouter = router({
         circleInterest: !!r.circleInterest,
         status: asHostingStatus(r.status),
         adminNote: r.adminNote,
+        agreedTo: draftConsentOf(r.consentDraft),
         createdAt: iso(r.createdAt),
         updatedAt: iso(r.updatedAt),
         seed,

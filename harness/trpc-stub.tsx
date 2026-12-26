@@ -47,7 +47,9 @@ function makeProxy(path: string[]): any {
 
       if (prop === "useQuery") {
         return (input?: unknown) => {
-          const failed = mockData[`${key}.error`] === true;
+          // `true` is a request that never got through; an Error is the server's own answer, with its code.
+          const failure = mockData[`${key}.error`];
+          const failed = failure === true || failure instanceof Error;
           const data = failed ? undefined : canned(key, input);
           return {
             data,
@@ -64,7 +66,7 @@ function makeProxy(path: string[]): any {
             isFetchedAfterMount: failed || data !== undefined,
             // Stays up while a failed query tries again, which isError doesn't.
             errorUpdateCount: failed ? 1 : 0,
-            error: failed ? new Error("The harness was told to fail this one.") : null,
+            error: failure instanceof Error ? failure : failed ? new Error("The harness was told to fail this one.") : null,
             // `mockData["events.list.onRefetch"] = () => ...` hears that it was asked again.
             refetch: () => {
               (mockData[`${key}.onRefetch`] as (() => void) | undefined)?.();

@@ -425,6 +425,11 @@ const BEFORE = {
     await page.getByRole("listitem").filter({ hasText: "Your governing purpose" }).getByRole("button", { name: "Write your own" }).click();
     await page.waitForTimeout(200);
   },
+  // The name is the steward's own words, so taking it out asks first.
+  "village-profile-take-out": async (page) => {
+    await page.getByRole("listitem").filter({ hasText: "Your village's name" }).getByRole("button", { name: "Take it out" }).click();
+    await page.getByText("Take this out for good?").waitFor({ timeout: 5_000 });
+  },
   "admin-village-profiles": async (page) => {
     await page.getByRole("button", { name: "See every project's profile" }).click();
     await page.getByRole("table").waitFor({ timeout: 5_000 });

@@ -15,9 +15,10 @@
  * kept or wrote carries its value; anything else is null or empty, which
  * tells Village OS to keep its own default. Links inside the card point only
  * at human needs the stewards kept, because Village OS links a seat, circle
- * or quest only to a human need the village has taken on. `status` lists
- * every decision and how it stands, so the importer can say what's still
- * open. `notes` carries the stewards' words for the decisions the founders
+ * or quest only to a human need the village has taken on. A role the stewards
+ * kept brings its circle with it, by name only, when that circle isn't among
+ * the ones they kept: a role has to sit somewhere. `status` lists every
+ * decision and how it stands, so the importer can say what's still open. `notes` carries the stewards' words for the decisions the founders
  * set by hand in Village OS (`lands: "note"` in shared/villageDecisions.ts).
  *
  * NO MONEY (Rye's call 6). No price, dues, land figure or amount appears here
@@ -83,13 +84,20 @@ export function toVillageFile(profile: VillageProfile, opts: { now?: Date; site?
 
   // Village OS links only to a human need the village has taken on: keep the links inside the kept human needs.
   const inScope = new Set((needs?.needs ?? []).map((n) => n.needKey));
+  const keptSeats = seats?.seats ?? [];
+  const keptCircles = [...(circles?.circles ?? [])];
+  for (const s of keptSeats) {
+    if (keptCircles.some((c) => c.circle === s.circle)) continue;
+    // Its name and nothing more: what it decides and the human needs it meets are still the stewards' to keep.
+    keptCircles.push({ circle: s.circle, label: s.circleLabel, needs: [], decidesOn: [], decidesBy: null, decidesByGloss: null, decidesByAnswers: [], startsWith: false });
+  }
   const card: VillageOsCard = {
     schema: VILLAGE_CARD_SCHEMA,
     needs: needs?.needs ?? [],
     variables: needs?.variables ?? {},
     needLinks: (circles?.needLinks ?? []).filter((l) => inScope.has(l.needKey)),
-    seats: (seats?.seats ?? []).map((s) => ({ ...s, needLinks: s.needLinks.filter((l) => inScope.has(l.needKey)) })),
-    circles: (circles?.circles ?? []).map((c) => ({ ...c, needs: c.needs.filter((n) => inScope.has(n)) })),
+    seats: keptSeats.map((s) => ({ ...s, needLinks: s.needLinks.filter((l) => inScope.has(l.needKey)) })),
+    circles: keptCircles.map((c) => ({ ...c, needs: c.needs.filter((n) => inScope.has(n)) })),
     decisions: decisions?.decisions ?? { together: [], how: null, agreement: null },
     entry: text("membership.entry"),
     quests: (quests?.quests ?? []).map((q) => ({ ...q, need: q.need && inScope.has(q.need) ? q.need : null })),

@@ -28,6 +28,7 @@ import {
   VILLAGE_OS_REPO_URL,
   VILLAGE_OS_SETUP_PROMPT_URL,
   VILLAGE_OS_STARTER_KIT_URL,
+  CONSENT_DRAFT_VERSION,
   hostingRequestInput,
 } from "@shared/villageOsOffer";
 
@@ -312,7 +313,7 @@ describe.skipIf(skipIfNoDb)("village os: hosting requests against the database",
       preferredAddress: "riverbend-village",
       tagline: "Come walk the swales",
       circleInterest: 0,
-      consentDraft: 1,
+      consentDraft: CONSENT_DRAFT_VERSION,
       consentHosting: 1,
       status: "requested",
     });
@@ -361,6 +362,11 @@ describe.skipIf(skipIfNoDb)("village os: hosting requests against the database",
     expect(riverbend!.seed.tagline).toBe("Come walk the swales");
     expect(riverbend!.seed.gaps).toEqual(["what members are called", "what its gratitude or credits are called"]);
     expect(riverbend!).not.toHaveProperty("consentDraft");
+    expect(riverbend!.agreedTo).toBe("everything");
+    // A founder who ticked the first wording agreed to the application only, and the queue says so.
+    const db = (await getDb())!;
+    await db.update(villageOsRequests).set({ consentDraft: 1 }).where(inArray(villageOsRequests.applicationId, [accepted]));
+    expect((await admin().villageOs.adminQueue()).find((r) => r.applicationId === accepted)!.agreedTo).toBe("application");
 
     const stewarded = queue.find((r) => r.applicationId === othersAccepted);
     expect(stewarded!.seed.gaps).toContain("how it decides");

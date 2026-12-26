@@ -122,6 +122,8 @@ import { SessionSubmissions } from "@/components/profile/SessionSubmissions";
 import { SessionBoardExport } from "@/components/admin/SessionBoardExport";
 import { Toaster } from "@/components/ui/sonner";
 import VillageProfile from "@/pages/VillageProfile";
+import VillageOsHost from "@/pages/VillageOsHost";
+import { applicationToVillageSeed } from "@shared/villageOsOffer";
 import { AdminVillageProfiles } from "@/components/admin/AdminVillageProfiles";
 import { buildProfile, type ProfileSources } from "@shared/projectProfile";
 import { toVillageFile } from "@shared/villageFile";
@@ -1277,7 +1279,7 @@ const PROFILE_FIXTURE = (() => {
   const profile = buildProfile(PROFILE_SOURCES);
   return {
     profile,
-    claimable: [{ cardId: 88, week: 2, name: "Green Gulch", answers: 4, why: "yours" as const }],
+    claimable: [{ cardId: 88, week: 2, name: "Green Gulch", things: 4, why: "yours" as const }],
     claimed: [{ cardId: 21, week: 2, name: "Green Gulch Land Trust" }],
     applicationStatus: "approved",
     file: toVillageFile(profile, { now: new Date("2026-10-21T20:00:00Z") }),
@@ -4098,6 +4100,64 @@ export const STORIES: Record<string, Story> = {
     title: "Your Village OS 1.0: writing your own answer",
     setup: PROFILE_SETUP,
     render: () => <VillageProfile />,
+  },
+
+  /** The question before a steward's own words are taken out for good. */
+  "village-profile-take-out": {
+    title: "Your Village OS 1.0: taking your own words out",
+    setup: PROFILE_SETUP,
+    render: () => <VillageProfile />,
+  },
+
+  /** Somebody on the team who isn't one of the project's stewards. */
+  "village-profile-not-yours": {
+    title: "Your Village OS 1.0: opened by somebody who isn't a steward",
+    setup: () => {
+      PROFILE_SETUP();
+      mockData["villageProfile.mine"] = { projects: [] };
+      mockData["villageProfile.get.error"] = Object.assign(new Error("Only this project's stewards can open its Village profile."), { data: { code: "FORBIDDEN" } });
+      window.history.replaceState(null, "", `${window.location.pathname}?a=63${window.location.hash}`);
+    },
+    render: () => <VillageProfile />,
+  },
+
+  /** Signed in with no Season 2 project of their own. */
+  "village-profile-none": {
+    title: "Your Village OS 1.0: no project under this account",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["villageProfile.mine"] = { projects: [] };
+    },
+    render: () => <VillageProfile />,
+  },
+
+  /** Ask us to host your village: the form with its two consents, and the admin queue with both wordings in it. */
+  "village-os-host": {
+    title: "/village-os/host: the form and the admin queue",
+    theme: "dark",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["villageOs.offer"] = { membershipUrl: null };
+      mockData["villageOs.eligibility"] = {
+        signedIn: true,
+        isAdmin: true,
+        applications: [{ id: 63, projectName: "Green Gulch Land Trust", accepted: true }],
+        requests: [{ id: 5, applicationId: 63, villageName: "Green Gulch", status: "requested", createdAt: "2026-12-26T18:00:00Z" }],
+      };
+      const asked = {
+        userId: 7, preferredAddress: "green-gulch", ownDomain: "greengulch.example", country: "United States", timeZone: "America/Los_Angeles",
+        language: null, memberWord: "Gulcher", currencyName: null, tagline: null, circleInterest: true, status: "requested" as const, adminNote: null,
+      };
+      const seed = applicationToVillageSeed(
+        { projectName: "Green Gulch Land Trust", location: "Marin, California", country: "United States", vision: "A land trust for twelve families", governanceApproach: "Consent in a weekly circle" },
+        { villageName: "Green Gulch", memberWord: "Gulcher" },
+      );
+      mockData["villageOs.adminQueue"] = [
+        { ...asked, id: 5, applicationId: 63, projectName: "Green Gulch Land Trust", villageName: "Green Gulch", agreedTo: "everything", createdAt: "2026-12-26T18:00:00Z", updatedAt: "2026-12-26T18:00:00Z", seed },
+        { ...asked, id: 4, applicationId: 64, projectName: "Casa Semilla", villageName: "Semilla", agreedTo: "application", createdAt: "2026-10-08T04:43:00Z", updatedAt: "2026-10-08T04:43:00Z", seed: { ...seed, villageName: "Semilla" } },
+      ];
+    },
+    render: () => <div className="-m-6"><VillageOsHost /></div>,
   },
 
   /** Admin > Events: every project's profile at a glance, after "See every project's profile". Light theme. */

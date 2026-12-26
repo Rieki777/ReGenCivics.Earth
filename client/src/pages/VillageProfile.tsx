@@ -12,15 +12,15 @@
  * admin reading any. Every decision row lives at module scope with its own
  * draft state, so typing in one field never re-renders the page.
  */
-import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "wouter";
-import { Check, Circle, Clock, Download, Copy, RotateCcw } from "lucide-react";
+import { Check, Circle, Clock, Download, Copy, X } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { SEO } from "@/components/SEO";
-import { sessionBoardHref } from "@shared/sessionBoard";
+import { FIRST_BOARD_WEEK, sessionBoardHref } from "@shared/sessionBoard";
 import { CAP_KEEP_DEFAULT, VILLAGE_MODULES, decisionsOf, firstWeek, villageDecision, type VillageDecision } from "@shared/villageDecisions";
 import { STATUS_COPY, type DecisionState } from "@shared/projectProfile";
 import { villageFileName, villageFileText, type VillageFile } from "@shared/villageFile";
@@ -30,7 +30,7 @@ export const VILLAGE_PROFILE_PATH = "/apply/village";
 export const VILLAGE_PROFILE_COPY = {
   title: "Your Village OS 1.0",
   lede: "Everything your project has said, on your application and on every weekly board, gathered into the decisions your Village OS launches with.",
-  howKeep: "Anyone can answer for any project on a board, so board answers wait here as suggestions. \"Keep this\" makes one your stewards' own answer and puts it in your 1.0 file. \"Undo\" takes it back out.",
+  howKeep: "Anyone can answer for any project on a board, so board answers wait here as suggestions. \"Keep this\" makes one your stewards' own answer and puts it in your 1.0 file. \"Take it out\" removes it from the file again.",
   ready: "{ready} of {total} launch decisions ready",
   readyHint: "These are the launch decisions your stewards make.",
   stillOpen: "Still open for launch:",
@@ -52,27 +52,36 @@ export const VILLAGE_PROFILE_COPY = {
   keepNew: "Keep the new version",
   write: "Write your own",
   change: "Change",
-  undo: "Undo",
+  takeOut: "Take it out",
+  takeOutAsk: "Take this out for good? We don't keep a copy of it.",
+  takeOutNo: "Leave it in",
+  takenOut: "Taken out. It's no longer in your 1.0 file.",
   save: "Save",
   cancel: "Cancel",
   saved: "Saved.",
-  changed: "The boards have moved on since you kept this.",
-  gone: "This isn't on the boards any more. What you kept stays yours until you undo it.",
+  changed: "What your project says has changed since you kept this.",
+  gone: "Your project's pages don't say this any more. What you kept stays yours until you take it out.",
   kept: "What you kept:",
-  nowOnBoards: "Now on the boards:",
+  now: "What it says now, {from}:",
   onBoard: "Change it on the board",
+  toBoard: "Answer it on the board",
+  onApplication: "Change it on your application",
+  toApplication: "Add it on your application",
   weekAsks: "Week {week} asks this",
+  applicationAsks: "Your application asks this",
   keepCap: "Keep Village OS's 10,000 for now",
-  capNumber: "Our own number each lunar cycle",
+  capNumber: "Our own number for each token, each lunar cycle",
   wordsCount: "{n} words. Village OS asks for at least 80.",
   startTitle: "Where you started, in Week 2",
   pick: "Choose one",
   needed: "Needed to launch",
   signIn: "Sign in to see your project's Village OS 1.0.",
-  none: "Your Village profile opens once your project has applied to Season 2. Each project's stewards can open theirs here.",
+  none: "We couldn't find a Season 2 project under your account. If your project applied from someone else's account, ask that person to open this page with you, or write to us. If it hasn't applied yet, start here.",
+  notYours: "Only this project's stewards can open its Village profile. If you're part of the team, ask the person who applied to open it with you, or write to us.",
   apply: "Apply to Season 2",
+  writeToUs: "Write to us",
   choose: "Your projects",
-  admin: "You're reading this as an admin.",
+  admin: "You're reading this as an admin. Anything you keep or write here counts as this project's own answer.",
   loading: "Loading your Village OS 1.0...",
   failed: "That didn't save. Try again.",
 } as const;
@@ -100,6 +109,7 @@ function StatusChip({ state, decision }: { state: DecisionState; decision: Villa
   const week = firstWeek(decision);
   const words =
     state.status === "suggested" ? `${STATUS_COPY.suggested}${state.from ? ` · ${state.from}` : ""}`
+    : state.status === "open" && decision.changedOn === "application" ? `${STATUS_COPY.open} · ${VILLAGE_PROFILE_COPY.applicationAsks}`
     : state.status === "open" && week != null ? `${STATUS_COPY.open} · ${fill(VILLAGE_PROFILE_COPY.weekAsks, { week })}`
     : STATUS_COPY[state.status];
   const look =
@@ -215,13 +225,24 @@ function DecisionEditor({ decision, state, actions, onDone, describedBy }: { dec
   );
 }
 
+/** "What it says now, from your application:", naming the page the words come from. */
+const nowLine = (from: string | null) =>
+  fill(VILLAGE_PROFILE_COPY.now, { from: from ? from.charAt(0).toLowerCase() + from.slice(1) : "on your project's pages" });
+
 /** One decision: what it is, how it stands, its answer or suggestion, and what a steward can do. */
 function DecisionRow({ state, actions, weeks }: { state: DecisionState; actions: Actions; weeks: number[] }) {
   const decision = villageDecision(state.key);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
+  /** The question before an answer that can't come back is taken out. */
+  const [asking, setAsking] = useState(false);
   const id = useId();
   const opener = useRef<HTMLButtonElement | null>(null);
+  const takeOutButton = useRef<HTMLButtonElement | null>(null);
+  const leaveInButton = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (asking) leaveInButton.current?.focus();
+  }, [asking]);
   if (!decision) return null;
   const closeEditor = () => {
     setEditing(false);
@@ -232,7 +253,12 @@ function DecisionRow({ state, actions, weeks }: { state: DecisionState; actions:
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const isBlock = decision.kind === "block";
-  const boardWeek = [...decision.weeks].reverse().find((w) => weeks.includes(w)) ?? decision.weeks[decision.weeks.length - 1];
+  // The latest board that asks this and holds this project's answers; with none yet, the first week that asks, the one the chip names.
+  const boardWeek = [...decision.weeks].reverse().find((w) => weeks.includes(w)) ?? firstWeek(decision);
+  const fromApplication = decision.changedOn === "application";
+  const said = state.stored != null || state.suggestion != null;
+  // Words a steward typed, or a kept version the pages no longer show, are gone once they're taken out.
+  const cantComeBack = state.changed || (state.stored?.how === "answered" && (decision.kind === "text" || decision.kind === "longtext"));
   const busy = actions.busy === decision.key;
   const run = async (fn: () => Promise<Outcome>) => {
     setError("");
@@ -240,6 +266,16 @@ function DecisionRow({ state, actions, weeks }: { state: DecisionState; actions:
     if (!r.ok) setError(r.message);
   };
   const keep = () => state.stamp && run(() => actions.confirm(decision.key, state.stamp!));
+  const takeOut = async () => {
+    setAsking(false);
+    await run(() => actions.clear(decision.key));
+    // The button that was pressed leaves with the answer; the row's own editor button is the nearest thing left.
+    requestAnimationFrame(() => opener.current?.focus());
+  };
+  const leaveIn = () => {
+    setAsking(false);
+    requestAnimationFrame(() => takeOutButton.current?.focus());
+  };
   const describedBy = [headingId, decision.hint ? hintId : ""].filter(Boolean).join(" ");
   return (
     <li className="grid gap-2 border-t border-[#1a472a]/15 py-4 first:border-t-0 first:pt-0">
@@ -258,7 +294,7 @@ function DecisionRow({ state, actions, weeks }: { state: DecisionState; actions:
           <Lines lines={state.lines} />
           {state.suggestionLines.length > 0 && (
             <>
-              <p className={`text-sm font-semibold ${ink}`}>{VILLAGE_PROFILE_COPY.nowOnBoards}</p>
+              <p className={`text-sm font-semibold ${ink}`}>{nowLine(state.from)}</p>
               <Lines lines={state.suggestionLines} />
             </>
           )}
@@ -282,15 +318,27 @@ function DecisionRow({ state, actions, weeks }: { state: DecisionState; actions:
               {state.status === "yours" ? VILLAGE_PROFILE_COPY.change : VILLAGE_PROFILE_COPY.write}
             </button>
           )}
-          {isBlock && boardWeek != null && (
-            <Link href={sessionBoardHref(Math.max(2, boardWeek))} className={quiet} aria-describedby={headingId}>{VILLAGE_PROFILE_COPY.onBoard}</Link>
+          {isBlock && fromApplication && (
+            <Link href="/apply/status" className={quiet} aria-describedby={headingId}>{said ? VILLAGE_PROFILE_COPY.onApplication : VILLAGE_PROFILE_COPY.toApplication}</Link>
           )}
-          {state.status === "yours" && (
-            <button type="button" className={quiet} disabled={busy} aria-describedby={headingId} onClick={() => void run(() => actions.clear(decision.key))}>
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              {VILLAGE_PROFILE_COPY.undo}
+          {isBlock && !fromApplication && boardWeek != null && (
+            <Link href={sessionBoardHref(Math.max(FIRST_BOARD_WEEK, boardWeek))} className={quiet} aria-describedby={headingId}>{said ? VILLAGE_PROFILE_COPY.onBoard : VILLAGE_PROFILE_COPY.toBoard}</Link>
+          )}
+          {state.status === "yours" && !asking && (
+            <button ref={takeOutButton} type="button" className={quiet} disabled={busy} aria-describedby={headingId} onClick={() => (cantComeBack ? setAsking(true) : void takeOut())}>
+              <X className="h-4 w-4" aria-hidden="true" />
+              {VILLAGE_PROFILE_COPY.takeOut}
             </button>
           )}
+        </div>
+      )}
+      {asking && !editing && (
+        <div role="group" aria-labelledby={`${id}-ask`} className="grid gap-3 rounded-lg border-2 border-[#7a4a0c] bg-[#fdf3e3] p-3">
+          <p id={`${id}-ask`} className="text-sm font-semibold text-[#5c3708]">{VILLAGE_PROFILE_COPY.takeOutAsk}</p>
+          <div className="flex flex-wrap gap-3">
+            <button ref={leaveInButton} type="button" className={quiet} aria-describedby={`${id}-ask`} onClick={leaveIn}>{VILLAGE_PROFILE_COPY.takeOutNo}</button>
+            <button type="button" className={primary} disabled={busy} aria-describedby={`${id}-ask`} onClick={() => void takeOut()}>{VILLAGE_PROFILE_COPY.takeOut}</button>
+          </div>
         </div>
       )}
     </li>
@@ -334,7 +382,7 @@ function FileBox({ file, project }: { file: VillageFile; project: string }) {
 
 type ProfileData = {
   profile: { applicationId: number; name: string; weeks: number[]; decisions: DecisionState[]; launch: { total: number; ready: number; open: string[] }; start: { phase: string | null; whereNow: string | null; nextMove: string | null; pains: string[]; opps: string[] } | null; card: { from: { project: string } } };
-  claimable: { cardId: number; week: number; name: string; answers: number; why: "name" | "yours" }[];
+  claimable: { cardId: number; week: number; name: string; things: number; why: "name" | "yours" }[];
   claimed: { cardId: number; week: number; name: string }[];
   file: VillageFile;
 };
@@ -376,7 +424,7 @@ export function VillageProfileView({ data, actions, onClaim, onGiveBack, admin }
               {claimable.map((c) => (
                 <li key={c.cardId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1a472a]/20 px-3 py-2">
                   <span id={`vp-card-${c.cardId}`} className={`text-sm ${ink}`}>
-                    <b>Week {c.week}: {c.name}</b> · {c.answers} {c.answers === 1 ? "answer" : "answers"} · {VILLAGE_PROFILE_COPY.claimWhy[c.why]}
+                    <b>Week {c.week}: {c.name}</b> · {c.things} {c.things === 1 ? "thing" : "things"} written on it · {VILLAGE_PROFILE_COPY.claimWhy[c.why]}
                   </span>
                   <button type="button" className={quiet} aria-describedby={`vp-card-${c.cardId}`} onClick={() => void onClaim(c.cardId)}>{VILLAGE_PROFILE_COPY.claim}</button>
                 </li>
@@ -461,7 +509,7 @@ export default function VillageProfile() {
     busy,
     confirm: (key, seen) => (applicationId ? run(key, () => confirm.mutateAsync({ applicationId, key, seen })) : Promise.resolve({ ok: false, message: VILLAGE_PROFILE_COPY.failed })),
     answer: (key, value) => (applicationId ? run(key, () => answer.mutateAsync({ applicationId, key, value })) : Promise.resolve({ ok: false, message: VILLAGE_PROFILE_COPY.failed })),
-    clear: (key) => (applicationId ? run(key, () => clear.mutateAsync({ applicationId, key })) : Promise.resolve({ ok: false, message: VILLAGE_PROFILE_COPY.failed })),
+    clear: (key) => (applicationId ? run(key, () => clear.mutateAsync({ applicationId, key }), VILLAGE_PROFILE_COPY.takenOut) : Promise.resolve({ ok: false, message: VILLAGE_PROFILE_COPY.failed })),
   };
   const onClaim = async (cardId: number) => {
     if (!applicationId) return;
@@ -499,11 +547,23 @@ export default function VillageProfile() {
   if (mine.isLoading || (applicationId && profile.isLoading)) return shell(<p className={soft}>{VILLAGE_PROFILE_COPY.loading}</p>);
   const missing = !applicationId && mine.unanswered ? mine : profile.unanswered ? profile : null;
   if (missing) return shell(<div className={card}><DidNotLoad query={missing}>Your village profile didn't load. What you kept is safe.</DidNotLoad></div>);
-  if (!applicationId || (profile.error && !profile.data)) {
+  if (!applicationId) {
     return shell(
       <div className={card}>
-        <p className={ink}>{profile.error?.message ?? VILLAGE_PROFILE_COPY.none}</p>
-        <Link href="/apply" className={`${primary} mt-3`}>{VILLAGE_PROFILE_COPY.apply}</Link>
+        <p className={ink}>{VILLAGE_PROFILE_COPY.none}</p>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <Link href="/apply" className={primary}>{VILLAGE_PROFILE_COPY.apply}</Link>
+          <Link href="/connect" className={quiet}>{VILLAGE_PROFILE_COPY.writeToUs}</Link>
+        </div>
+      </div>,
+    );
+  }
+  if (profile.error && !profile.data) {
+    // This project has applied already, so nothing here sends its people to apply again.
+    return shell(
+      <div className={card}>
+        <p className={ink}>{profile.error.data?.code === "FORBIDDEN" ? VILLAGE_PROFILE_COPY.notYours : profile.error.message}</p>
+        <Link href="/connect" className={`${primary} mt-3`}>{VILLAGE_PROFILE_COPY.writeToUs}</Link>
       </div>,
     );
   }

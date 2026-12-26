@@ -546,6 +546,8 @@ function ProjectDetailPanel({ applicationId, status }: { applicationId: number; 
     ["Governance approach", data.governanceApproach],
     ["Community engagement detail", data.communityEngagement],
     ["Time commitment", data.timeCommitment],
+    ["Funding needs", data.fundingNeeds],
+    ["Current funding", data.currentFunding],
     ["Team size", data.teamSize],
     ["Team description", data.teamDescription],
   ];

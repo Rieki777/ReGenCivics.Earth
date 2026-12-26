@@ -572,14 +572,36 @@ export const HOSTING_STATUS_LABEL: Record<HostingRequestStatus, string> = {
   withdrawn: "Withdrawn",
 };
 
+/**
+ * What a founder agrees we may use (Rye, 2026-12-26: "we'll use ANY
+ * information they give us to provide them the best experience").
+ *
+ * The request keeps WHICH words were ticked in `consentDraft`: 1 is the first
+ * wording, which named the Season 2 application's own fields and nothing else;
+ * 2 is this one. A founder who ticked 1 agreed to the application only, so the
+ * admin queue says so. New words that change what is agreed take the next
+ * number, never an old one.
+ */
+export const CONSENT_DRAFT_VERSION = 2;
 export const CONSENT_DRAFT_LINE =
-  "Draft my village from my Season 2 application: the project name, place, vision, land, team size, governance, practices and community answers.";
+  "Use any information we give ReGen Civics, now or later, to draft our village and give us the best experience you can. That includes our application, this request, our answers in the weekly sessions and our Village profile.";
+
+/** What a stored `consentDraft` agreed to. */
+export type DraftConsent = "none" | "application" | "everything";
+export function draftConsentOf(stored: number | null | undefined): DraftConsent {
+  if (!stored) return "none";
+  return stored >= 2 ? "everything" : "application";
+}
 export const CONSENT_HOSTING_LINE =
   "I understand the ReGen Civics team can read the settings and keys my village stores, that its data is kept with Railway in the United States, and that the software is in English today.";
 
 /* ---------------------------------------------------- the first draft */
 
-/** The application fields a first draft may read, and only these (named in the consent line). */
+/**
+ * The application fields the first-draft seed reads, and only these. They are
+ * the ones the first consent wording named, so the seed is inside what every
+ * founder agreed to, whichever wording they ticked.
+ */
 export const DRAFT_FIELDS = [
   "projectName",
   "location",
