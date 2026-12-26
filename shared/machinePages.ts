@@ -52,8 +52,9 @@ export function contractNote(version: number): string {
 }
 
 /**
- * A page's own description, as the server sends it in that page's head
- * (server/_core/vite.ts). Typed once here, and a test finds each one there, whole.
+ * A copy of each page's own description, the one the server sends in that
+ * page's head. The route table in server/_core/vite.ts holds the same words,
+ * and a test finds each one there, whole.
  */
 export const PAGE_DESCRIPTIONS = {
   "/seasons":
