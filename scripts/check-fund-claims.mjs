@@ -24,7 +24,8 @@
  *    this is a phrase gate, not a string list.
  *
  * 3. TRACTION NUMBERS on the summary surfaces crawlers and AI assistants read
- *    (llms files, index.html, crawler prose, structured data, meta, README).
+ *    (index.html, crawler prose, structured data, meta, README, and the
+ *    sources of the llms.txt files the server writes).
  *    Rye's ruling 2026-09-27: live counts stay in the admin metrics table until
  *    they are meaningful. A hardcoded "847 active players" is how the site came
  *    to claim eight times its real accounts.
@@ -105,8 +106,6 @@ export { G5_RULES };
 
 // ── 3. Traction numbers on summary surfaces ─────────────────────────────────
 export const SUMMARY_SURFACES = [
-  "client/public/llms.txt",
-  "client/public/llms-full.txt",
   "client/index.html",
   "server/_core/crawler-content.ts",
   "server/_core/crawler-season.ts",
@@ -114,12 +113,13 @@ export const SUMMARY_SURFACES = [
   "client/src/components/SEO.tsx",
   "server/_core/vite.ts",
   "README.md",
-  // The hub's llms.txt is generated: its source, and the modules that hold the
-  // words typed for it.
+  // Each llms.txt is written by the server when it is asked for, so no file
+  // holds its text. On this list: the hub's generator and the modules that
+  // hold the words typed for it, and United Planet's generator. Their tests
+  // pass every text they write through checkGeneratedText, below.
   "server/lib/llmsHub.ts",
   "shared/machinePages.ts",
   "shared/entities.ts",
-  // United Planet's llms.txt, robots.txt and sitemap are generated too.
   "server/lib/upMachineFiles.ts",
 ];
 
@@ -132,8 +132,6 @@ export const TRACTION_RULE = {
 // ── What is scanned ──────────────────────────────────────────────────────────
 const SEARCH_ROOTS = ["client/src", "server", "shared", ".claude/skills"];
 export const SEARCH_FILES = [
-  "client/public/llms.txt",
-  "client/public/llms-full.txt",
   // client/index.html carried a THIRD copy of the InvestmentFund schema,
   // hardcoded in the shell, so it shipped in the HTML of every route before
   // React mounted. The first version of this gate did not scan .html and

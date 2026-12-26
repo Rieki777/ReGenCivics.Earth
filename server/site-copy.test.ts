@@ -3,10 +3,11 @@
  * 2026-09-28) reaches every surface that describes it.
  *
  * The TypeScript surfaces import the strings, so they cannot drift. The static
- * ones cannot import anything: index.html's meta tags and Organization JSON-LD,
- * and the two llms files. Before the shared module, five files each kept a copy
- * of the site description and they had already drifted into three different
- * sentences, so the static copies are held to the module here.
+ * one cannot import anything: index.html's meta tags and its Organization
+ * JSON-LD. Before the shared module, five files each kept a copy of the site
+ * description and they had already drifted into three different sentences, so
+ * the static copy is held to the module here. The llms.txt the server writes
+ * imports the description, and a case below holds it to the file's summary.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -14,6 +15,8 @@ import { describe, expect, it } from "vitest";
 import { LOCAL_NEEDS, NEEDS_SECTION, SITE_DESCRIPTION, SITE_TAGLINE } from "@shared/siteCopy";
 import { segmentsFromLine } from "../client/src/components/HeroTypewriter";
 import { resolveCrawlerContent } from "./_core/crawler-content";
+import { unknownFacts } from "./lib/liveFacts";
+import { renderHubLlms } from "./lib/llmsHub";
 // @ts-expect-error plain .mjs module, typed loosely on purpose
 import { findG5 } from "../scripts/check-fund-claims.mjs";
 
@@ -84,10 +87,16 @@ describe("static surfaces carry the shared copy", () => {
     const org = blocks.flatMap((b) => (Array.isArray(b["@graph"]) ? b["@graph"] : [b])).find((n) => n["@type"] === "Organization");
     expect(org?.description).toBe(SITE_DESCRIPTION);
   });
+});
 
-  it("the llms files open with the tagline", () => {
-    expect(read("client/public/llms.txt")).toContain(SITE_TAGLINE);
-    expect(read("client/public/llms-full.txt")).toContain(SITE_TAGLINE);
+describe("the llms.txt the server writes", () => {
+  it("opens with the site's description as its one-line summary", () => {
+    // The summary is the same whatever the live state is, so the file with
+    // nothing read stands for every state here.
+    const lines = renderHubLlms(unknownFacts(), new Date("2026-12-23T12:00:00Z")).split("\n");
+    expect(lines[0].startsWith("# ")).toBe(true);
+    expect(lines.slice(1, 3)).toEqual(["", `> ${SITE_DESCRIPTION}`]);
+    expect(lines.filter((line) => line.startsWith("> "))).toHaveLength(1);
   });
 });
 

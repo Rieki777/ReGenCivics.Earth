@@ -16,8 +16,7 @@
  *
  * Side outputs:
  *   - dist/sitemap.xml gets one <url> entry per post if missing.
- *   - dist/llms.txt gets enumerated post URLs under a "## Blog posts"
- *     section so the LLM index reflects every article.
+ *   - dist/feed.xml is written with every post, newest first.
  *
  * Markdown -> HTML uses a small inline converter sufficient for the
  * project's blog content (headings, paragraphs, bold/italic, links,
@@ -318,7 +317,7 @@ function buildPostHtml(shell, post) {
     );
 }
 
-// ---------- Sitemap + llms.txt updates ----------
+// ---------- Sitemap update ----------
 function ensureSitemap(posts) {
   const sitemapPath = join(DIST_DIR, "sitemap.xml");
   if (!existsSync(sitemapPath)) {
@@ -336,25 +335,6 @@ function ensureSitemap(posts) {
   }
   if (added) writeFileSync(sitemapPath, xml);
   console.log(`[prerender-blog] sitemap: +${added} blog entries`);
-}
-
-function ensureLlmsIndex(posts) {
-  const llmsPath = join(DIST_DIR, "llms.txt");
-  if (!existsSync(llmsPath)) return;
-  let txt = readFileSync(llmsPath, "utf8");
-  const marker = "## Blog posts";
-  const lines = posts.map((p) => `- [${p.title}](${SITE}/blog/${p.slug})`).join("\n");
-  if (txt.includes(marker)) {
-    // Replace the section body up to the next ## heading.
-    txt = txt.replace(
-      new RegExp(`${marker}[\\s\\S]*?(?=\\n## |$)`),
-      `${marker}\n${lines}\n`,
-    );
-  } else {
-    txt = `${txt.trimEnd()}\n\n${marker}\n${lines}\n`;
-  }
-  writeFileSync(llmsPath, txt);
-  console.log(`[prerender-blog] llms.txt: indexed ${posts.length} posts`);
 }
 
 // ---------- RSS feed ----------
@@ -430,7 +410,6 @@ async function main() {
   console.log(`[prerender-blog] wrote ${posts.length} prerendered posts under dist/blog/`);
 
   ensureSitemap(posts);
-  ensureLlmsIndex(posts);
   ensureFeed(posts);
 }
 

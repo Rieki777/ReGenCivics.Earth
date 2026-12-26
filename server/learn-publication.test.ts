@@ -7,11 +7,16 @@
  * ship. Both are drift, which is the failure mode this project keeps hitting
  * (llms.txt named a ninth form of capital the product does not have for a
  * month, and nothing failed).
+ *
+ * llms.txt is written by the server when it is asked for, so the check on it
+ * reads what the generator writes.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { LEARN_ARTICLES, LEARN_SLUGS, parseInline } from "@shared/learnContent";
+import { unknownFacts } from "./lib/liveFacts";
+import { renderHubLlms } from "./lib/llmsHub";
 
 const root = resolve(__dirname, "..");
 const read = (p: string) => readFileSync(resolve(root, p), "utf8");
@@ -80,7 +85,11 @@ describe("Learn links resolve to real routes", () => {
 
 describe("published indexes list every Learn page", () => {
   it("llms.txt links every article and the hub", () => {
-    const txt = read("client/public/llms.txt");
+    // The server writes the file when it is asked (server/lib/llmsHub.ts).
+    // Learn is listed the same way whatever the live state is, so the file
+    // with nothing read stands for every state here, and
+    // server/llmsHub.test.ts holds the list in each of them.
+    const txt = renderHubLlms(unknownFacts(), new Date("2026-12-23T12:00:00Z"));
     expect(txt).toContain("https://regencivics.earth/learn)");
     for (const slug of LEARN_SLUGS) {
       expect(txt, `llms.txt is missing /learn/${slug}`).toContain(

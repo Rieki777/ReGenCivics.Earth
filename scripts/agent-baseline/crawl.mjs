@@ -188,7 +188,6 @@ async function probe(base, path) {
 // phase 4 backlog; present ones are already-done work the spec assumed was not.
 const WELL_KNOWN = [
   "/llms.txt",
-  "/llms-full.txt",
   "/robots.txt",
   "/sitemap.xml",
   "/feed.xml",
