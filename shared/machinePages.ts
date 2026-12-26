@@ -15,7 +15,7 @@ import { APPLICATION_TIME_LINE } from "./applicationWindow";
 import { CONTRIBUTOR_DOOR } from "./crowdpoolCopy";
 import { INTEROP_CIRCLE_TITLE } from "./interopCircle";
 import { LIVE_PAUSE_NOTICE, LIVE_SERIES_LABEL } from "./livePause";
-import { NETWORK_GAMES_FEED_PATH } from "./networkRegistry";
+import { FEDERATION_FEED_PATH, NETWORK_GAMES_FEED_PATH } from "./networkRegistry";
 import { VILLAGE_OS_HEAD, VILLAGE_OS_OFFER, VILLAGE_OS_PATH, servedLines } from "./villageOsOffer";
 
 // ── Sentences the file says in its own voice ─────────────────────────────────
@@ -57,6 +57,8 @@ export function contractNote(version: number): string {
  * and a test finds each one there, whole.
  */
 export const PAGE_DESCRIPTIONS = {
+  "/land": "Regenerative land projects healing soils, communities, and bioregions.",
+  "/map": "Explore a living map of regenerative land projects and organizations across the globe.",
   "/seasons":
     "The ReGen Civics year turns through four seasons: land projects design their games in winter, crowdpool in spring, build on the land in summer, and rest in fall.",
   "/schedule": "ReGen Civics community sessions: the dates of any ahead, and recordings of past ones, free to watch.",
@@ -134,8 +136,11 @@ export const HUB_PAGES: readonly HubPage[] = [
   { section: "pages", path: "/connect", label: "Write to us", note: CONNECT_NOTE },
   { section: "pages", path: "/game", label: "The Infinite Game" },
   { section: "pages", path: "/quest", label: "Quests" },
+  { section: "pages", path: "/bounties", label: "Bounties" },
   { section: "pages", path: "/season2", label: "Season 2" },
   { section: "pages", path: "/apply", label: "Apply as a land project", note: APPLICATION_TIME_LINE },
+  { section: "pages", path: "/land", label: "Land projects", note: PAGE_DESCRIPTIONS["/land"] },
+  { section: "pages", path: "/map", label: "Regenerative Land Map", note: PAGE_DESCRIPTIONS["/map"] },
   { section: "pages", path: "/seasons", label: "The ReGen Civics Year", note: PAGE_DESCRIPTIONS["/seasons"] },
   { section: "pages", path: "/schedule", label: "Schedule", note: PAGE_DESCRIPTIONS["/schedule"] },
   { section: "pages", path: LIVE_PAUSE_NOTICE.recordingsHref, label: LIVE_PAUSE_NOTICE.recordingsLabel },
@@ -166,6 +171,7 @@ export const HUB_PAGES: readonly HubPage[] = [
  * calendar of every session for the day all three read off.
  */
 export const FEED_LINKS = {
+  projects: { path: FEDERATION_FEED_PATH, label: "Land projects, as JSON" },
   networkGames: { path: NETWORK_GAMES_FEED_PATH, label: "Network of games, as JSON" },
   contract: { path: "/api/trpc/meta.contract", label: "Crowdpool data contract version, as JSON" },
   blogFeed: { path: "/feed.xml", label: "Blog feed, as RSS" },
@@ -191,7 +197,7 @@ export const FEED_LINKS = {
  * Listed pages that carry no words yet for a reader without JavaScript. A
  * page that has gained words leaves this list.
  */
-export const NO_WORDS_YET: readonly string[] = ["/recordings", "/blog", "/interop-sessions"];
+export const NO_WORDS_YET: readonly string[] = ["/map", "/recordings", "/blog", "/interop-sessions"];
 
 /** A post whose address holds one of these words is left out of a machine file until its address changes. */
 export const HELD_SLUG_WORDS: readonly string[] = ["invest"];

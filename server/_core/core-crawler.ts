@@ -50,6 +50,9 @@ const CHURCH = {
  * Church, not Organization. schema.org/Church is a subtype of PlaceOfWorship,
  * which is what this is. The client constant said Organization, which is true
  * of every incorporated body on earth and therefore says nothing.
+ *
+ * No `sameAs`: it says two addresses are one thing, and regencivics.earth is
+ * the platform's, which is not the church (COOP.entities in shared/fund.ts).
  */
 export const CHURCH_JSONLD: Record<string, unknown> = {
   "@context": "https://schema.org",
@@ -60,7 +63,6 @@ export const CHURCH_JSONLD: Record<string, unknown> = {
   description: CHURCH.description,
   foundingDate: "2026",
   taxID: "42-3198293",
-  sameAs: ["https://regencivics.earth"],
 };
 
 export interface CorePage {
@@ -148,6 +150,20 @@ export const CORE_PAGES: Record<string, CorePage> = {
   ),
 };
 
+/** A request path the way the church's pages are keyed: no query, no slash at the end. */
+const corePath = (reqPath: string): string => (reqPath || "/").split("?")[0]!.replace(/\/+$/, "") || "/";
+
+/** Pages of the church's app that have no words here: the two a person comes to after giving. */
+const CORE_PAGES_WITHOUT_WORDS: readonly string[] = ["/donate/thank-you", "/donate/reconciliation"];
+
+/** Every page the church's app has (client/src/pages/core/CoreApp.tsx; server/core-crawler.test.ts holds the two together). */
+export const CORE_ROUTES: readonly string[] = [...Object.keys(CORE_PAGES), ...CORE_PAGES_WITHOUT_WORDS];
+
+/** Whether the church has a page at this address. */
+export function isCorePage(reqPath: string): boolean {
+  return CORE_ROUTES.includes(corePath(reqPath));
+}
+
 /**
  * The crawler entry for a path on the church host, or null.
  *
@@ -156,7 +172,7 @@ export const CORE_PAGES: Record<string, CorePage> = {
  * reads as a real page to the one reader that cannot tell.
  */
 export function getCorePageContent(reqPath: string): (CorePage & { jsonld: Record<string, unknown> }) | null {
-  const clean = (reqPath || "/").split("?")[0]!.replace(/\/+$/, "") || "/";
+  const clean = corePath(reqPath);
   const found = CORE_PAGES[clean];
   if (!found) return null;
   return { ...found, jsonld: CHURCH_JSONLD };

@@ -11,7 +11,7 @@ import { fileURLToPath } from "url";
 import { createServer as createViteServer } from "vite";
 import viteConfig from "../../vite.config";
 import { resolveCrawlerContent, escapeHtml, wrapForInjection, type CrawlerContent } from "./crawler-content";
-import { isCoreHost, getCorePageContent } from "./core-crawler";
+import { isCoreHost, isCorePage, getCorePageContent } from "./core-crawler";
 import { applyUpShell, getUpPageContent, UP_OG_IMAGE } from "./up-crawler";
 import { upUpgradeShare } from "../lib/upUpgradeShare";
 import { startUpWords, upWordsForPage } from "../lib/upWords";
@@ -24,6 +24,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { isBareRoute } from "@shared/bareRoutes";
 import { isUpPage, upPageIsPersonal } from "@shared/upMeta";
 import { upAppPath, isUpHostname, UP_ORIGIN, UP_PATH_BASE } from "@shared/upRoutes";
+import { CORE_SITE_URL } from "@shared/villageOsOffer";
 import { LEARN_SLUGS } from "@shared/learnContent";
 import { matchesAppRoute } from "@shared/appRoutes";
 import { firstPictureTag } from "@shared/firstPictures";
@@ -465,7 +466,11 @@ export function serveStatic(app: Express, buildDir?: string) {
   // first so crawlers and LLMs see article body, BlogPosting JSON-LD,
   // canonical URL, and OG tags in the initial response. The SPA bundle
   // hydrates on top of the prerendered shell so React routing still works.
+  //
+  // The blog is the hub's. On United Planet's host a post is no page, and on
+  // the church's the handler below leads to its address here.
   app.get(/^\/blog\/([a-z0-9-]+)\/?$/i, (req, res, next) => {
+    if (isUpHostname(req.headers.host) || isCoreHost(req.headers.host)) return next();
     const slug = req.params[0];
     const filePath = path.resolve(distPath, "blog", slug, "index.html");
     if (!fs.existsSync(filePath)) return next();
@@ -508,6 +513,7 @@ export function serveStatic(app: Express, buildDir?: string) {
 
     // Find the best matching route (longest prefix match)
     const reqPath = _req.originalUrl.split("?")[0].replace(/\/$/, "") || "/";
+    const onCoreHost = isCoreHost(_req.headers.host);
     let meta = DEFAULT_META;
     let bestLen = 0;
     for (const [route, routeMeta] of Object.entries(ROUTE_META)) {
@@ -558,16 +564,27 @@ export function serveStatic(app: Express, buildDir?: string) {
     // whole point of server-rendering the church was defeated by the status
     // line. Measured on production after it shipped, and invisible in the diff
     // because this code was never touched by the change that caused it.
-    const coreRoute = isCoreHost(_req.headers.host) && getCorePageContent(reqPath) !== null;
+    //
+    // And only the church's pages are real there. Until 2026-12-26 every hub
+    // address answered 200 on this host with the hub's words, /fund with
+    // twelve hundred about the cooperative, while the church's app drew "not
+    // found". Such an address now leads to the page it names.
+    if (onCoreHost && !isCorePage(reqPath) && reqPath !== "/404" && matchesAppRoute(reqPath)) {
+      const query = _req.originalUrl.includes("?") ? _req.originalUrl.slice(_req.originalUrl.indexOf("?")) : "";
+      // An hour, so the church can have a page of that name one day.
+      res.setHeader("Cache-Control", "public, max-age=3600");
+      res.redirect(301, `${BASE_URL}${reqPath}${query}`);
+      return;
+    }
     // The United Planet app (ADR-81) answers on up.* hosts and under /up, from
     // its own route table, so its pages are real routes too. There, only those
     // are: until 2026-12-23 up.regencivics.earth/fund, or a Quest nobody has,
     // answered 200 and asked to be indexed as a page of United Planet's.
-    const upPath = upAppPath(_req.headers.host, reqPath);
+    const upPath = onCoreHost ? null : upAppPath(_req.headers.host, reqPath);
     const upUpgrade = upPath !== null ? await upUpgradeShare(upPath) : null;
     const unknownRoute = upPath !== null
       ? !isUpPage(upPath) || upUpgrade === "missing"
-      : !coreRoute && !matchesAppRoute(reqPath);
+      : onCoreHost ? !isCorePage(reqPath) : !matchesAppRoute(reqPath);
     // The app draws its own "page not found" screen at /404, so the route is
     // in the app's table. As an address it is a page that does not exist, and
     // it says so in its status line like any other.
@@ -578,7 +595,9 @@ export function serveStatic(app: Express, buildDir?: string) {
     // Unknown Learn slugs point at the hub, which is the real page for that
     // space; anything else points at the site root.
     // A UP page is the same page on both its addresses, and names the up. one.
-    const siteOrigin = upPath !== null ? UP_ORIGIN : BASE_URL;
+    // A church page names the church's. Until 2026-12-26 each named an address
+    // on the hub, where all but the home page are 404s.
+    const siteOrigin = upPath !== null ? UP_ORIGIN : onCoreHost ? CORE_SITE_URL : BASE_URL;
     const sitePath = upPath ?? reqPath;
     const canonical = unknownLearnSlug
       ? `${BASE_URL}/learn`
@@ -618,7 +637,11 @@ export function serveStatic(app: Express, buildDir?: string) {
     // resolveCrawlerContent keys on path alone, so `core.…/` and `regencivics
     // .earth/` resolved to the same entry by construction. Host is part of the
     // key now, and it has to be checked first or `/` collides immediately.
-    const corePage = isCoreHost(_req.headers.host) ? getCorePageContent(reqPath) : null;
+    const corePage = onCoreHost ? getCorePageContent(reqPath) : null;
+    // A church page with no words here, or an address the church doesn't have,
+    // goes by the church's own name.
+    const church = onCoreHost && !corePage ? getCorePageContent("/") : null;
+    if (church) meta = { ...meta, title: church.title, description: church.description };
     // One read, so the prose, the first paint and the app all show the same words.
     const upWords = upPath !== null ? await upWordsForPage() : null;
     const upPage = upPath !== null ? getUpPageContent(upPath, upUpgrade === "missing" ? null : upUpgrade, upWords ?? undefined) : null;
@@ -636,7 +659,7 @@ export function serveStatic(app: Express, buildDir?: string) {
         bodyHtml: wrapForInjection(corePage.bodyHtml),
         jsonld: corePage.jsonld,
       };
-    } else {
+    } else if (!onCoreHost) {
       try {
         crawlerContent = await withLimit(waitsForWords(_req), () => resolveCrawlerContent(reqPath));
       } catch { /* serve the plain shell on any failure */ }
@@ -671,7 +694,7 @@ export function serveStatic(app: Express, buildDir?: string) {
     // The hub's home and cooperative pages get the same, for visitors without
     // a session (ADR-89, server/_core/hub-first-paint.tsx). Not on CORE's
     // host, whose "/" is the church, nor on a 404.
-    const hubFirstPaint = upPath === null && !isCoreHost(_req.headers.host) && !isNotFound
+    const hubFirstPaint = upPath === null && !onCoreHost && !isNotFound
       ? hubFirstPaintHtml(reqPath, { signedIn: hasSession })
       : undefined;
     const shaped = upPath !== null
@@ -684,7 +707,7 @@ export function serveStatic(app: Express, buildDir?: string) {
         ? withHubFirstPaint(injected, hubFirstPaint)
         : injected;
     // The picture behind the page's first words, asked for along with the page.
-    const hub = upPath === null && !isCoreHost(_req.headers.host);
+    const hub = upPath === null && !onCoreHost;
     const first = hub && !isNotFound ? firstPictureTag(reqPath, { signedIn: hasSession }) : "";
     const withPicture = first ? shaped.replace("</title>", () => `</title>\n    ${first}`) : shaped;
     // Something to see within a second, where the page itself isn't drawn here.
