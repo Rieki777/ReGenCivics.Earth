@@ -119,6 +119,8 @@ export const SUMMARY_SURFACES = [
   "server/lib/llmsHub.ts",
   "shared/machinePages.ts",
   "shared/entities.ts",
+  // United Planet's llms.txt, robots.txt and sitemap are generated too.
+  "server/lib/upMachineFiles.ts",
 ];
 
 export const TRACTION_RULE = {

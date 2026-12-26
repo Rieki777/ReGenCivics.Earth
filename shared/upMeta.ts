@@ -20,6 +20,38 @@ export const UP_SITE_DESCRIPTION =
  */
 export const UP_GIFT_NOTE = "A gift from ReGen Civics, built on its open tools.";
 
+// ── Sentences this site's own files for machines quote ──────────────────────
+// Typed once here and printed by server/lib/upMachineFiles.ts. Each one a page
+// shows is held to that page, word for word, by server/upMachineFiles.test.ts.
+
+/** The footer's line on how this site and ReGen Civics relate (client/src/pages/up/UpFooter.tsx). */
+export const UP_GIFT_LINE = "This site is a gift from ReGen Civics, built on its open tools.";
+
+/** The footer's other paragraph: what Stars and citizenship are here (client/src/pages/up/UpFooter.tsx). */
+export const UP_FOOTER_NOTE =
+  "Stars recognise contribution. In 2027 they can't be transferred, exchanged or cashed in, and no money moves on this site. United Planet citizenship is community membership, never a legal nationality.";
+
+/**
+ * Said right after the site's description in a file for machines, while the
+ * Upgrades on the site are samples. It is taken out when the first Upgrades
+ * from a game replace them.
+ */
+export const UP_SAMPLES_NOTE = "The Upgrades on the site today are samples, until the first ones come out of a game.";
+
+/** The games page's line under its list of dates (client/src/pages/up/UpGames.tsx). */
+export const UP_GAMES_DATES_NOTE = "Target dates. Each Quest game aims to be backed by its partners before it runs.";
+
+/** The games page's button to the form on United Planet's own site (client/src/pages/up/UpGames.tsx). */
+export const UP_APPLY_LABEL = "Apply to play";
+
+/** The headings of the link lists in this site's llms.txt. The last is the footer's own name for its list of links. */
+export const UP_FILE_SECTIONS = {
+  pages: "Pages",
+  leagues: "Leagues",
+  quests: "Quests",
+  elsewhere: "United Planet elsewhere",
+} as const;
+
 const PAGES: Record<string, [string, string]> = {
   "/quests": ["The 16 Gaian Quests", "Sixteen Gaian Quests in four elemental Leagues, United Planet's counterpart to the Sustainable Development Goals, designed from the achieved future."],
   "/games": ["UP Games in 2027", "Twelve UP Games in 2027, from Future Quests at Davos in January to Ubiquitous Energy in Ethiopia in November."],
