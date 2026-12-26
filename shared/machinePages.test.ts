@@ -29,7 +29,7 @@ import {
   fileWrittenLine,
   isHeldSlug,
 } from "./machinePages";
-import { FEDERATION_FEED_PATH, NETWORK_GAMES_FEED_DESCRIPTION, NETWORK_GAMES_FEED_PATH } from "./networkRegistry";
+import { FEDERATION_FEED_DESCRIPTION, FEDERATION_FEED_PATH, NETWORK_GAMES_FEED_DESCRIPTION, NETWORK_GAMES_FEED_PATH } from "./networkRegistry";
 import { redirectFor } from "./redirects";
 import { SITE_ORIGIN } from "./siteContext";
 import { UP_GIFT_NOTE } from "./upMeta";
@@ -94,6 +94,7 @@ function product(written: string): number {
 
 const calendarPaths = Object.values(FEED_LINKS.calendars).map((calendar) => calendar.path);
 const feedPaths = [
+  FEED_LINKS.projects.path,
   FEED_LINKS.networkGames.path,
   FEED_LINKS.contract.path,
   FEED_LINKS.blogFeed.path,
@@ -155,10 +156,9 @@ describe("the hub pages a machine file lists", () => {
     for (const address of addresses) expect(others.has(address.split("?")[0]!), address).toBe(false);
   });
 
-  it("the hosting request form and the project feed are in no list", () => {
+  it("the hosting request form is in no list", () => {
     const listed = [...HUB_PAGES.map((page) => page.path), ...feedPaths, ...Object.values(COOP_PAGES)];
     expect(listed).not.toContain(VILLAGE_OS_HOST_PATH);
-    expect(listed).not.toContain(FEDERATION_FEED_PATH);
   });
 });
 
@@ -248,6 +248,16 @@ describe("sentences of the file's own", () => {
 
 describe("every feed address has something that answers it", () => {
   const index = read("server/_core/index.ts");
+
+  it("the project list's path is the one the server registers, its note opens the list's own description, and it holds accepted projects only", () => {
+    expect(FEED_LINKS.projects.path).toBe(FEDERATION_FEED_PATH);
+    const at = index.search(new RegExp(`app\\.get\\(\\s*["']${FEDERATION_FEED_PATH.replace(/[.]/g, "\\.")}["']`));
+    expect(at).toBeGreaterThan(0);
+    const handler = index.slice(at, at + 1500);
+    expect(handler).toContain(`"${FEDERATION_FEED_DESCRIPTION} `);
+    // Which rows and which fields it gives is server/lib/public-projects.ts, held by server/public-projects.test.ts.
+    expect(handler).toContain("federationProjects(await db.getAllApplications())");
+  });
 
   it("the games feed's path is the one the server registers, and its description is the feed's own", () => {
     expect(FEED_LINKS.networkGames.path).toBe(NETWORK_GAMES_FEED_PATH);
@@ -385,7 +395,7 @@ describe("owner constants the file quotes", () => {
   it("each typed page note is that page's own description in the head the server sends", () => {
     const shell = read("server/_core/vite.ts");
     const entries = Object.entries(PAGE_DESCRIPTIONS);
-    expect(entries.length).toBe(7);
+    expect(entries.length).toBe(9);
     for (const [pagePath, description] of entries) {
       expect(HUB_PAGES.find((page) => page.path === pagePath)?.note, pagePath).toBe(description);
       const row = shell.split("\n").find((line) => line.trimStart().startsWith(`${JSON.stringify(pagePath)}:`));

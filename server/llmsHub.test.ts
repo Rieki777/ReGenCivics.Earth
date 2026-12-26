@@ -38,7 +38,7 @@ import {
   fileWrittenLine,
   isHeldSlug,
 } from "@shared/machinePages";
-import { FEDERATION_FEED_PATH, NETWORK_GAMES_FEED_DESCRIPTION, listedGames } from "@shared/networkRegistry";
+import { FEDERATION_FEED_DESCRIPTION, FEDERATION_FEED_PATH, NETWORK_GAMES_FEED_DESCRIPTION, listedGames } from "@shared/networkRegistry";
 import { redirectFor } from "@shared/redirects";
 import { SITE_ORIGIN, absoluteSiteUrl } from "@shared/siteContext";
 import { NEEDS_SECTION, SITE_DESCRIPTION } from "@shared/siteCopy";
@@ -885,10 +885,22 @@ describe("what the file never says", () => {
     for (const link of optional) expect(link.note).toBeNull();
   });
 
-  it("nothing about another game's feed, and the project feed is not listed", () => {
+  it("nothing about another game's feed", () => {
     inEvery(MATRIX, ({ text }) => {
       expect(text).not.toMatch(/on its own domain|projects\.json shape|publishes the same/i);
-      expect(text).not.toContain(FEDERATION_FEED_PATH);
+    });
+  });
+
+  it("the land projects are reached in every state: their page, the map and the list as JSON", () => {
+    // Left out at first, while the list still held applications in review.
+    // It has held accepted projects alone since pull request 352.
+    inEvery(MATRIX, ({ text }) => {
+      expect(linkTo(text, absoluteSiteUrl("/land"))).toMatchObject({ label: "Land projects" });
+      expect(linkTo(text, absoluteSiteUrl("/map"))).toMatchObject({ label: "Regenerative Land Map" });
+      expect(linkTo(text, absoluteSiteUrl(FEDERATION_FEED_PATH))).toMatchObject({
+        label: FEED_LINKS.projects.label,
+        note: FEDERATION_FEED_DESCRIPTION,
+      });
     });
   });
 
@@ -1097,6 +1109,7 @@ describe("shape", () => {
     expect(integrators.map(({ label, url }) => ({ label, url }))).toEqual([
       { label: VILLAGE_OS_HEAD.name, url: absoluteSiteUrl(VILLAGE_OS_PATH) },
       { label: INTEROP_CIRCLE_TITLE, url: CIRCLE_PAGE },
+      { label: FEED_LINKS.projects.label, url: absoluteSiteUrl(FEED_LINKS.projects.path) },
       { label: FEED_LINKS.networkGames.label, url: absoluteSiteUrl(FEED_LINKS.networkGames.path) },
       { label: FEED_LINKS.contract.label, url: absoluteSiteUrl(FEED_LINKS.contract.path) },
       { label: FEED_LINKS.blogFeed.label, url: absoluteSiteUrl(FEED_LINKS.blogFeed.path) },
@@ -1108,7 +1121,7 @@ describe("shape", () => {
   it("names every page the plan lists as an official page", () => {
     const text = hub(TODAY);
     const urls = new Set(linksOf(text).map((link) => link.url));
-    for (const page of ["/", "/game", "/season2", "/apply", "/fund", "/opportunity", "/loi", "/learn", "/custom-games", "/tools", "/ship", VILLAGE_OS_PATH]) {
+    for (const page of ["/", "/game", "/season2", "/apply", "/land", "/map", "/bounties", "/fund", "/opportunity", "/loi", "/learn", "/custom-games", "/tools", "/ship", VILLAGE_OS_PATH]) {
       expect(urls.has(absoluteSiteUrl(page)), page).toBe(true);
     }
     for (const slug of LEARN_SLUGS) expect(urls.has(absoluteSiteUrl(`/learn/${slug}`)), slug).toBe(true);
@@ -1136,7 +1149,7 @@ describe("shape", () => {
 
 describe("links", () => {
   const FEED_ADDRESSES = new Set(
-    [FEED_LINKS.networkGames.path, FEED_LINKS.contract.path, FEED_LINKS.blogFeed.path, FEED_LINKS.sitemap.path, ...Object.values(CALENDARS).map((entry) => entry.path)].map(
+    [FEED_LINKS.projects.path, FEED_LINKS.networkGames.path, FEED_LINKS.contract.path, FEED_LINKS.blogFeed.path, FEED_LINKS.sitemap.path, ...Object.values(CALENDARS).map((entry) => entry.path)].map(
       (feedPath) => absoluteSiteUrl(feedPath),
     ),
   );

@@ -52,6 +52,8 @@ export type NetworkGame = {
 };
 
 export const FEDERATION_FEED_PATH = "/api/federation/projects.json";
+/** What that feed lists: the opening sentence of its own `description` field (server/_core/index.ts). */
+export const FEDERATION_FEED_DESCRIPTION = "Regenerative land projects in the ReGen Civics incubator and alliance.";
 
 /** Where this site lists every game in the network, as JSON. */
 export const NETWORK_GAMES_FEED_PATH = "/api/network/games.json";

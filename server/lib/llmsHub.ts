@@ -44,7 +44,7 @@ import {
   isHeldSlug,
   type HubPage,
 } from "@shared/machinePages";
-import { NETWORK_GAMES_FEED_DESCRIPTION, listedGames } from "@shared/networkRegistry";
+import { FEDERATION_FEED_DESCRIPTION, NETWORK_GAMES_FEED_DESCRIPTION, listedGames } from "@shared/networkRegistry";
 import { absoluteSiteUrl } from "@shared/siteContext";
 import { NEEDS_SECTION, SITE_DESCRIPTION } from "@shared/siteCopy";
 import { UP_GIFT_NOTE, upPageMeta } from "@shared/upMeta";
@@ -250,6 +250,7 @@ function integratorLinks(facts: LiveFacts): LlmsLink[] {
   }
   const feeds = FEED_LINKS;
   links.push(
+    link(feeds.projects.label, absoluteSiteUrl(feeds.projects.path), FEDERATION_FEED_DESCRIPTION),
     link(feeds.networkGames.label, absoluteSiteUrl(feeds.networkGames.path), NETWORK_GAMES_FEED_DESCRIPTION),
     link(feeds.contract.label, absoluteSiteUrl(feeds.contract.path), contractNote(HUB_CONTRACT.crowdpool)),
     link(feeds.blogFeed.label, absoluteSiteUrl(feeds.blogFeed.path)),
