@@ -45,6 +45,12 @@ on:
       - "shared/siteCopy.ts"
       - "shared/appRoutes.ts"
       - "shared/villageOsOffer.ts"
+      # The states the audit reads are public tRPC queries, and a test holds
+      # each name to the router that defines it.
+      - "server/routers.ts"
+      - "server/routes/events.ts"
+      - "server/routes/interopSessions.ts"
+      - "server/routes/campaigns.ts"
 
 permissions:
   contents: read

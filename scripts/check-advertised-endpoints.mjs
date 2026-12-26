@@ -96,6 +96,12 @@ const STATIC_OK = [
   /^\/offline\.html$/,
   /^\/assets\//,
   /^\/images\//,
+  // Two public tRPC queries the daily audit reads for the live state
+  // (scripts/llm-audit/facts.json): events.livePause in server/routes/events.ts
+  // and interopSessions.schedule in server/routes/interopSessions.ts. The
+  // audit's own tests hold each name to the router that defines it.
+  /^\/api\/trpc\/events\.livePause$/,
+  /^\/api\/trpc\/interopSessions\.schedule$/,
 ];
 
 function walk(dir, out = []) {

@@ -964,6 +964,34 @@ test("facts.json is sound", () => {
   assert.deepEqual(lib.validateFacts(facts), []);
 });
 
+test("each state read from a tRPC address names a public query the hub's routers define", () => {
+  const routers = read("../../server/routers.ts");
+  /** The router and the query a state's address names, or null for an address of another kind. */
+  const named = (url) => /^https:\/\/regencivics\.earth\/api\/trpc\/([A-Za-z]+)\.([A-Za-z]+)$/.exec(url ?? "");
+  /** Whether the hub's routers mount `router`, and its file defines `query` as a public one. */
+  const defined = (router, query) => {
+    const mounted = new RegExp(`^\\s*${router}:\\s*(\\w+),`, "m").exec(routers);
+    if (!mounted) return false;
+    const from = new RegExp(`import \\{[^}]*\\b${mounted[1]}\\b[^}]*\\} from "\\./routes/([\\w-]+)";`).exec(routers);
+    if (!from) return false;
+    return new RegExp(`^\\s*${query}:\\s*publicProcedure\\b`, "m").test(read(`../../server/routes/${from[1]}.ts`));
+  };
+  const read_ = Object.entries(facts.states).filter(([, state]) => named(state.url));
+  // Four states are read this way today, so the loop below has something to hold.
+  assert.deepEqual(read_.map(([name]) => name).sort(), ["campaigns-are-examples", "interop-circle-paused", "open-access-paused", "season2-paused"]);
+  for (const [name, state] of read_) {
+    const [, router, query] = named(state.url);
+    assert.equal(defined(router, query), true, `${name}: ${router}.${query}`);
+  }
+  // A query that is not there, a router that is not mounted and a query that asks for a signed-in person all fail.
+  assert.equal(defined("events", "noSuchQuery"), false);
+  assert.equal(defined("noSuchRouter", "livePause"), false);
+  assert.equal(defined("events", "livePause"), true);
+  const guarded = /^\s*(\w+):\s*(?:protectedProcedure|adminProcedure)\b/m.exec(read("../../server/routes/events.ts"));
+  assert.ok(guarded, "the events router has a query that is not public, for the case below");
+  assert.equal(defined("events", guarded[1]), false);
+});
+
 test("the rules about live sessions wait on the right switches and count under D", () => {
   const byId = Object.fromEntries(allNeverSay.map((rule) => [rule.id, rule]));
   const waits = (id) => [].concat(byId[id].onlyWhile ?? []);
