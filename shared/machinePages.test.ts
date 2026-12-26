@@ -1,7 +1,8 @@
 /**
- * The pages and feeds a machine-read file lists (shared/machinePages.ts), and
- * the owner constants such a file quotes. Pure: no database, no network.
- * Server files are read as text, never run.
+ * The pages and feeds a machine-read file lists (shared/machinePages.ts), the
+ * owner constants such a file quotes, and the link in the page shell that
+ * points at the file. Pure: no database, no network. Server files and the
+ * shell are read as text, never run.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -275,6 +276,35 @@ describe("every feed address has something that answers it", () => {
   it("every feed path starts at the root and names a file or a procedure", () => {
     for (const feedPath of feedPaths) expect(feedPath).toMatch(/^\/[a-z0-9/._-]+$/);
     expect(new Set(feedPaths).size).toBe(feedPaths.length);
+  });
+});
+
+describe("the page head points at the file", () => {
+  // client/index.html is the shell every page of every host is served in.
+  const links = read("client/index.html").match(/<link\b[^>]*>/g) ?? [];
+  const toTheFile = links.filter((tag) => tag.includes("llms.txt"));
+
+  it("finds the shell's link tags, so the checks below can fail", () => {
+    expect(links.length).toBeGreaterThan(10);
+    expect(links.some((tag) => tag.includes('rel="canonical"'))).toBe(true);
+  });
+
+  it("holds one link to llms.txt, as the file that describes the page", () => {
+    expect(toTheFile).toHaveLength(1);
+    expect(toTheFile[0]).toMatch(/^<link rel="describedby" type="text\/plain" href="\/llms\.txt"/);
+  });
+
+  it("the address is relative, so a page points at the file of the host it was asked on", () => {
+    expect(/\bhref="([^"]*)"/.exec(toTheFile[0] ?? "")?.[1]).toBe("/llms.txt");
+  });
+
+  it("the tag names no site, so it is true on each of them", () => {
+    expect(/\btitle="([^"]*)"/.exec(toTheFile[0] ?? "")?.[1]).toBe("Information for AI Language Models");
+    expect(toTheFile[0]).not.toMatch(/regen ?civics|united planet|church/i);
+  });
+
+  it("no link calls the file another form of the page", () => {
+    expect(links.filter((tag) => tag.includes('rel="alternate"') && tag.includes("llms"))).toEqual([]);
   });
 });
 

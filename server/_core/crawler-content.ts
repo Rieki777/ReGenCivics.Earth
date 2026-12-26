@@ -148,7 +148,7 @@ export function wrapForInjection(innerHtml: string): string {
 
 // ── Static page prose ────────────────────────────────────────────────────────
 // Answer-first: the opening sentences answer "what is this page" directly.
-// Written to match the live site copy and llms-full.txt. Plain language.
+// Written to match the live site copy. Plain language.
 //
 // A fixed entry says nothing about live sessions: whether one is ahead is a
 // switch an admin flips with no deploy, and these words are fixed at build. A
