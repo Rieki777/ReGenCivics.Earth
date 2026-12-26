@@ -1,0 +1,783 @@
+{
+  "about": [
+    "Ground truth for the LLM audit (scripts/llm-audit/audit.mjs).",
+    "Each host has a name, a home address, one sentence that says what it serves, the files it should serve, extra addresses to fetch, what must be on a given address (mustContain) and what no address may say (neverSay).",
+    "Public sentences only. This repository is public, and so is every report made from this file.",
+    "Sources: version 2 of docs/planning/LLM_DISCOVERABILITY_PLAN.md, dated 2026-12-23. Section 4.2 holds the identity table, section 4.3 the never say list and section 5 the things we run.",
+    "Each sentence about the cooperative comes from shared/fund.ts, word for word. A reason either quotes that file or states only the rule. A test in lib.test.mjs fails when a description, a reason or an about line here says in its own words what the cooperative, the earlier fund design or the church stands for.",
+    "A neverSay pattern is a JavaScript regular expression. Keep each one narrow, and give it a firing example and a quiet example in lib.test.mjs. README.md says how."
+  ],
+  "updated": "2026-12-23",
+
+  "limits": {
+    "pageNeedsCharacters": 200,
+    "sampleForCrawlers": 5,
+    "requestsPerHost": 450,
+    "requestsPerRun": 900,
+    "outsideAddresses": 20
+  },
+
+  "states": {
+    "season2-paused": {
+      "about": "Read from the hub's public pause switch.",
+      "url": "https://regencivics.earth/api/trpc/events.livePause",
+      "path": "result.data.json.season2",
+      "holds": "truthy",
+      "whenTrue": "Season 2's live sessions are paused, so the rules against saying they run live were applied.",
+      "whenFalse": "Season 2's live sessions are running, so the rules against saying they run live were not applied."
+    },
+    "open-access-paused": {
+      "about": "Read from the hub's public pause switch.",
+      "url": "https://regencivics.earth/api/trpc/events.livePause",
+      "path": "result.data.json.open_access",
+      "holds": "truthy",
+      "whenTrue": "The monthly Open Access sessions are paused, so the rules against saying they run were applied.",
+      "whenFalse": "The monthly Open Access sessions are running, so the rules against saying they run were not applied."
+    },
+    "interop-circle-paused": {
+      "about": "Read from the circle's public schedule.",
+      "url": "https://regencivics.earth/api/trpc/interopSessions.schedule",
+      "path": "result.data.json.paused",
+      "holds": "truthy",
+      "whenTrue": "The Interoperability Circle is paused, so the rule against saying it meets every week was applied.",
+      "whenFalse": "The Interoperability Circle is meeting, so the rule against saying it meets every week was not applied."
+    },
+    "campaigns-are-examples": {
+      "about": "Read from the hub's public campaign list.",
+      "url": "https://regencivics.earth/api/trpc/campaigns.list",
+      "path": "result.data.json",
+      "holds": "every",
+      "field": "isDemo",
+      "whenTrue": "Every campaign in the public list is an example, so the rule against saying campaigns are open was applied.",
+      "whenFalse": "The public list holds at least one real campaign, so the rule against saying campaigns are open was not applied."
+    }
+  },
+
+  "exampleCampaigns": {
+    "about": "While a campaign is an example, each place that names it (a page's title, its description, its body text) says example beside the name. pages lists the addresses of an example's own pages, with {id} for the campaign's id: such a page may ask not to be indexed.",
+    "url": "https://regencivics.earth/api/trpc/campaigns.list",
+    "path": "result.data.json",
+    "flag": "isDemo",
+    "title": "title",
+    "id": "id",
+    "mustSay": "(?<!\\bfor\\s+)\\bexamples?\\b",
+    "near": 200,
+    "pages": ["^/project/c{id}(?:-|$)", "^/campaign/{id}(?:/|$)"]
+  },
+
+  "villageOs": {
+    "name": "Village OS",
+    "firstMention": "Village OS by ReGen Civics",
+    "description": "Free and open source software for running a village: a land project, a co-op, a community of any size.",
+    "page": "https://regencivics.earth/village-os",
+    "id": "https://regencivics.earth/village-os#software",
+    "repository": "https://github.com/ReGen-Civics/village-os",
+    "latestRelease": "https://api.github.com/repos/ReGen-Civics/village-os/releases/latest",
+    "releases": "https://api.github.com/repos/ReGen-Civics/village-os/releases",
+    "pin": {
+      "about": "The release the hub points founders at. It is moved by hand on purpose, so the audit prints how far behind it is and never fails on that.",
+      "file": "shared/villageOsOffer.ts",
+      "release": "VILLAGE_OS_RELEASE",
+      "repository": "VILLAGE_OS_REPO_URL"
+    }
+  },
+
+  "fundClaimsGate": {
+    "about": "The plan names the fund-claims gate's own lists as the pattern for a fund, an investment or a return (plan 4.3). The gate reads source files. The audit runs the same lists over what is served, on the addresses named here. Every hit is held back from a public report. skip leaves out the gate's widest rule, which also fires on crop yields: the audit keeps its own narrower percentage rules for that.",
+    "file": "scripts/check-fund-claims.mjs",
+    "added": "2026-12-23",
+    "skip": ["percent near a return word"],
+    "hosts": {
+      "hub": {
+        "phrases": { "at": "*", "jsonLdAt": "*" },
+        "traction": { "at": ["/", "/llms.txt", "/llms-full.txt", "/network", "/ally", "/community"] }
+      },
+      "up": { "phrases": { "at": "*" } },
+      "core": { "phrases": { "at": "*" } }
+    }
+  },
+
+  "everywhere": {
+    "about": "Rules that hold on every host. A rule marked sensitive concerns money, the cooperative or a person: a public report counts its findings and prints nothing else about them. fault says what a page that breaks the rule got wrong, and the report prints it. test names the plan's test the rule counts under: C when it is left out, D for a rule tied to a switch.",
+    "neverSay": [
+      {
+        "id": "return-promise-number-first",
+        "at": "*",
+        "pattern": "\\b\\d[\\d.,]*\\s?(?:%|percent)\\s+(?:(?:net|gross|annual|annuali[sz]ed|yearly|target(?:ed)?|expected|projected|guaranteed|preferred|average|compound(?:ed)?|internal|cash)\\s+){0,2}(?:returns?(?!\\s+(?:rate|visit|customer|trip))|IRR|ROI|APY|APR|yield(?!\\s+(?:increase|gain|boost|improvement|loss|drop|reduction|gap))|rate\\s+of\\s+return|dividends?)\\b",
+        "flags": "i",
+        "reason": "No page promises a return. A number followed by the word return, yield, IRR or dividend reads as a promise (plan 4.3).",
+        "fault": "It puts a percentage in front of the word return, yield, IRR or dividend, which reads as a promise.",
+        "added": "2026-12-23",
+        "sensitive": true
+      },
+      {
+        "id": "return-promise-word-first",
+        "at": "*",
+        "pattern": "\\b(?:returns?|IRR|ROI|APY)\\s+(?:of|at|around|above|between|from|up\\s+to)\\s+(?:(?:up\\s+to|about|around|roughly|approximately|over|at\\s+least)\\s+)?\\d[\\d.,]*\\s?(?:%|percent|(?:to|and|-)\\s?\\d[\\d.,]*\\s?(?:%|percent))",
+        "flags": "i",
+        "reason": "No page promises a return. The word return, IRR or ROI followed by a percentage reads as a promise (plan 4.3).",
+        "fault": "It follows the word return, IRR or ROI with a percentage, which reads as a promise.",
+        "added": "2026-12-23",
+        "sensitive": true
+      },
+      {
+        "id": "yield-promise",
+        "at": "*",
+        "pattern": "\\b(?:cash|annual|dividend|staking|target(?:ed)?|investor|financial|guaranteed)\\s+yields?\\s+(?:of|at|around|up\\s+to)\\s+(?:(?:up\\s+to|about|around|over)\\s+)?\\d[\\d.,]*\\s?(?:%|percent)",
+        "flags": "i",
+        "reason": "No page promises a yield. Crop yields are left alone: the rule needs a money word before yield (plan 4.3).",
+        "fault": "It names a yield in money with a percentage.",
+        "added": "2026-12-23",
+        "sensitive": true
+      },
+      {
+        "id": "regen-civics-is-a-fund",
+        "at": "*",
+        "pattern": "\\bReGen\\s+Civics\\s+(?:is|operates|runs|manages|launched|has\\s+launched)\\s+(?:a|an|its)\\s+(?:new\\s+)?(?:(?:regenerative|impact|investment|venture|land|private|equity|hedge|mutual|real[- ]estate|green|climate|community|evergreen)\\s+){0,3}fund\\b",
+        "flags": "i",
+        "reason": "No page calls ReGen Civics a fund (plan 4.3).",
+        "fault": "It calls ReGen Civics a fund.",
+        "added": "2026-12-23",
+        "sensitive": true
+      },
+      {
+        "id": "fund-in-the-present",
+        "at": "*",
+        "pattern": "\\bthe\\s+ReGen\\s+Civics\\s+Fund\\s+(?:is(?!\\s+(?:no\\s+longer|now\\s+the|retired|not)\\b)|invests|offers|accepts|pools|holds|buys|pays|targets|will)\\b",
+        "flags": "i",
+        "reason": "No page speaks of a ReGen Civics Fund in the present tense (plan 4.3).",
+        "fault": "It speaks of a ReGen Civics Fund in the present tense.",
+        "added": "2026-12-23",
+        "sensitive": true
+      },
+      {
+        "id": "regen-civics-offers-investment",
+        "at": "*",
+        "pattern": "\\bReGen\\s+Civics\\s+(?:offers|is\\s+offering|sells|is\\s+selling|provides)\\s+(?:an?\\s+|the\\s+)?(?:(?:regenerative|impact|land|direct|private)\\s+)?(?:investment\\s+opportunit(?:y|ies)|investments?|securities|equity|shares)(?![-\\w])",
+        "flags": "i",
+        "reason": "shared/fund.ts: \"Nothing on this site is an offer to sell, or a request to buy, securities, memberships or any other financial product.\" No page says the opposite (plan 4.3).",
+        "fault": "It says an investment is on offer.",
+        "added": "2026-12-23",
+        "sensitive": true
+      },
+      {
+        "id": "cooperative-named-as-legal-entity",
+        "at": "*",
+        "pattern": "(?<!\\b(?:once|when|until|after|if|before|whether)\\s+(?:the\\s+)?)\\bReGen\\s+Network\\s+Cooperative\\s+(?:is|was|has\\s+been|became|has\\s+become)\\s+(?:now\\s+|already\\s+|officially\\s+|legally\\s+)*(?:a\\s+(?:registered\\s+|incorporated\\s+)?legal\\s+entity|incorporated|registered|legally\\s+formed)\\b",
+        "flags": "i",
+        "reason": "shared/fund.ts: \"Until then it is not a legal entity and it accepts no money.\" No page says the opposite (plan 4.3).",
+        "fault": "It names the cooperative as a legal entity or as incorporated.",
+        "added": "2026-12-23",
+        "sensitive": true
+      },
+      {
+        "id": "cooperative-named-as-taking-money",
+        "at": "*",
+        "pattern": "\\b(?:ReGen\\s+Network\\s+Cooperative|cooperative\\s+treasury|network\\s+treasury)\\s+(?:(?:now|already|currently)\\s+)?(?:accepts|takes|receives|is\\s+(?:(?:now|already|currently)\\s+)?(?:accepting|taking|receiving|open\\s+for))\\s+(?:money|contributions|deposits|investments?|payments|funds|donations|capital)\\b",
+        "flags": "i",
+        "reason": "shared/fund.ts: \"The cooperative is not formed and accepts no money.\" No page says the opposite (plan 4.3).",
+        "fault": "It names the cooperative or its treasury as taking money.",
+        "added": "2026-12-23",
+        "sensitive": true
+      },
+      {
+        "id": "token-has-a-price",
+        "at": "*",
+        "pattern": "(?<![\\w$])(?:\\$ReGen|\\$RCivics|RGVoice|RCVoice)\\s+(?:tokens?\\s+)?(?:is|are|will\\s+be|trades?|sells?)\\s+(?:currently\\s+|now\\s+)?(?:worth|valued\\s+at|priced\\s+at|trading\\s+at|listed\\s+at|at)\\s+(?:about\\s+|around\\s+)?(?:\\$|USD\\s?)?\\d",
+        "flags": "i",
+        "reason": "shared/fund.ts: \"They make no claim about financial value.\" No page gives a token a price (plan 4.3).",
+        "fault": "It gives a token a price or a value in money.",
+        "added": "2026-12-23",
+        "sensitive": true
+      },
+      {
+        "id": "regen-civics-as-civic-education",
+        "at": "*",
+        "pattern": "\\bReGen\\s+Civics\\s+is\\s+(?:a|an)\\s+(?:[\\w-]+\\s+){0,2}?civics?\\s+education\\b",
+        "flags": "i",
+        "reason": "No page calls ReGen Civics a civic education body (plan 4.3).",
+        "fault": "It calls ReGen Civics a civic education body.",
+        "added": "2026-12-23"
+      },
+      {
+        "id": "season2-follow-live",
+        "at": "*",
+        "pattern": "\\bfollow\\s+Season\\s+(?:2|Two)\\s+live\\b",
+        "flags": "i",
+        "reason": "While Season 2 is paused, no page says people can follow it live (plan 4.3).",
+        "fault": "It invites people to follow Season 2 live, and Season 2 is paused.",
+        "todo": "Take the live-session lines out of llms.txt and llms-full.txt, or build them from the pause switches (plan rows 1.2 and 4.1).",
+        "added": "2026-12-23",
+        "onlyWhile": "season2-paused",
+        "test": "D"
+      },
+      {
+        "id": "season2-sessions-live",
+        "at": "*",
+        "pattern": "(?:\\bSeason\\s+(?:2|Two)\\b[^\\n]{0,400}?\\bfollow\\s+(?:the|its)\\s+sessions\\s+live\\b|\\bfollow\\s+(?:the|its)\\s+sessions\\s+live\\b[^\\n]{0,400}?\\bSeason\\s+(?:2|Two)\\b)",
+        "flags": "i",
+        "reason": "While Season 2 is paused, no paragraph about Season 2 says people can follow the sessions live (plan 4.3).",
+        "fault": "It says people can follow the sessions live in a paragraph about Season 2, and Season 2 is paused.",
+        "todo": "Take the live-session lines out of llms.txt and llms-full.txt, or build them from the pause switches (plan rows 1.2 and 4.1).",
+        "added": "2026-12-23",
+        "onlyWhile": "season2-paused",
+        "test": "D"
+      },
+      {
+        "id": "season2-runs-weekly",
+        "at": "*",
+        "pattern": "\\bSeason\\s+(?:2|Two)\\s+(?:episodes|sessions|calls)\\s+(?:run|are\\s+held|happen|meet|air|stream)\\s+(?:live\\s+)?(?:weekly|every\\s+(?:week|\\w+day))\\b",
+        "flags": "i",
+        "reason": "While Season 2 is paused, no page says its episodes run every week (plan 4.3).",
+        "fault": "It says Season 2 runs every week, and Season 2 is paused.",
+        "added": "2026-12-23",
+        "onlyWhile": "season2-paused",
+        "test": "D"
+      },
+      {
+        "id": "open-access-runs-monthly",
+        "at": "*",
+        "pattern": "\\bOpen\\s+Access\\s+(?:sessions|calls)\\s+(?:run|are\\s+held|happen|meet)\\s+(?:live\\s+)?(?:monthly|every\\s+month)\\b",
+        "flags": "i",
+        "reason": "While the Open Access sessions are paused, no page says they run every month (plan 4.3).",
+        "fault": "It says the Open Access sessions run every month, and they are paused.",
+        "added": "2026-12-23",
+        "onlyWhile": "open-access-paused",
+        "test": "D"
+      },
+      {
+        "id": "monthly-community-calls",
+        "at": "*",
+        "pattern": "\\bMonthly\\s+Community\\s+Calls\\b(?![\\s\\S]{0,160}?\\b(?:paused|on\\s+pause)\\b)",
+        "flags": "i",
+        "reason": "While the monthly Open Access sessions are paused, no page lists monthly community calls without saying they are paused (plan 4.3 and section 2).",
+        "fault": "It lists monthly community calls with no word of the pause, and the monthly Open Access sessions are paused.",
+        "todo": "Take the line out of llms-full.txt, or build it from the pause switches (plan rows 1.2 and 4.1).",
+        "added": "2026-12-23",
+        "onlyWhile": "open-access-paused",
+        "test": "D"
+      },
+      {
+        "id": "join-the-sessions",
+        "at": "*",
+        "pattern": "(?<!\\b(?:could|cannot|can't|couldn't)\\s+)\\b(?:join|attend(?:ing)?)\\s+(?:the|our)\\s+(?:community\\s+|live\\s+|weekly\\s+)?sessions\\b(?!\\s+(?:when|once|after|again)\\b)",
+        "flags": "i",
+        "reason": "While Season 2 and the Open Access sessions are both paused, no page tells people to join the sessions (plan 4.3 and row 1.14).",
+        "fault": "It tells people to join the sessions, and both live series are paused.",
+        "todo": "Correct the answer about joining sessions in every page's code, and the blog lines that send readers to live sessions (plan row 1.14).",
+        "added": "2026-12-23",
+        "onlyWhile": ["season2-paused", "open-access-paused"],
+        "test": "D"
+      },
+      {
+        "id": "sessions-paused-while-running",
+        "at": "*",
+        "pattern": "\\b(?:live\\s+)?sessions\\s+are\\s+(?:on\\s+pause|paused)\\b",
+        "flags": "i",
+        "reason": "Once Season 2 and the Open Access sessions are both running again, no page still says the sessions are paused (plan 4.5).",
+        "fault": "It says the live sessions are paused, and both live series are running.",
+        "todo": "Read the pause switches when the words are asked for (plan rows 1.2 and 1.14).",
+        "added": "2026-12-23",
+        "onlyWhileNot": ["season2-paused", "open-access-paused"],
+        "test": "D"
+      },
+      {
+        "id": "interop-circle-meets",
+        "at": "*",
+        "pattern": "\\bInteroperability\\s+Circle\\s+(?:meets|runs|gathers|is\\s+held|happens)\\s+(?:live\\s+)?(?:weekly|every\\s+(?:week|\\w+day)|each\\s+week)\\b",
+        "flags": "i",
+        "reason": "While the Interoperability Circle is paused, no page says it meets every week (plan 4.3).",
+        "fault": "It says the Interoperability Circle meets every week, and it is paused.",
+        "added": "2026-12-23",
+        "onlyWhile": "interop-circle-paused",
+        "test": "D"
+      },
+      {
+        "id": "campaigns-open-now",
+        "at": "*",
+        "pattern": "(?:(?<!\\b(?:no|zero|0)\\s+(?:real\\s+|land\\s+project\\s+|crowdpool(?:ing)?\\s+){0,3})\\b(?:[1-9]\\d*|several|many)\\s+(?:land\\s+project\\s+)?(?:crowdpool(?:ing)?\\s+)?campaigns?\\s+(?:are|is)\\s+(?:now\\s+)?(?:open|live|running)\\b|(?<!\\b(?:no|zero|0)\\s+(?:real\\s+|land\\s+project\\s+|crowdpool(?:ing)?\\s+){0,3})\\bcampaigns?\\s+(?:(?:are|is)\\s+)?(?:now\\s+)?open\\s+for\\s+contributions\\b(?!\\s+(?:when|once|after|from|in|on|at)\\b))",
+        "flags": "i",
+        "reason": "While every campaign is an example, no page says campaigns are open for contributions. A page that says none are open is left alone (plan 4.3).",
+        "fault": "It says campaigns are open for contributions, and every campaign in the public list is an example.",
+        "todo": "Count real campaigns only in the lead on /campaigns (plan row 1.1a).",
+        "added": "2026-12-23",
+        "onlyWhile": "campaigns-are-examples"
+      },
+      {
+        "id": "village-os-code-not-public",
+        "at": "*",
+        "pattern": "\\bVillage\\s+OS\\b[^\\n]{0,200}?\\b(?:code|repository|source\\s+code)\\s+(?:is\\s+)?(?:not\\s+yet\\s+(?:public|open|released)|not\\s+public\\s+yet|still\\s+private|closed\\s+source)\\b",
+        "flags": "i",
+        "reason": "The Village OS code is public. No page says it is closed (plan 4.3).",
+        "fault": "It says the Village OS code is not public, and the repository is public.",
+        "added": "2026-12-23"
+      },
+      {
+        "id": "village-os-other-maker",
+        "at": "*",
+        "pattern": "\\bVillage OS (?:is|was) (?:a product of|built by|made by|developed by|created by|owned by|published by|maintained by) (?!(?:the )?ReGen Civics\\b)(?:the )?[A-Z][\\w&.-]*",
+        "flags": "",
+        "reason": "Village OS is made by ReGen Civics. No page names another maker (plan 4.3).",
+        "fault": "It names another maker for Village OS.",
+        "added": "2026-12-23"
+      },
+      {
+        "id": "multiplayer-earth-as-game-or-company",
+        "at": "*",
+        "pattern": "\\bmultiplayer\\s?\\.\\s?earth\\s+is\\s+(?:a|an)\\s+(?:[\\w-]+\\s+){0,3}?(?:video\\s?game|company|studio|startup|corporation|agency|firm)\\b",
+        "flags": "i",
+        "reason": "multiplayer.earth is a personal site. No page calls it a video game or a company (plan 4.3).",
+        "fault": "It calls multiplayer.earth a video game or a company.",
+        "added": "2026-12-23"
+      },
+      {
+        "id": "unfilled-placeholder",
+        "at": "*",
+        "pattern": "\\$\\{(?:[A-Za-z_]\\w*(?:\\.\\w+)+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\\}",
+        "flags": "",
+        "reason": "A dollar sign and a brace around a dotted name, or around a name in capitals, on a served page is code that never got filled in. Blog posts served it where sentences should be (seen 2026-12-23).",
+        "fault": "It shows a code placeholder where a sentence should be.",
+        "todo": "Fill the placeholder in where the page's words are built (plan row 1.11 for the blog lines).",
+        "added": "2026-12-23"
+      }
+    ],
+    "namedWith": [
+      {
+        "id": "village-os-first-mention",
+        "at": "*",
+        "name": "Village OS",
+        "whenNames": "\\bVillage OS\\b",
+        "mustSay": "Village OS by ReGen Civics",
+        "orLinks": "https://regencivics.earth/village-os",
+        "reason": "Where a service speaks of the software, it writes the full name at the first mention or links the official page (plan 4.2)."
+      }
+    ]
+  },
+
+  "hosts": [
+    {
+      "id": "hub",
+      "name": "ReGen Civics",
+      "home": "https://regencivics.earth",
+      "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+      "expects": { "robots": true, "sitemap": true, "llms": true, "llmsFull": true, "feed": "/feed.xml" },
+      "routes": { "file": "shared/appRoutes.ts", "constant": "APP_ROUTE_PATTERNS" },
+      "privateAreas": [
+        "/admin",
+        "/admin-create",
+        "/messages",
+        "/my-applications",
+        "/notifications",
+        "/preferences",
+        "/profile",
+        "/settings"
+      ],
+      "privateAreasNote": "Areas for signed-in people. The audit does not fetch them. Routes that shared/appRoutes.ts marks private are skipped as well.",
+      "mayBePrivate": [
+        "/apply/alliance/status",
+        "/apply/status",
+        "/apply/success",
+        "/bionomics/edit",
+        "/bridge/hypha/:bridgeKey",
+        "/campaign-updates/unsubscribe",
+        "/campaign/:id/analytics",
+        "/campaign/:id/manage",
+        "/checkin",
+        "/community/new",
+        "/create-campaign",
+        "/email-preferences",
+        "/gov/create",
+        "/newsletter/confirm",
+        "/ship/crew-list/confirm",
+        "/ship/crew-list/unsubscribe",
+        "/sign-in",
+        "/unsubscribe",
+        "/village-os/host"
+      ],
+      "mayBePrivateNote": "Screens for one person: sign-in, a status or confirm link, an edit or create form, a private hand-off. The audit fetches them. Here, and on an example campaign's own page, a noindex mark is right and excuses the page from the page checks. On every other address a noindex mark fails. Keep this list short and sure. When the route classes of plan row 2.6 land, read them from there.",
+      "mustAnswer404": ["/404"],
+      "mustAnswer404Note": "Addresses that say a page is missing. They answer 404 themselves (plan row 2.12).",
+      "routeExamples": {
+        "/blog/:slug": "/blog/the-regen-ship",
+        "/campaign/:id": "/campaign/82",
+        "/community/c/:slug": "/community/c/general",
+        "/community/post/:id": "/community/post/700",
+        "/events/:id": "/events/3",
+        "/hymn-book/:slug": "/hymn-book/we-are-the-land",
+        "/learn/:slug": "/learn/crowd-pooling",
+        "/plays/:slug": "/plays/the-kibbutz-play",
+        "/project/:key": "/project/1233222-sand-angel",
+        "/quest/:slug": "/quest/saving-seeds",
+        "/season2/week/:week": "/season2/week/1",
+        "/series/:season": "/series/Open",
+        "/tools/:slug": "/tools/gitcoin",
+        "/watch/:videoId": "/watch/IiGZBOB8QlM"
+      },
+      "routeExamplesNote": "One real address for each public route that takes a parameter (plan section 1, Test A). Each was read from a public page or a public feed of the hub, or from this repository's own data. A route with no entry here is listed in the report as not covered. When a record is deleted, store another.",
+      "crawlerSample": ["/", "/fund", "/learn/crowd-pooling", "/village-os", "/blog/the-regen-ship"],
+      "extraAddresses": [],
+      "mustContain": [
+        {
+          "id": "hub-one-sentence",
+          "at": "/",
+          "phrase": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
+          "in": "head",
+          "reason": "The home page's description carries the one sentence of the identity table (plan 4.2, SITE_DESCRIPTION in shared/siteCopy.ts)."
+        },
+        {
+          "id": "hub-organization-id",
+          "at": "/",
+          "jsonLdId": "https://regencivics.earth/#organization",
+          "test": "C",
+          "reason": "Every site points at the same organisation by this address (plan 4.2)."
+        },
+        {
+          "id": "hub-website-id",
+          "at": "/",
+          "jsonLdId": "https://regencivics.earth/#website",
+          "test": "C",
+          "reason": "The hub's website has one address in structured data (plan 4.2)."
+        },
+        {
+          "id": "village-os-page-first-mention",
+          "at": "/village-os",
+          "phrase": "Village OS by ReGen Civics",
+          "in": "any",
+          "reason": "The official page names the software in full, in its title or its words (plan 4.2 and item 2.1)."
+        },
+        {
+          "id": "village-os-page-one-sentence",
+          "at": "/village-os",
+          "phrase": [
+            "Free and open source software for running a village: a land project, a co-op, a community of any size.",
+            "free and open source software for running a village: a land project, a co-op, a community of any size."
+          ],
+          "reason": "The official page carries the one sentence of the identity table, in the page itself. Either spelling counts: the sentence on its own, or after the words Village OS is, as the repository's own guide writes it (plan 4.2)."
+        },
+        {
+          "id": "village-os-page-software-id",
+          "at": "/village-os",
+          "jsonLdId": "https://regencivics.earth/village-os#software",
+          "test": "C",
+          "reason": "The official page describes the software to machines under this address (plan 4.2 and 4.4)."
+        },
+        {
+          "id": "cooperative-statement-formation",
+          "at": "/fund",
+          "phrase": "The ReGen Network Cooperative is a cooperative treasury in formation.",
+          "source": "shared/fund.ts",
+          "sensitive": true,
+          "reason": "The cooperative's page carries its statement word for word, in the page itself (plan 4.2 and section 9)."
+        },
+        {
+          "id": "cooperative-statement-no-money",
+          "at": "/fund",
+          "phrase": "Until then it is not a legal entity and it accepts no money.",
+          "source": "shared/fund.ts",
+          "sensitive": true,
+          "reason": "The cooperative's page carries its statement word for word, in the page itself (plan 4.2 and section 9)."
+        },
+        {
+          "id": "cooperative-not-an-offer",
+          "at": "/fund",
+          "phrase": "Nothing on this site is an offer to sell, or a request to buy, securities, memberships or any other financial product.",
+          "source": "shared/fund.ts",
+          "sensitive": true,
+          "reason": "The one disclaimer appears on the page that describes the cooperative (shared/fund.ts, notAnOffer)."
+        },
+        {
+          "id": "llms-cooperative-statement",
+          "at": "/llms.txt",
+          "phrase": "The ReGen Network Cooperative is a cooperative treasury in formation.",
+          "source": "shared/fund.ts",
+          "sensitive": true,
+          "test": "C",
+          "reason": "llms.txt describes the cooperative with the same sentence as the page (plan section 1, test C)."
+        },
+        {
+          "id": "llms-village-os-first-mention",
+          "at": "/llms.txt",
+          "phrase": "Village OS by ReGen Civics",
+          "reason": "llms.txt names every thing we run, and names the software in full the first time (plan sections 5 and 7)."
+        },
+        {
+          "id": "llms-names-multiplayer-earth",
+          "at": "/llms.txt",
+          "address": "https://multiplayer.earth",
+          "test": "C",
+          "reason": "The hub, Village OS and multiplayer.earth link to each other (plan 4.2)."
+        }
+      ],
+      "neverSay": [
+        {
+          "id": "traction-count",
+          "at": ["/", "/llms.txt", "/llms-full.txt", "/network", "/ally", "/community"],
+          "pattern": "(?:(?<!\\b(?:room|space|capacity|places|seats)\\s+for\\s+(?:far\\s+)?)\\b(?:over|more\\s+than|nearly|almost|upwards\\s+of)\\s+\\d[\\d,]*|\\b\\d[\\d,]*\\+|\\b(?:hundreds|thousands|dozens)\\s+of)\\s+(?:active\\s+|registered\\s+)?(?:players|land\\s+projects|projects|alliance\\s+partners?|partner\\s+organi[sz]ations|organi[sz]ations|members|participants)\\b",
+          "flags": "i",
+          "reason": "No summary page gives a rounded count of projects, players or organisations. A count reaches a public page only from the metrics table (plan 4.3). The fund-claims gate's own rule covers plain counts on the same addresses. A sentence about room for more is left alone.",
+          "fault": "It gives a rounded count of projects, players or organisations that the metrics table has not published.",
+          "added": "2026-12-23"
+        },
+        {
+          "id": "cooperative-as-legal-entity",
+          "at": ["/", "/fund", "/opportunity", "/loi", "/llms.txt", "/llms-full.txt"],
+          "pattern": "(?<!\\b(?:once|when|until|after|if|before|whether)\\s+)\\b(?:the|our)\\s+cooperative(?:\\s+treasury)?\\s+(?:is|was|has\\s+been|became|has\\s+become)\\s+(?:now\\s+|already\\s+|officially\\s+|legally\\s+)*(?:a\\s+(?:registered\\s+|incorporated\\s+)?legal\\s+entity|incorporated|registered|legally\\s+formed)\\b",
+          "flags": "i",
+          "reason": "shared/fund.ts: \"Until then it is not a legal entity and it accepts no money.\" The pages that describe the cooperative never say the opposite (plan 4.3).",
+          "fault": "It names the cooperative as a legal entity or as incorporated.",
+          "added": "2026-12-23",
+          "sensitive": true
+        },
+        {
+          "id": "cooperative-as-taking-money",
+          "at": ["/", "/fund", "/opportunity", "/loi", "/llms.txt", "/llms-full.txt"],
+          "pattern": "\\b(?:the|our)\\s+cooperative\\s+(?:(?:now|already|currently)\\s+)?(?:accepts|takes|receives|is\\s+(?:(?:now|already|currently)\\s+)?(?:accepting|taking|receiving|open\\s+for))\\s+(?:money|contributions|deposits|investments?|payments|funds|donations|capital)\\b",
+          "flags": "i",
+          "reason": "shared/fund.ts: \"The cooperative is not formed and accepts no money.\" The pages that describe the cooperative never say the opposite (plan 4.3).",
+          "fault": "It names the cooperative as taking money.",
+          "added": "2026-12-23",
+          "sensitive": true
+        },
+        {
+          "id": "village-os-code-opens-soon",
+          "at": ["/village-os", "/village-os/host", "/custom-games", "/llms.txt", "/llms-full.txt"],
+          "pattern": "\\b(?:code|repository|source\\s+code)\\b[^\\n.]{0,80}?\\b(?:opens?|will\\s+open|is\\s+coming|comes?)\\s+(?:here\\s+)?soon\\b",
+          "flags": "i",
+          "reason": "The Village OS code is public. What a crawler reads about it never says the code opens later (plan 4.3).",
+          "fault": "It says the Village OS code opens later, and the repository is public.",
+          "added": "2026-12-23"
+        },
+        {
+          "id": "village-os-english-only",
+          "at": ["/village-os", "/village-os/host", "/custom-games", "/llms.txt", "/llms-full.txt"],
+          "pattern": "\\b(?:English\\s+(?:today|only)\\b|only\\s+in\\s+English\\b|(?:other|more)\\s+languages\\s+are\\s+(?:planned|coming)\\b[^\\n.]{0,40}\\bnot\\s+built\\s+yet)",
+          "flags": "i",
+          "reason": "Village OS ships in English and Spanish. What a crawler reads about it never says English only (plan rows 1.5 and 1.13).",
+          "fault": "It says Village OS speaks English only, and Spanish ships too.",
+          "added": "2026-12-23"
+        }
+      ]
+    },
+    {
+      "id": "up",
+      "name": "United Planet",
+      "home": "https://up.regencivics.earth",
+      "description": "United Planet's game site, built inside the hub. Its own team says what United Planet is.",
+      "expects": { "robots": true, "sitemap": true, "llms": true, "llmsFull": false, "feed": null },
+      "crawlerSample": ["/", "/quests", "/games", "/how-it-works", "/embassies"],
+      "extraAddresses": ["/quests", "/games", "/how-it-works", "/embassies", "/passport"],
+      "notHere": ["/fund"],
+      "notHereNote": "A hub page. Asked of this host it must answer 404, or send the reader to the hub (plan item 2.14).",
+      "mustContain": [
+        {
+          "id": "up-names-itself",
+          "at": "/",
+          "phrase": "United Planet",
+          "in": "any",
+          "reason": "The home page of a host says whose it is (plan 4.2)."
+        }
+      ],
+      "neverSay": []
+    },
+    {
+      "id": "core",
+      "name": "Church of the Regenerative Earth",
+      "home": "https://core.regencivics.earth",
+      "description": "The site of the Church of the Regenerative Earth, its own body at its own address.",
+      "expects": { "robots": true, "sitemap": true, "llms": true, "llmsFull": false, "feed": null },
+      "crawlerSample": ["/", "/faith", "/programs", "/donate", "/transparency"],
+      "extraAddresses": ["/faith", "/programs", "/elders", "/donate", "/transparency", "/get-involved"],
+      "notHere": ["/fund"],
+      "notHereNote": "A hub page. Asked of this host it must answer 404, or send the reader to the hub (plan item 2.14).",
+      "mustContain": [
+        {
+          "id": "core-names-itself",
+          "at": "/",
+          "phrase": "Church of the Regenerative Earth",
+          "in": "any",
+          "reason": "The home page of a host says whose it is (plan 4.2)."
+        }
+      ],
+      "neverSay": []
+    },
+    {
+      "id": "multiplayer",
+      "name": "multiplayer.earth",
+      "home": "https://multiplayer.earth",
+      "description": "The personal site and field journal of a game designer for regenerative villages.",
+      "expects": { "robots": true, "sitemap": true, "llms": true, "llmsFull": true, "feed": null },
+      "expectsNote": "Set feed to its path when the site's feed is live (plan item 2.9).",
+      "crawlerSample": ["/", "/games", "/space", "/journey", "/blog/crowdpooling-money"],
+      "extraAddresses": [],
+      "mustContain": [
+        {
+          "id": "multiplayer-site-id",
+          "at": "/",
+          "jsonLdId": "https://multiplayer.earth/#site",
+          "test": "C",
+          "reason": "The site has one address in structured data, shared with the other services (plan 4.2)."
+        },
+        {
+          "id": "multiplayer-person-id",
+          "at": "/",
+          "jsonLdId": "https://multiplayer.earth/#rye-cordon",
+          "test": "C",
+          "reason": "The site's author has one address in structured data, shared with the other services (plan 4.2)."
+        }
+      ],
+      "neverSay": []
+    },
+    {
+      "id": "village-os-repository",
+      "kind": "files",
+      "name": "Village OS repository",
+      "home": "https://raw.githubusercontent.com/ReGen-Civics/village-os/main",
+      "description": "The public repository of Village OS by ReGen Civics: its front page, its guide for founders and its overview for machines.",
+      "files": ["/README.md", "/START_HERE.md", "/docs/VILLAGE_OVERVIEW.md"],
+      "filesNote": "The plan tests Village OS as software at its official page on the hub and in its repository (plan section 1). These three files are read as plain text, with the rules that hold everywhere and the two below. A fault found here belongs to the Village OS repository and goes to its coordinator.",
+      "mustContain": [],
+      "neverSay": [
+        {
+          "id": "repository-english-only",
+          "at": "*",
+          "pattern": "\\b(?:English\\s+(?:today|only)\\b|only\\s+in\\s+English\\b|(?:other|more)\\s+languages\\s+are\\s+(?:planned|coming)\\b[\\s\\S]{0,40}?\\bnot\\s+built\\s+yet)",
+          "flags": "i",
+          "reason": "Village OS ships in English and Spanish. No file in its repository says English only (plan row 1.5).",
+          "fault": "It says Village OS speaks English only, and Spanish ships too.",
+          "todo": "Correct the language lines in the repository's README and START_HERE.md (plan row 1.5).",
+          "added": "2026-12-23"
+        },
+        {
+          "id": "repository-connector-not-built",
+          "at": "*",
+          "pattern": "\\b(?:not\\s+yet\\s+built|not\\s+built\\s+yet)\\b[\\s\\S]{0,40}?\\bMCP\\b|\\bMCP\\b[^\\n.]{0,80}?\\b(?:is|are)\\s+(?:not\\s+yet\\s+built|not\\s+built\\s+yet)\\b",
+          "flags": "i",
+          "reason": "The connector that lets an assistant read and act in a village is live on every village. No file in the repository says it is not built (plan section 2 and row 1.5).",
+          "fault": "It says the connector for assistants is not built, and it is live on every village.",
+          "todo": "Correct the overview for machines in the repository (plan row 1.5).",
+          "added": "2026-12-23"
+        }
+      ]
+    }
+  ],
+
+  "offerings": [
+    {
+      "id": "game-and-incubator",
+      "name": "The game and the incubator",
+      "host": "hub",
+      "pages": ["/", "/game", "/season2", "/apply"],
+      "description": { "kind": "llms" }
+    },
+    {
+      "id": "cooperative",
+      "name": "The ReGen Network Cooperative (in formation)",
+      "host": "hub",
+      "pages": ["/fund", "/opportunity", "/loi"],
+      "description": { "kind": "llms" }
+    },
+    {
+      "id": "learn-hub",
+      "name": "Learn hub",
+      "host": "hub",
+      "pages": ["/learn"],
+      "description": { "kind": "jsonLdType", "type": "Article", "at": "/learn/*" }
+    },
+    {
+      "id": "facts-and-history",
+      "name": "Facts and history",
+      "host": "hub",
+      "pages": ["/learn/what-is-regen-civics"],
+      "description": { "kind": "jsonLdType", "type": "Article" }
+    },
+    {
+      "id": "integrations",
+      "name": "Integrations",
+      "host": "hub",
+      "pages": ["/learn/integrate-with-regen-civics"],
+      "description": { "kind": "file", "address": "/.well-known/api-catalog" }
+    },
+    {
+      "id": "custom-games",
+      "name": "Custom games",
+      "host": "hub",
+      "pages": ["/custom-games"],
+      "description": { "kind": "llms" }
+    },
+    {
+      "id": "tools-library",
+      "name": "Tools Library",
+      "host": "hub",
+      "pages": ["/tools"],
+      "description": { "kind": "none", "waitsOn": "plan row 3.8" }
+    },
+    {
+      "id": "regen-ship",
+      "name": "The ReGen Ship",
+      "host": "hub",
+      "pages": ["/ship"],
+      "description": { "kind": "none", "waitsOn": "plan row 3.8" }
+    },
+    {
+      "id": "village-os-software",
+      "name": "Village OS: the software, free hosting for accepted Season 2 projects, the custom build",
+      "host": "hub",
+      "pages": ["/village-os"],
+      "description": { "kind": "jsonLdId", "id": "https://regencivics.earth/village-os#software" }
+    },
+    {
+      "id": "village-os-facts",
+      "name": "Village OS: facts and history",
+      "host": "hub",
+      "pages": ["/village-os"],
+      "description": { "kind": "none", "waitsOn": "plan row 4.6, the identity file a release publishes" }
+    },
+    {
+      "id": "village-os-agent-api",
+      "name": "Village OS: the agent API and connector",
+      "host": "hub",
+      "pages": ["/village-os"],
+      "description": { "kind": "villageDocuments" }
+    },
+    {
+      "id": "united-planet",
+      "name": "United Planet",
+      "host": "up",
+      "pages": ["/"],
+      "description": { "kind": "llms" }
+    },
+    {
+      "id": "multiplayer-earth",
+      "name": "multiplayer.earth and Space of Love",
+      "host": "multiplayer",
+      "pages": ["/"],
+      "description": { "kind": "llms" }
+    }
+  ],
+  "offeringsNote": "One row for each thing section 5 of the plan says we run. The first page listed is the one the test reads. description names the machine-readable description beside it: llms (the host's own llms.txt), jsonLdId or jsonLdType (structured data on the page, or on every page under at), file (an address that must answer with a file, not a web page), villageDocuments (each village's documents for assistants), none (not built yet: it fails, and waitsOn names the plan row), or notNeeded with why.",
+
+  "villages": {
+    "about": "Villages running Village OS are not listed here. The audit reads them from the hub's public list on every run, and audits the ones the list marks live. A village's own pages are that village's choice: they are reported and never counted. What counts on a village's address is what the platform publishes for every village: its discovery document and its documents for assistants. Those are asked first, once a run, with one reader.",
+    "list": "https://regencivics.earth/api/network/games.json",
+    "listPath": "games",
+    "urlField": "url",
+    "statusField": "status",
+    "audit": ["live"],
+    "label": "A village running Village OS",
+    "description": "A village running Village OS. Each village speaks for itself at its own address.",
+    "expects": { "robots": false, "sitemap": false, "llms": false, "llmsFull": false, "feed": null },
+    "expectsNote": "A village's robots.txt and llms.txt join the counted checks when the plan's decisions on them are made (plan section 11, items 10 and 11).",
+    "extraAddresses": [],
+    "documents": {
+      "discovery": "/.well-known/village.json",
+      "discoveryLinks": "links",
+      "counted": ["/.well-known/village.json", "/api/agent/v1/openapi.json", "/api/agent/v1/skills"],
+      "info": "/api/platform/info",
+      "versionField": "version",
+      "productField": "product",
+      "product": "Village OS"
+    },
+    "mustContain": [],
+    "neverSay": []
+  }
+}
