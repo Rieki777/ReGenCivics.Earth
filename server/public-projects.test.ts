@@ -25,6 +25,29 @@ describe("the map's detail view and the public feed", () => {
     expect(JSON.stringify([detail, listed])).not.toMatch(/PRIVATE|private\.example|"userId"|"stewardUserId"|latitude/);
   });
 
+  it("the feed gives a website or a video only when it is a whole address of the project's own", () => {
+    const listed = (addresses: { websiteUrl: unknown; videoUrl: unknown }) =>
+      federationProjects([{ ...application("approved"), ...addresses } as unknown as Application])[0];
+    expect(listed({ websiteUrl: "https://hill.example/land", videoUrl: "https://video.example/abc" })).toMatchObject({
+      websiteUrl: "https://hill.example/land",
+      videoUrl: "https://video.example/abc",
+    });
+    // Free text, a bare host name, and a file somebody shared are no address to publish.
+    for (const stored of ["None", "hill.example", "http://localhost:3000", "https://drive.google.com/drive/folders/1AbC", "https://photos.app.goo.gl/AbC123", "https://www.canva.com/design/DAG/view", null]) {
+      expect(listed({ websiteUrl: stored, videoUrl: stored }), String(stored)).toMatchObject({ websiteUrl: null, videoUrl: null });
+    }
+    // The map's detail view shows the stored value as the form took it, and is not this rule's to change.
+    expect(publicProjectDetail({ ...application("approved"), websiteUrl: "None" } as unknown as Application)).toMatchObject({ websiteUrl: "None" });
+  });
+
+  it("the feed gives no project type, whatever the row holds", () => {
+    for (const projectType of ["early_stage", "mature", null]) {
+      const [listed] = federationProjects([{ ...application("approved"), projectType } as unknown as Application]);
+      expect(Object.keys(listed)).toEqual(["id", "name", "location", "country", "websiteUrl", "videoUrl", "profileUrl", "impact"]);
+      expect(JSON.stringify(listed)).not.toMatch(/early_stage|mature|projectType/);
+    }
+  });
+
   it("the fields are these: adding one is a decision, and the form has to tell people", () => {
     expect(Object.keys(publicProjectDetail(application("approved"))!)).toEqual([
       "id", "projectName", "projectType", "location", "country", "vision", "landStatus", "teamSize", "teamDescription",
