@@ -29,6 +29,9 @@ import {
   VILLAGE_OS_PATH,
   VILLAGE_OS_REPO_URL,
 } from "../shared/villageOsOffer";
+import { SITE_ORIGIN } from "../shared/siteContext";
+import { unknownFacts } from "./lib/liveFacts";
+import { renderHubLlms } from "./lib/llmsHub";
 
 const root = resolve(__dirname, "..");
 const builtIndex = resolve(root, "dist", "public", "index.html");
@@ -223,9 +226,24 @@ describe("/village-os/host is in no list handed to crawlers", () => {
   it.each([
     "server/_core/index.ts",
     "client/public/sitemap.xml",
-    "client/public/llms.txt",
-    "client/public/llms-full.txt",
   ])("%s does not name it", (path) => {
     expect(read(path)).not.toContain(VILLAGE_OS_HOST_PATH);
+  });
+
+  it("the llms.txt the server writes does not name it, with the code link on or off", () => {
+    // The file lists /village-os, so the check is on the form's whole address.
+    // server/llmsHub.test.ts holds the same in every state of the file.
+    const form = `${SITE_ORIGIN}${VILLAGE_OS_HOST_PATH}`;
+    const now = new Date("2026-12-23T12:00:00Z");
+    const codeLinkOn = {
+      ...unknownFacts(),
+      villageOs: { repoUrl: VILLAGE_OS_REPO_URL, setupPromptUrl: null, guideUrl: null, starterKitUrl: null },
+    };
+    for (const facts of [unknownFacts(), codeLinkOn]) {
+      const text = renderHubLlms(facts, now);
+      expect(text).toContain(`${SITE_ORIGIN}${VILLAGE_OS_PATH})`);
+      expect(text).not.toContain(form);
+    }
+    expect(renderHubLlms(codeLinkOn, now)).toContain(VILLAGE_OS_REPO_URL);
   });
 });

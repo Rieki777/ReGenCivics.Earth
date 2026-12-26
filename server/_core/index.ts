@@ -57,6 +57,7 @@ import { registerResendWebhookRoutes } from "../webhooks/resend";
 import { registerRiversideWebhookRoutes } from "../webhooks/riverside";
 import { registerShipCalendarRoutes } from "../routes/shipCalendarFeed";
 import { registerCalendarFeedRoutes } from "../routes/calendarFeed";
+import { registerMachineFileRoutes } from "../lib/machineFileRoutes";
 import { registerAnalyticsRoutes } from "../routes/analytics";
 import bufferRouter from "../routes/buffer";
 import farcasterRouter from "../routes/farcaster";
@@ -362,6 +363,13 @@ async function startServer() {
     }
   });
 
+  // llms.txt on every host, written when it is asked for, and on United
+  // Planet's host its own robots.txt and sitemap.xml too
+  // (server/lib/machineFileRoutes.ts). MUST stay above the sitemap, robots.txt
+  // and feed handlers below: a path goes to the first handler registered for
+  // it, and those three answer with the hub's files.
+  registerMachineFileRoutes(app);
+
   // Sitemap cache (regenerated at most once per hour)
   let sitemapCache: { xml: string; generatedAt: number } | null = null;
   const SITEMAP_TTL = 60 * 60 * 1000; // 1 hour
@@ -427,9 +435,8 @@ async function startServer() {
       { loc: '/terms-of-use',            changefreq: 'monthly', priority: '0.3' },
       { loc: '/privacy-policy',          changefreq: 'monthly', priority: '0.3' },
       { loc: '/disclaimers',             changefreq: 'monthly', priority: '0.3' },
-      // AI Accessibility Files
+      // The file written for AI assistants (server/lib/llmsHub.ts)
       { loc: '/llms.txt',                changefreq: 'weekly',  priority: '0.8' },
-      { loc: '/llms-full.txt',           changefreq: 'weekly',  priority: '0.7' },
     ];
 
     // Dynamic DB entries (best-effort, sitemap still serves if DB is down)
@@ -476,12 +483,12 @@ async function startServer() {
     res.setHeader('Cache-Control', 'public, max-age=3600');
     res.send(xml);
   });
-  // AI accessibility files. IMPORTANT: in the production bundle __dirname is
-  // dist/, so the correct copy lives at dist/public/<name> (Vite copies
-  // client/public there at build, and prerender-blog.mjs appends the blog
-  // section to the dist copy). The old '../../client/public' path resolved
-  // outside the app root in production and served empty responses; keep the
-  // client/public path only as the dev fallback.
+  // robots.txt and the blog feed, sent as files. IMPORTANT: in the production
+  // bundle __dirname is dist/, so the copy to send lives at dist/public/<name>.
+  // Vite copies client/public there at build, and prerender-blog.mjs writes
+  // the feed beside it. The client/public path is the fallback for a
+  // development server. llms.txt is no file: it is written when it is asked
+  // for, by the handler registered above the sitemap.
   const publicFileCandidates = (name: string) => [
     path.join(__dirname, 'public', name),               // production: dist/public
     path.join(__dirname, '../../client/public', name),  // dev: repo source
@@ -499,8 +506,6 @@ async function startServer() {
       res.sendFile(file);
     };
   app.get('/robots.txt', servePublicFile('robots.txt', 'text/plain; charset=utf-8'));
-  app.get('/llms.txt', servePublicFile('llms.txt', 'text/plain; charset=utf-8'));
-  app.get('/llms-full.txt', servePublicFile('llms-full.txt', 'text/plain; charset=utf-8'));
   app.get('/feed.xml', servePublicFile('feed.xml', 'application/rss+xml; charset=utf-8'));
 
   // OAuth + email auth routes. Channel-owner YouTube connect is a separate

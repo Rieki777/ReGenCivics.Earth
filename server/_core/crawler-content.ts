@@ -95,6 +95,7 @@ import {
   type LearnArticle,
   type LearnSection,
 } from "@shared/learnContent";
+import { CONNECT_NOTE } from "@shared/machinePages";
 
 const SITE = "https://regencivics.earth";
 
@@ -147,7 +148,7 @@ export function wrapForInjection(innerHtml: string): string {
 
 // ── Static page prose ────────────────────────────────────────────────────────
 // Answer-first: the opening sentences answer "what is this page" directly.
-// Written to match the live site copy and llms-full.txt. Plain language.
+// Written to match the live site copy. Plain language.
 //
 // A fixed entry says nothing about live sessions: whether one is ahead is a
 // switch an admin flips with no deploy, and these words are fixed at build. A
@@ -562,7 +563,7 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
     html: `
       <article>
         <h1>Connect: which path calls to you</h1>
-        <p>A short form that routes a person to the right part of ReGen Civics, so what follows is relevant to them. More than one path can apply, and the form can be filled in more than once.</p>
+        <p>${escapeHtml(CONNECT_NOTE)} More than one path can apply, and the form can be filled in more than once.</p>
         <h2>The seven paths</h2>
         <ul>
           <li><strong>Land Partner.</strong> I steward or own land and would like to explore joining the Alliance.</li>

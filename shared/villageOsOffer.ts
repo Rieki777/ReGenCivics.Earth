@@ -229,6 +229,13 @@ export const VILLAGE_OS_HEAD = {
   hostRobots: "noindex, nofollow",
 } as const;
 
+/**
+ * What Village OS is, in one sentence that opens with its full name: the
+ * head's `name` and its `line`, joined. For prose a machine reads, where the
+ * first mention names whose Village OS this is.
+ */
+export const VILLAGE_OS_SENTENCE = `${VILLAGE_OS_HEAD.name} is ${VILLAGE_OS_HEAD.line.charAt(0).toLowerCase()}${VILLAGE_OS_HEAD.line.slice(1)}`;
+
 export const VILLAGE_OS_OFFER = {
   /** Link text on other pages. The /village-os heading is heroTitle. */
   title: "Get your Village OS",

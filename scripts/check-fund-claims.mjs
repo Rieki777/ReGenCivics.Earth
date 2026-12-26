@@ -24,7 +24,8 @@
  *    this is a phrase gate, not a string list.
  *
  * 3. TRACTION NUMBERS on the summary surfaces crawlers and AI assistants read
- *    (llms files, index.html, crawler prose, structured data, meta, README).
+ *    (index.html, crawler prose, structured data, meta, README, and the
+ *    sources of the llms.txt files the server writes).
  *    Rye's ruling 2026-09-27: live counts stay in the admin metrics table until
  *    they are meaningful. A hardcoded "847 active players" is how the site came
  *    to claim eight times its real accounts.
@@ -46,6 +47,12 @@
  *
  * Pure cores findRetired / findG5 / findTraction are exported for
  * server/fund-claims-guard.test.ts.
+ *
+ * Text a generator writes is in no file this scan can read: its sentences and
+ * numbers arrive from constants and live state when it runs. checkGeneratedText
+ * is the one door for it: the tests of a generator render every state and pass
+ * each text through the same three checks. The generator's source is scanned
+ * like any other file, and sits on the lists below.
  *
  * Usage: node scripts/check-fund-claims.mjs
  * Wired into scripts/gate.mjs and .github/workflows/ci.yml.
@@ -99,8 +106,6 @@ export { G5_RULES };
 
 // ── 3. Traction numbers on summary surfaces ─────────────────────────────────
 export const SUMMARY_SURFACES = [
-  "client/public/llms.txt",
-  "client/public/llms-full.txt",
   "client/index.html",
   "server/_core/crawler-content.ts",
   "server/_core/crawler-season.ts",
@@ -108,6 +113,14 @@ export const SUMMARY_SURFACES = [
   "client/src/components/SEO.tsx",
   "server/_core/vite.ts",
   "README.md",
+  // Each llms.txt is written by the server when it is asked for, so no file
+  // holds its text. On this list: the hub's generator and the modules that
+  // hold the words typed for it, and United Planet's generator. Their tests
+  // pass every text they write through checkGeneratedText, below.
+  "server/lib/llmsHub.ts",
+  "shared/machinePages.ts",
+  "shared/entities.ts",
+  "server/lib/upMachineFiles.ts",
 ];
 
 export const TRACTION_RULE = {
@@ -119,8 +132,6 @@ export const TRACTION_RULE = {
 // ── What is scanned ──────────────────────────────────────────────────────────
 const SEARCH_ROOTS = ["client/src", "server", "shared", ".claude/skills"];
 export const SEARCH_FILES = [
-  "client/public/llms.txt",
-  "client/public/llms-full.txt",
   // client/index.html carried a THIRD copy of the InvestmentFund schema,
   // hardcoded in the shell, so it shipped in the HTML of every route before
   // React mounted. The first version of this gate did not scan .html and
@@ -249,6 +260,29 @@ export function findTraction(rel, text) {
   return runRules(toPosix(rel), text, [TRACTION_RULE]);
 }
 
+/** The text without the list a lead line opens: that line, the blank line after it and the "- " lines that follow. */
+function withoutListAfter(text, lead) {
+  const lines = String(text).split(/\r?\n/);
+  const at = lines.indexOf(lead);
+  if (at < 0) return String(text);
+  let end = at + 1;
+  if (lines[end] === "") end += 1;
+  while (end < lines.length && lines[end].startsWith("- ")) end += 1;
+  return [...lines.slice(0, at), ...lines.slice(end)].join("\n");
+}
+
+/**
+ * The gate's text checks over words a generator wrote. Pass a label ending in
+ * .txt so the prose rules apply.
+ * opts.numbersLead: the line that opens the list of published numbers. That
+ * list is the one place a number is allowed, so its lines are left out of the
+ * traction rule and of nothing else.
+ */
+export function checkGeneratedText(label, text, opts = {}) {
+  const forTraction = opts.numbersLead ? withoutListAfter(text, opts.numbersLead) : text;
+  return { retired: findRetired(label, text), g5: findG5(label, text), traction: findTraction(label, forTraction) };
+}
+
 // ── 4. Consumers ─────────────────────────────────────────────────────────────
 // Every surface that describes the cooperative reads its facts from
 // shared/fund.ts. This is the check that would have caught the 8-to-12% drift.
@@ -265,6 +299,7 @@ export const CONSUMERS = [
   "server/_core/email.ts",
   "server/_core/oauth.ts",
   "server/_core/vite.ts",
+  "server/lib/llmsHub.ts",
 ];
 
 function importsFundModule(src) {

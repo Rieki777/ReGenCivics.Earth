@@ -120,6 +120,11 @@ jobs:
       # say, stops it before it answers anything. The tests above run the
       # source, so only this would see it. No database: pages don't need one.
       #
+      # The built server also writes llms.txt when it is asked (ADR-101): the
+      # hub's file, and on United Planet's host United Planet's own. Each is
+      # asked once, so the bundle is seen to hold both and to answer with no
+      # database.
+      #
       # Then a real browser opens the first view, reads, taps and tabs while the
       # app is held back, and checks that nobody loses their place or their tap
       # as it takes over.
@@ -135,6 +140,8 @@ jobs:
             tail -40 server.log
             exit 1
           fi
+          curl -sf -o llms.txt http://localhost:3999/llms.txt && [ "$(head -n 1 llms.txt)" = "# ReGen Civics" ] || { echo "::error::/llms.txt did not answer with the hub's file"; tail -20 server.log; exit 1; }
+          curl -sf -o up-llms.txt -H "Host: up.localhost:3999" http://localhost:3999/llms.txt && head -n 1 up-llms.txt | grep -q "^# United Planet" || { echo "::error::/llms.txt on United Planet's host did not answer with United Planet's file"; tail -20 server.log; exit 1; }
           node scripts/check-first-view.mjs http://localhost:3999 || { tail -20 server.log; exit 1; }
         env:
           PORT: 3999

@@ -41,8 +41,8 @@
  *     - In check 1, a path that ends in a file extension. It names a file,
  *       such as a picture or a feed. Check 2 has no such rule: a fork calls
  *       the path, so a handler has to answer it, whatever its ending.
- *     - A path on the STATIC_OK list: the server sends it as a file, or the
- *       build writes it.
+ *     - A path on the STATIC_OK list: the server sends it as a file, the
+ *       build writes it, or a handler the list names writes it on request.
  *     - Stand-ins: a sentence that shows the form of a link, with a word where
  *       the address goes (STAND_INS below).
  *   The closing line counts each of these kinds, because
@@ -84,15 +84,17 @@ const STAND_INS = [
 ];
 
 /**
- * Paths that are answered somewhere this file cannot see: the server sends
- * them as files, or a prerender writes them. A path behind a router this
- * file cannot read belongs here too, with a note saying what answers it.
+ * Paths that are answered somewhere this file does not look them up: the
+ * server sends them as files, a prerender writes them, or a handler writes
+ * them when they are asked for. A path behind a router this file cannot read
+ * belongs here too, with a note saying what answers it.
  */
 const STATIC_OK = [
   /^\/blog(\/|$)/,          // scripts/prerender-blog.mjs emits these
-  /^\/llms(-full)?\.txt$/,
+  /^\/llms(-full)?\.txt$/,  // handlers in server/lib/machineFileRoutes.ts: the first is written on each request, and the second answers with a redirect to it
+  /^\/api\/trpc\/meta\.contract$/, // the `contract` procedure of the router mounted as `meta` (server/routes/meta.ts, server/routers.ts); shared/machinePages.test.ts holds both
   /^\/robots\.txt$/,
-  /^\/sitemap\.xml$/,
+  /^\/sitemap\.xml$/,       // a handler in server/_core/index.ts writes it
   /^\/offline\.html$/,
   /^\/assets\//,
   /^\/images\//,

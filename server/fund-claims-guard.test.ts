@@ -4,16 +4,17 @@
  * real tree, so upside language landing on any public surface fails here as
  * well as in gate 1d and CI.
  */
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs module, typed loosely on purpose
-import { CONSUMERS, SUMMARY_SURFACES, findG5, findRetired, findTraction, g5Applies, scannedFiles } from "../scripts/check-fund-claims.mjs";
+import { CONSUMERS, SEARCH_FILES, SUMMARY_SURFACES, findG5, findRetired, findTraction, g5Applies, scannedFiles } from "../scripts/check-fund-claims.mjs";
 
 type Finding = { line: number; claim: string; match?: string; text: string };
 
 const PAGE = "client/src/pages/Example.tsx";
-const PROSE = "client/public/llms.txt";
+// A label for prose a generator wrote: no file has this name, and its ending says it is no code.
+const PROSE = "generated/llms.txt";
 
 function g5(file: string, text: string): string[] {
   return (findG5(file, text) as Finding[]).map((f) => f.claim);
@@ -118,8 +119,28 @@ describe("traction numbers on summary surfaces", () => {
 
   it("covers the surfaces crawlers and AI assistants read", () => {
     expect(SUMMARY_SURFACES).toEqual(
-      expect.arrayContaining(["client/public/llms.txt", "client/public/llms-full.txt", "client/index.html", "server/_core/crawler-content.ts", "README.md"]),
+      expect.arrayContaining(["client/index.html", "server/_core/crawler-content.ts", "README.md"]),
     );
+  });
+
+  it("covers the sources of each llms.txt the server writes", () => {
+    // No file holds an llms.txt: the server writes one when it is asked. The
+    // generators and the modules that hold the words typed for them are on
+    // the list, and each generator's own test passes every text it writes
+    // through the same checks.
+    expect(SUMMARY_SURFACES).toEqual(
+      expect.arrayContaining(["server/lib/llmsHub.ts", "server/lib/upMachineFiles.ts", "shared/machinePages.ts", "shared/entities.ts"]),
+    );
+    expect(CONSUMERS).toContain("server/lib/llmsHub.ts");
+  });
+
+  it("names no file that is not there, on any of its lists", () => {
+    // The scan passes over a named file it cannot find, so a file that has
+    // gone would leave its line behind and nothing would read it.
+    const root = path.resolve(__dirname, "..");
+    for (const file of [...(SUMMARY_SURFACES as string[]), ...(SEARCH_FILES as string[]), ...(CONSUMERS as string[])]) {
+      expect(existsSync(path.join(root, file)), file).toBe(true);
+    }
   });
 
   it("holds both files of crawler words on both lists", () => {
@@ -141,9 +162,10 @@ describe("scope", () => {
 
   it("scans the public text files as well as the source roots", () => {
     const files = scannedFiles() as string[];
-    for (const f of ["client/public/llms.txt", "client/index.html", "README.md", "CONTEXT_THE_TWO_GAMES.md"]) {
+    for (const f of ["client/public/manifest.json", "client/index.html", "README.md", "CONTEXT_THE_TWO_GAMES.md"]) {
       expect(files).toContain(f);
     }
+    for (const f of SEARCH_FILES as string[]) expect(files, f).toContain(f);
     expect(files.some((f) => f.startsWith("client/src/pages/"))).toBe(true);
   });
 });

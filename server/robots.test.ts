@@ -30,9 +30,11 @@
  *     opening comment. No group carries the shared training token. The plan
  *     row says when that group is added.
  *
- * The same file answers on up.regencivics.earth and core.regencivics.earth, so
- * the cases look at those hosts' pages too, and the welcome names
- * regencivics.earth alone.
+ * The same file answers on core.regencivics.earth, and United Planet's pages
+ * answer under regencivics.earth/up as well as on their own host, so the
+ * cases look at those pages too, and the welcome names regencivics.earth
+ * alone. up.regencivics.earth answers a robots.txt of its own
+ * (server/lib/upMachineFiles.ts), and server/upMachineFiles.test.ts holds it.
  */
 import { beforeAll, describe, it, expect } from "vitest";
 import fs from "fs";
@@ -43,6 +45,8 @@ import { pictureAddress, readPictureAddress } from "@shared/pictureAddress";
 import { SITE_ORIGIN } from "@shared/siteContext";
 import { UP_PATH_BASE, UP_ROUTE_PATTERNS } from "@shared/upRoutes";
 import { CORE_PAGES } from "./_core/core-crawler";
+import { unknownFacts } from "./lib/liveFacts";
+import { renderHubLlms } from "./lib/llmsHub";
 import {
   groupsWithGaps,
   isAllowed,
@@ -546,9 +550,11 @@ describe("client/public/robots.txt: what each crawler may read", () => {
     "/api/img?url=https%3A%2F%2Fassets.regencivics.earth%2Fx.webp&w=640",
     "/api/up/fonts/averta-regular-latin.woff2",
     "/api/ship/basemap.pmtiles",
-    // The feeds llms.txt sends agents to.
+    // The public feeds, the data contract's version, and the files written for
+    // machines. /llms-full.txt answers with a redirect to /llms.txt.
     "/api/federation/projects.json",
     "/api/network/games.json",
+    "/api/trpc/meta.contract",
     "/llms.txt",
     "/llms-full.txt",
     "/sitemap.xml",
@@ -621,12 +627,16 @@ describe("client/public/robots.txt: what each crawler may read", () => {
   });
 
   it("leaves open every address under /api/ that llms.txt sends agents to, and the server answers each", () => {
-    const feeds = [...read("client/public/llms.txt").matchAll(/https:\/\/regencivics\.earth(\/api\/[^\s)]+)/g)].map(
-      (match) => match[1],
-    );
-    expect(feeds).toEqual(expect.arrayContaining(["/api/federation/projects.json", "/api/network/games.json"]));
+    // The server writes llms.txt when it is asked (server/lib/llmsHub.ts), and
+    // the addresses it lists under /api/ are the same in every state of the
+    // file, so the file with nothing read stands for all of them.
+    const text = renderHubLlms(unknownFacts(), new Date("2026-12-23T12:00:00Z"));
+    const feeds = [...text.matchAll(/https:\/\/regencivics\.earth(\/api\/[^\s)]+)/g)].map((match) => match[1]);
+    expect(feeds).toEqual(expect.arrayContaining(["/api/network/games.json", "/api/trpc/meta.contract"]));
     for (const feed of feeds) {
-      expect(serverPaths, feed).toContain(feed);
+      // A tRPC query is answered by the router mounted at /api/trpc, and
+      // shared/machinePages.test.ts holds the procedure to that router.
+      expect(serverPaths, feed).toContain(feed.startsWith("/api/trpc/") ? "/api/trpc" : feed);
       for (const agent of CRAWLERS) expect(isAllowed(robots, agent, feed), `${agent} ${feed}`).toBe(true);
     }
   });
@@ -817,7 +827,10 @@ describe("client/public/robots.txt: it closes the admin area and eight member sc
     expect(closed).toEqual(meant);
   });
 
-  it("closes no United Planet page, on its own host or under /up", () => {
+  it("closes no United Planet page, under /up or at its own path", () => {
+    // Under regencivics.earth/up these pages answer beside the hub's, where
+    // this file is the one a crawler reads. Each path is asked without the
+    // prefix too, so no rule written for a hub page catches one by its name.
     for (const pattern of UP_ROUTE_PATTERNS) {
       const address = sample(pattern);
       expect(isAllowed(robots, "Googlebot", address), address).toBe(true);
@@ -880,9 +893,10 @@ describe("client/public/robots.txt: AI training", () => {
   });
 
   it("says the welcome for regencivics.earth by name, and names no other host", () => {
-    // up.regencivics.earth and core.regencivics.earth serve this same file.
-    // The welcome is regencivics.earth's own, so the sentence names that host,
-    // and no line of the file names either of the other two.
+    // core.regencivics.earth serves this same file, and United Planet's pages
+    // answer under regencivics.earth/up beside the hub's. The welcome is
+    // regencivics.earth's own, so the sentence names that host, and no line
+    // of the file names either of the other two.
     expect(SITE_HOST).toBe("regencivics.earth");
     expect(comments).toContain(`AI training crawlers are all welcome on ${SITE_HOST}.`);
     const hosts = [...SOURCE.matchAll(/[A-Za-z0-9.-]*regencivics\.earth/g)].map((match) => match[0]);

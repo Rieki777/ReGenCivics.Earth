@@ -27,6 +27,16 @@ export const LIVE_SERIES_LABEL: Record<LiveSeries, string> = {
   open_access: "Open Access sessions",
 };
 
+/**
+ * One paused series, in one sentence, for a text that says which series is on
+ * pause. Built from LIVE_SERIES_LABEL, so a series has one name wherever a
+ * calendar link or a pause sentence names it.
+ */
+export const LIVE_PAUSE_ONE: Record<LiveSeries, string> = {
+  season2: `${LIVE_SERIES_LABEL.season2} is on pause.`,
+  open_access: `The ${LIVE_SERIES_LABEL.open_access} are on pause.`,
+};
+
 /** site_settings key per series. The value is LivePauseState JSON, or "" when running. */
 export const LIVE_PAUSE_SETTING: Record<LiveSeries, string> = {
   season2: "live_pause_season2",

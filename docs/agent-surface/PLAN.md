@@ -105,6 +105,11 @@ Two things the control changed about the copy:
 **Done when:** each topic has a canonical url, `llms-full.txt` is generated
 from the same rows, and there is no second copy anywhere.
 
+> **2026-12-26:** `llms-full.txt` is retired (ADR-101). Its address answers
+> with a redirect to `/llms.txt`, which the server writes when it is asked. If
+> a longer file comes back, it is the same generator writing each linked text
+> out, so there is still one copy.
+
 ### P2. `projectPaths` and the declared entry path (was part of phase 2)
 
 The one real gap in either codebase. Four rows per project keyed to
