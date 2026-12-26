@@ -112,7 +112,14 @@ describe.skipIf(skipIfNoDb)("one letter each, with two servers running", () => {
     // Whoever found the lock taken looks again, as the five-minute timer does.
     await Promise.all(servers.map((s) => s.finishReturnLetters()));
     expect(mine(h.taken)).toEqual([...emails].sort());
-    expect(await servers[1]!.returnLetterCard("season2")).toMatchObject({ left: 0, sending: false });
+    // The card counts everyone in the database, and another test file can add
+    // an accepted project while this one runs: its "left" read 1 once, with
+    // every letter here sent (2026-12-26). So only these twelve are counted.
+    const after = await servers[1]!.returnLetterCard("season2");
+    if (!after.ready) throw new Error(after.why);
+    expect(after.sending).toBe(false);
+    const fates = after.people.filter((p) => emails.includes(p.email)).map((p) => p.fate);
+    expect(fates).toEqual(emails.map(() => "sent"));
   }, 60_000);
 
   it("the one that is sending loses its connection half way: it stops, and the other finishes", async () => {

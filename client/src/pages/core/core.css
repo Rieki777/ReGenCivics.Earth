@@ -310,9 +310,9 @@
   .core-root .hero.hero-image .wrap::before { content: none; }
   .core-root .hero-media::after { background:
     linear-gradient(180deg,
-      rgba(8,24,15,.7) 0%,
-      rgba(8,24,15,.65) calc(100% - 150px),
-      rgba(24,40,26,.58) calc(100% - 104px),
+      rgba(8,24,15,.72) 0%,
+      rgba(8,24,15,.69) calc(100% - 150px),
+      rgba(24,40,26,.6) calc(100% - 104px),
       rgba(150,128,74,.42) calc(100% - 44px),
       var(--parchment-warm) 100%); }
   /* The question gets the whole row; the button sits under it. */

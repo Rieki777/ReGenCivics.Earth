@@ -187,6 +187,8 @@ import type { UpWords } from "@shared/upWords";
 import UpHowItWorks from "@/pages/up/UpHowItWorks";
 import UpInvite from "@/pages/up/UpInvite";
 import UpNav from "@/pages/up/UpNav";
+import "@/pages/core/core.css";
+import CoreDonate from "@/pages/core/Donate";
 import UpFooter from "@/pages/up/UpFooter";
 import { UpBaseContext, UpSignInProvider, useUpSignIn } from "@/pages/up/upUi";
 import { getUpQuest, UP_SAMPLE_UPGRADES } from "@shared/upGame";
@@ -4566,6 +4568,20 @@ export const STORIES: Record<string, Story> = {
   "ally-page": {
     title: "/ally: the alliance path",
     render: () => <div className="-m-6"><Ally /></div>,
+  },
+  /**
+   * The church's giving page. No page of the church's had a story, so nobody
+   * looked when "Give now" at its foot led away from the giving form, from
+   * July to December 2026.
+   */
+  "core-donate": {
+    title: "The church's giving page",
+    theme: "light",
+    setup: () => {
+      mockData["churchDonations.zeffyEnabled"] = { enabled: true, embedUrl: "about:blank" };
+      mockData["churchDonations.donationsEnabled"] = { enabled: false };
+    },
+    render: () => <div className="core-root -m-6"><CoreDonate /></div>,
   },
   /**
    * A long page on a phone, scrolled: the sticky main button, Scroll to top
