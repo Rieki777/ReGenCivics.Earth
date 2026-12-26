@@ -184,6 +184,19 @@ const BEFORE = {
     await page.getByRole("combobox", { name: "Size" }).selectOption("large");
     await page.waitForTimeout(200);
   },
+  // Writing a contribution down, after a try with nothing in it.
+  "up-contributions": async (page) => {
+    await page.getByRole("button", { name: "Write down something you did" }).click();
+    await page.getByRole("button", { name: "Add it to my record" }).click();
+    await page.getByRole("alert").first().waitFor();
+  },
+  // Sending one back, after a try without a note, beside one just confirmed.
+  "up-confirm-back": async (page) => {
+    await page.getByRole("button", { name: "Confirm it: Rosa Quispe" }).click();
+    await page.getByRole("button", { name: "Send it back: Jonas Lind" }).click();
+    await page.getByRole("button", { name: "Send it back", exact: true }).click();
+    await page.getByRole("alert").first().waitFor();
+  },
   // The SEEDS claim page (ADR-86): what people see after pressing the button.
   "claim-seeds-start": async (page) => {
     await page.getByRole("textbox", { name: "SEEDS Account Name" }).fill("anaribeiro12");

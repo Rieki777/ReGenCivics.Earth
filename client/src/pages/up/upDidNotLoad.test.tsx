@@ -22,7 +22,7 @@ vi.mock("@/lib/trpc", () => {
   return {
     trpc: {
       useUtils: () => ({}),
-      upGame: { overview: query("overview"), upgrade: query("upgrade"), me: query("me"), signal: mutation, unsignal: mutation },
+      upGame: { overview: query("overview"), upgrade: query("upgrade"), me: query("me"), signal: mutation, unsignal: mutation, joinQuest: mutation, leaveQuest: mutation },
       upCouncil: new Proxy({ council: query("council") } as Record<string, unknown>, { get: (t, k) => t[k as string] ?? mutation }),
     },
   };

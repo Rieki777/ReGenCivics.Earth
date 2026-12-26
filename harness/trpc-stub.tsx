@@ -95,8 +95,8 @@ function makeProxy(path: string[]): any {
       if (prop === "useMutation") {
         // onSuccess can sit on the hook or on the call; fire both, like tRPC.
         // `mockData["x.y.refuses"] = "words"` answers with that refusal instead.
-        return (hookOpts?: { onSuccess?: (d: unknown) => void; onError?: (e: unknown) => void }) => ({
-          mutate: (input?: unknown, opts?: { onSuccess?: (d: unknown) => void; onSettled?: () => void }) => {
+        return (hookOpts?: { onSuccess?: (d: unknown, sent?: unknown) => void; onError?: (e: unknown) => void }) => ({
+          mutate: (input?: unknown, opts?: { onSuccess?: (d: unknown, sent?: unknown) => void; onSettled?: () => void }) => {
             mutationLog.push({ path: key, input });
             const refusal = refusalOf(key);
             if (refusal) {
@@ -104,8 +104,9 @@ function makeProxy(path: string[]): any {
               hookOpts?.onError?.(refusal);
             } else {
               const result = mockData[`${key}.result`] ?? { ok: true };
-              hookOpts?.onSuccess?.(result);
-              opts?.onSuccess?.(result);
+              // With what was sent, as the real one does.
+              hookOpts?.onSuccess?.(result, input);
+              opts?.onSuccess?.(result, input);
             }
             opts?.onSettled?.();
           },

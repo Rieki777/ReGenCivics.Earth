@@ -50,6 +50,7 @@ export const UP_ROUTE_PATTERNS: readonly string[] = [
   "/invite/:token",
   "/join/:code",
   "/curate",
+  "/contributions",
   "/council-invitation",
   "/partner",
 ] as const;

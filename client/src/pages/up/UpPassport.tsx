@@ -9,6 +9,7 @@ import { UP_COUNCIL_KIND_LABEL } from "@shared/upCouncil";
 import { blocksToUtcHours, UP_DAY_PARTS, UP_WEEKDAYS, UP_WEEKDAYS_SHORT, utcHoursToBlocks, type UpBlock } from "@shared/upAvailability";
 import { CopyField, ElementLabel, ElementMark, formatLocalMeeting, useUpSignIn, useUpUrl } from "./upUi";
 import { UpBioregionField } from "./UpBioregionField";
+import { MyContributions, useMyContributions } from "./UpContributions";
 
 type Form = {
   league: UpLeagueKey | null;
@@ -83,6 +84,7 @@ export default function UpPassport() {
 
 function PassportBody({ userName }: { userName: string }) {
   const me = trpc.upGame.me.useQuery(undefined, { staleTime: 10_000 });
+  const contributions = useMyContributions();
   const utils = trpc.useUtils();
   const url = useUpUrl();
   const offset = useMemo(() => new Date().getTimezoneOffset(), []);
@@ -134,6 +136,7 @@ function PassportBody({ userName }: { userName: string }) {
       setForm(EMPTY);
       setConfirmDelete(false);
       setLoaded(false);
+      utils.upContributions.mine.invalidate();
       utils.upGame.me.invalidate();
       utils.upGame.overview.invalidate();
     },
@@ -168,8 +171,8 @@ function PassportBody({ userName }: { userName: string }) {
   };
 
   const download = () => {
-    if (!me.data) return;
-    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), ...me.data }, null, 2)], { type: "application/json" });
+    if (!me.data || !contributions.data) return;
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), ...me.data, contributions: contributions.data.entries }, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "united-planet-passport.json";
@@ -388,6 +391,24 @@ function PassportBody({ userName }: { userName: string }) {
         </div>
       </section>
 
+      <section className="up-section" aria-labelledby="up-p-quests">
+        <div className="up-wrap">
+          <h2 className="up-h2" id="up-p-quests">Quests you've joined</h2>
+          {!data || data.quests.length === 0 ? (
+            <p className="up-p">None yet. <Link href="/quests">Choose the one that calls you</Link>.</p>
+          ) : (
+            <ul className="up-list" style={{ maxWidth: 880 }}>
+              {data.quests.map((q) => (
+                <li key={q.slug} className="up-row" style={{ justifyContent: "space-between" }}>
+                  <Link href={`/quests/${q.slug}`} className="up-list-link">{getUpQuest(q.slug)?.name ?? "A Quest"}</Link>
+                  <span className="up-small up-muted">Joined {new Date(q.joinedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
       <section className="up-section" aria-labelledby="up-p-signals">
         <div className="up-wrap">
           <h2 className="up-h2" id="up-p-signals">Upgrades you want to work on</h2>
@@ -408,8 +429,10 @@ function PassportBody({ userName }: { userName: string }) {
         </div>
       </section>
 
+      <MyContributions joined={(data?.quests ?? []).map((q) => q.slug)} name={userName} />
+
       <section className="up-section" aria-labelledby="up-p-invite">
-        <div className="up-wrap" style={{ maxWidth: 880 }}>
+        <div className="up-wrap up-measure">
           <div className="up-grid up-grid-2">
             <div className="up-card">
               <h2 className="up-h2" id="up-p-invite">Bring someone in</h2>
@@ -441,11 +464,11 @@ function PassportBody({ userName }: { userName: string }) {
       </section>
 
       <section className="up-section" aria-labelledby="up-p-data">
-        <div className="up-wrap" style={{ maxWidth: 880 }}>
+        <div className="up-wrap up-measure">
           <h2 className="up-h2" id="up-p-data">Your data</h2>
           <p className="up-p">Your words and your passport are yours. Download everything here, or delete your passport.</p>
           <div className="up-row">
-            <button type="button" className="up-btn up-btn-ghost" onClick={download} disabled={!data}>Download my passport</button>
+            <button type="button" className="up-btn up-btn-ghost" onClick={download} disabled={!data || !contributions.data}>Download my passport</button>
             {data?.passport && !confirmDelete && (
               <button ref={deleteRef} type="button" className="up-btn up-btn-danger" onClick={() => setConfirmDelete(true)}>Delete my passport</button>
             )}
@@ -453,7 +476,8 @@ function PassportBody({ userName }: { userName: string }) {
           {confirmDelete && (
             <div className="up-callout" role="alertdialog" aria-labelledby="up-del-q" style={{ marginTop: 16 }}>
               <p id="up-del-q" className="up-p" style={{ margin: 0 }}>
-                Delete your passport, your signals, your Stars and your places in teams? Your ReGen Civics sign-in stays.
+                Delete your passport, the Quests you've joined, your signals, your record of what you've done, your Stars and your places in teams? Your
+                ReGen Civics sign-in stays.
               </p>
               <div className="up-row">
                 <button type="button" className="up-btn up-btn-danger" disabled={del.isPending} onClick={() => del.mutate()}>Yes, delete it</button>

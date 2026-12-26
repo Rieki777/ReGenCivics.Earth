@@ -18,7 +18,7 @@ import { getGoogleLoginUrl } from "@/const";
 import { trpc } from "@/lib/trpc";
 import { emailLinkRefusal } from "@shared/signInProblem";
 import { UP_PATH_BASE, upBrandImg } from "@shared/upRoutes";
-import { getUpQuest, type UpUpgradeStatus } from "@shared/upGame";
+import { afterThe, getUpQuest, type UpUpgradeStatus } from "@shared/upGame";
 import { newTicket, rememberPending, UP_TICKET_PARAM, type UpPending } from "./upPending";
 
 export { ElementLabel, ElementMark, formatDateRange } from "./upMarks";
@@ -148,9 +148,9 @@ export function UpSignInProvider({ children }: { children: ReactNode }) {
       } catch {
         d.setAttribute("open", "");
       }
-    } else if (!isOpen && d.open) {
-      d.close();
     }
+    // Closing is the browser's (onClose): closing here too shut a dialog that a
+    // page had opened as it arrived, before this had caught up.
   }, [isOpen]);
 
   /** Fired by the browser for Escape, the close button and a click on the backdrop. */
@@ -325,6 +325,12 @@ export type UpgradeCardData = {
   teams: number;
 };
 
+/** What joining a mission says back, and the Quest it joined with it, if any. */
+export function missionJoinedWords(joinedQuest?: string): string {
+  const name = getUpQuest(joinedQuest)?.name;
+  return `You're a Mission Player now${name ? `, and in the ${afterThe(name)} Quest` : ""}. A curator forms teams from each mission's players.`;
+}
+
 export function SignalButton({
   slug,
   title,
@@ -332,6 +338,7 @@ export function SignalButton({
   teamed,
   idleLabel = "I want to work on this",
   onLabel = "Signalled",
+  quest,
 }: {
   slug: string;
   title: string;
@@ -341,6 +348,8 @@ export function SignalButton({
   idleLabel?: string;
   /** And after it: a mission says "Joined". */
   onLabel?: string;
+  /** The Quest whose page this button is on: pressing it joins that Quest too. */
+  quest?: string;
 }) {
   const { isAuthenticated } = useAuth();
   const signIn = useUpSignIn();
@@ -351,10 +360,8 @@ export function SignalButton({
     utils.upGame.upgrade.invalidate();
   };
   const signal = trpc.upGame.signal.useMutation({
-    onSuccess: () => {
-      toast.success(
-        "You're a Mission Player now. A curator forms teams from each mission's players."
-      );
+    onSuccess: r => {
+      toast.success(missionJoinedWords(r.joinedQuest ? quest : undefined));
       refresh();
     },
     onError: e => toast.error(e.message),
@@ -395,13 +402,18 @@ export function SignalButton({
       onClick={() => {
         if (!isAuthenticated) {
           signIn.open(
-            `Sign in to work on "${title}". Your signal is added as soon as you're in.`,
-            `/upgrades/${slug}`,
-            { kind: "mission", slug }
+            quest
+              ? `Sign in to join "${title}". You're in the mission and the ${afterThe(getUpQuest(quest)?.name ?? "")} Quest as soon as you've signed in.`
+              : `Sign in to work on "${title}". Your signal is added as soon as you're in.`,
+            quest ? `/quests/${quest}` : `/upgrades/${slug}`,
+            { kind: "mission", slug, ...(quest ? { quest } : {}) }
           );
           return;
         }
-        signal.mutate({ upgradeSlug: slug });
+        signal.mutate({
+          upgradeSlug: slug,
+          ...(quest ? { questSlug: quest } : {}),
+        });
       }}
     >
       {idleLabel}

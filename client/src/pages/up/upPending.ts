@@ -1,6 +1,6 @@
 /**
- * What the sign-in now under way is for: a mission someone picked, or an
- * invitation they pressed to accept. It waits in this browser while they sign
+ * What the sign-in now under way is for: a mission or a Quest someone picked,
+ * or an invitation they pressed to accept. It waits in this browser while they sign
  * in, and usePendingAfterSignIn.ts does it once they are in.
  *
  * It began with missions: pressing one while signed out forgot which it was, so
@@ -22,7 +22,11 @@
  *   and an invitation's token stays out of Google's address and the email-link
  *   row (security review, 2026-12-16). The ticket alone does nothing.
  */
-export type UpPending = { kind: "mission"; slug: string } | { kind: "invitation"; token: string };
+export type UpPending =
+  /** `quest`: the Quest whose page it was picked on, which it joins too. */
+  | { kind: "mission"; slug: string; quest?: string }
+  | { kind: "quest"; slug: string }
+  | { kind: "invitation"; token: string };
 
 export const UP_PENDING_KEY = "up:pending";
 /** The ticket's name in the return path: /up/passport?for=... */
@@ -35,8 +39,10 @@ const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
 
 function asPending(value: unknown): UpPending | null {
   if (typeof value !== "object" || value === null) return null;
-  const { kind, slug, token } = value as Record<string, unknown>;
-  if (kind === "mission" && typeof slug === "string" && slug.length <= 120 && SLUG_RE.test(slug)) return { kind, slug };
+  const { kind, slug, quest, token } = value as Record<string, unknown>;
+  const isSlug = (s: unknown): s is string => typeof s === "string" && s.length <= 120 && SLUG_RE.test(s);
+  if (kind === "mission" && isSlug(slug)) return { kind, slug, ...(isSlug(quest) ? { quest } : {}) };
+  if (kind === "quest" && isSlug(slug)) return { kind, slug };
   if (kind === "invitation" && typeof token === "string" && TOKEN_RE.test(token)) return { kind, token };
   return null;
 }

@@ -116,6 +116,15 @@ export function getUpQuest(slug: string | null | undefined): UpQuest | undefined
   return UP_QUESTS.find((q) => q.slug === slug);
 }
 
+/**
+ * A Quest's name where a sentence already says "the": "the Wealthy Commons
+ * Quest". One Quest's own name starts with "The", and its Council page was
+ * headed "The The Wealthy Commons Council" (2026-12-23).
+ */
+export function afterThe(questName: string): string {
+  return questName.replace(/^the /i, "");
+}
+
 const WAITING_LINE = "This Quest opens once it has the support it needs.";
 const UP_QUEST_STAGES: Record<UpQuestStageKey, { badge: string; line: string }> = {
   launching: { badge: "Launching in 2027", line: "This Quest is preparing to launch in 2027." },

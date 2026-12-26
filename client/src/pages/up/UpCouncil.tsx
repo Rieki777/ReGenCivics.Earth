@@ -11,7 +11,7 @@ import { Link } from "wouter";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { getUpLeague, getUpQuest, UP_COUNCIL_ROLES } from "@shared/upGame";
+import { afterThe, getUpLeague, getUpQuest, UP_COUNCIL_ROLES } from "@shared/upGame";
 import { councilCountLine, UP_COUNCIL_KIND_LABEL, type UpCouncilKind } from "@shared/upCouncil";
 import { ElementLabel } from "./upMarks";
 import { useUpSignIn } from "./upUi";
@@ -60,7 +60,7 @@ export default function UpCouncil({ slug }: { slug: string }) {
                 <ElementLabel league={league.key}>{quest.name}</ElementLabel>
               </Link>
             </p>
-            <h1 className="up-h1" id="up-c-title">The {quest.name} Council</h1>
+            <h1 className="up-h1" id="up-c-title">The {afterThe(quest.name)} Council</h1>
             <p className="up-lead">
               This Quest belongs to everyone. Up to twelve people look after it, with Gaia as the thirteenth member: she speaks for the living
               planet and never votes.
@@ -163,6 +163,7 @@ export default function UpCouncil({ slug }: { slug: string }) {
             <p className="up-p up-muted">
               Only you see this part, as {data.viewer.access === "steward" ? "this Quest's Steward" : "a United Planet curator"}.
             </p>
+            <Link href="/contributions" className="up-more-link">Contributions waiting to be confirmed</Link>
             <Suspense fallback={<p className="up-muted">Opening the tools.</p>}>
               <CouncilTools questSlug={quest.slug} />
             </Suspense>

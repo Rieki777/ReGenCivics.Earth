@@ -3,10 +3,12 @@ import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { takePending, UP_TICKET_PARAM } from "./upPending";
+import { missionJoinedWords } from "./upUi";
+import { joinedQuestWords } from "./useJoinQuest";
 
 /**
- * Once someone is signed in, do what they signed in for: signal the mission
- * they picked, or accept the invitation they opened (upPending.ts). The ticket
+ * Once someone is signed in, do what they signed in for: join the mission or
+ * the Quest they picked, or accept the invitation they opened (upPending.ts). The ticket
  * in the address says this page load is that sign-in coming back.
  */
 export function usePendingAfterSignIn() {
@@ -14,11 +16,19 @@ export function usePendingAfterSignIn() {
   const { isAuthenticated } = useAuth();
   const utils = trpc.useUtils();
   const signal = trpc.upGame.signal.useMutation({
-    onSuccess: () => {
-      toast.success("You're a Mission Player now. A curator forms teams from each mission's players.");
+    onSuccess: (r, sent) => {
+      toast.success(missionJoinedWords(r.joinedQuest ? sent.questSlug : undefined));
       utils.upGame.overview.invalidate();
       utils.upGame.me.invalidate();
       utils.upGame.upgrade.invalidate();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const joinQuest = trpc.upGame.joinQuest.useMutation({
+    onSuccess: (_r, sent) => {
+      toast.success(joinedQuestWords(sent.questSlug));
+      utils.upGame.overview.invalidate();
+      utils.upGame.me.invalidate();
     },
     onError: (e) => toast.error(e.message),
   });
@@ -40,7 +50,8 @@ export function usePendingAfterSignIn() {
   useEffect(() => {
     if (!isAuthenticated) return;
     const pending = takePending(ticket);
-    if (pending?.kind === "mission") signal.mutate({ upgradeSlug: pending.slug });
+    if (pending?.kind === "mission") signal.mutate({ upgradeSlug: pending.slug, ...(pending.quest ? { questSlug: pending.quest } : {}) });
+    if (pending?.kind === "quest") joinQuest.mutate({ questSlug: pending.slug });
     if (pending?.kind === "invitation") accept.mutate({ token: pending.token });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated]);

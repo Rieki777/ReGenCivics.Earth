@@ -16,6 +16,7 @@ import { UP_STAR_AWARDS, getUpQuest, upNextGame, type UpLeagueKey } from "@share
 import { UP_SEAT_KEYS, upOpenSeats, upSeatCountLabel, upSeatName, upSeatNeedLine } from "@shared/upSeats";
 import { SignalButton, formatLocalMeeting, useUpUrl } from "./upUi";
 import { CharacterMark, PassportCard, SeatRow } from "./upOrbit";
+import { MyQuestsAndRecord } from "./UpContributions";
 
 type Outputs = inferRouterOutputs<AppRouter>;
 type UpMe = Outputs["upGame"]["me"];
@@ -246,6 +247,8 @@ export function UpHomeSignedIn({ me, upgrades, firstName }: { me: UpMe; upgrades
           )}
         </div>
       </section>
+
+      <MyQuestsAndRecord quests={me.quests} />
 
       <section className="up-section" id="up-waiting" aria-labelledby="up-waiting-h">
         <div className="up-wrap">

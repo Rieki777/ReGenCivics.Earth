@@ -3,6 +3,7 @@ import { getUpGame, getUpQuest } from "@shared/upGame";
 import { MissionCard, SeatLegend } from "./upOrbit";
 import { useMySignals } from "./upUi";
 import { DidNotLoad, didNotLoad } from "./UpDidNotLoad";
+import { useJoinQuest } from "./useJoinQuest";
 import { UpQuestView } from "./UpQuestView";
 import { UpQuestRest } from "./UpQuestRest";
 import UpNotFound from "./UpNotFound";
@@ -14,11 +15,13 @@ export default function UpQuest({ slug }: { slug: string }) {
   // On its own request, so the missions never wait for the Council.
   const council = trpc.upCouncil.council.useQuery({ questSlug: slug }, { enabled: Boolean(quest), staleTime: 30_000, trpc: { context: { skipBatch: true } } });
   const mine = useMySignals();
+  const join = useJoinQuest(quest);
   if (!quest) return <UpNotFound />;
   const upgrades = overview.data?.upgrades.filter((u) => u.questSlugs.includes(quest.slug)) ?? null;
   return (
     <UpQuestView
       quest={quest}
+      join={join}
       upgrades={upgrades}
       failed={didNotLoad(overview) ? <DidNotLoad query={overview} focusId="up-q-upgrades">This Quest's missions didn't load.</DidNotLoad> : undefined}
       card={(u) => <MissionCard mission={u} mine={mine.bySlug.get(u.slug)} here={quest.slug} />}

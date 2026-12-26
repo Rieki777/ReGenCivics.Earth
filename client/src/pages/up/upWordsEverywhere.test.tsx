@@ -25,7 +25,7 @@ vi.mock("@/lib/trpc", () => {
   return {
     trpc: {
       useUtils: () => ({ upGame: { overview: {}, me: {}, upgrade: {} } }),
-      upGame: { overview: query({ upgrades: [], score: {} }), me: query(undefined), signal: quiet, unsignal: quiet },
+      upGame: { overview: query({ upgrades: [], score: {} }), me: query(undefined), signal: quiet, unsignal: quiet, joinQuest: quiet, leaveQuest: quiet },
       upCouncil: {
         council: query({ members: [], bioregional: [], standing: [], places: [], viewer: null }),
         partners: { view: { useMutation: (o: { onSuccess: (p: unknown) => void }) => ({ mutate: () => o.onSuccess(PACK), isPending: false }) }, sendLetter: quiet },

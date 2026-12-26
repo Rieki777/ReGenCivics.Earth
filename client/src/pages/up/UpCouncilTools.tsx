@@ -10,6 +10,7 @@ import { UP_COUNCIL_ROLES } from "@shared/upGame";
 import { UP_COUNCIL_KIND_LABEL, UP_PRIVATE_LINK_DAYS, type UpCouncilKind } from "@shared/upCouncil";
 import { CopyField, useUpUrl } from "./upUi";
 import { UpBioregionField } from "./UpBioregionField";
+import { TwoStep } from "./UpTwoStep";
 
 type Seed = { name: string; line: string; standingId: number | null; recommendationId: number | null };
 const NOBODY: Seed = { name: "", line: "", standingId: null, recommendationId: null };
@@ -193,26 +194,6 @@ export default function UpCouncilTools({ questSlug }: { questSlug: string }) {
 
       <BioregionalForm questSlug={questSlug} onOpened={refresh} />
     </div>
-  );
-}
-
-/** A button that asks twice. Moving away puts it back. */
-export function TwoStep({ label, sure, name, pending, onDo }: { label: string; sure: string; name: string; pending: boolean; onDo: () => void }) {
-  const [armed, setArmed] = useState(false);
-  return (
-    <button
-      type="button"
-      className={`up-btn up-btn-small ${armed ? "up-btn-danger" : "up-btn-ghost"}`}
-      disabled={pending}
-      aria-label={`${armed ? sure : label}: ${name}`}
-      onBlur={() => setArmed(false)}
-      onClick={() => {
-        if (armed) onDo();
-        setArmed(!armed);
-      }}
-    >
-      {armed ? sure : label}
-    </button>
   );
 }
 

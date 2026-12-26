@@ -733,6 +733,11 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+/* Pressed, and waiting for its answer. */
+.up-btn[aria-busy="true"] {
+  opacity: 0.7;
+  cursor: progress;
+}
 .up-btn-ghost {
   background: transparent;
   color: var(--up-text) !important;
@@ -2821,8 +2826,77 @@
   margin-bottom: 20px;
   color: var(--up-text);
 }
+/* Join, and what it turns into, in one slot as wide as the wider of the two.
+   The other face's words sit under it at no height, only to hold that width.
+   The row sets the height: on touch, the rule that gives every button at least
+   44px outranks .up-btn-lg and made this one shorter than what replaces it. */
+.up-join-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 20px;
+}
+.up-join-slot {
+  display: inline-grid;
+  grid-template-rows: minmax(52px, auto) 0;
+}
+.up-join-slot::after {
+  content: attr(data-other);
+  content: attr(data-other) / "";
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  /* .up-btn-lg's own 28px and its 2px border. */
+  padding: 0 30px;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.up-join-on {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 8px;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--up-text);
+}
+.up-join-on svg {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  fill: var(--up-teal);
+}
+.up-join-on path {
+  fill: none;
+  stroke: var(--up-ink);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.up-join-line {
+  display: flex;
+  align-items: center;
+  gap: 0 14px;
+  min-height: 44px;
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--up-muted);
+}
+.up-join-leave {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--up-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
 .up-quest-stage {
-  margin-top: 22px;
+  margin-top: 8px;
 }
 /* The ring is for wide screens: on a phone it would push the button down. */
 .up-ring-still {
@@ -2906,4 +2980,93 @@
 }
 .up-quest-partner .up-split {
   row-gap: 0;
+}
+
+/* ── What you've done, and confirming it (UpContributions.tsx, UpConfirm.tsx) ── */
+
+/* Narrow to read, and still in line with the sections above and below. */
+.up-measure > * {
+  max-width: 840px;
+}
+.up-measure > .up-co-form {
+  max-width: 720px;
+}
+.up-co-form .up-h3 {
+  margin: 0 0 16px;
+}
+.up-co-form .up-co-who {
+  margin: 0 0 16px;
+}
+.up-co-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 0 16px;
+}
+/* The browser's own calendar, dark like the field it opens from. */
+.up-co-date {
+  color-scheme: dark;
+}
+.up-co-list {
+  margin-top: 20px;
+}
+.up-co-list > li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 0;
+}
+.up-co-list .up-small,
+.up-confirm .up-small {
+  margin: 0;
+}
+.up-co-what {
+  margin: 0;
+  max-width: 68ch;
+  white-space: pre-line;
+}
+.up-co-note {
+  margin: 0;
+  padding: 10px 14px;
+  max-width: 68ch;
+  border-left: 4px solid var(--up-air);
+  background: var(--up-panel-2);
+}
+.up-record {
+  align-items: flex-start;
+}
+.up-record-quests {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+}
+.up-record-done {
+  min-height: 270px;
+}
+.up-record-done .up-small {
+  margin: 0;
+}
+.up-record-what {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.up-confirm-list {
+  list-style: none;
+  display: grid;
+  gap: 16px;
+  margin: 28px 0 0;
+  padding: 0;
+}
+.up-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.up-confirm .up-h3,
+.up-confirm .up-ok {
+  margin: 0;
 }

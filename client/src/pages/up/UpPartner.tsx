@@ -9,7 +9,7 @@ import { Link } from "wouter";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { forgetUpPrivateLink, readUpPrivateLink } from "@/lib/upPrivateLink";
-import { getUpGame, getUpQuest } from "@shared/upGame";
+import { afterThe, getUpGame, getUpQuest } from "@shared/upGame";
 import { formatPartnerAmount, partnerTotal, UP_PARTNER_INTERESTS } from "@shared/upCouncil";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../../server/routers";
@@ -68,7 +68,7 @@ export default function UpPartner() {
       <section className="up-hero">
         <div className="up-wrap up-narrow">
           <p className="up-eyebrow">For {pack.organisation}</p>
-          <h1 className="up-h1">Partner the {quest.name} Quest</h1>
+          <h1 className="up-h1">Partner the {afterThe(quest.name)} Quest</h1>
           <p className="up-lead">{questInWords(quest, words).line}</p>
           {pack.intro && <p className="up-p up-pre">{pack.intro}</p>}
         </div>
@@ -78,7 +78,7 @@ export default function UpPartner() {
         <div className="up-wrap up-narrow">
           <h2 className="up-h2" id="up-pp-what">What a Quest Partner does</h2>
           <ul className="up-list">
-            <li>Anchors <Link href={`/quests/${quest.slug}`}>the {quest.name} Quest</Link> for a year.</li>
+            <li>Anchors <Link href={`/quests/${quest.slug}`}>the {afterThe(quest.name)} Quest</Link> for a year.</li>
             <li>Holds one of the twelve places on <Link href={`/quests/${quest.slug}/council`}>its Council</Link>.</li>
             <li>
               Co-hosts its UP Game, if you'd like to
@@ -169,7 +169,7 @@ function Letter({ token, version, organisation, questName, onChanged }: { token:
     >
       <h2 className="up-h2" id="up-pp-letter">A letter of intent</h2>
       <p className="up-p">
-        This says that {organisation} would like to explore partnering the {questName} Quest. It commits nobody to anything, no money moves
+        This says that {organisation} would like to explore partnering the {afterThe(questName)} Quest. It commits nobody to anything, no money moves
         through this site, and the form your support takes is agreed with United Planet before anyone signs.
       </p>
       <fieldset className="up-field up-fieldset">
