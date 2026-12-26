@@ -13,6 +13,11 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-26 (hub): a new project's forum thread follows the map's list
+
+- **The thread an approval writes** is open to everybody, and it now says what the map says about money: a project's funding needs, and where its money comes from only when it applied after the form said so (ADR-102). It leads to a project's own website, and never to a file somebody sent with the application.
+- `scripts/backfill-forum-threads.mjs`, which is obsolete, no longer writes either.
+
 ## 2026-12-26 (hub): the Village profile's open findings, a wider hosting consent, and funding needs on the map
 
 - **Taking an answer out** of the Village profile (/apply/village) says what it does. "Undo" deleted a steward's text without asking and answered "Saved."; "Take it out" asks first when the words can't come back.

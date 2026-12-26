@@ -96,6 +96,7 @@ const {
   VOTE_INVITE_PAUSED_TEMPLATE,
   VOTE_INVITE_TEMPLATE,
 } = await import("./approvalHandoff");
+const { FUNDING_SAID_PUBLIC_SINCE } = await import("./public-projects");
 const { emailText } = await import("../test-fixtures/emailText");
 const { LIVE_PAUSE_NOTICE } = await import("@shared/livePause");
 type SeasonPhase = import("@shared/seasonProgress").SeasonPhase;
@@ -175,6 +176,28 @@ describe("setApplicationStatus", () => {
     expect(mail.template).toBe("land_project_vote_invite");
     expect(mail.inquiryType).toBe("application");
     expect(mail.inquiryId).toBe(7);
+  });
+
+  it("the thread says no more about money, and leads to no more, than the map and the feed", async () => {
+    const threadFor = async (row: object) => {
+      selects.push([{ status: "submitted" }], [], []);
+      createForumPost.mockClear();
+      getApplicationById.mockImplementation(async () => ({ ...app, fundingNeeds: "40,000 for a well", currentFunding: "PRIVATE pension", ...row }));
+      await setApplicationStatus({ id: 7, status: "approved", adminUserId: 1 });
+      return createForumPost.mock.calls[0][0].content as string;
+    };
+    // Applied before the form said that funding answers are public.
+    const before = await threadFor({ submittedAt: new Date("2026-10-21T00:00:00Z"), websiteUrl: "https://drive.google.com/drive/folders/PRIVATE" });
+    expect(before).toContain("**Funding needs:** 40,000 for a well");
+    expect(before).not.toMatch(/PRIVATE|Current funding|Not disclosed|Website/);
+    // Applied after it.
+    const after = await threadFor({ submittedAt: FUNDING_SAID_PUBLIC_SINCE, currentFunding: "Members' own savings", websiteUrl: "riverbend.example/farm" });
+    expect(after).toContain("**Current funding:** Members' own savings\n**Funding needs:** 40,000 for a well");
+    expect(after).toContain("**Website:** https://riverbend.example/farm");
+    // An answer the map holds back is held back here, and an empty one leaves no label.
+    const held = await threadFor({ id: 930001, fundingNeeds: "PRIVATE offer", websiteUrl: "None" });
+    expect(held).not.toMatch(/PRIVATE|Funding needs|Website/);
+    expect(await threadFor({ fundingNeeds: "  " })).not.toContain("Funding needs");
   });
 
   it("does nothing when the status is already the one asked for", async () => {

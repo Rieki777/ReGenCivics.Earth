@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 /**
+ * OBSOLETE, kept for the record: it looks for a category by its old name. An
+ * approval makes the thread itself (server/lib/approvalHandoff.ts), and what
+ * the thread may say about money and addresses is decided there, by
+ * server/lib/public-projects.ts. Both are left out here.
+ *
  * Backfill forum threads for approved/active applications that don't have one yet.
- * Uses the same template as the approval hook in server/routes/applications.ts.
  *
  * --dry-run : (default) prints which applications are missing forum threads
  * --execute : creates the forum posts
@@ -62,11 +66,7 @@ function buildThreadContent(app) {
     '',
     `**Team:** ${app.teamDescription} (${app.teamSize} people)`,
     '',
-    `**Current funding:** ${app.currentFunding || 'Not disclosed'}`,
-    `**Funding needs:** ${app.fundingNeeds}`,
-    '',
     app.timeCommitment ? `**Time commitment:** ${app.timeCommitment}` : '',
-    app.websiteUrl ? `**Website:** ${app.websiteUrl}` : '',
     '',
     `---`,
     `Follow this thread for updates from the team. Ask questions, offer support, or share resources below.`,
