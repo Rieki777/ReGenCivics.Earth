@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { isCoreHost, getCorePageContent, CORE_PAGES, CHURCH_JSONLD } from "./_core/core-crawler";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { isCoreHost, isCorePage, getCorePageContent, CORE_PAGES, CORE_ROUTES, CHURCH_JSONLD } from "./_core/core-crawler";
+import { CHURCH_ORG_JSONLD } from "../client/src/pages/core/CoreJsonLd";
 
 describe("core-crawler: which institution the server thinks it is serving", () => {
   it("recognises the church host, including a port and odd casing", () => {
@@ -72,6 +75,27 @@ describe("core-crawler: which institution the server thinks it is serving", () =
         expect(matchesAppRoute(path), path + " is not a hub route, which is the trap").toBe(false);
       }
     }
+  });
+
+  it("knows every page the church's app has, and no other", () => {
+    // A page added to the app and not here would answer 404 on the church's
+    // host, as the page people come to after giving did until 2026-12-26.
+    const app = readFileSync(path.resolve(__dirname, "../client/src/pages/core/CoreApp.tsx"), "utf8");
+    const drawn = [...app.matchAll(/<Route path="([^"]+)"/g)].map((m) => m[1]!);
+    expect(drawn.length).toBeGreaterThan(6);
+    expect([...CORE_ROUTES].sort()).toEqual([...drawn].sort());
+    for (const at of drawn) expect(isCorePage(at), at).toBe(true);
+    expect(isCorePage("/donate/thank-you?session_id=x")).toBe(true);
+    expect(isCorePage("/fund")).toBe(false);
+    expect(isCorePage("/constructor")).toBe(false);
+  });
+
+  it("never says the church and ReGen Civics are one thing", () => {
+    // schema.org's sameAs says exactly that. COOP.entities (shared/fund.ts):
+    // "ReGen Civics is the platform and alliance; it is not the church."
+    expect(CHURCH_JSONLD).not.toHaveProperty("sameAs");
+    // What a reader with JavaScript gets is the same.
+    expect(CHURCH_ORG_JSONLD).toEqual(CHURCH_JSONLD);
   });
 
   it("gives the Fund no structured data and no mention", () => {

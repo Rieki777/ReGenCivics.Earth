@@ -20,8 +20,10 @@ import { get as httpGet, type Server } from "node:http";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { CORE_ROUTES } from "./_core/core-crawler";
 import { serveStatic } from "./_core/vite";
 import { registerEmbedRoutes } from "./routes/embed";
+import { CORE_SITE_URL } from "@shared/villageOsOffer";
 
 // The head tags the catch-all rewrites, and the root the app mounts on. The
 // marker tells this shell apart from a widget page in the assertions below.
@@ -50,6 +52,8 @@ const UP_HOST = "up.regencivics.earth";
 const PLACED_FILE = "fixture-placed.txt";
 const DOT_NAMED_FILE = ".fixture-dot-named.txt";
 const PLACED_WORDS = "A file placed in the build's .well-known folder.";
+const POST_SLUG = "fixture-post";
+const POST_WORDS = "A post the build wrote.";
 
 let server: Server;
 let port = 0;
@@ -61,6 +65,9 @@ beforeAll(async () => {
   fs.mkdirSync(path.join(buildDir, ".well-known"));
   fs.writeFileSync(path.join(buildDir, ".well-known", PLACED_FILE), PLACED_WORDS);
   fs.writeFileSync(path.join(buildDir, ".well-known", DOT_NAMED_FILE), PLACED_WORDS);
+  // A blog post where the build would write one.
+  fs.mkdirSync(path.join(buildDir, "blog", POST_SLUG), { recursive: true });
+  fs.writeFileSync(path.join(buildDir, "blog", POST_SLUG, "index.html"), SHELL.replace("</body>", `<p>${POST_WORDS}</p></body>`));
   const app = express();
   // The order server/_core/index.ts uses: the widgets first, then the
   // catch-all. A case below reads index.ts to hold the two files to it.
@@ -79,7 +86,7 @@ afterAll(async () => {
 });
 
 /** One GET, with the Host header a request to another of our hosts would carry. */
-function get(pathname: string, host?: string): Promise<{ status: number; body: string; cacheControl: string }> {
+function get(pathname: string, host?: string): Promise<{ status: number; body: string; cacheControl: string; location: string }> {
   return new Promise((done, fail) => {
     httpGet(
       { host: "127.0.0.1", port, path: pathname, agent: false, headers: host ? { host } : {} },
@@ -90,7 +97,12 @@ function get(pathname: string, host?: string): Promise<{ status: number; body: s
           body += chunk;
         });
         res.on("end", () =>
-          done({ status: res.statusCode ?? 0, body, cacheControl: String(res.headers["cache-control"] ?? "") }),
+          done({
+            status: res.statusCode ?? 0,
+            body,
+            cacheControl: String(res.headers["cache-control"] ?? ""),
+            location: String(res.headers.location ?? ""),
+          }),
         );
       },
     ).on("error", fail);
@@ -188,6 +200,63 @@ describe("real pages still answer 200 from the same server", () => {
   it("answers 200 for a church page on the church host and a United Planet page on its host", async () => {
     expect((await get("/faith", CHURCH_HOST)).status).toBe(200);
     expect((await get("/games", UP_HOST)).status).toBe(200);
+  });
+});
+
+describe("the church's host has the church's pages, and no others", () => {
+  // Until 2026-12-26 this host answered 200 for every address of the hub's,
+  // with the hub's words (at /fund, twelve hundred about the cooperative),
+  // while the church's app drew "not found". The page people come to after
+  // giving answered 404. And every church page named an address on
+  // regencivics.earth as its own, where all but the home page are 404s.
+  it.each([...CORE_ROUTES])("answers 200 for %s, and the page names its own address there", async (pathname) => {
+    const res = await get(pathname, CHURCH_HOST);
+    expect(res.status).toBe(200);
+    const own = pathname === "/" ? CORE_SITE_URL : `${CORE_SITE_URL}${pathname}`;
+    expect(res.body).toContain(`<link rel="canonical" href="${own}"`);
+    expect(res.body).toContain(`<meta property="og:url" content="${own}"`);
+    expect(res.body).toMatch(/<title>[^<]*Church of the Regenerative Earth/);
+  });
+
+  it.each(["/fund", "/loi", "/quest", "/apply", "/community/post/12", `/blog/${POST_SLUG}`])(
+    "leads %s to its own address, and says none of its words",
+    async (pathname) => {
+      const res = await get(`${pathname}?ref=abc`, CHURCH_HOST);
+      expect(res.status).toBe(301);
+      expect(res.location).toBe(`https://regencivics.earth${pathname}?ref=abc`);
+      expect(res.body).not.toMatch(/cooperative|treasury|letter of intent/i);
+      expect(res.body).not.toContain(POST_WORDS);
+      // Kept an hour, so the church can have a page of that name one day.
+      expect(res.cacheControl).toBe("public, max-age=3600");
+    },
+  );
+
+  it.each(["/nothing-here", "/faith/nothing-here", "/up/nothing-here"])("answers 404 for %s, in the church's own name", async (pathname) => {
+    const res = await get(pathname, CHURCH_HOST);
+    expect(res.status).toBe(404);
+    expect(res.body).toContain(SHELL_MARKER);
+    expect(res.body).toContain(`<link rel="canonical" href="${CORE_SITE_URL}"`);
+    expect(res.body).toMatch(/<title>Church of the Regenerative Earth</);
+  });
+
+  it("changes nothing on the hub's own host", async () => {
+    expect((await get("/fund")).status).toBe(200);
+    expect((await get("/fund")).body).toContain('<link rel="canonical" href="https://regencivics.earth/fund"');
+    expect((await get("/faith")).status).toBe(404);
+  });
+});
+
+describe("a blog post is a page of the hub's alone", () => {
+  it("answers 200 with the post on the hub's host", async () => {
+    const res = await get(`/blog/${POST_SLUG}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toContain(POST_WORDS);
+  });
+
+  it.each([`/blog/${POST_SLUG}`, `/blog/${POST_SLUG}/`])("answers 404 for %s on United Planet's host, without the post", async (pathname) => {
+    const res = await get(pathname, UP_HOST);
+    expect(res.status).toBe(404);
+    expect(res.body).not.toContain(POST_WORDS);
   });
 });
 
