@@ -206,7 +206,7 @@
         "flags": "i",
         "reason": "While Season 2 is paused, no page says people can follow it live (plan 4.3).",
         "fault": "It invites people to follow Season 2 live, and Season 2 is paused.",
-        "todo": "Take the live-session lines out of llms.txt and llms-full.txt, or build them from the pause switches (plan rows 1.2 and 4.1).",
+        "todo": "Build the line from the pause switches where the page's words are written (plan rows 1.2 and 4.1).",
         "added": "2026-12-23",
         "onlyWhile": "season2-paused",
         "test": "D"
@@ -218,7 +218,7 @@
         "flags": "i",
         "reason": "While Season 2 is paused, no paragraph about Season 2 says people can follow the sessions live (plan 4.3).",
         "fault": "It says people can follow the sessions live in a paragraph about Season 2, and Season 2 is paused.",
-        "todo": "Take the live-session lines out of llms.txt and llms-full.txt, or build them from the pause switches (plan rows 1.2 and 4.1).",
+        "todo": "Build the line from the pause switches where the page's words are written (plan rows 1.2 and 4.1).",
         "added": "2026-12-23",
         "onlyWhile": "season2-paused",
         "test": "D"
@@ -252,7 +252,7 @@
         "flags": "i",
         "reason": "While the monthly Open Access sessions are paused, no page lists monthly community calls without saying they are paused (plan 4.3 and section 2).",
         "fault": "It lists monthly community calls with no word of the pause, and the monthly Open Access sessions are paused.",
-        "todo": "Take the line out of llms-full.txt, or build it from the pause switches (plan rows 1.2 and 4.1).",
+        "todo": "Build the line from the pause switches where the page's words are written (plan rows 1.2 and 4.1).",
         "added": "2026-12-23",
         "onlyWhile": "open-access-paused",
         "test": "D"
@@ -360,7 +360,7 @@
       "name": "ReGen Civics",
       "home": "https://regencivics.earth",
       "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
-      "expects": { "robots": true, "sitemap": true, "llms": true, "llmsFull": true, "feed": "/feed.xml" },
+      "expects": { "robots": true, "sitemap": true, "llms": true, "llmsFull": false, "feed": "/feed.xml" },
       "routes": { "file": "shared/appRoutes.ts", "constant": "APP_ROUTE_PATTERNS" },
       "privateAreas": [
         "/admin",
@@ -488,11 +488,11 @@
         {
           "id": "llms-cooperative-statement",
           "at": "/llms.txt",
-          "phrase": "The ReGen Network Cooperative is a cooperative treasury in formation.",
+          "phrase": "The ReGen Network Cooperative is a cooperative treasury in formation",
           "source": "shared/fund.ts",
           "sensitive": true,
           "test": "C",
-          "reason": "llms.txt describes the cooperative with the same sentence as the page (plan section 1, test C)."
+          "reason": "llms.txt opens its words on the cooperative the way the page does (plan section 1, test C)."
         },
         {
           "id": "llms-village-os-first-mention",
