@@ -26,7 +26,7 @@
 import { blogPosts } from "../../client/src/data/blogPosts";
 import { APPLY_ANYTIME_LINE, applicationCopy, intakeStatus } from "@shared/applicationWindow";
 import { COMMUNITY_PLACES } from "@shared/communityLinks";
-import { CROWDPOOLING_WORDING, GALLERY, MONEY_ROUTE_LINE } from "@shared/crowdpoolCopy";
+import { CROWDPOOLING_WORDING, MONEY_ROUTE_LINE } from "@shared/crowdpoolCopy";
 import { CHURCH_LABEL, FOUNDER, ORG } from "@shared/entities";
 import { COOP } from "@shared/fund";
 import { HUB_CONTRACT } from "@shared/hubContract";
@@ -143,14 +143,11 @@ function applicationsLine(series: SeriesFacts, now: Date): string {
  * Crowdpooling. Its binding wording says the campaigns shown are examples,
  * which holds only while every public campaign is one, so it is printed whole
  * in that state and not at all in any other. Where money goes is said in every
- * state. With real campaigns and examples side by side, the gallery's own
- * line says which ones are examples.
+ * state, and in every other state it is the whole paragraph: the campaigns
+ * page itself says which of its campaigns are examples.
  */
 function crowdpoolingLine(campaigns: CampaignFacts): string {
   if (campaigns.known && campaigns.examples && !campaigns.real) return CROWDPOOLING_WORDING;
-  if (campaigns.known && campaigns.examples && campaigns.real) {
-    return `${MONEY_ROUTE_LINE} ${GALLERY.examplesHeading}: ${GALLERY.examplesCaption}`;
-  }
   return MONEY_ROUTE_LINE;
 }
 

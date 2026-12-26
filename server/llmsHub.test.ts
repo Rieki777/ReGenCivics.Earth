@@ -220,8 +220,6 @@ const QUOTED_WHOLE: string[] = [
   COOP.name,
   CROWDPOOLING_WORDING,
   MONEY_ROUTE_LINE,
-  GALLERY.examplesHeading,
-  GALLERY.examplesCaption,
   CONTRIBUTOR_DOOR.heading,
 ].sort((a, b) => b.length - a.length);
 
@@ -537,7 +535,6 @@ describe("applications, by date", () => {
 // ── Campaigns ────────────────────────────────────────────────────────────────
 
 describe("campaigns", () => {
-  const EXAMPLE_LINE = `${GALLERY.examplesHeading}: ${GALLERY.examplesCaption}`;
   const SHOWN_ARE_EXAMPLES = "The campaigns shown today are examples";
   /** The paragraph that carries the sentence on where money goes. */
   const paragraph = (text: string): string => proseOf(text).find((line) => line.includes(MONEY_ROUTE_LINE)) ?? "";
@@ -554,11 +551,13 @@ describe("campaigns", () => {
     expect(headOf(text)).not.toMatch(/example/i);
   });
 
-  it("a real campaign beside examples: the gallery's own line says which ones are examples", () => {
+  it("a real campaign beside examples: where money goes, alone, and the campaigns page says which ones are examples", () => {
     for (const campaigns of [REAL_OPEN_AND_EXAMPLES, REAL_COMPLETED_AND_EXAMPLES]) {
       const text = hub(state({ campaigns }));
-      expect(paragraph(text)).toBe(`${MONEY_ROUTE_LINE} ${EXAMPLE_LINE}`);
+      expect(paragraph(text)).toBe(MONEY_ROUTE_LINE);
       expect(text).not.toContain(SHOWN_ARE_EXAMPLES);
+      expect(text).not.toContain(GALLERY.examplesCaption);
+      expect(headOf(text)).not.toMatch(/example/i);
     }
   });
 
