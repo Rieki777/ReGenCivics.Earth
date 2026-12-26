@@ -13,6 +13,16 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-26 (hub): the church's address answers for the church's pages, and llms.txt leads to the land projects
+
+- **The church's host** (`core.regencivics.earth`) has the church's nine pages and no others. A hub page asked for there leads to its address on regencivics.earth (301, kept an hour); anything else answers 404 in the church's name. Before, every hub address answered 200 there with the hub's words, `/fund` among them, while the church's app drew "not found".
+- **The page people come to after giving** answers 200. It answered 404 in its status line, though the page itself showed.
+- **Each church page names its own address** as the official one. They named addresses on regencivics.earth, where all but the home page are 404s. The structured data no longer says the church and ReGen Civics are one thing (`sameAs`).
+- **A blog post is a page of the hub's alone**: on United Planet's host it answers 404, on the church's it leads to the hub.
+- **`llms.txt` lists** the land projects page, the map, the bounties and the project list as JSON, which holds accepted projects only.
+- **It stays that way**: `server/core-crawler.test.ts` holds the server's list of church pages to the app's own routes, and `server/not-found-serving.test.ts` asks each host over HTTP (20 of its cases fail on the old code).
+- Open: the church's host still has the hub's robots.txt and sitemap, and the hub's structured data beside its own (plan row 2.14).
+
 ## 2026-12-26 (hub): llms.txt is written by the server, for the host that is asked
 
 - **Why**: what the file says about live sessions, campaigns and numbers depends on state that changes with no deploy: three pause switches, the public campaigns, and the numbers the metrics table has published. The same application answers for three sites, and each speaks for itself. ADR-101.
@@ -21,7 +31,7 @@ Add new entries to the top. Format per entry:
 - **By host** (`server/lib/machineFileRoutes.ts`): regencivics.earth gets the hub's file, core.regencivics.earth the same file without the link to a person's own site, and up.regencivics.earth United Planet's own `llms.txt`, `robots.txt` and `sitemap.xml`, written from the words its own pages read (`server/lib/upMachineFiles.ts`). `/llms-full.txt` answers a redirect to `/llms.txt`, and 404 on United Planet's host. A page's head points at the file with `rel="describedby"`: by a path on the hub's host and the church's, and by United Planet's own address on a United Planet page.
 - **No copy is committed**: `client/public/llms.txt` and `client/public/llms-full.txt` are gone, and the build adds no blog list to a copy. The file always answers: with a part unread it is shorter and kept half a minute, and a render that throws falls back to a text built from constants.
 - **It stays that way**: `server/llmsHub.test.ts` renders 3,360 states of the hub's file and passes each through the fund-claims gate's own checks (`checkGeneratedText`), `server/upMachineFiles.test.ts` holds United Planet's sentences to its pages, and `server/machineFileRoutes.test.ts` asks each host over HTTP. `scripts/print-machine-files.ts` prints any of the files for a state given by name.
-- Open: the church's host has no file of its own yet (plan row 2.14). The public project feed is not listed. The letter and interest links carry their own addresses as labels, and the link to multiplayer.earth carries no note, until those words are agreed. The daily audit does not build the file again and compare yet (plan row 7.1). How long a change takes to reach a reader is the design's figure until the change drill has timed it (plan section 4.5).
+- Open: the church's host has no file of its own yet (plan row 2.14). The letter and interest links carry their own addresses as labels, and the link to multiplayer.earth carries no note, until those words are agreed. The daily audit does not build the file again and compare yet (plan row 7.1). How long a change takes to reach a reader is the design's figure until the change drill has timed it (plan section 4.5).
 
 ## 2026-12-24 (hub): films wait for a press, and /quest asks nobody where you are
 
