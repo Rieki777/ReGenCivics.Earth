@@ -588,7 +588,7 @@ describe("campaigns", () => {
       expect(text.includes(before)).toBe(whole);
       expect(text.includes(after)).toBe(whole);
       expect(count(text, MONEY_ROUTE_LINE)).toBe(1);
-      expect(text.includes(EXAMPLE_LINE)).toBe(c.known && c.examples && c.real);
+      expect(text.includes(GALLERY.examplesCaption)).toBe(false);
     });
   });
 
