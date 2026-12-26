@@ -70,8 +70,8 @@ Format: each item has a status (`ok` / `open` / `n/a`) and a date of last check.
 - [x] `pnpm install --frozen-lockfile` on Railway deploy. (2026-04-25: ok per `vercel.json` and Railway config)
 - [x] `.npmrc` with `ignore-scripts=true` blocks postinstall scripts. (2026-04-25: ok, added Day 3 of `.ai/` adoption)
 - [x] `.npmrc` with `engine-strict=true` enforces Node version at install. (2026-04-25: ok)
-- [ ] `pnpm audit` in CI. (2026-04-25: open)
-- [ ] Dependabot / Renovate for automated updates. (2026-04-25: open)
+- [x] `pnpm audit` in CI, as a report that fails nothing. (2026-12-25: nothing found in production's packages)
+- [x] Dependabot for weekly updates. Its security alerts are still off: a repository setting for the owner. (2026-12-25)
 - [ ] `pnpm-workspace.yaml` `minimumReleaseAge` (delay package updates). (2026-04-25: open, considered but not adopted)
 
 ## Logging + monitoring
@@ -86,8 +86,8 @@ Format: each item has a status (`ok` / `open` / `n/a`) and a date of last check.
 ## SSRF + outbound HTTP
 
 - [x] Server fetches: known-domain endpoints only. (2026-04-25: ok)
-- [x] Link-preview fetcher (`open-graph-scraper`) honors user-supplied URL. Theoretical SSRF risk. (2026-04-25: open, mitigation in OWASP-TOP10 A10)
-- [ ] URL block-list for private/loopback addresses on link-preview. (2026-04-25: open)
+- [x] Link-preview fetcher (`server/lib/linkPreview.ts`) reads the user-supplied URL with a small reader of our own: the head only, a size cap, five seconds, 500 cards kept. (2026-12-25: DONE, `server/link-preview.test.ts`)
+- [x] URL block-list for private/loopback addresses on link-preview: `assertSafeExternalUrl` on the first address and on each of at most three redirects. (2026-12-25: DONE)
 - [x] YouTube transcript fetcher hardcoded to `youtube.com`. (2026-04-25: ok per `server/lib/videoSummary.ts`)
 - [x] Money route hydration fetches steward-supplied URLs only after admin verification, on an exact per-partner host allowlist, with manual redirects and one on-host hop. (2026-09-25: DONE, `server/lib/partner-links.ts`, `server/partner-hydration.test.ts`; OWASP-TOP10 A10)
 

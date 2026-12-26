@@ -135,7 +135,7 @@ const LOVE_ACTIONS = [
 
 export default function ShipTheme() {
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO
         title="The Sanctuary of Love | The ReGen Ship"
         description="The ship takes the theme of wherever she is docked. She is docked at The Sanctuary in Ashland, Oregon, so this season she sails as The Sanctuary of Love."
@@ -148,7 +148,7 @@ export default function ShipTheme() {
         <img {...firstPicture("/ship/theme")} alt="A white lion statue on a stone ledge overlooking the valley at golden sunset, at the Ashland Sanctuary." className="absolute inset-0 -z-10 h-full w-full object-cover" />
         <div className="absolute inset-0 -z-10 bg-black/50" />
         <div className="max-w-3xl mx-auto px-4 py-24 text-white">
-          <p data-reveal className="uppercase tracking-widest text-sm font-semibold text-[#ffd700] mb-4">The current docking</p>
+          <p data-reveal className="inline-block rounded-full bg-black/60 px-3 py-1 uppercase tracking-widest text-sm font-semibold text-[#ffd700] mb-4">The current docking</p>
           <h1 data-reveal data-reveal-delay="80" className="text-4xl md:text-6xl font-bold mb-5 drop-shadow-lg">{CURRENT_THEME.name}</h1>
           <p data-reveal data-reveal-delay="160" className="text-lg md:text-2xl mb-8 text-white drop-shadow">She is docked at {CURRENT_THEME.dock}. So this season she sails as a sanctuary, and the sanctuary is built on love.</p>
           <div data-reveal data-reveal-delay="240" className="flex flex-wrap gap-4 justify-center">
@@ -215,9 +215,9 @@ export default function ShipTheme() {
             <div key={r.day} data-reveal data-reveal-delay={Math.min(i, 6) * 60} className="flex gap-4 rounded-2xl border border-white/15 bg-white/5 p-5">
               <r.icon className="w-8 h-8 text-[#ffd700] shrink-0 mt-1" aria-hidden="true" />
               <div>
-                <p className="uppercase tracking-widest text-[11px] font-semibold text-[#ffd700]/90 mb-1">{r.day}</p>
+                <p className="uppercase tracking-widest text-[11px] font-semibold text-[#ffd700] mb-1">{r.day}</p>
                 <h3 className="font-bold text-lg leading-tight">{r.title}</h3>
-                <p className="text-white/70 text-sm mb-2">{r.subtitle}</p>
+                <p className="text-white/80 text-sm mb-2">{r.subtitle}</p>
                 <p className="text-white/85">{r.body}</p>
                 {r.href && (
                   <Link

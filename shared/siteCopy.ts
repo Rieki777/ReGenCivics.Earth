@@ -5,8 +5,9 @@
  * descriptions and the crawler text read from here. Before this, index.html,
  * SEO.tsx, server/_core/vite.ts, StructuredData.tsx and the onboarding header
  * each kept their own copy, and they had already drifted into three different
- * descriptions. index.html and the llms files are static and cannot import
- * this, so server/site-copy.test.ts holds them to these strings.
+ * descriptions. index.html is static and cannot import this, so
+ * server/site-copy.test.ts holds it to these strings. The llms.txt the server
+ * writes imports the description and opens with it.
  *
  * Keep the present tense true: the game runs with regenerative land projects
  * today and is built for any community that shares land or housing. HOAs and

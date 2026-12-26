@@ -11,6 +11,7 @@
  * feeds, in Admin > Events, and in the auto-reminder job alongside every other
  * session.
  */
+import { dateFormat } from "./dateFormat";
 import { wallTimeInZoneToUtc, SESSION_TIME_ZONE } from "./sessionClock";
 
 /**
@@ -73,7 +74,7 @@ function zonesFor(hourPT: number, at: Date = new Date()): string {
   try {
     const utc = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate(), hourPT + 7, 0, 0));
     const ukHour = Number(
-      new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "numeric", hour12: false }).format(utc),
+      dateFormat("en-GB", { timeZone: "Europe/London", hour: "numeric", hour12: false }).format(utc),
     );
     if (Number.isFinite(ukHour)) uk = ` · ${hour12(ukHour)} UK`;
   } catch {
@@ -262,7 +263,7 @@ export function resolveCircleSlot(opts: {
 
 /** YYYY-MM-DD of an instant, in Pacific. */
 export function pacificYmd(d: Date): string {
-  return new Intl.DateTimeFormat("en-CA", {
+  return dateFormat("en-CA", {
     timeZone: SESSION_TIME_ZONE,
     year: "numeric",
     month: "2-digit",

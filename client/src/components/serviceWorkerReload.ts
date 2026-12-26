@@ -12,6 +12,14 @@
  * and reloads by itself at the next moment that costs nothing: the person
  * goes to another page on the site, or hides the tab, with nothing unsent.
  * A hidden tab with unsent words waits: people leave to copy a link.
+ *
+ * Nor under someone's eyes or ears: a page they have read into, a film they
+ * started and a song that plays wait for the same two moments, without a button,
+ * since they have nothing to finish first. A song plays on with the tab in the
+ * background and from page to page, so it holds until it stops. The page used
+ * to reload in the middle of a sentence and open at its top, after every
+ * release (2026-12-25). A page that is loaded again opens at the words they had
+ * left (lib/keepPlace.ts).
  */
 export function shouldReloadOnControllerChange(hadController: boolean, refreshing: boolean): boolean {
   return hadController && !refreshing;
@@ -24,6 +32,8 @@ export interface Holding {
   unsentWords: boolean;
   /** Unsent work no draft keeps: a reload would lose it. */
   losableWork: boolean;
+  /** A film or the site's music (lib/playing.ts). */
+  playing: boolean;
 }
 
 /** A reload now would lose words or cut someone off mid-sentence. */
@@ -31,12 +41,14 @@ export function reloadWouldCost(h: Holding): boolean {
   return h.fieldFocused || h.dictationListening || h.unsentWords;
 }
 
-export type ControllerReload = "skip" | "reload" | "hold";
+/** "later": hold it, and say nothing. */
+export type ControllerReload = "skip" | "reload" | "hold" | "later";
 
 /** One decision for the controllerchange event. */
-export function controllerReloadAction(input: Holding & { hadController: boolean; refreshing: boolean }): ControllerReload {
+export function controllerReloadAction(input: Holding & { reading: boolean; hadController: boolean; refreshing: boolean }): ControllerReload {
   if (!shouldReloadOnControllerChange(input.hadController, input.refreshing)) return "skip";
-  return reloadWouldCost(input) ? "hold" : "reload";
+  if (reloadWouldCost(input)) return "hold";
+  return input.reading || input.playing ? "later" : "reload";
 }
 
 /**
@@ -45,6 +57,7 @@ export function controllerReloadAction(input: Holding & { hadController: boolean
  * hidden tab (nobody is typing in it); unsent words and live dictation do.
  */
 export function quietMomentReload(moment: "page" | "hidden", h: Holding): boolean {
+  if (h.playing) return false;
   if (moment === "hidden") return !h.unsentWords && !h.dictationListening;
   return !reloadWouldCost(h);
 }

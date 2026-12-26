@@ -3,12 +3,18 @@
  * First-visit overlay that gives newcomers a path into the site:
  * watch a short intro to regeneration, or skip if they already know.
  * Gated by localStorage so it shows once per browser.
+ *
+ * It covers the page, so the keyboard belongs in it: focus goes to the window
+ * itself (a ring on its close button would greet everybody on a phone), Tab
+ * stays inside and Escape closes it. Until 2026-12-25 the keyboard was left on
+ * the page behind, 97 Tabs away from "Close intro" on /team.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PlayerFrame } from "@/components/PlayerFrame";
+import { usePanel } from "@/hooks/usePanel";
 import { introSeen, tappedEarly, useFirstPaint, useServerFirstPaint } from "@/lib/firstPaint";
 import { onYouTube, youtubePlayerUrl, youtubeStill } from "@/lib/youtube";
 
@@ -51,11 +57,19 @@ export function RegenIntroGate() {
     setShowVideo(false);
   };
 
+  const panel = usePanel(open, dismiss);
+  // Before usePanel looks for a first button to go to.
+  useLayoutEffect(() => {
+    if (open) panel.current?.focus({ preventScroll: true });
+  }, [open, panel]);
+
   if (!open) return null;
 
   return (
     <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center bg-[#0d2818]/95 backdrop-blur-md p-4"
+      ref={panel}
+      tabIndex={-1}
+      className="fixed inset-0 z-[10000] flex items-center justify-center bg-[#0d2818]/95 backdrop-blur-md p-4 outline-none"
       role="dialog"
       aria-modal="true"
       aria-label="Welcome to ReGen Civics"

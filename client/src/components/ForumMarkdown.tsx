@@ -85,7 +85,10 @@ const markdownComponents: Components = {
         href={safeHref}
         target={isExternal ? '_blank' : undefined}
         rel={isExternal ? 'noopener noreferrer' : undefined}
-        className="text-[#7dd87d] underline hover:text-white transition-colors"
+        // Threads, replies and the previews of both composers stand on white,
+        // where the pale green of the dark pages read 1.75:1, and turned white
+        // when pointed at (2026-12-25).
+        className="text-[#1d6b34] underline underline-offset-2 hover:text-[#0d2818] hover:decoration-2 transition-colors [overflow-wrap:anywhere]"
       >
         {children}
       </a>

@@ -14,6 +14,7 @@ import { textForEmail, textForSubject } from "../../shared/htmlText";
 import { currentIncubatorSeason } from "../../shared/incubatorSeason";
 import { intakeStatus } from "../../shared/applicationWindow";
 import { applicantNextStepsHtml } from "../lib/applicantConfirmation";
+import { publicProjectDetail } from "../lib/public-projects";
 import { activeSeasonPhase } from "../lib/seasonSchedule";
 import { isAdminRole } from "@shared/adminRole";
 import {
@@ -154,19 +155,20 @@ export const applicationsRouter = router({
           "monthly",
           "2_3x_year",
           "yearly_plus"
-        ]).optional(),
+        ]).nullable().optional(),
         dietaryPatterns: z.string().optional(), // JSON array string
         additionalNotes: z.string().optional(),
-        latitude: z.number().optional(),
-        longitude: z.number().optional(),
+        // Null takes an answer back: the page sends a cleared field, and only what was changed.
+        latitude: z.number().nullable().optional(),
+        longitude: z.number().nullable().optional(),
         country: z.string().optional(),
         // Size + community metrics. The form always sent these; zod strips
         // unknown keys, so before this they were silently dropped (bug fix).
-        projectSizeHectares: z.number().optional(),
-        currentPeopleCount: z.number().optional(),
-        currentHouseholdCount: z.number().optional(),
-        intendedPeopleCount: z.number().optional(),
-        intendedHouseholdCount: z.number().optional(),
+        projectSizeHectares: z.number().nullable().optional(),
+        currentPeopleCount: z.number().nullable().optional(),
+        currentHouseholdCount: z.number().nullable().optional(),
+        intendedPeopleCount: z.number().nullable().optional(),
+        intendedHouseholdCount: z.number().nullable().optional(),
         mixedUse: z.string().optional(), // JSON array string
         // Conversation record from the Gardener companion on /apply. JSON array
         // of turns; capped well above the client's 60-turn ceiling.
@@ -473,50 +475,11 @@ export const applicationsRouter = router({
       return app;
     }),
 
-  // Public: Full detail for a single submitted/approved application.
-  // Returns all applicant-authored answer fields. Excludes contact info
-  // (userId, stewardUserId) and internal review metadata (adminSeeded, etc.).
-  // Only serves applications in submitted | under_review | approved | active.
+  // Public: what a land project says about itself on the map, once it is
+  // accepted. Which fields, and why not the others: server/lib/public-projects.ts.
   publicDetail: publicProcedure
     .input(z.object({ id: z.number() }))
-    .query(async ({ input }) => {
-      const app = await db.getApplicationById(input.id);
-      if (!app) return null;
-      const visibleStatuses = ["submitted", "under_review", "approved", "active"];
-      if (!visibleStatuses.includes(app.status ?? "")) return null;
-      return {
-        id: app.id,
-        projectName: app.projectName,
-        projectType: app.projectType,
-        location: app.location,
-        country: app.country,
-        vision: app.vision,
-        landStatus: app.landStatus,
-        teamSize: app.teamSize,
-        teamDescription: app.teamDescription,
-        projectSizeHectares: app.projectSizeHectares,
-        currentPeopleCount: app.currentPeopleCount,
-        currentHouseholdCount: app.currentHouseholdCount,
-        intendedPeopleCount: app.intendedPeopleCount,
-        intendedHouseholdCount: app.intendedHouseholdCount,
-        mixedUse: app.mixedUse,
-        meetingFrequency: app.meetingFrequency,
-        dietaryPatterns: app.dietaryPatterns,
-        regenerativePractices: app.regenerativePractices,
-        governanceApproach: app.governanceApproach,
-        communityEngagement: app.communityEngagement,
-        timeCommitment: app.timeCommitment,
-        currentFunding: app.currentFunding,
-        fundingNeeds: app.fundingNeeds,
-        websiteUrl: app.websiteUrl,
-        videoUrl: app.videoUrl,
-        additionalNotes: app.additionalNotes,
-        projectStatus: app.projectStatus,
-        endorsementCount: app.endorsementCount,
-        contributionCount: app.contributionCount,
-        submittedAt: app.submittedAt,
-      };
-    }),
+    .query(async ({ input }) => publicProjectDetail(await db.getApplicationById(input.id))),
 
   // Public: Get submitted applications for the globe map (limited fields)
   mapData: publicProcedure.query(async () => {

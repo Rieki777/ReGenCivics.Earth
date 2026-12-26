@@ -84,30 +84,34 @@ const BannerEditorPanels = memo(function BannerEditorPanels({
     <>
       <TabsContent value="edit" className="space-y-4">
         <div>
-          <label className="block text-sm font-medium mb-2">Banner Content (Markdown)</label>
+          <label htmlFor={`banner-content-${bannerKey}`} className="block text-sm font-medium mb-2">Banner Content (Markdown)</label>
           <Textarea
+            id={`banner-content-${bannerKey}`}
+            aria-describedby={`banner-hint-${bannerKey}`}
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder="Enter banner content with markdown support..."
             className="min-h-[150px] font-mono text-sm"
           />
-          <p className="text-xs text-gray-500 mt-1">
+          <p id={`banner-hint-${bannerKey}`} className="text-xs text-gray-600 mt-1">
             Supports markdown: **bold**, *italic*, [links](url), etc.
           </p>
         </div>
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium mb-2">Start Date</label>
+            <label htmlFor={`banner-start-${bannerKey}`} className="block text-sm font-medium mb-2">Start Date</label>
             <Input
+              id={`banner-start-${bannerKey}`}
               type="date"
               value={displayStartDate}
               onChange={(e) => setDisplayStartDate(e.target.value)}
             />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-2">End Date</label>
+            <label htmlFor={`banner-end-${bannerKey}`} className="block text-sm font-medium mb-2">End Date</label>
             <Input
+              id={`banner-end-${bannerKey}`}
               type="date"
               value={displayEndDate}
               onChange={(e) => setDisplayEndDate(e.target.value)}
@@ -115,18 +119,17 @@ const BannerEditorPanels = memo(function BannerEditorPanels({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        {/* A 20px box in a label that is the target, 44px tall on touch. */}
+        <label htmlFor={`active-${bannerKey}`} className="flex w-fit min-h-9 pointer-coarse:min-h-11 items-center gap-2 text-sm font-medium cursor-pointer">
           <input
             type="checkbox"
             id={`active-${bannerKey}`}
             checked={isActive}
             onChange={(e) => setIsActive(e.target.checked)}
-            className="w-4 h-4 rounded border-gray-500"
+            className="w-5 h-5 rounded border-gray-500 accent-[#1a472a]"
           />
-          <label htmlFor={`active-${bannerKey}`} className="text-sm font-medium">
-            Active
-          </label>
-        </div>
+          Active
+        </label>
 
         <div className="flex items-center gap-2">
           <Button

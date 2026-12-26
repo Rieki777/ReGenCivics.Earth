@@ -21,7 +21,8 @@
  *    an old piece of the page answers 404; a member sends a post after a
  *    deploy nobody noticed, the old build's files gone, and opens an unread
  *    notification whose "mark read" is slow; a tab opened on a first visit
- *    takes a later deploy.
+ *    takes a later deploy; somebody reads a long post when a deploy lands,
+ *    puts the tab away, and comes back.
  *
  * It fails unless the home tab reloads exactly once and the week board holds
  * its reload and offers the refresh button with the words still in the field;
@@ -31,7 +32,8 @@
  * first visit downloads no picture the page didn't ask for; and in step 5
  * every piece of work survives its deploy with no reload, the offer warns at
  * the top of the screen, and the next page, or the first-visit tab, takes
- * the update. Steps 2 and 3 run the old build's rule, since the open page
+ * the update; nothing moves under the reader, and the tab they put away has
+ * the new version and the words they had left. Steps 2 and 3 run the old build's rule, since the open page
  * decides: what /apply does there is reported, not judged.
  *
  * No database: the pages draw without one, and /api calls fail quietly, as in
@@ -660,6 +662,57 @@ async function stalePieceStep() {
   await context.close();
 }
 
+/**
+ * Somebody is reading when a deploy lands. Nothing moves under them and no
+ * button appears. Put away, the tab takes the update, and it opens at the words
+ * they had left. Until 2026-12-25 the page reloaded in the middle of a sentence
+ * and opened at its top.
+ */
+async function readerStep() {
+  const context = await launch({ returning: true });
+  await context.addInitScript(() => localStorage.setItem("onboarding_complete", "true"));
+  const page = context.pages()[0] ?? (await context.newPage());
+  const other = await context.newPage();
+  await page.bringToFront();
+  await page.goto(BASE + "/", { waitUntil: "load" });
+  await workerReady(page, 120_000);
+  await page.goto(BASE + "/blog/the-regen-ship", { waitUntil: "load" });
+  await page.locator("main h1").first().waitFor({ state: "visible", timeout: 30_000 });
+  await sleep(8000);
+  const tab = watch(page, "the reader's tab");
+  await page.evaluate(() => {
+    window.scrollTo({ top: 3000, behavior: "instant" });
+    navigator.serviceWorker.addEventListener("controllerchange", () => { window.__swTookOver = true; });
+  });
+  await sleep(1000);
+  await markPage(page);
+  const place = () => page.evaluate(() => {
+    const words = [...document.querySelectorAll("main p, main h2, main h3, main li")].find((p) => p.getBoundingClientRect().top > 90 && p.textContent.trim().length > 20);
+    return words ? { words: words.textContent.trim().slice(0, 60), at: Math.round(words.getBoundingClientRect().top) } : null;
+  }).catch(() => null);
+  const left = await place();
+  deploys++;
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); // asks for the update, as coming back to a tab does
+  const tookOver = await poll(page, () => window.__swTookOver === true, 60_000, "the new worker to take over").then(() => true, () => false);
+  await sleep(3000);
+  const still = await place();
+  const button = await shows(page, REFRESH_LABEL, 300);
+  if (tookOver && !(await reloadedSince(page)) && !button && still?.words === left?.words && still?.at === left?.at) pass("a deploy while somebody reads: nothing moved, and no button");
+  else fail(`a deploy while somebody reads: ${!tookOver ? "the new worker never took over" : (await reloadedSince(page)) ? "the page reloaded under them" : button ? "a button appeared" : `"${left?.words}" went from ${left?.at} to ${still?.at}`}`);
+
+  const reloaded = page.waitForEvent("load", { timeout: 30_000 }).then(() => true, () => false);
+  const how = await hide(page, other);
+  const updated = (await reloaded) && (await reloadedSince(page));
+  await sleep(3000);
+  await show(page, how);
+  await sleep(3000);
+  const back = await place();
+  if (updated && back?.words === left?.words && Math.abs(back.at - left.at) < 40) pass("the tab they put away has the new version, at the words they had left");
+  else fail(`the tab a reader put away: ${updated ? `opened at "${back?.words}" (${back?.at}), they had left "${left?.words}" (${left?.at})` : "never took the update"}`);
+  for (const e of tab.errors) fail(`the reader's tab threw: ${e}`);
+  await context.close();
+}
+
 /** A tab opened on someone's first visit has no controller at first; a later deploy must still reach it. */
 async function firstVisitTabStep() {
   const context = await launch({ returning: true });
@@ -778,6 +831,7 @@ async function nextDeploysStep() {
     signedIn = false;
   }
   await firstVisitTabStep();
+  await readerStep();
 }
 
 const summary = [];
@@ -813,7 +867,17 @@ try {
 
   // ── 3. The deploy, and the visitor comes back ─────────────────────────────
   if (LIVE) await goLive();
-  else await serve(NEW, "new");
+  else {
+    await serve(NEW, "new");
+    // A change that reaches none of the browser's files leaves the worker as it
+    // was, and nothing takes over: five updates of server packages "failed"
+    // here that way (2026-12-25). A comment makes it a new worker, as in step 5.
+    const worker = (build) => fs.readFileSync(path.join(build, "dist", "public", "sw.js"), "utf8");
+    if (worker(OLD) === worker(NEW)) {
+      deploys++;
+      note("this change reaches none of the browser's files, so the new worker differs by a comment");
+    }
+  }
   phase = "upgrade";
   const fromUpgrade = requests.length;
   const reloaded = home.waitForEvent("load", { timeout: 120_000 }).then(() => true, () => false);

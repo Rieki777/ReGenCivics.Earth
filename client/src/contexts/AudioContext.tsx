@@ -1,6 +1,7 @@
 import { createContext, useContext, useRef, useState, useEffect, useCallback, useMemo, useSyncExternalStore } from 'react'
 import { useLocation } from 'wouter'
 import { indexFromSlug } from '@/utils/songSlug'
+import { musicPlays } from '@/lib/playing'
 
 export interface Song {
   title: string
@@ -432,6 +433,12 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       }
     }
   }, [prevSong, nextSong, seek, loadTrack])
+
+  // A new version of the site doesn't cut a song off (lib/playing.ts).
+  useEffect(() => {
+    musicPlays(isPlaying)
+    return () => musicPlays(false)
+  }, [isPlaying])
 
   // Keep the lock-screen progress bar honest after seeks and track changes.
   useEffect(() => {

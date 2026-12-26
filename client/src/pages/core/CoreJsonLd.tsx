@@ -27,8 +27,8 @@ export const CHURCH_ORG_JSONLD: Record<string, unknown> = {
   "@context": "https://schema.org",
   // Church, not Organization. schema.org/Church is a subtype of PlaceOfWorship,
   // which is what this is; Organization is true of every incorporated body on
-  // earth and therefore tells a crawler nothing. Kept byte-identical in shape
-  // to server/_core/core-crawler.ts CHURCH_JSONLD, which is what a reader
+  // earth and therefore tells a crawler nothing. Kept the same, field by field,
+  // as server/_core/core-crawler.ts CHURCH_JSONLD, which is what a reader
   // WITHOUT JavaScript gets — this constant only ever reaches readers who run
   // the useEffect below, which crawlers do not.
   "@type": "Church",
@@ -39,5 +39,4 @@ export const CHURCH_ORG_JSONLD: Record<string, unknown> = {
     "A 508(c)(1)(a) faith ministry of land-based regeneration, community, and service to all life. The spiritual heart of ReGen Civics.",
   foundingDate: "2026",
   taxID: "42-3198293",
-  sameAs: ["https://regencivics.earth"],
 };

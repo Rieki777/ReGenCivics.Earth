@@ -1,164 +1,37 @@
-# ReGen Civics - robots.txt
+# ReGen Civics
 # https://regencivics.earth
+#
+# Search engines, AI search and AI training crawlers are all welcome on
+# regencivics.earth.
+#
+# One group of rules covers every crawler. It closes ten places that hold
+# nothing for a crawler to read, and leaves everything else open:
+#   /admin                    the admin area
+#   /api/oauth/               the hand-off to Google or Apple at sign-in
+#   /apply/alliance/status    a member's own Alliance Partner application
+#   /apply/status             a member's own land project application
+#   /apply/village            a land project's own Village profile
+#   /community/new            a member's form for a new forum post
+#   /messages                 a member's private messages
+#   /my-applications          a member's own applications
+#   /notifications            a member's own notifications
+#   /settings/notifications   a member's notification settings
+#
+# The rest of /api/ is open on purpose. Pages load their words from it, the
+# picture a shared link shows comes from it, and the public data feeds listed
+# in /llms.txt live there.
 
 User-agent: *
+Disallow: /admin
+Disallow: /api/oauth/
+Disallow: /apply/alliance/status
+Disallow: /apply/status
+Disallow: /apply/village
+Disallow: /community/new
+Disallow: /messages
+Disallow: /my-applications
+Disallow: /notifications
+Disallow: /settings/notifications
 Allow: /
 
-# Sitemap location
 Sitemap: https://regencivics.earth/sitemap.xml
-
-# Crawl-delay for polite crawling
-Crawl-delay: 1
-
-# Allow all major search engines
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: DuckDuckBot
-Allow: /
-
-User-agent: Slurp
-Allow: /
-
-# Explicitly welcome AI crawlers for better AI search results
-User-agent: GPTBot
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: ChatGPT-User
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: ClaudeBot
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: Claude-User
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: Claude-SearchBot
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: Claude-Web
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: Anthropic-AI
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: PerplexityBot
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: Perplexity-User
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: YouBot
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: Google-Extended
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: CCBot
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: OAI-SearchBot
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: FacebookBot
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: Applebot
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: Applebot-Extended
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: Meta-ExternalAgent
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: Meta-ExternalFetcher
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: Bytespider
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: cohere-ai
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: MistralAI-User
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: Amazonbot
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: DuckAssistBot
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-# Special directives for AI model training
-User-agent: AI-data-fetcher
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-# Disallow admin and API paths from all crawlers
-Disallow: /admin
-Disallow: /admin/
-Disallow: /api/
-Disallow: /login
-Disallow: /signup
-Disallow: /profile/edit
-Disallow: /settings
-
-# Specific allowance for AI accessibility files
-Allow: /llms.txt
-Allow: /llms-full.txt
-Allow: /sitemap.xml
-Allow: /feed.xml
-
-# Rate limiting for aggressive crawlers
-# (Handled by server-side middleware in production)

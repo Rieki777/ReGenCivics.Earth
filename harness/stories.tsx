@@ -14,6 +14,8 @@ import { QuestGameIntro } from "@/components/QuestGameIntro";
 import { RegenIntroGate } from "@/components/RegenIntroGate";
 import { UpdateOffer, UpdateOfferRegion } from "@/components/ServiceWorkerRegister";
 import { PieceBoundary } from "@/components/PieceBoundary";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import { registerUnsentWords } from "@/lib/unsentWords";
 import { DraftRestoredLine } from "@/pages/CreateCampaign";
 import { AdminAllianceTab } from "@/components/admin/AdminAllianceTab";
 import { InquirySection } from "@/components/admin/AdminInquirySection";
@@ -56,6 +58,7 @@ import Ally from "@/pages/Ally";
 import ShipCrewListAction from "@/pages/ship/ShipCrewListAction";
 import { CrewListJoin } from "@/components/ship/CrewListJoin";
 import VillageOs from "@/pages/VillageOs";
+import Network from "@/pages/Network";
 import { SeasonWheel } from "@/components/SeasonWheel";
 import { LivingTreeV2 } from "@/components/LivingTreeV2";
 import { LivingTree, type CapitalScores } from "@/components/LivingTree";
@@ -186,6 +189,8 @@ import type { UpWords } from "@shared/upWords";
 import UpHowItWorks from "@/pages/up/UpHowItWorks";
 import UpInvite from "@/pages/up/UpInvite";
 import UpNav from "@/pages/up/UpNav";
+import "@/pages/core/core.css";
+import CoreDonate from "@/pages/core/Donate";
 import UpFooter from "@/pages/up/UpFooter";
 import { UpBaseContext, UpSignInProvider, useUpSignIn } from "@/pages/up/upUi";
 import { getUpQuest, UP_SAMPLE_UPGRADES } from "@shared/upGame";
@@ -1419,6 +1424,13 @@ const emailLinkAnswers = (answer: "sent" | "busy") => {
         );
 };
 
+/** /network asks for the live list of games on mount. Here it gets no list, and keeps the registry's. */
+const networkListAnswersNothing = () => {
+  const real = window.fetch;
+  window.fetch = (input, init) =>
+    String(input) !== "/api/network/games.json" ? real(input, init) : Promise.resolve(new Response("{}", { status: 404 }));
+};
+
 /** Closes the dialog as soon as it opens, to measure the page underneath. */
 function CloseDialogOnce({ children }: { children: ReactNode }) {
   useEffect(() => {
@@ -1955,6 +1967,26 @@ export const STORIES: Record<string, Story> = {
           <a href="#clear" className="inline-flex h-11 items-center rounded-lg bg-[#1a472a] px-4 text-white">Good: above the bar</a>
         </div>
         <div className="fixed bottom-0 left-0 z-50 h-16 w-56 border-t border-[#1a472a] bg-white" role="region" aria-label="Pinned bar" />
+        {/* A bar pinned to the top of the screen (good: no gap above it), and
+            under it two pinned buttons wider than a third of a phone (so they
+            are not floating things). The bad one's top 8px lie under the bar,
+            its middle and ends clear, as the site's header lay over the top of
+            /fund's Sign; the good one only touches it. */}
+        <div className="fixed left-2 top-8 z-40 w-[45%]">
+          <a href="#edge-covered" className="flex h-11 w-full items-center rounded-lg bg-[#1a472a] px-2 text-xs text-white">Bad: edge</a>
+        </div>
+        <div className="fixed right-2 top-10 z-40 w-[45%]">
+          <a href="#edge-clear" className="flex h-11 w-full items-center rounded-lg bg-[#1a472a] px-2 text-xs text-white">Good: clear</a>
+        </div>
+        <div role="region" aria-label="Good: a bar pinned to the top" className="fixed inset-x-0 top-0 z-50 h-10 border-b border-[#1a472a] bg-white" />
+        {/* A bar pinned across the screen 112px down with only the buttons
+            above it: the page's words slide past in the gap, as /fund's
+            sections bar did once the header scrolled away. */}
+        <div role="region" aria-label="Bad: a bar with a gap above it" className="fixed inset-x-0 top-28 z-40 h-10 border-b border-[#1a472a] bg-white" />
+        {/* A transparent full-width holder pinned 200px down, as the "new
+            version" notice's is before it has anything to say: not a bar, so
+            no gap above it. */}
+        <div role="region" aria-label="Good: a transparent holder" className="pointer-events-none fixed inset-x-0 top-[200px] z-40 h-10" />
         {/* A wide pinned button with a small pinned square on its left end:
             the middle is clear, the end is not. */}
         <div className="fixed bottom-36 left-2 z-40">
@@ -2061,6 +2093,48 @@ export const STORIES: Record<string, Story> = {
           <button type="button" aria-label="Good: a green cross on white" className="inline-flex h-11 w-11 items-center justify-center rounded text-[#1a472a]">
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
+        </div>
+        {/* A dark round button painted with a gradient, over a white picture,
+            with a 52px icon whose square box reaches past the circle: only
+            what lies inside the button counts (as the shortcuts button on
+            /seasons, whose icon box corners read the painting). Beside it, a
+            see-through round button with a pale icon on the same picture. */}
+        <div className="relative flex h-20 w-48">
+          <img alt="" className="absolute inset-0 h-full w-full" src={"data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#ffffff"/></svg>')} />
+          <button type="button" aria-label="Good: a big icon in a round button" className="no-touch-extend relative m-3 flex h-14 w-14 items-center justify-center rounded-full text-white" style={{ background: "linear-gradient(to top, #0a1f0f, #1a472a)" }}>
+            <svg width="52" height="52" viewBox="0 0 52 52" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <circle cx="26" cy="26" r="10" />
+              <circle cx="26" cy="16" r="10" />
+              <circle cx="26" cy="36" r="10" />
+            </svg>
+          </button>
+          <button type="button" aria-label="Bad: a pale icon in a see-through round button" className="no-touch-extend relative m-3 flex h-14 w-14 items-center justify-center rounded-full text-[#f0ebe3]">
+            <svg width="52" height="52" viewBox="0 0 52 52" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <circle cx="26" cy="26" r="10" />
+              <circle cx="26" cy="16" r="10" />
+              <circle cx="26" cy="36" r="10" />
+            </svg>
+          </button>
+        </div>
+        {/* Something meant to stay in view: sticky inside a box that clips and
+            never scrolls (it can't hold) beside sticky inside a box that
+            scrolls; and sticky to the page while taller than the screen
+            beside a short one. Each sits in a parent of its own height, so
+            nothing here moves while the story is read. */}
+        <div className="flex gap-3">
+          <div className="h-24 w-48 overflow-hidden border border-[#1a472a]">
+            <p className="sticky top-0 bg-white px-2 text-sm text-[#1a472a]">Bad: sticky in a box that never scrolls</p>
+          </div>
+          <div className="h-24 w-48 overflow-y-auto border border-[#1a472a]" tabIndex={0} aria-label="A box that scrolls">
+            <p className="sticky top-0 bg-white px-2 text-sm text-[#1a472a]">Good: sticky in a box that scrolls</p>
+            <div className="h-48" />
+          </div>
+        </div>
+        <div className="h-[110vh] w-48">
+          <div className="sticky top-0 h-full border border-[#1a472a] px-2 text-sm text-[#1a472a]">Bad: sticky and taller than the screen</div>
+        </div>
+        <div className="h-10 w-48">
+          <div className="sticky top-0 h-full border border-[#1a472a] px-2 text-sm text-[#1a472a]">Good: sticky and short</div>
         </div>
         {/* A control under something of its own page, beside one that is over
             it, and a link folded away where nobody sees it. */}
@@ -2934,6 +3008,23 @@ export const STORIES: Record<string, Story> = {
     },
   },
 
+  /** A page whose file can't come, with a half-written message elsewhere, after "Open this page" (ErrorBoundary). */
+  "page-no-signal": {
+    title: "No signal: the page can't come, unsent words wait, and the site gave no answer",
+    setup: () => {
+      Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
+      const real = window.fetch;
+      window.fetch = (at, init) => (init?.method === "HEAD" ? Promise.reject(new TypeError("Failed to fetch")) : real(at, init));
+      registerUnsentWords(() => true);
+    },
+    render: () => {
+      const Gone = (): never => {
+        throw new Error("Failed to fetch dynamically imported module: /assets/Fund-old.js");
+      };
+      return <div className="-m-6"><ErrorBoundary><Gone /></ErrorBoundary></div>;
+    },
+  },
+
   /** The campaign builder brought a draft back from this browser (CreateCampaign). */
   "campaign-draft-restored": {
     title: "A campaign draft came back, with Start over",
@@ -3413,6 +3504,30 @@ export const STORIES: Record<string, Story> = {
     render: () => (
       <div className="-m-6">
         <VillageOs />
+      </div>
+    ),
+  },
+  "village-os-calls-paused": {
+    title: "/village-os while the live calls are paused",
+    setup: () => { mockData["events.livePause"] = { season2: true, open_access: true }; },
+    render: () => (
+      <div className="-m-6">
+        <VillageOs />
+      </div>
+    ),
+  },
+
+  /**
+   * /network, as it draws from the registry before the live list answers. Its
+   * "Readable by machines" card says what we publish and what a game can
+   * publish.
+   */
+  network: {
+    title: "/network: the network of games, and its Readable by machines card",
+    setup: networkListAnswersNothing,
+    render: () => (
+      <div className="-m-6">
+        <Network />
       </div>
     ),
   },
@@ -4444,7 +4559,15 @@ export const STORIES: Record<string, Story> = {
   },
   "shape-next-session-page": {
     title: "/shape-next-session: the form for the next session",
-    setup: () => { mockData["auth.me"] = null; },
+    setup: () => {
+      mockData["auth.me"] = null;
+      mockData["events.list"] = [{ id: 12, title: "Week 7: Funding the work", status: "upcoming", startTime: "2027-01-13T18:00:00.000Z" }];
+    },
+    render: () => <div className="-m-6"><ShapeNextSession /></div>,
+  },
+  "shape-next-session-no-date": {
+    title: "/shape-next-session while no session has a date",
+    setup: () => { mockData["auth.me"] = null; mockData["events.list"] = []; },
     render: () => <div className="-m-6"><ShapeNextSession /></div>,
   },
   "investor-contact-page": {
@@ -4477,6 +4600,20 @@ export const STORIES: Record<string, Story> = {
   "ally-page": {
     title: "/ally: the alliance path",
     render: () => <div className="-m-6"><Ally /></div>,
+  },
+  /**
+   * The church's giving page. No page of the church's had a story, so nobody
+   * looked when "Give now" at its foot led away from the giving form, from
+   * July to December 2026.
+   */
+  "core-donate": {
+    title: "The church's giving page",
+    theme: "light",
+    setup: () => {
+      mockData["churchDonations.zeffyEnabled"] = { enabled: true, embedUrl: "about:blank" };
+      mockData["churchDonations.donationsEnabled"] = { enabled: false };
+    },
+    render: () => <div className="core-root -m-6"><CoreDonate /></div>,
   },
   /**
    * A long page on a phone, scrolled: the sticky main button, Scroll to top
@@ -4611,6 +4748,21 @@ export const STORIES: Record<string, Story> = {
       mockData["auth.me"] = SIGNED_IN;
       mockData["forum.postById"] = OWN_THREAD;
       mockData["forum.replies"] = THREAD_REPLIES;
+    },
+    render: () => <div className="-m-6"><ThreadPage /></div>,
+  },
+  /** A thread with a link in it, and one in a reply: their cards on white. No story had a link or a card, so pale green and pale grey on white went by (2026-12-25). */
+  "community-thread-link": {
+    title: "/community/post/7: a thread with a link, and its card",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["forum.postById"] = { ...OWN_THREAD, content: `${OWN_THREAD.content} What we did last year: https://example.org/seed-swap` };
+      mockData["forum.replies"] = [{ ...THREAD_REPLIES[0], content: "We wrote ours down too: https://www.example.org/beans" }];
+      mockData["forum.fetchLinkPreview"] = {
+        title: "A seed swap in one afternoon: tables, labels and what to do with the squash nobody takes home",
+        description: "How forty people found new homes for three hundred jars, and what we would do differently next spring.",
+        image: null, siteName: null, url: "https://example.org/seed-swap",
+      };
     },
     render: () => <div className="-m-6"><ThreadPage /></div>,
   },
@@ -5157,7 +5309,18 @@ export const STORIES: Record<string, Story> = {
       mockData["applications.myApplications"] = [{ id: 42, status: "draft", projectName: "Quinta do Vale", projectType: "early_stage", location: "Coimbra, Portugal", vision: "A farm that teaches.", updatedAt: "2026-12-22T16:00:00Z" }];
       mockData["tools.options"] = [];
       mockData["tools.projectTools"] = [];
-      mockData["applications.update.refuses"] = NO_ANSWER_MSG;
+      mockData["applications.submit.refuses"] = NO_ANSWER_MSG;
+    },
+    render: () => <div className="-m-6"><Apply /></div>,
+  },
+  "apply-came-together": {
+    title: "/apply: begun on the phone too, both long texts in one box, and what became of the other answers",
+    setup: () => {
+      mockData["auth.me"] = SIGNED_IN;
+      mockData["applications.myApplications"] = [];
+      mockData["companion.flags"] = { companion: false };
+      mockData["applications.create.result"] = { id: 42, status: "draft", projectName: "Quinta do Vale", projectType: "early_stage", location: "Coimbra, Portugal", vision: "A farm that teaches.", updatedAt: "2026-12-22T16:00:00Z" };
+      localStorage.setItem("regen_apply_draft", JSON.stringify({ projectName: "Quinta do Vale Ecovillage", location: "Coimbra, Portugal", vision: "A village around an old mill, with a school for growing food.", _savedAt: Date.UTC(2026, 11, 21, 16) }));
     },
     render: () => <div className="-m-6"><Apply /></div>,
   },

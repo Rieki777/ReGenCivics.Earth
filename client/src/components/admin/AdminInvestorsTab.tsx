@@ -138,7 +138,8 @@ export function AdminInvestorsTab({
               handle={searchBox}
               type="text"
               data-search-input
-              placeholder="Search by name, email, range, or org..."
+              aria-label="Search by name, email, range, or org"
+              placeholder="Name, email, range, org"
               value={investorSearch}
               onChange={setInvestorSearch}
               className="w-full min-h-11 pl-9 pr-4 py-2 text-sm border border-[#1a472a]/60 rounded-lg bg-white text-[#1a472a] placeholder:text-[#1a472a]/75 focus:outline-none focus:ring-2 focus:ring-[#7dd87d]/30"

@@ -175,14 +175,14 @@ function InventorySearch({ items, byId, insideCounts, topLevel, categories, isLo
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search every item, kit, and storage place…"
             aria-label="Search the inventory"
-            className="w-full pl-9 pr-3 py-2 rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#2f5d3a]/40"
+            className="w-full h-11 pl-9 pr-3 py-2 rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#2f5d3a]/40"
           />
         </div>
         <select
           value={cat}
           onChange={(e) => setCat(e.target.value)}
           aria-label="Filter by category"
-          className="py-2 px-3 rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-[#2f5d3a]/40"
+          className="h-11 py-2 px-3 rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-[#2f5d3a]/40"
         >
           {categories.map((c) => <option key={c} value={c}>{c === "All" ? "All categories" : c}</option>)}
         </select>
@@ -223,7 +223,7 @@ function InventoryOverview() {
   }, [items]);
 
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO
         title="The ReGen Ship — Inventory"
         description="Everything aboard the ReGen Ship and where she keeps it: the full inventory of the 2006 Fleetwood Revolution LE land yacht."
@@ -231,7 +231,7 @@ function InventoryOverview() {
       />
 
       <ShipSection className="pt-10 pb-4">
-        <Link href="/ship" className="text-sm text-[#2f5d3a] dark:text-[#ffd700] font-semibold hover:underline">← Back to the ship</Link>
+        <Link href="/ship" className="inline-flex min-h-6 pointer-coarse:min-h-11 items-center text-sm text-[#2f5d3a] dark:text-[#ffd700] font-semibold hover:underline">← Back to the ship</Link>
         <ShipEyebrow>The manifest</ShipEyebrow>
         <h1 className="text-3xl md:text-4xl font-bold mb-3 flex items-center gap-2">
           <Package className="w-7 h-7 text-[#2f5d3a] dark:text-[#ffd700]" /> What&apos;s aboard the ship
@@ -369,7 +369,7 @@ function KitContents({ show, childContainers, leafChildren, insideCounts, canEdi
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search inside this kit…"
             aria-label="Search inside this kit"
-            className="w-full pl-9 pr-3 py-2 rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#2f5d3a]/40"
+            className="w-full h-11 pl-9 pr-3 py-2 rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#2f5d3a]/40"
           />
         </div>
       )}
@@ -410,7 +410,7 @@ function InventoryDetail({ slug }: { slug: string }) {
   const m = item ? meta(item.category) : meta("comfort");
 
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO
         title={item ? `${item.name} — Ship's Inventory` : "Ship's Inventory"}
         description={item?.description || "A kit aboard the ReGen Ship and what is inside it."}

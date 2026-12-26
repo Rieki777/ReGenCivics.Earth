@@ -27,6 +27,7 @@ const SAYS = {
   "out of reach": "A control nobody can reach",
   "off screen": "The answer was off the screen",
   covered: "A control under something else",
+  "lost place": "The page lost their place",
   "little room": "Words with too little room to read",
   keyboard: "The Tab key lost its place",
   slow: "Slower than 5 seconds",

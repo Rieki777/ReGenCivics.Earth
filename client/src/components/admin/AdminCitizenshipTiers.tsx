@@ -68,7 +68,7 @@ const ManualTierOverrideForm = memo(function ManualTierOverrideForm() {
         value={overrideUserId}
         onChange={(e) => setOverrideUserId(e.target.value)}
         placeholder="User ID"
-        className="w-32 bg-white/5 border-white/45 text-white"
+        className="w-32 bg-white/5 border-white/45 text-white placeholder:text-white/65"
       />
       <OverrideTierSelect value={overrideTier} onChange={setOverrideTier} />
       <Button

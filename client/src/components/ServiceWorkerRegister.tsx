@@ -12,9 +12,10 @@
  * button offers the new version, and the page reloads by itself when the
  * person goes to another page, or hides the tab, with nothing unsent. Until
  * 2026-12-23 only the week board waited, and a half-written forum post was
- * reloaded away when someone came back to the tab after a deploy. The rule
- * is in serviceWorkerReload.ts; scripts/check-sw-upgrade.mjs runs it in a
- * real browser.
+ * reloaded away when someone came back to the tab after a deploy. Somebody who
+ * is reading waits as well, without a button (`quiet`). The rule is in
+ * serviceWorkerReload.ts; scripts/check-sw-upgrade.mjs runs it in a real
+ * browser.
  *
  * Registration is navigator.serviceWorker.register("/sw.js"). The Vite PWA
  * plugin is set to injectRegister: false so it does not also inject
@@ -25,7 +26,9 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
+import { isReading } from "@/lib/keepPlace";
 import { afterPageIdle } from "@/lib/pageIdle";
+import { somethingPlays } from "@/lib/playing";
 import { dictationListening, hasLosableWork, hasUnsentWords, writingFieldFocused } from "@/lib/unsentWords";
 import {
   controllerReloadAction,
@@ -47,6 +50,7 @@ const holding = (): Holding => ({
   dictationListening: dictationListening(),
   unsentWords: hasUnsentWords(),
   losableWork: hasLosableWork(),
+  playing: somethingPlays(),
 });
 
 /**
@@ -138,6 +142,8 @@ export function UpdateOffer({ canLoseWork, onRefresh, onLater }: { canLoseWork: 
 export function ServiceWorkerRegister() {
   const [updateReady, setUpdateReady] = useState(false);
   const [folded, setFolded] = useState(false);
+  /** The update waits for a reader, who has nothing to finish: no button. */
+  const [quiet, setQuiet] = useState(false);
   const [canLoseWork, setCanLoseWork] = useState(false);
   const [waitingOnDialog, setWaitingOnDialog] = useState(false);
   const [location] = useLocation();
@@ -160,7 +166,10 @@ export function ServiceWorkerRegister() {
   useEffect(() => {
     // A piece of the page that failed to load after a deploy (main.tsx) asks
     // for the same offer when reloading would cost someone their words.
-    const onReady = () => setUpdateReady(true);
+    const onReady = () => {
+      setQuiet(false);
+      setUpdateReady(true);
+    };
     window.addEventListener(UPDATE_READY_EVENT, onReady);
 
     if (import.meta.env.MODE !== "production" && !import.meta.env.VITE_ENABLE_SW) {
@@ -183,9 +192,15 @@ export function ServiceWorkerRegister() {
 
     const onChange = () => {
       const now = holding();
-      const action = controllerReloadAction({ hadController, refreshing: refreshing || held, ...now });
+      const action = controllerReloadAction({ hadController, refreshing: refreshing || held, reading: isReading(), ...now });
       hadController = true;
       if (action === "skip") return;
+      if (action === "later") {
+        held = true;
+        setQuiet(true);
+        setUpdateReady(true);
+        return;
+      }
       // An update that lands while the tab is hidden: a field left focused
       // there costs nothing, its words do.
       if (action === "hold" && !(document.visibilityState === "hidden" && quietMomentReload("hidden", now))) {
@@ -274,7 +289,7 @@ export function ServiceWorkerRegister() {
     if (!updateReady) firstLocation.current = location;
   }, [updateReady, location]);
 
-  const show = updateReady && !folded && !waitingOnDialog;
+  const show = updateReady && !folded && !waitingOnDialog && !quiet;
   return (
     <UpdateOfferRegion>
       {show && <UpdateOffer canLoseWork={canLoseWork} onRefresh={reload} onLater={() => setFolded(true)} />}

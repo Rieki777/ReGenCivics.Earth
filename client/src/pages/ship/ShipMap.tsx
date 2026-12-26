@@ -224,7 +224,7 @@ export default function ShipMap() {
   const d = detail.data;
 
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO title="The Sea Chart" description="Springs, waterfalls, food forests, free boondocks, and the land projects regenerating Cascadia. Chart your voyage." url="/ship/map" />
       <ShipNavRow current="/ship/map" />
 
@@ -264,8 +264,8 @@ export default function ShipMap() {
             </button>
           ))}
           <span className="mx-1 h-4 w-px bg-border" aria-hidden />
-          <label className="flex items-center gap-1.5 text-xs cursor-pointer"><input type="checkbox" checked={showBoundary} onChange={(e) => setShowBoundary(e.target.checked)} /> Bioregion</label>
-          <label className="flex items-center gap-1.5 text-xs cursor-pointer"><input type="checkbox" checked={showChakras} onChange={(e) => setShowChakras(e.target.checked)} /> Chakra points</label>
+          <label className="flex min-h-11 items-center gap-1.5 text-xs cursor-pointer"><input type="checkbox" className="h-5 w-5 accent-[#2f5d3a]" checked={showBoundary} onChange={(e) => setShowBoundary(e.target.checked)} /> Bioregion</label>
+          <label className="flex min-h-11 items-center gap-1.5 text-xs cursor-pointer"><input type="checkbox" className="h-5 w-5 accent-[#2f5d3a]" checked={showChakras} onChange={(e) => setShowChakras(e.target.checked)} /> Chakra points</label>
           <button
             onClick={() => { setInnerCompassOpen((v) => !v); setVoyageOpen(false); }}
             className="ml-auto px-3.5 py-1.5 rounded-full text-sm font-semibold bg-[#8a5fc9] text-white shadow hover:brightness-105"
@@ -275,7 +275,7 @@ export default function ShipMap() {
           <button onClick={() => setVoyageOpen((v) => !v)} className="px-3 py-2 min-h-11 rounded-full border text-xs border-[#2f5d3a]/40 hover:bg-[#2f5d3a]/10">
             ⛵ My voyage{voyage.length ? ` (${voyage.length})` : ""}
           </button>
-          <button onClick={() => { setPermissionOpen((v) => !v); setInnerCompassOpen(false); }} aria-pressed={permissionOpen} className="px-3 py-2 min-h-11 rounded-full border text-xs border-[#c0392b]/50 text-[#c0392b] dark:text-[#e77] hover:bg-[#c0392b]/10">
+          <button onClick={() => { setPermissionOpen((v) => !v); setInnerCompassOpen(false); }} aria-pressed={permissionOpen} className="px-3 py-2 min-h-11 rounded-full border text-xs border-[#c0392b]/50 text-[#c0392b] dark:text-[#ffb3a8] hover:bg-[#c0392b]/10">
             🔴 Permission radius
           </button>
         </div>
@@ -310,7 +310,7 @@ export default function ShipMap() {
           <div aria-hidden className="absolute inset-0 z-[450] pointer-events-none" style={{ boxShadow: "inset 0 0 90px 24px rgba(6,14,9,.55)", borderRadius: "inherit" }} />
 
           {/* Attribution (the Leaflet control also sets it, this is the always-visible corner) */}
-          <div className="absolute bottom-0 right-0 z-[500] bg-white/70 dark:bg-black/50 text-[10px] px-1.5 py-0.5 rounded-tl">Imagery © Esri, Maxar, Earthstar Geographics</div>
+          <div className="absolute bottom-0 right-0 z-[500] bg-black/70 text-white text-[10px] px-1.5 py-0.5 rounded-tl">Imagery © Esri, Maxar, Earthstar Geographics</div>
 
           {/* Add-to-map FAB */}
           {!adding && (
@@ -767,7 +767,7 @@ function DatasetOfferDialog({ onClose }: { onClose: () => void }) {
             </div>
           </div>
           <label className="flex items-start gap-2 text-sm cursor-pointer">
-            <input type="checkbox" checked={f.license} onChange={(e) => setF({ ...f, license: e.target.checked })} className="mt-1" />
+            <input type="checkbox" checked={f.license} onChange={(e) => setF({ ...f, license: e.target.checked })} className="mt-0.5 h-5 w-5 shrink-0 accent-[#2f5d3a]" />
             <span>We have the right to share this data and welcome its use on the Sea Chart, with attribution.</span>
           </label>
           <p className="text-xs text-muted-foreground">Partner datasets get a credit line on their pins and in the map legend.</p>

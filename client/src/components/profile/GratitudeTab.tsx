@@ -438,7 +438,7 @@ export function GratitudeTab({ userId }: { userId?: number }) {
       </div>
 
       {/* ── Wall header: filters ── */}
-      <div className="sticky top-16 z-10 -mx-1 px-1 py-2 backdrop-blur-md bg-[#0d2818]/70 rounded-xl flex items-center gap-2.5 flex-wrap">
+      <div className="sticky top-0 z-10 -mx-1 px-1 py-2 backdrop-blur-md bg-[#0d2818]/70 rounded-xl flex items-center gap-2.5 flex-wrap">
         <h3 className="text-base sm:text-lg font-bold text-white mr-1 flex items-center gap-2" style={{ fontFamily: "var(--font-display)" }}>
           <Heart className="w-4.5 h-4.5 text-[#ffd700]" style={{ width: 18, height: 18 }} /> Gratitude wall
         </h3>

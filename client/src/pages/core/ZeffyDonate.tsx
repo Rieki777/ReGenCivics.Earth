@@ -65,7 +65,7 @@ export default function ZeffyDonate() {
       <p style={{ padding: "16px 20px", margin: 0, fontSize: ".85rem", color: "var(--forest-sage)", textAlign: "center" }}>
         Given through Zeffy, which charges the church no platform fees. Your full gift reaches the work.
         {" "}
-        <a href={embedUrl} target="_blank" rel="noopener noreferrer">Open in a new tab</a> if the form
+        <a href={embedUrl} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline" }}>Open in a new tab</a> if the form
         above does not load.
       </p>
     </div>

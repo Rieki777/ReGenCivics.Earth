@@ -168,7 +168,7 @@ function draw(path: string, page: ReactElement): string | undefined {
                 <ThemeProvider defaultTheme="dark" switchable={false}>
                   <TooltipProvider>
                     <Navigation firstPaint />
-                    <main id="main-content" className="pb-[calc(5rem_+_env(safe-area-inset-bottom,0px))]">
+                    <main id="main-content" tabIndex={-1} className="pb-[calc(5rem_+_env(safe-area-inset-bottom,0px))]">
                       {page}
                     </main>
                     <RegenIntroGate />

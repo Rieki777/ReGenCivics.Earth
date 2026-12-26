@@ -1,3 +1,5 @@
+import { dateFormat } from "@shared/dateFormat";
+
 /**
  * A post's date as a reader says it, in the language they chose: "2026-08-08"
  * reads "August 8, 2026" in English and "8 de agosto de 2026" in Spanish. The
@@ -25,11 +27,11 @@ export function formatPostDate(date: string, language = "en"): string {
   if (!day) return date;
   // Read at noon UTC and written in UTC, so no time zone moves it to the day before.
   const when = new Date(Date.UTC(day[0], day[1] - 1, day[2], 12));
-  const opts: Intl.DateTimeFormatOptions = { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" };
+  const opts = { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" } as const;
   try {
-    return new Intl.DateTimeFormat(language, opts).format(when);
+    return dateFormat(language, opts).format(when);
   } catch {
-    return new Intl.DateTimeFormat("en", opts).format(when);
+    return dateFormat("en", opts).format(when);
   }
 }
 

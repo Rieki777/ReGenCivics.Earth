@@ -24,3 +24,15 @@ export const HYLO_SEEDS_URL = "https://www.hylo.com/groups/seeds/about";
 /** Holos Regen Civics holon — preferred gather destination. */
 export const HOLOS_REGEN_CIVICS_URL =
   "https://enterholos.com/holon?h=regen-civics-seeds";
+
+/**
+ * The places a machine-read file lists, preferred places first. No label is
+ * typed: a file prints each address under its own host name.
+ */
+export const COMMUNITY_PLACES: readonly string[] = [
+  HYLO_SEEDS_URL,
+  HOLOS_REGEN_CIVICS_URL,
+  DISCORD_INVITE_URL,
+  TELEGRAM_CHANNEL_URL,
+  YOUTUBE_CHANNEL_URL,
+];

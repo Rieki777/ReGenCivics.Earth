@@ -21,11 +21,14 @@ import { ArrowRight, ChevronDown, ClipboardCopy, Code2, Download, ExternalLink }
 import { SEO } from "@/components/SEO";
 import { PageWrapper } from "@/components/PageWrapper";
 import { AnimatedSection } from "@/components/AnimatedSection";
+import { useLivePause } from "@/components/LivePauseNotice";
 import { trpc } from "@/lib/trpc";
+import { LIVE_PAUSE_NOTICE } from "@shared/livePause";
 import { JOIN_URL } from "@shared/sessionLinks";
 import {
   AMORA_VILLAGE_URL,
   CORE_DONATE_PAGE_URL,
+  VILLAGE_OS_HEAD,
   VILLAGE_OS_HOST_PATH,
   VILLAGE_OS_OFFER,
   zeffyFormPageUrl,
@@ -260,15 +263,19 @@ export default function VillageOs() {
   const offer = offerQuery.data ?? OFFER_CLOSED;
   const repoUrl = offer.showRepo ? httpsOnly(offer.repoUrl) : null;
   const membershipUrl = httpsOnly(offer.membershipUrl);
+  // The join link itself says so too, once both kinds of call are paused.
+  const calls = useLivePause();
+  const resting = calls.season2 && calls.open_access;
   const o = VILLAGE_OS_OFFER;
   const [guideOpen, setGuideOpen] = useState(false);
   const guideId = useId();
 
   return (
     <PageWrapper>
+      {/* The same title and description the server puts in the HTML it serves. */}
       <SEO
-        title="Start your own game | ReGen Civics"
-        description="Village OS is an open-source foundation for a village's Game, with an open library of modules. Run it yourself, or ask the team to host it, free for accepted Season 2 projects."
+        title={VILLAGE_OS_HEAD.title}
+        description={VILLAGE_OS_HEAD.description}
         url="https://regencivics.earth/village-os"
       />
 
@@ -481,6 +488,7 @@ export default function VillageOs() {
               <h2 className="mt-2 text-3xl font-bold text-white" style={display}>{o.circle.title}</h2>
               <div className="mt-4 max-w-3xl space-y-3 text-[15px] leading-relaxed text-[#f0ebe3]/90">
                 {o.circle.lines
+                  .map((line, i) => (i === 3 && resting ? o.circle.paused : line))
                   .filter((_line, i) => i !== 1 || membershipUrl !== null)
                   .map((line) => (
                     <p key={line}>{line}</p>
@@ -488,7 +496,9 @@ export default function VillageOs() {
               </div>
               <div className="mt-5 flex flex-wrap gap-3">
                 <DonateControl />
-                <a href={JOIN_URL} className={BUTTON_GREEN}>{o.circle.joinButton}</a>
+                {resting
+                  ? <Link href={LIVE_PAUSE_NOTICE.recordingsHref} className={BUTTON_GREEN}>{LIVE_PAUSE_NOTICE.recordingsLabel}</Link>
+                  : <a href={JOIN_URL} className={BUTTON_GREEN}>{o.circle.joinButton}</a>}
                 {membershipUrl ? (
                   <a href={membershipUrl} target="_blank" rel="noopener noreferrer" className={BUTTON_SAND}>
                     {o.circle.button}

@@ -1,7 +1,7 @@
 import { PanelLayer } from "@/components/PanelLayer";
 import { usePanel } from "@/hooks/usePanel";
 import { tappedEarly } from "@/lib/firstPaint";
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { ArrowUpRight, ChevronUp, Compass, X } from 'lucide-react';
 import { useThrottledScroll } from '@/hooks/useThrottledScroll';
 
@@ -47,11 +47,35 @@ export function MobileTableOfContents({ sections, fallbackTitle = 'Sections', ac
   const iconsOnBar = rest.filter((a) => a.onBar);
   const more = rest.filter((a) => !a.onBar);
 
-  // A jump to a section lands below the header and this bar, not under them
-  // (--toc-bar in index.css is the bar's height on a phone, 0 above).
+  // The bar stands in the page under the site's header, which scrolls away.
+  // Once its place has left the top of the screen it is pinned there, and it
+  // goes back when its place returns. Pinned 56px down at all times, it was
+  // cut by the 65px header at rest, and once the header had gone the page's
+  // words slid past above it (2026-12-24). One observer on a marker at the
+  // top of its place says which, so no scroll handler runs for it (STEERING.md
+  // section 13), and React draws only when the answer changes.
+  const placeRef = useRef<HTMLDivElement>(null);
+  const [pinned, setPinned] = useState(false);
+  useEffect(() => {
+    const place = placeRef.current;
+    if (!place || typeof IntersectionObserver === "undefined") return;
+    // The newest answer decides: on a busy phone several arrive in one
+    // delivery, oldest first, and a quick flick would leave the bar pinned
+    // at the top of the page, or loose further down.
+    const io = new IntersectionObserver((entries) => {
+      const now = entries[entries.length - 1]!;
+      setPinned(!now.isIntersecting && now.boundingClientRect.top < 0);
+    });
+    io.observe(place);
+    return () => io.disconnect();
+  }, []);
+
+  // A jump to a section passes the bar's place, so the bar is pinned at the
+  // top of the screen by then, alone (the header has scrolled away): room for
+  // it is enough (--toc-bar in index.css is its height on a phone, 0 above).
   useEffect(() => {
     const els = sections.map((s) => document.getElementById(s.id)).filter((el): el is HTMLElement => !!el);
-    for (const el of els) el.style.scrollMarginTop = "calc(env(safe-area-inset-top, 0px) + var(--top-nav-height, 56px) + var(--toc-bar, 0px) + 0.75rem)";
+    for (const el of els) el.style.scrollMarginTop = "calc(env(safe-area-inset-top, 0px) + var(--toc-bar, 0px) + 0.75rem)";
     return () => { for (const el of els) el.style.scrollMarginTop = ""; };
   }, [sections]);
 
@@ -91,9 +115,13 @@ export function MobileTableOfContents({ sections, fallbackTitle = 'Sections', ac
           took 156 of 844 pixels under the header, over the headings people
           were looking for (/fund, 2026-12-23); the rest of the actions are the
           menu's last entries, and the full buttons are in the page anyway. */}
+      {/* Its place in the page, as tall as the bar, so nothing moves when it
+          is pinned; the marker at its top is what the observer watches. */}
+      <div className="relative md:hidden" style={{ height: "var(--toc-bar, 3.375rem)" }}>
+      <div ref={placeRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px" />
       <div
-        className="fixed left-0 right-0 z-40 md:hidden bg-[#0d2818]/95 backdrop-blur-sm border-b border-[#7dd87d]/20"
-        style={{ top: "calc(env(safe-area-inset-top, 0px) + var(--top-nav-height, 56px))" }}
+        className={`${pinned ? "fixed" : "absolute"} inset-x-0 top-0 z-40 bg-[#0d2818]/95 backdrop-blur-sm border-b border-[#7dd87d]/20`}
+        style={pinned ? { paddingTop: "env(safe-area-inset-top, 0px)" } : undefined}
       >
         <div className="flex items-center gap-2 px-3 py-1">
           <button
@@ -137,6 +165,7 @@ export function MobileTableOfContents({ sections, fallbackTitle = 'Sections', ac
             );
           })}
         </div>
+      </div>
       </div>
 
       {/* Navigation Drawer - Mobile Only */}

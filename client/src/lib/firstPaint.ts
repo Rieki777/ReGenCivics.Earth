@@ -93,6 +93,8 @@ export function removeHubFirstPaint(): void {
 function appCopyOf(held: HTMLElement, block: HTMLElement): HTMLElement | undefined {
   const root = document.getElementById("root");
   if (!root) return undefined;
+  // Where "Skip to main content" leads.
+  if (held.id === "main-content") return root.querySelector<HTMLElement>("#main-content") ?? undefined;
   const says = (el: Element) => [el.getAttribute("href"), el.getAttribute("aria-label") ?? el.textContent].join("|");
   const alike = (within: HTMLElement) =>
     [...within.querySelectorAll<HTMLElement>(held.tagName)].filter((el) => says(el) === says(held));

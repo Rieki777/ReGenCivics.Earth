@@ -48,7 +48,7 @@ export default function ShipCrewListAction({ mode }: { mode: "confirm" | "unsubs
   }[mode];
 
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO title={mode === "confirm" ? "Confirm your crew list spot" : "Unsubscribe"} description="ReGen Ship crew list." url={`/ship/crew-list/${mode}`} />
       <ShipSection>
         <ShipEyebrow>The crew list</ShipEyebrow>

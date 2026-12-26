@@ -157,9 +157,12 @@ export function ExitIntentCapture() {
     const trackDepth = () => {
       if (!frame) frame = requestAnimationFrame(measure);
     };
-    trackDepth();
+    // A page with nothing to scroll counts as read. Asked once it has settled:
+    // in the frame this mounts, the answer cost a phone a layout of its own.
+    const settled = window.setTimeout(trackDepth, 2_000);
     window.addEventListener("scroll", trackDepth, { passive: true });
     return () => {
+      window.clearTimeout(settled);
       window.removeEventListener("scroll", trackDepth);
       if (frame) cancelAnimationFrame(frame);
     };

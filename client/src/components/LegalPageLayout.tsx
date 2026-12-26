@@ -93,7 +93,9 @@ export default function LegalPageLayout({
           {/* Sticky TOC  -  desktop only */}
           {toc.length > 0 && (
             <aside className="hidden lg:block w-56 shrink-0">
-              <div className="sticky top-24">
+              {/* Holds near the top while the page is read; a list taller than
+                  the screen scrolls inside itself, so its foot stays in reach. */}
+              <div className="sticky top-6 max-h-[calc(100vh-3rem)] overflow-y-auto -m-1 p-1">
                 <p className="text-xs uppercase tracking-widest text-[#7dd87d]/80 font-semibold mb-3">
                   Contents
                 </p>

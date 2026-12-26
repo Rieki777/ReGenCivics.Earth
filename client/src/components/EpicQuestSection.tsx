@@ -222,7 +222,7 @@ export function EpicQuestSection() {
   }, [visibleIdsKey]);
 
   return (
-    <section id="epic-quests" className="py-20 px-4" style={{ backgroundColor: "#0a1f0f" }}>
+    <section id="epic-quests" className="below-first-screen py-20 px-4" style={{ backgroundColor: "#0a1f0f" }}>
       <div className="container max-w-5xl mx-auto">
         {/* Header */}
         <div className="text-center mb-14 relative">

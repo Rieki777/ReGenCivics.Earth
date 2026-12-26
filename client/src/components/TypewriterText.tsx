@@ -1,78 +1,84 @@
 /**
- * TypewriterText Component
- * Animates text with a typewriter effect
+ * A line that types itself out once it is on screen.
+ *
+ * The whole line is there from the start, with the part still to come
+ * invisible, so every word already stands where it will stand and nothing
+ * below it moves. Typed into an empty box, it pushed /team down five times in
+ * its first four seconds on a phone (2026-12-25). A screen reader gets the
+ * line once and whole, and with reduced motion it simply stands there.
  */
-
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from "react";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { whenSeen } from "@/lib/whenSeen";
 
 interface TypewriterTextProps {
   text: string;
   className?: string;
-  speed?: number; // milliseconds per character
-  delay?: number; // initial delay before starting
-  onComplete?: () => void;
+  /** Milliseconds for each letter. */
+  speed?: number;
+  /** Milliseconds before the first one. */
+  delay?: number;
+  /** A phrase of the line that has a look of its own. */
+  highlight?: { phrase: string; className: string };
 }
 
-export function TypewriterText({ 
-  text, 
-  className = '', 
-  speed = 50,
-  delay = 500,
-  onComplete 
-}: TypewriterTextProps) {
-  const [displayedText, setDisplayedText] = useState('');
-  const [isComplete, setIsComplete] = useState(false);
-  const [hasStarted, setHasStarted] = useState(false);
-  const elementRef = useRef<HTMLSpanElement>(null);
+export function TypewriterText({ text, className, speed = 50, delay = 500, highlight }: TypewriterTextProps) {
+  const still = useReducedMotion();
+  const line = useRef<HTMLSpanElement>(null);
+  const [onScreen, setOnScreen] = useState(false);
+  const [typed, setTyped] = useState(0);
+  const shown = still ? text.length : typed;
+
+  useEffect(() => (line.current ? whenSeen(line.current, () => setOnScreen(true)) : undefined), []);
 
   useEffect(() => {
-    // Use Intersection Observer to start animation when visible
-    const observer = new IntersectionObserver(
-      (entries) => {
-        // Every answer, not the first: on a busy phone "not in view" and "in view" arrive together, oldest first.
-        if (entries.some((e) => e.isIntersecting) && !hasStarted) {
-          setHasStarted(true);
-        }
-      },
-      { threshold: 0.5 }
-    );
-
-    if (elementRef.current) {
-      observer.observe(elementRef.current);
-    }
-
-    return () => observer.disconnect();
-  }, [hasStarted]);
-
-  useEffect(() => {
-    if (!hasStarted) return;
-
-    const startTimeout = setTimeout(() => {
-      let currentIndex = 0;
-      
-      const typeInterval = setInterval(() => {
-        if (currentIndex < text.length) {
-          setDisplayedText(text.slice(0, currentIndex + 1));
-          currentIndex++;
-        } else {
-          clearInterval(typeInterval);
-          setIsComplete(true);
-          onComplete?.();
-        }
+    if (!onScreen || still) return;
+    let letters: ReturnType<typeof setInterval> | undefined;
+    const start = setTimeout(() => {
+      let count = 0;
+      letters = setInterval(() => {
+        count += 1;
+        setTyped(count);
+        if (count >= text.length) clearInterval(letters);
       }, speed);
-
-      return () => clearInterval(typeInterval);
     }, delay);
+    return () => {
+      clearTimeout(start);
+      clearInterval(letters);
+    };
+  }, [onScreen, still, text, speed, delay]);
 
-    return () => clearTimeout(startTimeout);
-  }, [hasStarted, text, speed, delay, onComplete]);
+  const at = highlight ? text.indexOf(highlight.phrase) : -1;
+  const parts = at < 0 || !highlight
+    ? [{ words: text, look: "" }]
+    : [
+        { words: text.slice(0, at), look: "" },
+        { words: highlight.phrase, look: highlight.className },
+        { words: text.slice(at + highlight.phrase.length), look: "" },
+      ];
+  const caret = onScreen && shown < text.length && (
+    // No width of its own, or the line would break differently while it types.
+    <span className="relative"><span className="absolute left-0 animate-pulse text-[#7dd87d]">|</span></span>
+  );
 
+  let before = 0;
   return (
-    <span ref={elementRef} className={className}>
-      {displayedText}
-      {!isComplete && hasStarted && (
-        <span className="animate-pulse text-[#7dd87d]">|</span>
-      )}
+    <span ref={line} className={className}>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true">
+        {parts.map(({ words, look }, i) => {
+          const here = Math.min(words.length, Math.max(0, shown - before));
+          const caretHere = shown >= before && shown < before + words.length;
+          before += words.length;
+          return (
+            <span key={i} className={look || undefined}>
+              {words.slice(0, here)}
+              {caretHere && caret}
+              <span className="invisible">{words.slice(here)}</span>
+            </span>
+          );
+        })}
+      </span>
     </span>
   );
 }

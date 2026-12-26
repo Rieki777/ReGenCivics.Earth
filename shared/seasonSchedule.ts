@@ -34,6 +34,7 @@
  * so local times move mid-Season. clockShift() and clockBlip() work that out
  * from the real session dates rather than assuming it.
  */
+import { dateFormat } from "./dateFormat";
 import { mergeBadges, type MemberBadge } from "./memberBadges";
 import {
   SEASON2_EPISODE_DATES,
@@ -754,7 +755,7 @@ export const SEASON_ZONES: readonly { label: string; timeZone: string }[] = [
 
 /** Minutes past local midnight, for comparing one session's clock across dates. */
 function minutesIn(d: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = dateFormat("en-US", {
     timeZone,
     hour: "numeric",
     minute: "2-digit",
@@ -764,12 +765,12 @@ function minutesIn(d: Date, timeZone: string): number {
 }
 
 function ymdIn(d: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  return dateFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 }
 
 /** "7am", "12:30pm", with "next day" or "day before" when the zone's date differs from Pacific's. */
 export function clockIn(d: Date, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = dateFormat("en-US", {
     timeZone,
     hour: "numeric",
     minute: "2-digit",
@@ -877,7 +878,7 @@ export function clockBlip(starts: readonly Date[]): ClockBlip | null {
  */
 export function pacificClockChange(from: Date, to: Date): Date | null {
   const offsetAt = (d: Date) =>
-    new Intl.DateTimeFormat("en-US", { timeZone: SESSION_TIME_ZONE, timeZoneName: "short" })
+    dateFormat("en-US", { timeZone: SESSION_TIME_ZONE, timeZoneName: "short" })
       .formatToParts(d)
       .find((p) => p.type === "timeZoneName")?.value ?? "";
   let ymd = pacificYmd(from);

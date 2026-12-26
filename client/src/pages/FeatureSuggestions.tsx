@@ -6,7 +6,7 @@ import { useState, useMemo, useRef, useEffect, type MutableRefObject } from "rea
 import { ChevronUp, MessageCircle, Plus, X, Send, Lightbulb, CheckCircle2, Hammer, Rocket, Download } from "lucide-react";
 import { SEO } from "@/components/SEO";
 import { Button } from "@/components/ui/button";
-import { askFirst } from "@/components/DidNotLoad";
+import { askFirst, DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
@@ -73,7 +73,7 @@ export default function FeatureSuggestions() {
   const [sortBy, setSortBy] = useState<"votes" | "newest">("votes");
   const draft = useRef<FeatureDraft>(EMPTY_DRAFT);
 
-  const suggestionsQuery = trpc.features.list.useQuery({ sortBy });
+  const suggestionsQuery = honest(trpc.features.list.useQuery({ sortBy }));
   const myVotesQuery = trpc.features.myVotes.useQuery(undefined, { enabled: isAuthenticated });
 
   const createMutation = trpc.features.create.useMutation({
@@ -161,13 +161,14 @@ export default function FeatureSuggestions() {
 
       <div className="max-w-3xl mx-auto px-4 pb-20">
         <div className="flex items-center justify-between mb-4">
-          <span className="text-white/60 text-sm">{suggestions.length} {suggestions.length === 1 ? "item" : "items"}</span>
+          <span className="text-white/60 text-sm">{suggestionsQuery.data && `${suggestions.length} ${suggestions.length === 1 ? "item" : "items"}`}</span>
           <div className="flex gap-1 bg-white/5 rounded-lg p-0.5 border border-white/10">
             <button onClick={() => setSortBy("votes")} className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${sortBy === "votes" ? "bg-[#7dd87d]/20 text-[#7dd87d]" : "text-white/70"}`}>Top</button>
             <button onClick={() => setSortBy("newest")} className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${sortBy === "newest" ? "bg-[#7dd87d]/20 text-[#7dd87d]" : "text-white/70"}`}>New</button>
           </div>
         </div>
 
+        {suggestionsQuery.failed && <DidNotLoad className="text-white" query={suggestionsQuery}>The suggestions didn't load.</DidNotLoad>}
         <div className="space-y-3">
           {suggestions.map((s, i) => {
             const hasVoted = myVotes.has(s.id);

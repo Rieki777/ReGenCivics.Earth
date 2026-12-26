@@ -14,7 +14,7 @@ import { DidNotLoad, honest } from "@/components/DidNotLoad";
 import { trpc } from "@/lib/trpc";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Search, Package, ChevronRight } from "lucide-react";
+import { Search, Package, ChevronRight, Check } from "lucide-react";
 import {
   InventoryItem, meta, tagsOf, CONTAINER_RING, CONTAINER_GLOW,
 } from "./shipInventoryMeta";
@@ -29,6 +29,10 @@ const ACTIVITIES = [
   { key: "planting", label: "Planting" },
   { key: "repairs", label: "Repairs" },
 ];
+
+// The chosen chip carries a tick and bolder words, not only a colour.
+const inventoryChip = (on: boolean) =>
+  `inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm border transition-colors min-h-9 ${on ? "bg-[#2f5d3a] text-white border-[#2f5d3a] font-semibold" : "bg-background text-foreground/70 hover:border-[#2f5d3a]"}`;
 
 /** Count every item nested under a container, at any depth. */
 function buildDescendantCounts(items: InventoryItem[]): Map<number, number> {
@@ -115,8 +119,9 @@ export function ShipInventory() {
           type="button"
           onClick={() => setActivity(null)}
           aria-pressed={activity === null}
-          className={`rounded-full px-3 py-1 text-sm border transition-colors min-h-9 ${activity === null ? "bg-[#2f5d3a] text-white border-[#2f5d3a]" : "bg-background text-foreground/70 hover:border-[#2f5d3a]"}`}
+          className={inventoryChip(activity === null)}
         >
+          {activity === null && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
           Everything
         </button>
         {visibleActivities.map((a) => (
@@ -125,8 +130,9 @@ export function ShipInventory() {
             type="button"
             onClick={() => setActivity(activity === a.key ? null : a.key)}
             aria-pressed={activity === a.key}
-            className={`rounded-full px-3 py-1 text-sm border transition-colors min-h-9 ${activity === a.key ? "bg-[#2f5d3a] text-white border-[#2f5d3a]" : "bg-background text-foreground/70 hover:border-[#2f5d3a]"}`}
+            className={inventoryChip(activity === a.key)}
           >
+            {activity === a.key && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
             {a.label}
           </button>
         ))}
@@ -163,7 +169,11 @@ export function ShipInventory() {
                 {it.iconUrl ? (
                   <>
                     <img src={it.iconUrl} alt="" className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
-                    <span className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/85 via-black/35 to-transparent px-1 pt-5 pb-1.5 text-[11px] leading-tight text-white line-clamp-2">{it.name}</span>
+                    {/* The padding sits outside the clamp: inside it, the bottom padding
+                        showed the top half of a long name's third line. */}
+                    <span className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/85 via-black/35 to-transparent px-1 pt-5 pb-1.5">
+                      <span className="block text-[11px] leading-tight text-white line-clamp-2">{it.name}</span>
+                    </span>
                   </>
                 ) : (
                   <>

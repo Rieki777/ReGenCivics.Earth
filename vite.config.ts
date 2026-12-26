@@ -153,7 +153,6 @@ export default defineConfig(({ mode }): UserConfig => ({
   // Drop console.log / debugger statements in production builds
   esbuild: mode === "production" ? { drop: ["console", "debugger"] } : undefined,
   server: {
-    host: true,
     allowedHosts: ["localhost", "127.0.0.1"],
   },
 }));

@@ -148,7 +148,7 @@ export function CourseTimestamps() {
                     {needsReview ? <div className="text-xs font-bold text-[#9b2c2c]">Review</div> : null}
                     {row.evidence ? (
                       <details>
-                        <summary className="cursor-pointer text-xs text-[#1a472a]/70">Evidence</summary>
+                        <summary className="flex min-h-6 pointer-coarse:min-h-11 cursor-pointer items-center text-xs text-[#1a472a]/80">Evidence</summary>
                         <p className="max-w-[16rem] text-xs text-[#1a472a]/80">{row.evidence}</p>
                       </details>
                     ) : null}
@@ -166,8 +166,8 @@ export function CourseTimestamps() {
                   ))}
                   <td className="py-2">
                     <div className="flex flex-col gap-1">
-                      {liveHref ? <a className="text-[#1a472a] underline" href={liveHref} target="_blank" rel="noopener noreferrer">Test live</a> : null}
-                      {editedHref ? <a className="text-[#1a472a] underline" href={editedHref} target="_blank" rel="noopener noreferrer">Test edited</a> : null}
+                      {liveHref ? <a className="inline-flex min-h-6 pointer-coarse:min-h-11 items-center text-[#1a472a] underline" href={liveHref} target="_blank" rel="noopener noreferrer">Test live</a> : null}
+                      {editedHref ? <a className="inline-flex min-h-6 pointer-coarse:min-h-11 items-center text-[#1a472a] underline" href={editedHref} target="_blank" rel="noopener noreferrer">Test edited</a> : null}
                     </div>
                   </td>
                 </tr>

@@ -69,6 +69,14 @@ function scrollToReply(replyId: number) {
   el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
+/** The site's header at the top, and a phone's bar at the foot. */
+const BARS = 80;
+/** The same, when the reply isn't whole on the screen already. */
+function showReply(replyId: number) {
+  const at = document.getElementById(`reply-${replyId}`)?.getBoundingClientRect();
+  if (at && (at.top < BARS || at.bottom > window.innerHeight - BARS)) scrollToReply(replyId);
+}
+
 function timeAgo(date: Date | string | number): string {
   const now = new Date();
   const d = new Date(date);
@@ -167,7 +175,7 @@ const ReplyComposer = memo(function ReplyComposer({
 }: {
   postId: number;
   replyingTo: number | null;
-  onPosted: () => void;
+  onPosted: (replyId: number) => void;
   editorRef: React.RefObject<RichEditorHandle | null>;
   draftRef: React.RefObject<string>;
 }) {
@@ -179,9 +187,9 @@ const ReplyComposer = memo(function ReplyComposer({
   const { preview: replyLinkPreview, isLoading: replyLinkPreviewLoading, url: replyLinkPreviewUrl } = useLinkPreview(replyContent);
 
   const createReplyMutation = trpc.forum.createReply.useMutation({
-    onSuccess: (_reply, sent) => {
+    onSuccess: (reply, sent) => {
       setReplyContent((now) => leftToSend(now, sent.content));
-      onPosted();
+      onPosted(reply.id);
       utils.forum.replies.invalidate({ postId });
       utils.forum.postById.invalidate({ id: postId });
       toast.success("Reply posted!");
@@ -1113,7 +1121,20 @@ export default function CommunityPost() {
 
   const handleDeletePost = useCallback((id: number) => setDeleteTarget({ type: 'post', id }), []);
   const handleDeleteReply = useCallback((id: number) => setDeleteTarget({ type: 'reply', id }), []);
-  const handleReplyPosted = useCallback(() => setReplyingTo(null), []);
+  // What somebody has just written comes into view once it is in the thread.
+  // The composer folds up as the words go, so where they landed was luck: on a
+  // short phone in the newest Chrome it was off the screen (member walk, 2026-12-25).
+  const justPosted = useRef<number | null>(null);
+  const handleReplyPosted = useCallback((replyId: number) => {
+    setReplyingTo(null);
+    justPosted.current = replyId;
+  }, []);
+  useEffect(() => {
+    const id = justPosted.current;
+    if (id === null || !replies?.some((r) => r.id === id)) return;
+    justPosted.current = null;
+    requestAnimationFrame(() => showReply(id));
+  }, [replies]);
 
   const threadRootsReplies = useMemo(() => (replies ?? []).map(r => ({
     id: r.id,

@@ -143,7 +143,7 @@ export function ShipPermissionMap() {
         <PermissionBasemap />
         <PermissionRings />
       </MapContainer>
-      <div className="absolute bottom-0 right-0 z-[500] bg-white/70 dark:bg-black/50 text-[10px] px-1.5 py-0.5 rounded-tl">Imagery © Esri, Maxar, Earthstar Geographics</div>
+      <div className="absolute bottom-0 right-0 z-[500] bg-black/70 text-white text-[10px] px-1.5 py-0.5 rounded-tl">Imagery © Esri, Maxar, Earthstar Geographics</div>
     </div>
   );
 }

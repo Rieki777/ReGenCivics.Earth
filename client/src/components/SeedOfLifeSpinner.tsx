@@ -4,7 +4,7 @@
  * Features smooth rotation and pulsing effects
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 
 interface SeedOfLifeSpinnerProps {
   size?: number;
@@ -21,12 +21,21 @@ const loadingMessages = [
 ];
 
 export function SeedOfLifeSpinner({ size = 48, className = '' }: SeedOfLifeSpinnerProps) {
+  const seed = useRef<SVGSVGElement>(null);
+  // Every seed turns by the page's own clock, so one that takes over from
+  // another (the one that came with the page, for a start) stands at the same
+  // turn and nobody sees the change.
+  useLayoutEffect(() => {
+    for (const turning of seed.current?.getAnimations?.() ?? []) turning.startTime = 0;
+  }, []);
   return (
     <div className={`flex items-center justify-center ${className}`}>
       <svg 
+        ref={seed}
         viewBox="0 0 100 100" 
         width={size} 
         height={size}
+        style={{ display: "block", margin: "0 auto" }}
         className="animate-seed-spin"
         fill="none" 
         stroke="currentColor" 

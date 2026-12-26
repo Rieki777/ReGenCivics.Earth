@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Check } from "lucide-react";
 import { AdminApplicationsReview } from "./AdminApplicationsReview";
 
 const VIEW_KEY = "admin_applications_view";
@@ -51,7 +52,7 @@ export function AdminApplicationsSection({
   };
 
   const tabClass = (active: boolean) =>
-    `min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold transition-colors ${
+    `inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border px-3 py-2 text-sm font-semibold transition-colors ${
       active
         ? "bg-[#1a472a] text-white border-[#1a472a]"
         : "bg-white text-[#1a472a] border-[#1a472a]/20 hover:bg-[#f0f7f0]"
@@ -66,6 +67,8 @@ export function AdminApplicationsSection({
           onClick={() => setAndRemember("reviews")}
           aria-pressed={view === "reviews"}
         >
+          {/* The chosen view carries a tick, not only a colour. */}
+          {view === "reviews" && <Check className="h-4 w-4" aria-hidden="true" />}
           Reviews
         </button>
         <button
@@ -74,6 +77,7 @@ export function AdminApplicationsSection({
           onClick={() => setAndRemember("list")}
           aria-pressed={view === "list"}
         >
+          {view === "list" && <Check className="h-4 w-4" aria-hidden="true" />}
           List, search, export
         </button>
       </div>

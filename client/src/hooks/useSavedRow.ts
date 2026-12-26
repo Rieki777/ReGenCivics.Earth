@@ -9,7 +9,7 @@
  *
  *   const saved = useSavedRow(trpc.x.mine.useQuery(undefined, { ...readNow, enabled: !!user }));
  */
-import { useState } from "react";
+import { useRef } from "react";
 import { honest, type Question } from "@/components/DidNotLoad";
 
 /**
@@ -19,9 +19,10 @@ import { honest, type Question } from "@/components/DidNotLoad";
  */
 export const readNow = { staleTime: 0 } as const;
 
-export function useSavedRow<Q extends Question & { dataUpdatedAt: number }>(query: Q) {
-  const [openedAt] = useState(() => Date.now());
-  return honest(Object.create(query, {
-    data: { get: () => (query.dataUpdatedAt >= openedAt ? query.data : undefined) },
-  }) as Q);
+export function useSavedRow<Q extends Question & { isSuccess: boolean; isFetchedAfterMount: boolean }>(query: Q) {
+  // Remembered, and not worked out from the time: a clock that was set back
+  // took the form away while somebody was writing in it.
+  const read = useRef(false);
+  if (query.isFetchedAfterMount && query.isSuccess) read.current = true;
+  return honest(Object.create(query, { data: { get: () => (read.current ? query.data : undefined) } }) as Q);
 }

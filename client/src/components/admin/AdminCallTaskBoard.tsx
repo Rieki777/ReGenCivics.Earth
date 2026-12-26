@@ -140,7 +140,7 @@ export function AdminCallTaskBoard() {
         ) : (
           <div className="overflow-x-auto rounded-xl border border-[#1a472a]/15">
             <table className="w-full text-sm text-left">
-              <thead className="bg-[#1a472a]/5 text-[11px] uppercase tracking-wider text-[#1a472a]/70">
+              <thead className="bg-[#1a472a]/5 text-[11px] uppercase tracking-wider text-[#1a472a]/85">
                 <tr>
                   <th className="px-3 py-2 font-semibold">Title</th>
                   <th className="px-3 py-2 font-semibold">Owner</th>
@@ -160,7 +160,7 @@ export function AdminCallTaskBoard() {
                     <td className="px-3 py-2 align-top">
                       <p className="font-semibold text-[#1a472a] leading-snug">{row.title}</p>
                       {row.roleSlug && (
-                        <p className="text-[11px] text-[#1a472a]/60 mt-0.5">{row.roleSlug}</p>
+                        <p className="text-[11px] text-[#1a472a]/80 mt-0.5">{row.roleSlug}</p>
                       )}
                     </td>
                     <td className="px-3 py-2 align-top text-[#1a472a]/85">
@@ -168,7 +168,7 @@ export function AdminCallTaskBoard() {
                         <span>
                           {row.ownerName}
                           {row.ownerSource === "role_holder" && (
-                            <span className="text-[10px] text-[#1a472a]/55 ml-1">(role)</span>
+                            <span className="text-[10px] text-[#1a472a]/80 ml-1">(role)</span>
                           )}
                         </span>
                       ) : (
@@ -189,14 +189,14 @@ export function AdminCallTaskBoard() {
                           {row.recordingTitle && (
                             <Link
                               href={`/admin?tab=recordings`}
-                              className="block text-[11px] text-[#1a472a]/65 hover:underline"
+                              className="block text-[11px] text-[#1a472a]/80 hover:underline"
                             >
                               Rec: {row.recordingTitle}
                             </Link>
                           )}
                         </div>
                       ) : (
-                        <span className="text-[#1a472a]/45">—</span>
+                        <span className="text-[#1a472a]/75">—</span>
                       )}
                     </td>
                     <td className="px-3 py-2 align-top whitespace-nowrap text-[#1a472a]/80">
@@ -213,7 +213,7 @@ export function AdminCallTaskBoard() {
                           <AlertTriangle className="w-3.5 h-3.5" /> Yes
                         </span>
                       ) : (
-                        <span className="text-[#1a472a]/40 text-xs">No</span>
+                        <span className="text-[#1a472a]/80 text-xs">No</span>
                       )}
                     </td>
                   </tr>

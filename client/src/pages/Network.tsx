@@ -168,7 +168,7 @@ export default function Network() {
                 {
                   icon: NetworkIcon,
                   title: "Readable by machines",
-                  desc: "Every game publishes its projects at /api/federation/projects.json, so partner networks read the whole network in one format.",
+                  desc: "We publish our projects at /api/federation/projects.json, and a game can publish its own at the same path on its own domain.",
                 },
               ].map((item) => {
                 const Icon = item.icon;

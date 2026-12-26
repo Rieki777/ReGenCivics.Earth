@@ -5,6 +5,7 @@ import { logger } from "./logger";
 const log = logger("server");
 import * as Sentry from "@sentry/node";
 import { scrubServerEvent } from "../lib/sentryServerScrub";
+import { AI_READERS } from "./readers";
 import { startWeeklyDigest } from "../jobs/digestJob";
 import { runNotificationDigestJob } from "../jobs/notificationDigestJob";
 import { runForumAffinityJob } from "../jobs/forumAffinityJob";
@@ -49,7 +50,6 @@ import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { LEARN_SLUGS } from "@shared/learnContent";
 import { redirectFor } from "@shared/redirects";
-import { projectPathForApplication } from "@shared/projectKey";
 import { campaignRedirectMiddleware } from "../lib/campaign-redirect";
 import { publicProjectPaths } from "../lib/project-page";
 import { registerTrackingRoutes } from "../trackingRoutes";
@@ -57,6 +57,7 @@ import { registerResendWebhookRoutes } from "../webhooks/resend";
 import { registerRiversideWebhookRoutes } from "../webhooks/riverside";
 import { registerShipCalendarRoutes } from "../routes/shipCalendarFeed";
 import { registerCalendarFeedRoutes } from "../routes/calendarFeed";
+import { registerMachineFileRoutes } from "../lib/machineFileRoutes";
 import { registerAnalyticsRoutes } from "../routes/analytics";
 import bufferRouter from "../routes/buffer";
 import farcasterRouter from "../routes/farcaster";
@@ -87,10 +88,19 @@ import path from "path";
 import { blogPosts } from "../../client/src/data/blogPosts";
 import { postDateTime } from "../../client/src/lib/postDate";
 
+/**
+ * A development server is for this computer only. It used to answer the whole
+ * network, and it hands out the source and runs Vite's own tools, which are
+ * nothing for whoever is on the same wifi. DEV_HOST=0.0.0.0 opens it on
+ * purpose, to look at a page on a phone. The live server listens everywhere,
+ * as the platform needs it to.
+ */
+const LISTEN_ON = process.env.NODE_ENV === "development" ? process.env.DEV_HOST || "127.0.0.1" : undefined;
+
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
     const server = net.createServer();
-    server.listen(port, () => {
+    server.listen(port, LISTEN_ON, () => {
       server.close(() => resolve(true));
     });
     server.on("error", () => resolve(false));
@@ -183,11 +193,10 @@ async function startServer() {
   // AI crawler telemetry: one greppable log line per AI-bot page fetch so we
   // can verify from Railway logs which engines crawl us and what they read.
   // Grep with: railway logs | grep '\[ai-crawler\]'
-  const AI_CRAWLER_RE = /(GPTBot|ChatGPT-User|OAI-SearchBot|ClaudeBot|Claude-User|Claude-SearchBot|Claude-Web|Anthropic-AI|PerplexityBot|Perplexity-User|Google-Extended|CCBot|Bytespider|Meta-ExternalAgent|Meta-ExternalFetcher|Applebot|cohere-ai|MistralAI-User|Amazonbot|DuckAssistBot|YouBot)/i;
   app.use((req, _res, next) => {
     const ua = req.headers["user-agent"];
     if (ua && !req.path.startsWith("/assets/") && req.path !== "/health") {
-      const m = ua.match(AI_CRAWLER_RE);
+      const m = ua.match(AI_READERS);
       if (m) console.log(`[ai-crawler] ${m[1]} ${req.method} ${req.path}`);
     }
     next();
@@ -354,6 +363,13 @@ async function startServer() {
     }
   });
 
+  // llms.txt on every host, written when it is asked for, and on United
+  // Planet's host its own robots.txt and sitemap.xml too
+  // (server/lib/machineFileRoutes.ts). MUST stay above the sitemap, robots.txt
+  // and feed handlers below: a path goes to the first handler registered for
+  // it, and those three answer with the hub's files.
+  registerMachineFileRoutes(app);
+
   // Sitemap cache (regenerated at most once per hour)
   let sitemapCache: { xml: string; generatedAt: number } | null = null;
   const SITEMAP_TTL = 60 * 60 * 1000; // 1 hour
@@ -419,9 +435,8 @@ async function startServer() {
       { loc: '/terms-of-use',            changefreq: 'monthly', priority: '0.3' },
       { loc: '/privacy-policy',          changefreq: 'monthly', priority: '0.3' },
       { loc: '/disclaimers',             changefreq: 'monthly', priority: '0.3' },
-      // AI Accessibility Files
+      // The file written for AI assistants (server/lib/llmsHub.ts)
       { loc: '/llms.txt',                changefreq: 'weekly',  priority: '0.8' },
-      { loc: '/llms-full.txt',           changefreq: 'weekly',  priority: '0.7' },
     ];
 
     // Dynamic DB entries (best-effort, sitemap still serves if DB is down)
@@ -468,12 +483,12 @@ async function startServer() {
     res.setHeader('Cache-Control', 'public, max-age=3600');
     res.send(xml);
   });
-  // AI accessibility files. IMPORTANT: in the production bundle __dirname is
-  // dist/, so the correct copy lives at dist/public/<name> (Vite copies
-  // client/public there at build, and prerender-blog.mjs appends the blog
-  // section to the dist copy). The old '../../client/public' path resolved
-  // outside the app root in production and served empty responses; keep the
-  // client/public path only as the dev fallback.
+  // robots.txt and the blog feed, sent as files. IMPORTANT: in the production
+  // bundle __dirname is dist/, so the copy to send lives at dist/public/<name>.
+  // Vite copies client/public there at build, and prerender-blog.mjs writes
+  // the feed beside it. The client/public path is the fallback for a
+  // development server. llms.txt is no file: it is written when it is asked
+  // for, by the handler registered above the sitemap.
   const publicFileCandidates = (name: string) => [
     path.join(__dirname, 'public', name),               // production: dist/public
     path.join(__dirname, '../../client/public', name),  // dev: repo source
@@ -491,8 +506,6 @@ async function startServer() {
       res.sendFile(file);
     };
   app.get('/robots.txt', servePublicFile('robots.txt', 'text/plain; charset=utf-8'));
-  app.get('/llms.txt', servePublicFile('llms.txt', 'text/plain; charset=utf-8'));
-  app.get('/llms-full.txt', servePublicFile('llms-full.txt', 'text/plain; charset=utf-8'));
   app.get('/feed.xml', servePublicFile('feed.xml', 'application/rss+xml; charset=utf-8'));
 
   // OAuth + email auth routes. Channel-owner YouTube connect is a separate
@@ -933,42 +946,23 @@ async function startServer() {
   // ── Federation: public project directory (Phase C2, improvement 11) ─────────
   // GET /api/federation/projects.json — the machine-readable directory partner
   // networks fetch (GEN, OpenCivics, BioFi, the Ethereum localism cluster).
-  // Public data only: the same visibility statuses as publicDetail, a
-  // whitelisted field set, and the impact summary via publicImpactSummary()
-  // (shared/impact.ts decides what is public; nothing personal). Cached.
+  // Public data only: accepted projects, a short list of fields
+  // (server/lib/public-projects.ts), and the impact summary via
+  // publicImpactSummary() (shared/impact.ts; nothing personal). Cached.
   // Deeper partner handoffs wait for the Federation Bridge (ADR in
   // .ai/docs/DECISIONS.md); this endpoint is read-only surface area.
   app.get("/api/federation/projects.json", async (_req, res) => {
     try {
       const { cacheGet, cacheSet } = await import("../cache");
-      const CACHE_KEY = "federation:projects";
+      const CACHE_KEY = "federation:projects:accepted";
       const cached = await cacheGet<object>(CACHE_KEY);
       if (cached) {
         res.setHeader("Access-Control-Allow-Origin", "*");
         return res.json(cached);
       }
       const db = await import("../db");
-      const { parseImpactData, publicImpactSummary } = await import("@shared/impact");
-      const allApps = await db.getAllApplications();
-      const visibleStatuses = ["submitted", "under_review", "approved", "active"];
-      const projects = allApps
-        .filter((app: any) => visibleStatuses.includes(app.status ?? ""))
-        .map((app: any) => ({
-          id: app.id,
-          name: app.projectName,
-          projectType: app.projectType,
-          location: app.location ?? null,
-          country: app.country ?? null,
-          websiteUrl: app.websiteUrl ?? null,
-          videoUrl: app.videoUrl ?? null,
-          // Only URLs that resolve, per SHIPPED_LOG. An approved or active
-          // project has a public project page (/project/:key, 2026-09-24);
-          // one still in review has none yet, so it keeps the map link.
-          profileUrl: app.status === "approved" || app.status === "active"
-            ? `https://regencivics.earth${projectPathForApplication(app.id, app.projectName ?? "")}`
-            : "https://regencivics.earth/map",
-          impact: publicImpactSummary(parseImpactData(app.impactData)),
-        }));
+      const { federationProjects } = await import("../lib/public-projects");
+      const projects = federationProjects(await db.getAllApplications());
       const payload = {
         network: "ReGen Civics",
         description:
@@ -1557,7 +1551,7 @@ async function startServer() {
   await initCacheOnStartup();
   setupCacheShutdownHandlers();
 
-  server.listen(port, () => {
+  server.listen(port, LISTEN_ON, () => {
     log.info(`Server running on http://localhost:${port}/`);
     log.info("Security: CSP, Rate Limiting, Input Sanitization enabled");
   });

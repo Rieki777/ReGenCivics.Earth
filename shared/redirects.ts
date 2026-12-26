@@ -52,6 +52,9 @@ export const ROUTE_REDIRECTS: RouteRedirect[] = [
   { from: "/projects", to: "/campaigns" },
   { from: "/investor-contact", to: "/investor/contact" },
   { from: "/about", to: "/team" },
+  // Role invitations sent between 1 July and 23 December 2026 link here. The
+  // invitation itself is found by the person's e-mail address once they sign in.
+  { from: "/signin", to: "/sign-in" },
   { from: "/crowd-pooling-projects", to: "/campaigns" },
   { from: "/community/decisions", to: "/assembly" },
   { from: "/community/lessons", to: "/community/tag/lesson" },

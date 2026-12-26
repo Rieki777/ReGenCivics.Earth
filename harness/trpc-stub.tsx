@@ -60,6 +60,8 @@ function makeProxy(path: string[]): any {
             isFetching: false,
             isPaused: false,
             isError: failed,
+            isSuccess: data !== undefined,
+            isFetchedAfterMount: failed || data !== undefined,
             // Stays up while a failed query tries again, which isError doesn't.
             errorUpdateCount: failed ? 1 : 0,
             error: failed ? new Error("The harness was told to fail this one.") : null,

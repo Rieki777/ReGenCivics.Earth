@@ -85,8 +85,14 @@ function keyParts(key: string): string[] | null {
   return parts.some(bad) ? null : parts;
 }
 
+/** How every address in our storage begins. What a URL allows before it (spaces) is allowed here too. */
+const OURS = /^\s*https?:[\\/]*assets\.regencivics\.earth/i;
+
 /** The storage key in one of our storage URLs, or null for any other URL. */
 export function storageKeyOf(url: string): string | null {
+  // Most addresses asked about aren't ours, and reading one in full takes a
+  // phone long enough to notice: 50 ms of every page's start (2026-12-25).
+  if (!OURS.test(url)) return null;
   let parsed: URL;
   try {
     parsed = new URL(url);

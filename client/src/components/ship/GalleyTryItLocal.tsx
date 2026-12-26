@@ -81,7 +81,7 @@ export function GalleyTryItLocal() {
           <LiveText store={itemName}>
             {(text) => (
               <>
-                <Input value={text} onChange={(e) => itemName.set(e.target.value)} maxLength={200} placeholder="What did you gather? (watermelon, kale, avocado…)" className="text-base" />
+                <Input value={text} onChange={(e) => itemName.set(e.target.value)} maxLength={200} placeholder="What did you gather?" className="text-base" />
                 <Button type="submit" disabled={!text.trim()} className="min-h-11 bg-[#2f5d3a] text-white hover:bg-[#264a2f]"><Plus className="w-4 h-4 mr-1" aria-hidden="true" /> Add</Button>
               </>
             )}

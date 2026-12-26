@@ -56,7 +56,7 @@ beforeEach(() => {
     "tools.options": () => [], "tools.projectTools": () => [],
     "applications.myApplications": () => (row ? [row] : []),
     "applications.create": (input: object) => { if (row) return row; row = made(input); return loseTheFirstAnswer ? NETWORK : row; },
-    "applications.update": (input: { data: object }) => { row = { ...row, ...input.data, updatedAt: new Date() }; return { success: true }; },
+    "applications.update": (input: { data: object }) => { row = { ...row, ...input.data, updatedAt: new Date() }; return row; },
   });
   before = new Set(toast.getHistory());
 });
@@ -70,6 +70,21 @@ it("saves the whole conversation although the answer to its first save was lost"
   expect(row).toMatchObject({ projectName: "Quinta do Vale", landStatus: "owned", teamSize: 6 });
   expect(String(row!.companionTranscript)).toContain("we own it");
   expect(corner()).toEqual([]);
+}, 30_000);
+
+it("keeps the conversation from an earlier visit in front of a new one", async () => {
+  const earlier = [{ role: "assistant", content: "Tell me about the land." }, { role: "user", content: "It is by a river." }];
+  row = made({ projectName: "Quinta do Vale", vision: "A farm.", companionTranscript: JSON.stringify(earlier) });
+  await begin();
+  await say("Quinta do Vale.");
+  const talk = JSON.parse(String(row.companionTranscript)) as Array<{ content: string }>;
+  expect(talk.slice(0, 2)).toEqual(earlier);
+  expect(talk.map((turn) => turn.content)).toContain("Quinta do Vale.");
+  // Once each, however often it is saved.
+  await say("Six of us, and we own it.");
+  const later = JSON.parse(String(row.companionTranscript)) as Array<{ content: string }>;
+  expect(later.filter((turn) => turn.content === "It is by a river.")).toHaveLength(1);
+  expect(later.filter((turn) => turn.content === "Quinta do Vale.")).toHaveLength(1);
 }, 30_000);
 
 it("brings in the answers from the phone, says so, and saves both", async () => {

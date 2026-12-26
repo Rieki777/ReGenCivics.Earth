@@ -115,8 +115,8 @@ run("gate 1d: fund claims", process.execPath, ["scripts/check-fund-claims.mjs"])
 // Amora forks POSTed to hub.regencivics.earth/api/feedback/ingest every fifteen
 // minutes and nothing here ever listened: no handler for the path, and no DNS
 // record for the host, so it was never even a 404. Nothing checked that an
-// address we publish is an address we answer. Anything the checker cannot
-// decide is printed and counted rather than dropped.
+// address we publish is an address we answer. An address the checker cannot
+// place fails the gate too. CI runs the same script.
 run("gate 1e: advertised endpoints", process.execPath, ["scripts/check-advertised-endpoints.mjs"]);
 
 // Gate 1f: the campaign surfaces use our words. Added 2026-09-25 with the

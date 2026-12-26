@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { registerUnsentWords, resetUnsentWordsForTests } from "@/lib/unsentWords";
 import { PieceBoundary } from "./PieceBoundary";
 import ErrorBoundary from "./ErrorBoundary";
 
@@ -49,6 +50,33 @@ describe("PieceBoundary", () => {
     signal.mockReturnValue(true);
     act(() => { window.dispatchEvent(new Event("online")); });
     expect(screen.getByRole("status").textContent).toContain("The signal is backThis page opens in a moment.");
+    signal.mockRestore();
+  });
+
+  it("opens the page only when the server answers, so the site isn't swapped for the browser's error page", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const signal = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const ask = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    vi.stubGlobal("fetch", ask);
+    resetUnsentWordsForTests();
+    const stop = registerUnsentWords(() => true);
+    render(<ErrorBoundary><Broken message="Failed to fetch dynamically imported module: /assets/Page.js" /></ErrorBoundary>);
+    expect(screen.getByRole("status").textContent).toContain("You have words that aren't sent yet, so this page waits for them. Send them when the signal is back, or open it without them.");
+    fireEvent.click(screen.getByRole("button", { name: "Open this page" }));
+    expect(screen.getByText("Asking the site…")).toBeTruthy();
+    expect(await screen.findByText("There is still no answer from the site.")).toBeTruthy();
+    expect(ask).toHaveBeenCalledWith(window.location.pathname + window.location.search, { method: "HEAD", cache: "no-store" });
+    // An answer that is only an error page doesn't open it either.
+    ask.mockResolvedValue(new Response(null, { status: 502 }));
+    fireEvent.click(screen.getByRole("button", { name: "Open this page" }));
+    expect(await screen.findByText("There is still no answer from the site.")).toBeTruthy();
+    // And the line doesn't stand there once the signal is back.
+    signal.mockReturnValue(true);
+    act(() => void window.dispatchEvent(new Event("online")));
+    expect(screen.getByRole("status").textContent).toContain("The signal is back");
+    expect(screen.queryByText("There is still no answer from the site.")).toBeNull();
+    stop?.();
+    vi.unstubAllGlobals();
     signal.mockRestore();
   });
 

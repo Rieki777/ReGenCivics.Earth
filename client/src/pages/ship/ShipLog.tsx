@@ -26,7 +26,7 @@ export default function ShipLog() {
   });
 
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO
         title="The Voyage Log"
         description="Every crew keeps a public log of daily entries, seed plantings, and passport stamps. Their logs become the story of the fleet."

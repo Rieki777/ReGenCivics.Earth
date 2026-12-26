@@ -66,10 +66,10 @@ const PHONE_WEEKS_STEP = 8;
 
 const STATE_META: Record<WeekState, { label: string; badge: string }> = {
   open: { label: "Open", badge: "bg-[#4a7c59]/15 text-[#2f5d3a] dark:text-[#7dd87d]" },
-  requested: { label: "Requested by others", badge: "bg-[#d4a574]/20 text-[#8a5a2b] dark:text-[#e0b483]" },
+  requested: { label: "Requested by others", badge: "bg-[#d4a574]/20 text-[#8a5a2b] dark:text-[#f3d6b0]" },
   booked: { label: "Booked", badge: "bg-muted text-muted-foreground" },
   turnover: { label: "Turnover", badge: "bg-slate-400/15 text-slate-600 dark:text-slate-300" },
-  migration: { label: "On passage", badge: "bg-blue-400/15 text-blue-700 dark:text-blue-300" },
+  migration: { label: "On passage", badge: "bg-blue-400/15 text-blue-700 dark:text-blue-200" },
 };
 
 /** True when `len` consecutive selectable weeks start at index `i` (no booked or
@@ -304,7 +304,7 @@ export default function ShipBook() {
         : null;
 
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO title="Book a Voyage" description="Request an open voyage week aboard the ReGen Ship through Cascadia. Board Monday, return the following Monday." url="/ship/book" />
       <ShipNavRow current="/ship/book" />
 
@@ -334,8 +334,8 @@ export default function ShipBook() {
                         : "bg-card hover:-translate-y-0.5 hover:border-[#2f5d3a]",
                   ].join(" ")}
                 >
-                  <p className="text-xs text-muted-foreground">{w === 4 ? "A month" : `${w} ${w === 1 ? "week" : "weeks"}`}</p>
-                  <p className="font-bold text-[#2f5d3a] dark:text-[#7dd87d]">{p === 0 ? "Base rate" : `${p}% off`}</p>
+                  <p className="text-xs text-foreground/85">{w === 4 ? "A month" : `${w} ${w === 1 ? "week" : "weeks"}`}</p>
+                  <p className="font-bold text-[#2f5d3a] dark:text-[#9de89d]">{p === 0 ? "Base rate" : `${p}% off`}</p>
                   {w === 4 && <p className="text-[10px] font-bold text-[#b8860b] dark:text-[#ffd700]">Best value</p>}
                 </button>
               );
@@ -706,14 +706,14 @@ export default function ShipBook() {
               <Checkbox id="terms" checked={terms} onCheckedChange={(v) => setTerms(Boolean(v))} />
               <p className="font-normal leading-snug text-sm">
                 <Label htmlFor="terms" className="font-normal">I agree to the Terms and Conditions, the rental terms including the cancellation policy, the 500-mile travel radius, and my responsibility for loss that insurance does not cover.</Label>{" "}
-                <a href="/ship/terms#cancellation" target="_blank" rel="noopener noreferrer" className="underline text-[#2f5d3a] dark:text-[#7dd87d] font-medium">Read the Terms and Conditions (opens in a new tab)</a>.
+                <a href="/ship/terms#cancellation" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 pointer-coarse:min-h-11 items-center underline text-[#2f5d3a] dark:text-[#7dd87d] font-medium">Read the Terms and Conditions (opens in a new tab)</a>.
               </p>
             </div>
             <div className="flex items-start gap-3">
               <Checkbox id="covenant" checked={covenant} onCheckedChange={(v) => setCovenant(Boolean(v))} />
               <p className="font-normal leading-snug text-sm">
                 <Label htmlFor="covenant" className="font-normal">I agree to the Voyage Covenant, including the dietary policy (meat-free, alcohol-free, and smoke-free aboard), the water doctrine, and the voyage expectations for conduct and care of the Ship.</Label>{" "}
-                <a href="/ship/terms#clean-vessel" target="_blank" rel="noopener noreferrer" className="underline text-[#2f5d3a] dark:text-[#7dd87d] font-medium">Read the Voyage Covenant (opens in a new tab)</a>.
+                <a href="/ship/terms#clean-vessel" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 pointer-coarse:min-h-11 items-center underline text-[#2f5d3a] dark:text-[#7dd87d] font-medium">Read the Voyage Covenant (opens in a new tab)</a>.
               </p>
             </div>
             <div>

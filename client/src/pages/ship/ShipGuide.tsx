@@ -176,7 +176,7 @@ const SECTIONS: Section[] = [
 
 export default function ShipGuide() {
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO
         title="The Voyage Guide"
         description="How to prepare for, drive, and care for the ReGen Ship: orientation, the water doctrine, spring water, the seed chest, and turnover."

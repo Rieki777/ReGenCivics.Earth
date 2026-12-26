@@ -115,13 +115,13 @@ export function AdminImageStudio() {
 
       {/* Fields */}
       <div className="space-y-4 bg-[#f8f5f0] rounded-xl p-5 border border-[#e8e4de]">
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-semibold text-[#1a472a] mb-1">Content Type</label>
             <select
               value={contentType}
               onChange={e => setContentType(e.target.value as ContentType)}
-              className="w-full border border-[#e8e4de] rounded-lg px-3 py-2 text-sm text-[#1a472a] bg-white focus:outline-none focus:ring-2 focus:ring-[#7dd87d]/40"
+              className="w-full pointer-coarse:min-h-11 border border-[#1a472a]/60 rounded-lg px-3 py-2 text-sm text-[#1a472a] placeholder:text-[#1a472a]/75 bg-white focus:outline-none focus:ring-2 focus:ring-[#7dd87d]/40"
             >
               {CONTENT_TYPES.map(t => (
                 <option key={t.value} value={t.value}>{t.label}</option>
@@ -134,7 +134,7 @@ export function AdminImageStudio() {
               value={title}
               onChange={e => setTitle(e.target.value)}
               placeholder="Topic or subject of the image"
-              className="w-full border border-[#e8e4de] rounded-lg px-3 py-2 text-sm text-[#1a472a] bg-white focus:outline-none focus:ring-2 focus:ring-[#7dd87d]/40"
+              className="w-full pointer-coarse:min-h-11 border border-[#1a472a]/60 rounded-lg px-3 py-2 text-sm text-[#1a472a] placeholder:text-[#1a472a]/75 bg-white focus:outline-none focus:ring-2 focus:ring-[#7dd87d]/40"
             />
           </div>
         </div>
@@ -145,7 +145,7 @@ export function AdminImageStudio() {
             value={description}
             onChange={e => setDescription(e.target.value)}
             placeholder="Additional context for the image prompt"
-            className="w-full border border-[#e8e4de] rounded-lg px-3 py-2 text-sm text-[#1a472a] bg-white focus:outline-none focus:ring-2 focus:ring-[#7dd87d]/40"
+            className="w-full pointer-coarse:min-h-11 border border-[#1a472a]/60 rounded-lg px-3 py-2 text-sm text-[#1a472a] placeholder:text-[#1a472a]/75 bg-white focus:outline-none focus:ring-2 focus:ring-[#7dd87d]/40"
           />
         </div>
 
@@ -171,7 +171,7 @@ export function AdminImageStudio() {
                 value={editPrompt}
                 onChange={e => setEditPrompt(e.target.value)}
                 placeholder="e.g. add children playing, make it feel like dusk, include a stream..."
-                className="w-full border border-[#e8e4de] rounded-lg px-3 py-2 text-sm text-[#1a472a] bg-white focus:outline-none focus:ring-2 focus:ring-[#7dd87d]/40"
+                className="w-full pointer-coarse:min-h-11 border border-[#1a472a]/60 rounded-lg px-3 py-2 text-sm text-[#1a472a] placeholder:text-[#1a472a]/75 bg-white focus:outline-none focus:ring-2 focus:ring-[#7dd87d]/40"
               />
             </div>
           </>

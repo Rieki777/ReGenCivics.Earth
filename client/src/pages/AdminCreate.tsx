@@ -459,14 +459,14 @@ export function HarvestPage() {
       <div className="max-w-3xl mx-auto px-4 pt-6 space-y-6">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
-            <Link href="/admin" className="text-xs text-[#2d5a3d] hover:underline inline-flex items-center gap-1 mb-1"><ArrowLeft className="w-3 h-3" /> Admin</Link>
+            <Link href="/admin" className="text-xs text-[#2d5a3d] hover:underline inline-flex min-h-6 pointer-coarse:min-h-11 items-center gap-1 mb-1"><ArrowLeft className="w-3 h-3" /> Admin</Link>
             <h1 className="text-2xl font-bold text-[#1a472a] flex items-center gap-2"><Sprout className="w-6 h-6 text-[#2d5a3d]" /> The Harvest</h1>
-            <Link href="/admin/voice-rules" className="text-xs text-[#2d5a3d] hover:underline">Voice rules</Link>
+            <Link href="/admin/voice-rules" className="inline-flex min-h-6 pointer-coarse:min-h-11 items-center text-xs text-[#2d5a3d] hover:underline">Voice rules</Link>
             <p className="text-xs text-[#2d5a3d] mt-1">
               {data.ready
                 ? <>Generation ran {timeAgo(data.status.lastGeneration)} · bridge {timeAgo(data.status.lastBridge)} · digest {timeAgo(data.status.lastDigest)} · last send {timeAgo(data.status.lastSend)}</>
                 : "The feed tables are not migrated yet."}
-              {staleWarning && data.ready && <span className="text-amber-700 font-medium"> · generation has not run in over two hours</span>}
+              {staleWarning && data.ready && <span className="text-amber-800 font-medium"> · generation has not run in over two hours</span>}
             </p>
           </div>
           <Button size="sm" variant="outline" className="h-9 rounded-lg border-[#1a472a]/30 text-[#1a472a]" disabled={refresh.isPending}

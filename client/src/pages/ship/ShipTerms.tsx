@@ -63,7 +63,7 @@ const RADIUS_ROWS = Array.from({ length: RADIUS_MAX_WEEKS }, (_, i) => {
 
 export default function ShipTerms() {
   return (
-    <PageWrapper>
+    <PageWrapper className="ship-page">
       <SEO
         title="Voyage Covenant and Rental Terms"
         description="The terms every Crew agrees to before sailing the ReGen Ship: travel radius, clean-vessel rule, and care of the Vessel."
@@ -249,7 +249,7 @@ export default function ShipTerms() {
           </p>
           <p>
             <strong>6.4 How to request it.</strong> Text or call the core team at{" "}
-            <a href={`tel:${SHIP_CORE_TEAM_TEL}`}>{SHIP_CORE_TEAM_PHONE}</a> at least <strong>72 hours</strong> before
+            <a href={`tel:${SHIP_CORE_TEAM_TEL}`} className="underline underline-offset-2">{SHIP_CORE_TEAM_PHONE}</a> at least <strong>72 hours</strong> before
             you need to cross the line. You can see the zones on the{" "}
             <Link href="/ship/map">voyage map</Link>. Tell us where you want to go, why, and for how long. Permission is
             only valid when we confirm it <strong>in writing</strong>, so a text is the reliable channel: if you ask by
@@ -427,7 +427,7 @@ export default function ShipTerms() {
               If the Ship breaks down or is in an accident, first make sure everyone is safe. Then call{" "}
               <strong>Outdoorsy's roadside assistance through the Platform</strong> — the Church does not run a separate
               roadside line, and roadside comes with the Platform's protection plan. Tell the core team as well, at{" "}
-              <a href={`tel:${SHIP_CORE_TEAM_TEL}`}>{SHIP_CORE_TEAM_PHONE}</a>.
+              <a href={`tel:${SHIP_CORE_TEAM_TEL}`} className="underline underline-offset-2">{SHIP_CORE_TEAM_PHONE}</a>.
             </li>
             <li>
               Do not attempt major repairs or authorize a shop yourself without our approval, except where it is needed

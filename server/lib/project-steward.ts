@@ -86,20 +86,39 @@ export async function getApplicationStewardIds(applicationId: number): Promise<n
   if (!applicationId) return [];
   const database = await getDb();
   if (!database) return [];
-  const [app] = await database
-    .select({ userId: applications.userId, stewardUserId: applications.stewardUserId })
-    .from(applications)
-    .where(eq(applications.id, applicationId))
-    .limit(1);
-  const claims = await database
-    .select({ userId: orgClaims.userId })
-    .from(orgClaims)
-    .where(and(
-      eq(orgClaims.orgType, "land_project"),
-      eq(orgClaims.orgId, String(applicationId)),
-      eq(orgClaims.status, "approved"),
-    ));
+  const [[app], claims] = await Promise.all([
+    database
+      .select({ userId: applications.userId, stewardUserId: applications.stewardUserId })
+      .from(applications)
+      .where(eq(applications.id, applicationId))
+      .limit(1),
+    database
+      .select({ userId: orgClaims.userId })
+      .from(orgClaims)
+      .where(and(
+        eq(orgClaims.orgType, "land_project"),
+        eq(orgClaims.orgId, String(applicationId)),
+        eq(orgClaims.status, "approved"),
+      )),
+  ]);
   return uniqueIds([app?.userId, app?.stewardUserId, ...claims.map((c) => c.userId)]);
+}
+
+/** How a check learns who holds an application's tools: from the database, or from stewardsAskedOnce. */
+export type StewardIdsOf = (applicationId: number) => Promise<number[]>;
+
+/** getApplicationStewardIds for the length of one request: each application is asked about once, however many of its campaigns are checked. */
+export function stewardsAskedOnce(): StewardIdsOf {
+  const asked = new Map<number, Promise<number[]>>();
+  return (applicationId) => {
+    let ids = asked.get(applicationId);
+    if (!ids) {
+      ids = getApplicationStewardIds(applicationId);
+      ids.catch(() => {}); // it may be asked ahead of time; whoever waits for it still hears of a failure
+      asked.set(applicationId, ids);
+    }
+    return ids;
+  };
 }
 
 /** Every steward of a campaign, admins excluded. Unique and non-null. */
@@ -108,19 +127,19 @@ export async function getCampaignStewardIds(campaign: CampaignRef): Promise<numb
   return uniqueIds([campaign.userId, ...fromApp]);
 }
 
-export async function canStewardCampaign(user: SessionUser, campaign: CampaignRef): Promise<boolean> {
+export async function canStewardCampaign(user: SessionUser, campaign: CampaignRef, stewardIdsOf: StewardIdsOf = getApplicationStewardIds): Promise<boolean> {
   if (!user) return false;
   if (isAdminUser(user)) return true;
   if (campaign.userId === user.id) return true;
   if (!campaign.applicationId) return false;
-  const ids = await getApplicationStewardIds(campaign.applicationId);
+  const ids = await stewardIdsOf(campaign.applicationId);
   return ids.includes(user.id);
 }
 
-export async function canStewardApplication(user: SessionUser, applicationId: number): Promise<boolean> {
+export async function canStewardApplication(user: SessionUser, applicationId: number, stewardIdsOf: StewardIdsOf = getApplicationStewardIds): Promise<boolean> {
   if (!user) return false;
   if (isAdminUser(user)) return true;
-  const ids = await getApplicationStewardIds(applicationId);
+  const ids = await stewardIdsOf(applicationId);
   return ids.includes(user.id);
 }
 

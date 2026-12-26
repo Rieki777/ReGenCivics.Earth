@@ -1,0 +1,259 @@
+name: LLM audit
+
+# What our public sites give a reader that runs no JavaScript, read the way AI
+# crawlers read them: regencivics.earth, up., core., multiplayer.earth, the
+# Village OS repository and each village on the hub's public list.
+# scripts/llm-audit/README.md says what is checked and how to run it by hand.
+#
+#   every day            the unit tests, then the audit against the live sites
+#   run by hand          the same (gh workflow run llm-audit.yml)
+#   on a pull request    the unit tests only, never the live audit
+#
+# Results are a build artifact and one issue. They are never committed: a
+# commit to main deploys the site, and a daily report must not do that. This
+# workflow cannot push or deploy, and it needs no secret beyond the token every
+# run gets.
+#
+# A failing check does not turn the run red. Many checks fail today, and a run
+# that is red every morning teaches people to ignore red. The issue "LLM audit:
+# failing checks" is the signal: open while anything fails, closed only when a
+# run finds nothing failing and measured everything it set out to. The run goes
+# red in three cases: the unit tests fail, the audit could not finish or could
+# not measure a host, or the count of findings held back from the public
+# report went up.
+
+on:
+  schedule:
+    # 10:23 UTC, every day. Actions is busiest at the top of each hour, so this
+    # starts at 23 past. It is night for most of the people the sites serve.
+    - cron: "23 10 * * *"
+  workflow_dispatch:
+    inputs:
+      crawler_sample:
+        description: "Also fetch the sample pages under each crawler's name. The hub's crawler log records those as crawler visits."
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - "scripts/llm-audit/**"
+      - ".github/workflows/llm-audit.yml"
+      # The tests hold facts.json to these files, and the audit runs the
+      # fund-claims gate's own lists, so a change to one of them is checked
+      # here before it lands.
+      - "scripts/check-fund-claims.mjs"
+      - "shared/fund.ts"
+      - "shared/siteCopy.ts"
+      - "shared/appRoutes.ts"
+      - "shared/villageOsOffer.ts"
+      # The states the audit reads are public tRPC queries, and a test holds
+      # each name to the router that defines it.
+      - "server/routers.ts"
+      - "server/routes/events.ts"
+      - "server/routes/interopSessions.ts"
+      - "server/routes/campaigns.ts"
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: llm-audit-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  audit:
+    name: LLM audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # No install: the audit is plain Node with no dependencies.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # The tests run the whole audit against a made-up site, so a pull request
+      # that breaks audit.mjs fails here. The last line fails the step when no
+      # test ran at all, whatever the test runner's own exit code says.
+      - name: Unit tests
+        run: |
+          set -o pipefail
+          node --check scripts/llm-audit/audit.mjs
+          node scripts/llm-audit/audit.mjs --help > /dev/null
+          node --test scripts/llm-audit/ 2>&1 | tee llm-audit-tests.log
+          grep -Eq 'pass [1-9][0-9]*$' llm-audit-tests.log
+
+      # The issue holds one hidden line: the last thirty days of counts, and
+      # the kinds of failure on the last run. The audit reads it to count the
+      # days in a row with tests A, B and D at zero, and to say what is new.
+      - name: Read the history kept in the issue
+        id: issue
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p llm-audit-out
+          : > llm-audit-out/history-before.txt
+          number=$(gh issue list --label llm-audit --state all --limit 100 --json number,title \
+            --jq 'map(select(.title == "LLM audit: failing checks")) | sort_by(.number) | last | .number // empty' || true)
+          if [ -n "$number" ]; then
+            gh issue view "$number" --json body --jq .body > llm-audit-out/history-before.txt || : > llm-audit-out/history-before.txt
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      # Exit 0: nothing fails and every host was measured. 1: a check fails.
+      # 2: the run could not finish, or a host could not be measured.
+      #
+      # --public: this repository is public, so the issue and the artifact are
+      # public too. The public copy names each check and each address and
+      # quotes nothing a page said, and it holds back findings about money, the
+      # cooperative or a person. Run the audit by hand to read those.
+      #
+      # --no-matrix: the hub's crawler log records a request by the crawler
+      # name it carries, and it does not yet leave out the audit's marked
+      # requests (plan row 7.7). Until it does, the scheduled run asks every
+      # page as itself and under no crawler's name, so that log keeps counting
+      # real visits only. A run by hand can turn the sample on.
+      #
+      # The token only raises the limit on a few public GitHub API calls (the
+      # Village OS releases). The audit works without it, and sends it to
+      # GitHub's API host and nowhere else.
+      - name: Audit the live sites
+        id: audit
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CRAWLER_SAMPLE: ${{ inputs.crawler_sample }}
+        run: |
+          sample="--no-matrix"
+          if [ "$CRAWLER_SAMPLE" = "true" ]; then sample=""; fi
+          set +e
+          node scripts/llm-audit/audit.mjs --public $sample --history llm-audit-out/history-before.txt --out llm-audit-out > llm-audit-out/summary.txt
+          code=$?
+          set -e
+          cat llm-audit-out/summary.txt
+          # Node itself exits 1 when a script cannot start. Exit 1 means failing
+          # checks only when the audit wrote its report.
+          if [ "$code" = "1" ]; then
+            for file in audit.json summary.md status.txt summary.txt; do
+              if [ ! -s "llm-audit-out/$file" ]; then
+                echo "::error::The audit exited 1 and wrote no $file, so it did not run to the end."
+                code=2
+              fi
+            done
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          # status.txt holds a few words and numbers the audit made itself.
+          if [ -s llm-audit-out/status.txt ]; then
+            grep -E '^(complete|held_back|held_back_rose|new_kinds)=(yes|no|[0-9]+)$' llm-audit-out/status.txt >> "$GITHUB_OUTPUT" || true
+          fi
+          if [ -s llm-audit-out/summary.md ]; then
+            cat llm-audit-out/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Keep the report
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: llm-audit-report
+          path: |
+            llm-audit-out/audit.json
+            llm-audit-out/audit.md
+            llm-audit-out/summary.md
+            llm-audit-out/summary.txt
+          retention-days: 30
+          if-no-files-found: warn
+
+      # One issue, found by its label, for as long as this repository lives.
+      # Its text is rewritten on every run, so it always shows today's state
+      # and nobody gets a comment each morning. The text is the audit's own
+      # Markdown summary: every address in it is a code span, so nothing a site
+      # wrote can be read as a link or a mention.
+      #
+      # It closes only when a run finds nothing failing and measured
+      # everything. A run that could not measure a host, or left addresses
+      # out, never closes it. It opens again when a check fails again.
+      #
+      # Editing an issue tells nobody. So a kind of failure that was not there
+      # on the last run gets one short comment, on that day only.
+      #
+      # Only runs from main touch the issue: a run by hand from another branch
+      # keeps its report as an artifact and leaves the issue alone.
+      - name: One issue for failing checks
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (steps.audit.outputs.code == '0' || steps.audit.outputs.code == '1')
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CODE: ${{ steps.audit.outputs.code }}
+          COMPLETE: ${{ steps.audit.outputs.complete }}
+          NEW_KINDS: ${{ steps.audit.outputs.new_kinds }}
+          NUMBER: ${{ steps.issue.outputs.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="LLM audit: failing checks"
+          gh label create llm-audit --color 1D76DB --description "Opened and kept up to date by the daily LLM audit" --force
+
+          {
+            if [ "$CODE" = "1" ]; then
+              echo "The LLM audit found failing checks on our public sites."
+            elif [ "$COMPLETE" = "yes" ]; then
+              echo "The LLM audit found no failing check, and it measured everything it set out to."
+            else
+              echo "The LLM audit found no failing check. It could not measure everything it set out to, so this is not a pass."
+            fi
+            echo
+            echo "- Run: $RUN_URL"
+            echo "- Full report: the artifact \`llm-audit-report\` on that page (\`audit.md\` for people, \`audit.json\` for machines)"
+            echo "- Last run: $(date -u '+%Y-%m-%d %H:%M UTC')"
+            echo
+            cat llm-audit-out/summary.md
+            echo
+            echo "What each check means, and how to run the audit by hand: \`scripts/llm-audit/README.md\`."
+            echo
+            echo "Each run rewrites this text. The issue closes itself when a run finds nothing failing and measured everything it set out to."
+            echo
+            cat llm-audit-out/history.txt
+          } > issue-body.md
+
+          if [ -z "$NUMBER" ]; then
+            # No issue yet. From now on this one holds the history.
+            created=$(gh issue create --title "$title" --label llm-audit --body-file issue-body.md)
+            NUMBER="${created##*/}"
+            state="OPEN"
+            fresh="yes"
+          else
+            gh issue edit "$NUMBER" --body-file issue-body.md
+            state=$(gh issue view "$NUMBER" --json state --jq .state)
+            fresh="no"
+          fi
+
+          if [ "$CODE" = "0" ] && [ "$COMPLETE" = "yes" ]; then
+            if [ "$state" = "OPEN" ]; then
+              gh issue close "$NUMBER" --comment "No check fails, and the run measured everything it set out to. Run: $RUN_URL"
+            fi
+          elif [ "$CODE" = "1" ] && [ "$state" = "CLOSED" ]; then
+            gh issue reopen "$NUMBER" --comment "A check fails again. The text of this issue says which. Run: $RUN_URL"
+          elif [ "$CODE" = "1" ] && [ "$fresh" = "no" ] && [ "${NEW_KINDS:-0}" != "0" ]; then
+            gh issue comment "$NUMBER" --body "A kind of failure that was not there on the last run showed up today. The text of this issue says which, under \"New since the last run\". Run: $RUN_URL"
+          fi
+
+      # A finding about money, the cooperative or a person is held back from
+      # everything this workflow publishes, so nobody would hear of it. On the
+      # day the count of such findings goes up, the run fails with one line
+      # that says nothing else, and GitHub tells the repository's owner.
+      - name: More findings are held back than on the last run
+        if: github.event_name != 'pull_request' && steps.audit.outputs.held_back_rose == 'yes'
+        run: |
+          echo "::error::The LLM audit holds back more findings than on its last run. They are about money, the cooperative or a person, and nothing this workflow publishes shows them. Someone with the repository reads them by running the audit by hand: scripts/llm-audit/README.md, The public copy."
+          exit 1
+
+      - name: The audit could not finish
+        if: github.event_name != 'pull_request' && steps.audit.outputs.code != '0' && steps.audit.outputs.code != '1'
+        run: |
+          echo "::error::The LLM audit could not finish, or could not measure a host (exit ${{ steps.audit.outputs.code }}). The log of the audit step says why. This is not a pass."
+          exit 1

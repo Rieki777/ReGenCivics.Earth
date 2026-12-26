@@ -10,11 +10,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import {
-  APP_ROUTE_PATTERNS,
-  SERVER_RENDERED_PREFIXES,
-  matchesAppRoute,
-} from "@shared/appRoutes";
+import { APP_ROUTE_PATTERNS, matchesAppRoute } from "@shared/appRoutes";
 import { LEARN_SLUGS } from "@shared/learnContent";
 
 const appSrc = readFileSync(
@@ -93,7 +89,6 @@ describe("matchesAppRoute accepts everything the app serves", () => {
     "/quest/gut-health",
     "/network",
     "/ship/inventory/galley",
-    "/embed/anything/at/all",
   ])("accepts the real url %s", (path) => {
     expect(matchesAppRoute(path)).toBe(true);
   });
@@ -127,11 +122,32 @@ describe("matchesAppRoute rejects what does not exist", () => {
     expect(matchesAppRoute("/fundraising")).toBe(false);
   });
 
-  it("keeps the server-rendered prefixes to their own subtree", () => {
-    for (const p of SERVER_RENDERED_PREFIXES) {
-      expect(matchesAppRoute(p)).toBe(true);
-      expect(matchesAppRoute(`${p}/child`)).toBe(true);
-      expect(matchesAppRoute(`${p}-not-really`)).toBe(false);
+  // No prefix is known as a whole. An address under /.well-known or /embed is
+  // a page only when something serves it: the embed widgets answer from their
+  // own handlers before this list is asked (server/routes/embed.ts), and
+  // nothing serves a file under /.well-known today. So the matcher says no to
+  // all of them, and the catch-all answers 404. server/not-found-serving.test.ts
+  // makes the same requests over HTTP.
+  it.each([
+    "/.well-known",
+    "/.well-known/made-up-name",
+    "/.well-known/security.txt",
+    "/.well-known/mcp.json",
+    "/.well-known/openid-configuration",
+    "/.well-known/nested/made-up.json",
+    "/embed",
+    "/embed/nothing-here",
+    "/embed/anything/at/all",
+  ])("treats %s as unknown, like any other made-up path", (path) => {
+    expect(matchesAppRoute(path)).toBe(false);
+  });
+
+  it("has no client route under /.well-known or /embed that would answer 200", () => {
+    // If a page is ever added under one of these, it gets a pattern here and a
+    // case above changes with it, on purpose.
+    for (const p of APP_ROUTE_PATTERNS) {
+      expect(p === "/.well-known" || p.startsWith("/.well-known/"), p).toBe(false);
+      expect(p === "/embed" || p.startsWith("/embed/"), p).toBe(false);
     }
   });
 

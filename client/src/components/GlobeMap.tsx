@@ -19,6 +19,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { isTextEntry } from "@/lib/stillWhileTyping";
 import { Link } from "wouter";
 import { projectPathForApplication } from "@shared/projectKey";
+import { isPublicProject } from "@shared/projectStatus";
 
 /** Escape special HTML characters to prevent XSS in innerHTML interpolation. */
 function escapeHtml(str: string): string {
@@ -507,14 +508,14 @@ const PROJECT_TYPE_LABELS: Record<string, string> = {
   mature: "Mature",
 };
 
-// Renders all public application answers for a DB-backed applicant project.
-// Fetches lazily — only when the card is selected and applicationId is set.
+// What an accepted project says about itself (server/lib/public-projects.ts).
+// Fetched only when its card is chosen. One still being read has its pin and
+// its card, and nothing more.
 function ProjectDetailPanel({ applicationId, status }: { applicationId: number; status?: string }) {
-  // Only an approved or active application has a public project page.
-  const hasProjectPage = status === "approved" || status === "active";
+  const isPublic = isPublicProject(status);
   const { data, isLoading } = trpc.applications.publicDetail.useQuery(
     { id: applicationId },
-    { staleTime: 300_000 },
+    { staleTime: 300_000, enabled: isPublic },
   );
 
   if (isLoading) {
@@ -545,11 +546,8 @@ function ProjectDetailPanel({ applicationId, status }: { applicationId: number; 
     ["Governance approach", data.governanceApproach],
     ["Community engagement detail", data.communityEngagement],
     ["Time commitment", data.timeCommitment],
-    ["Funding needs", data.fundingNeeds],
-    ["Current funding", data.currentFunding],
     ["Team size", data.teamSize],
     ["Team description", data.teamDescription],
-    ["Additional notes", data.additionalNotes],
   ];
 
   const visible = fields.filter(([, v]) => v != null && v !== "" && v !== 0);
@@ -561,7 +559,7 @@ function ProjectDetailPanel({ applicationId, status }: { applicationId: number; 
 
   return (
     <div className="mt-3 pt-3 border-t border-white/10 space-y-3">
-      {hasProjectPage && (
+      {isPublic && (
         <Link
           href={projectPathForApplication(applicationId, data.projectName ?? "")}
           onClick={(e) => e.stopPropagation()}

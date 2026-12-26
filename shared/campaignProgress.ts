@@ -39,7 +39,7 @@ import {
   toDay,
   type NeedLike,
 } from "./crowdpoolNeedAction";
-import { ASKS_NO_MONEY, CLOSE } from "./crowdpoolCopy";
+import { ASKS_NO_MONEY, CLOSE, EXAMPLE_BANNER } from "./crowdpoolCopy";
 
 export { STANDING_STATUSES, DELIVERED_STATUSES, MONEY_NEED_KINDS };
 
@@ -743,9 +743,131 @@ export function progressBars(
   };
 }
 
+/**
+ * An example campaign in one line. It is the share line of an example, and the
+ * title and heading of its page (exampleCampaignHead below), so the label is
+ * typed once.
+ */
+export function exampleCampaignLine(projectName: string): string {
+  return `${projectName} is an example campaign on ReGen Civics.`;
+}
+
+/**
+ * Whether a project's page reads as an example: every campaign it shows is
+ * one, or the campaign it leads with is. The page and the server both ask
+ * here, so they give the page one head (exampleCampaignHead).
+ */
+export function isExampleProjectPage(page: {
+  project: { isDemo?: boolean | null };
+  front?: { progress: { isExample?: boolean | null } } | null;
+}): boolean {
+  return !!page.project.isDemo || !!page.front?.progress.isExample;
+}
+
+/** The longest description a page's head carries. */
+const HEAD_DESCRIPTION_MAX = 160;
+
+/**
+ * A description for a page's head: `lead`, then pieces of `text` for as long
+ * as whole pieces fit in 160 characters. It never ends inside a word, and it
+ * is never cut to length. `text` is plain text, with stored entities already
+ * decoded. With no lead and no piece that fits, it is empty.
+ *
+ * A piece runs to a full stop, question mark or exclamation mark that ends
+ * the text or has a space after it, so "2.5 hectares" stays whole. That is a
+ * sentence wherever such a mark ends one. The walk does not know a word from
+ * an abbreviation: the stop in "Dr." or "approx." ends a piece too, so a
+ * description can end on one, after a whole word and its stop.
+ */
+export function headDescription(lead: string, text?: string | null): string {
+  // Only the opening of the text can fit, so only that much is read, however
+  // long the text is: the limit and one character more, so a stop at the very
+  // end of what fits is read with what follows it. A piece that runs to the
+  // cut is longer than the limit, and is never taken.
+  const opening = (text ?? "").replace(/\s+/g, " ").trim().slice(0, HEAD_DESCRIPTION_MAX + 1);
+  // No lookbehind: this also runs in the browser, and Safari before 16.4 has none.
+  const pieces: string[] = opening.match(/\S.*?[.!?]+(?=\s|$)/g) ?? [];
+  let description = lead.trim();
+  for (const piece of pieces) {
+    const next = description ? `${description} ${piece}` : piece;
+    if (next.length > HEAD_DESCRIPTION_MAX) break;
+    description = next;
+  }
+  return description;
+}
+
+/**
+ * The head of an example campaign's page: the title and the description a
+ * browser tab, a search result and a reader without JavaScript are given. The
+ * page sets these two (client/src/pages/ProjectPage.tsx) and the server puts
+ * the same two in the HTML it serves (server/_core/crawler-content.ts), so
+ * every reader gets one title.
+ *
+ * The title is the example line without its full stop. The description opens
+ * with the example banner, then carries whole pieces of the campaign's own
+ * text for as long as they fit (headDescription).
+ */
+export function exampleCampaignHead(
+  projectName: string,
+  campaignText?: string | null,
+): { title: string; description: string } {
+  const title = exampleCampaignLine(projectName.trim()).replace(/\.$/, "");
+  return { title, description: headDescription(EXAMPLE_BANNER, campaignText) };
+}
+
+/**
+ * The head of a real project's page, for the same two readers: the page sets
+ * it and the server serves it, from this one function.
+ *
+ * The title asks for contributions only while the campaign the page leads
+ * with is open for offers (status `active`). A project with no campaign, or
+ * one whose campaign has ended, is titled by its name: the page then says
+ * "This project has no campaign running right now", or how the campaign
+ * closed.
+ *
+ * The description is the line that counts the open needs, while the campaign
+ * is open, then whole pieces of the campaign's own text for as long as they
+ * fit (headDescription). With neither, the page is described by its name,
+ * its place and what it is (LAND_PROJECT_LINE): the page and the server both
+ * hold the first two, so the description is the same before and after the
+ * page loads.
+ */
+export function projectPageHead(
+  projectName: string,
+  page: {
+    /** "Josephine County, Oregon, United States", or nothing. */
+    place?: string | null;
+    /** The campaign the page leads with, if it has one. */
+    campaign?: { status?: string | null; openLine?: string | null; text?: string | null } | null;
+  } = {},
+): { title: string; description: string } {
+  const name = projectName.trim();
+  const open = page.campaign?.status === "active";
+  const title = open ? `Contribute to ${name} | ReGen Civics` : `${name} | ReGen Civics`;
+  const told = headDescription(open ? (page.campaign?.openLine ?? "") : "", page.campaign?.text);
+  if (told) return { title, description: told };
+  const named = [name, page.place]
+    .map((part) => (part ?? "").trim().replace(/\.+$/, ""))
+    .filter(Boolean);
+  return { title, description: `${named.join(". ")}. ${LAND_PROJECT_LINE}.` };
+}
+
+/**
+ * What a project's page is, said where it has no campaign text to describe
+ * it: in its description, and on its share picture (server/routes/og.ts).
+ */
+export const LAND_PROJECT_LINE = "A land project on ReGen Civics";
+
+/**
+ * What a project page says of a campaign its stewards cancelled: the heading
+ * of the notice the page shows (CancelledCampaignNotice), and the line the
+ * server serves in its place (server/_core/crawler-content.ts).
+ */
+export const CAMPAIGN_CANCELLED_LINE = "This campaign has been cancelled.";
+
 /** One line to share a campaign with. */
 export function shareLine(projectName: string, p: CampaignProgressSummary | CampaignProgress): string {
-  if (p.isExample) return `${projectName} is an example campaign on ReGen Civics.`;
+  if (p.isExample) return exampleCampaignLine(projectName);
   const open = openLine(p);
   return open ? `${projectName} is crowdpooling on ReGen Civics. ${open}` : `${projectName} is crowdpooling on ReGen Civics.`;
 }

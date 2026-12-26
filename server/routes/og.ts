@@ -12,7 +12,8 @@ import { and, desc, eq } from "drizzle-orm";
 import { forumPosts, recordings, gratitudeLog, forumCategories } from "../../drizzle/schema";
 import { landProjectTeamAttribution } from "../lib/team-user";
 import { isPublicCampaign } from "../lib/project-steward";
-import { computeCampaignProgress, progressLines } from "../../shared/campaignProgress";
+import { computeCampaignProgress, LAND_PROJECT_LINE, progressLines } from "../../shared/campaignProgress";
+import { placeLine } from "../../shared/placeLine";
 import { decodeBasicEntities } from "../../shared/htmlText";
 import { parseProjectKey } from "../../shared/projectKey";
 import { serverCurrencyFormatter } from "../lib/currency-format";
@@ -462,7 +463,7 @@ export function registerOgRoutes(app: Express) {
           const { resolvePublicProjectPage } = await import("../lib/project-page");
           const page = await resolvePublicProjectPage(String(key));
           if (!page) break;
-          const place = [page.project.location, page.project.country].filter((p) => p && String(p).trim()).join(", ");
+          const place = placeLine(page.project.location, page.project.country);
           if (page.front) {
             element = campaignTemplate(cardFor(
               { title: page.front.title, location: place || page.front.location },
@@ -474,7 +475,7 @@ export function registerOgRoutes(app: Express) {
             element = campaignTemplate({
               title: decodeBasicEntities(page.project.name || "Land project"),
               location: place ? decodeBasicEntities(place) : null,
-              inKindLine: "A land project on ReGen Civics",
+              inKindLine: LAND_PROJECT_LINE,
               moneyLine: "No campaign is open right now",
               inKindPct: 0,
               moneyPct: null,

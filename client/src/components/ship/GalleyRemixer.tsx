@@ -394,7 +394,7 @@ export function GalleyRemixer() {
         <form onSubmit={submitItem} className="space-y-3">
           <div className="flex flex-col sm:flex-row gap-2">
             <LiveText store={itemName}>
-              {(text) => <Input value={text} onChange={(e) => itemName.set(e.target.value)} maxLength={200} placeholder="What did you gather? (watermelon, kale, avocado…)" className="text-base" />}
+              {(text) => <Input value={text} onChange={(e) => itemName.set(e.target.value)} maxLength={200} placeholder="What did you gather?" className="text-base" />}
             </LiveText>
             <div className="flex gap-2">
               <select value={category} onChange={(e) => setCategory(e.target.value as typeof category)} className="h-11 rounded-md border bg-background px-2 text-base md:text-sm" aria-label="Category">

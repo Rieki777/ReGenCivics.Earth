@@ -217,7 +217,7 @@ export function AdminRecordingsTab() {
                 ) : rec.emailSent ? (
                   <Badge variant="outline" className="border-green-500 text-green-600">Email sent</Badge>
                 ) : (
-                  <Badge variant="outline" className="border-yellow-500 text-yellow-600">Email pending</Badge>
+                  <Badge variant="outline" className="border-amber-600 text-amber-800">Email pending</Badge>
                 )}
                 {rec.featured ? <Badge className="bg-purple-600">Featured</Badge> : null}
               </div>
@@ -458,7 +458,7 @@ function EditedCutPanel({
             {chapters.map((chapter) => (
               <li key={`${chapter.tSeconds}-${chapter.title}`}>
                 {videoId ? (
-                  <a href={chapterWatchUrl(videoId, chapter.tSeconds)} target="_blank" rel="noopener noreferrer" className="text-[#1a472a] hover:underline">
+                  <a href={chapterWatchUrl(videoId, chapter.tSeconds)} target="_blank" rel="noopener noreferrer" className="flex min-h-6 pointer-coarse:min-h-11 items-center text-[#1a472a] hover:underline">
                     <span className="inline-block w-16 tabular-nums font-semibold text-[#2d5a3d]">{chapterStamp(chapter)}</span>
                     {chapter.title}
                   </a>

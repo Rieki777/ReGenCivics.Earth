@@ -77,7 +77,7 @@ export function LivingTreeCard() {
   const maxScore = Math.max(1, ...CAPITAL_KEYS.map((k) => scores[k]));
 
   return (
-    <section className="py-16">
+    <section className="below-first-screen py-16">
       <div className="container">
         <div className="max-w-4xl mx-auto bg-white rounded-2xl border-2 border-[#7dd87d]/30 shadow-lg overflow-hidden">
           <div className="grid md:grid-cols-[1fr_1.2fr] gap-0">

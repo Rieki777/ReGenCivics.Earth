@@ -8,6 +8,19 @@ import { TractionStrip, type TractionStat } from "@/components/TractionStrip";
 
 const COLORS = ['#7dd87d', '#4a7c59', '#d4a574', '#1a472a', '#a8d5a8'];
 
+// Recharts colours legend and tooltip words like their lines and bars, so the
+// light ones read 1.7:1 on the white cards (live audit, 2026-12-25). The words
+// stay forest green; the swatch beside them keeps the series colour.
+const darkLegend = (value: string) => <span style={{ color: '#1a472a' }}>{value}</span>;
+const darkTooltip = { itemStyle: { color: '#1a472a' }, labelStyle: { color: '#1a472a' } };
+
+// A pie's share of each slice, said in its legend: labels drawn outside the pie
+// ran to the chart's edge on narrow cards.
+const withShare = (rows: { name: string; value: number }[]) => {
+  const total = rows.reduce((sum, r) => sum + r.value, 0);
+  return rows.map((r) => ({ ...r, legend: `${r.name}: ${total ? Math.round((r.value / total) * 100) : 0}%` }));
+};
+
 export function AdminAnalytics() {
   // Fetch all data for analytics
   const applications = trpc.applications.list.useQuery();
@@ -221,8 +234,8 @@ export function AdminAnalytics() {
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="date" />
                 <YAxis />
-                <Tooltip />
-                <Legend />
+                <Tooltip {...darkTooltip} />
+                <Legend formatter={darkLegend} />
                 <Line type="monotone" dataKey="total" stroke="#7dd87d" strokeWidth={2} name="Total" />
                 <Line type="monotone" dataKey="applications" stroke="#4a7c59" name="Applications" />
                 <Line type="monotone" dataKey="investors" stroke="#d4a574" name="Investors" />
@@ -244,7 +257,7 @@ export function AdminAnalytics() {
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="stage" />
                 <YAxis />
-                <Tooltip />
+                <Tooltip {...darkTooltip} />
                 <Bar dataKey="count" fill="#7dd87d" />
               </BarChart>
             </ResponsiveContainer>
@@ -261,20 +274,21 @@ export function AdminAnalytics() {
             <ResponsiveContainer width="100%" height={300}>
               <PieChart>
                 <Pie
-                  data={investorBreakdown}
+                  data={withShare(investorBreakdown)}
                   cx="50%"
                   cy="50%"
-                  labelLine={false}
-                  label={({ name, percent }) => `${name}: ${((percent ?? 0) * 100).toFixed(0)}%`}
                   outerRadius={80}
                   fill="#8884d8"
                   dataKey="value"
+                  nameKey="legend"
+                  rootTabIndex={-1}
                 >
                   {investorBreakdown.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                   ))}
                 </Pie>
-                <Tooltip />
+                <Tooltip {...darkTooltip} />
+                <Legend formatter={darkLegend} />
               </PieChart>
             </ResponsiveContainer>
           </CardContent>
@@ -290,20 +304,21 @@ export function AdminAnalytics() {
             <ResponsiveContainer width="100%" height={300}>
               <PieChart>
                 <Pie
-                  data={inquiryDistribution}
+                  data={withShare(inquiryDistribution)}
                   cx="50%"
                   cy="50%"
-                  labelLine={false}
-                  label={({ name, percent }) => `${name}: ${((percent ?? 0) * 100).toFixed(0)}%`}
                   outerRadius={80}
                   fill="#8884d8"
                   dataKey="value"
+                  nameKey="legend"
+                  rootTabIndex={-1}
                 >
                   {inquiryDistribution.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                   ))}
                 </Pie>
-                <Tooltip />
+                <Tooltip {...darkTooltip} />
+                <Legend formatter={darkLegend} />
               </PieChart>
             </ResponsiveContainer>
           </CardContent>
@@ -347,7 +362,7 @@ export function AdminAnalytics() {
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis type="number" />
                 <YAxis dataKey="name" type="category" width={80} />
-                <Tooltip />
+                <Tooltip {...darkTooltip} />
                 <Bar dataKey="value" fill="#7dd87d" />
               </BarChart>
             </ResponsiveContainer>
@@ -427,8 +442,8 @@ function FirstPartyEventsPanel() {
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="day" />
                   <YAxis />
-                  <Tooltip />
-                  <Legend />
+                  <Tooltip {...darkTooltip} />
+                  <Legend formatter={darkLegend} />
                   <Bar dataKey="page_view" stackId="a" fill="#7dd87d" />
                   <Bar dataKey="cta_click" stackId="a" fill="#4a7c59" />
                   <Bar dataKey="apply_form_submitted" stackId="a" fill="#d4a574" />
