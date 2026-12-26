@@ -21,6 +21,7 @@ const ALLOWED = [
   { host: "i.ytimg.com", why: "a film's still picture; it sets no cookie" },
   { host: "img.youtube.com", why: "the same still pictures, at an older address" },
   { host: "server.arcgisonline.com", why: "the satellite tiles under our maps" },
+  { host: "zeffy.com", why: "the church's giving form, on the one page people open to give (ADR-19)" },
 ];
 
 const allowed = (host) => ALLOWED.some((a) => host === a.host || host.endsWith(`.${a.host}`));

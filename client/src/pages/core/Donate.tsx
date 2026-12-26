@@ -31,7 +31,8 @@ export default function Donate() {
         </div>
       </section>
 
-      <section style={{ paddingTop: 0 }}>
+      {/* "Give now" at the foot of the page leads here. The margin keeps the form clear of the bar at the top. */}
+      <section id="give" style={{ paddingTop: 0, scrollMarginTop: 88 }}>
         <div className="wrap">
           <DonateOptions />
         </div>
@@ -79,14 +80,13 @@ export default function Donate() {
         <div className="wrap">
           <h2>Ready to plant a seed?</h2>
           <p className="lead center">
-            Giving flows through our home at ReGen Civics, alongside the wider movement.
-            Step in to make your gift and see the work it joins.
+            Make your gift with the form above, and see the work it joins.
           </p>
           <div className="btn-row">
-            <a className="btn btn-primary" href="https://regencivics.earth">Give now</a>
+            <a className="btn btn-primary" href="#give">Give now</a>
             <Link href="/get-involved" className="btn btn-ghost">Other ways to help</Link>
           </div>
-          <p style={{ marginTop: 18, fontSize: ".92rem", color: "var(--forest-sage)" }}>
+          <p style={{ marginTop: 18, fontSize: ".92rem", color: "var(--forest-moss)" }}>
             The Church of the Regenerative Earth is a 508(c)(1)(a) faith ministry.
           </p>
         </div>
