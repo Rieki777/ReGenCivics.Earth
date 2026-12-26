@@ -4,7 +4,7 @@ import os from "os";
 import path from "path";
 import { upFirstPaintHtml } from "./_core/up-first-paint";
 import { isUpPage, upPageIsPersonal } from "@shared/upMeta";
-import { UP_ROUTE_PATTERNS, upBrandImg } from "@shared/upRoutes";
+import { UP_ORIGIN, UP_ROUTE_PATTERNS, upBrandImg } from "@shared/upRoutes";
 import { applyUpShell, findUpAssets, getUpPageContent, UP_FONTS, UP_OG_IMAGE } from "./_core/up-crawler";
 import { UP_FONT_FILES } from "./routes/upFonts";
 
@@ -158,9 +158,15 @@ describe("applyUpShell (ADR-81)", () => {
       `<link rel="icon" data-up-icon href="${upBrandImg("up-icon-color.png", 96)}" />`,
       '<link rel="apple-touch-icon" data-up-icon href="https://assets.regencivics.earth/up/brand/up-icon-color.png" />',
     ]);
+    // The links to llms.txt and the sitemap name United Planet's own address: the same page also answers
+    // under /up on the hub's host, where a path alone would lead to the hub's files.
+    expect(out).toContain(`<link rel="describedby" type="text/plain" href="${UP_ORIGIN}/llms.txt"`);
+    expect(out).toContain(`<link rel="sitemap" type="application/xml" href="${UP_ORIGIN}/sitemap.xml"`);
+    expect(out).not.toMatch(/href="\/(?:llms\.txt|sitemap\.xml)"/);
     // injectMetaTags fills these in per page, and they still say the hub's here.
     const perPage = /<title>[^<]*<\/title>|<meta (?:name|property)="(?:description|(?:og|twitter):(?:title|description|url|image))"[^>]*>|<link rel="canonical"[^>]*>/g;
-    const left = out.replace(perPage, "").match(/<[^>]*regen ?civics[^>]*>/gi) ?? [];
+    // United Planet's own address is no word about the hub, so it is taken out before the tags are read.
+    const left = out.replace(perPage, "").split(UP_ORIGIN).join("").match(/<[^>]*regen ?civics[^>]*>/gi) ?? [];
     expect(left.filter((t) => !/assets\.regencivics\.earth/.test(t))).toEqual([]);
   });
 

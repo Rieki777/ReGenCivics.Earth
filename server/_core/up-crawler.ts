@@ -158,6 +158,14 @@ const upIconLinks = [
 const HUB_CSS_LINK = /<link\b(?=[^>]*\brel="stylesheet")(?=[^>]*\bhref="\/assets\/index-[\w-]+\.css")[^>]*?\s*\/?>/;
 
 /**
+ * The head's links to the two files United Planet's host answers with its
+ * own: llms.txt and the sitemap (server/lib/upMachineFiles.ts). The shell
+ * gives each as a path, which a browser reads against the host the page was
+ * asked on.
+ */
+const OWN_FILE_LINKS = /(<link\b[^>]*\bhref=")(\/(?:llms\.txt|sitemap\.xml))(")/g;
+
+/**
  * Shape the served shell for a United Planet page (ADR-81):
  * - link the UP stylesheet and preload the UP chunk and Averta, so they
  *   download beside the hub bundle instead of after it (the live Lighthouse
@@ -185,6 +193,9 @@ const HUB_CSS_LINK = /<link\b(?=[^>]*\brel="stylesheet")(?=[^>]*\bhref="\/assets
  * - name United Planet in the share card's site name and image alt text;
  * - take out what the hub's head says about the hub (HUB_ONLY), and put United
  *   Planet's icon in place of the hub's;
+ * - give the head's links to llms.txt and the sitemap United Planet's own
+ *   address (OWN_FILE_LINKS): a United Planet page also answers under /up on
+ *   the hub's host, and there a path alone would lead to the hub's files;
  * - with `listed: false` (a page for one person, or no page at all), ask
  *   search engines to leave it out.
  * Function replacements throughout, as in injectMetaTags.
@@ -203,6 +214,7 @@ export function applyUpShell(html: string, assetsDir: string, opts: { firstPaint
   ].filter(Boolean).join("\n    ");
   const placeholder = firstPaint ? "" : `<div style="min-height:100vh;background:${UP_NIGHT}" aria-hidden="true"></div>`;
   return HUB_ONLY.reduce((out, tag) => out.replace(tag, () => ""), html)
+    .replace(OWN_FILE_LINKS, (_m, open: string, file: string, close: string) => `${open}${UP_ORIGIN}${file}${close}`)
     .replace(/(<meta name="robots" content=")[^"]*(")/, (tag) => (opts.listed === false ? '<meta name="robots" content="noindex, follow"' : tag))
     .replace(HUB_CSS_LINK, (link) => (css ? link.replace(/\s*\/?>$/, ` media="print" data-up-hub-css>`) : link))
     .replace(/\s*<link rel="preload" as="font" type="font\/woff2" crossorigin href="\/fonts\/quicksand-latin\.woff2" \/>/, () => "")
