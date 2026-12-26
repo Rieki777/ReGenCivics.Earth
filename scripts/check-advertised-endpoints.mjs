@@ -96,6 +96,7 @@ const STATIC_OK = [
   /^\/offline\.html$/,
   /^\/assets\//,
   /^\/images\//,
+  /^\/api\/trpc\/meta\.contract$/, // the `contract` procedure of the router mounted as `meta` (server/routes/meta.ts, server/routers.ts); shared/machinePages.test.ts holds both
 ];
 
 function walk(dir, out = []) {

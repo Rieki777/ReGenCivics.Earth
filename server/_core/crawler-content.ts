@@ -95,6 +95,7 @@ import {
   type LearnArticle,
   type LearnSection,
 } from "@shared/learnContent";
+import { CONNECT_NOTE } from "@shared/machinePages";
 
 const SITE = "https://regencivics.earth";
 
@@ -562,7 +563,7 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
     html: `
       <article>
         <h1>Connect: which path calls to you</h1>
-        <p>A short form that routes a person to the right part of ReGen Civics, so what follows is relevant to them. More than one path can apply, and the form can be filled in more than once.</p>
+        <p>${escapeHtml(CONNECT_NOTE)} More than one path can apply, and the form can be filled in more than once.</p>
         <h2>The seven paths</h2>
         <ul>
           <li><strong>Land Partner.</strong> I steward or own land and would like to explore joining the Alliance.</li>

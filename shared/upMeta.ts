@@ -12,6 +12,14 @@ export const UP_SITE_NAME = "United Planet · UP.Game";
 export const UP_SITE_DESCRIPTION =
   "United Planet's game: 16 Gaian Quests in four elemental Leagues, the Upgrades surfaced in 43 UP Games, and the teams forming to take them on.";
 
+/**
+ * How this site and ReGen Civics relate, for a line that names this site from
+ * outside it: the tail of the footer's own sentence, "This site is a gift from
+ * ReGen Civics, built on its open tools." (client/src/pages/up/UpFooter.tsx).
+ * shared/machinePages.test.ts holds the two together.
+ */
+export const UP_GIFT_NOTE = "A gift from ReGen Civics, built on its open tools.";
+
 const PAGES: Record<string, [string, string]> = {
   "/quests": ["The 16 Gaian Quests", "Sixteen Gaian Quests in four elemental Leagues, United Planet's counterpart to the Sustainable Development Goals, designed from the achieved future."],
   "/games": ["UP Games in 2027", "Twelve UP Games in 2027, from Future Quests at Davos in January to Ubiquitous Energy in Ethiopia in November."],

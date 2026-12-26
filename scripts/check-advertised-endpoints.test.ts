@@ -93,9 +93,26 @@ describe("an address nothing answers fails the run", () => {
 
   it("an address behind a router the check cannot read", () => {
     // It may well be answered. The check cannot tell, and says so by failing.
-    const { code, out } = check({ "client/src/links.ts": 'export const a = "https://regencivics.earth/api/trpc/meta.contract";' });
+    const { code, out } = check({ "client/src/links.ts": 'export const a = "https://regencivics.earth/api/trpc/events.livePause";' });
     expect(code).toBe(1);
     expect(out).toContain("under a mounted prefix");
+  }, SLOW);
+
+  it("the same for a path a fork is told to call", () => {
+    const { code, out } = check({ "shared/endpoints.ts": 'export const PAUSE = "/api/trpc/events.livePause";' });
+    expect(code).toBe(1);
+    expect(out).toContain("under a mounted prefix");
+  }, SLOW);
+});
+
+describe("an address behind that router, once the list says what answers it", () => {
+  it("passes by rule, as a page address and as a path a fork is told to call", () => {
+    const { code, out } = check({
+      "client/src/links.ts": 'export const a = "https://regencivics.earth/api/trpc/meta.contract";',
+      "shared/endpoints.ts": 'export const CONTRACT = "/api/trpc/meta.contract";',
+    });
+    expect(code).toBe(0);
+    expect(out).toContain("0 addresses looked up");
   }, SLOW);
 });
 
