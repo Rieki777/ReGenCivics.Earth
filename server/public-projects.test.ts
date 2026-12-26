@@ -33,7 +33,7 @@ describe("the map's detail view and the public feed", () => {
       videoUrl: "https://video.example/abc",
     });
     // Free text, a bare host name, and a file somebody shared are no address to publish.
-    for (const stored of ["None", "hill.example", "http://localhost:3000", "https://drive.google.com/drive/folders/1AbC", "https://photos.app.goo.gl/AbC123", "https://www.canva.com/design/DAG/view", null]) {
+    for (const stored of ["None", "hill.example", "http://localhost:3000", "https://drive.google.com/drive/folders/1AbC", "https://photos.app.goo.gl/AbC123", "https://www.canva.com/design/DAG/view", "https://canva.link/abc123def456", null]) {
       expect(listed({ websiteUrl: stored, videoUrl: stored }), String(stored)).toMatchObject({ websiteUrl: null, videoUrl: null });
     }
     // The map's detail view shows the stored value as the form took it, and is not this rule's to change.
