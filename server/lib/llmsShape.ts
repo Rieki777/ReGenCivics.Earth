@@ -1,7 +1,48 @@
 /**
- * The cleaner for text that came from a database, before a machine-read file
- * prints it. Pure: no clock, no database, no file read.
+ * The llms.txt shape: a small model, its renderer, and the cleaner for text
+ * that came from a database.
+ *
+ * The shape is the one the llms.txt text asks for: one H1, a one-line summary
+ * in a blockquote, prose and lists above the first H2, then H2 sections that
+ * hold only link lists. A generator builds an LlmsModel from owner modules and
+ * live state, and this file turns it into text. Pure: no clock, no database,
+ * no file read.
  */
+
+export type LlmsLink = { label: string; url: string; note?: string };
+export type LlmsSection = { title: string; links: readonly LlmsLink[] };
+export type LlmsBlock =
+  | { kind: "p"; text: string }
+  | { kind: "list"; lead: string; items: readonly string[]; after?: string };
+export type LlmsModel = {
+  title: string;
+  summary: string;
+  body: readonly LlmsBlock[];
+  sections: readonly LlmsSection[];
+};
+
+/** One H1, a one-line blockquote, the body, then one H2 per section that has links. Ends with one newline. */
+export function renderLlmsModel(model: LlmsModel): string {
+  const lines: string[] = [`# ${model.title}`, "", `> ${model.summary}`];
+  for (const block of model.body) {
+    lines.push("");
+    if (block.kind === "p") {
+      lines.push(block.text);
+      continue;
+    }
+    lines.push(block.lead, "");
+    for (const item of block.items) lines.push(`- ${item}`);
+    if (block.after) lines.push("", block.after);
+  }
+  for (const section of model.sections) {
+    if (section.links.length === 0) continue;
+    lines.push("", `## ${section.title}`, "");
+    for (const link of section.links) {
+      lines.push(`- [${link.label}](${link.url})${link.note ? `: ${link.note}` : ""}`);
+    }
+  }
+  return `${lines.join("\n")}\n`;
+}
 
 // Property escapes, so this source holds no control or bidi character.
 const FORMAT_MARKS = /\p{Cf}/gu;
