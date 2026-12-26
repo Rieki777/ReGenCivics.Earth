@@ -91,16 +91,23 @@ describe("an address nothing answers fails the run", () => {
     expect(out).toContain("fork-facing path with no server handler");
   }, SLOW);
 
+  // A procedure that no router defines, so no line of the check's list can
+  // come to name it. Its last piece is longer than a file ending, so the rule
+  // for files does not pass the address over before the list is asked.
+  const NO_SUCH_PROCEDURE = "/api/trpc/madeUp.forThisTest";
+
   it("an address behind a router the check cannot read", () => {
-    // It may well be answered. The check cannot tell, and says so by failing.
-    const { code, out } = check({ "client/src/links.ts": 'export const a = "https://regencivics.earth/api/trpc/events.livePause";' });
+    // The check cannot tell whether that router answers it, and says so by failing.
+    const { code, out } = check({ "client/src/links.ts": `export const a = "https://regencivics.earth${NO_SUCH_PROCEDURE}";` });
     expect(code).toBe(1);
+    expect(out).toContain(`regencivics.earth${NO_SUCH_PROCEDURE}`);
     expect(out).toContain("under a mounted prefix");
   }, SLOW);
 
   it("the same for a path a fork is told to call", () => {
-    const { code, out } = check({ "shared/endpoints.ts": 'export const PAUSE = "/api/trpc/events.livePause";' });
+    const { code, out } = check({ "shared/endpoints.ts": `export const MADE_UP = "${NO_SUCH_PROCEDURE}";` });
     expect(code).toBe(1);
+    expect(out).toContain(NO_SUCH_PROCEDURE);
     expect(out).toContain("under a mounted prefix");
   }, SLOW);
 });
