@@ -116,6 +116,7 @@ describe("an address on a file-sharing service is not the project's own", () => 
     "https://photos.google.com/share/AF1Qip",
     "https://www.canva.com/design/DAGabc123/view",
     "https://canva.com/design/DAGabc123/view",
+    "https://canva.link/abc123def456",
     "https://www.dropbox.com/s/abc123/plan.pdf?dl=0",
     "https://dl.dropboxusercontent.com/s/abc123/plan.pdf",
     "https://1drv.ms/f/s!Abc123",

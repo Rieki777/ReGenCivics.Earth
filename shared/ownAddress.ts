@@ -43,7 +43,9 @@ export function publicHttpUrl(raw: unknown): string | null {
  * Hosts where people share a file, a folder, an album or a design. An address
  * there, or on a host under one, is what somebody sent, and no project's own
  * site. A site a project publishes with one of these services has a host of
- * its own (a `canva.site` or `sites.google.com` address), and passes.
+ * its own (a `canva.site` or `sites.google.com` address), and passes. The short
+ * addresses these services hand out are here too: `canva.link` leads to a design
+ * on canva.com.
  */
 export const FILE_SHARE_HOSTS: readonly string[] = [
   "drive.google.com",
@@ -51,6 +53,7 @@ export const FILE_SHARE_HOSTS: readonly string[] = [
   "photos.google.com",
   "photos.app.goo.gl",
   "canva.com",
+  "canva.link",
   "dropbox.com",
   "dropboxusercontent.com",
   "onedrive.live.com",
