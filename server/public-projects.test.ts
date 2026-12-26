@@ -40,6 +40,14 @@ describe("the map's detail view and the public feed", () => {
     expect(publicProjectDetail({ ...application("approved"), websiteUrl: "None" } as unknown as Application)).toMatchObject({ websiteUrl: "None" });
   });
 
+  it("the feed gives no project type, whatever the row holds", () => {
+    for (const projectType of ["early_stage", "mature", null]) {
+      const [listed] = federationProjects([{ ...application("approved"), projectType } as unknown as Application]);
+      expect(Object.keys(listed)).toEqual(["id", "name", "location", "country", "websiteUrl", "videoUrl", "profileUrl", "impact"]);
+      expect(JSON.stringify(listed)).not.toMatch(/early_stage|mature|projectType/);
+    }
+  });
+
   it("the fields are these: adding one is a decision, and the form has to tell people", () => {
     expect(Object.keys(publicProjectDetail(application("approved"))!)).toEqual([
       "id", "projectName", "projectType", "location", "country", "vision", "landStatus", "teamSize", "teamDescription",

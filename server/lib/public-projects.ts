@@ -34,13 +34,13 @@ export function publicProjectDetail(app: Application | null | undefined) {
  * A website or a video is given only when the stored value is a whole address
  * of the project's own (shared/ownAddress.ts), the rule the project's page
  * follows: free text, a bare host name and a shared file are each given as
- * null.
+ * null. The stored project type is not given: the column holds one of two
+ * values for every row, whether or not anybody at the project chose it.
  */
 export function federationProject(app: Application) {
   return {
     id: app.id,
     name: app.projectName,
-    projectType: app.projectType,
     location: app.location ?? null,
     country: app.country ?? null,
     websiteUrl: ownHttpUrl(app.websiteUrl),
