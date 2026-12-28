@@ -50,7 +50,7 @@ jobs:
       - name: The same build as last time, if the site is unchanged
         id: built
         if: startsWith(github.ref, 'refs/heads/walk/')
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: dist
           key: member-walk-${{ hashFiles('client/**', 'server/**', 'shared/**', 'vite.config.ts', 'pnpm-lock.yaml', 'scripts/build-server.mjs', 'scripts/vendorChunks.ts', 'scripts/precacheList.ts', 'scripts/prerender-blog.mjs') }}
