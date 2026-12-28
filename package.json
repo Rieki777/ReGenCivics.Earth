@@ -120,7 +120,7 @@
     "kokoro-js": "^1.2.1",
     "leaflet": "^1.9.4",
     "lru-cache": "^11.6.3",
-    "lucide-react": "^0.453.0",
+    "lucide-react": "^1.96.0",
     "mysql2": "^3.27.0",
     "nanoid": "^5.1.16",
     "pmtiles": "^4.5.0",
