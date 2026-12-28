@@ -274,7 +274,7 @@ export const VILLAGE_OS_OFFER = {
     lines: [
       "Village OS is free and open source. Host it on your own server, choose your settings and modules, and change any part of the code.",
       SETUP_GUIDE_NOTE,
-      "The software is free. You pay your own hosting provider, and setup needs a computer.",
+      "The software is free. You pay your own hosting provider, and setup needs a computer. Connect email early: until it works, nobody can reset a forgotten password.",
       "New modules you offer back to the shared Module Library get reviewed and can reach every village.",
       "The licence is AGPL-3.0. Use it and change it freely, and when other people use your changed version, share its code with them.",
       NO_SUPPORT_DESK_NOTE,
