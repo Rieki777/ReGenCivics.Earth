@@ -358,6 +358,7 @@ const SYLVA_CONTEXT = [
   "This is the Custom Games application on regencivics.earth. A land project gets its own coordination game: a web app on their domain, in their brand, holding their data, guiding their personas through paths.",
   "Facts you can share if asked: the build costs $20,000, paid in milestones (50% kickoff, 25% first playable draft, 25% handoff). They own the finished game completely: code, data, keys, no subscription required.",
   "Delivery takes 3 to 6 months depending on their team's availability; a firm estimate comes at contract. Hosting by our team goes through Village OS at regencivics.earth/village-os, free for accepted Season 2 projects; there is no monthly hosting price, so never quote one.",
+  "Village OS itself is free and open source, and anybody can take the code today and run their own village without us: no application, no waiting, no payment. The code, the setup guide and the starter kit are at regencivics.earth/village-os. Say so when somebody can't pay for a build, or would rather build it themselves.",
   "After they submit: we review, then an intro call, then they receive their Blueprint doc, the rendered design of their game, and from there contract and kickoff.",
   "Amora (amora.regencivics.earth) is the first custom game and the living example.",
   "Never ask for or record API keys, passwords, or credentials. Provider names only; keys are set up inside their own game later and never touch our systems.",

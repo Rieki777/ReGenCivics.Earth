@@ -387,7 +387,7 @@ export default function Land() {
                   <li><Link href={READINESS_HREF} className={landLink}>See the eight things the review checks</Link></li>
                   <li><Link href="/campaigns" className={landLink}>See example campaigns</Link></li>
                   <li><Link href="/create-campaign" className={landLink}>Already accepted? Start your campaign</Link></li>
-                  <li><Link href={VILLAGE_OS_PATH} className={landLink}>Get your Village OS</Link></li>
+                  <li><Link href={VILLAGE_OS_PATH} className={landLink}>Run your village on Village OS, free and open source</Link></li>
                 </ul>
               </CollapsibleSection>
             </AnimatedSection>

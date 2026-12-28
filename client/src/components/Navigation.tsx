@@ -373,6 +373,13 @@ export default function Navigation({ firstPaint = false }: { firstPaint?: boolea
                   <span className="text-lg mr-3">🗺️</span>
                   <span style={{ fontFamily: 'var(--font-accent)' }}>Custom Land Games</span>
                 </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="text-white hover:bg-[#7dd87d]/20 focus:bg-[#7dd87d]/20 cursor-pointer"
+                  onClick={() => window.location.href = '/village-os'}
+                >
+                  <span className="text-lg mr-3">🏡</span>
+                  <span style={{ fontFamily: 'var(--font-accent)' }}>Village OS, the open code</span>
+                </DropdownMenuItem>
                 <DropdownMenuSeparator className="bg-[#7dd87d]/20" />
                 <DropdownMenuItem
                   className="text-white hover:bg-[#7dd87d]/20 focus:bg-[#7dd87d]/20 cursor-pointer"

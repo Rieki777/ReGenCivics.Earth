@@ -25,6 +25,7 @@ import { getDb } from "./db";
 import { applications, users, villageOsRequests } from "../drizzle/schema";
 import {
   VILLAGE_OS_GUIDE_URL,
+  VILLAGE_OS_RELEASE,
   VILLAGE_OS_REPO_URL,
   VILLAGE_OS_SETUP_PROMPT_URL,
   VILLAGE_OS_STARTER_KIT_URL,
@@ -141,10 +142,12 @@ describe("village os: who may call what, before the database", () => {
 });
 
 describe("village os: the offer's two switches", () => {
-  it("both stay off while the env vars are unset", async () => {
-    const caller = appRouter.createCaller(makeCtx(null));
-    expect(await caller.villageOs.offer()).toEqual(CLOSED);
-    expect(await caller.villageOs.setupPrompt()).toEqual({ text: null });
+  it("with nothing set, as in production, the code is open and the membership link waits", async () => {
+    const offer = await appRouter.createCaller(makeCtx(null)).villageOs.offer();
+    expect(offer).toMatchObject({ showRepo: true, repoUrl: "https://github.com/ReGen-Civics/village-os", membershipUrl: null });
+    // Everything a village needs to start on its own, at one release.
+    expect(offer.starterKitUrl).toContain(`/v${VILLAGE_OS_RELEASE}/`);
+    expect(offer.guideUrl).toContain(`/v${VILLAGE_OS_RELEASE}/`);
   });
 
   it("the code, the starter kit and both guides show only when switched on, and all at once", () => {

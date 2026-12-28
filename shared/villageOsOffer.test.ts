@@ -118,7 +118,7 @@ describe("the self-host links and the setup prompt", () => {
   it("reads the setup prompt by commit, which cannot move the way a tag can", () => {
     expect(VILLAGE_OS_RELEASE_COMMIT).toMatch(/^[0-9a-f]{40}$/);
     expect(VILLAGE_OS_SETUP_PROMPT_RAW_URL).toBe(
-      `https://raw.githubusercontent.com/Rieki777/village-os/${VILLAGE_OS_RELEASE_COMMIT}/docs/FOUNDER_SETUP_PROMPT.md`,
+      `https://raw.githubusercontent.com/ReGen-Civics/village-os/${VILLAGE_OS_RELEASE_COMMIT}/docs/FOUNDER_SETUP_PROMPT.md`,
     );
   });
 
@@ -248,7 +248,7 @@ describe("the sentences the server serves only once the code link is on", () => 
   const o = VILLAGE_OS_OFFER;
 
   it("is the one note that sends a founder to the setup guide, which the page shows in both states", () => {
-    expect(VILLAGE_OS_NEEDS_CODE_LINK).toEqual([o.self.lines[1]]);
+    expect(VILLAGE_OS_NEEDS_CODE_LINK).toEqual([o.self.lines[1], o.self.lines[5]]);
     expect(o.self.lines[1]).toMatch(/^Give the setup guide to an AI assistant/);
     // It is not held back in every state. It is served once the switch is on.
     expect(Object.values(VILLAGE_OS_HELD_BACK).flat()).not.toContain(o.self.lines[1]);
@@ -256,7 +256,7 @@ describe("the sentences the server serves only once the code link is on", () => 
   });
 
   it("servedLinesWithoutCode drops it and the held-back sentences, and nothing else", () => {
-    expect(servedLinesWithoutCode(o.self.lines)).toEqual([o.self.lines[0], o.self.lines[2], o.self.lines[3]]);
+    expect(servedLinesWithoutCode(o.self.lines)).toEqual([o.self.lines[0], ...o.self.lines.slice(2, 5)]);
     for (const lines of [o.hosted.lines, o.custom.lines, o.facts, o.circle.lines]) {
       expect(servedLinesWithoutCode(lines)).toEqual(servedLines(lines));
     }

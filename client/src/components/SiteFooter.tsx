@@ -232,6 +232,11 @@ export default function SiteFooter() {
                   Bionomics
                 </Link>
               </li>
+              <li>
+                <Link href="/village-os" className="text-white/60 hover:text-white transition-colors text-xs py-2.5 inline-block min-h-[44px] flex items-center">
+                  Village OS
+                </Link>
+              </li>
             </ul>
           </div>
 

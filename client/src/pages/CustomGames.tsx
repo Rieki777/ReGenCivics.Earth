@@ -408,6 +408,10 @@ const FAQS: { q: string; a: string }[] = [
     q: "What do we host it on?",
     a: "Your own accounts: your domain, your hosting, your database. We hand you the checklist and walk your admin through it. Accepted Season 2 projects can also ask us to host their village through Village OS, at regencivics.earth/village-os.",
   },
+  {
+    q: "Can we build it ourselves, without you?",
+    a: "Yes, today. Village OS is free and open source. Take the code, the setup guide and the starter kit at regencivics.earth/village-os, and start on your own. You need no application and no help from us.",
+  },
 ];
 
 // JSON-LD Service schema for search.
@@ -978,8 +982,9 @@ export default function CustomGames() {
               </div>
 
               <p className="mt-6 text-white/75 leading-relaxed">
-                Hosting: accepted Season 2 projects can ask us to host their
-                village through Village OS.{" "}
+                Rather build it yourselves? Village OS is free and open source:
+                take the code and start today, with no help from us. Accepted
+                Season 2 projects can also ask us to host their village.{" "}
                 <Link href={VILLAGE_OS_PATH} className="inline-flex items-center gap-1 font-semibold text-[#7dd87d] underline underline-offset-4 hover:text-[#a8e6a8]">
                   {VILLAGE_OS_OFFER.board.link}
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />

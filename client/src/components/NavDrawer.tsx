@@ -341,6 +341,19 @@ export default function NavDrawer({
                     <span className="text-lg">🗺️</span>
                     Custom Land Games
                   </Link>
+                  <Link
+                    href="/village-os"
+                    className={`flex items-center gap-2 px-4 py-3 pl-10 rounded-xl transition-all ${
+                      location === '/village-os'
+                        ? 'bg-[#7dd87d] text-[#1a472a]'
+                        : 'text-white/70 hover:bg-[#7dd87d]/20 hover:text-white'
+                    }`}
+                    style={{ fontFamily: 'var(--font-accent)' }}
+                    onClick={() => setMobileMenuOpen(false)}
+                  >
+                    <span className="text-lg">🏡</span>
+                    Village OS, the open code
+                  </Link>
                   <div className="mx-10 my-1 border-t border-[#7dd87d]/20" />
                   <Link
                     href="/profile"

@@ -233,12 +233,12 @@ describe("/village-os and the code link switch", () => {
     expect(text).not.toContain(o.selfGuideHint);
     expect(node(c)).not.toHaveProperty("codeRepository");
     // No note sends a reader to a setup guide these words do not give.
-    expect(VILLAGE_OS_NEEDS_CODE_LINK).toEqual([o.self.lines[1]]);
+    expect(VILLAGE_OS_NEEDS_CODE_LINK).toEqual([o.self.lines[1], o.self.lines[5]]);
     expect(o.self.lines[1]).toMatch(/^Give the setup guide to an AI assistant/);
     expect(text).not.toContain(escapeHtml(o.self.lines[1]));
     expect(all).not.toMatch(/setup guide/i);
     // The card keeps its other three notes, in the page's order.
-    expect(servedLinesWithoutCode(o.self.lines)).toEqual([o.self.lines[0], o.self.lines[2], o.self.lines[3]]);
+    expect(servedLinesWithoutCode(o.self.lines)).toEqual([o.self.lines[0], ...o.self.lines.slice(2, 5)]);
     for (const line of servedLinesWithoutCode(o.self.lines)) expect(text, line).toContain(`<li>${escapeHtml(line)}</li>`);
   });
 
@@ -285,13 +285,14 @@ describe("/village-os and the code link switch", () => {
 
   it("reads the switch where the page's own query reads it: the environment", async () => {
     try {
-      vi.stubEnv("VILLAGE_OS_SHOW_REPO", "1");
+      // Unset, as production has it: the code is open (ADR-103).
+      vi.stubEnv("VILLAGE_OS_SHOW_REPO", "");
       vi.resetModules();
       const opened = await (await import("./_core/crawler-content")).resolveCrawlerContent("/village-os");
       expect(node(opened!).codeRepository).toBe(VILLAGE_OS_REPO_URL);
       expect(words(opened!)).toContain(`<a href="${VILLAGE_OS_REPO_URL}">${o.selfButton}</a>`);
 
-      vi.stubEnv("VILLAGE_OS_SHOW_REPO", "");
+      vi.stubEnv("VILLAGE_OS_SHOW_REPO", "0");
       vi.resetModules();
       const closed = await (await import("./_core/crawler-content")).resolveCrawlerContent("/village-os");
       expect(node(closed!)).not.toHaveProperty("codeRepository");
@@ -595,13 +596,13 @@ describe("/village-os/host and the code link switch", () => {
 
   it("reads the switch where the page's own query reads it: the environment", async () => {
     try {
-      vi.stubEnv("VILLAGE_OS_SHOW_REPO", "1");
+      vi.stubEnv("VILLAGE_OS_SHOW_REPO", "");
       vi.resetModules();
       const opened = await (await import("./_core/crawler-content")).resolveCrawlerContent("/village-os/host");
       expect(words(opened!)).toMatch(RUN_TODAY);
       expect(words(opened!)).toContain(`<a href="/village-os">${o.self.title}</a>`);
 
-      vi.stubEnv("VILLAGE_OS_SHOW_REPO", "");
+      vi.stubEnv("VILLAGE_OS_SHOW_REPO", "0");
       vi.resetModules();
       const closed = await (await import("./_core/crawler-content")).resolveCrawlerContent("/village-os/host");
       expect(everything(closed!)).not.toMatch(RUN_TODAY);

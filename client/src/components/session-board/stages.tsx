@@ -43,6 +43,7 @@ import {
   AMORA_VILLAGE_URL,
   VILLAGE_OS_OFFER,
   VILLAGE_OS_PATH,
+  VILLAGE_OS_REPO_URL,
 } from "@shared/villageOsOffer";
 import { dictationSupported } from "@/components/admin/dictation";
 import { trpc } from "@/lib/trpc";
@@ -591,9 +592,10 @@ export function VillageOS({ stages, index }: StageProps) {
 export function Together({ board, stages, index, facilitator, mine, actions, week }: StageProps) {
   const c = TOGETHER_COPY;
   // The repo's address follows the same switch as /village-os (VILLAGE_OS_SHOW_REPO,
-  // ADR-69): until it is on, the panel points to the front door instead.
+  // ADR-103): it shows unless the server says the switch is off, and then the
+  // panel points to the front door instead.
   const offer = trpc.villageOs.offer.useQuery(undefined, { staleTime: 5 * 60 * 1000, refetchOnWindowFocus: false, retry: false });
-  const repoUrl = offer.data?.showRepo && offer.data.repoUrl?.startsWith("https://") ? offer.data.repoUrl : null;
+  const repoUrl = !offer.data ? VILLAGE_OS_REPO_URL : offer.data.showRepo && offer.data.repoUrl?.startsWith("https://") ? offer.data.repoUrl : null;
   const people = board.offerPeople;
   return (
     <>

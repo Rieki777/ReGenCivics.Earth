@@ -28,22 +28,30 @@ import { JOIN_URL } from "@shared/sessionLinks";
 import {
   AMORA_VILLAGE_URL,
   CORE_DONATE_PAGE_URL,
+  VILLAGE_OS_GUIDE_URL,
   VILLAGE_OS_HEAD,
   VILLAGE_OS_HOST_PATH,
   VILLAGE_OS_OFFER,
+  VILLAGE_OS_REPO_URL,
+  VILLAGE_OS_SETUP_PROMPT_URL,
+  VILLAGE_OS_STARTER_KIT_URL,
   zeffyFormPageUrl,
   type OfferCard,
 } from "@shared/villageOsOffer";
 
 const display = { fontFamily: "var(--font-display)" } as const;
 
-/** Both switches off: what the page shows while loading and until each one opens. */
-const OFFER_CLOSED = {
-  showRepo: false,
-  repoUrl: null,
-  starterKitUrl: null,
-  guideUrl: null,
-  setupPromptUrl: null,
+/**
+ * What the page shows until the server has said how its two switches stand:
+ * the code is open, which is how it stands (ADR-103), so nobody on a slow
+ * line reads that it opens soon. The membership link waits for its own yes.
+ */
+const OFFER_UNTIL_READ = {
+  showRepo: true,
+  repoUrl: VILLAGE_OS_REPO_URL,
+  starterKitUrl: VILLAGE_OS_STARTER_KIT_URL,
+  guideUrl: VILLAGE_OS_GUIDE_URL,
+  setupPromptUrl: VILLAGE_OS_SETUP_PROMPT_URL,
   membershipUrl: null,
 } as const;
 
@@ -260,7 +268,7 @@ function DonateControl() {
 
 export default function VillageOs() {
   const offerQuery = trpc.villageOs.offer.useQuery(undefined, { staleTime: 5 * 60_000 });
-  const offer = offerQuery.data ?? OFFER_CLOSED;
+  const offer = offerQuery.data ?? OFFER_UNTIL_READ;
   const repoUrl = offer.showRepo ? httpsOnly(offer.repoUrl) : null;
   const membershipUrl = httpsOnly(offer.membershipUrl);
   // The join link itself says so too, once both kinds of call are paused.

@@ -3494,10 +3494,11 @@ export const STORIES: Record<string, Story> = {
     },
   },
 
-  /** /village-os with both offer switches off, which is how the page ships. */
+  /** /village-os as it ships: the code, the setup guide and the starter kit open (ADR-103), membership waiting. */
   "village-os": {
     title: "/village-os: Start your own game",
     setup: () => {
+      mockData["villageOs.setupPrompt"] = { text: "I am a community founder. I want to run my own village on Village OS." };
       mockData["churchDonations.zeffyEnabled"] = {
         enabled: true,
         embedUrl: "https://www.zeffy.com/en-US/embed/donation-form/donation-312",

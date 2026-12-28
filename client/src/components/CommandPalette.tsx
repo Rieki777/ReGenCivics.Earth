@@ -43,6 +43,7 @@ const PAGES: PageEntry[] = [
   { label: "Bounties", description: "Earn $ReGen for real work", href: "/bounties", icon: <Sparkles className="w-4 h-4 text-[#7dd87d]" />, group: "Play" },
   { label: "Crowd Pool Campaigns", description: "Browse land project campaigns", href: "/campaigns", icon: <Users className="w-4 h-4 text-[#7dd87d]" />, group: "Play" },
   { label: "Schedule", description: "Book a call or join a session", href: "/schedule", icon: <Calendar className="w-4 h-4 text-[#7dd87d]" />, group: "Play" },
+  { label: "Village OS", description: "Take the code and run your own village, free and open source", href: "/village-os", icon: <Layers className="w-4 h-4 text-[#7dd87d]" />, group: "Play", keywords: "village os open source code github self host download starter kit software" },
   // Community
   { label: "Community Forum", description: "Join the discussion", href: "/community", icon: <MessageCircle className="w-4 h-4 text-[#7dd87d]" />, group: "Community" },
   { label: "Blog", description: "Learn about regeneration", href: "/blog", icon: <BookOpen className="w-4 h-4 text-amber-400" />, group: "Community" },

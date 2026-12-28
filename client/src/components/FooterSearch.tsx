@@ -50,6 +50,7 @@ const searchItems: { group: string; items: SearchItem[] }[] = [
   {
     group: "Game & Tools",
     items: [
+      { label: "Village OS", href: "/village-os", keywords: "village os open source code github self host run your own village software starter kit", icon: <Leaf className="w-4 h-4" /> },
       { label: "Start Questing", href: "/quest", keywords: "quest mission task earn tokens", icon: <Scroll className="w-4 h-4" /> },
       { label: "Bounties", href: "/bounties", keywords: "bounty task earn tokens work reward", icon: <Coins className="w-4 h-4" /> },
       { label: "Crowd Pooling", href: "/crowd-pooling", keywords: "crowd pool calculator contribute", icon: <Coins className="w-4 h-4" /> },

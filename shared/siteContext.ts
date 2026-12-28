@@ -121,6 +121,16 @@ export const SITE_CANONICAL_PAGES: readonly SitePage[] = [
     description: "Custom regenerative games overview.",
   },
   {
+    path: "/village-os",
+    title: "Village OS",
+    description: "Village OS, free and open source software for running a village. Anybody can take the code, the setup guide and the starter kit here and start on their own.",
+  },
+  {
+    path: "/village-os/host",
+    title: "Ask us to host your village",
+    description: "The hosting request, for accepted Season 2 projects.",
+  },
+  {
     path: "/custom-games/apply",
     title: "Custom games apply",
     description: "Apply to build a custom game on the ReGen stack.",

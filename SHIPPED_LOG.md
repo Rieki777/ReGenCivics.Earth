@@ -13,6 +13,12 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-28 (hub): Village OS is open for any village to take
+
+- **/village-os** links to the code on the ReGen Civics GitHub, the setup guide and the starter kit at release 1.7.0. It said "open here soon" since October. The words say that running it yourself needs no application and no help from us, name the licence (AGPL-3.0), and say there is no support desk. ADR-103.
+- **The rest of the site says it too**: both menus, both searches, the footer, Custom Games (with a question of its own), the Land page, the Week 2 board, the tools library (migration 0314), `llms.txt`, and what Sylva and the admin assistants tell people.
+- **The switch** (`VILLAGE_OS_SHOW_REPO`) is open unless it is "0".
+
 ## 2026-12-26 (hub): a new project's forum thread follows the map's list
 
 - **The thread an approval writes** is open to everybody, and it now says what the map says about money: a project's funding needs, and where its money comes from only when it applied after the form said so (ADR-102). It leads to a project's own website, and never to a file somebody sent with the application.

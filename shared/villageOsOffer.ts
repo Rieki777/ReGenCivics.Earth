@@ -14,8 +14,9 @@
  *     founders circles CORE is starting. The membership sentence and button
  *     stay off until the Legal session rules (`VILLAGE_OS_MEMBERSHIP_URL`
  *     unset). Nothing on the hosting card mentions giving.
- *   - The code link waits for the Village OS repo's security cleanup
- *     (`VILLAGE_OS_SHOW_REPO` unset).
+ *   - The code is open to everybody since 2026-12-28 (Rye, ADR-103): the
+ *     links show unless `VILLAGE_OS_SHOW_REPO` is "0". Running it yourself
+ *     needs nothing from us, and the words say so.
  *
  * Every surface that describes the offer reads its words from here: the
  * /village-os page, the hosting request at /village-os/host, the last stage of
@@ -34,29 +35,29 @@ export const HOSTING_DEPENDS_ON_GIFT = false as const;
 
 export const VILLAGE_OS_PATH = "/village-os";
 export const VILLAGE_OS_HOST_PATH = "/village-os/host";
-export const VILLAGE_OS_REPO_URL = "https://github.com/Rieki777/village-os";
+export const VILLAGE_OS_REPO_URL = "https://github.com/ReGen-Civics/village-os";
 /**
  * The Village OS release the "Run it yourself" card points at, so the setup
  * guide, the starter kit and the image a founder gets all match. Bump it with
  * each release; every link below follows.
  */
-export const VILLAGE_OS_RELEASE = "1.2.0";
+export const VILLAGE_OS_RELEASE = "1.7.0";
 /**
- * The commit tag v1.2.0 points at. The setup prompt goes into an AI assistant
+ * The commit tag v1.7.0 points at. The setup prompt goes into an AI assistant
  * that can run commands on a founder's computer, so the server reads it by
  * commit, which no one can move the way a tag can: the words a founder pastes
  * are the ones reviewed for this release. Those words then send the assistant
  * to the repo's current guides (AGENTS.md and START_HERE.md on main) and its
  * latest release, which the Village OS lane keeps; the pin covers the pasted
  * text, not what the assistant reads next. Bump with the release:
- * `git ls-remote https://github.com/Rieki777/village-os.git "refs/tags/v<release>^{}"`.
+ * `git ls-remote https://github.com/ReGen-Civics/village-os.git "refs/tags/v<release>^{}"`.
  */
-export const VILLAGE_OS_RELEASE_COMMIT = "cfaa41feeb3f83a30e527cdcbaa40d4abcf6b053";
+export const VILLAGE_OS_RELEASE_COMMIT = "922a729799e8e21468702832d6277681da65fd68";
 export const VILLAGE_OS_STARTER_KIT_URL = `${VILLAGE_OS_REPO_URL}/releases/download/v${VILLAGE_OS_RELEASE}/village-os-starter-${VILLAGE_OS_RELEASE}.zip`;
 /** The step-by-step guide for a person. */
 export const VILLAGE_OS_GUIDE_URL = `${VILLAGE_OS_REPO_URL}/blob/v${VILLAGE_OS_RELEASE}/START_HERE.md`;
 /** The setup prompt for a founder's own AI assistant: the raw file the server reads, and its page for people. */
-export const VILLAGE_OS_SETUP_PROMPT_RAW_URL = `https://raw.githubusercontent.com/Rieki777/village-os/${VILLAGE_OS_RELEASE_COMMIT}/docs/FOUNDER_SETUP_PROMPT.md`;
+export const VILLAGE_OS_SETUP_PROMPT_RAW_URL = `https://raw.githubusercontent.com/ReGen-Civics/village-os/${VILLAGE_OS_RELEASE_COMMIT}/docs/FOUNDER_SETUP_PROMPT.md`;
 export const VILLAGE_OS_SETUP_PROMPT_URL = `${VILLAGE_OS_REPO_URL}/blob/v${VILLAGE_OS_RELEASE}/docs/FOUNDER_SETUP_PROMPT.md`;
 /** A setup prompt longer than this is refused rather than cut short. */
 export const SETUP_PROMPT_MAX_CHARS = 20_000;
@@ -173,13 +174,16 @@ const CODE_OPENS_SOON_LINE = "The code, the setup guide and the starter kit open
 const SETUP_GUIDE_NOTE =
   "Give the setup guide to an AI assistant that can run commands on your computer and it walks you through each step. If you're technical, follow it yourself.";
 
+/** Where a founder who runs it themselves turns. It names the project's page, so it is served with the links. */
+const NO_SUPPORT_DESK_NOTE =
+  "There is no support desk. The guides and your own AI assistant take you through it, and the project's page on GitHub is where to report a problem.";
+
 /**
  * What /village-os says about the software's languages, under "Good to know".
- * Village OS can be read in Spanish as well as English now, so this sentence
- * is due new words, and the hosting consent below, which says the same, is
- * worded with it.
+ * It said English only until 2026-12-28, and so did the hosting consent below;
+ * the words follow Village OS's own START_HERE.md at the pinned release.
  */
-const LANGUAGE_FACT = "The software is in English today.";
+const LANGUAGE_FACT = "The software reads in English and Spanish. Much of the Spanish still waits for a native speaker's review.";
 
 /**
  * Who hosts a village, as the pages say it today: the hosting card twice and
@@ -241,7 +245,7 @@ export const VILLAGE_OS_OFFER = {
   title: "Get your Village OS",
   heroTitle: "Start your own game",
   lede:
-    "Village OS is an open-source, infinitely customizable foundation, with an open library of modules we openly share for how we create our Games. The Game includes a Game Guide. Amora runs on it today.",
+    "Village OS is an open-source, infinitely customizable foundation, with an open library of modules we openly share for how we create our Games. The Game includes a Game Guide. Amora runs on it today, and the code is open to every village: take it and start building yours.",
   amoraLine: "See a village running on it at amora.regencivics.earth.",
   /**
    * The four modules Village OS ships with and will not let a village switch
@@ -266,15 +270,17 @@ export const VILLAGE_OS_OFFER = {
     path: "Build it",
     title: "Run it yourself",
     tag: "Free and open source",
-    blurb: "Host it on your own server, and change any part of the code.",
+    blurb: "Take the code and start today. You need no application, no invitation and no help from us.",
     lines: [
       "Village OS is free and open source. Host it on your own server, choose your settings and modules, and change any part of the code.",
       SETUP_GUIDE_NOTE,
       "The software is free. You pay your own hosting provider, and setup needs a computer.",
       "New modules you offer back to the shared Module Library get reviewed and can reach every village.",
+      "The licence is AGPL-3.0. Use it and change it freely, and when other people use your changed version, share its code with them.",
+      NO_SUPPORT_DESK_NOTE,
     ],
   } satisfies OfferCard,
-  selfButton: "See the code",
+  selfButton: "Get the code",
   selfCopyGuide: "Copy the setup guide",
   selfCopied: "Copied. Paste it into an AI assistant that can run commands on your computer, such as Claude Code.",
   selfCopyFailed: "Copying didn't work in this browser. Open the setup guide and copy it from there.",
@@ -413,7 +419,7 @@ export const VILLAGE_OS_OFFER = {
   board: {
     title: "Get your Village OS",
     lede: "Amora runs its village on Village OS. Your project can too. Pick the way that fits your team.",
-    selfLine: "Free and open source. Host it yourself, with your own AI assistant as your guide.",
+    selfLine: "Free, open source and open to every village. Host it yourself, with your own AI assistant as your guide.",
     hostedLine: "Free for accepted Season 2 projects. We host it and draft your first version with you.",
     link: "regencivics.earth/village-os",
   },
@@ -425,7 +431,7 @@ export const VILLAGE_OS_OFFER = {
  * switches (server/crawler-village-os.test.ts holds each one out):
  *
  *   - `codeOpensSoon`: the line that says the code is still to open.
- *   - `languages`: the sentence that says the software is in English.
+ *   - `languages`: the sentence on which languages the software reads in.
  *   - `whoHosts`: the three sentences that say who runs a hosted village,
  *     and do not name the same host: the hosting card's blurb and first note,
  *     and the line in the weekly support section.
@@ -460,7 +466,7 @@ export function servedLines(lines: readonly string[]): string[] {
  * each speaks of something that switch opens. The page shows them in both
  * states, with its own line about what opens soon beside them.
  */
-export const VILLAGE_OS_NEEDS_CODE_LINK: readonly string[] = [SETUP_GUIDE_NOTE];
+export const VILLAGE_OS_NEEDS_CODE_LINK: readonly string[] = [SETUP_GUIDE_NOTE, NO_SUPPORT_DESK_NOTE];
 
 /** servedLines while the code link switch is off: without the sentences that need it on. */
 export function servedLinesWithoutCode(lines: readonly string[]): string[] {
@@ -593,7 +599,7 @@ export function draftConsentOf(stored: number | null | undefined): DraftConsent 
   return stored >= 2 ? "everything" : "application";
 }
 export const CONSENT_HOSTING_LINE =
-  "I understand the ReGen Civics team can read the settings and keys my village stores, that its data is kept with Railway in the United States, and that the software is in English today.";
+  "I understand the ReGen Civics team can read the settings and keys my village stores, and that its data is kept with Railway in the United States.";
 
 /* ---------------------------------------------------- the first draft */
 

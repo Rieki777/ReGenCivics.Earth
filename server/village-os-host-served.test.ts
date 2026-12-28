@@ -53,7 +53,7 @@ beforeAll(async () => {
   vi.stubEnv("VILLAGE_OS_MEMBERSHIP_URL", "");
 
   for (const state of ["off", "on"] as const) {
-    vi.stubEnv("VILLAGE_OS_SHOW_REPO", state === "on" ? "1" : "");
+    vi.stubEnv("VILLAGE_OS_SHOW_REPO", state === "on" ? "" : "0");
     vi.resetModules();
     const { serveStatic } = await import("./_core/vite");
     const app = express();

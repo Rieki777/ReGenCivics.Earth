@@ -261,13 +261,14 @@ export const ENV = {
   // (cleanCrewDoorUrl in shared/shipCrew.ts).
   piratesVillageUrl: process.env.PIRATES_VILLAGE_URL ?? "",
 
-  // Get your Village OS (/village-os, ADR-69). Both default off.
-  //  - VILLAGE_OS_SHOW_REPO "1"/"true" shows the "See the code" link, once the
-  //    Village OS repo's security cleanup has landed.
+  // Get your Village OS (/village-os, ADR-69).
+  //  - The code link, the setup guide and the starter kit show since
+  //    2026-12-28 (Rye: villages can take the code and start on their own,
+  //    ADR-103). VILLAGE_OS_SHOW_REPO "0"/"false"/"off" hides them again.
   //  - VILLAGE_OS_MEMBERSHIP_URL is the page where someone sets up a recurring
   //    gift to CORE. The membership button stays hidden until the Legal session
   //    rules and this is set, and only a clean https URL is ever shown
   //    (villageOsOfferFlags in server/routes/villageOs.ts).
-  villageOsShowRepo: /^(1|true)$/i.test(process.env.VILLAGE_OS_SHOW_REPO ?? ""),
+  villageOsShowRepo: !/^(0|false|off)$/i.test((process.env.VILLAGE_OS_SHOW_REPO ?? "").trim()),
   villageOsMembershipUrl: process.env.VILLAGE_OS_MEMBERSHIP_URL ?? "",
 };
