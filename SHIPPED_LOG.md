@@ -17,6 +17,7 @@ Add new entries to the top. Format per entry:
 
 - **The thread an approval writes** is open to everybody, and it now says what the map says about money: a project's funding needs, and where its money comes from only when it applied after the form said so (ADR-102). It leads to a project's own website, and never to a file somebody sent with the application.
 - `scripts/backfill-forum-threads.mjs`, which is obsolete, no longer writes either.
+- **The eight threads written on 2 September** follow the same list (migration 0313, words only, applied on 2026-12-28 with Rye's yes). What a project needs stayed in them.
 
 ## 2026-12-26 (hub): the Village profile's open findings, a wider hosting consent, and funding needs on the map
 
