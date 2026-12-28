@@ -685,7 +685,7 @@ function HostingForm({
           <TextField
             field="language"
             label="Your village's main language"
-            hint="The software is in English today."
+            hint="The software reads in English and Spanish."
             value={language}
             onChange={setLanguage}
             maxLength={40}
@@ -693,8 +693,8 @@ function HostingForm({
           />
           <TextField
             field="memberWord"
-            label="What members are called"
-            hint="Like members, neighbors or villagers."
+            label="What one member is called"
+            hint="One person, like neighbor or villager."
             value={memberWord}
             onChange={setMemberWord}
             maxLength={40}

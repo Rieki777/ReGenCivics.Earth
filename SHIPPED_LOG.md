@@ -13,6 +13,13 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-28 (hub): a village's first draft carries what the project already told us
+
+- **Why**: a dry run of the first outside hosting request, from its application to a launched village on a local copy of Village OS 1.7.0. The two forms gave the village file six lines and dropped the rest.
+- **The draft now brings** how the land is held and its size, the name of their gratitude or credits, and their own domain, which the profile used to refuse. Shared links lose their tracking tags.
+- **The purpose** is written from the draft and never kept as it stands: single answers put together can pass Village OS's length check without being anybody's purpose.
+- **Clearer questions**: the hosting form asks what ONE member is called (Village OS writes "as a ..."), and a role held by "a being" says it isn't a person.
+
 ## 2026-12-28 (hub): Village OS is open for any village to take
 
 - **/village-os** links to the code on the ReGen Civics GitHub, the setup guide and the starter kit at release 1.7.0. It said "open here soon" since October. The words say that running it yourself needs no application and no help from us, name the licence (AGPL-3.0), and say there is no support desk. ADR-103.

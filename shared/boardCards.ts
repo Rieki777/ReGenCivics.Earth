@@ -78,7 +78,7 @@ export const CARD_TEXT_MAX = 1000;
 export const HELD_BY = [
   { key: "team", label: "Someone on our team holds it", short: "Held by" },
   { key: "open", label: "Open, an invitation", short: "Open" },
-  { key: "being", label: "A being holds it, with someone speaking for it", short: "Held by a being" },
+  { key: "being", label: "A being that isn't a person holds it, like a spring, with someone speaking for it", short: "Held by a being" },
 ] as const;
 export type HeldBy = (typeof HELD_BY)[number]["key"];
 

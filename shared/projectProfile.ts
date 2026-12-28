@@ -59,6 +59,8 @@ export type ProfileApplication = {
   latitude: number | null;
   intendedPeopleCount: number | null;
   status: string;
+  landStatus?: string | null;
+  projectSizeHectares?: number | null;
 };
 
 /** The hosting request's fields the profile reads, when there is one. */
@@ -68,6 +70,10 @@ export type ProfileRequest = {
   memberWord: string | null;
   timeZone: string | null;
   preferredAddress: string | null;
+  /** A domain the project owns already. It wins over the name they'd like under ours. */
+  ownDomain?: string | null;
+  /** What their gratitude or credits are called. */
+  currencyName?: string | null;
 };
 
 /** One week's board, as far as this project is on it. */
@@ -244,6 +250,29 @@ export function purposeDraft(src: ProfileSources, view: ProjectView, card: Villa
 
 type Suggestion = { value: unknown; from: string } | null;
 
+/** How the application says a project holds its land. "seeking" is also what the form writes when nobody chose, so it says nothing. */
+const LAND_HELD: Readonly<Record<string, string>> = {
+  owned: "We own the land",
+  leased: "We lease the land",
+  committed: "The land is committed to us",
+};
+
+/** An answer without the tracking tags a shared link brings along (utm_source and the like). */
+export function withoutTracking(text: string): string {
+  return text.replace(/https?:\/\/[^\s<>"]+/g, (raw) => {
+    try {
+      const url = new URL(raw);
+      const tags = [...url.searchParams.keys()].filter((k) => /^(utm_\w+|fbclid|gclid|igsh|mc_[ce]id)$/i.test(k));
+      if (!tags.length) return raw;
+      for (const k of tags) url.searchParams.delete(k);
+      const left = url.toString();
+      return url.pathname === "/" && !url.search ? left.replace(/\/$/, "") : left;
+    } catch {
+      return raw;
+    }
+  });
+}
+
 function suggestionFor(d: VillageDecision, src: ProfileSources, view: ProjectView, card: VillageOsCard, weeks: number[]): Suggestion {
   const app = src.application;
   const req = src.request;
@@ -286,17 +315,24 @@ function suggestionFor(d: VillageDecision, src: ProfileSources, view: ProjectVie
       return d2.together.length || d2.how || d2.agreement ? { value: { decisions: d2 }, from: boards } : null;
     }
     case "membership.entry":
-      return card.entry ? { value: card.entry, from: boards } : null;
+      return card.entry ? { value: withoutTracking(card.entry), from: boards } : null;
     case "membership.rite":
       return clean(view.rite.latest) ? { value: clean(view.rite.latest), from: boards } : null;
     case "quests.first":
       return card.quests.length ? { value: { quests: card.quests }, from: boards } : null;
     case "modules.on":
-      return { value: suggestedModules(view, card), from: "From your answers so far" };
+      return { value: suggestedModules(view, card), from: weeks.length ? "From your answers so far" : "What most villages start with" };
+    case "quests.tokenName":
+      return fromReq(req?.currencyName);
+    case "legal.land": {
+      const held = LAND_HELD[app.landStatus ?? ""];
+      const ha = app.projectSizeHectares;
+      return held ? { value: `${held}${ha && ha > 0 ? `, ${ha.toLocaleString("en-US")} ${ha === 1 ? "hectare" : "hectares"}` : ""}.`, from: "From your application" } : null;
+    }
     case "network.tools":
       return src.tools.length ? { value: { tools: [...src.tools] }, from: "From your application's tools" } : null;
     case "launch.address":
-      return fromReq(req?.preferredAddress);
+      return fromReq(req?.ownDomain) ?? fromReq(req?.preferredAddress);
     default:
       return null;
   }
@@ -430,7 +466,9 @@ export function buildProfile(src: ProfileSources): VillageProfile {
       key: d.key,
       suggestion,
       stamp: suggestion != null ? stampOf(suggestion) : null,
-      keepable: suggestion != null && (d.kind === "block" || checkAnswer(d, suggestion).ok),
+      // The purpose is a draft put together from single answers. It can be long enough for
+      // Village OS and still not be anybody's purpose, so it is written from and never kept as it stands.
+      keepable: suggestion != null && d.format !== "purpose" && (d.kind === "block" || checkAnswer(d, suggestion).ok),
       from: s?.from ?? null,
       suggestionLines: suggestion != null ? decisionLines(d, suggestion) : [],
     };
@@ -499,10 +537,11 @@ export const PROFILE_REFUSALS = {
   option: "Pick one of the choices.",
   nothingToConfirm: "There's nothing here to keep yet.",
   moved: "This changed while you were reading. Look again, then keep it.",
+  draft: "This is a first draft. Write your own from it, then save that.",
   blanks: "Fill in each ___ first, then save it as your own.",
   purposeShort: `Village OS asks for at least ${PURPOSE_MIN_WORDS} words. Add a little more to each part.`,
   founders: "Village OS's launch vote needs at least three founders. Write each name on its own line.",
-  address: "Use small letters, digits and hyphens, with no hyphen at either end.",
+  address: "Use small letters, digits and hyphens, like greengulch, or your whole domain, like greengulch.org.",
   currency: "Use the three-letter code, like USD, EUR or CRC.",
   timezone: "Use a timezone name like America/Costa_Rica or Europe/Lisbon.",
   moduleNeeds: "Tick \"{needs}\" too. \"{module}\" runs on it.",
@@ -546,8 +585,9 @@ export function checkAnswer(d: VillageDecision, raw: unknown): CheckedAnswer {
       if (text.length > (d.max ?? 300)) return { ok: false, message: PROFILE_REFUSALS.tooLong };
       switch (d.format) {
         case "address": {
-          const a = text.toLowerCase();
-          return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(a) ? { ok: true, value: a } : { ok: false, message: PROFILE_REFUSALS.address };
+          // A name, or a whole domain; pasted from the browser's bar it may bring https:// and a slash.
+          const a = text.toLowerCase().replace(/^https?:\/\//, "").replace(/\/+$/, "");
+          return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/.test(a) ? { ok: true, value: a } : { ok: false, message: PROFILE_REFUSALS.address };
         }
         case "currency": {
           const c = text.toUpperCase();

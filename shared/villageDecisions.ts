@@ -218,7 +218,7 @@ export const VILLAGE_DECISIONS: readonly VillageDecision[] = [
   { key: "network.tools", module: "network", title: "Tools you already use", kind: "block", changedOn: "application", villageOs: "tools", lands: "note", weeks: [1, 7], default: null, blocksLaunch: false },
 
   // Going live
-  { key: "launch.address", module: "launch", title: "The web address you'd like", hint: "Small letters, digits and hyphens.", kind: "text", max: 63, format: "address", villageOs: "domain", lands: "note", weeks: [13], default: null, blocksLaunch: false },
+  { key: "launch.address", module: "launch", title: "The web address you'd like", hint: "A name like greengulch, or a domain you own, like greengulch.org.", kind: "text", max: 253, format: "address", villageOs: "domain", lands: "note", weeks: [13], default: null, blocksLaunch: false },
 ];
 
 const BY_KEY = new Map(VILLAGE_DECISIONS.map((d) => [d.key, d]));

@@ -149,6 +149,8 @@ async function readApplication(db: Db, applicationId: number): Promise<AppRow | 
       vision: applications.vision,
       latitude: applications.latitude,
       intendedPeopleCount: applications.intendedPeopleCount,
+      landStatus: applications.landStatus,
+      projectSizeHectares: applications.projectSizeHectares,
       status: applications.status,
       season: applications.season,
     })
@@ -169,6 +171,8 @@ async function readRequest(db: Db, applicationId: number): Promise<ProfileReques
       memberWord: villageOsRequests.memberWord,
       timeZone: villageOsRequests.timeZone,
       preferredAddress: villageOsRequests.preferredAddress,
+      ownDomain: villageOsRequests.ownDomain,
+      currencyName: villageOsRequests.currencyName,
     })
     .from(villageOsRequests)
     .where(eq(villageOsRequests.applicationId, applicationId))
@@ -438,6 +442,7 @@ export async function confirmDecision(
   const state = read.profile.decisions.find((x) => x.key === d.key);
   if (!state || state.suggestion == null) throw new TRPCError({ code: "BAD_REQUEST", message: PROFILE_REFUSALS.nothingToConfirm });
   if (state.stamp !== opts.seen) throw new TRPCError({ code: "CONFLICT", message: PROFILE_REFUSALS.moved });
+  if (d.format === "purpose") throw new TRPCError({ code: "BAD_REQUEST", message: PROFILE_REFUSALS.draft });
   let value: unknown = state.suggestion;
   if (d.kind !== "block") {
     const checked = checkAnswer(d, state.suggestion);

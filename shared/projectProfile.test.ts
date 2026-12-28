@@ -14,6 +14,7 @@ import {
   decisionLines,
   mergedRows,
   stampOf,
+  withoutTracking,
   PROFILE_REFUSALS,
   type ProfileSources,
   type ProfileWeek,
@@ -169,13 +170,36 @@ describe("buildProfile", () => {
     expect(draft).toMatch(/From where to where: Growth is alive today, and we want it thriving in three years/);
     expect(draft).toMatch(/By what means: .*Living Water/);
     expect(draft).toMatch(/What becomes true: All this is for future generations\./);
-    // Every part filled and long enough: it can be kept. With a blank part it's a starting point only.
-    expect(d.keepable).toBe(checkAnswer(villageDecision("purpose.statement")!, draft).ok);
+    // Every part filled, and still a starting point: nobody's purpose is put together from single answers.
+    expect(d.keepable).toBe(false);
     const blank = buildProfile(base()).decisions.find((x) => x.key === "purpose.statement")!;
     expect(blank.suggestion).toMatch(/What they're up against: ___/);
     expect(blank.keepable).toBe(false);
     const one = buildProfile(base({ application: { ...base().application, intendedPeopleCount: 1 } }));
     expect(one.decisions.find((x) => x.key === "purpose.statement")!.suggestion).toMatch(/the 1 person it means to hold/);
+  });
+
+  it("brings what the application and the hosting request say about the land, the token and the address", () => {
+    const from = (over: Partial<ProfileSources>) => new Map(buildProfile(base(over)).decisions.map((d) => [d.key, d]));
+    const request = { villageName: null, tagline: null, memberWord: null, timeZone: null, preferredAddress: "sanctuaries", ownDomain: "templeofroots.com", currencyName: "ase" };
+    const by = from({ application: { ...base().application, landStatus: "owned", projectSizeHectares: 6 }, request });
+    expect(by.get("legal.land")).toMatchObject({ suggestion: "We own the land, 6 hectares.", from: "From your application", keepable: true });
+    expect(by.get("quests.tokenName")).toMatchObject({ suggestion: "ase", from: "From your hosting request", keepable: true });
+    // Their own domain wins over the name they'd like under ours, and can be kept.
+    expect(by.get("launch.address")).toMatchObject({ suggestion: "templeofroots.com", keepable: true });
+    expect(from({ request: { ...request, ownDomain: null } }).get("launch.address")!.suggestion).toBe("sanctuaries");
+    // "seeking" is what the form writes when nobody chose.
+    expect(from({ application: { ...base().application, landStatus: "seeking" } }).get("legal.land")!.suggestion).toBeNull();
+    // They reach the file once kept.
+    const file = toVillageFile(buildProfile(base({ request, stored: { "quests.tokenName": kept("ase", "confirmed"), "launch.address": kept("templeofroots.com", "confirmed") } })));
+    expect(file.quests.tokenName).toBe("ase");
+    expect(file.notes["launch.address"].text).toBe("templeofroots.com");
+  });
+
+  it("drops a shared link's tracking tags and nothing else", () => {
+    expect(withoutTracking("join at https://patreon.com/templeofroots?utm_medium=x&utm_source=join_link&utm_content=copyLink")).toBe("join at https://patreon.com/templeofroots");
+    expect(withoutTracking("see https://a.example/p?id=7&utm_source=x and https://b.example/")).toBe("see https://a.example/p?id=7 and https://b.example/");
+    expect(withoutTracking("come to a work day")).toBe("come to a work day");
   });
 
   it("a project with no board answers has open blocks and no draft", () => {
@@ -287,6 +311,8 @@ describe("checkAnswer", () => {
     expect(checkAnswer(d("launch.address"), "Green-Gulch")).toEqual({ ok: true, value: "green-gulch" });
     expect(checkAnswer(d("launch.address"), "-gulch")).toEqual({ ok: false, message: PROFILE_REFUSALS.address });
     expect(checkAnswer(d("launch.address"), "green gulch")).toEqual({ ok: false, message: PROFILE_REFUSALS.address });
+    expect(checkAnswer(d("launch.address"), "https://GreenGulch.org/")).toEqual({ ok: true, value: "greengulch.org" });
+    expect(checkAnswer(d("launch.address"), "greengulch..org")).toEqual({ ok: false, message: PROFILE_REFUSALS.address });
     expect(checkAnswer(d("identity.currency"), "usd")).toEqual({ ok: true, value: "USD" });
     expect(checkAnswer(d("identity.currency"), "US")).toEqual({ ok: false, message: PROFILE_REFUSALS.currency });
     expect(checkAnswer(d("identity.timezone"), "America/Costa_Rica")).toEqual({ ok: true, value: "America/Costa_Rica" });
