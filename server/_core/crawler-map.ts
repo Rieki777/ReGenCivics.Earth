@@ -46,7 +46,8 @@ export type MapProject = {
 // (db.getAllApplications), and one at a time: everyone who asks while it is
 // out shares its answer. The answer is held ten minutes, as the lists of
 // /campaigns and /bounties are. A read that fails, or takes longer than two
-// seconds, counts as no answer and is asked again after half a minute.
+// seconds, counts as no answer and is asked again after half a minute. Each
+// read with no answer writes one line in the server's log, with the reason.
 //
 // A program that reads the page waits four seconds for its words
 // (server/_core/vite.ts), so the limit here ends first and the fixed words
@@ -63,7 +64,8 @@ async function askProjects(): Promise<MapProject[] | null> {
     return await withLimit(MAP_READ_LIMIT_MS, async () =>
       federationProjects(await db.getAllApplications()).map(({ name, location, country, profileUrl }) => ({ name, location, country, profileUrl })),
     );
-  } catch {
+  } catch (err) {
+    console.warn("[crawler-map] no answer from the project list:", (err as Error)?.message);
     return null;
   }
 }

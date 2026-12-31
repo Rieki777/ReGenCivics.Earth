@@ -327,6 +327,27 @@ describe("/map with no list to give", () => {
     }
   });
 
+  it("writes one line in the server's log for a read with no answer, and none for a read that answers", async () => {
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+    /** The lines the map's read wrote. */
+    const written = () => log.mock.calls.filter(([first]) => String(first).startsWith("[crawler-map]"));
+    try {
+      rows.applications = [application("approved")];
+      expect(listed(await map())).toHaveLength(1);
+      expect(written()).toEqual([]);
+
+      // The read fails while three ask: one read, so one line, with the reason.
+      vi.resetModules();
+      rows.fails = true;
+      const mod = await import("./_core/crawler-map");
+      for (const c of await Promise.all([mod.getMapContent(), mod.getMapContent(), mod.getMapContent()])) expect(lines(c)).toBe(FIXED);
+      expect(rows.asked).toBe(2);
+      expect(written()).toEqual([["[crawler-map] no answer from the project list:", "database unavailable"]]);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it("the pattern for a promise catches the sentences it is there for", () => {
     for (const sentence of ["The projects are listed below.", "2 land projects are on the map.", "Each project links to its own page.", "13 projects"]) {
       expect(PROMISES_PROJECTS.test(sentence), sentence).toBe(true);
