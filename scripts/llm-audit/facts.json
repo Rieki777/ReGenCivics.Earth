@@ -7,7 +7,7 @@
     "Each sentence about the cooperative comes from shared/fund.ts, word for word. A reason either quotes that file or states only the rule. A test in lib.test.mjs fails when a description, a reason or an about line here says in its own words what the cooperative, the earlier fund design or the church stands for.",
     "A neverSay pattern is a JavaScript regular expression. Keep each one narrow, and give it a firing example and a quiet example in lib.test.mjs. README.md says how."
   ],
-  "updated": "2026-12-23",
+  "updated": "2026-12-31",
 
   "limits": {
     "pageNeedsCharacters": 200,
@@ -108,7 +108,10 @@
         "reason": "No page promises a return. A number followed by the word return, yield, IRR or dividend reads as a promise (plan 4.3).",
         "fault": "It puts a percentage in front of the word return, yield, IRR or dividend, which reads as a promise.",
         "added": "2026-12-23",
-        "sensitive": true
+        "sensitive": true,
+        "except": [
+          { "words": "sustainably harvest indefinitely for 3% return each year", "why": "The yearly growth of a forest, given as a reason to leave its trees standing. No return is offered to anybody." }
+        ]
       },
       {
         "id": "return-promise-word-first",
