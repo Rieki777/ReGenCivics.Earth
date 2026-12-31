@@ -85,6 +85,11 @@ function listed(c: { bodyHtml: string } | null): { url: string; name: string }[]
   return Array.from(words(c).matchAll(/<li><a href="([^"]+)">([^<]*)<\/a>/g), (match) => ({ url: match[1], name: match[2] }));
 }
 
+/** No tag of the words holds anything but a link's address, and no comment sits among them. */
+function expectBareTags(c: { bodyHtml: string } | null) {
+  expect(words(c).replace(/<a href="[^"]+">/g, "")).not.toMatch(/<[a-z0-9]+\s|<!--/i);
+}
+
 /** The words with no list: the heading, the page's own description and the two links. */
 const FIXED = [
   "Regenerative Land Map",
@@ -132,6 +137,7 @@ describe("/map with accepted projects", () => {
     // The list is one list, under one heading.
     expect(words(c).match(/<h2>/g)).toHaveLength(1);
     expect(words(c).match(/<ul>/g)).toHaveLength(1);
+    expectBareTags(c);
   });
 
   it.each(["approved", "active"])("lists a project that is %s", async (status) => {
@@ -267,6 +273,7 @@ describe("/map with no list to give", () => {
     // The words are the heading, one sentence and one line of links.
     expect(words(c).match(/<p>/g)).toHaveLength(2);
     expect(lines(c)).not.toMatch(PROMISES_PROJECTS);
+    expectBareTags(c);
   }
 
   it("gives the fixed words when no project is accepted", async () => {
@@ -377,6 +384,26 @@ describe("what a request for /map costs", () => {
       vi.setSystemTime(new Date("2026-12-31T12:20:33Z"));
       expect(listed(await mod.getMapContent())).toHaveLength(1);
       expect(rows.asked).toBe(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("holds an answer with no project in it ten minutes, as it holds any answer", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-31T12:00:00Z"));
+      // No application is stored: the database answers, with nothing to list.
+      const mod = await import("./_core/crawler-map");
+      expect(lines(await mod.getMapContent())).toBe(FIXED);
+      // A shorter wait would be set once the answer is in.
+      await Promise.resolve();
+      vi.setSystemTime(new Date("2026-12-31T12:09:59Z"));
+      await mod.getMapContent();
+      expect(rows.asked).toBe(1);
+      vi.setSystemTime(new Date("2026-12-31T12:10:01Z"));
+      await mod.getMapContent();
+      expect(rows.asked).toBe(2);
     } finally {
       vi.useRealTimers();
     }
