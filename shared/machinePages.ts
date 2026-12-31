@@ -55,6 +55,9 @@ export function contractNote(version: number): string {
  * A copy of each page's own description, the one the server sends in that
  * page's head. The route table in server/_core/vite.ts holds the same words,
  * and a test finds each one there, whole.
+ *
+ * The words served for /map open with its description, under the label
+ * HUB_PAGES gives the page (server/_core/crawler-map.ts).
  */
 export const PAGE_DESCRIPTIONS = {
   "/land": "Regenerative land projects healing soils, communities, and bioregions.",
@@ -197,7 +200,7 @@ export const FEED_LINKS = {
  * Listed pages that carry no words yet for a reader without JavaScript. A
  * page that has gained words leaves this list.
  */
-export const NO_WORDS_YET: readonly string[] = ["/map", "/recordings", "/blog", "/interop-sessions"];
+export const NO_WORDS_YET: readonly string[] = ["/recordings", "/blog", "/interop-sessions"];
 
 /** A post whose address holds one of these words is left out of a machine file until its address changes. */
 export const HELD_SLUG_WORDS: readonly string[] = ["invest"];
