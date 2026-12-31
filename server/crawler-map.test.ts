@@ -46,15 +46,17 @@ const SITE = "https://regencivics.earth";
 
 /**
  * One application as the read returns it, with the contact the read joins on.
- * Every field the words never show carries the word PRIVATE, the host
- * private.example or the digits 4242.
+ * Every field the words never show is one NEVER_SHOWN finds. It carries the
+ * word PRIVATE, the host private.example or the digits 4242, as the two user
+ * ids and the year of the date do, or it is the status or the project type,
+ * whose values that pattern names.
  */
 const application = (status: string, over: Record<string, unknown> = {}) =>
   ({
-    id: 31, userId: 7, stewardUserId: 8, status, projectName: "Hill Farm", projectType: "early_stage", location: "Puna", country: "USA",
+    id: 31, userId: 42427, stewardUserId: 42428, status, projectName: "Hill Farm", projectType: "early_stage", location: "Puna", country: "USA",
     vision: "PRIVATE food for the valley", teamDescription: "PRIVATE three families", regenerativePractices: "PRIVATE agroforestry", timeCommitment: "PRIVATE two days a week",
     websiteUrl: "https://private.example/land", videoUrl: "https://private.example/film",
-    impactData: { hectaresUnderRegeneration: 4242, context: "PRIVATE notes on the land" }, submittedAt: new Date("2026-12-20T00:00:00Z"),
+    impactData: { hectaresUnderRegeneration: 4242, context: "PRIVATE notes on the land" }, submittedAt: new Date("4242-12-20T00:00:00Z"),
     fundingNeeds: "PRIVATE a well", currentFunding: "PRIVATE savings", additionalNotes: "PRIVATE we are splitting up",
     companionTranscript: "PRIVATE talk", documentsUrl: "https://private.example/deck", latitude: 19.4242, longitude: -155.4242,
     contactEmail: "ana@private.example", contactName: "PRIVATE Ana",
