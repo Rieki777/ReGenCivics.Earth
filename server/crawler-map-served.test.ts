@@ -5,8 +5,9 @@
  *
  * server/crawler-map.test.ts holds what the words say in each state. This
  * file holds that a request for the page receives them. The database is
- * stubbed for the one read the words make, and a small index.html stands in
- * for the build, the way server/words-in-time.test.ts does.
+ * stubbed for the one read the words make. A small index.html stands in for
+ * the build, the way server/words-in-time.test.ts does, beside a folder named
+ * map, which the real build holds (client/public/map).
  */
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import express from "express";
@@ -43,16 +44,24 @@ beforeAll(async () => {
     path.join(build, "index.html"),
     '<!doctype html><html lang="en"><head><title>ReGen Civics</title><meta name="description" content="d" /><link rel="canonical" href="c" /></head><body><div id="root"></div></body></html>',
   );
+  // The static handler meets this folder at /map and at /map/ before the page's own handler does.
+  fs.mkdirSync(path.join(build, "map"));
   const { serveStatic } = await import("./_core/vite");
+  // The words' file is loaded here, so the first request carries no first load of it.
+  await import("./_core/crawler-map");
   const app = express();
   serveStatic(app, build);
   await new Promise<void>((up) => {
     server = app.listen(0, "127.0.0.1", () => up());
   });
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  // No browser's navigation: the server waits for the words, as it does for a search engine or an assistant.
+  // Asked as a program asks, so the server waits for the words, as it does for a search engine or an assistant.
+  // Each answer is kept as the server sent it, so a redirect would show as its own status.
   for (const pagePath of ["/map", "/map/"]) {
-    const res = await fetch(`${base}${pagePath}`, { headers: { "user-agent": "Mozilla/5.0 (compatible; GPTBot/1.2; +https://openai.com/gptbot)" } });
+    const res = await fetch(`${base}${pagePath}`, {
+      redirect: "manual",
+      headers: { "user-agent": "Mozilla/5.0 (compatible; GPTBot/1.2; +https://openai.com/gptbot)" },
+    });
     served[pagePath] = { status: res.status, html: await res.text() };
   }
 }, 240_000);
