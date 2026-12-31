@@ -439,18 +439,23 @@ describe("what a request for /map costs", () => {
     const mod = await import("./_core/crawler-map");
     vi.useFakeTimers();
     try {
-      const first = mod.getMapContent();
+      // Each request is seen to be answered before its words are waited for.
+      const answered = { first: false, next: false };
+      const first = mod.getMapContent().then((c) => {
+        answered.first = true;
+        return c;
+      });
       await vi.advanceTimersByTimeAsync(mod.MAP_READ_LIMIT_MS);
+      expect(answered.first).toBe(true);
       expect(lines(await first)).toBe(FIXED);
 
       // Whoever asks next has the fixed words at once, with no wait of their own and no new question.
-      let answered = false;
       const next = mod.getMapContent().then((c) => {
-        answered = true;
+        answered.next = true;
         return c;
       });
       await vi.advanceTimersByTimeAsync(0);
-      expect(answered).toBe(true);
+      expect(answered.next).toBe(true);
       expect(lines(await next)).toBe(FIXED);
       expect(rows.asked).toBe(1);
 
