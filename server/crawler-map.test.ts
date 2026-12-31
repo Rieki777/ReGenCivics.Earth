@@ -382,6 +382,40 @@ describe("what a request for /map costs", () => {
     }
   });
 
+  it("gives up on a read past its limit once for everyone, and asks again half a minute later", async () => {
+    rows.applications = [application("approved")];
+    // The database takes each question and never answers.
+    rows.hold = new Promise<void>(() => {});
+    const mod = await import("./_core/crawler-map");
+    vi.useFakeTimers();
+    try {
+      const first = mod.getMapContent();
+      await vi.advanceTimersByTimeAsync(mod.MAP_READ_LIMIT_MS);
+      expect(lines(await first)).toBe(FIXED);
+
+      // Whoever asks next has the fixed words at once, with no wait of their own and no new question.
+      let answered = false;
+      const next = mod.getMapContent().then((c) => {
+        answered = true;
+        return c;
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(answered).toBe(true);
+      expect(lines(await next)).toBe(FIXED);
+      expect(rows.asked).toBe(1);
+
+      // Half a minute after the read was given up, the question goes out again.
+      await vi.advanceTimersByTimeAsync(29_999);
+      void mod.getMapContent();
+      expect(rows.asked).toBe(1);
+      await vi.advanceTimersByTimeAsync(2);
+      void mod.getMapContent();
+      expect(rows.asked).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("gives up on the read before a program stops waiting for the page's words", async () => {
     const { MAP_READ_LIMIT_MS } = await import("./_core/crawler-map");
     // How long the server waits for a page's words: a person's browser, then a program.
