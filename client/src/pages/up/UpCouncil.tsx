@@ -1,7 +1,8 @@
 /**
  * One Quest's Council: the page United Planet opens in a founding session.
  * Who has said yes, who is standing, where the Quest's people live, and how
- * anyone can recommend, stand, or stand behind someone.
+ * anyone can recommend, stand, or stand behind someone. Its top, as far as how
+ * someone joins, is in UpCouncilView, which the server draws first.
  *
  * Words (Rye, 2026-12-22): Council Members and Mission Players. The rules are
  * in shared/upCouncil.ts and server/routes/upCouncil.ts.
@@ -11,110 +12,29 @@ import { Link } from "wouter";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { afterThe, getUpLeague, getUpQuest, UP_COUNCIL_ROLES } from "@shared/upGame";
-import { councilCountLine, UP_COUNCIL_KIND_LABEL, type UpCouncilKind } from "@shared/upCouncil";
-import { ElementLabel } from "./upMarks";
+import { getUpQuest } from "@shared/upGame";
+import { councilCountLine, UP_COUNCIL_KIND_LABEL } from "@shared/upCouncil";
 import { useUpSignIn } from "./upUi";
-import { CouncilCircle } from "./UpCouncilArt";
+import { UpCouncilView } from "./UpCouncilView";
 import { DidNotLoad, didNotLoad } from "./UpDidNotLoad";
 import UpNotFound from "./UpNotFound";
 
 // Only the people who gather a Council ever load these.
 const CouncilTools = lazy(() => import("./UpCouncilTools"));
 
-type Member = { id: number; name: string; kind: UpCouncilKind; councilRole: string | null; line: string | null; organisation: string | null; isFounding: boolean };
-
-const roleName = (key: string | null) => UP_COUNCIL_ROLES.find((r) => r.key === key)?.name ?? null;
-
-function MemberCard({ member }: { member: Member }) {
-  const role = roleName(member.councilRole);
-  const what = member.kind === "member" ? (role ?? "Council Member") : UP_COUNCIL_KIND_LABEL[member.kind];
-  return (
-    <li className={`up-card up-member${member.kind === "member" ? "" : " up-member-lead"}`}>
-      <p className="up-member-what">{what}{member.kind !== "member" && role ? `, ${role}` : ""}</p>
-      <h3 className="up-h3">{member.organisation && member.kind === "partner" ? member.organisation : member.name}</h3>
-      {member.organisation && (
-        <p className="up-small up-muted up-member-org">{member.kind === "partner" ? `with ${member.name}` : member.organisation}</p>
-      )}
-      {member.line && <p className="up-p up-member-line">{member.line}</p>}
-    </li>
-  );
-}
-
 export default function UpCouncil({ slug }: { slug: string }) {
   const quest = getUpQuest(slug);
   const { isAuthenticated } = useAuth();
   const page = trpc.upCouncil.council.useQuery({ questSlug: slug }, { enabled: Boolean(quest), staleTime: 15_000 });
   if (!quest) return <UpNotFound />;
-  const league = getUpLeague(quest.league)!;
   const data = page.data;
-  const members: Member[] = data?.members ?? [];
 
   return (
-    <>
-      <section className="up-hero">
-        <div className="up-wrap up-split">
-          <div>
-            <p className="up-eyebrow">
-              <Link href={`/quests/${quest.slug}`} className="up-heading-link">
-                <ElementLabel league={league.key}>{quest.name}</ElementLabel>
-              </Link>
-            </p>
-            <h1 className="up-h1" id="up-c-title">The {afterThe(quest.name)} Council</h1>
-            <p className="up-lead">
-              This Quest belongs to everyone. Up to twelve people look after it, with Gaia as the thirteenth member: she speaks for the living
-              planet and never votes.
-            </p>
-            {didNotLoad(page) ? (
-              <DidNotLoad query={page} focusId="up-c-title">This Council didn't load.</DidNotLoad>
-            ) : (
-              <p className="up-council-count" aria-live="polite">{data ? councilCountLine(members.length) : "Opening the Council."}</p>
-            )}
-          </div>
-          <CouncilCircle names={members.map((m) => m.name)} />
-        </div>
-      </section>
-
-      <section className="up-section" aria-labelledby="up-c-members">
-        <div className="up-wrap">
-          <h2 className="up-h2" id="up-c-members">Council Members</h2>
-          {members.length > 0 ? (
-            <ul className="up-member-list">
-              {members.map((m) => <MemberCard key={m.id} member={m} />)}
-            </ul>
-          ) : (
-            <p className="up-p up-muted">Each name appears here once that person has said yes.</p>
-          )}
-        </div>
-      </section>
-
-      <section className="up-section" aria-labelledby="up-c-how">
-        <div className="up-wrap">
-          <h2 className="up-h2" id="up-c-how">How someone joins</h2>
-          <ul className="up-grid up-grid-4 up-plain-list">
-            <li className="up-card">
-              <h3 className="up-h3">Invited</h3>
-              <p className="up-p">The Quest's Steward or United Planet invites people for what they know and what they've already done.</p>
-            </li>
-            <li className="up-card">
-              <h3 className="up-h3">Recommended</h3>
-              <p className="up-p">Any Gaian can suggest someone. Only the people who invite read it.</p>
-            </li>
-            <li className="up-card">
-              <h3 className="up-h3">Standing</h3>
-              <p className="up-p">Put yourself forward, and let others stand behind you. It shows the people who invite who is trusted.</p>
-            </li>
-            <li className="up-card">
-              <h3 className="up-h3">Money buys no voice</h3>
-              <p className="up-p">A Quest Partner holds one of the twelve places. Backing the Quest with more adds no place and no extra say.</p>
-            </li>
-          </ul>
-          <p className="up-p up-council-open">
-            Playing needs none of this. Anyone with a passport can <Link href={`/quests/${quest.slug}`}>join this Quest's missions</Link>.
-          </p>
-        </div>
-      </section>
-
+    <UpCouncilView
+      quest={quest}
+      members={data?.members ?? null}
+      failed={didNotLoad(page) ? <DidNotLoad query={page} focusId="up-c-title">This Council didn't load.</DidNotLoad> : undefined}
+    >
       {data && (
         <Standing questSlug={quest.slug} questName={quest.name} people={data.standing} viewer={data.viewer} isAuthenticated={isAuthenticated} />
       )}
@@ -170,7 +90,7 @@ export default function UpCouncil({ slug }: { slug: string }) {
           </div>
         </section>
       )}
-    </>
+    </UpCouncilView>
   );
 }
 

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { clearEarlyPress, hasEarlyPress, menuLeftOpen, UP_EARLY_SIGN_IN } from "@shared/upEarlyPress";
 import { upNextGameChip } from "@shared/upGame";
 import { UP_NAV } from "@shared/upRoutes";
 import { upImg, useUpSignIn } from "./upUi";
@@ -8,15 +9,39 @@ import { upImg, useUpSignIn } from "./upUi";
 // The server draws a copy of this nav, signed out and closed, in the first
 // paint of the home and Quest pages (server/_core/up-first-paint.tsx). Change
 // one, change both: client/src/pages/up/upFirstPaint.test.tsx checks they match.
+// That copy opens its menu and keeps a press on "Sign in" by itself
+// (shared/upEarlyPress.ts), and this one goes on from there.
 
 export default function UpNav() {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(menuLeftOpen);
   const [location] = useLocation();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, loading } = useAuth();
   const signIn = useUpSignIn();
   const isCurrent = (href: string) => location === href || location.startsWith(href + "/");
   const toggleRef = useRef<HTMLButtonElement>(null);
   const chip = upNextGameChip();
+  const [early, setEarly] = useState(() => hasEarlyPress(UP_EARLY_SIGN_IN));
+
+  // As the drawing goes: what was pressed in it since the lines above ran, and
+  // the keyboard, which would leave with the button it was on.
+  useLayoutEffect(() => {
+    const drawing = document.getElementById("up-first-paint");
+    if (!drawing) return;
+    setOpen(menuLeftOpen());
+    if (hasEarlyPress(UP_EARLY_SIGN_IN)) setEarly(true);
+    if (drawing.querySelector(".up-nav-toggle") === document.activeElement) toggleRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  // "Sign in", pressed on the drawing. Someone who turns out to have a session has nothing to sign in to.
+  useEffect(() => {
+    if (!early || loading) return;
+    clearEarlyPress();
+    setEarly(false);
+    if (isAuthenticated) return;
+    setOpen(false);
+    signIn.open();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [early, loading]);
 
   // Escape closes the phone menu and hands focus back to its button. Found in
   // the live run: the menu stayed open over the page after Escape.
@@ -57,6 +82,8 @@ export default function UpNav() {
             <button
               type="button"
               className="up-nav-signin"
+              data-up-early={UP_EARLY_SIGN_IN}
+              aria-busy={early || undefined}
               onClick={() => {
                 setOpen(false);
                 signIn.open();
