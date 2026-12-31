@@ -30,6 +30,8 @@ import {
   VILLAGE_OS_SETUP_PROMPT_URL,
   VILLAGE_OS_STARTER_KIT_URL,
   CONSENT_DRAFT_VERSION,
+  CONSENT_HOSTING_VERSION,
+  HOSTED_VILLAGES_PER_SEASON,
   hostingRequestInput,
 } from "@shared/villageOsOffer";
 
@@ -203,9 +205,14 @@ describe("village os: Sylva no longer quotes a monthly hosting price", () => {
   it.each([
     ["server/lib/ship-personas.ts", "./lib/ship-personas.ts"],
     ["shared/companions.ts", "../shared/companions.ts"],
+    ["client/src/pages/CustomGamesApply.tsx", "../client/src/pages/CustomGamesApply.tsx"],
   ])("%s carries no fixed monthly price and points hosting at Village OS", (_name, rel) => {
     const text = read(rel);
     expect(text).not.toMatch(/fixed monthly price/i);
+    // Thirteen places a season, never one for every accepted project (ADR-104).
+    expect(text).not.toMatch(/free for accepted Season 2/i);
+    expect(text).toContain(`the hosting of ${HOSTED_VILLAGES_PER_SEASON} villages, the ${HOSTED_VILLAGES_PER_SEASON} most active`);
+    expect(text).toContain("Asking is not a promise of a place.");
     expect(text).toContain("regencivics.earth/village-os");
   });
 });
@@ -294,6 +301,9 @@ describe.skipIf(skipIfNoDb)("village os: hosting requests against the database",
     vi.mocked(notifyOwner).mockClear();
     const first = await as(OWNER).villageOs.request({ ...VALID, applicationId: accepted, villageName: "Riverbend", circleInterest: true });
     expect(first).toMatchObject({ ok: true, status: "requested" });
+    // A page left open across the deploy says nothing about its words: kept as the first ones, so an admin sees to ask again.
+    const [old] = await db.select({ words: villageOsRequests.consentHosting }).from(villageOsRequests).where(inArray(villageOsRequests.applicationId, [accepted]));
+    expect(old.words).toBe(1);
     // A new request emails the owner once.
     expect(notifyOwner).toHaveBeenCalledTimes(1);
 
@@ -303,6 +313,7 @@ describe.skipIf(skipIfNoDb)("village os: hosting requests against the database",
       villageName: "  Riverbend   Village ",
       preferredAddress: "Riverbend-Village",
       tagline: "Come walk the swales",
+      hostingWords: CONSENT_HOSTING_VERSION,
     });
     expect(second.id).toBe(first.id);
     // Asking again updates the row and sends no second email.
@@ -317,7 +328,7 @@ describe.skipIf(skipIfNoDb)("village os: hosting requests against the database",
       tagline: "Come walk the swales",
       circleInterest: 0,
       consentDraft: CONSENT_DRAFT_VERSION,
-      consentHosting: 1,
+      consentHosting: CONSENT_HOSTING_VERSION,
       status: "requested",
     });
   });

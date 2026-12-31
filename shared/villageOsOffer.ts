@@ -5,7 +5,7 @@
  * village on Village OS, plus the paid custom build. The rulings this file
  * carries:
  *   - Run it yourself: free and open source.
- *   - We host it: free for accepted Season 2 projects (applications approved
+ *   - We host it: 13 covered places a season, for accepted Season 2 projects (applications approved
  *     or active, season 2). We draft a first version of the village from the
  *     project's application, and the founders choose what goes live. Hosting
  *     never depends on giving (`HOSTING_DEPENDS_ON_GIFT`).
@@ -41,9 +41,9 @@ export const VILLAGE_OS_REPO_URL = "https://github.com/ReGen-Civics/village-os";
  * guide, the starter kit and the image a founder gets all match. Bump it with
  * each release; every link below follows.
  */
-export const VILLAGE_OS_RELEASE = "1.7.0";
+export const VILLAGE_OS_RELEASE = "1.10.6";
 /**
- * The commit tag v1.7.0 points at. The setup prompt goes into an AI assistant
+ * The commit tag v1.10.6 points at. The setup prompt goes into an AI assistant
  * that can run commands on a founder's computer, so the server reads it by
  * commit, which no one can move the way a tag can: the words a founder pastes
  * are the ones reviewed for this release. Those words then send the assistant
@@ -52,10 +52,13 @@ export const VILLAGE_OS_RELEASE = "1.7.0";
  * text, not what the assistant reads next. Bump with the release:
  * `git ls-remote https://github.com/ReGen-Civics/village-os.git "refs/tags/v<release>^{}"`.
  */
-export const VILLAGE_OS_RELEASE_COMMIT = "922a729799e8e21468702832d6277681da65fd68";
-export const VILLAGE_OS_STARTER_KIT_URL = `${VILLAGE_OS_REPO_URL}/releases/download/v${VILLAGE_OS_RELEASE}/village-os-starter-${VILLAGE_OS_RELEASE}.zip`;
+export const VILLAGE_OS_RELEASE_COMMIT = "96a4a98f21d48db85753863b742eff54023cd83a";
+/** The starter kit and the step-by-step guide of one release. The server hands out the newest one it has read (server/lib/village-os-release.ts). */
+export const villageOsStarterKitUrl = (release: string) => `${VILLAGE_OS_REPO_URL}/releases/download/v${release}/village-os-starter-${release}.zip`;
+export const villageOsGuideUrl = (release: string) => `${VILLAGE_OS_REPO_URL}/blob/v${release}/START_HERE.md`;
+export const VILLAGE_OS_STARTER_KIT_URL = villageOsStarterKitUrl(VILLAGE_OS_RELEASE);
 /** The step-by-step guide for a person. */
-export const VILLAGE_OS_GUIDE_URL = `${VILLAGE_OS_REPO_URL}/blob/v${VILLAGE_OS_RELEASE}/START_HERE.md`;
+export const VILLAGE_OS_GUIDE_URL = villageOsGuideUrl(VILLAGE_OS_RELEASE);
 /** The setup prompt for a founder's own AI assistant: the raw file the server reads, and its page for people. */
 export const VILLAGE_OS_SETUP_PROMPT_RAW_URL = `https://raw.githubusercontent.com/ReGen-Civics/village-os/${VILLAGE_OS_RELEASE_COMMIT}/docs/FOUNDER_SETUP_PROMPT.md`;
 export const VILLAGE_OS_SETUP_PROMPT_URL = `${VILLAGE_OS_REPO_URL}/blob/v${VILLAGE_OS_RELEASE}/docs/FOUNDER_SETUP_PROMPT.md`;
@@ -146,7 +149,15 @@ const VILLAGE_OS_LINE =
   "Free and open source software for running a village: a land project, a co-op, a community of any size.";
 
 /** Who hosting is for, on the hosting card and in the head of /village-os/host. */
-const HOSTED_TAG = "Free for accepted Season 2 projects";
+const HOSTED_TAG = "Free places for accepted Season 2 projects";
+/**
+ * How many villages have their hosting covered, and which (Rye, 2026-12-31:
+ * "the top 13 most active villages get their hosting covered and we update
+ * this each season to pick the top 13").
+ */
+export const HOSTED_VILLAGES_PER_SEASON = 13;
+const HOSTED_WHO_LINE =
+  `Each season we cover the hosting of ${HOSTED_VILLAGES_PER_SEASON} villages, the ${HOSTED_VILLAGES_PER_SEASON} most active, and pick again every season. This season, accepted Season 2 projects can ask. Asking is not a promise of a place.`;
 /** What happens after a founder asks, in the hosting card's notes and the same head. */
 const HOSTED_DRAFT_LINE =
   "We draft a first version of your village from your Season 2 application. You review it and choose what goes live.";
@@ -192,15 +203,16 @@ const LANGUAGE_FACT = "The software reads in English and Spanish. Much of the Sp
  */
 const HOSTED_BLURB =
   "We run your village at its own web address and draft a first version from your Season 2 application.";
-const HOSTED_BY_LINE = "The ReGen Civics team runs your village at its own web address and keeps it updated.";
-const CORE_HOSTING_LINE = "Hosting is provided by CORE as part of our spiritual purpose. We run on donations.";
+const HOSTED_BY_LINE = "The ReGen Civics team runs your village at its own web address and updates it about once a month.";
+const CORE_HOSTING_LINE = "CORE is the fiscal sponsor of village hosting, as part of our spiritual purpose. We run on donations.";
 /** The last step of the hosting quest, and two facts under "Good to know": the three other sentences about who keeps a hosted village running, and where. */
-const HOSTING_LIVE_STEP = "Your village runs at its own web address. We keep it updated, and you can take it with you any time.";
-const TEAM_READS_FACT = "On hosted villages, our team can read the settings and keys a village stores, so we can keep it running.";
+const HOSTING_LIVE_STEP = "Your village runs at its own web address. We update it about once a month, and you can take over the hosting any time.";
+const TEAM_READS_FACT =
+  "On hosted villages, our team can read everything a village stores, members' details, messages and private journals included. We never inspect it unless the village asks us to, or it's part of fixing or improving features.";
 const KEPT_WHERE_FACT = "Hosted villages are kept with Railway in the United States.";
 
 /** Who a custom build is contracted with, as its card says it today. One agreed sentence is due here too. */
-const CUSTOM_CONTRACT_LINE = "A personal contract with the ReGen Civics team, beside CORE's donation-supported hosting.";
+const CUSTOM_CONTRACT_LINE = "A personal contract with the ReGen Civics team, separate from village hosting.";
 
 /**
  * The head of /village-os and /village-os/host: what a browser tab, a search
@@ -304,6 +316,7 @@ export const VILLAGE_OS_OFFER = {
       HOSTED_DRAFT_LINE,
       "Your village's data stays yours. Ask any time and we export it and help you move to your own server.",
       "Hosting is free and never depends on giving.",
+      HOSTED_WHO_LINE,
     ],
   } satisfies OfferCard,
   hostedButton: "Ask us to host your village",
@@ -420,7 +433,7 @@ export const VILLAGE_OS_OFFER = {
     title: "Get your Village OS",
     lede: "Amora runs its village on Village OS. Your project can too. Pick the way that fits your team.",
     selfLine: "Free, open source and open to every village. Host it yourself, with your own AI assistant as your guide.",
-    hostedLine: "Free for accepted Season 2 projects. We host it and draft your first version with you.",
+    hostedLine: `We cover the hosting of ${HOSTED_VILLAGES_PER_SEASON} villages each season. Accepted Season 2 projects can ask, and we draft your first version with you.`,
     link: "regencivics.earth/village-os",
   },
 } as const;
@@ -432,13 +445,15 @@ export const VILLAGE_OS_OFFER = {
  *
  *   - `codeOpensSoon`: the line that says the code is still to open.
  *   - `languages`: the sentence on which languages the software reads in.
- *   - `whoHosts`: the three sentences that say who runs a hosted village,
- *     and do not name the same host: the hosting card's blurb and first note,
- *     and the line in the weekly support section.
+ *   - `whoHosts`: the three sentences that say who runs a hosted village and
+ *     who is behind it: the hosting card's blurb and first note, and the line
+ *     in the weekly support section. They agree since 2026-12-31
+ *     (the ReGen Civics team runs it, CORE is the fiscal sponsor) and wait for
+ *     Legal to read "fiscal sponsor" (ADR-104).
  *   - `whoContracts`: the sentence on who a custom build is contracted with.
  *   - `hostedVillages`: three more sentences about who keeps a hosted
  *     village running, and where: the last step of the hosting quest ("We
- *     keep it updated"), and two facts under "Good to know", that our team
+ *     update it"), and two facts under "Good to know", that our team
  *     can read what a hosted village stores, and where hosted villages are
  *     kept. They wait with `whoHosts` for the page's own wording
  *     (docs/planning/LLM_DISCOVERABILITY_PLAN.md, section 11, item 15).
@@ -563,6 +578,8 @@ export const hostingRequestInput = z.object({
   circleInterest: z.boolean().optional(),
   consentDraft: z.literal(true),
   consentHosting: z.literal(true),
+  /** Which hosting words the page showed (CONSENT_HOSTING_VERSION). A page left open across a deploy sends none, and is kept as the first words. */
+  hostingWords: z.number().int().min(1).optional(),
 });
 export type HostingRequestInput = z.infer<typeof hostingRequestInput>;
 
@@ -598,8 +615,16 @@ export function draftConsentOf(stored: number | null | undefined): DraftConsent 
   if (!stored) return "none";
   return stored >= 2 ? "everything" : "application";
 }
+/**
+ * What a founder agrees to about hosting. The request keeps WHICH words were
+ * ticked in `consentHosting`: 1 named "the settings and keys" alone; 2 says
+ * everything a host can read, and what we promise about it (Rye, 2026-12-31).
+ */
+export const CONSENT_HOSTING_VERSION = 2;
+/** Whether a stored request was ticked against the words that say our team can read everything. */
+export const agreedToFullHosting = (stored: number | null | undefined): boolean => (stored ?? 0) >= 2;
 export const CONSENT_HOSTING_LINE =
-  "I understand the ReGen Civics team can read the settings and keys my village stores, and that its data is kept with Railway in the United States.";
+  "I understand the ReGen Civics team runs the server and can read everything my village stores, including members' details, messages and private journals. The team acts in full integrity and never inspects our data unless we ask, or it's part of fixing or improving features. We can take over the hosting at any time. The data is kept with Railway in the United States.";
 
 /* ---------------------------------------------------- the first draft */
 

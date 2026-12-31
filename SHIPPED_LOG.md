@@ -13,6 +13,13 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2026-12-31 (hub): 13 hosted villages a season, honest hosting words, and downloads that follow the newest release
+
+- **Hosting is covered for 13 villages each season**, the most active, picked again every season. The page used to say "free for accepted Season 2 projects". The ReGen Civics team runs them. The weekly support section, never the hosting card, says CORE is the fiscal sponsor and runs on donations. ADR-104.
+- **The hosting consent says what is true**: our team can read everything a village stores, never inspects it unless asked or while fixing or improving features, and a village can take over the hosting any time. A request keeps which words the founder's page showed, and the admin queue says when somebody agreed to the older ones.
+- **The starter kit and guide on /village-os follow the newest Village OS release** by themselves. The setup prompt stays on the release we read, now 1.10.6.
+- **Open**: what "most active" measures, and what happens to a village that isn't picked again. Legal reads "fiscal sponsor" and the new consent.
+
 ## 2026-12-28 (hub): a village's first draft carries what the project already told us
 
 - **Why**: a dry run of the first outside hosting request, from its application to a launched village on a local copy of Village OS 1.7.0. The two forms gave the village file six lines and dropped the rest.

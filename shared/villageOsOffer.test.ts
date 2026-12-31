@@ -192,7 +192,7 @@ describe("the head of the two pages", () => {
     const hosted = VILLAGE_OS_OFFER.hosted;
     expect(VILLAGE_OS_HEAD.hostDescription).toBe(`${hosted.tag}. ${hosted.lines[1]}`);
     expect(VILLAGE_OS_HEAD.hostDescription).toBe(
-      "Free for accepted Season 2 projects. We draft a first version of your village from your Season 2 application. You review it and choose what goes live.",
+      "Free places for accepted Season 2 projects. We draft a first version of your village from your Season 2 application. You review it and choose what goes live.",
     );
     expect(VILLAGE_OS_HEAD.hostDescription.length).toBeLessThanOrEqual(160);
     // It carries none of the sentences the server holds back.
@@ -215,7 +215,7 @@ describe("the sentences the server holds back", () => {
   it("hold back the three sentences on who keeps a hosted village running, and where", () => {
     const o = VILLAGE_OS_OFFER;
     expect([...VILLAGE_OS_HELD_BACK.hostedVillages]).toEqual([o.howHostingWorks[3].body, o.facts[1], o.facts[2]]);
-    expect(o.howHostingWorks[3].body).toMatch(/We keep it updated/);
+    expect(o.howHostingWorks[3].body).toMatch(/We update it about once a month/);
     expect(o.facts[1]).toMatch(/our team can read/);
     expect(o.facts[2]).toMatch(/^Hosted villages are kept with/);
   });

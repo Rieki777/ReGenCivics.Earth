@@ -166,7 +166,7 @@ describe("the world gate", () => {
     }
     expect(screen.getByText(o.custom.blurb)).toBeTruthy();
     expect(screen.getByText(o.custom.priceBadge)).toBeTruthy();
-    expect(screen.getByText("Hosting is provided by CORE as part of our spiritual purpose. We run on donations.")).toBeTruthy();
+    expect(screen.getByText("CORE is the fiscal sponsor of village hosting, as part of our spiritual purpose. We run on donations.")).toBeTruthy();
     expect(screen.getByRole("link", { name: o.circle.joinButton }).getAttribute("href")).toBe(JOIN_URL);
     const donate = screen.getByRole("link", { name: /Donate/ });
     expect(donate.getAttribute("href")).toBe(CORE_DONATE_PAGE_URL);

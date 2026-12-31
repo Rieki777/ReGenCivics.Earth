@@ -22,25 +22,28 @@ import { frameOriginsFor } from "../lib/frame-check";
 import { villageOsSetupPrompt } from "../lib/village-os-setup-prompt";
 import { applications, villageOsRequests } from "../../drizzle/schema";
 import { isAdminRole } from "@shared/adminRole";
+import { newestVillageOsRelease } from "../lib/village-os-release";
 import { cleanRepoUrl } from "@shared/interopTools";
 import { cleanBoardLine, cleanBoardText } from "@shared/sessionBoard";
 import {
   AMORA_CIRCLES_EMBED_URL,
   AMORA_CIRCLES_URL,
   CONSENT_DRAFT_VERSION,
+  CONSENT_HOSTING_VERSION,
   DRAFT_FIELDS,
   HOSTING_REQUEST_STATUSES,
   HOSTING_SEASON,
   HOSTING_STATUS_LABEL,
-  VILLAGE_OS_GUIDE_URL,
   VILLAGE_OS_OFFER,
   VILLAGE_OS_REPO_URL,
   VILLAGE_OS_SETUP_PROMPT_URL,
-  VILLAGE_OS_STARTER_KIT_URL,
+  agreedToFullHosting,
   applicationToVillageSeed,
   draftConsentOf,
   hostingRequestInput,
   isAcceptedForHosting,
+  villageOsGuideUrl,
+  villageOsStarterKitUrl,
   type DraftField,
   type HostingRequestStatus,
   type VillageSeed,
@@ -98,8 +101,8 @@ export function villageOsOfferFlags(env: { villageOsShowRepo: boolean; villageOs
   return {
     showRepo,
     repoUrl: showRepo ? VILLAGE_OS_REPO_URL : null,
-    starterKitUrl: showRepo ? VILLAGE_OS_STARTER_KIT_URL : null,
-    guideUrl: showRepo ? VILLAGE_OS_GUIDE_URL : null,
+    starterKitUrl: showRepo ? villageOsStarterKitUrl(newestVillageOsRelease()) : null,
+    guideUrl: showRepo ? villageOsGuideUrl(newestVillageOsRelease()) : null,
     setupPromptUrl: showRepo ? VILLAGE_OS_SETUP_PROMPT_URL : null,
     membershipUrl: cleanMembershipUrl(env.villageOsMembershipUrl),
   };
@@ -290,7 +293,8 @@ export const villageOsRouter = router({
         tagline: cleanBoardLine(input.tagline, STORED.tagline),
         circleInterest: input.circleInterest ? 1 : 0,
         consentDraft: CONSENT_DRAFT_VERSION,
-        consentHosting: 1,
+        // The words the founder's page showed, never newer than the ones we have.
+        consentHosting: Math.min(input.hostingWords ?? 1, CONSENT_HOSTING_VERSION),
       };
 
       const [before] = await db
@@ -387,6 +391,7 @@ export const villageOsRouter = router({
         status: asHostingStatus(r.status),
         adminNote: r.adminNote,
         agreedTo: draftConsentOf(r.consentDraft),
+        agreedToHosting: agreedToFullHosting(r.consentHosting),
         createdAt: iso(r.createdAt),
         updatedAt: iso(r.updatedAt),
         seed,

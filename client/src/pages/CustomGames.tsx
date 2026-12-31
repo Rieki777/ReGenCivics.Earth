@@ -231,8 +231,8 @@ const LATEST_SHIPS: { title: string; body: string }[] = [
  *
  * Hosting is no longer a retainer (ADR-69, 2026-10-02): the $20 a month
  * hosting tier and the fixed monthly full-service price are retired. Hosting by
- * our team goes through Village OS at /village-os, free for accepted Season 2
- * projects (shared/villageOsOffer.ts).
+ * our team goes through Village OS at /village-os, covered for 13 villages each
+ * season (shared/villageOsOffer.ts, ADR-104).
  */
 const RETAINERS: {
   name: string;

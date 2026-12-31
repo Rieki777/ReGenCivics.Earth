@@ -4154,8 +4154,8 @@ export const STORIES: Record<string, Story> = {
         { villageName: "Green Gulch", memberWord: "Gulcher" },
       );
       mockData["villageOs.adminQueue"] = [
-        { ...asked, id: 5, applicationId: 63, projectName: "Green Gulch Land Trust", villageName: "Green Gulch", agreedTo: "everything", createdAt: "2026-12-26T18:00:00Z", updatedAt: "2026-12-26T18:00:00Z", seed },
-        { ...asked, id: 4, applicationId: 64, projectName: "Casa Semilla", villageName: "Semilla", agreedTo: "application", createdAt: "2026-10-08T04:43:00Z", updatedAt: "2026-10-08T04:43:00Z", seed: { ...seed, villageName: "Semilla" } },
+        { ...asked, id: 5, applicationId: 63, projectName: "Green Gulch Land Trust", villageName: "Green Gulch", agreedTo: "everything", agreedToHosting: true, createdAt: "2026-12-26T18:00:00Z", updatedAt: "2026-12-26T18:00:00Z", seed },
+        { ...asked, id: 4, applicationId: 64, projectName: "Casa Semilla", villageName: "Semilla", agreedTo: "application", agreedToHosting: false, createdAt: "2026-10-08T04:43:00Z", updatedAt: "2026-10-08T04:43:00Z", seed: { ...seed, villageName: "Semilla" } },
       ];
     },
     render: () => <div className="-m-6"><VillageOsHost /></div>,

@@ -75,6 +75,7 @@ import { registerBrainAssetRoutes } from "../webhooks/brain-assets";
 import { registerBrainExportRoutes } from "../webhooks/brain-export";
 import { registerWorldviewUploadRoutes } from "../webhooks/worldview-upload";
 import { getGuideWorldviewPreamble } from "../lib/worldview";
+import { followVillageOsReleases } from "../lib/village-os-release";
 import { registerOidcRoutes } from "../routes/oidc";
 import * as db from "../db";
 import { runScheduledEmails } from "../jobs/scheduledEmails";
@@ -1554,6 +1555,8 @@ async function startServer() {
   server.listen(port, LISTEN_ON, () => {
     log.info(`Server running on http://localhost:${port}/`);
     log.info("Security: CSP, Rate Limiting, Input Sanitization enabled");
+    // The download links on /village-os follow the newest Village OS release (ADR-104).
+    followVillageOsReleases();
   });
 }
 

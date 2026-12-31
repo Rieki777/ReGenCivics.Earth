@@ -37,6 +37,7 @@ import type { AppRouter } from "../../../server/routers";
 import {
   CONSENT_DRAFT_LINE,
   CONSENT_HOSTING_LINE,
+  CONSENT_HOSTING_VERSION,
   HOSTING_REQUEST_STATUSES,
   HOSTING_STATUS_LABEL,
   VILLAGE_OS_HEAD,
@@ -531,6 +532,7 @@ function HostingForm({
       circleInterest,
       consentDraft,
       consentHosting,
+      hostingWords: CONSENT_HOSTING_VERSION,
     });
     if (!parsed.success) {
       const key = String(parsed.error.issues[0]?.path[0] ?? "");
@@ -895,6 +897,8 @@ function AdminRow({ row }: { row: AdminQueueRow }) {
         {row.agreedTo === "everything"
           ? "Agreed that we use anything they give us. "
           : "Agreed to a draft from their Season 2 application only. Ask before you use anything else they've told us. "}
+        {!row.agreedToHosting &&
+          "They asked when our words said we can read a village's settings and keys. Tell them we can read everything it stores, and get their yes before it opens. "}
         {row.agreedTo === "everything" && (
           <Link href={`/apply/village?a=${row.applicationId}`} className="inline-flex items-center min-h-11 text-[#7dd87d] underline underline-offset-2 hover:text-[#9de89d]">
             Open their Village profile

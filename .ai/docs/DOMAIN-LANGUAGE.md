@@ -471,9 +471,9 @@ The hub-side pipeline (ADR-46, matching amended by ADR-47) that carries on-chain
 
 ### Get your Village OS (ADR-69)
 
-**Village OS offer**. The front door at `/village-os`: run Village OS yourself (free and open source), ask us to host it (free for accepted Season 2 projects), or a paid custom build. Words and rules live in `shared/villageOsOffer.ts`.
+**Village OS offer**. The front door at `/village-os`: run Village OS yourself (free and open source), ask us to host it (covered for 13 villages each season, the most active; accepted Season 2 projects can ask), or a paid custom build. Words and rules live in `shared/villageOsOffer.ts`.
 
-**Hosting request**. A signed-in founder's ask, at `/village-os/host`, for ReGen Civics to host their village. One per accepted Season 2 application (approved or active, season 2). Read by a person; statuses: requested, reviewing, drafting, live, declined, withdrawn. Hosting never depends on giving.
+**Hosting request**. A signed-in founder's ask, at `/village-os/host`, for ReGen Civics to host their village. One per accepted Season 2 application (approved or active, season 2). Read by a person; statuses: requested, reviewing, drafting, live, declined, withdrawn. Hosting never depends on giving. The ReGen Civics team runs the villages and CORE is the fiscal sponsor of village hosting (ADR-104). What "most active" measures is not decided yet.
 
 **First draft** (of a village). The starting set a person drafts for a hosted village from named application fields (`DRAFT_FIELDS`) and the request's own words, listing its gaps. Not a generated game; the founders choose what goes live.
 

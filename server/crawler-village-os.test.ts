@@ -120,7 +120,9 @@ describe("/village-os", () => {
     // Who it is for: in the software's one sentence, and on the two doors that are for some projects only.
     expect(VILLAGE_OS_HEAD.line).toContain("a land project, a co-op, a community of any size");
     expect(text).toContain(`<p>${VILLAGE_OS_HEAD.line}</p>`);
-    expect(o.hosted.tag).toBe("Free for accepted Season 2 projects");
+    expect(o.hosted.tag).toBe("Free places for accepted Season 2 projects");
+    expect(text).toContain(`<li>${o.hosted.lines[4]}</li>`);
+    expect(o.hosted.lines[4]).toContain("accepted Season 2 projects can ask");
     expect(text).toContain(`<li>${escapeHtml(o.custom.lines[0])}</li>`);
     expect(o.custom.lines[0]).toMatch(/^For a project that wants/);
     // The one way with a price says it, in the card's badge and in its notes.
@@ -129,7 +131,7 @@ describe("/village-os", () => {
     expect(text).toContain("<li>It is a $20,000 build, paid in milestones. You own the result completely.</li>");
     // The other two say they are free, as their cards do.
     expect(text).toContain("<strong>Free and open source.</strong>");
-    expect(text).toContain("<strong>Free for accepted Season 2 projects.</strong>");
+    expect(text).toContain("<strong>Free places for accepted Season 2 projects.</strong>");
     // No other amount is stated anywhere in the words.
     expect(text.replace(/\$20,000/g, "")).not.toMatch(/[$£€]\s?\d|\b(?:USD|GBP|EUR)\b/);
   });
@@ -345,7 +347,7 @@ describe("/village-os keeps the offer's rules", () => {
       expect(all, line).not.toContain(line);
       expect(all, line).not.toContain(escapeHtml(line));
     }
-    expect(all).not.toMatch(/We keep it updated|our team can read|Railway|kept with/);
+    expect(all).not.toMatch(/We update it|our team can read|Railway|kept with/);
   });
 
   /** Each held-back sentence with the name the module files it under. */
@@ -360,9 +362,9 @@ describe("/village-os keeps the offer's rules", () => {
     expect(VILLAGE_OS_HELD_BACK.whoContracts).toEqual([o.custom.blurb]);
     expect(VILLAGE_OS_HELD_BACK.hostedVillages).toEqual([o.howHostingWorks[3].body, o.facts[1], o.facts[2]]);
     expect(heldBack).toHaveLength(9);
-    // The sentences on who hosts a village do not name one host between them, which is why they wait.
+    // One arrangement since 2026-12-31: the team runs the villages, CORE is the fiscal sponsor. They wait for Legal to read that term.
     expect(o.hosted.lines[0]).toMatch(/^The ReGen Civics team runs your village/);
-    expect(o.circle.lines[2]).toMatch(/^Hosting is provided by CORE/);
+    expect(o.circle.lines[2]).toMatch(/^CORE is the fiscal sponsor of village hosting/);
     expect(o.custom.blurb).toMatch(/^A personal contract with the ReGen Civics team/);
   });
 
@@ -377,7 +379,7 @@ describe("/village-os keeps the offer's rules", () => {
   /** A sentence that says when the code opens, in any wording. */
   const OPENS_LATER = /\bopens? (?:here )?soon\b|\bcoming soon\b|\bnot (?:yet )?(?:public|open|available)\b|\bsoon\b/i;
   /** A sentence that names who runs a hosted village or who a build is contracted with. */
-  const NAMES_A_PARTY = /ReGen Civics team|\bcontract(?:s|ed|ing)?\b|\bruns? your village\b|\bhosting is provided\b|\bhosted by\b/i;
+  const NAMES_A_PARTY = /ReGen Civics team|\bcontract(?:s|ed|ing)?\b|\bruns? your village\b|\bhosting is provided\b|\bhosted by\b|\bfiscal sponsor\b/i;
 
   it("the two patterns would catch the sentences they stand guard for", () => {
     expect(OPENS_LATER.test(o.selfPending)).toBe(true);

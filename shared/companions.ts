@@ -470,7 +470,7 @@ export const COMPANION_FORMS: Record<CompanionFormId, CompanionFormConfig> = {
         type: "enum",
         required: true,
         enumValues: ["self-hosted", "regen-full-service"],
-        guidance: "Either way they own the game completely. Self hosting means their accounts and their servers. Full service means asking ReGen Civics to host it through Village OS at regencivics.earth/village-os, which is free for accepted Season 2 projects. There is no monthly hosting price, so never quote one.",
+        guidance: "Either way they own the game completely. Self hosting means their accounts and their servers. Full service means asking ReGen Civics to host it through Village OS at regencivics.earth/village-os: each season we cover the hosting of 13 villages, the 13 most active, and this season accepted Season 2 projects can ask. Asking is not a promise of a place. There is no monthly hosting price, so never quote one.",
       },
       { key: "timelineHopes", label: "When are you hoping to have your game live?", type: "text" },
       {
