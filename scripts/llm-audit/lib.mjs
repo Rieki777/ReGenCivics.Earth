@@ -1609,17 +1609,24 @@ function simplifyQuotes(text) {
  * texts is one or more spellings of the same text; a match in any of them
  * counts. Returns the matches, each with the matched words and the words
  * around them, so the report can quote what the page said.
+ *
+ * A rule may name words it passes over (rule.except, each with its words and
+ * why): a match that lies inside those words is no hit, wherever they stand.
+ * The same figure outside them is a hit as before.
  */
 export function findNeverSay(rule, texts) {
   const flags = new Set(String(rule.flags ?? "i"));
   flags.add("g");
   const pattern = new RegExp(rule.pattern, [...flags].join(""));
+  const excepted = exceptedPatterns(rule);
   const found = new Map();
   for (const text of [].concat(texts ?? [])) {
     if (typeof text !== "string" || !text) continue;
     pattern.lastIndex = 0;
+    const passedOver = excepted.flatMap((re) => [...text.matchAll(re)].map((e) => [e.index, e.index + e[0].length]));
     for (const m of text.matchAll(pattern)) {
       if (!m[0]) continue;
+      if (passedOver.some(([from, to]) => from <= m.index && m.index + m[0].length <= to)) continue;
       const matched = clip(m[0], 200);
       if (found.has(matched)) continue;
       const from = Math.max(0, m.index - 70);
@@ -1629,6 +1636,14 @@ export function findNeverSay(rule, texts) {
     }
   }
   return [...found.values()];
+}
+
+/** The words a rule passes over, each as a pattern that reads any run of white space between two words as one space. */
+function exceptedPatterns(rule) {
+  return [].concat(rule?.except ?? [])
+    .map((entry) => (typeof entry?.words === "string" ? entry.words.trim().split(/\s+/).filter(Boolean) : []))
+    .filter((words) => words.length > 0)
+    .map((words) => new RegExp(words.map(escapeRegExp).join("\\s+"), "gi"));
 }
 
 /**
@@ -1826,6 +1841,20 @@ export function validateFacts(facts) {
     knownStates(where, "onlyWhileNot", rule.onlyWhileNot);
     knownTest(where, rule.test);
     if (rule.sensitive !== undefined && typeof rule.sensitive !== "boolean") say(where, "sensitive must be true or false");
+    if (rule.except !== undefined) {
+      if (!Array.isArray(rule.except) || rule.except.length === 0) say(where, "except must be a list of { words, why }");
+      else {
+        rule.except.forEach((entry, i) => {
+          const at = where + ".except[" + i + "]";
+          if (!entry || typeof entry !== "object" || !isText(entry.words) || !isText(entry.why)) return say(at, "needs words and why");
+          if (entry.words.trim().split(/\s+/).length < 5) say(at, "words must be five words or more, so the rule passes over one sentence and no more");
+          const flags = new Set(String(rule.flags ?? "i"));
+          flags.add("g");
+          const re = typeof rule.pattern === "string" && rule.pattern ? compiles(rule.pattern, [...flags].join("")) : null;
+          if (re && !re.test(entry.words)) say(at, "the pattern does not match these words, so there is nothing to pass over");
+        });
+      }
+    }
   };
   const checkMust = (where, rule) => {
     if (!rule || typeof rule !== "object") return say(where, "not a rule");

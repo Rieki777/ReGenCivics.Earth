@@ -754,6 +754,24 @@ test("never say: a hit quotes the matched words and the words around them", () =
   assert.deepEqual(lib.findNeverSay(rule, []), []);
 });
 
+test("never say: a rule passes over the words it names, and the same figure outside them is still a hit", () => {
+  const rule = { id: "t", pattern: "\\b\\d+% return\\b", flags: "i", except: [{ words: "harvest the stand for 3% return each year", why: "A forest's growth." }] };
+  const forest = "I could harvest the stand for 3% return each year and leave it standing.";
+  assert.deepEqual(lib.findNeverSay(rule, [forest]), []);
+  // Any run of white space between two of the words reads as one space, and case is ignored.
+  const spaced = "I could Harvest the stand\n  for 3% return  each year.";
+  assert.deepEqual(lib.findNeverSay(rule, [spaced]), []);
+  assert.equal(lib.findNeverSay({ ...rule, except: undefined }, [spaced]).length, 1);
+  // Without the exception the same sentence is a hit.
+  assert.equal(lib.findNeverSay({ ...rule, except: undefined }, [forest]).length, 1);
+  // The same figure outside the excepted words is a hit, alone and beside them.
+  assert.equal(lib.findNeverSay(rule, ["Members earn a 3% return each year."]).length, 1);
+  const both = lib.findNeverSay(rule, [forest + " The fund pays a 7% return."]);
+  assert.deepEqual(both.map((hit) => hit.matched), ["7% return"]);
+  // A match that only overlaps the words, and does not lie inside them, is a hit.
+  assert.equal(lib.findNeverSay({ ...rule, except: [{ words: "harvest the stand for 3%", why: "cut short" }] }, [forest]).length, 1);
+});
+
 test("never say: a match in either spelling of the text counts, and flags are honoured", () => {
   const rule = { id: "t", pattern: "\\b4 campaigns are open\\b", flags: "" };
   assert.equal(lib.findNeverSay(rule, ["4campaigns are open", "4 campaigns are open"]).length, 1);
@@ -775,6 +793,7 @@ const RULE_EXAMPLES = {
       "About 30% of returning members came back in spring.",
       "Return promises stay off every page.",
       "The return of 13 projects to the land.",
+      "A stand of trees which I could sustainably harvest indefinitely for 3% return each year.",
     ],
   },
   "return-promise-word-first": {
@@ -1331,6 +1350,8 @@ test("validateFacts refuses a broken file", () => {
   delete broken.everywhere.neverSay[8].fault;
   broken.everywhere.neverSay[9].test = "E";
   broken.everywhere.neverSay[10].onlyWhileNot = ["season2-paused", "nowhere"];
+  broken.everywhere.neverSay[11].except = [];
+  broken.everywhere.neverSay[12].except = [{ words: "two words", why: "too short to be one sentence" }, { words: "five plain words say nothing", why: "" }, { words: "these five words match nothing here", why: "the pattern does not match them" }];
   broken.everywhere.namedWith[0].whenNames = "(";
   delete broken.states["season2-paused"].whenFalse;
   broken.hosts[0].mayBePrivate = ["sign-in"];
@@ -1360,6 +1381,10 @@ test("validateFacts refuses a broken file", () => {
   assert.match(problems, /needs a fault/);
   assert.match(problems, /test must be "A", "B", "C" or "D"/);
   assert.match(problems, /onlyWhileNot names an unknown state "nowhere"/);
+  assert.match(problems, /except must be a list of \{ words, why \}/);
+  assert.match(problems, /needs words and why/);
+  assert.match(problems, /words must be five words or more/);
+  assert.match(problems, /nothing to pass over/);
   assert.match(problems, /needs whenNames: a pattern that compiles/);
   assert.match(problems, /needs whenTrue and whenFalse/);
   assert.match(problems, /mayBePrivate must be a list of paths/);

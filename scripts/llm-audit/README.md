@@ -234,6 +234,7 @@ Every rule needs a `reason` that says where the fact comes from. A rule counts u
 - `onlyWhileNot`: optional. One state or a list. The rule runs only while none of the states named holds. This is the other direction: a page that still says the sessions are paused once they run again.
 - `test`: optional. `"D"` for a rule tied to a switch, so it counts under "current". Left out, the rule counts under C.
 - `sensitive`: optional. Set it to `true` for a rule about money, the cooperative or a person. A public report holds its findings back.
+- `except`: optional. A list of `{ "words": "...", "why": "..." }`. A match that lies inside those words is no finding, on any address, and the same figure outside them still is. Use it for one sentence that a person has read and found to say something else than the rule guards against. The words are five or more, and the pattern has to match them, so an entry that passes over nothing fails the facts check.
 
 When a state cannot be read, the rules that wait on it are reported as "could not measure".
 
