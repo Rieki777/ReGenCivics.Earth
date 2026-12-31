@@ -8,6 +8,61 @@ Read this newest-first. Each entry: results table (query | cited? | position/not
 
 ---
 
+## 2026-12-31: Two readings after the generated `llms.txt`. 381 failing checks, twice
+
+Instrument: `scripts/llm-audit/audit.mjs`, run by hand against the live sites on 2026-12-26 at 07:51 UTC (797 requests), 80 minutes after pull requests 358 and 359 went live, and again on 2026-12-31 at 21:44 UTC (801 requests). The daily run on GitHub counted 381 as well on its first day, 2026-12-26.
+
+**Failing checks, by test of the plan.** Each cell is failing checks of checks run.
+
+| Test | 2026-12-25, 21:03 UTC | 2026-12-26, 07:51 UTC | 2026-12-31, 21:44 UTC |
+|---|---|---|---|
+| A, readable | 338 of 2,334 | 348 of 2,465 | 348 of 2,491 |
+| B, understandable | 28 of 720 | 18 of 756 | 18 of 759 |
+| C, accurate | 20 of 17,391 | 12 of 19,666 | 12 of 19,717 |
+| D, current | 18 of 2,147 | 3 of 2,392 | 3 of 2,413 |
+| All four | 404 | 381 | 381 |
+
+**By host on 2026-12-31.**
+
+| Host | A | B | C | D |
+|---|---|---|---|---|
+| regencivics.earth | 310 | 18 | 2 | 2 |
+| up.regencivics.earth | 25 | 0 | 1 | 0 |
+| core.regencivics.earth | 9 | 0 | 0 | 1 |
+| multiplayer.earth | 0 | 0 | 9 | 0 |
+| The Village OS repository | 0 | no check | 0 | 0 |
+| The one village on the hub's public list (the platform's own documents only) | 4 | 0 | no check | no check |
+
+### What moved
+
+1. **No check fails on an `llms` file, on any host.** Each of the three hosts answers `/llms.txt` with a file of its own, written by the server when it is asked. What the hub's file says about live sessions follows the pause switches, so D went from 18 to 3.
+2. **The hub's file names what we run.** It says "Village OS by ReGen Civics" in full, links multiplayer.earth, and since 2026-12-28 carries the links to the code, the setup guide and the starter kit at release 1.7.0. B went from 28 to 18 and C from 20 to 12.
+3. **A rose by ten, because more pages are measured.** The hub's file leads to `/map`, `/land` and `/bounties`, and United Planet's own sitemap lists its 41 public pages, 16 of them Council pages that give a plain reader no words. On the church's host A went from 17 to 9 as it began to answer for its own pages.
+4. **One rule passes over one sentence.** The rule about a percentage in front of the word return matched a sentence on multiplayer.earth that speaks of a forest's yearly growth. A rule can now name the words it passes over and why (`except` in `facts.json`). The same figure anywhere else is a finding as before.
+
+Between the two readings the count stood still at 381: the pass-over took one finding away, and one more address on multiplayer.earth names Village OS without its full name.
+
+### The change drill (plan section 4.5, row 7.5)
+
+The first two kinds of change, each timed on a real change.
+
+| Kind of change | The change | When the served file showed it | Hand copy |
+|---|---|---|---|
+| A fact changed in a shared module | Pull request 359 merged on 2026-12-26 at 06:25 UTC: the hub's `llms.txt` gains the land projects | Its release was live at 06:30 UTC, and the file was read with the new lines at 06:38 UTC | None |
+| A Village OS release | Release 1.7.0 was live on its first village on 2026-12-27 at 06:11 UTC | The hub's page and its `llms.txt` carried the 1.7.0 links on 2026-12-28 at 19:45 UTC, 37 hours later | One, by rule: the hub's pin moves by a commit, after a person has read the setup guide at the release's commit |
+
+The first passes. The second took longer than the one day the drill allows, and its one step is a person's by rule. Still to be timed, each on its first real change: a pause flipped in the admin, a new post, a field added to a public feed, a tool added to the connector.
+
+### The largest kinds left
+
+- 155 pages keep their words inside `noscript` or a hidden block (row 2.11b), and 100 give a plain reader no words (rows 2.5a and 2.5b). `/map` is the first of them to be built.
+- 64 pages answer with the home page's title (row 2.13).
+- 21 made-up addresses in families such as `/blog/:slug` answer as if the page exists (row 2.12).
+- 17 checks on the things we run fail: the two Learn articles that say what ReGen Civics is and how to integrate do not exist yet, and five official pages have no words in the page itself (rows 3.1, 3.2, 3.8 and 4.6).
+- Two identity addresses are missing from the home page's structured data, and one structured data block that 227 addresses carry still tells people to join sessions that are paused (rows 3.4 and 1.14).
+- Ten addresses name Village OS without "Village OS by ReGen Civics" or a link to its page: nine on multiplayer.earth and one on United Planet's host.
+---
+
 ## 2026-12-25, evening: A third reading, after pull request 347. 404 failing checks
 
 Instrument: `scripts/llm-audit/audit.mjs`, run by hand against the live sites on 2026-12-25 at 21:03 UTC (751 requests), a quarter of an hour after pull request 347 went live. The reading before it is the morning's, below.
