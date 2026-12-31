@@ -174,8 +174,8 @@ describe("/map with accepted projects", () => {
     for (const [id, location, country] of places) expect(text).toContain(`/project/${id}-farm-${id}], ${placeLine(location, country)}\n`);
   });
 
-  it("gives a project with no place its name alone", async () => {
-    rows.applications = [application("approved", { location: "  ", country: null })];
+  it("gives a project with no place its name alone, without the spaces stored around it", async () => {
+    rows.applications = [application("approved", { projectName: " Hill Farm ", location: "  ", country: null })];
     expect(words(await map())).toContain(`<li><a href="${SITE}/project/31-hill-farm">Hill Farm</a></li>`);
   });
 
@@ -440,7 +440,12 @@ describe("/map's own words", () => {
     for (const list of [[], [application("approved"), application("active", { id: 52, projectName: "Oak Hollow", location: "Lugo, Spain", country: "Spain" })]]) {
       vi.resetModules();
       rows.applications = list;
-      expect(checkGeneratedText("map.txt", lines(await map()))).toEqual({ retired: [], g5: [], traction: [] });
+      const text = lines(await map());
+      // The checks read the page's words: the three fixed lines, and with a list its heading and a line for each project.
+      expect(text.split("\n")).toHaveLength(list.length ? list.length + 4 : 3);
+      expect(checkGeneratedText("map.txt", text)).toEqual({ retired: [], g5: [], traction: [] });
     }
+    // In words like these, a typed count is what the checks find.
+    expect(checkGeneratedText("map.txt", `${FIXED}\n13 land projects are on the map.`).traction).toHaveLength(1);
   });
 });
