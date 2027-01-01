@@ -13,7 +13,7 @@ import type { AddressInfo } from "node:net";
 import express from "express";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { serveStatic } from "./_core/vite";
-import { BOUNTIES_META } from "../shared/bountyCopy";
+import { BOUNTIES_META, WHAT_A_BOUNTY_IS } from "../shared/bountyCopy";
 import { SITE_DESCRIPTION } from "../shared/siteCopy";
 
 const root = resolve(__dirname, "..");
@@ -27,6 +27,7 @@ beforeAll(async () => {
   vi.spyOn(fs, "readFileSync").mockImplementation(((file: fs.PathOrFileDescriptor, ...rest: unknown[]) =>
     String(file) === builtIndex ? shell : (readFileSync as unknown as (...a: unknown[]) => unknown)(file, ...rest)) as unknown as typeof fs.readFileSync);
   vi.stubEnv("NODE_ENV", "development"); // serveStatic looks in dist/public only in development
+  vi.stubEnv("DATABASE_URL", ""); // no database, so bounty 12 counts as one that may be there
   const app = express();
   serveStatic(app);
   await new Promise<void>((done) => { server = app.listen(0, "127.0.0.1", () => done()); });
@@ -39,11 +40,14 @@ afterAll(async () => {
 });
 
 describe("/bounties in search results and link previews", () => {
-  it.each(["/bounties", "/bounties/12"])("%s has its own title and description", async (path) => {
+  it.each([
+    ["/bounties", BOUNTIES_META],
+    ["/bounties/12", { title: "A bounty: ReGen Civics", description: WHAT_A_BOUNTY_IS }],
+  ])("%s has its own title and description", async (path, head) => {
     const html = await (await fetch(`${base}${path}`)).text();
     const description = html.match(/<meta name="description" content="([^"]*)"/)?.[1]?.replace(/&#0?39;|&#x27;/g, "'");
-    expect(html).toContain(`<title>${BOUNTIES_META.title}</title>`);
-    expect(description).toBe(BOUNTIES_META.description);
+    expect(html).toContain(`<title>${head.title}</title>`);
+    expect(description).toBe(head.description);
     expect(description).not.toBe(SITE_DESCRIPTION);
   });
 
