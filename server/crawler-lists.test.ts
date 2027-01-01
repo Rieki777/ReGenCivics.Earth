@@ -770,7 +770,7 @@ describe("/assembly", () => {
     else rows.proposals = null as never;
     const text = words((await resolved("/assembly"))!);
     expect(text).not.toMatch(FROM_ROWS);
-    expect(text).toContain("Any Co-Creator can submit a proposal.");
+    expect(text).toContain("Members from Co-Creator up raise proposals");
     expect(text).toContain("Right now a person still checks each step");
   });
 

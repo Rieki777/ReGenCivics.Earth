@@ -37,10 +37,11 @@ export const PAGE_WORDS = {
     whereVotesHappen: from(GOVERNANCE, "Internal signaling happens here. Formal governance and binding votes happen on Hypha, where vote weight comes from RGVoice held."),
     proposals: from(GOVERNANCE, "Any Co-Creator can submit a proposal. The community signals support. Proposals that reach threshold move to Hypha for formal governance."),
   },
-  // Who can raise a proposal is said as /governance says it, which is what the
-  // server allows (requireCoCreatorPlus in server/routes/proposals.ts).
   "/assembly": {
-    proposals: from(GOVERNANCE, "Any Co-Creator can submit a proposal. The community signals support. Proposals that reach threshold move to Hypha for formal governance."),
+    whoDecides: from(
+      "pages/Assembly.tsx",
+      "Anyone can read along. Members from Co-Creator up raise proposals, and members signal where they stand and help decide what advances to an on-chain vote.",
+    ),
     grows: from("components/assembly/EvolutionEngine.tsx", "The Game grows by the hands of the people playing it."),
     automation: from(
       "components/assembly/EvolutionEngine.tsx",

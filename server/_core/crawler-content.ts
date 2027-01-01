@@ -2182,7 +2182,7 @@ export function assemblyContent(reading: AssemblyReading | null): CrawlerContent
   const inner = `
       <article>
         <h1>The Assembly: community governance for the Game</h1>
-        <p>The Assembly is the community-governed space of the ReGen Civics Game. ${quoted(words.proposals)}</p>
+        <p>The Assembly is the community-governed space of the ReGen Civics Game. ${quoted(words.whoDecides)}</p>
         ${reading ? proposalsHtml(reading.proposals) : ""}
         <h2>How a proposal moves</h2>
         <ul>
