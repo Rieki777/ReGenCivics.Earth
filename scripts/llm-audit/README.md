@@ -167,6 +167,7 @@ For each host:
 | `mayBePrivate` (hub) | Screens for one person that the audit does fetch. Here a noindex mark is right. Keep the list short and sure: a public page put here by mistake is excused from every page check on the day it asks not to be indexed. |
 | `mustAnswer404` (hub) | Addresses that say a page is missing, such as `/404`. They answer 404 themselves. |
 | `routeExamples` (hub) | One real address for each public route that takes a parameter, such as `/blog/:slug`. A route with no entry is named in every report as not covered. |
+| `neverJudged` (hub) | Routes whose addresses answer the same whether or not a record stands behind them, each with its reason: a private token, or a search. The audit asks no made-up address there, and the report names them. `server/lib/recordExists.ts` lists the same routes, and `server/record-exists.test.ts` holds the two lists together. |
 | `kind: "files"` | A host that only holds files, such as the Village OS repository. Each path in `files` is read as plain text and held to the rules. |
 
 Beside the hosts:
@@ -182,7 +183,7 @@ Beside the hosts:
 | `villages` | The settings for each village on the public list, and the documents that count there. |
 | `limits` | The 200 character bar, the request caps, and how many addresses on other sites the audit asks in one run. |
 
-Besides the addresses in `facts.json`, the audit fetches every address in the host's sitemap, every address its llms files name, and, for the hub, every route pattern in `shared/appRoutes.ts` that has no parameter and is not in a private area. For each family of hub routes that take a parameter, such as `/blog/:slug`, it asks one made-up address and expects 404. It does the same under each prefix the server answers itself, such as `/embed`. A made-up address under a route on the `mayBePrivate` list may answer with a page that asks not to be indexed, and the report names each family that passed that way. Every other family must answer 404.
+Besides the addresses in `facts.json`, the audit fetches every address in the host's sitemap, every address its llms files name, and, for the hub, every route pattern in `shared/appRoutes.ts` that has no parameter and is not in a private area. For each family of hub routes that take a parameter, such as `/blog/:slug`, it asks one made-up address and expects 404. It does the same under each prefix the server answers itself, such as `/embed`. A made-up address under a route on the `mayBePrivate` list may answer with a page that asks not to be indexed, and the report names each family that passed that way. A route on the `neverJudged` list gets no made-up address. Every other family must answer 404.
 
 ### Add a fact: a "must contain" rule
 
