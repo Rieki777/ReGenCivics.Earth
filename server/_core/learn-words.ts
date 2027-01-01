@@ -96,7 +96,7 @@ export function learnArticleWords(a: LearnArticle): string {
       </section>
       ${
         related.length
-          ? `<section><h2>Related</h2><ul>${related
+          ? `<section><h2>Related</h2><ul class="links">${related
               .map((r) => `<li><a href="/learn/${r.slug}">${escapeHtml(r.title)}</a></li>`)
               .join("")}</ul></section>`
           : ""

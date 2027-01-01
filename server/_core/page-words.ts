@@ -39,8 +39,8 @@ export const pageWordsOn = (): boolean => process.env.PAGE_WORDS?.trim().toLower
 const WORDS = "#__crawler_content__";
 
 // A plain reading page on the body's own green. A wide table scrolls inside
-// its figure, a list of links is easy to press, and printed words are dark,
-// because paper has no green.
+// its figure, a list of nothing but links is easy to press, and printed words
+// are dark, because paper has no green.
 const STYLE = `<style>${[
   `${WORDS}{box-sizing:border-box;max-width:44rem;margin:0 auto;padding:2rem 1.25rem 4rem;color:#e8f5e8;font:400 1.0625rem/1.65 Georgia,"Times New Roman",serif;overflow-wrap:break-word}`,
   `${WORDS} h1{font-size:1.9rem;line-height:1.2;margin:0 0 1rem}`,
@@ -52,8 +52,9 @@ const STYLE = `<style>${[
   `${WORDS} ol{list-style:decimal}`,
   `${WORDS} li{margin:0 0 .4rem}`,
   `${WORDS} a{color:#9de89d;text-decoration:underline}`,
-  `${WORDS} h2+ul>li>a{display:inline-block;padding:.2rem 0}`,
-  `@media (pointer:coarse){${WORDS} h2+ul>li>a{padding:.6rem 0}}`,
+  `${WORDS} ul.links{list-style:none;padding:0}`,
+  `${WORDS} ul.links a{display:block;padding:.2rem 0}`,
+  `@media (pointer:coarse){${WORDS} ul.links a{padding:.6rem 0}}`,
   `${WORDS} figure{overflow-x:auto}`,
   `${WORDS} table{min-width:36rem;border-collapse:collapse}`,
   `${WORDS} caption{text-align:left;padding:0 0 .5rem}`,
