@@ -261,9 +261,10 @@ export default function Schedule() {
     );
   };
 
-  // The next session on the calendar, for search engines. None, no event.
+  // The next session on the calendar, for search engines. None, no event, and
+  // none either until the pause switch has answered (the coming list's rule).
   const nextEvent = upcomingEvents
-    .filter((e) => e.startTime && !isScheduleEventPast(e as any) && !isPausedEvent(e))
+    .filter((e) => pause.known && e.startTime && !isScheduleEventPast(e as any) && !isPausedEvent(e))
     .sort((a, b) => (toMs(a.startTime) ?? 0) - (toMs(b.startTime) ?? 0))[0];
 
   const openAccessOn = pause.known && !pause.open_access;

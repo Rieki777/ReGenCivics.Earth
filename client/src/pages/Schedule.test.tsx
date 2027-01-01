@@ -113,6 +113,14 @@ describe("/schedule", () => {
     expect(document.getElementById("follow-along")).not.toBeNull();
   });
 
+  it("before the pause switch answers, or when it can't: sessions on the calendar are not advertised to search engines", () => {
+    vi.setSystemTime(new Date(RUNNING_NOW));
+    mockData["events.list"] = RUNNING_EVENTS;
+    delete mockData["events.livePause"];
+    render(<Schedule />);
+    expect(JSON.stringify(jsonLd)).not.toMatch(/startDate/);
+  });
+
   it("paused, after the round has opened: the page stops saying it opens", () => {
     vi.setSystemTime(new Date("2027-04-10T18:00:00.000Z"));
     render(<Schedule />);

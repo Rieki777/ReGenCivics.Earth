@@ -12,6 +12,9 @@ import { decodeBasicEntities, escapeHtml } from "../../shared/htmlText";
 import { computeCampaignProgress, progressBars, progressLines } from "../../shared/campaignProgress";
 import { campaignRedirectTarget } from "../../shared/projectKey";
 import { serverCurrencyFormatter } from "../lib/currency-format";
+import { LIVE_PAUSE_NOTICE, LIVE_PAUSE_ONE } from "../../shared/livePause";
+import { readLiveSessions, type SeasonStanding } from "../_core/crawler-content";
+import { SEASON2_PAGE_WORDS } from "../_core/crawler-season";
 
 const BASE_URL = "https://regencivics.earth";
 
@@ -62,6 +65,61 @@ a:hover{text-decoration:underline}
 
 function errorWidget(msg: string): string {
   return widgetShell("Error", `<p style="color:rgba(255,255,255,0.5);font-size:14px">${escapeHtml(msg)}</p>`);
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * The Season widget, for one reading of where the Season stands: its session
+ * rows and its pause switch (readLiveSessions). "Live" is written only while
+ * the reading says the sessions run, and the countdown only while a first
+ * session has a date ahead. Through a pause the widget says so and points to
+ * the recordings. With no answer it names the Season and nothing about its
+ * sessions.
+ */
+export function seasonWidgetBody(season: Pick<SeasonStanding, "phase" | "next"> | null, now: Date): string {
+  const phase = season?.phase ?? "unknown";
+  const badge = (text: string) =>
+    `<div class="badge" style="background:#7dd87d;color:#1a472a;font-size:14px;padding:6px 16px">${escapeHtml(text)}</div>`;
+  const line = (text: string) => `<div style="font-size:14px;color:rgba(255,255,255,0.85)">${escapeHtml(text)}</div>`;
+
+  let standing = "";
+  let button = { href: "/seasons", label: "Learn More" };
+  const recordings = { href: LIVE_PAUSE_NOTICE.recordingsHref, label: LIVE_PAUSE_NOTICE.recordingsLabel };
+  if (phase === "running") {
+    standing = badge("Season 2 is Live");
+    button = { href: "/seasons", label: "Join Now" };
+  } else if (phase === "before" && season?.next) {
+    const hoursLeft = Math.max(0, Math.floor((season.next.start.getTime() - now.getTime()) / HOUR_MS));
+    const cell = (n: number, unit: string) =>
+      `<div style="text-align:center"><div style="font-size:28px;font-weight:700;color:#7dd87d">${n}</div><div style="font-size:10px;color:rgba(255,255,255,0.4)">${unit}</div></div>`;
+    standing = `
+<div style="display:flex;gap:12px;justify-content:center">
+${cell(Math.floor(hoursLeft / 24), "days")}
+${cell(hoursLeft % 24, "hours")}
+</div>`;
+  } else if (phase === "paused") {
+    standing = line(LIVE_PAUSE_ONE.season2);
+    button = recordings;
+  } else if (phase === "between") {
+    standing = line(`${SEASON2_PAGE_WORDS.betweenDates}.`);
+    button = recordings;
+  } else if (phase === "finished") {
+    standing = line(`${SEASON2_PAGE_WORDS.finished}.`);
+    button = recordings;
+  }
+
+  return `
+<div style="text-align:center">
+<div style="font-size:11px;color:#7dd87d;letter-spacing:2px;text-transform:uppercase;margin-bottom:8px">ReGen Civics</div>
+<div style="font-size:18px;font-weight:700;margin-bottom:12px">Season 2 Incubator</div>
+${standing}
+<div style="margin-top:12px">
+<a href="${BASE_URL}${button.href}" target="_blank" style="display:inline-block;padding:8px 20px;background:#7dd87d;color:#1a472a;border-radius:8px;font-weight:700;font-size:13px;text-decoration:none">
+${escapeHtml(button.label)}
+</a>
+</div>
+</div>`;
 }
 
 export function registerEmbedRoutes(app: Express) {
@@ -146,39 +204,14 @@ Learn About the Alliance
     res.send(widgetShell("Alliance Partner", body));
   });
 
-  // Season countdown widget
+  // Season widget: the countdown before a Season, and where it stands after.
   app.get("/embed/season", async (_req: Request, res: Response) => {
-    const seasonStart = new Date("2026-09-26T15:00:00Z");
-    const now = new Date();
-    const diff = seasonStart.getTime() - now.getTime();
-    const started = diff <= 0;
+    const { season } = await readLiveSessions();
+    const body = seasonWidgetBody(season, new Date());
 
-    let countdown = "";
-    if (started) {
-      countdown = `<div class="badge" style="background:#7dd87d;color:#1a472a;font-size:14px;padding:6px 16px">Season 2 is Live</div>`;
-    } else {
-      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-      const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-      countdown = `
-<div style="display:flex;gap:12px;justify-content:center">
-<div style="text-align:center"><div style="font-size:28px;font-weight:700;color:#7dd87d">${days}</div><div style="font-size:10px;color:rgba(255,255,255,0.4)">days</div></div>
-<div style="text-align:center"><div style="font-size:28px;font-weight:700;color:#7dd87d">${hours}</div><div style="font-size:10px;color:rgba(255,255,255,0.4)">hours</div></div>
-</div>`;
-    }
-
-    const body = `
-<div style="text-align:center">
-<div style="font-size:11px;color:#7dd87d;letter-spacing:2px;text-transform:uppercase;margin-bottom:8px">ReGen Civics</div>
-<div style="font-size:18px;font-weight:700;margin-bottom:12px">Season 2 Incubator</div>
-${countdown}
-<div style="margin-top:12px">
-<a href="${BASE_URL}/seasons" target="_blank" style="display:inline-block;padding:8px 20px;background:#7dd87d;color:#1a472a;border-radius:8px;font-weight:700;font-size:13px;text-decoration:none">
-${started ? "Join Now" : "Learn More"}
-</a>
-</div>
-</div>`;
-
-    res.set({ "Content-Type": "text/html", "Cache-Control": "public, max-age=3600" });
+    // Five minutes, the time the reading itself is kept, so a page that embeds
+    // this follows the pause switch soon after it is flipped.
+    res.set({ "Content-Type": "text/html", "Cache-Control": "public, max-age=300" });
     res.send(widgetShell("Season 2", body));
   });
 
