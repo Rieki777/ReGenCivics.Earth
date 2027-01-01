@@ -1008,9 +1008,13 @@ async function auditSite(book, ctx) {
             `${plural(examples.missing.length, "public route that takes a parameter has", "public routes that take a parameter have")} no stored example in facts.json, so no real page of ${examples.missing.length === 1 ? "that kind" : "those kinds"} was read unless a sitemap or an llms file named one: ${examples.missing.join(", ")}.`,
           );
         }
-        // One made-up record in each family of routes that take a parameter.
+        // One made-up record in each family of routes that take a parameter, except where an address is never judged.
+        const neverJudged = Object.keys(host.neverJudged ?? {}).filter((pattern) => routes.patterns.includes(pattern));
+        if (neverJudged.length) {
+          report.notes.push(`No made-up address was asked under ${plural(neverJudged.length, "route", "routes")} that facts.json lists as never judged, each with its reason: ${neverJudged.join(", ")}.`);
+        }
         await Promise.all(
-          lib.madeUpAddresses(routes.patterns, marks, host.mayBePrivate).map((made) => {
+          lib.madeUpAddresses(routes.patterns, marks, host.mayBePrivate, neverJudged).map((made) => {
             const url = origin + made.path;
             return probe(url, (res) => lib.checkUnknownAddress(url, res, `A made-up address under ${made.family}/ (the route ${made.pattern})`), { family: made });
           }),

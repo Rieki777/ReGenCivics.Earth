@@ -98,6 +98,7 @@ import {
   type LearnArticle,
   type LearnSection,
 } from "@shared/learnContent";
+import { ORG_REF, WEBSITE_REF } from "@shared/entities";
 import { CONNECT_NOTE } from "@shared/machinePages";
 
 const SITE = "https://regencivics.earth";
@@ -839,11 +840,7 @@ function learnArticleJsonLd(a: LearnArticle): object {
         author: { "@type": "Person", name: a.author, jobTitle: a.authorTitle },
         datePublished: a.published,
         dateModified: a.updated,
-        publisher: {
-          "@type": "Organization",
-          name: "ReGen Civics",
-          url: SITE,
-        },
+        publisher: ORG_REF,
         about: a.related.map((slug) => ({ "@type": "Thing", name: slug.replace(/-/g, " ") })),
       },
       {
@@ -988,7 +985,7 @@ export async function getForumPostContent(id: number): Promise<CrawlerContent | 
           author: jsonLdAuthor(authors[r.authorId]),
           dateCreated: iso(r.createdAt),
         })),
-        publisher: { "@type": "Organization", name: "ReGen Civics", url: SITE },
+        publisher: ORG_REF,
       };
 
       const desc = post.content.replace(/\s+/g, " ").trim().slice(0, 160);
@@ -1134,7 +1131,7 @@ export async function getProjectContent(key: string): Promise<CrawlerContent | n
             name: head.title,
             description: EXAMPLE_BANNER,
             url,
-            isPartOf: { "@type": "WebSite", name: "ReGen Civics", url: SITE },
+            isPartOf: WEBSITE_REF,
           },
           canonicalPath: page.canonicalPath,
         };
@@ -1175,7 +1172,7 @@ export async function getProjectContent(key: string): Promise<CrawlerContent | n
           mainEntityOfPage: { "@type": "WebPage", "@id": url },
           ...(place ? { location: { "@type": "Place", name: place } } : {}),
           ...(facts?.websiteUrl ? { sameAs: [facts.websiteUrl] } : {}),
-          publisher: { "@type": "Organization", name: "ReGen Civics", url: SITE },
+          publisher: ORG_REF,
         };
 
         // The head is the one the page sets once it loads (projectPageHead):
@@ -1266,7 +1263,7 @@ export async function getNetworkPageContent(): Promise<CrawlerContent | null> {
       name: "The ReGen Civics network of regenerative games",
       description: feed.description,
       url,
-      isPartOf: { "@type": "WebSite", name: "ReGen Civics", url: SITE },
+      isPartOf: WEBSITE_REF,
       mainEntity: {
         "@type": "ItemList",
         numberOfItems: feed.games.length,
@@ -1282,7 +1279,7 @@ export async function getNetworkPageContent(): Promise<CrawlerContent | null> {
           },
         })),
       },
-      publisher: { "@type": "Organization", name: "ReGen Civics", url: SITE },
+      publisher: ORG_REF,
     };
 
     return {
@@ -1642,7 +1639,7 @@ export function scheduleContent(upcoming: UpcomingEvents, pause: LivePauseStatus
         // meeting link: an agent that hands a stranger a live Zoom url has
         // routed round every gate the registration step exists to provide.
         location: { "@type": "VirtualLocation", url },
-        organizer: { "@type": "Organization", name: "ReGen Civics", url: SITE },
+        organizer: ORG_REF,
       },
     })),
   };
@@ -1851,7 +1848,7 @@ export function campaignsListContent(rows: ListedCampaign[], live: LiveSessions,
           name: "Land project campaigns",
           description: CROWDPOOLING,
           url,
-          isPartOf: { "@type": "WebSite", name: "ReGen Civics", url: SITE },
+          isPartOf: WEBSITE_REF,
         };
 
   return {

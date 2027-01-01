@@ -267,6 +267,17 @@ test("runner: a healthy site passes every check, and the audit is a polite reade
   assert.equal(new Set(asked).size, asked.length);
 });
 
+test("runner: no made-up address is asked under a route that is never judged, and the report names the route", async () => {
+  const listed = facts();
+  listed.hosts[0].neverJudged = { "/checkin/:token": "A status of its own would tell a stranger which tokens are real.", "/gone/:id": "A route the site no longer has." };
+  const r = await run(healthy(), { factsFile: listed });
+  assert.equal(r.code, 0, r.summary);
+  assert.deepEqual(r.log.filter((request) => request.path.startsWith("/checkin/")), []);
+  // The other family is asked as before.
+  assert.equal(r.log.filter((request) => request.path === "/post/999999991").length, 1);
+  assert.match(r.md, /No made-up address was asked under 1 route that facts\.json lists as never judged, each with its reason: \/checkin\/:token\./);
+});
+
 test("runner: --help prints the options and asks nothing, and an unknown option is exit 2", async () => {
   const help = await run(healthy(), { args: ["--help"] });
   assert.equal(help.code, 0);

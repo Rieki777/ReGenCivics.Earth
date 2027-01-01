@@ -411,11 +411,17 @@
         "/plays/:slug": "/plays/the-kibbutz-play",
         "/project/:key": "/project/1233222-sand-angel",
         "/quest/:slug": "/quest/saving-seeds",
-        "/season2/week/:week": "/season2/week/1",
+        "/season2/week/:week": "/season2/week/4",
         "/series/:season": "/series/Open",
         "/tools/:slug": "/tools/gitcoin",
         "/watch/:videoId": "/watch/IiGZBOB8QlM"
       },
+      "neverJudged": {
+        "/bridge/hypha/:bridgeKey": "A private hand-off. Its address answers the same for a real key and a made-up one, because a status of its own would tell a stranger which keys are real.",
+        "/checkin/:token": "A private check-in link. Its address answers the same for a real token and a made-up one, because a status of its own would tell a stranger which tokens are real.",
+        "/community/tag/:tag": "A tag is a search. A search with no results is still a page."
+      },
+      "neverJudgedNote": "Routes whose addresses answer the same whether or not a record stands behind them. The audit asks no made-up address in them. Each has its reason, and server/lib/recordExists.ts lists the same routes.",
       "routeExamplesNote": "One real address for each public route that takes a parameter (plan section 1, Test A). Each was read from a public page or a public feed of the hub, or from this repository's own data. A route with no entry here is listed in the report as not covered. When a record is deleted, store another.",
       "crawlerSample": ["/", "/fund", "/learn/crowd-pooling", "/village-os", "/blog/the-regen-ship"],
       "extraAddresses": [],
