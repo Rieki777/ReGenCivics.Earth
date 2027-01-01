@@ -21,6 +21,7 @@ import { useState } from "react";
 import { PageWrapper } from "@/components/PageWrapper";
 import { SEO, pageSEO } from "@/components/SEO";
 import { JsonLD } from "@/components/JsonLD";
+import { WEBSITE_REF } from "@shared/entities";
 import { cdnImg, pictureSet } from "@/lib/utils";
 import { Pullquote } from "@/components/Pullquote";
 import { TLDR } from "@/components/TLDR";
@@ -256,7 +257,7 @@ export default function Governance() {
         "name": "ReGen Civics Governance",
         "description": "Voice-based governance rooted in land and contribution. How ReGen Civics makes decisions, and who has a say.",
         "url": "https://regencivics.earth/governance",
-        "isPartOf": { "@type": "WebSite", "url": "https://regencivics.earth" }
+        "isPartOf": WEBSITE_REF
       }} />
     <div className="min-h-screen bg-gradient-to-b from-[#1a472a] to-[#0d2818]">
       <BackButton />

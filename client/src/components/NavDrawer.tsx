@@ -10,6 +10,7 @@ import { Link, useLocation } from "wouter";
 import { BookOpen, Calculator, Calendar, ChevronDown, ChevronUp, Coins, Globe, Handshake, Heart, Layers, LogIn, LogOut, MessageCircle, Settings, SlidersHorizontal, Sparkles, Sprout, TrendingUp, User, Users, UsersRound, Video, Vote, Wrench, X } from "lucide-react";
 import { Drawer } from "vaul";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { AskWhoAgain } from "@/components/AskWhoAgain";
 import { trpc } from "@/lib/trpc";
 import { SeedOfLifeIcon } from "@/components/SeedOfLifeIcon";
 import { FlowerOfLifeIcon } from "@/components/FlowerOfLifeIcon";
@@ -43,7 +44,7 @@ export default function NavDrawer({
   const [mobilePlayGameOpen, setMobilePlayGameOpen] = useState(false);
   const [mobileSeasonsOpen, setMobileSeasonsOpen] = useState(false);
   const [mobileSocialsOpen, setMobileSocialsOpen] = useState(false);
-  const { user, isAuthenticated, loading, logout } = useAuth();
+  const { user, isAuthenticated, loading, answerUnknown, question, logout } = useAuth();
   const focus = useGiveFocusBack();
   // Same query and options as Navigation, so this reads its cached answer.
   const { data: userProfile } = trpc.userProfiles.getMe.useQuery(undefined, {
@@ -678,6 +679,14 @@ export default function NavDrawer({
                     Sign Out
                   </button>
                 </>
+              ) : answerUnknown ? (
+                <AskWhoAgain
+                  question={question}
+                  className="flex items-center justify-center gap-2 mx-4 px-4 py-3 w-[calc(100%-2rem)] bg-white/10 text-white hover:bg-white/20 rounded-xl transition-all font-medium"
+                  style={{ fontFamily: 'var(--font-accent)' }}
+                >
+                  {(words) => <><User className="w-5 h-5 shrink-0" /><span>Your account didn't load. {words}</span></>}
+                </AskWhoAgain>
               ) : (
                 <button
                   className="flex items-center justify-center gap-2 mx-4 py-3 w-[calc(100%-2rem)] bg-[#7dd87d] text-[#1a472a] hover:bg-[#9de89d] rounded-xl transition-all font-medium"

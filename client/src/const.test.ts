@@ -3,8 +3,8 @@
  * A section link (#your-contributions) is part of that page, query string or
  * not, and a secret in the query never rides along.
  */
-import { describe, expect, it } from "vitest";
-import { getGoogleLoginUrl } from "./const";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { getAppleLoginUrl, getGoogleLoginUrl } from "./const";
 
 function returnToOf(href: string): string | null {
   return new URL(href, "https://regencivics.earth").searchParams.get("returnTo");
@@ -33,5 +33,39 @@ describe("getGoogleLoginUrl", () => {
 
   it("carries nothing for a server endpoint", () => {
     expect(getGoogleLoginUrl("/api/auth/email/verify?token=x")).toBe("/api/oauth/google");
+  });
+});
+
+describe("on the church's site", () => {
+  const at = (href: string) => vi.stubGlobal("window", { location: new URL(href) });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("marks the page as the church's, for Google and for Apple", () => {
+    at("https://core.regencivics.earth/donate/reconciliation");
+    for (const url of [getGoogleLoginUrl, getAppleLoginUrl]) {
+      expect(returnToOf(url())).toBe("/church/donate/reconciliation");
+      // main.tsx names the page itself when a read answers "please sign in".
+      expect(returnToOf(url("/donate/reconciliation?year=2026"))).toBe("/church/donate/reconciliation?year=2026");
+      expect(returnToOf(url(null))).toBeNull();
+    }
+  });
+
+  it("goes back to the church's home from its home, and from an address it can't carry", () => {
+    at("https://core.regencivics.earth/");
+    expect(returnToOf(getGoogleLoginUrl())).toBe("/church/");
+    expect(returnToOf(getGoogleLoginUrl("//evil.example"))).toBe("/church/");
+  });
+
+  it("only at the church's exact address", () => {
+    for (const host of [
+      "https://regencivics.earth",
+      "https://up.regencivics.earth",
+      "https://core.regencivics.earth.evil.example",
+      "https://core.evil.example",
+      "http://core.localhost:3000",
+    ]) {
+      at(host + "/donate/reconciliation");
+      expect(returnToOf(getGoogleLoginUrl())).toBe("/donate/reconciliation");
+    }
   });
 });

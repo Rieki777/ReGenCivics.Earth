@@ -43,6 +43,7 @@ import { ReadableScrim } from "@/components/ReadableScrim";
 import { StickyThumbCta } from "@/components/StickyThumbCta";
 import { SEO } from "@/components/SEO";
 import { JsonLD, schemas } from "@/components/JsonLD";
+import { ORG_REF } from "@shared/entities";
 import { CustomGameWaitlistForm } from "@/components/CustomGameWaitlistForm";
 import { PageWrapper } from "@/components/PageWrapper";
 import { analytics } from "@/lib/analytics";
@@ -422,11 +423,7 @@ const serviceSchema = {
   serviceType: "Custom community coordination game design and build",
   description:
     "A complete coordination game for a land project community: persona paths, quests, community currency, governance, and transparency. Built on the same foundation as Amora and owned 100% by the community.",
-  provider: {
-    "@type": "Organization",
-    name: "ReGen Civics",
-    url: "https://regencivics.earth",
-  },
+  provider: ORG_REF,
   url: "https://regencivics.earth/custom-games",
   areaServed: "Worldwide",
   offers: {
@@ -455,7 +452,7 @@ export default function CustomGames() {
           keywords="custom coordination game, land project software, community governance tools, ecovillage onboarding, community currency, regenerative community platform"
         />
         <JsonLD data={serviceSchema} />
-        <JsonLD data={schemas.faqPage(FAQS.map((f) => ({ question: f.q, answer: f.a })))} />
+        <JsonLD data={schemas.faqPage("/custom-games", FAQS.map((f) => ({ question: f.q, answer: f.a })))} />
 
         {/* ── 1. HERO ── */}
         <section className="relative min-h-[88vh] flex flex-col items-center justify-center overflow-hidden px-4 py-24 text-center">

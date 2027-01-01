@@ -696,7 +696,7 @@ Quests are structured challenges that guide your path through the ReGen Civics e
 **Starter Quests** help newcomers understand the basics:
 - Create your player profile
 - Connect your Base blockchain account
-- Attend your first community call
+- Attend a community call, if one has a date on the [Schedule](/schedule)
 - Complete the Contribution Calculator
 
 **Season Quests** align with our 13-week seasonal cycles:
@@ -736,7 +736,7 @@ Ready to start playing? Here is how to begin:
 
 1. **Create your Player Profile** at [/profile](/profile)
 2. **Connect your Base account** through Hypha DAO
-3. **Complete your first quest** by attending an Open Session
+3. **Complete your first quest**. If an Open Session has a date on the [Schedule](/schedule), come and meet people there too
 4. **Explore the Quest Board** at [/quest](/quest) to see available challenges
 
 The Infinite Game has already begun. The only question is: will you play?
@@ -757,7 +757,7 @@ See you in the game!`,
     slug: 'how-to-apply-for-season-2',
     title: 'How to Apply for Season 2: Complete Application Guide',
     excerpt: 'Step-by-step tutorial on submitting your land project application for the next ReGen Civics season. Learn what information you need and how to present your project effectively.',
-    content: `**Update, October 2026:** Season 2 applications are open again, on a rolling basis, until the crowdpooling round opens on March 20. We review them as they come in. Being accepted means your project meets the minimum criteria to take part in crowdpooling. From there it's up to each village and project to follow along, join the sessions, watch any you missed, and do the parts your project needs to join the crowdpooling round. The weekly time and the sessions so far are on the [Season Schedule](/season-schedule). The steps below still describe how to apply.
+    content: `**Update, October 2026:** Season 2 applications are open again, on a rolling basis, until the crowdpooling round opens on March 20. We review them as they come in. Being accepted means your project meets the minimum criteria to take part in crowdpooling. From there it's up to each village and project to follow along, watch the sessions, and do the parts your project needs to join the crowdpooling round. The [Season Schedule](/season-schedule) lists any sessions that have a date, and says so when the Season is on pause. The steps below still describe how to apply.
 
 Ready to apply? This guide walks you through every step of the application process.
 
@@ -804,7 +804,7 @@ Remember: passing our quality check does not guarantee selection. Final particip
 
 ## Questions?
 
-If you have questions during the application process, join one of our Open Sessions or reach out through our contact form.
+If you have questions during the application process, reach out through our contact form. If an Open Session has a date on the [Schedule](/schedule), you can ask there too.
 
 Ready to begin? [Start Your Application](/apply)
 
@@ -971,14 +971,14 @@ Base is Coinbase's Layer 2 blockchain. It is fast, cheap, and secure. You do not
 
 ## Step 3: Complete Your First Quest
 
-Now that your profile is set up, it is time to start playing. Your first quest is simple:
+Now that your profile is set up, it is time to start playing. Pick your first quest on the [Quest Board](/quest).
 
-[View Open Session Schedule](/schedule)
+If an Open Session has a date, it is on the [Schedule](/schedule), and it is a good way to meet people.
 
 ## Understanding Your Tokens
 
 **RGVoice Tokens** represent your voice in governance. You earn them by:
-- Attending community calls
+- Attending community calls, when there are any
 - Completing quests
 - Contributing to discussions
 - Helping other players
@@ -1045,7 +1045,7 @@ See you in the game!
 
 Each season, a cohort of thirteen land projects spends thirteen weeks designing its governance, legal structure, economics, and crowdpooling campaign together. The projects review each other's work every week and hold each other to the standard the public will apply at launch. Everything built during the season gets open-sourced, so the next cohort starts further along.
 
-[Apply for the next season](/apply), or [follow the current season live](/schedule).
+[Apply for the next season](/apply), or see where the current season stands on the [Schedule](/schedule).
 
 ## The Game
 

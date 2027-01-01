@@ -31,6 +31,7 @@ import { SEO } from "@/components/SEO";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { placeAfterSignIn, readSignInProblem, SIGN_IN_LASTS_MINUTES, SIGN_IN_PROBLEM_PARAM } from "@shared/signInProblem";
+import { CHURCH_ORIGIN, CHURCH_PATH_BASE, normalizeReturnTo } from "@shared/oauthReturnTo";
 import { isUpBasePath } from "@shared/upRoutes";
 
 const queryString = () => (typeof window !== "undefined" ? window.location.search : "");
@@ -45,6 +46,14 @@ export function signInDestination(search: string): string {
 
 /** United Planet's app mounts when a page loads (App.tsx), so its pages open as whole pages. */
 const isUnitedPlanet = (path: string) => isUpBasePath(path.split(/[?#]/)[0] ?? "");
+
+/** The same page on the church's own host, or null for a place that isn't the church's. The hub has no pages under /church. */
+function churchPage(path: string): string | null {
+  const pathOnly = path.split(/[?#]/)[0] ?? "";
+  if (pathOnly !== CHURCH_PATH_BASE && !pathOnly.startsWith(CHURCH_PATH_BASE + "/")) return null;
+  const rest = path.slice(CHURCH_PATH_BASE.length);
+  return CHURCH_ORIGIN + (normalizeReturnTo(rest.startsWith("/") ? rest : "/" + rest) ?? "/");
+}
 
 export default function SignIn() {
   const [, navigate] = useLocation();
@@ -73,7 +82,9 @@ export default function SignIn() {
   useEffect(() => {
     if (loading || !isAuthenticated || left.current) return;
     left.current = true;
-    if (isUnitedPlanet(destination)) window.location.replace(destination);
+    const church = churchPage(destination);
+    if (church) window.location.replace(church);
+    else if (isUnitedPlanet(destination)) window.location.replace(destination);
     else navigate(destination, { replace: true });
   }, [loading, isAuthenticated, destination, navigate]);
 
@@ -107,6 +118,9 @@ export default function SignIn() {
     "inline-flex min-h-6 pointer-coarse:min-h-11 items-center justify-center rounded text-sm text-[#7dd87d] underline underline-offset-4 hover:text-white";
   const wayBack = !place ? null : toUnitedPlanet ? (
     <a href={place} className={wayBackClass}>Back to United Planet</a>
+  ) : churchPage(place) ? (
+    // Its home page: a page that needs a sign-in would send them straight back to Google.
+    <a href={CHURCH_ORIGIN + "/"} className={wayBackClass}>Back to the church's site</a>
   ) : arrival ? (
     <Link href={place} className={wayBackClass}>Carry on without signing in</Link>
   ) : null;

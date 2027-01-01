@@ -10,6 +10,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import express from "express";
 import type { Server } from "node:http";
+import { LIVE_PAUSE_NOTICE, LIVE_PAUSE_ONE } from "../shared/livePause";
 
 const HOSTILE_TITLE = `<img src=x onerror="alert(1)">Hill Farm`;
 const HOSTILE_PLACE = `</div><meta http-equiv="refresh" content="0;url=https://evil.example">`;
@@ -39,7 +40,14 @@ vi.mock("./db", () => ({
   }),
 }));
 
-const { registerEmbedRoutes, queryText } = await import("./routes/embed");
+/** What the live reading says (server/_core/crawler-content.ts). A test sets it. */
+const reading = vi.hoisted(() => ({ now: { pause: null, season: null } as unknown }));
+vi.mock("./_core/crawler-content", async (original) => ({
+  ...(await original<typeof import("./_core/crawler-content")>()),
+  readLiveSessions: async () => reading.now,
+}));
+
+const { registerEmbedRoutes, queryText, seasonWidgetBody } = await import("./routes/embed");
 
 let server: Server;
 let base: string;
@@ -113,6 +121,69 @@ describe("embed pages escape every value they print", () => {
   it("defaults still read plainly", async () => {
     expect(await page("/embed/badge/alliance")).toContain(">Alliance Partner</div>");
     expect(await page("/embed/badge/quest/2")).toContain("Quest 2");
+  });
+});
+
+/** The Season's sessions follow a switch an admin flips with no deploy, so the widget follows the reading. */
+describe("the Season widget", () => {
+  const NOW = new Date("2027-01-10T12:00:00.000Z");
+  const next = { week: 1, start: new Date("2027-01-12T15:30:00.000Z"), title: "Week 1" };
+  const SAYS_IT_RUNS = /is Live|Join Now|\bdays\b/;
+  const recordings = `href="https://regencivics.earth${LIVE_PAUSE_NOTICE.recordingsHref}"`;
+
+  it("paused: says so, points to the recordings, and says nothing runs", () => {
+    const html = seasonWidgetBody({ phase: "paused", next: null }, NOW);
+    expect(html).toContain(LIVE_PAUSE_ONE.season2);
+    expect(html).toContain(recordings);
+    expect(html).toContain(LIVE_PAUSE_NOTICE.recordingsLabel);
+    expect(html).not.toMatch(SAYS_IT_RUNS);
+  });
+
+  it("running: says the Season is live and offers to join", () => {
+    const html = seasonWidgetBody({ phase: "running", next }, NOW);
+    expect(html).toContain("Season 2 is Live");
+    expect(html).toContain("Join Now");
+    expect(html).not.toMatch(/on pause/);
+  });
+
+  it("before: counts down to the first session on the calendar", () => {
+    const html = seasonWidgetBody({ phase: "before", next }, NOW);
+    expect(html).toMatch(/>2<\/div><div[^>]*>days</);
+    expect(html).toMatch(/>3<\/div><div[^>]*>hours</);
+    expect(html).not.toMatch(/is Live|Join Now/);
+    // With no first date there is nothing to count to.
+    expect(seasonWidgetBody({ phase: "before", next: null }, NOW)).not.toMatch(SAYS_IT_RUNS);
+  });
+
+  it.each([
+    ["between", "have no dates yet"],
+    ["finished", "sessions are done"],
+  ] as const)("%s: says what is true and points to the recordings", (phase, words) => {
+    const html = seasonWidgetBody({ phase, next: null }, NOW);
+    expect(html).toContain(words);
+    expect(html).toContain(recordings);
+    expect(html).not.toMatch(SAYS_IT_RUNS);
+  });
+
+  it("with no answer: names the Season and says nothing about its sessions", () => {
+    for (const season of [null, { phase: "unknown", next: null } as const]) {
+      const html = seasonWidgetBody(season, NOW);
+      expect(html).toContain("Season 2 Incubator");
+      expect(html).toContain("Learn More");
+      expect(html).not.toMatch(/is Live|Join Now|on pause|no dates|\bdays\b/);
+    }
+  });
+
+  it("as served: follows the reading, and is kept no longer than the reading is", async () => {
+    reading.now = { pause: { season2: true, open_access: true }, season: { phase: "paused", ran: null, week: null, next: null, setByHand: false } };
+    const res = await fetch(`${base}/embed/season`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("public, max-age=300");
+    const html = await res.text();
+    expect(html).toContain(LIVE_PAUSE_ONE.season2);
+    expect(html).not.toMatch(SAYS_IT_RUNS);
+    reading.now = { pause: null, season: null };
+    expect(await page("/embed/season")).not.toMatch(/is Live|on pause/);
   });
 });
 
