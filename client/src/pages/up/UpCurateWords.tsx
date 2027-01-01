@@ -92,7 +92,7 @@ export default function UpCurateWords() {
             ) : (
               <p className="up-small up-words-see"><Link href={g.path}>See its page</Link></p>
             )}
-            {g.pieces.map((p) => <WordPiece key={p.key} piece={p} alone={g.pieces.length === 1} isAdmin={editing.data.isAdmin} />)}
+            {g.pieces.map((p) => <WordPiece key={p.key} piece={p} alone={g.pieces.length === 1 && part !== "pages"} isAdmin={editing.data.isAdmin} />)}
           </section>
         ))
       )}

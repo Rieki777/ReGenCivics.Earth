@@ -3237,9 +3237,10 @@
     padding: 12px 24px;
   }
   .up-edit-panel {
-    inset: 88px 16px 84px auto;
+    /* Only as tall as it needs, from the foot up: it covered the heading being written. */
+    inset: auto 16px 84px auto;
     width: 420px;
-    max-height: none;
+    max-height: calc(100vh - 172px);
     border: 2px solid var(--up-line);
     border-radius: 14px;
   }
