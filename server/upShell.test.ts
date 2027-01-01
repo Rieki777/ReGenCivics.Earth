@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { escapeHtml } from "./_core/crawler-content";
 import { upFirstPaintHtml } from "./_core/up-first-paint";
 import { isUpPage, upPageIsPersonal } from "@shared/upMeta";
+import { UP_COUNCIL_LEAD, UP_COUNCIL_WAYS } from "@shared/upCouncil";
 import { UP_ORIGIN, UP_ROUTE_PATTERNS, upBrandImg } from "@shared/upRoutes";
 import { applyUpShell, findUpAssets, getUpPageContent, UP_FONTS, UP_OG_IMAGE } from "./_core/up-crawler";
 import { UP_FONT_FILES } from "./routes/upFonts";
@@ -118,8 +120,8 @@ describe("applyUpShell (ADR-81)", () => {
       }
       expect([file, /^import\s+"/m.test(src)]).toEqual([file, false]);
     };
-    ["UpHomeHero.tsx", "UpQuestsView.tsx", "UpQuestView.tsx"].forEach(visit);
-    expect([...seen].sort()).toEqual(["UpHomeHero.tsx", "UpJoinQuestView.tsx", "UpQuestView.tsx", "UpQuestsView.tsx", "UpWords.tsx", "upMarks.tsx", "upRing.tsx"]);
+    ["UpCouncilView.tsx", "UpHomeHero.tsx", "UpQuestsView.tsx", "UpQuestView.tsx"].forEach(visit);
+    expect([...seen].sort()).toEqual(["UpCouncilArt.tsx", "UpCouncilView.tsx", "UpHomeHero.tsx", "UpJoinQuestView.tsx", "UpQuestView.tsx", "UpQuestsView.tsx", "UpWords.tsx", "upMarks.tsx", "upRing.tsx"]);
   });
 
   it("carries the edited words as data, and none when the server hasn't read them yet", () => {
@@ -144,6 +146,18 @@ describe("applyUpShell (ADR-81)", () => {
     expect(getUpPageContent("/quests", null, words).bodyHtml).toContain("Food &amp; soil, &lt;one&gt; life.");
     expect(getUpPageContent("/leagues/air", null, words).description).toContain("When Air leads, we breathe.");
     expect(getUpPageContent("/leagues/fire", null, words).description).toContain("When Fire leads, transformation accelerates.");
+  });
+
+  it("tells a reader without JavaScript what a Council is and how someone joins, and names nobody", () => {
+    const page = getUpPageContent("/quests/nutritious-food/council").bodyHtml;
+    expect(page).toContain("<h1>The Nutritious Food Council</h1>");
+    for (const words of [UP_COUNCIL_LEAD, ...UP_COUNCIL_WAYS.map((w) => `${w.title}: ${w.words}`)]) expect(page).toContain(escapeHtml(words));
+    expect(getUpPageContent("/quests/no-such-quest/council").bodyHtml).not.toContain("How someone joins");
+  });
+
+  it("says whose Village OS it is the first time United Planet's words name it", () => {
+    const page = getUpPageContent("/embassies").bodyHtml;
+    expect(page.indexOf("Village OS")).toBe(page.indexOf("Village OS by ReGen Civics"));
   });
 
   it("takes every word about the hub out of the real page's head", () => {

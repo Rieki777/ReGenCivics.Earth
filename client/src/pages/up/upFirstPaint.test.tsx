@@ -8,6 +8,8 @@ import { UP_WORD_FIELDS } from "@shared/upWordFields";
 import type { UpWords } from "@shared/upWords";
 import { upWordsTag } from "../../../../server/_core/up-crawler";
 import { UP_REPAINT_JS, upFirstPaintHtml, upNavHtml } from "../../../../server/_core/up-first-paint";
+import UpCouncil from "./UpCouncil";
+import { UpCouncilView, type CouncilMember } from "./UpCouncilView";
 import { UpHomeHero } from "./UpHomeHero";
 import UpNav from "./UpNav";
 import UpQuest from "./UpQuest";
@@ -77,7 +79,7 @@ describe("the server's first paint matches the app (ADR-82, ADR-85)", () => {
   });
 
   it("draws the nav exactly as UpNav renders it signed out, menu closed", () => {
-    for (const path of ["/", "/quests", "/quests/nutritious-food"]) {
+    for (const path of ["/", "/quests", "/quests/nutritious-food", "/quests/nutritious-food/council"]) {
       expect(canon(upNavHtml("", path, now))).toEqual(canon(mounted("", path, <UpNav />)));
       expect(canon(upNavHtml("/up", path, now))).toEqual(canon(mounted("/up", path, <UpNav />)));
     }
@@ -95,6 +97,33 @@ describe("the server's first paint matches the app (ADR-82, ADR-85)", () => {
         expect(canon(drawnMain(base, path))).toEqual(canon(mounted(base, path, <UpQuest slug={slug} />)));
       }
     }
+  });
+
+  it("draws every Council as the app first renders it", () => {
+    for (const base of ["", "/up"]) {
+      for (const slug of UP_QUEST_SLUGS) {
+        const path = `/quests/${slug}/council`;
+        expect(canon(drawnMain(base, path))).toEqual(canon(mounted(base, path, <UpCouncil slug={slug} />)));
+      }
+    }
+  });
+
+  it("claims nothing about who is on a Council until it knows, and holds the page under it", () => {
+    const quest = getUpQuest("nutritious-food")!;
+    const page = (members: CouncilMember[] | null, failed?: ReactElement) =>
+      mounted("", "/quests/nutritious-food/council", <UpCouncilView quest={quest} members={members} failed={failed}><p>The rest</p></UpCouncilView>);
+    const waiting = page(null);
+    expect(waiting).toContain("Opening the Council.");
+    expect(waiting).toContain("up-loading-rest");
+    for (const later of ["being gathered", "How someone joins"]) expect(waiting).not.toContain(later);
+    const ana: CouncilMember = { id: 1, name: "Ana Ribeiro", kind: "member", councilRole: null, line: null, organisation: null, isFounding: true };
+    for (const known of [page([]), page([ana]), page(null, <p>This Council didn't load.</p>)]) {
+      expect(known).toContain("How someone joins");
+      expect(known).not.toContain("Opening the Council.");
+      expect(known).not.toContain("up-loading-rest");
+    }
+    expect(page([ana])).toContain("Ana Ribeiro");
+    expect(page([ana])).not.toContain("Each name appears here");
   });
 
   it("draws an editor's words the same in both, from the one set inside the page", () => {
@@ -200,6 +229,8 @@ describe("the server's first paint matches the app (ADR-82, ADR-85)", () => {
   it("draws nothing for a page it doesn't know, or for a signed-in visitor's home", () => {
     expect(upFirstPaintHtml("", "/quests/no-such-quest")).toBeUndefined();
     expect(upFirstPaintHtml("", "/quests/nutritious-food/more")).toBeUndefined();
+    expect(upFirstPaintHtml("", "/quests/no-such-quest/council")).toBeUndefined();
+    expect(upFirstPaintHtml("", "/quests/nutritious-food/council/more")).toBeUndefined();
     expect(upFirstPaintHtml("", "/passport")).toBeUndefined();
     expect(upFirstPaintHtml("", "/", { signedIn: true })).toBeUndefined();
   });
@@ -219,7 +250,7 @@ describe("the server's first paint matches the app (ADR-82, ADR-85)", () => {
   });
 
   it("prefixes its links under /up, and keeps one h1", () => {
-    for (const path of ["/", "/quests", "/quests/nutritious-food"]) {
+    for (const path of ["/", "/quests", "/quests/nutritious-food", "/quests/nutritious-food/council"]) {
       const html = upFirstPaintHtml("/up", path, { now })!;
       expect(html).toContain('href="/up/quests"');
       expect(html).toContain('href="/up/games"');

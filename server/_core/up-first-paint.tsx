@@ -3,15 +3,15 @@
  *
  * The UP app renders only after the hub's shared JavaScript and the UP chunk
  * have loaded, so on a slow phone its first words came about 5 seconds in. For
- * the home page and the Quest pages the server now draws the nav and the page
+ * the home, Quest and Council pages the server now draws the nav and the page
  * as plain HTML before #root, styled by the UP stylesheet in the head. When
  * the app mounts it removes this block in the same frame it paints its own
  * copy (UpApp.tsx), so nothing flashes or moves.
  *
  * The page itself is the app's own component, rendered here: UpHomeHero,
- * UpQuestsView or UpQuestView. A component drawn here may import only what
- * runs without a browser, so no tRPC, no auth hook and no upUi. The nav uses
- * both, so its markup is written out below, and
+ * UpQuestsView, UpQuestView or UpCouncilView. A component drawn here may import
+ * only what runs without a browser, so no tRPC, no auth hook and no upUi. The
+ * nav uses both, so its markup is written out below, and
  * client/src/pages/up/upFirstPaint.test.tsx fails if it drifts from UpNav, or
  * if a page starts to look different from what is drawn here before its data
  * loads.
@@ -20,10 +20,11 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
-import { UP_EARLY_PRESS_JS } from "@shared/upEarlyPress";
+import { UP_EARLY_PRESS_JS, UP_EARLY_SIGN_IN } from "@shared/upEarlyPress";
 import { getUpQuest, upNextGameChip } from "@shared/upGame";
 import { UP_NAV, upBrandImg } from "@shared/upRoutes";
 import { NO_UP_WORDS, type UpWords } from "@shared/upWords";
+import { UpCouncilView } from "../../client/src/pages/up/UpCouncilView";
 import { UpHomeHero } from "../../client/src/pages/up/UpHomeHero";
 import { UpQuestsView } from "../../client/src/pages/up/UpQuestsView";
 import { UpQuestView } from "../../client/src/pages/up/UpQuestView";
@@ -69,7 +70,7 @@ export function upNavHtml(base: string, appPath = "/", now: Date = new Date()): 
     `<img class="up-brand-icon" src="${esc(upBrandImg("up-icon-reverse.png", 96))}" alt="" width="34" height="34"/>` +
     `<img src="${esc(upBrandImg("upgame-wordmark-white.png", 320))}" alt="UP.Game" width="128" height="22"/></a>` +
     `<nav id="up-nav-links" class="up-nav-links" aria-label="United Planet">${links}` +
-    `<button type="button" class="up-nav-signin">Sign in</button></nav>` +
+    `<button type="button" class="up-nav-signin" data-up-early="${UP_EARLY_SIGN_IN}">Sign in</button></nav>` +
     (chip
       ? `<a href="${esc(base + "/games")}" class="up-nav-chip" aria-label="${esc(chip.ariaLabel)}"><span class="up-nav-chip-dot" aria-hidden="true"></span>${esc(chip.label)}</a>`
       : "") +
@@ -82,13 +83,15 @@ export function upNavHtml(base: string, appPath = "/", now: Date = new Date()): 
  * What goes in <main> at this path, or null where the server draws nothing.
  * The home page's is for signed-out visitors only: someone with a passport
  * gets a different home, and a swap would jump. The Quest pages are the same
- * for everyone until their Upgrades load.
+ * for everyone until their Upgrades load, and a Council's until its people do.
  */
 function pageFor(appPath: string, signedIn: boolean, now: Date): ReactElement | null {
   if (appPath === "/") return signedIn ? null : <UpHomeHero now={now} />;
   if (appPath === "/quests") return <UpQuestsView upgradeCount={() => null} />;
-  const quest = getUpQuest(appPath.match(/^\/quests\/([^/]+)$/)?.[1]);
-  return quest ? <UpQuestView quest={quest} upgrades={null} /> : null;
+  const [, slug, council] = appPath.match(/^\/quests\/([^/]+)(\/council)?$/) ?? [];
+  const quest = getUpQuest(slug);
+  if (!quest) return null;
+  return council ? <UpCouncilView quest={quest} members={null} /> : <UpQuestView quest={quest} upgrades={null} />;
 }
 
 /**
@@ -124,8 +127,8 @@ export function upFirstPaintHtml(
     upNavHtml(base, appPath, now) +
     `<main id="up-main" class="up-main">${body}</main>` +
     `<script nonce="{{NONCE}}">${UP_REPAINT_JS}</script>` +
-    // Only where there is a button to press. It leaves with the rest of the drawing.
-    (body.includes("data-up-early") ? `<script nonce="{{NONCE}}">${UP_EARLY_PRESS_JS}</script>` : "") +
+    // The menu, "Sign in" and "Join this Quest". It leaves with the rest of the drawing.
+    `<script nonce="{{NONCE}}">${UP_EARLY_PRESS_JS}</script>` +
     `</div>`
   );
 }

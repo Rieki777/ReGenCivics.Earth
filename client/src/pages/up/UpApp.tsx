@@ -58,7 +58,7 @@ function UpPageChange() {
 }
 
 /**
- * The server draws the home and Quest pages as plain HTML before #root
+ * The server draws the home, Quest and Council pages as plain HTML before #root
  * (server/_core/up-first-paint.tsx). Remove it in the same frame the app first
  * paints its own copy, so nothing flashes or moves.
  */

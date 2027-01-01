@@ -74,9 +74,10 @@ describe("United Planet's llms.txt: what it opens with", () => {
     expect(home.description).toBe(UP_SITE_DESCRIPTION);
   });
 
-  it("says right after the description that the Upgrades on the site are samples", () => {
+  it("says right after the description what a sample is, in words that stay true once real Upgrades join them", () => {
     expect(TEXT.split("\n").slice(2, 5)).toEqual([`> ${UP_SITE_DESCRIPTION}`, "", UP_SAMPLES_NOTE]);
-    expect(UP_SAMPLES_NOTE).toBe("The Upgrades on the site today are samples, until the first ones come out of a game.");
+    expect(UP_SAMPLES_NOTE).toBe("An Upgrade marked as a sample is an example, written before the first games.");
+    expect(UP_SAMPLES_NOTE).not.toMatch(/today|until|so far/);
   });
 
   it("carries the footer's two paragraphs, word for word", () => {

@@ -28,11 +28,12 @@ export const UP_GIFT_NOTE = "A gift from ReGen Civics, built on its open tools."
 // them there, with whatever an editor has changed.
 
 /**
- * Said right after the site's description in a file for machines, while the
- * Upgrades on the site are samples. It is taken out when the first Upgrades
- * from a game replace them.
+ * Said right after the site's description in a file for machines. It has to
+ * stay true on its own: a curator adds the first real Upgrades in a game week,
+ * when nothing is deployed, so it speaks of the mark each sample carries and
+ * not of what is on the site today.
  */
-export const UP_SAMPLES_NOTE = "The Upgrades on the site today are samples, until the first ones come out of a game.";
+export const UP_SAMPLES_NOTE = "An Upgrade marked as a sample is an example, written before the first games.";
 
 /** The headings of the link lists in this site's llms.txt. The last is the footer's own name for its list of links. */
 export const UP_FILE_SECTIONS = {

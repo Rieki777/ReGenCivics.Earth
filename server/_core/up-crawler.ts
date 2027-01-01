@@ -10,7 +10,8 @@
 
 import fs from "fs";
 import path from "path";
-import { getUpLeague, UP_EMBASSIES, UP_GAMES_2027, UP_LEAGUES, upQuestsInLeague, type UpLeagueKey } from "@shared/upGame";
+import { UP_COUNCIL_LEAD, UP_COUNCIL_WAYS } from "@shared/upCouncil";
+import { getUpLeague, getUpQuest, UP_EMBASSIES, UP_GAMES_2027, UP_LEAGUES, upQuestsInLeague, type UpLeagueKey } from "@shared/upGame";
 import { UP_SITE_NAME, upPageMeta } from "@shared/upMeta";
 import { UP_ORIGIN, upBrandImg } from "@shared/upRoutes";
 import { formatDateRange } from "../../client/src/pages/up/upMarks";
@@ -39,6 +40,12 @@ function pageList(appPath: string, words: UpWords): string {
   if (appPath === "/embassies") {
     const places = UP_EMBASSIES.map((e) => embassyInWords(e, words)).map((e) => `<li>${escapeHtml(e.name)}, ${escapeHtml(e.place)}: ${escapeHtml(e.line)} ${escapeHtml(e.status)}</li>`);
     return `<ul>${places.join("")}</ul>`;
+  }
+  // How a Council works. Who is on one is never written here: the page shows
+  // each name once that person has said yes, and can take it away again.
+  if (getUpQuest(appPath.match(/^\/quests\/([^/]+)\/council$/)?.[1])) {
+    const ways = UP_COUNCIL_WAYS.map((w) => `<li>${escapeHtml(w.title)}: ${escapeHtml(w.words)}</li>`);
+    return `<p>${escapeHtml(UP_COUNCIL_LEAD)}</p><h2>How someone joins</h2><ul>${ways.join("")}</ul><p>Playing needs none of this. Anyone with a passport can join this Quest's missions.</p>`;
   }
   const league = getUpLeague(appPath.match(/^\/leagues\/([^/]+)$/)?.[1]);
   return league ? questsOf(league.key, words) : "";
@@ -178,7 +185,7 @@ const OWN_FILE_LINKS = /(<link\b[^>]*\bhref=")(\/(?:llms\.txt|sitemap\.xml))(")/
  *   was counted against the paint;
  * - paint the page United Planet's night colour from the first byte, where the
  *   hub's green loading placeholder and theme colour showed before;
- * - with `firstPaint` (the home page signed out, and the Quest pages), draw
+ * - with `firstPaint` (the home page signed out, the Quest and Council pages), draw
  *   the nav and the page as plain HTML before #root
  *   (server/_core/up-first-paint.tsx), with the UP stylesheet inline so the
  *   page paints from this one response. A print
