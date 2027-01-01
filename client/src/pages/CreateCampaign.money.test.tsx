@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 
@@ -182,6 +182,7 @@ describe("give or lend on a thing need", () => {
 
 describe("CreateCampaign sends the money choice", () => {
   beforeEach(() => mutate.mockClear());
+  afterEach(() => vi.useRealTimers());
 
   async function fillToMoneyStep() {
     render(<CreateCampaign />);
@@ -246,13 +247,16 @@ describe("CreateCampaign sends the money choice", () => {
     );
   });
 
+  // The page leaves out the year when it is this one, so this test has a day of its own.
+  // Without it, it failed on every branch from midnight UTC on 1 January 2027.
   it("needs carry their give-or-lend modes, dates and where the work happens", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-05T12:00:00Z") });
     await fillToMoneyStep();
     // Equipment templates start as gift or loan; give the first a window.
     fireEvent.click(screen.getByRole("button", { name: /Equipment$/ }));
     fireEvent.change(screen.getAllByLabelText("Needed from (optional)")[0], { target: { value: "2026-11-01" } });
     fireEvent.change(screen.getAllByLabelText("Needed until (optional)")[0], { target: { value: "2027-02-28" } });
-    expect(screen.getByText(/^Needed 1 Nov( 2026)? to 28 Feb 2027\. Give or lend\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Needed 1 Nov to 28 Feb 2027\. Give or lend\.$/)).toBeInTheDocument();
     // A role starts on a date, and one is remote.
     fireEvent.click(screen.getByRole("button", { name: /Roles$/ }));
     fireEvent.change(screen.getAllByLabelText("Starts on (optional)")[0], { target: { value: "2026-10-05" } });
