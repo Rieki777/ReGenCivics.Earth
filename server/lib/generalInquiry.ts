@@ -72,7 +72,7 @@ const PATH_LABELS: Record<string, string> = {
   land_partner: "Land Partner Application",
   create_with_regens: "Create with ReGens",
   alliance: "Alliance Partnership",
-  finance: "Finance the Renaissance",
+  finance: "The Cooperative Treasury",
   live: "Live at Land Project",
   role: "Role Application",
   something_else: "Other Inquiry",

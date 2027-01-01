@@ -102,7 +102,7 @@ export const howToStartAnEcovillage: LearnArticle = {
     {
       heading: "What we do",
       paragraphs: [
-        "ReGen Civics runs a 13-week incubator for regenerative land projects. Projects that graduate launch their crowdpooling campaigns together at the end of the season. Projects keep ownership throughout. Season 2 began in September 2026, and anyone can follow it live.",
+        "ReGen Civics runs a 13-week incubator for regenerative land projects. Projects that graduate launch their crowdpooling campaigns together at the end of the season. Projects keep ownership throughout. Season 2 began in September 2026.",
       ],
     },
   ],
