@@ -155,23 +155,30 @@
     <!-- AI/LLM information file -->
     <link rel="describedby" type="text/plain" href="/llms.txt" title="Information for AI Language Models" />
     
-    <!-- Global structured data for crawlers that don't execute JS -->
+    <!-- Structured data on every page: one organisation and one website, each
+         under its own address (@id) and each pointing at the other. The other
+         entries in this file, and those the app draws, name them by address.
+         The facts are in shared/entities.ts, the sentences on the cooperative
+         in shared/fund.ts and the community links in shared/communityLinks.ts.
+         This file cannot import them, so server/structured-data.test.ts holds
+         it to them. -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@graph": [
         {
           "@type": "Organization",
+          "@id": "https://regencivics.earth/#organization",
           "name": "ReGen Civics Alliance",
           "alternateName": "ReGen Civics",
           "url": "https://regencivics.earth",
           "logo": "https://regencivics.earth/images/logos/regencivics-logo-dark-transparent-rounded.webp",
           "description": "An in-real-life game for regenerative land projects, built for any community that shares land or housing, from refugee camps to HOAs.",
-          "foundingDate": "2023",
+          "subjectOf": {"@id": "https://regencivics.earth/#website"},
           "sameAs": [
             "https://www.youtube.com/@SEEDSRegenerativeEconomies",
-            "https://discord.gg/JGmApbPDPd",
-            "https://t.me/+Zl_GNPpL8TE3YTFh"
+            "https://discord.gg/8aTzTxH3Qe",
+            "https://t.me/SEEDS_Community"
           ],
           "contactPoint": {
             "@type": "ContactPoint",
@@ -206,8 +213,10 @@
         },
         {
           "@type": "WebSite",
+          "@id": "https://regencivics.earth/#website",
           "name": "ReGen Civics",
           "url": "https://regencivics.earth",
+          "publisher": {"@id": "https://regencivics.earth/#organization"},
           "description": "An Infinite Game for the ReGenerative Renaissance. Do quests, earn tokens, and support regenerative land projects worldwide.",
           "potentialAction": {
             "@type": "SearchAction",
@@ -236,10 +245,7 @@
           "name": "ReGen Civics Incubator Program",
           "description": "A 13-week program helping regenerative land projects develop governance, tokenomics, and community structures for long-term success.",
           "url": "https://regencivics.earth/seasons",
-          "provider": {
-            "@type": "Organization",
-            "name": "ReGen Civics Alliance"
-          },
+          "provider": {"@id": "https://regencivics.earth/#organization"},
           "courseMode": "online",
           "educationalLevel": "Professional Development",
           "teaches": [
@@ -304,7 +310,7 @@
           "name": "How do I join ReGen Civics?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "You can join by attending our community sessions, completing quests, or applying to bring your land project into the next season. Visit our Team page to learn about open roles, or check the Schedule page for upcoming events."
+            "text": "You can join by completing quests, or by applying to bring your land project into the next season. Visit our Team page to learn about open roles. The Schedule page lists any live sessions that have a date."
           }
         },
         {

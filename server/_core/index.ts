@@ -365,7 +365,7 @@ async function startServer() {
   });
 
   // llms.txt on every host, written when it is asked for, and on United
-  // Planet's host its own robots.txt and sitemap.xml too
+  // Planet's host and the church's their own robots.txt and sitemap.xml too
   // (server/lib/machineFileRoutes.ts). MUST stay above the sitemap, robots.txt
   // and feed handlers below: a path goes to the first handler registered for
   // it, and those three answer with the hub's files.

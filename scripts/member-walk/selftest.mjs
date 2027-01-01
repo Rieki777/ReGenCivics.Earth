@@ -21,6 +21,8 @@ const PAGES = {
   "/covered": page(`<h1>Covered</h1><button>Ask</button><div style="position:fixed;inset:0;background:#0003"></div>`),
   "/keys": page(`<h1>Keys</h1><button>First</button><nav style="position:fixed;bottom:0">Bar</nav><div style="position:fixed;top:100%"><button>Hidden</button></div>`),
   "/slit": page(`<h1 style="height:55vh;margin:0">Slit</h1><div id="words" style="height:15vh;overflow:auto"><p style="height:900px">Words</p></div><button style="height:28vh">Ask</button>`),
+  "/attach": page(`<h1>Attach</h1><label>Plan <input type="file" onchange="document.body.append(this.files[0].name + ' ' + this.files[0].size)"></label>`),
+  "/shut": page(`<h1>Shut</h1><label>Plan <input type="file" onclick="event.preventDefault()"></label>`),
   "/wide": page(`<style>html,body{overflow-x:clip}</style><h1>Wide</h1><div style="width:3000px">Too wide</div>`),
   "/slow": page(`<h1>Slow</h1><script>setTimeout(() => document.body.append("At last"), ${SLOW_MS + 600})</script>`),
 };
@@ -78,6 +80,9 @@ for (const screen of ["phone", "computer"]) {
   await expect("/good", [], () => me.tabsThrough(3, me.page.locator("h1")));
   await expect("/keys", ["keyboard"], () => me.tabsThrough(3, me.page.locator("nav")));
   await expect("/slit", ["little room"], () => me.hasRoom(me.page.locator("#words"), "the words"));
+  const attach = () => me.attaches(me.field("Plan"), { name: "plan.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(3000) }, "the plan");
+  await expect("/attach", [], async () => { await attach(); await me.sees("plan.pdf 3000"); });
+  await expect("/shut", ["not seen"], attach);
   await expect("/wide", ["sideways"]);
   await expect("/slow", ["slow"], () => me.sees("At last"));
   const readsAndLoadsAgain = async () => {

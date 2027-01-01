@@ -543,6 +543,23 @@ class Person {
     this.#act();
   }
 
+  /**
+   * Presses a file field and picks a file in the window that opens: `file` is
+   * { name, mimeType, buffer }. Until 2026-12-23 the site refused every file
+   * over about 1.5 MB, and no step had ever sent it one.
+   */
+  async attaches(locator, file, name) {
+    const field = locator.filter({ visible: true }).first();
+    await field.waitFor({ state: "visible" }).catch(() => { throw new Error(`${name} was not there`); });
+    const opens = this.page.waitForEvent("filechooser").catch(() => null);
+    if (this.onPhone) await field.tap();
+    else await field.click();
+    const files = await opens;
+    if (!files) throw new Error(`${name} was pressed and no window to pick a file opened`);
+    await files.setFiles(file);
+    this.#act();
+  }
+
   /** Opens a list and picks an option, whether the list is the browser's own or the site's. */
   async picks(locator, option) {
     const list = locator.filter({ visible: true }).first();

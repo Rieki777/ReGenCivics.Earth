@@ -109,6 +109,7 @@ export const SUMMARY_SURFACES = [
   "client/index.html",
   "server/_core/crawler-content.ts",
   "server/_core/crawler-season.ts",
+  "server/_core/crawler-map.ts",
   "client/src/components/StructuredData.tsx",
   "client/src/components/SEO.tsx",
   "server/_core/vite.ts",
