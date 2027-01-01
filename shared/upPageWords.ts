@@ -21,6 +21,8 @@ export type UpPagePiece = {
   limit: number;
   hint?: string;
   admin?: true;
+  /** A number on its own, like "43" or "1,000+". Other sentences fill it in, so it can't hold words. */
+  number?: true;
   /** What the site fills in between { and }: the name an editor sees, and what a reader does. */
   fills?: Readonly<Record<string, string>>;
 };
@@ -35,7 +37,7 @@ const title = kind(70);
 const lead = kind(400);
 const text = kind(480);
 const button = kind(32);
-const figure = kind(10);
+const figure = (label: string, words: string): UpPagePiece => ({ label, words, limit: 10, number: true });
 const share = (words: string): UpPagePiece => ({
   label: "What a shared link says",
   words,
@@ -314,11 +316,15 @@ const PAGES = {
     name: "The foot of every page",
     path: "/",
     words: {
-      note: text(
-        "Stars and citizenship",
-        "Stars recognise contribution. In 2027 they can't be transferred, exchanged or cashed in, and no money moves on this site. United Planet citizenship is community membership, never a legal nationality.",
-        { admin: true, hint: "Also in the file this site keeps for AI assistants." },
-      ),
+      // llms.txt cuts a line at 300 characters, and the end of this one is the part that matters.
+      note: {
+        ...text(
+          "Stars and citizenship",
+          "Stars recognise contribution. In 2027 they can't be transferred, exchanged or cashed in, and no money moves on this site. United Planet citizenship is community membership, never a legal nationality.",
+          { admin: true, hint: "Also in the file this site keeps for AI assistants." },
+        ),
+        limit: 300,
+      },
       gift: {
         ...text("ReGen Civics' gift", "This site is a gift from {ReGen Civics}, built on its open tools.", {
           admin: true,
@@ -362,10 +368,13 @@ export const UP_COUNCIL_WAYS = [
   { title: "page.council.money", words: "page.council.moneyText" },
 ] as const satisfies readonly { title: UpPageWordKey; words: UpPageWordKey }[];
 
+/** Words as a reader sees them, with what the site fills in. Words that aren't a page's come back as they are. */
+export function asPageShows(key: string, words: string): string {
+  const fills = BY_KEY.get(key)?.fills;
+  return wordParts(words, fills).map((part) => (typeof part === "string" ? part : fills![part.fill])).join("");
+}
+
 /** One piece as plain words, for anything that isn't a page: a share preview, llms.txt, a label. */
 export function pageWord(key: UpPageWordKey, words: UpWords = NO_UP_WORDS): string {
-  const piece = getPagePiece(key);
-  return wordParts(words[key] || piece.words, piece.fills)
-    .map((part) => (typeof part === "string" ? part : piece.fills![part.fill]))
-    .join("");
+  return asPageShows(key, words[key] || getPagePiece(key).words);
 }

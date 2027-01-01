@@ -5117,6 +5117,11 @@ export const STORIES: Record<string, Story> = {
     setup: () => { upEditing({ on: true }); upNoCouncil(); },
     render: () => <UpEditStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpEditStory>,
   },
+  "up-edit-held": {
+    title: "United Planet: an editor's words held back for naming Stars",
+    setup: () => { upEditing({ on: true }); mockData["upWords.save.result"] = { ok: false, claim: "Stars", subject: true, canSave: false }; },
+    render: () => <UpEditStory path="/embassies"><UpEmbassies /></UpEditStory>,
+  },
   "up-edit-list": {
     title: "United Planet: every piece of a page in a list, for a keyboard",
     setup: () => upEditing({ on: true }),

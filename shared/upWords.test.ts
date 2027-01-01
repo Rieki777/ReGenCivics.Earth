@@ -3,8 +3,8 @@ import { getUpGame, getUpLeague, getUpQuest, UP_COUNCIL_ROLES, UP_EMBASSIES, UP_
 import { upPageMeta } from "./upMeta";
 import { pageWord, UP_PAGE_KEYS, UP_PAGES, wordParts } from "./upPageWords";
 import { upQuestTelling } from "./upQuestFuture";
-import { checkUpWords, getUpWordField, readUpgradeWordKey, UP_UPGRADE_FIELDS, UP_WORD_FIELDS, upgradeWordKey } from "./upWordFields";
-import { embassyInWords, embassyKey, gameInWords, gameNoteKey, leagueInWords, leagueKey, moveInWords, moveKey, NO_UP_WORDS, questInWords, questLineKey, questOpening, questOpeningKey, roleInWords, roleKey, tenWays, wayKey } from "./upWords";
+import { checkUpWords, getUpWordField, readUpgradeWordKey, UP_UPGRADE_FIELDS, UP_WORD_FIELDS } from "./upWordFields";
+import { embassyInWords, embassyKey, gameInWords, gameNoteKey, leagueInWords, leagueKey, moveInWords, moveKey, NO_UP_WORDS, questInWords, questLineKey, questOpening, questOpeningKey, roleInWords, roleKey, tenWays, upgradeWordKey, wayKey } from "./upWords";
 
 const line = getUpWordField(questLineKey("nutritious-food"))!;
 const story = UP_UPGRADE_FIELDS.story;
@@ -92,6 +92,23 @@ describe("checking an editor's words", () => {
     const earn = getUpWordField("page.how.starsEarn")!;
     expect(checkUpWords(earn, "You get {passport} for your passport.")).toEqual({ words: "You get {passport} for your passport." });
     for (const bad of ["You get {pasport}.", "You get {passport.", "You get passport}."]) expect(checkUpWords(earn, bad).problem).toMatch(/\{passport\}.*Check the curly brackets/);
+  });
+
+  it("finds a link, a tag or a mark that an invisible character splits, and keeps a joined emoji", () => {
+    const hidden = ["\u200d", "\u200c", "\u2060", "\ufe0f", "\u034f", "\u{E0061}"];
+    for (const mark of hidden) {
+      expect([mark.codePointAt(0)!.toString(16), checkUpWords(line, `See h${mark}ttps://example.org`).problem]).toEqual([mark.codePointAt(0)!.toString(16), "Links can't go in these words. Take the web address out."]);
+      expect(checkUpWords(line, `A <${mark}b>word`).problem).toMatch(/plain words/);
+      expect(checkUpWords(line, `A {${mark}{NONCE}}`).problem).toMatch(/curly brackets/);
+    }
+    // Words spelled out in tag characters are gone, and so is a joiner that joins nothing in Latin.
+    expect(checkUpWords(line, "Food\u{E0053}\u{E0045} for\u200c all")).toEqual({ words: "Food for all" });
+  });
+
+  it("takes only a number where the page shows one, because other sentences fill it in", () => {
+    const games = getUpWordField("page.home.games")!;
+    for (const fine of ["44", "1,000+", "~4,000"]) expect(checkUpWords(games, fine)).toEqual({ words: fine });
+    for (const bad of ["7% profit", "many", "+"]) expect(checkUpWords(games, bad).problem).toMatch(/a number on its own/);
   });
 
   it("refuses nothing at all, and more than the page holds", () => {

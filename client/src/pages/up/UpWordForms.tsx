@@ -13,15 +13,15 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { UP_LEAGUES, upQuestsInLeague, type UpUpgradeStatus } from "@shared/upGame";
 import { UP_PAGE_KEYS, UP_PAGES } from "@shared/upPageWords";
-import { checkUpWords, UP_UPGRADE_FIELDS, UP_WORD_FIELDS, upgradeWordKey, type UpWordField } from "@shared/upWordFields";
-import { questLineKey, questOpeningKey } from "@shared/upWords";
+import { checkUpWords, UP_UPGRADE_FIELDS, UP_WORD_FIELDS, type UpWordField } from "@shared/upWordFields";
+import { questLineKey, questOpeningKey, upgradeWordKey } from "@shared/upWords";
 import { useWordsSaved } from "./UpWordsFromPage";
 
 export type Editing = inferRouterOutputs<AppRouter>["upWords"]["editing"];
 type Changed = Editing["current"][number];
 
 /** One piece of the site, ready to show and change. */
-export type Piece = Pick<UpWordField, "key" | "label" | "hint" | "limit" | "easy" | "noStop" | "lines" | "path"> & {
+export type Piece = Pick<UpWordField, "key" | "label" | "hint" | "limit" | "easy" | "noStop" | "lines" | "path" | "fills" | "number"> & {
   /** Whose words they are: "Nutritious Food". */
   of: string;
   /** What the site shows now. Null where nobody has written any. */
@@ -197,7 +197,7 @@ export function ChangeForm({ piece, takeFocus, onTry, onDone }: { piece: Piece; 
   const [problem, setProblem] = useState<string | null>(null);
   const [theirs, setTheirs] = useState<{ words: string | null; by: string | null } | null>(null);
   /** The phrase that reads as a promise about money, while the words still have it. */
-  const [claim, setClaim] = useState<{ phrase: string; canSave: boolean } | null>(null);
+  const [claim, setClaim] = useState<{ phrase: string; canSave: boolean; subject: boolean } | null>(null);
   const afterChange = useAfterChange();
   const save = trpc.upWords.save.useMutation({ onError: (e) => setProblem(e.message) });
   useEffect(() => {
@@ -217,7 +217,7 @@ export function ChangeForm({ piece, takeFocus, onTry, onDone }: { piece: Piece; 
     const answer = await save.mutateAsync({ key: piece.key, words: checked.words, was: replacing, sure: Boolean(claim?.canSave) }).catch(() => null);
     if (!answer) return;
     if ("claim" in answer) {
-      setClaim({ phrase: answer.claim, canSave: answer.canSave });
+      setClaim({ phrase: answer.claim, canSave: answer.canSave, subject: "subject" in answer });
       return;
     }
     if (!answer.ok) {
@@ -272,7 +272,11 @@ export function ChangeForm({ piece, takeFocus, onTry, onDone }: { piece: Piece; 
       )}
       {claim && (
         <div className="up-callout up-word-theirs" role="alert">
-          <p className="up-p">This reads as a promise about money: "{claim.phrase}". Rye checks sentences like this first.</p>
+          <p className="up-p">
+            {claim.subject
+              ? `This names "${claim.phrase}". On a page, only an admin writes about Stars, money or citizenship.`
+              : `This reads as a promise about money: "${claim.phrase}". Rye checks sentences like this first.`}
+          </p>
           <p className="up-p">
             {claim.canSave ? "Save again if it should be on the site." : "It isn't saved, and your words are still in the box."}
           </p>

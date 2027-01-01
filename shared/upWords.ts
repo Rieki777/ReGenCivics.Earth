@@ -24,6 +24,8 @@ export const questOpeningKey = (slug: string) => `quest.${slug}.opening`;
 export const leagueKey = (league: string, part: UpLeaguePart) => `league.${league}.${part}`;
 export const moveKey = (move: string, part: "line" | "here") => `move.${move}.${part}`;
 export const roleKey = (role: string) => `role.${role}.line`;
+export type UpUpgradePart = "title" | "story";
+export const upgradeWordKey = (id: number, part: UpUpgradePart) => `upgrade.${id}.${part}`;
 export const wayKey = (n: number) => `way.${n}`;
 export const gameNoteKey = (slug: string) => `game.${slug}.note`;
 export const embassyKey = (slug: string, part: "line" | "status") => `embassy.${slug}.${part}`;

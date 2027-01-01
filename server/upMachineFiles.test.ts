@@ -23,6 +23,7 @@ import {
 } from "@shared/upMeta";
 import { pageWord } from "@shared/upPageWords";
 import { UP_NAV, UP_ORIGIN, UP_ROUTE_PATTERNS } from "@shared/upRoutes";
+import { getUpWordField } from "@shared/upWordFields";
 import { leagueKey, questLineKey } from "@shared/upWords";
 import { SITE_ORIGIN } from "@shared/siteContext";
 import { formatDateRange } from "../client/src/pages/up/upMarks";
@@ -97,6 +98,17 @@ describe("United Planet's llms.txt: what it opens with", () => {
     });
     for (const line of ["ReGen Civics gave us this site.", "Stars are a thank you.", "All dates are targets.", "[Ask to play](", "> A game for Earth.", "Immersive Futures: USA, 29 August to 4 September 2027. In California."]) expect(edited).toContain(line);
     for (const old of [UP_GIFT_LINE, UP_FOOTER_NOTE, UP_GAMES_DATES_NOTE, UP_APPLY_LABEL, UP_SITE_DESCRIPTION]) expect(edited).not.toContain(old);
+  });
+
+  it("keeps an editor's words inside the line they belong to, and whole", () => {
+    for (const start of ["# ", "> ", "- ", "* # ", "+ ", "=== "]) {
+      const lines = renderUpLlms({ "page.home.share": `${start}A game for Earth.` }).split("\n");
+      expect([start, lines[2]]).toEqual([start, "> A game for Earth."]);
+    }
+    // oneLine cuts at 300 characters, so no piece this file prints may be longer.
+    for (const key of ["page.footer.gift", "page.footer.note", "page.games.dates", "page.games.apply", "page.home.share", "page.quests.share", "page.games.share", "page.how.share", "page.embassies.share"]) {
+      expect([key, getUpWordField(key)!.limit <= 300]).toEqual([key, true]);
+    }
   });
 
   it("the note the hub prints beside this site's name is the tail of the footer's line", () => {

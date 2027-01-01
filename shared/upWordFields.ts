@@ -10,7 +10,7 @@
 import { UP_COUNCIL_ROLES, UP_EMBASSIES, UP_GAMES_2027, UP_LEAGUES, UP_MOVES, UP_QUESTS, UP_TEN_WAYS } from "./upGame";
 import { UP_PAGE_KEYS, UP_PAGES, type UpPageKey } from "./upPageWords";
 import { UP_QUEST_FUTURES } from "./upQuestFuture";
-import { embassyKey, gameNoteKey, leagueKey, moveKey, questLineKey, questOpeningKey, roleKey, wayKey } from "./upWords";
+import { embassyKey, gameNoteKey, leagueKey, moveKey, questLineKey, questOpeningKey, roleKey, wayKey, type UpUpgradePart } from "./upWords";
 
 export type UpWordField = {
   key: string;
@@ -35,6 +35,8 @@ export type UpWordField = {
   admin?: true;
   /** What the page fills in between { and }. */
   fills?: readonly string[];
+  /** A number on its own, which other sentences fill in. */
+  number?: true;
 };
 
 /**
@@ -83,6 +85,7 @@ const pageFields = (page: UpPageKey): UpWordField[] => [
     draft: piece.words,
     ...(piece.admin ? { admin: true as const } : {}),
     ...(piece.fills ? { fills: Object.keys(piece.fills) } : {}),
+    ...(piece.number ? { number: true as const } : {}),
   })),
   ...(PAGE_LISTS[page] ?? []).map((f) => ({ ...f, page, path: UP_PAGES[page].path })),
 ];
@@ -128,8 +131,6 @@ export function getUpWordField(key: string): UpWordField | undefined {
   return BY_KEY.get(key);
 }
 
-export type UpUpgradePart = "title" | "story";
-export const upgradeWordKey = (id: number, part: UpUpgradePart) => `upgrade.${id}.${part}`;
 
 /** The Upgrade and part a key names, or null for any other key. */
 export function readUpgradeWordKey(key: string): { id: number; part: UpUpgradePart } | null {
@@ -146,11 +147,15 @@ export const UP_UPGRADE_FIELDS: Record<UpUpgradePart, Pick<UpWordField, "label" 
 /** The server fills in a page's own {{markers}} last, after the words, so words may not hold one. */
 export const hasPageMarks = (words: string): boolean => /\{\{|\}\}/.test(words);
 
-type Checkable = Pick<UpWordField, "limit" | "noStop" | "lines" | "fills">;
+type Checkable = Pick<UpWordField, "limit" | "noStop" | "lines" | "fills" | "number">;
 
 /** Control characters, zero-width marks and text-direction switches: invisible to an editor, and able to disguise words. */
 // eslint-disable-next-line no-control-regex
-const HIDDEN = new RegExp("[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f\\u00ad\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff]", "g");
+const HIDDEN = new RegExp("[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f\\u00ad\\u200b\\u200c\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff]", "g");
+/** The tag characters, which can spell out words nobody sees. */
+const TAGS = new RegExp("[\\u{E0000}-\\u{E007F}]", "gu");
+/** Everything a reader can't see, joiners included. */
+const UNSEEN = new RegExp("[\\p{Cf}\\p{Default_Ignorable_Code_Point}]", "gu");
 
 /**
  * An editor's words, tidied, or the reason they can't be saved. The form and
@@ -159,22 +164,27 @@ const HIDDEN = new RegExp("[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-
  * with a reason, where printing it would only look broken.
  */
 export function checkUpWords(field: Checkable, raw: string): { words: string; problem?: undefined } | { words?: undefined; problem: string } {
-  let words = raw.normalize("NFC").replace(HIDDEN, "");
+  let words = raw.normalize("NFC").replace(HIDDEN, "").replace(TAGS, "");
   words = field.lines
     ? words.replace(/\r\n?/g, "\n").replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n")
     : words.replace(/\s+/g, " ");
   words = words.trim();
   if (field.noStop) words = words.replace(/\s*\.$/, "");
   if (!words) return { problem: "Write something first." };
-  if (/<\/?[a-z!]/i.test(words)) return { problem: "These are plain words, so take out anything in < and > signs." };
-  if (hasPageMarks(words)) return { problem: "Take out the double curly brackets: the page uses them itself." };
+  // A joined emoji keeps its joiner, so a tag, a mark or a link is looked for
+  // as if no invisible character were there: one inside "https" hid it, and
+  // llms.txt, which drops them, printed the address (2027-01-01).
+  const seen = words.replace(UNSEEN, "");
+  if (/<\/?[a-z!]/i.test(seen)) return { problem: "These are plain words, so take out anything in < and > signs." };
+  if (hasPageMarks(seen)) return { problem: "Take out the double curly brackets: the page uses them itself." };
   if (field.fills) {
     const known = field.fills.map((f) => `{${f}}`);
     if (/[{}]/.test(known.reduce((left, f) => left.replaceAll(f, ""), words))) {
       return { problem: `The site can only fill in ${known.join(", ")}. Check the curly brackets.` };
     }
   }
-  if (/\bhttps?:\/\/|\bwww\./i.test(words)) return { problem: "Links can't go in these words. Take the web address out." };
+  if (/\bhttps?:\/\/|\bwww\./i.test(seen)) return { problem: "Links can't go in these words. Take the web address out." };
+  if (field.number && (!/\d/.test(words) || /[^~+\d.,\s]/.test(words))) return { problem: "Write a number on its own, like 43 or 1,000+." };
   const over = words.length - field.limit;
   if (over > 0) return { problem: `That's ${over} ${over === 1 ? "character" : "characters"} too long for the page.` };
   return { words };

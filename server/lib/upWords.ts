@@ -14,8 +14,8 @@
 import { and, desc, eq, max, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { isAdminRole } from "@shared/adminRole";
-import { getUpWordField, hasPageMarks, upgradeWordKey, type UpUpgradePart } from "@shared/upWordFields";
-import type { UpWords } from "@shared/upWords";
+import { getUpWordField, hasPageMarks } from "@shared/upWordFields";
+import { upgradeWordKey, type UpUpgradePart, type UpWords } from "@shared/upWords";
 import { upUpgrades, upWordEditors, upWordVersions } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { withDeadlockRetry } from "./deadlock-retry";

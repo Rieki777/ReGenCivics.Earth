@@ -8,7 +8,7 @@ import { UP_SITE_NAME } from "@shared/upMeta";
 import { CopyField, StatusBadge, useUpSignIn, useUpUrl } from "./upUi";
 import UpNotFound from "./UpNotFound";
 import { formatTimecode } from "@shared/upTranscript";
-import { upgradeWordKey } from "@shared/upWordFields";
+import { upgradeWordKey } from "@shared/upWords";
 import { Marked } from "./UpWords";
 import { DidNotLoad, didNotLoad } from "./UpDidNotLoad";
 

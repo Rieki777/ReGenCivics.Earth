@@ -47,6 +47,7 @@ export function renderLlmsModel(model: LlmsModel): string {
 // Property escapes, so this source holds no control or bidi character.
 const FORMAT_MARKS = /\p{Cf}/gu;
 const BRACKETS_AND_BACKTICKS = /[[\]`]/g;
+const LEADING_MARKS = /^[#>\-+*=\s]+/;
 const SPACE_RUNS = /[\s\p{Z}\p{Cc}]+/gu;
 
 /**
@@ -59,7 +60,9 @@ const SPACE_RUNS = /[\s\p{Z}\p{Cc}]+/gu;
  *    code span.
  * 3. Every run of whitespace, line and paragraph separators and control
  *    characters becomes one space, so the text stays on one line.
- * 4. Trimmed, then cut at `max` characters (default 300).
+ * 4. Marks at the start go (#, >, -, +, *, =), so the text cannot become a
+ *    heading, a quote or a list of its own.
+ * 5. Trimmed, then cut at `max` characters (default 300).
  */
 export function oneLine(text: unknown, max = 300): string {
   if (typeof text !== "string") return "";
@@ -67,6 +70,7 @@ export function oneLine(text: unknown, max = 300): string {
     .replace(FORMAT_MARKS, "")
     .replace(BRACKETS_AND_BACKTICKS, "")
     .replace(SPACE_RUNS, " ")
+    .replace(LEADING_MARKS, "")
     .trim();
   const limit = Number.isFinite(max) && max > 0 ? Math.floor(max) : 300;
   const letters = Array.from(flat);
