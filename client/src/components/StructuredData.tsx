@@ -4,9 +4,9 @@
  * The page the server sends carries it whole. client/index.html describes ReGen
  * Civics, its website, its main pages, the incubator and the home page's
  * questions, and the server puts a page's own entries beside them
- * (injectCrawlerContent in server/_core/vite.ts). So a reader that runs the app
- * and a reader that does not get the same entries, and this component leaves
- * every one of them as it finds it: it adds none and removes none.
+ * (injectCrawlerContent in server/_core/vite.ts). This component leaves every
+ * one of them as it finds it: it adds none and removes none. So a reader that
+ * runs the app keeps every entry a reader without it gets.
  *
  * A page with something of its own to describe draws it with JsonLD
  * (client/src/components/JsonLD.tsx) and points at ReGen Civics by address.

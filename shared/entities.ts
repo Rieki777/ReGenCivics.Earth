@@ -20,8 +20,8 @@ export const ORG = { name: "ReGen Civics", home: SITE_ORIGIN } as const;
  * The address (@id) structured data gives ReGen Civics, and the one it gives
  * this website. Every page's code describes each of them once under its
  * address (client/index.html, held to this file by
- * server/structured-data.test.ts), and every site that speaks of ReGen Civics
- * points at the same one.
+ * server/structured-data.test.ts), and an entry that points at either one, here
+ * or on another site, uses the same address.
  */
 export const ORG_ID = `${SITE_ORIGIN}/#organization`;
 export const WEBSITE_ID = `${SITE_ORIGIN}/#website`;

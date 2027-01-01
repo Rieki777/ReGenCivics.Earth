@@ -8,8 +8,8 @@
  * with shared/fund.ts, and every community link with shared/communityLinks.ts.
  *
  * One organisation and one website, each under its own address. Another entry
- * names them by address, so no reader has to guess whether two entries are the
- * same thing. The daily audit looks for the same two addresses
+ * in the file names them by address, so no reader of it has to guess whether two
+ * entries are the same thing. The daily audit looks for the same two addresses
  * (scripts/llm-audit/facts.json).
  */
 import { readFileSync } from "node:fs";
