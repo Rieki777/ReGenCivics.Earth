@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { getUpGame, getUpLeague, getUpQuest, UP_EMBASSIES, UP_GAMES_2027, UP_LEAGUES, UP_MOVES, UP_QUESTS, UP_STAR_AWARDS, UP_TEN_WAYS } from "./upGame";
+import { getUpGame, getUpLeague, getUpQuest, UP_COUNCIL_ROLES, UP_EMBASSIES, UP_GAMES_2027, UP_LEAGUES, UP_MOVES, UP_QUESTS, UP_STAR_AWARDS, UP_TEN_WAYS } from "./upGame";
 import { upPageMeta } from "./upMeta";
 import { pageWord, UP_PAGE_KEYS, UP_PAGES, wordParts } from "./upPageWords";
 import { upQuestTelling } from "./upQuestFuture";
 import { checkUpWords, getUpWordField, readUpgradeWordKey, UP_UPGRADE_FIELDS, UP_WORD_FIELDS, upgradeWordKey } from "./upWordFields";
-import { embassyInWords, embassyKey, gameInWords, gameNoteKey, leagueInWords, leagueKey, moveInWords, moveKey, NO_UP_WORDS, questInWords, questLineKey, questOpening, questOpeningKey, tenWays, wayKey } from "./upWords";
+import { embassyInWords, embassyKey, gameInWords, gameNoteKey, leagueInWords, leagueKey, moveInWords, moveKey, NO_UP_WORDS, questInWords, questLineKey, questOpening, questOpeningKey, roleInWords, roleKey, tenWays, wayKey } from "./upWords";
 
 const line = getUpWordField(questLineKey("nutritious-food"))!;
 const story = UP_UPGRADE_FIELDS.story;
@@ -20,6 +20,7 @@ describe("what an editor can change", () => {
         ...UP_PAGE_KEYS.flatMap((page) => Object.keys(UP_PAGES[page].words).map((name) => `page.${page}.${name}`)),
         ...UP_MOVES.flatMap((m) => [moveKey(m.key, "line"), moveKey(m.key, "here")]),
         ...UP_TEN_WAYS.map((_, i) => wayKey(i + 1)),
+        ...UP_COUNCIL_ROLES.map((r) => roleKey(r.key)),
         ...UP_GAMES_2027.map((g) => gameNoteKey(g.slug)),
         ...UP_EMBASSIES.flatMap((e) => [embassyKey(e.slug, "line"), embassyKey(e.slug, "status")]),
       ].sort(),
@@ -132,6 +133,8 @@ describe("a page reading the edited words", () => {
 
   it("shows the lists in an editor's words, one piece at a time", () => {
     const words = { [moveKey("tell", "here")]: "Told at every game.", [wayKey(10)]: "Listen first", [gameNoteKey("immersive-futures-usa")]: "In California.", [embassyKey("amora", "status")]: "Hosts a circle." };
+    const weaver = UP_COUNCIL_ROLES.find((r) => r.key === "weaver")!;
+    expect(roleInWords(weaver, { [roleKey("weaver")]: "Brings people together." })).toEqual({ ...weaver, line: "Brings people together." });
     const tell = UP_MOVES.find((m) => m.key === "tell")!;
     expect(moveInWords(tell, words)).toEqual({ ...tell, here: "Told at every game." });
     expect(tenWays(words).map((w) => w.way)).toEqual([...UP_TEN_WAYS.slice(0, 9), "Listen first"]);

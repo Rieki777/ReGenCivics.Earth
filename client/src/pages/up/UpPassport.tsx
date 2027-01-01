@@ -10,7 +10,8 @@ import { blocksToUtcHours, UP_DAY_PARTS, UP_WEEKDAYS, UP_WEEKDAYS_SHORT, utcHour
 import { CopyField, ElementLabel, ElementMark, formatLocalMeeting, useUpSignIn, useUpUrl } from "./upUi";
 import { UpBioregionField } from "./UpBioregionField";
 import { MyContributions, useMyContributions } from "./UpContributions";
-import { Word } from "./UpWords";
+import { roleInWords } from "@shared/upWords";
+import { useUpWords, Word } from "./UpWords";
 
 type Form = {
   league: UpLeagueKey | null;
@@ -81,6 +82,7 @@ export default function UpPassport() {
 }
 
 function PassportBody({ userName }: { userName: string }) {
+  const words = useUpWords();
   const me = trpc.upGame.me.useQuery(undefined, { staleTime: 10_000 });
   const contributions = useMyContributions();
   const utils = trpc.useUtils();
@@ -283,7 +285,7 @@ function PassportBody({ userName }: { userName: string }) {
                 Optional. Each Quest Council is up to twelve people. Choose any that fit.
               </span>
               <div className="up-choices">
-                {UP_COUNCIL_ROLES.map((r) => (
+                {UP_COUNCIL_ROLES.map((r) => roleInWords(r, words)).map((r) => (
                   <button
                     key={r.key}
                     type="button"
@@ -592,6 +594,7 @@ function CouncilPlace({ place }: { place: Place }) {
     },
     onError: (e) => toast.error(e.message),
   });
+  const words = useUpWords();
   const role = UP_COUNCIL_ROLES.find((r) => r.key === place.councilRole);
   return (
     <li className="up-card up-member up-member-lead">
@@ -601,7 +604,7 @@ function CouncilPlace({ place }: { place: Place }) {
           {quest?.name ?? "Quest"}{place.bioregionName ? `, ${place.bioregionName}` : ""}
         </Link>
       </h3>
-      {role && <p className="up-p up-muted">{role.name}. {role.line}</p>}
+      {role && <p className="up-p up-muted">{role.name}. {roleInWords(role, words).line}</p>}
       <button
         type="button"
         className={`up-btn up-btn-small ${sure ? "up-btn-danger" : "up-btn-ghost"}`}

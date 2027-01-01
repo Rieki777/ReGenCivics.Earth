@@ -15,7 +15,7 @@ import { memoryLocation } from "wouter/memory-location";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { UP_LEAGUE_KEYS, UP_QUESTS } from "@shared/upGame";
 import { UP_ROUTE_PATTERNS } from "@shared/upRoutes";
-import { pageWord, UP_PAGE_KEYS, UP_PAGES, type UpPageWordKey } from "@shared/upPageWords";
+import { pageWord, UP_COUNCIL_WAYS, UP_PAGE_KEYS, UP_PAGES, type UpPageWordKey } from "@shared/upPageWords";
 import { UP_WORD_FIELDS } from "@shared/upWordFields";
 import { questOpeningKey, type UpWords } from "@shared/upWords";
 import { getUpPageContent } from "../../../../server/_core/up-crawler";
@@ -32,7 +32,8 @@ vi.mock("@/lib/trpc", () => {
       useUtils: () => ({ upGame: { overview: {}, me: {}, upgrade: {} } }),
       upGame: { overview: query({ upgrades: [], score: {} }), me: query(undefined), signal: quiet, unsignal: quiet, joinQuest: quiet, leaveQuest: quiet },
       upCouncil: {
-        council: query({ members: [], bioregional: [], standing: [], places: [], viewer: null }),
+        standForward: quiet, standBehind: quiet, standBack: quiet, recommend: quiet,
+        council: query({ members: [], bioregional: [], standing: [], places: [{ id: 1, name: "Cascadia" }], viewer: null }),
         partners: { view: { useMutation: (o: { onSuccess: (p: unknown) => void }) => ({ mutate: () => o.onSuccess(PACK), isPending: false }) }, sendLetter: quiet },
       },
     },
@@ -40,6 +41,7 @@ vi.mock("@/lib/trpc", () => {
 });
 
 import { QuestRing } from "./upOrbit";
+import UpCouncil from "./UpCouncil";
 import UpEmbassies from "./UpEmbassies";
 import UpFooter from "./UpFooter";
 import UpGames from "./UpGames";
@@ -102,6 +104,7 @@ describe("an editor's words, everywhere they show", () => {
       "/partner": <UpPartner />,
       "/games": <UpGames />,
       "/how-it-works": <UpHowItWorks />,
+      "/quests/nutritious-food/council": <UpCouncil slug="nutritious-food" />,
       "/embassies": <UpEmbassies />,
       "/passport": <UpPassport />,
       "the footer": <UpFooter />,
@@ -130,7 +133,9 @@ describe("an editor's words, everywhere they show", () => {
     const here = import.meta.dirname;
     const source = [...readdirSync(here).filter((f) => f.endsWith(".tsx") && !f.includes(".test.")).map((f) => path.join(here, f)), path.resolve(here, "../../../../shared/upMeta.ts")].map((f) => readFileSync(f, "utf8")).join("\n");
     const keys = UP_PAGE_KEYS.flatMap((page) => Object.keys(UP_PAGES[page].words).map((name) => `page.${page}.${name}`));
-    expect(keys.filter((key) => !source.includes(`"${key}"`))).toEqual([]);
+    // A Council's page reads its four ways as a list.
+    const listed = new Set<string>(UP_COUNCIL_WAYS.flatMap((w) => [w.title, w.words]));
+    expect(keys.filter((key) => !listed.has(key) && !source.includes(`"${key}"`))).toEqual([]);
   });
 
   it("show on the ring, whichever Quest it opens on", () => {

@@ -1,4 +1,6 @@
 import { upNowLine } from "@shared/upGame";
+import { pageWord } from "@shared/upPageWords";
+import { useUpWords, Word } from "./UpWords";
 
 /**
  * The home page's hero: the headline over a planet's horizon, and the 2027
@@ -8,19 +10,18 @@ import { upNowLine } from "@shared/upGame";
  * anything that needs a browser: no tRPC, no auth, no upUi.
  */
 export function UpHomeHero({ now = new Date() }: { now?: Date }) {
+  const words = useUpWords();
   return (
     <section className="up-orbit-hero" aria-labelledby="up-hero-title">
       <div className="up-wrap up-orbit-hero-text">
-        <p className="up-eyebrow">United Planet · 2027, the year of Quests</p>
+        <p className="up-eyebrow"><Word k="page.home.heroEyebrow" /></p>
         <h1 className="up-orbit-title" id="up-hero-title">
-          We don't predict the future. <span>We remember it.</span>
+          <Word k="page.home.heroTitle" /> <span><Word k="page.home.heroTitleTwo" /></span>
         </h1>
-        <p className="up-orbit-lead">
-          Choose a mission from the future you want to live in, join its players, and meet the team that remembers it with you.
-        </p>
+        <p className="up-orbit-lead"><Word k="page.home.heroText" /></p>
         <div className="up-row up-orbit-ctas">
-          <a href="#up-missions" className="up-btn up-btn-lg">Join a mission</a>
-          <a href="#up-quests" className="up-btn up-btn-ghost up-btn-lg">Enter the 16 Quests</a>
+          <a href="#up-missions" className="up-btn up-btn-lg"><Word k="page.home.heroMissions" /></a>
+          <a href="#up-quests" className="up-btn up-btn-ghost up-btn-lg"><Word k="page.home.heroQuests" /></a>
         </div>
       </div>
       <div className="up-horizon">
@@ -28,20 +29,21 @@ export function UpHomeHero({ now = new Date() }: { now?: Date }) {
         <ol className="up-timeline">
           <li>
             <span className="up-timeline-dot" aria-hidden="true" />
-            <strong>43 games so far</strong>
-            <span>Played in 28 countries, and every one of them filmed.</span>
+            {/* The archive's own numbers, so an edit there reaches here. */}
+            <strong><Word k="page.home.pastTitle" fill={{ games: pageWord("page.home.games", words) }} /></strong>
+            <span><Word k="page.home.pastText" fill={{ countries: pageWord("page.home.countries", words) }} /></span>
           </li>
           <li className="up-timeline-now">
             <span className="up-timeline-dot" aria-hidden="true">
               <span className="up-pulse" />
             </span>
-            <strong>2027 · You are here</strong>
+            <strong><Word k="page.home.nowTitle" /></strong>
             <span>{upNowLine(now)}</span>
           </li>
           <li>
             <span className="up-timeline-dot" aria-hidden="true" />
-            <strong>The achieved future</strong>
-            <span>Where every Gaian speaks from, in the past tense.</span>
+            <strong><Word k="page.home.futureTitle" /></strong>
+            <span><Word k="page.home.futureText" /></span>
           </li>
         </ol>
       </div>

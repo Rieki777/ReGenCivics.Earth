@@ -61,7 +61,7 @@ After Davos: Quest spaces on Village OS with one shared passport; "your moments"
 Rye's go, 2026-12-23. An editor changes the site's words and nothing else, every version is kept, and a change shows without a deploy, Davos week included.
 
 - **Part one**: the sixteen opening paragraphs first, then the Quests', Leagues' and Upgrades' own descriptions, on the Words tab in `/curate`.
-- **Part two**: the wording of the pages, and editing on the page itself. An editor presses "Edit this page", or Ctrl+Shift+E, then any outlined words. The page shows them as they are written, and nothing is saved until Save. Still in the code: the top of the home page, the Council pages and the menu.
+- **Part two**: the wording of the pages, and editing on the page itself. An editor presses "Edit this page", or Ctrl+Shift+E, then any outlined words. The page shows them as they are written, and nothing is saved until Save. The menu's labels stay in the code.
 - Words that promise a return wait for an admin, and words about Stars, money or partnership are an admin's alone.
 - Lucian has to sign in once before an admin can add them as an editor.
 

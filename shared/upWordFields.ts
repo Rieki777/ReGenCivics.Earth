@@ -7,10 +7,10 @@
  * Stars, an Upgrade's status or Quests, the Partner letter, and consent,
  * privacy, sign-in and error wording.
  */
-import { UP_EMBASSIES, UP_GAMES_2027, UP_LEAGUES, UP_MOVES, UP_QUESTS, UP_TEN_WAYS } from "./upGame";
+import { UP_COUNCIL_ROLES, UP_EMBASSIES, UP_GAMES_2027, UP_LEAGUES, UP_MOVES, UP_QUESTS, UP_TEN_WAYS } from "./upGame";
 import { UP_PAGE_KEYS, UP_PAGES, type UpPageKey } from "./upPageWords";
 import { UP_QUEST_FUTURES } from "./upQuestFuture";
-import { embassyKey, gameNoteKey, leagueKey, moveKey, questLineKey, questOpeningKey, wayKey } from "./upWords";
+import { embassyKey, gameNoteKey, leagueKey, moveKey, questLineKey, questOpeningKey, roleKey, wayKey } from "./upWords";
 
 export type UpWordField = {
   key: string;
@@ -56,6 +56,7 @@ const PAGE_LISTS: Partial<Record<UpPageKey, Omit<UpWordField, "path" | "page">[]
       { key: moveKey(m.key, "line"), label: `${m.name}: what it is`, limit: 110, hint: "One sentence.", draft: m.line, ...(m.key === "back" ? { admin: true as const } : {}) },
       { key: moveKey(m.key, "here"), label: `${m.name}: what this site does with it`, limit: 140, hint: "One or two sentences.", draft: m.here, ...(m.key === "back" ? { admin: true as const } : {}) },
     ]),
+    ...UP_COUNCIL_ROLES.map((r) => ({ key: roleKey(r.key), label: `Council role, ${r.name}`, limit: 120, hint: "One sentence. Also on the passport and in a Council invitation.", draft: r.line, ...(r.key === "treasurer" ? { admin: true as const } : {}) })),
     ...UP_TEN_WAYS.map((way, i) => ({ key: wayKey(i + 1), label: `Ten ways: number ${i + 1}`, limit: 60, hint: "A few words, with no full stop.", draft: way, noStop: true as const })),
   ],
   games: UP_GAMES_2027.map((g) => ({

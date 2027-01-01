@@ -9,6 +9,8 @@ import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { carryUpPrivateLink, forgetUpPrivateLink, readUpPrivateLink } from "@/lib/upPrivateLink";
 import { afterThe, getUpQuest, UP_COUNCIL_ROLES } from "@shared/upGame";
+import { roleInWords } from "@shared/upWords";
+import { useUpWords } from "./UpWords";
 import { UP_COUNCIL_KIND_LABEL, UP_COUNCIL_PERSPECTIVES } from "@shared/upCouncil";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../../server/routers";
@@ -27,6 +29,7 @@ export function PrivateLinkClosed({ title, children }: { title: string; children
 }
 
 export default function UpCouncilInvitation() {
+  const words = useUpWords();
   const [token] = useState(() => readUpPrivateLink("council"));
   const { isAuthenticated, loading } = useAuth();
   const signIn = useUpSignIn();
@@ -121,7 +124,7 @@ export default function UpCouncilInvitation() {
             <ul className="up-list">
               <li>Up to twelve people look after this Quest, with Gaia as the thirteenth member. She speaks and never votes.</li>
               <li>The Council curates the Quest's Upgrades and invites teams to take them on.</li>
-              {role && <li><strong>Your role, {role.name}.</strong> {role.line}</li>}
+              {role && <li><strong>Your role, {role.name}.</strong> {roleInWords(role, words).line}</li>}
               <li>You can step down whenever you like, and your name comes off the page at once.</li>
             </ul>
             <Link href={`/quests/${quest.slug}`} className="up-more-link">Read about the {afterThe(quest.name)} Quest</Link>

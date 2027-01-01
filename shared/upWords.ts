@@ -13,7 +13,7 @@
  * database, in the Upgrade's own row.
  */
 import { upQuestTelling } from "./upQuestFuture";
-import { UP_TEN_WAYS, type UpEmbassy, type UpGame, type UpLeague, type UpMove, type UpQuest } from "./upGame";
+import { UP_TEN_WAYS, type UpCouncilRole, type UpEmbassy, type UpGame, type UpLeague, type UpMove, type UpQuest } from "./upGame";
 
 export type UpWords = Readonly<Record<string, string>>;
 export const NO_UP_WORDS: UpWords = {};
@@ -23,6 +23,7 @@ export const questLineKey = (slug: string) => `quest.${slug}.line`;
 export const questOpeningKey = (slug: string) => `quest.${slug}.opening`;
 export const leagueKey = (league: string, part: UpLeaguePart) => `league.${league}.${part}`;
 export const moveKey = (move: string, part: "line" | "here") => `move.${move}.${part}`;
+export const roleKey = (role: string) => `role.${role}.line`;
 export const wayKey = (n: number) => `way.${n}`;
 export const gameNoteKey = (slug: string) => `game.${slug}.note`;
 export const embassyKey = (slug: string, part: "line" | "status") => `embassy.${slug}.${part}`;
@@ -42,6 +43,11 @@ export function leagueInWords(league: UpLeague, words: UpWords): UpLeague {
 /** One of the seven moves, with its two lines as United Planet has them now. */
 export function moveInWords(move: UpMove, words: UpWords): UpMove {
   return { ...move, line: words[moveKey(move.key, "line")] || move.line, here: words[moveKey(move.key, "here")] || move.here };
+}
+
+/** One of a Council's six roles, with its line as United Planet has it now. */
+export function roleInWords(role: UpCouncilRole, words: UpWords): UpCouncilRole {
+  return { ...role, line: words[roleKey(role.key)] || role.line };
 }
 
 /** The ten ways we play, each with its key. */

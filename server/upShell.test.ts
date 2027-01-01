@@ -5,7 +5,7 @@ import path from "path";
 import { escapeHtml } from "./_core/crawler-content";
 import { upFirstPaintHtml } from "./_core/up-first-paint";
 import { isUpPage, upPageIsPersonal } from "@shared/upMeta";
-import { UP_COUNCIL_LEAD, UP_COUNCIL_WAYS } from "@shared/upCouncil";
+import { pageWord, UP_COUNCIL_WAYS } from "@shared/upPageWords";
 import { UP_ORIGIN, UP_ROUTE_PATTERNS, upBrandImg } from "@shared/upRoutes";
 import { applyUpShell, findUpAssets, getUpPageContent, UP_FONTS, UP_OG_IMAGE } from "./_core/up-crawler";
 import { UP_FONT_FILES } from "./routes/upFonts";
@@ -151,7 +151,7 @@ describe("applyUpShell (ADR-81)", () => {
   it("tells a reader without JavaScript what a Council is and how someone joins, and names nobody", () => {
     const page = getUpPageContent("/quests/nutritious-food/council").bodyHtml;
     expect(page).toContain("<h1>The Nutritious Food Council</h1>");
-    for (const words of [UP_COUNCIL_LEAD, ...UP_COUNCIL_WAYS.map((w) => `${w.title}: ${w.words}`)]) expect(page).toContain(escapeHtml(words));
+    for (const words of [pageWord("page.council.lead"), ...UP_COUNCIL_WAYS.map((w) => `${pageWord(w.title)}: ${pageWord(w.words)}`)]) expect(page).toContain(escapeHtml(words));
     expect(getUpPageContent("/quests/no-such-quest/council").bodyHtml).not.toContain("How someone joins");
   });
 

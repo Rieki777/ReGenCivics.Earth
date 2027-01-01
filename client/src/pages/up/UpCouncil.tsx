@@ -18,6 +18,7 @@ import { useUpSignIn } from "./upUi";
 import { UpCouncilView } from "./UpCouncilView";
 import { DidNotLoad, didNotLoad } from "./UpDidNotLoad";
 import UpNotFound from "./UpNotFound";
+import { Word } from "./UpWords";
 
 // Only the people who gather a Council ever load these.
 const CouncilTools = lazy(() => import("./UpCouncilTools"));
@@ -42,7 +43,7 @@ export default function UpCouncil({ slug }: { slug: string }) {
       {data && (data.places.length > 0 || data.bioregional.length > 0) && (
         <section className="up-section" aria-labelledby="up-c-places">
           <div className="up-wrap">
-            <h2 className="up-h2" id="up-c-places">Where this Quest lives</h2>
+            <h2 className="up-h2" id="up-c-places"><Word k="page.council.placesTitle" /></h2>
             {data.places.length > 0 && (
               <>
                 <p className="up-p up-muted">Bioregions where at least three of this Quest's Mission Players live.</p>
@@ -149,7 +150,7 @@ function Standing({
   return (
     <section className="up-section" aria-labelledby="up-c-standing">
       <div className="up-wrap">
-        <h2 className="up-h2" id="up-c-standing">Standing for this Council</h2>
+        <h2 className="up-h2" id="up-c-standing"><Word k="page.council.standingTitle" /></h2>
         <p className="up-p up-muted">
           Stand behind one person for each Quest, and move whenever you like. Everyone sees how many stand behind a name, and nobody sees who.
         </p>

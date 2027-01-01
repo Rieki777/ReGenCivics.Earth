@@ -25,6 +25,7 @@ const NOT_HERE = /^\/(?:curate|partner|council-invitation|contributions|invite|j
 function pageAt(path: string): UpPageKey | null {
   if (path === "/") return "home";
   if (/^\/quests\/[^/]+$/.test(path)) return "quest";
+  if (/^\/quests\/[^/]+\/council$/.test(path)) return "council";
   if (/^\/leagues\/[^/]+$/.test(path)) return "league";
   return (Object.keys(UP_PAGES) as UpPageKey[]).find((key) => key !== "footer" && UP_PAGES[key].path === path) ?? null;
 }

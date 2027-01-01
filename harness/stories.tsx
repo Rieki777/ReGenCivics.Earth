@@ -5062,6 +5062,11 @@ export const STORIES: Record<string, Story> = {
     setup: () => { upSignedOut(); upOverview(); },
     render: () => <UpWordsProvider value={UP_LONGEST_WORDS}><UpStory path="/"><UpHome /></UpStory></UpWordsProvider>,
   },
+  "up-council-longest-words": {
+    title: "United Planet: a Council's page, with every piece as long as it can be",
+    setup: () => { upSignedOut(); upCouncil(null); },
+    render: () => <UpStory path="/quests/nutritious-food/council"><UpWordsProvider value={UP_LONGEST_WORDS}><UpCouncil slug="nutritious-food" /></UpWordsProvider></UpStory>,
+  },
   "up-how-longest-words": {
     title: "United Planet: how the game works, with every piece as long as it can be",
     setup: () => { upSignedOut(); upOverview(); },

@@ -10,9 +10,9 @@
 
 import fs from "fs";
 import path from "path";
-import { UP_COUNCIL_LEAD, UP_COUNCIL_WAYS } from "@shared/upCouncil";
 import { getUpLeague, getUpQuest, UP_EMBASSIES, UP_GAMES_2027, UP_LEAGUES, upQuestsInLeague, type UpLeagueKey } from "@shared/upGame";
 import { UP_SITE_NAME, upPageMeta } from "@shared/upMeta";
+import { pageWord, UP_COUNCIL_WAYS } from "@shared/upPageWords";
 import { UP_ORIGIN, upBrandImg } from "@shared/upRoutes";
 import { formatDateRange } from "../../client/src/pages/up/upMarks";
 import { embassyInWords, gameInWords, leagueInWords, NO_UP_WORDS, questInWords, UP_WORDS_TAG, type UpWords } from "@shared/upWords";
@@ -31,7 +31,7 @@ function questList(words: UpWords): string {
 
 /** The words a page needs its data for, from the same shared lists the page reads. */
 function pageList(appPath: string, words: UpWords): string {
-  if (appPath === "/" || appPath === "/quests") return `<p>We don't predict the future. We remember it.</p>${questList(words)}`;
+  if (appPath === "/" || appPath === "/quests") return `<p>${escapeHtml(`${pageWord("page.home.heroTitle", words)} ${pageWord("page.home.heroTitleTwo", words)}`)}</p>${questList(words)}`;
   if (appPath === "/games") {
     const games = UP_GAMES_2027.map((g) => gameInWords(g, words)).map((g) =>
       `<li>${escapeHtml(g.title)}: ${escapeHtml(g.place)}, ${escapeHtml(formatDateRange(g.start, g.end))}.${g.note ? ` ${escapeHtml(g.note)}` : ""}</li>`);
@@ -44,8 +44,8 @@ function pageList(appPath: string, words: UpWords): string {
   // How a Council works. Who is on one is never written here: the page shows
   // each name once that person has said yes, and can take it away again.
   if (getUpQuest(appPath.match(/^\/quests\/([^/]+)\/council$/)?.[1])) {
-    const ways = UP_COUNCIL_WAYS.map((w) => `<li>${escapeHtml(w.title)}: ${escapeHtml(w.words)}</li>`);
-    return `<p>${escapeHtml(UP_COUNCIL_LEAD)}</p><h2>How someone joins</h2><ul>${ways.join("")}</ul><p>Playing needs none of this. Anyone with a passport can join this Quest's missions.</p>`;
+    const ways = UP_COUNCIL_WAYS.map((w) => `<li>${escapeHtml(pageWord(w.title, words))}: ${escapeHtml(pageWord(w.words, words))}</li>`);
+    return `<p>${escapeHtml(pageWord("page.council.lead", words))}</p><h2>${escapeHtml(pageWord("page.council.joinTitle", words))}</h2><ul>${ways.join("")}</ul><p>${escapeHtml(pageWord("page.council.open", words))}</p>`;
   }
   const league = getUpLeague(appPath.match(/^\/leagues\/([^/]+)$/)?.[1]);
   return league ? questsOf(league.key, words) : "";

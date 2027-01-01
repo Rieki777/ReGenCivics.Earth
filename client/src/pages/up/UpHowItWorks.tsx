@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { CouncilNest } from "./UpCouncilArt";
 import { UP_COUNCIL_ROLES, UP_LINKS, UP_MOVES } from "@shared/upGame";
-import { moveInWords, moveKey, tenWays } from "@shared/upWords";
+import { moveInWords, moveKey, roleInWords, roleKey, tenWays } from "@shared/upWords";
 import { Marked, useUpWords, Word } from "./UpWords";
 
 const STATUS_TEXT = { live: "On this site now", curators: "Curators, until the Councils sit", later: "Later" } as const;
@@ -51,8 +51,8 @@ export default function UpHowItWorks() {
               <p className="up-p"><Word k="page.how.councilsText" /></p>
               <p className="up-p"><Word k="page.how.councilsOpen" /></p>
               <ul className="up-list">
-                {UP_COUNCIL_ROLES.map((r) => (
-                  <li key={r.key}><strong>{r.name}.</strong> <span className="up-muted">{r.line}</span></li>
+                {UP_COUNCIL_ROLES.map((r) => roleInWords(r, words)).map((r) => (
+                  <li key={r.key}><strong>{r.name}.</strong> <span className="up-muted"><Marked k={roleKey(r.key)}>{r.line}</Marked></span></li>
                 ))}
               </ul>
             </div>

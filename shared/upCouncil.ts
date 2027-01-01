@@ -20,21 +20,6 @@ export const UP_COUNCIL_SIZE = 12;
 /** How long a Council invitation's or a Partner's private link works. */
 export const UP_PRIVATE_LINK_DAYS = 60;
 
-/**
- * What a Council is and how someone joins one, in one place: the page shows
- * these words, and a reader without JavaScript gets the same ones
- * (server/_core/up-crawler.ts).
- */
-export const UP_COUNCIL_LEAD =
-  "This Quest belongs to everyone. Up to twelve people look after it, with Gaia as the thirteenth member: she speaks for the living planet and never votes.";
-
-export const UP_COUNCIL_WAYS: readonly { title: string; words: string }[] = [
-  { title: "Invited", words: "The Quest's Steward or United Planet invites people for what they know and what they've already done." },
-  { title: "Recommended", words: "Any Gaian can suggest someone. Only the people who invite read it." },
-  { title: "Standing", words: "Put yourself forward, and let others stand behind you. It shows the people who invite who is trusted." },
-  { title: "Money buys no voice", words: "A Quest Partner holds one of the twelve places. Backing the Quest with more adds no place and no extra say." },
-];
-
 export type UpCouncilKind = "member" | "steward" | "partner";
 
 export const UP_COUNCIL_KIND_LABEL: Record<UpCouncilKind, string> = {

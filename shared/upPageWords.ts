@@ -54,6 +54,17 @@ const PAGES = {
     name: "Home page",
     path: "/",
     words: {
+      heroEyebrow: small("Top: small line", "United Planet · 2027, the year of Quests"),
+      heroTitle: { ...title("Top: heading, first sentence", "We don't predict the future."), limit: 44 },
+      heroTitleTwo: { ...title("Top: heading, second sentence", "We remember it."), limit: 44 },
+      heroText: { ...lead("Top: paragraph", "Choose a mission from the future you want to live in, join its players, and meet the team that remembers it with you."), limit: 200 },
+      heroMissions: button("Top: first button", "Join a mission"),
+      heroQuests: button("Top: second button", "Enter the 16 Quests"),
+      pastTitle: small("Timeline: first, heading", "{games} games so far", { hint: "The number is the archive's, further down this page.", fills: { games: "43" } }),
+      pastText: { ...text("Timeline: first, line", "Played in {countries} countries, and every one of them filmed.", { hint: "The number is the archive's, further down this page.", fills: { countries: "28" } }), limit: 110 },
+      nowTitle: small("Timeline: second, heading", "2027 · You are here", { hint: "The line under it is the site's own, because it changes with the date." }),
+      futureTitle: small("Timeline: third, heading", "The achieved future"),
+      futureText: { ...text("Timeline: third, line", "Where every Gaian speaks from, in the past tense."), limit: 110 },
       missionsTitle: title("Missions: heading", "Missions forming now"),
       missionsText: lead(
         "Missions: how joining works",
@@ -150,6 +161,34 @@ const PAGES = {
         { admin: true },
       ),
       partnerButton: button("Partners: button", "Write to United Planet", { admin: true }),
+    },
+  },
+  council: {
+    name: "Every Council's page",
+    path: "/quests/nutritious-food/council",
+    words: {
+      lead: lead(
+        "Opening paragraph",
+        "This Quest belongs to everyone. Up to twelve people look after it, with Gaia as the thirteenth member: she speaks for the living planet and never votes.",
+      ),
+      membersTitle: title("Members: heading", "Council Members"),
+      joinTitle: title("How someone joins: heading", "How someone joins"),
+      invited: title("How someone joins: first way", "Invited"),
+      invitedText: { ...text("How someone joins: first way, its words", "The Quest's Steward or United Planet invites people for what they know and what they've already done."), limit: 200 },
+      recommended: title("How someone joins: second way", "Recommended"),
+      recommendedText: { ...text("How someone joins: second way, its words", "Any Gaian can suggest someone. Only the people who invite read it."), limit: 200 },
+      standing: title("How someone joins: third way", "Standing"),
+      standingText: { ...text("How someone joins: third way, its words", "Put yourself forward, and let others stand behind you. It shows the people who invite who is trusted."), limit: 200 },
+      money: title("How someone joins: about money", "Money buys no voice", { admin: true }),
+      moneyText: { ...text("How someone joins: about money, its words", "A Quest Partner holds one of the twelve places. Backing the Quest with more adds no place and no extra say.", { admin: true }), limit: 200 },
+      open: {
+        ...text("Line under the four ways", "Playing needs none of this. Anyone with a passport can {join this Quest's missions}.", {
+          fills: { "join this Quest's missions": "join this Quest's missions" },
+        }),
+        limit: 200,
+      },
+      standingTitle: title("Standing: heading", "Standing for this Council"),
+      placesTitle: title("Places: heading", "Where this Quest lives", { hint: "Shows once at least three Mission Players live in the same bioregion." }),
     },
   },
   league: {
@@ -314,6 +353,14 @@ export function wordParts(words: string, fills: UpPagePiece["fills"]): (string |
     return fill !== undefined && Object.keys(fills).includes(fill) ? { fill } : part;
   });
 }
+
+/** The four ways onto a Council, in the order its page tells them. */
+export const UP_COUNCIL_WAYS = [
+  { title: "page.council.invited", words: "page.council.invitedText" },
+  { title: "page.council.recommended", words: "page.council.recommendedText" },
+  { title: "page.council.standing", words: "page.council.standingText" },
+  { title: "page.council.money", words: "page.council.moneyText" },
+] as const satisfies readonly { title: UpPageWordKey; words: UpPageWordKey }[];
 
 /** One piece as plain words, for anything that isn't a page: a share preview, llms.txt, a label. */
 export function pageWord(key: UpPageWordKey, words: UpWords = NO_UP_WORDS): string {

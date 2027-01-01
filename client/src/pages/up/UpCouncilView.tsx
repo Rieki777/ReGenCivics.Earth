@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { afterThe, getUpLeague, UP_COUNCIL_ROLES, type UpQuest } from "@shared/upGame";
-import { councilCountLine, UP_COUNCIL_KIND_LABEL, UP_COUNCIL_LEAD, UP_COUNCIL_WAYS, type UpCouncilKind } from "@shared/upCouncil";
+import { councilCountLine, UP_COUNCIL_KIND_LABEL, type UpCouncilKind } from "@shared/upCouncil";
+import { UP_COUNCIL_WAYS } from "@shared/upPageWords";
 import { ElementLabel } from "./upMarks";
 import { CouncilCircle } from "./UpCouncilArt";
+import { Word } from "./UpWords";
 
 export type CouncilMember = {
   id: number;
@@ -57,7 +59,7 @@ export function UpCouncilView({ quest, members, failed, children }: { quest: UpQ
               </Link>
             </p>
             <h1 className="up-h1" id="up-c-title">The {afterThe(quest.name)} Council</h1>
-            <p className="up-lead">{UP_COUNCIL_LEAD}</p>
+            <p className="up-lead"><Word k="page.council.lead" /></p>
             {failed ?? <p className="up-council-count" aria-live="polite">{members ? councilCountLine(here.length) : "Opening the Council."}</p>}
           </div>
           <CouncilCircle names={here.map((m) => m.name)} />
@@ -66,7 +68,7 @@ export function UpCouncilView({ quest, members, failed, children }: { quest: UpQ
 
       <section className="up-section" aria-labelledby="up-c-members">
         <div className="up-wrap">
-          <h2 className="up-h2" id="up-c-members">Council Members</h2>
+          <h2 className="up-h2" id="up-c-members"><Word k="page.council.membersTitle" /></h2>
           {here.length > 0 ? (
             <ul className="up-member-list">
               {here.map((m) => <MemberCard key={m.id} member={m} />)}
@@ -81,17 +83,17 @@ export function UpCouncilView({ quest, members, failed, children }: { quest: UpQ
       {(members || failed) && (
         <section className="up-section" aria-labelledby="up-c-how">
           <div className="up-wrap">
-            <h2 className="up-h2" id="up-c-how">How someone joins</h2>
+            <h2 className="up-h2" id="up-c-how"><Word k="page.council.joinTitle" /></h2>
             <ul className="up-grid up-grid-4 up-plain-list">
               {UP_COUNCIL_WAYS.map((way) => (
                 <li key={way.title} className="up-card">
-                  <h3 className="up-h3">{way.title}</h3>
-                  <p className="up-p">{way.words}</p>
+                  <h3 className="up-h3"><Word k={way.title} /></h3>
+                  <p className="up-p"><Word k={way.words} /></p>
                 </li>
               ))}
             </ul>
             <p className="up-p up-council-open">
-              Playing needs none of this. Anyone with a passport can <Link href={`/quests/${quest.slug}`}>join this Quest's missions</Link>.
+              <Word k="page.council.open" fill={{ "join this Quest's missions": <Link href={`/quests/${quest.slug}`}>join this Quest's missions</Link> }} />
             </p>
           </div>
         </section>
