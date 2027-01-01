@@ -28,7 +28,7 @@ import { FormCompanion } from "@/components/companion";
 import { markNewsletterSubscribed } from "@/utils/newsletter";
 import { pictureSet } from "@/lib/utils";
 import { waitOr } from "@/lib/requestErrors";
-import { COOP } from "@shared/fund";
+import { CONNECT_CARDS } from "@shared/connectPaths";
 import { useUnsentWork } from "@/hooks/useUnsentWork";
 import { whereAmI } from "@/lib/whereAmI";
 import { toast } from "sonner";
@@ -42,10 +42,10 @@ type PathType = "land_partner" | "create_with_regens" | "alliance" | "finance" |
 const paths = [
   {
     id: "land_partner" as PathType,
-    title: "Land Partner",
+    title: CONNECT_CARDS.land_partner.title,
     // Names the Season that is taking applications, and turns with the window.
     subtitle: APPLY_BUTTON_LABEL,
-    description: "I (co)steward/own land and would like to explore joining the Alliance",
+    description: CONNECT_CARDS.land_partner.description,
     icon: Leaf,
     color: "from-[#4a7c59] to-[#7dd87d]",
     iconBg: "bg-[#7dd87d]",
@@ -53,9 +53,9 @@ const paths = [
   },
   {
     id: "create_with_regens" as PathType,
-    title: "Create with ReGens",
+    title: CONNECT_CARDS.create_with_regens.title,
     subtitle: "Collaborate",
-    description: "I want to co-create with one/some of the Alliance Organizations",
+    description: CONNECT_CARDS.create_with_regens.description,
     icon: Users,
     color: "from-[#2d5a3d] to-[#4a7c59]",
     iconBg: "bg-[#a8e6a8]",
@@ -63,9 +63,9 @@ const paths = [
   },
   {
     id: "alliance" as PathType,
-    title: "Alliance Partner",
+    title: CONNECT_CARDS.alliance.title,
     subtitle: "Join as Organization",
-    description: "I represent an organization and I want to explore joining the Alliance!",
+    description: CONNECT_CARDS.alliance.description,
     icon: Building2,
     color: "from-[#1a472a] to-[#2d5a3d]",
     iconBg: "bg-[#ffd700]",
@@ -75,9 +75,9 @@ const paths = [
     // The id stays "finance" (database enum); the path now leads to the
     // cooperative interest form (2026-09-27, FUNDING_ENGINE_PLAN v1.2).
     id: "finance" as PathType,
-    title: "The Cooperative Treasury",
+    title: CONNECT_CARDS.finance.title,
     subtitle: "Sign a letter of intent",
-    description: `I, or an organization I represent, want to pool resources with land projects through the ${COOP.name}`,
+    description: CONNECT_CARDS.finance.description,
     icon: TreePine,
     color: "from-[#d4a574] to-[#ffd700]",
     iconBg: "bg-[#ffd700]",
@@ -85,9 +85,9 @@ const paths = [
   },
   {
     id: "live" as PathType,
-    title: "Live",
+    title: CONNECT_CARDS.live.title,
     subtitle: "Join a Community",
-    description: "I want to co-create with one/some of the ReGen Land Projects",
+    description: CONNECT_CARDS.live.description,
     icon: Home,
     color: "from-[#4a7c59] to-[#a8e6a8]",
     iconBg: "bg-[#7dd87d]",
@@ -95,9 +95,9 @@ const paths = [
   },
   {
     id: "role" as PathType,
-    title: "Role in ReGen Civics",
+    title: CONNECT_CARDS.role.title,
     subtitle: "Apply for a Role",
-    description: "Apply for a role in ReGen Civics directly",
+    description: CONNECT_CARDS.role.description,
     icon: Briefcase,
     color: "from-[#7dd87d] to-[#a78bfa]",
     iconBg: "bg-[#a78bfa]",
@@ -105,9 +105,9 @@ const paths = [
   },
   {
     id: "something_else" as PathType,
-    title: "Something Else?",
+    title: CONNECT_CARDS.something_else.title,
     subtitle: "Other",
-    description: "I have a unique way I would like to contribute",
+    description: CONNECT_CARDS.something_else.description,
     icon: Sparkles,
     color: "from-[#d4a574] to-[#ffd700]",
     iconBg: "bg-[#f0ebe3]",
@@ -1188,7 +1188,7 @@ export default function Connect() {
                   data-reveal
                   role="button"
                   tabIndex={0}
-                  aria-label={`Choose path: ${path.title ?? path.id}`}
+                  aria-label={`Choose path: ${path.title}`}
                   className="cursor-pointer group relative overflow-hidden rounded-2xl border-2 border-[#7dd87d]/30 bg-white/10 backdrop-blur-sm hover:bg-white/15 hover:border-[#7dd87d]/60 hover:shadow-2xl hover:shadow-[#7dd87d]/20 hover:-translate-y-1 transition-all duration-300 p-6"
                   onClick={() => handlePathSelect(path.id)}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handlePathSelect(path.id); } }}

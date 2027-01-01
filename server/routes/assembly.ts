@@ -25,6 +25,7 @@ import { bridgeToHypha } from "../lib/hypha-bridge";
 import { notifyGovernanceSubscribers } from "../jobs/assemblyNotify";
 import { executionPayloadSchema } from "../lib/evolution-payload";
 import { getGameVariableOr, getGameVariables, citizenshipTierRank } from "../game";
+import type { EvolutionSettings } from "@shared/evolutionWords";
 
 // ─── Shared helpers ────────────────────────────────────────────────────────
 
@@ -41,6 +42,26 @@ async function readGameVariables<K extends string>(fallbacks: Record<K, number>)
   const out = { ...fallbacks };
   for (const key of keys) if (Number.isFinite(found[key])) out[key] = found[key]!;
   return out;
+}
+
+/**
+ * The four settings of the Evolution Engine, each with its default. The
+ * panel on /assembly (evolutionStatus, below) and the words served for the
+ * page (server/_core/crawler-content.ts) both read them here.
+ */
+export async function readEvolutionSettings(): Promise<EvolutionSettings> {
+  const vars = await readGameVariables({
+    "evolution.max_autonomy_tier": 1,
+    "evolution.launch_window_hours": 24,
+    "evolution.circuit_breaker_failures": 2,
+    "evolution.launch_require_approval": 1,
+  });
+  return {
+    tier: Math.trunc(vars["evolution.max_autonomy_tier"]),
+    launchWindowHours: vars["evolution.launch_window_hours"],
+    circuitBreakerFailures: vars["evolution.circuit_breaker_failures"],
+    launchRequireApproval: vars["evolution.launch_require_approval"] >= 1,
+  };
 }
 
 interface SignalAggregate {
@@ -623,14 +644,9 @@ export const assemblyRouter = router({
    * so the community always sees exactly how much the game may evolve itself. */
   evolutionStatus: publicProcedure.query(async () => {
     const db = await getDb();
-    if (!db) return { tier: 1, launchWindowHours: 24, circuitBreakerFailures: 2, inFlight: [] };
-    const [vars, inFlight] = await Promise.all([
-      readGameVariables({
-        "evolution.max_autonomy_tier": 1,
-        "evolution.launch_window_hours": 24,
-        "evolution.circuit_breaker_failures": 2,
-        "evolution.launch_require_approval": 1,
-      }),
+    if (!db) return { tier: 1, launchWindowHours: 24, circuitBreakerFailures: 2, launchRequireApproval: true, inFlight: [] };
+    const [settings, inFlight] = await Promise.all([
+      readEvolutionSettings(),
       db
         .select()
         .from(governanceExecutions)
@@ -650,10 +666,7 @@ export const assemblyRouter = router({
       for (const r of exRows) exampleIds.add(r.id);
     }
     return {
-      tier: Math.trunc(vars["evolution.max_autonomy_tier"]),
-      launchWindowHours: vars["evolution.launch_window_hours"],
-      circuitBreakerFailures: vars["evolution.circuit_breaker_failures"],
-      launchRequireApproval: vars["evolution.launch_require_approval"] >= 1,
+      ...settings,
       inFlight: inFlight
         .map((e) => ({
           id: e.id,

@@ -1,7 +1,8 @@
 /**
- * /campaigns and /bounties for a non-executing agent.
+ * /campaigns, /bounties, /community/guidelines, /tools and /assembly for a
+ * non-executing agent.
  *
- * Both were empty shells until 2026-09-28. Both are built from rows rather
+ * The first two were empty shells until 2026-09-28. All are built from rows rather
  * than written as prose, because a hand-written sentence about "active
  * campaigns" is wrong the week a campaign closes, and a stale listing sends
  * someone at something that is already over.
@@ -24,7 +25,7 @@ import { HOW_A_BOUNTY_STARTS, WHAT_A_BOUNTY_IS } from "../shared/bountyCopy";
 import { CROWDPOOLING_WORDING, GALLERY, MONEY_ROUTE_LINE, NEEDS_TAB } from "../shared/crowdpoolCopy";
 import { LIVE_PAUSE_NOTICE } from "../shared/livePause";
 
-const rows = vi.hoisted(() => ({ campaigns: [] as any[], bounties: [] as any[], agreements: [] as any[], listed: 0, hold: null as Promise<void> | null }));
+const rows = vi.hoisted(() => ({ campaigns: [] as any[], bounties: [] as any[], agreements: [] as any[], tools: [] as any[], proposals: [] as any[], asked: [] as unknown[][], listed: 0, hold: null as Promise<void> | null }));
 /** The pause switches and the database, as the shared reader asks for them. */
 const live = vi.hoisted(() => ({
   database: true,
@@ -42,8 +43,30 @@ vi.mock("./db", () => ({
     return rows.campaigns;
   },
   getOpenBountiesSnapshot: async () => rows.bounties,
-  listCommunityAgreements: async () => rows.agreements,
+  // The list as the database gives it: the status that was asked for and no other, in the order asked for, up to the limit.
+  listCommunityAgreements: async (sortBy: "votes" | "newest", status?: string, limit = 50) => {
+    rows.asked.push(["agreements", sortBy, status, limit]);
+    if (rows.agreements === null) throw new Error("database unavailable");
+    const key = sortBy === "votes" ? "voteCount" : "createdAt";
+    return rows.agreements
+      .filter((a) => status === undefined || a.status === status)
+      .sort((a, b) => Number(b[key] ?? 0) - Number(a[key] ?? 0))
+      .slice(0, limit);
+  },
+  getToolsSnapshot: async (limit: number) => {
+    rows.asked.push(["tools", limit]);
+    if (rows.tools === null) throw new Error("database unavailable");
+    return rows.tools.slice(0, limit);
+  },
+  getAssemblyProposalsSnapshot: async (limit: number) => {
+    rows.asked.push(["proposals", limit]);
+    if (rows.proposals === null) throw new Error("database unavailable");
+    return rows.proposals.slice(0, limit);
+  },
 }));
+/** The Evolution Engine's settings, as the page's own panel reads them. */
+const engine = vi.hoisted(() => ({ tier: 1, launchWindowHours: 24, circuitBreakerFailures: 2, launchRequireApproval: true }));
+vi.mock("./routes/assembly", () => ({ readEvolutionSettings: async () => ({ ...engine }) }));
 vi.mock("./lib/livePause", () => ({
   livePauseStatus: () => {
     live.asked++;
@@ -83,6 +106,10 @@ beforeEach(() => {
   rows.campaigns = [];
   rows.bounties = [];
   rows.agreements = [];
+  rows.tools = [];
+  rows.proposals = [];
+  rows.asked = [];
+  Object.assign(engine, { tier: 1, launchWindowHours: 24, circuitBreakerFailures: 2, launchRequireApproval: true });
   rows.listed = 0;
   rows.hold = null;
   live.database = true;
@@ -98,6 +125,7 @@ const bounties = () =>
   import("./_core/crawler-content").then((m) => m.getBountiesListContent());
 const guidelines = () =>
   import("./_core/crawler-content").then((m) => m.getGuidelinesContent());
+const resolved = (path: string) => import("./_core/crawler-content").then((m) => m.resolveCrawlerContent(path));
 
 describe("/campaigns", () => {
   it("lists what is open, with a link to each campaign", async () => {
@@ -568,29 +596,197 @@ describe("/bounties", () => {
 });
 
 describe("/community/guidelines", () => {
-  it("groups active agreements by category", async () => {
-    rows.agreements = [
-      { id: 1, title: "Honesty", description: "Share what you actually experienced.", category: "Forum Conduct" },
-      { id: 2, title: "No spam", description: "No repeated low-effort posts.", category: "Moderation" },
-    ];
-    const g = await guidelines();
-    expect(g!.bodyHtml).toContain("Forum Conduct");
-    expect(g!.bodyHtml).toContain("Moderation");
-    expect(g!.bodyHtml).toContain("Honesty");
-    expect(g!.bodyHtml).toContain("2 agreements are active");
+  const honesty = { id: 1, title: "Honesty", description: "Share what you actually experienced.", category: "Forum Conduct", status: "ratified", createdAt: 1, voteCount: 9 };
+  const noSpam = { id: 2, title: "No spam", description: "No repeated low-effort posts.", category: "Moderation", status: "ratified", createdAt: 2, voteCount: 0 };
+  const proposed = { id: 3, title: "Give credit", description: "Name the person whose work you share.", category: "Forum Conduct", status: "open", createdAt: 3, voteCount: 30 };
+
+  it("lists the agreements the page lists, by category, in the words and the structured data", async () => {
+    rows.agreements = [honesty, proposed, noSpam];
+    const g = (await guidelines())!;
+    const text = words(g);
+    expect(text).toContain("2 agreements are active.");
+    for (const a of [honesty, noSpam]) {
+      expect(text).toContain(`<h2>${a.category}</h2>`);
+      expect(text).toContain(`<h3>${a.title}</h3>`);
+      expect(text).toContain(a.description);
+    }
+    expect((g.jsonld as { numberOfItems: number }).numberOfItems).toBe(2);
+    // Newest first, as the page has them.
+    expect(items(g.jsonld).map((i) => i.name)).toEqual(["No spam", "Honesty"]);
+    // A proposal still open to votes is not an agreement.
+    expect(everything(g)).not.toContain("Give credit");
+  });
+
+  it("asks for the rows the page asks for", async () => {
+    await guidelines();
+    expect(rows.asked).toEqual([["agreements", "newest", "ratified", 50]]);
+    const page = readFileSync(resolve(__dirname, "../client/src/pages/CommunityGuidelines.tsx"), "utf8");
+    expect(page).toContain("trpc.agreements.list.useQuery({ status: 'ratified', sortBy: 'newest' })");
+    // The status is one the table can hold. "active", which was asked for before, never was.
+    const schema = readFileSync(resolve(__dirname, "../drizzle/schema.ts"), "utf8");
+    expect(schema).toContain('mysqlEnum("status", ["open", "ratified", "in_review", "declined"])');
   });
 
   it("says the agreements evolve, because the page says so", async () => {
     // Built from rows rather than frozen prose for this reason: the community
     // proposes and votes on these, so a hardcoded copy would be a promise the
     // community did not make.
-    rows.agreements = [{ id: 1, title: "A", description: "B", category: "C" }];
+    rows.agreements = [honesty];
     const g = await guidelines();
+    expect(g!.bodyHtml).toContain("1 agreement is active.");
     expect(g!.bodyHtml).toContain("evolve as the community does");
   });
 
   it("says so plainly when none are active", async () => {
+    rows.agreements = [proposed];
     const g = await guidelines();
     expect(g!.bodyHtml).toContain("No agreements are active yet");
+    expect((g!.jsonld as { numberOfItems: number }).numberOfItems).toBe(0);
+  });
+
+  it.each(["no database", "a read that fails"])("with %s, says nothing about how many there are and declares no list", async (why) => {
+    if (why === "no database") live.database = false;
+    else rows.agreements = null as never;
+    const g = (await guidelines())!;
+    expect(words(g)).toContain("The Gathering Grove is a space for people building a regenerative world");
+    expect(words(g)).not.toMatch(/agreements? (?:is|are) active/);
+    expect(g.jsonld).toBeUndefined();
+  });
+});
+
+describe("/tools", () => {
+  const INTRO = "A curated collection of tools that regenerative land projects and communities actually use.";
+  const hypha = { name: "Hypha", slug: "hypha", shortSummary: "DAO organizational infrastructure for purpose-driven communities." };
+  const hylo = { name: "Hylo", slug: "hylo", shortSummary: "Community coordination platform connecting people and projects." };
+  /** What the fixed paragraph claimed, for a library that held none of it. */
+  const OLD = /every kind of tool|hardware|food system designs|process guides|Each entry explains|community-maintained|anyone can/i;
+
+  it("opens with the page's sentence and lists each tool with its one-line summary and its page", async () => {
+    rows.tools = [hypha, hylo];
+    const c = (await resolved("/tools"))!;
+    const text = words(c);
+    expect(text.indexOf(INTRO)).toBeGreaterThan(-1);
+    expect(text.indexOf(INTRO)).toBeLessThan(text.indexOf("Hypha"));
+    for (const tool of [hypha, hylo]) expect(text).toContain(`<li><a href="/tools/${tool.slug}">${tool.name}</a>: ${tool.shortSummary}</li>`);
+    expect(everything(c)).not.toMatch(OLD);
+    expect(items(c.jsonld)).toEqual([hypha, hylo].map((tool) => ({
+      "@type": "Thing", name: tool.name, description: tool.shortSummary, url: `https://regencivics.earth/tools/${tool.slug}`,
+    })));
+  });
+
+  it("says who can add one, and that each is reviewed", async () => {
+    expect(words((await resolved("/tools"))!)).toContain(
+      '<a href="/tools/submit">Submit a tool</a>. You need an account to add tools to the library. Each one is reviewed before it is added.',
+    );
+  });
+
+  it("escapes once what a member wrote, and prints no stray mark for a tool with no summary", async () => {
+    rows.tools = [
+      { name: "Soil &amp; Seed <b>kit</b>", slug: 'a"><script>', shortSummary: "Beds &lt; 2 m <img src=x onerror=alert(1)>" },
+      { name: "Plain", slug: "plain", shortSummary: null },
+    ];
+    const c = (await resolved("/tools"))!;
+    const text = words(c);
+    expect(text).toContain("Soil &amp; Seed &lt;b&gt;kit&lt;/b&gt;</a>: Beds &lt; 2 m &lt;img src=x onerror=alert(1)&gt;</li>");
+    expect(text).toContain('<li><a href="/tools/plain">Plain</a></li>');
+    expect(text).not.toMatch(/<script|<img|<b>|&amp;(?:amp|lt|gt|quot);/);
+    expect(items(c.jsonld)[0].name).toBe("Soil & Seed <b>kit</b>");
+  });
+
+  it("asks for as many as the page shows, and once while the answer is kept", async () => {
+    await resolved("/tools");
+    await resolved("/tools");
+    expect(rows.asked).toEqual([["tools", 20]]);
+    const router = readFileSync(resolve(__dirname, "routes/tools.ts"), "utf8");
+    expect(router).toContain("limit: z.number().max(50).default(20)");
+  });
+
+  it("reads approved tools only, and three columns of each", () => {
+    const source = readFileSync(resolve(__dirname, "db.ts"), "utf8");
+    const read = source.slice(source.indexOf("export async function getToolsSnapshot"), source.indexOf("export async function getAssemblyProposalsSnapshot"));
+    expect(read).toContain(".select({ name: regenTools.name, slug: regenTools.slug, shortSummary: regenTools.shortSummary })");
+    expect(read).toContain('.where(eq(regenTools.status, "approved"))');
+  });
+
+  it.each(["an empty library", "no database", "a read that fails"])("with %s, keeps the page's sentence and lists nothing", async (why) => {
+    if (why === "no database") live.database = false;
+    if (why === "a read that fails") rows.tools = null as never;
+    const c = (await resolved("/tools"))!;
+    expect(words(c)).toContain(INTRO);
+    expect(words(c)).not.toMatch(/<ul>|<li>|<h2>/);
+    expect(c.jsonld).toBeUndefined();
+    expect(everything(c)).not.toMatch(OLD);
+  });
+});
+
+describe("/assembly", () => {
+  const example = { title: "Give every bioregion its own gathering page", status: "in_governance", isExample: 1 };
+  const raised = { title: "Shorten the harvest &amp; rest <i>form</i>", status: "signaling", lastCallStartedAt: null, isExample: 0 };
+  const ALL_EXAMPLES = "Every proposal on the page today is a walkthrough marked Example. Real ones appear beside them when the community raises them.";
+  /** Anything the words say of the proposals on the page or of the machine's settings. */
+  const FROM_ROWS = /on the page today|marked Example|Raised by the community|level \d|\d+ hours|failed ships|approves everything|voted this off/;
+
+  it("with walkthroughs only, says that every one of them is", async () => {
+    rows.proposals = [example];
+    const text = words((await resolved("/assembly"))!);
+    expect(text).toContain(ALL_EXAMPLES);
+    expect(text).not.toContain("Real decisions live alongside");
+    expect(text).not.toContain(example.title);
+  });
+
+  it("with the first real proposal, names it and the section it stands in", async () => {
+    rows.proposals = [raised, { ...raised, title: "B", lastCallStartedAt: "2027-01-01" }, { ...raised, title: "C", status: "in_governance" }, { ...raised, title: "D", status: "implemented" }, example];
+    const text = words((await resolved("/assembly"))!);
+    expect(text).toContain("<li>Shorten the harvest &amp; rest &lt;i&gt;form&lt;/i&gt; (Forming).</li>");
+    for (const line of ["B (Last call).", "C (Deciding).", "D (Record)."]) expect(text).toContain(`<li>${line}</li>`);
+    expect(text).toContain("Walkthrough proposals marked Example stand beside them.");
+    expect(text).not.toContain(ALL_EXAMPLES);
+    expect(text).not.toContain(example.title);
+  });
+
+  it("with no proposal at all, says that", async () => {
+    const text = words((await resolved("/assembly"))!);
+    expect(text).toContain("<p>No proposal is on the page today.</p>");
+    expect(text).not.toMatch(/marked Example/);
+  });
+
+  it("says the machine's settings as they stand, in the sentences the page's panel uses", async () => {
+    const now = words((await resolved("/assembly"))!);
+    for (const line of [
+      "How much the Game runs itself: level 1 of 3. The Game changes its own numbers on its own. New features still wait for a person.",
+      "Anything the machine builds waits 24 hours in the open before it can go live.",
+      "For now, a person approves everything the machine builds before it ships.",
+      "2 failed ships in a row pull the machine back to level 1 on their own.",
+    ]) expect(now).toContain(line);
+    vi.resetModules();
+    Object.assign(engine, { tier: 3, launchWindowHours: 48, circuitBreakerFailures: 3, launchRequireApproval: false });
+    const later = words((await resolved("/assembly"))!);
+    for (const line of ["level 3 of 3. The Game builds and ships its own new features", "waits 48 hours", "The community has voted this off.", "3 failed ships in a row"]) expect(later).toContain(line);
+    expect(later).not.toMatch(/24 hours|New features still wait/);
+  });
+
+  it.each(["no database", "a read that fails"])("with %s, says nothing of the proposals or the settings and keeps the rest", async (why) => {
+    if (why === "no database") live.database = false;
+    else rows.proposals = null as never;
+    const text = words((await resolved("/assembly"))!);
+    expect(text).not.toMatch(FROM_ROWS);
+    expect(text).toContain("Any Co-Creator can submit a proposal.");
+    expect(text).toContain("Right now a person still checks each step");
+  });
+
+  it("reads the statuses the page's sections read, and the community's own proposals before a walkthrough", () => {
+    const source = readFileSync(resolve(__dirname, "db.ts"), "utf8");
+    const read = source.slice(source.indexOf("export async function getAssemblyProposalsSnapshot"), source.indexOf("export async function getOpenBountiesSnapshot"));
+    expect(read).toContain('inArray(proposals.status, ["signaling", "in_governance", "passed", "implemented", "declined"])');
+    expect(read).toContain(".orderBy(asc(proposals.isExample), desc(proposals.updatedAt))");
+    const router = readFileSync(resolve(__dirname, "routes/assembly.ts"), "utf8");
+    expect(router).toContain('.where(eq(proposals.status, "signaling"))');
+    expect(router).toContain("IN ('passed', 'implemented', 'declined')");
+    expect(readFileSync(resolve(__dirname, "../client/src/pages/Assembly.tsx"), "utf8")).toContain('trpc.proposals.list.useQuery({ status: "in_governance"');
+  });
+
+  it("the pattern above would catch each of those lines", async () => {
+    rows.proposals = [raised, example];
+    expect(words((await resolved("/assembly"))!)).toMatch(FROM_ROWS);
   });
 });

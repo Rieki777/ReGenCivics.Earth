@@ -110,6 +110,7 @@ export const SUMMARY_SURFACES = [
   "server/_core/crawler-content.ts",
   "server/_core/crawler-season.ts",
   "server/_core/crawler-map.ts",
+  "server/_core/page-words.ts",
   "client/src/components/StructuredData.tsx",
   "client/src/components/SEO.tsx",
   "server/_core/vite.ts",

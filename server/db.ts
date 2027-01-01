@@ -4363,6 +4363,45 @@ export async function getUpcomingEventsSnapshot(limit = 12) {
     .limit(limit);
 }
 
+/**
+ * The approved tools, for the words served at /tools (crawler-content.ts). The
+ * order is the one the page opens with: most used first, then by name. Three
+ * columns only: a tool's row also holds who sent it in.
+ */
+export async function getToolsSnapshot(limit = 20) {
+  const db = await getDb();
+  if (!db) return [];
+  const { regenTools } = schemaTables;
+  return db
+    .select({ name: regenTools.name, slug: regenTools.slug, shortSummary: regenTools.shortSummary })
+    .from(regenTools)
+    .where(eq(regenTools.status, "approved"))
+    .orderBy(desc(regenTools.totalClicks), asc(regenTools.name))
+    .limit(limit);
+}
+
+/**
+ * The proposals /assembly shows, for the words served there
+ * (crawler-content.ts): the statuses its sections read, the walkthroughs last,
+ * so a limit never cuts one the community raised before it cuts an example.
+ */
+export async function getAssemblyProposalsSnapshot(limit = 25) {
+  const db = await getDb();
+  if (!db) return [];
+  const { proposals } = schemaTables;
+  return db
+    .select({
+      title: proposals.title,
+      status: proposals.status,
+      lastCallStartedAt: proposals.lastCallStartedAt,
+      isExample: proposals.isExample,
+    })
+    .from(proposals)
+    .where(inArray(proposals.status, ["signaling", "in_governance", "passed", "implemented", "declined"]))
+    .orderBy(asc(proposals.isExample), desc(proposals.updatedAt))
+    .limit(limit);
+}
+
 // Read-only fetch for the crawler content injector: the open bounties a
 // non-executing agent can see. Paired with getUpcomingEventsSnapshot; both
 // exist because /bounties and /schedule were empty shells to every AI crawler

@@ -226,7 +226,7 @@ export const pageSEO = {
   },
   connect: {
     title: 'Connect With Us | ReGen Civics',
-    description: 'Get in touch with the ReGen Civics team. Whether you\'re a land project, alliance partner, player, or curious about the cooperative, we want to hear from you.',
+    description: 'This short form helps us know what types of opportunities to connect with you about, so all our communications are relevant to you.',
     keywords: 'contact ReGen Civics, regenerative community, partnership inquiry, land project support',
     image: 'https://regencivics.earth/og/connect.jpg',
     url: '/connect'
@@ -422,14 +422,14 @@ export const pageSEO = {
   },
   tools: {
     title: 'Regen Civilization Tools Library | ReGen Civics',
-    description: 'Every tool the ReGenerative Renaissance needs. Software, hardware, governance, currency, food systems. Describe your challenge, find your tools.',
+    description: 'A curated collection of tools that regenerative land projects and communities actually use.',
     keywords: 'regenerative tools, community tools, governance tools, DAO tools, food systems, permaculture tools, open source',
     image: '/og/tools.jpg',
     url: '/tools'
   },
   healTheLand: {
     title: 'Heal the Land, Heal Ourselves | Church of the Regenerative Earth',
-    description: 'A community healing ministry offering free food, gardening days, and land residency. For land project sponsors: free Game Building in exchange for hosting the program.',
+    description: 'By bringing life back to the ecosystems around us, we bring life back into ourselves. Food outreach, gardening days, and land residency through the Church of the Regenerative Earth.',
     keywords: 'land healing, community ministry, regenerative food, gardening days, land residency, regenerative earth, church',
     image: `${BASE_URL}/og-default.jpg`,
     url: '/heal-the-land'

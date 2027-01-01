@@ -15,15 +15,8 @@
 import { useState } from "react";
 import { quietly } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
+import { TIER_MEANING, automaticStopLine, signOffLine, tierLine, tierMeaning, waitingPeriodLine } from "@shared/evolutionWords";
 import { Bot, Gauge, Hourglass, ShieldCheck, OctagonPause, Link2, Check, ChevronDown, Sparkles } from "lucide-react";
-
-/** Plain-language meaning of each autonomy tier, shown under the ladder. */
-const TIER_MEANING: Record<number, string> = {
-  0: "People make every change by hand.",
-  1: "The Game changes its own numbers on its own. New features still wait for a person.",
-  2: "The Game updates its own words and content on its own too. (Designed, not built yet.)",
-  3: "The Game builds and ships its own new features, start to finish, through safety checks.",
-};
 
 /** One concrete, everyday example of what each tier actually does. */
 const TIER_EXAMPLE: Record<number, string> = {
@@ -114,7 +107,7 @@ export function EvolutionEngineSection({ isAuthenticated }: { isAuthenticated: b
       <div className="p-4 rounded-xl bg-gradient-to-br from-[#7dd87d]/[0.08] to-white/[0.03] border border-[#7dd87d]/20">
         <div className="flex items-center gap-2 mb-3">
           <Gauge className="w-4 h-4 text-[#7dd87d]" />
-          <span className="text-white text-sm font-semibold">How much the Game runs itself: level {tier} of 3</span>
+          <span className="text-white text-sm font-semibold">{tierLine(tier)}</span>
         </div>
         <div className="flex gap-1.5 mb-2.5" role="img" aria-label={`Self-running level ${tier} of 3`}>
           {[0, 1, 2, 3].map((t) => (
@@ -124,7 +117,7 @@ export function EvolutionEngineSection({ isAuthenticated }: { isAuthenticated: b
             />
           ))}
         </div>
-        <p className="text-white/75 text-xs leading-relaxed">{TIER_MEANING[tier] ?? TIER_MEANING[1]}</p>
+        <p className="text-white/75 text-xs leading-relaxed">{tierMeaning(tier)}</p>
         <p className="text-white/55 text-[11px] leading-relaxed mt-1.5">
           Where we are today: {TIER_EXAMPLE[tier] ?? TIER_EXAMPLE[1]}
         </p>
@@ -137,8 +130,7 @@ export function EvolutionEngineSection({ isAuthenticated }: { isAuthenticated: b
           <div className="safe-prose">
             <p className="text-white font-semibold">A waiting period</p>
             <p className="text-white/65 mt-0.5">
-              Anything the machine builds waits {s.launchWindowHours} hours in the open before it can
-              go live. Any Steward can pause it in that window.
+              {waitingPeriodLine(s.launchWindowHours)}
             </p>
           </div>
         </div>
@@ -147,9 +139,7 @@ export function EvolutionEngineSection({ isAuthenticated }: { isAuthenticated: b
           <div className="safe-prose">
             <p className="text-white font-semibold">A person signs off</p>
             <p className="text-white/65 mt-0.5">
-              {s.launchRequireApproval
-                ? "For now, a person approves everything the machine builds before it ships. The community can vote this off once the machine has earned it."
-                : "The community has voted this off. The machine ships on its safety checks and the waiting period alone."}
+              {signOffLine(s.launchRequireApproval)}
             </p>
           </div>
         </div>
@@ -158,8 +148,7 @@ export function EvolutionEngineSection({ isAuthenticated }: { isAuthenticated: b
           <div className="safe-prose">
             <p className="text-white font-semibold">An automatic stop</p>
             <p className="text-white/65 mt-0.5">
-              {s.circuitBreakerFailures} failed ships in a row pull the machine back to level 1 on
-              their own. Built into the code, not up for a vote.
+              {automaticStopLine(s.circuitBreakerFailures)} Built into the code, not up for a vote.
             </p>
           </div>
         </div>
