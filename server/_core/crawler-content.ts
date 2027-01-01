@@ -12,7 +12,7 @@
  * Seven content sources:
  *   1. PAGE_CONTENT: hand-written prose for stable marketing/info routes.
  *      The page is the source. A sentence a page shows is imported from the
- *      module the page reads, or stands in page-words.ts with the file it was
+ *      module the page reads, or stands in page-quotes.ts with the file it was
  *      copied from, and server/served-words.test.ts fails when the page has
  *      moved on without it.
  *      A fixed entry says nothing about live sessions.
@@ -58,7 +58,7 @@ import { CONNECT_CARDS } from "../../shared/connectPaths";
 import { automaticStopLine, signOffLine, tierLine, tierMeaning, waitingPeriodLine, type EvolutionSettings } from "../../shared/evolutionWords";
 import { GLOSSARY_TERMS } from "../../shared/glossaryTerms";
 import { pageCopy } from "../../client/src/data/pageCopy";
-import { PAGE_WORDS, type PageQuote } from "./page-words";
+import { PAGE_WORDS, type PageQuote } from "./page-quotes";
 import { NEEDS_SECTION, SITE_TAGLINE } from "../../shared/siteCopy";
 import { CROWDPOOLING_WORDING } from "../lib/content-canon";
 import { HOW_A_BOUNTY_STARTS, QUESTS_MEANWHILE, WHAT_A_BOUNTY_IS } from "../../shared/bountyCopy";
@@ -233,7 +233,7 @@ export const NETWORK_PAGE_WORDS = {
   intakeLink: "Start the intake",
 } as const;
 
-/** A page's own sentence (page-words.ts), as it goes into the words. */
+/** A page's own sentence (page-quotes.ts), as it goes into the words. */
 function quoted(quote: PageQuote): string {
   return escapeHtml(quote.text);
 }

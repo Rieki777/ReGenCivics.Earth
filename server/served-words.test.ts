@@ -8,7 +8,7 @@
  *
  * Three things keep them together now:
  *   - a sentence both sides can import is imported (the cases on shared words);
- *   - a sentence copied from a page stands in server/_core/page-words.ts with
+ *   - a sentence copied from a page stands in server/_core/page-quotes.ts with
  *     its file, and the cases here read that file;
  *   - the sentences that were taken out are named here, and stay out.
  *
@@ -30,7 +30,7 @@ import { GLOSSARY_TERMS } from "../shared/glossaryTerms";
 import { LEARN_ARTICLES } from "../shared/learnContent";
 import { PAGE_DESCRIPTIONS } from "../shared/machinePages";
 import { escapeHtml, resolveCrawlerContent, type CrawlerContent } from "./_core/crawler-content";
-import { PAGE_WORDS, type PageQuote } from "./_core/page-words";
+import { PAGE_WORDS, type PageQuote } from "./_core/page-quotes";
 
 const read = (rel: string) => readFileSync(resolve(__dirname, "..", rel), "utf8");
 
