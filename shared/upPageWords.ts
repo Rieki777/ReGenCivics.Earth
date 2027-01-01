@@ -311,7 +311,7 @@ export function wordParts(words: string, fills: UpPagePiece["fills"]): (string |
   if (!fills) return [words];
   return words.split(/(\{[^{}]+\})/).filter(Boolean).map((part) => {
     const fill = /^\{([^{}]+)\}$/.exec(part)?.[1];
-    return fill !== undefined && fill in fills ? { fill } : part;
+    return fill !== undefined && Object.keys(fills).includes(fill) ? { fill } : part;
   });
 }
 

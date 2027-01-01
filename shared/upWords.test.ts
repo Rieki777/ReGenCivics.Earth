@@ -127,6 +127,7 @@ describe("a page reading the edited words", () => {
     expect(pageWord("page.home.passportText", { "page.home.passportText": "{invitation} Stars for each friend." })).toBe(`${UP_STAR_AWARDS.invitationAccepted} Stars for each friend.`);
     expect(pageWord("page.footer.gift")).toBe("This site is a gift from ReGen Civics, built on its open tools.");
     expect(wordParts("{a}{b} {c", { a: "1" })).toEqual([{ fill: "a" }, "{b}", " {c"]);
+    expect(wordParts("{constructor}", { a: "1" })).toEqual(["{constructor}"]);
   });
 
   it("shows the lists in an editor's words, one piece at a time", () => {
