@@ -5,9 +5,10 @@
  * such as /hymn-book/:slug fits any name. This file knows the names.
  * server/_core/vite.ts asks it, and answers 404 for a record that is missing.
  *
- * "missing" is said only by something that knows: a list in the code, or the
- * rule the page itself goes by. Everything else is "unknown", and a page with
- * an unknown standing is served as a page that exists.
+ * "missing" is said only by something that knows: a list in the code, the rule
+ * the page itself goes by, or the database when it answers. Everything else is
+ * "unknown", and a page with an unknown standing is served as a page that
+ * exists. The questions for the database are in server/lib/recordQuestions.ts.
  *
  * The server asks for visitors without a session, on the hub's own host.
  */
@@ -16,10 +17,13 @@ import { EPIC_QUESTS } from "../../client/src/data/epicQuestsData";
 import { questData } from "../../client/src/data/questData";
 import { seasonalQuestsData } from "../../client/src/data/seasonalQuestsData";
 import { toSlug } from "../../client/src/utils/songSlug";
+import { APP_ROUTE_PATTERNS } from "@shared/appRoutes";
+import { SEASON_DESCRIPTIONS } from "@shared/eventSeries";
 import { songFromSlug } from "@shared/hymns";
 import { liveMultiplayerQuests } from "@shared/multiplayerQuests";
 import { hasSessionBoard } from "@shared/sessionBoard";
 import { isYoutubeVideoId } from "@shared/youtubeVideoId";
+import type { DatabaseFamily } from "./recordQuestions";
 
 export type RecordStanding = "exists" | "missing" | "unknown";
 
@@ -47,6 +51,12 @@ const QUEST_NAMES: ReadonlySet<string> = new Set(
   ]),
 );
 
+/** Asked of the database. The questions are loaded on first use. */
+const inTheDatabase =
+  (route: DatabaseFamily) =>
+  async (name: string): Promise<RecordStanding> =>
+    (await import("./recordQuestions")).databaseStanding(route, name);
+
 /**
  * One line for each family of addresses with an answer: the route as
  * shared/appRoutes.ts writes it, and the question, asked with the part of the
@@ -61,8 +71,25 @@ export const RECORD_FAMILIES: Readonly<
   "/watch/:videoId": (id) => known(isYoutubeVideoId(id)),
   "/hymn-book/:slug": (slug) => known(songFromSlug(slug) !== null),
   "/quest/:slug": (slug) => known(QUEST_NAMES.has(slug.toLowerCase())),
-  // A post that no file holds may be an article in the database.
-  "/blog/:slug": (slug) => (getBlogPost(slug) ? "exists" : "unknown"),
+  // A post that no file holds may be an article in the database. An address
+  // with a preview token is not asked about (server/_core/vite.ts).
+  "/blog/:slug": (slug) => (getBlogPost(slug) ? "exists" : inTheDatabase("/blog/:slug")(slug)),
+  // A series the page describes is there before its first event is.
+  "/series/:season": (season) =>
+    Object.hasOwn(SEASON_DESCRIPTIONS, decodeURIComponent(season)) ? "exists" : inTheDatabase("/series/:season")(season),
+  "/bounties/:id": inTheDatabase("/bounties/:id"),
+  "/events/:id": inTheDatabase("/events/:id"),
+  "/tools/:slug": inTheDatabase("/tools/:slug"),
+  "/plays/:slug": inTheDatabase("/plays/:slug"),
+  "/community/post/:id": inTheDatabase("/community/post/:id"),
+  "/community/c/:slug": inTheDatabase("/community/c/:slug"),
+  "/community/user/:id": inTheDatabase("/community/user/:id"),
+  "/gov/:slug": inTheDatabase("/gov/:slug"),
+  "/ship/inventory/:slug": inTheDatabase("/ship/inventory/:slug"),
+  "/ship/log/:slug": inTheDatabase("/ship/log/:slug"),
+  "/project/:key": inTheDatabase("/project/:key"),
+  "/campaign/:id": inTheDatabase("/campaign/:id"),
+  "/profile/:handle": inTheDatabase("/profile/:handle"),
 };
 
 /**
@@ -85,6 +112,9 @@ const FORMS = Object.entries(RECORD_FAMILIES).map(
   ([route, ask]) => [new RegExp(`^${route.replace(/:\w+/, "([^/]+?)")}/?$`, "i"), ask] as const,
 );
 
+/** Pages with an address of their own, such as /plays/submit, which a family's form fits as well. */
+const PAGES: ReadonlySet<string> = new Set(APP_ROUTE_PATTERNS.filter((route) => !route.includes(":")));
+
 /** `path` is the address as the request carries it, without the query. */
 export async function recordStanding(path: string): Promise<RecordStanding> {
   let address: string;
@@ -94,9 +124,16 @@ export async function recordStanding(path: string): Promise<RecordStanding> {
   } catch {
     return "unknown";
   }
+  if (PAGES.has(address.replace(/\/$/, "").toLowerCase())) return "unknown";
   for (const [form, ask] of FORMS) {
     const name = form.exec(address)?.[1];
-    if (name !== undefined) return ask(name);
+    if (name === undefined) continue;
+    try {
+      return await ask(name);
+    } catch {
+      // /series decodes its name a second time, and a name may not survive that.
+      return "unknown";
+    }
   }
   return "unknown";
 }

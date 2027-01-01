@@ -22,6 +22,8 @@ import { serveStatic } from "./_core/vite";
 let server: Server;
 let port = 0;
 beforeAll(async () => {
+  // No database stands behind this file, also where the run has one: getDb reads the address when it is asked.
+  vi.stubEnv("DATABASE_URL", "");
   const build = fs.mkdtempSync(path.join(os.tmpdir(), "words-in-time-"));
   fs.writeFileSync(path.join(build, "index.html"), '<!doctype html><html lang="en"><head><title>ReGen Civics</title><meta name="description" content="d" /></head><body><div id="root"></div></body></html>');
   const app = express();
@@ -29,7 +31,7 @@ beforeAll(async () => {
   await new Promise<void>((up) => { server = app.listen(0, "127.0.0.1", () => up()); });
   port = (server.address() as { port: number }).port;
 });
-afterAll(() => { server.close(); });
+afterAll(() => { vi.unstubAllEnvs(); server.close(); });
 beforeEach(() => { words.never = false; });
 
 const BROWSER = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
