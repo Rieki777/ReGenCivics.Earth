@@ -10,7 +10,8 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { createServer as createViteServer } from "vite";
 import viteConfig from "../../vite.config";
-import { resolveCrawlerContent, escapeHtml, wrapForInjection, type CrawlerContent } from "./crawler-content";
+import { resolveCrawlerContent, wrapForInjection, type CrawlerContent } from "./crawler-content";
+import { escapeHtml, keepBraces, keepJsonBraces, pageWords, pageWordsOn } from "./page-words";
 import { isCoreErrand, isCoreHost, isCorePage, getCorePageContent } from "./core-crawler";
 import { applyUpShell, getUpPageContent, UP_OG_IMAGE, withoutShellJsonLd } from "./up-crawler";
 import { upUpgradeShare } from "../lib/upUpgradeShare";
@@ -55,7 +56,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
  * Everything interpolated here is escaped now, element text and attribute
  * values alike. `canonical` and `ogImage` are server-built from BASE_URL and a
  * matched numeric id, never from user text, but they get the same treatment so
- * there is no "which of these is safe" question to get wrong later.
+ * there is no "which of these is safe" question to get wrong later. A
+ * placeholder such as {{NONCE}} in a value stays text too (page-words.ts).
  *
  * `robots` is given only for a page the app itself keeps out of search (its
  * SEO component writes "noindex, nofollow" once the page loads). The shell
@@ -68,10 +70,11 @@ export function injectMetaTags(
   shell: string,
   meta: { title: string; description: string; canonical: string; ogImage: string; robots?: string },
 ): string {
-  const title = escapeHtml(meta.title);
-  const desc = escapeHtml(meta.description);
-  const canonical = escapeHtml(meta.canonical);
-  const ogImage = escapeHtml(meta.ogImage);
+  const asText = (value: string) => keepBraces(escapeHtml(value));
+  const title = asText(meta.title);
+  const desc = asText(meta.description);
+  const canonical = asText(meta.canonical);
+  const ogImage = asText(meta.ogImage);
   const robots = meta.robots ? escapeHtml(meta.robots) : null;
 
   // Non-global replaces on purpose: the shell carries exactly one of each tag
@@ -118,7 +121,7 @@ export function injectMetaTags(
  *
  * JSON-LD carries the same kind of text. JSON.stringify leaves "<" alone, so a
  * "</script>" in it would close the element early; "<" becomes its JSON escape,
- * which parses to the same string.
+ * which parses to the same string, and so does a "{{" (page-words.ts).
  */
 export function injectCrawlerContent(
   html: string,
@@ -126,7 +129,7 @@ export function injectCrawlerContent(
 ): string {
   let out = html;
   if (content.jsonld) {
-    const ld = JSON.stringify(content.jsonld).replace(/</g, "\\u003c");
+    const ld = keepJsonBraces(JSON.stringify(content.jsonld).replace(/</g, "\\u003c"));
     out = out.replace(
       /<\/head>/i,
       () => `<script type="application/ld+json">${ld}</script></head>`,
@@ -739,7 +742,13 @@ export function serveStatic(app: Express, buildDir?: string) {
     const withPicture = first ? shaped.replace("</title>", () => `</title>\n    ${first}`) : shaped;
     // Something to see within a second, where the page itself isn't drawn here.
     const withSign = hub && !hubFirstPaint ? withFirstSign(withPicture, _req, { bare: isBareRoute(reqPath) }) : withPicture;
-    const withContent = crawlerContent ? injectCrawlerContent(withSign, crawlerContent) : withSign;
+    // Words that are the page's own go in the open, for a visitor without a
+    // session (ADR-106, page-words.ts). A browser that runs scripts folds them
+    // until the app takes them away. PAGE_WORDS=off brings the wrapping back.
+    const open = crawlerContent?.words && hub && !isNotFound && !hasSession && !isBareRoute(reqPath) && pageWordsOn()
+      ? { ...crawlerContent, bodyHtml: pageWords(crawlerContent.words) }
+      : crawlerContent;
+    const withContent = open ? injectCrawlerContent(withSign, open) : withSign;
 
     // Per-request CSP nonce substitution. Same applyNonce helper used
     // by the dedicated /offline.html and / handlers above.

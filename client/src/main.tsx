@@ -168,12 +168,13 @@ const trpcClient = trpc.createClient({
 });
 
 // ── Crawler prose cleanup ───────────────────────────────────────────────────
-// The server injects an off-screen, aria-hidden copy of each key page's prose
-// before #root so no-JS crawlers get real content (server/_core/crawler-content.ts,
-// scripts/prerender-blog.mjs). Once React mounts, the visible page carries the
-// same content with its own <h1>, so the injected copy is a duplicate h1 and a
-// duplicate heading outline in the DOM. Drop it here: the initial HTML that
-// bots fetch is unchanged, and humans (and DOM-based a11y audits) see one outline.
+// The server puts each key page's words before #root, for readers that run no
+// scripts. On the Learn pages they stand in the open, folded by a one-line
+// script until this runs (server/_core/page-words.ts). Elsewhere they are an
+// off-screen, aria-hidden copy (server/_core/crawler-content.ts,
+// scripts/prerender-blog.mjs). The app draws the same words with its own <h1>,
+// so drop the block here: people, printing and a browser's reader view get one
+// text and one outline, and the HTML that programs fetch is unchanged.
 for (const id of ["__crawler_content__", "__prerendered_blog_post__"]) {
   document.getElementById(id)?.remove();
 }
