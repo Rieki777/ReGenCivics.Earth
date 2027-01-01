@@ -45,7 +45,11 @@ export const PAGE_WORDS = {
     grows: from("components/assembly/EvolutionEngine.tsx", "The Game grows by the hands of the people playing it."),
     automation: from(
       "components/assembly/EvolutionEngine.tsx",
-      "When a proposal passes, our own automation can take it from there: build it, ship it, and let the Game evolve on its own. Right now a person still checks each step while we get the system trustworthy. As that trust builds, the community votes to give the machine more room.",
+      "When a proposal passes, our own automation can take it from there: build it, ship it, and let the Game evolve on its own.",
+    ),
+    personChecks: from(
+      "components/assembly/EvolutionEngine.tsx",
+      "Right now a person still checks each step while we get the system trustworthy. As that trust builds, the community votes to give the machine more room.",
     ),
   },
   "/tokenomics": {
@@ -84,7 +88,10 @@ export const PAGE_WORDS = {
   },
   "/ally": {
     pipeline: from("pages/Ally.tsx", "You gain access to a pipeline of regenerative land projects that need exactly what you offer."),
-    time: from("pages/Ally.tsx", "3 days a season minimum time demand."),
+    collaborate: from(
+      "pages/Ally.tsx",
+      "Begin working with land projects, contributing your expertise, and collaborating with other alliance partners. 3 days a season minimum time demand.",
+    ),
   },
   "/marketplace": {
     share: from("pages/Marketplace.tsx", "Share what you can offer the community and what you could use help with. This is how regenerators find each other."),

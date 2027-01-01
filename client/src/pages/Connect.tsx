@@ -76,7 +76,7 @@ const paths = [
     // cooperative interest form (2026-09-27, FUNDING_ENGINE_PLAN v1.2).
     id: "finance" as PathType,
     title: CONNECT_CARDS.finance.title,
-    subtitle: "Sign a letter of intent",
+    subtitle: CONNECT_CARDS.finance.subtitle,
     description: CONNECT_CARDS.finance.description,
     icon: TreePine,
     color: "from-[#d4a574] to-[#ffd700]",

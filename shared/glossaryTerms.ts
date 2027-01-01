@@ -1,10 +1,11 @@
 /**
- * The terms /glossary brings along, each with the definition the page shows.
+ * The terms /glossary brings along, each with its built-in definition.
  *
  * The page (client/src/pages/Glossary.tsx) and the words and structured data
  * the server serves for it (server/_core/crawler-content.ts) both read this
  * list, so a definition changed here changes in both. Terms the community has
- * approved come from the database and are added by the page.
+ * approved come from the database and are added by the page alone, where one
+ * takes the place of a built-in term with the same name.
  *
  * Only the glossary page loads this file in the browser. The crowdpooling
  * definition is typed here for that reason: shared/crowdpoolCopy.ts, which

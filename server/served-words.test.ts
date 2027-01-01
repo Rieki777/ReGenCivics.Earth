@@ -40,10 +40,17 @@ const oneLine = (source: string) => source.replace(/\{"\s*"\}/g, " ").replace(/&
  * it is, for a sentence handed to a component as text, and without its tags,
  * for a sentence with a link or a coloured word in it.
  */
-const page = (file: string) => {
-  const source = read(`client/src/${file}`);
-  return `${oneLine(source)}\n${oneLine(source.replace(/<\/?[A-Za-z][^<>]*>/g, ""))}`;
-};
+const readings = (source: string) => [oneLine(source), oneLine(source.replace(/<\/?[A-Za-z][^<>]*>/g, ""))];
+const page = (file: string) => readings(read(`client/src/${file}`)).join("\n");
+
+/** The source without what no visitor sees on the page: comments, and the head its SEO tag sets. */
+const shown = (source: string) =>
+  source
+    .replace(/<SEO\b[\s\S]*?\/>/g, "")
+    .replace(/(^|[\s{(,;])\/\*[\s\S]*?\*\//g, "$1")
+    .replace(/(^|\s)\/\/.*$/gm, "$1");
+/** How often a page shows a sentence. Twice would let one of them move on while the other holds the test. */
+const timesShown = (source: string, sentence: string) => Math.max(...readings(shown(source)).map((reading) => reading.split(sentence).length - 1));
 
 /** The off-screen copy of the words: what an HTML-fetching crawler reads. */
 const words = (c: CrawlerContent | null) => c?.bodyHtml.match(/<div id="__crawler_content__"[^>]*>([\s\S]*)<\/div>/)?.[1] ?? "";
@@ -77,12 +84,23 @@ describe("sentences copied from a page", () => {
 
   it.each(QUOTES)("%s %s: still stands on its page, and is served whole", (at, _name, quote) => {
     // Said in one line: the whole file in a failure message helps nobody.
-    expect(page(quote.file).includes(quote.text), `client/src/${quote.file} no longer says: ${quote.text}`).toBe(true);
+    expect(timesShown(read(`client/src/${quote.file}`), quote.text), `times client/src/${quote.file} shows: ${quote.text}`).toBe(1);
     expect(text(at)).toContain(escapeHtml(quote.text));
   });
 
   it("the reading of a page's file would miss a sentence that is not there, or has one word changed", () => {
-    for (const [, , quote] of QUOTES) expect(page(quote.file).includes(quote.text.replace(/\w+/, "Somebody")), quote.text).toBe(false);
+    for (const [, , quote] of QUOTES) expect(timesShown(read(`client/src/${quote.file}`), quote.text.replace(/\w+/, "Somebody")), quote.text).toBe(0);
+  });
+
+  it("the reading leaves out the page's head and its comments, and counts a sentence that stands twice", () => {
+    const said = "A tool we use.";
+    const head = `<SEO title="Tools" description="${said}" url="/tools" />`;
+    expect(timesShown(`${head}<p>${said}</p>`, said)).toBe(1);
+    expect(timesShown(`${head}<p>Every tool.</p>`, said)).toBe(0);
+    for (const comment of [`{/* <p>${said}</p> */}`, `/** ${said} */`, `  // ${said}`]) expect(timesShown(`<p>Every tool.</p>\n${comment}\n`, said), comment).toBe(0);
+    expect(timesShown(`<p>${said}</p><p>${said}</p>`, said)).toBe(2);
+    // An address and a file pattern are not comments.
+    expect(timesShown(`<a href="https://a.b/">x</a><input accept="image/*" /><p>${said}</p>{/* end */}`, said)).toBe(1);
   });
 });
 
@@ -95,8 +113,10 @@ describe("sentences both sides import", () => {
     const node = served["/glossary"]!.jsonld as { hasDefinedTerm: { name: string; description: string }[] };
     const onThePage = node.hasDefinedTerm.filter((t) => GLOSSARY_TERMS.some((e) => e.term === t.name));
     expect(onThePage.map((t) => t.name)).toEqual([
-      "ReGenerative Renaissance", "Infinite Game", "Ecovillage", "Bioregion", "HEIST Framework", "9 Forms of Capital", "Health Capital", "Crowd-Pooling", "Quest",
+      "ReGenerative Renaissance", "Infinite Game", "Ecovillage", "Bioregion", "HEIST Framework", "9 Forms of Capital", "Health Capital", "Crowd-Pooling", "Quest", "Hypha DAO", "Base Blockchain",
     ]);
+    // Which blockchain the Game's governance runs on is said here.
+    expect(text("/glossary")).toContain("Built on the Base blockchain (Coinbase L2).");
     for (const t of node.hasDefinedTerm) {
       const entry = GLOSSARY_TERMS.find((e) => e.term === t.name);
       if (entry) expect(t.description, t.name).toBe(entry.definition);
@@ -120,7 +140,10 @@ describe("sentences both sides import", () => {
     expect(order).toEqual(Object.keys(CONNECT_CARDS));
     for (const key of order) expect(source).toContain(`description: CONNECT_CARDS.${key}.description,`);
     const items = [...text("/connect").match(/<h2>The seven paths<\/h2>\s*<ul>([\s\S]*?)<\/ul>/)![1].matchAll(/<li><strong>(.*?):?<\/strong> (.*?)<\/li>/g)];
-    expect(items.map((m) => [m[1], m[2]])).toEqual(Object.values(CONNECT_CARDS).map((c) => [escapeHtml(c.title), escapeHtml(c.description)]));
+    expect(items.map((m) => [m[1], m[2]])).toEqual(Object.values(CONNECT_CARDS).map((c) => [escapeHtml(c.title), ("subtitle" in c ? `${c.subtitle}. ` : "") + escapeHtml(c.description)]));
+    // What the treasury card asks for is said with it, as on the page.
+    expect(source).toContain("subtitle: CONNECT_CARDS.finance.subtitle,");
+    expect(text("/connect")).toContain("<strong>The Cooperative Treasury:</strong> Sign a letter of intent. I, or an organization I represent,");
     expect(CONNECT_CARDS.finance.description).toContain(COOP.name);
   });
 
@@ -234,6 +257,8 @@ describe("the heads that go with them", () => {
   ])("%s: the server's head, the app's table and the page say one sentence", (at, key, sentence, file) => {
     expect(row(at)).toContain(`description: ${JSON.stringify(sentence)}`);
     expect(inApp(key)).toBe(sentence);
+    // The head the page itself sets: its own, or the app's table.
+    expect(read(`client/src/${file}`).match(/<SEO\b[^>]*?\bdescription="([^"]*)"/)?.[1] ?? inApp(key)).toBe(sentence);
     expect(page(file)).toContain(sentence);
   });
 

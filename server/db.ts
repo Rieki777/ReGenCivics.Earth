@@ -4394,6 +4394,7 @@ export async function getAssemblyProposalsSnapshot(limit = 25) {
       title: proposals.title,
       status: proposals.status,
       lastCallStartedAt: proposals.lastCallStartedAt,
+      restingSince: proposals.restingSince,
       isExample: proposals.isExample,
     })
     .from(proposals)

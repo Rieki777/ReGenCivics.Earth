@@ -240,8 +240,10 @@ function quoted(quote: PageQuote): string {
 
 /**
  * /glossary: the terms served, in this order, each with the definition the
- * page shows (shared/glossaryTerms.ts). A name that is not in that list fails
- * when this module loads.
+ * page brings along (shared/glossaryTerms.ts). A name that is not in that list
+ * fails when this module loads. The page also reads the terms the community has
+ * approved, and one of those replaces a built-in term of the same name. These
+ * words do not read them.
  */
 const SERVED_GLOSSARY: { term: string; definition: string; url?: string }[] = [
   "ReGenerative Renaissance",
@@ -253,6 +255,8 @@ const SERVED_GLOSSARY: { term: string; definition: string; url?: string }[] = [
   "Health Capital",
   "Crowd-Pooling",
   "Quest",
+  "Hypha DAO",
+  "Base Blockchain",
 ].map((name) => {
   const entry = GLOSSARY_TERMS.find((e) => e.term === name);
   if (!entry) throw new Error(`/glossary no longer has the term ${name}`);
@@ -591,7 +595,7 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
         <p>${escapeHtml(CONNECT_NOTE)} More than one path can apply, and the form can be filled in more than once.</p>
         <h2>The seven paths</h2>
         <ul>
-          ${Object.values(CONNECT_CARDS).map((card) => `<li><strong>${escapeHtml(card.title)}${card.title.endsWith("?") ? "" : ":"}</strong> ${escapeHtml(card.description)}</li>`).join("\n          ")}
+          ${Object.values(CONNECT_CARDS).map((card) => `<li><strong>${escapeHtml(card.title)}${card.title.endsWith("?") ? "" : ":"}</strong> ${"subtitle" in card ? `${escapeHtml(card.subtitle)}. ` : ""}${escapeHtml(card.description)}</li>`).join("\n          ")}
         </ul>
         <p>If you already have an account you can continue an existing application. See also <a href="/apply">applying to the incubator</a>, <a href="/loi">the cooperative treasury</a> and <a href="/schedule">the schedule</a>.</p>
       </article>
@@ -601,9 +605,10 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
   // No "/play" here: its last lines depend on whether an Open Access call is
   // ahead, so it is built when it is asked for (playContent, below).
 
-  // "How to join" gives the page's first step in the page's own words
-  // (ALLY_PAGE_WORDS). The page's other steps are not here: one of them is a
-  // swap with ReGen Civics, and its words are not this file's to write.
+  // "How to join" gives the page's first and third steps in the page's own
+  // words (ALLY_PAGE_WORDS and page-quotes.ts). The page's other steps are not
+  // here: one of them is a swap with ReGen Civics, and its words are not this
+  // file's to write.
   "/ally": {
     html: `
       <article>
@@ -617,7 +622,7 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
           <li>${escapeHtml(ALLY_PAGE_WORDS.fundraiseTitle)}: joint grant applications, pooled resources for shared infrastructure, and collective impact reports that larger funders can read.</li>
         </ul>
         <h2>How to join</h2>
-        <p><a href="/apply/alliance">${escapeHtml(ALLY_PAGE_WORDS.applyLink)}</a>. ${escapeHtml(ALLY_PAGE_WORDS.applyStep)} ${quoted(PAGE_WORDS["/ally"].time)} The alliance is looking for organizations across every domain needed to support regenerative land projects.</p>
+        <p><a href="/apply/alliance">${escapeHtml(ALLY_PAGE_WORDS.applyLink)}</a>. ${escapeHtml(ALLY_PAGE_WORDS.applyStep)} ${quoted(PAGE_WORDS["/ally"].collaborate)} The alliance is looking for organizations across every domain needed to support regenerative land projects.</p>
         <p>See <a href="/land">the land projects your organization could support</a>, <a href="/crowd-pooling">crowd pooling</a>, <a href="/tools">the tools directory</a>, or <a href="/team">the people building this</a>.</p>
       </article>
     `,
@@ -1680,15 +1685,16 @@ const listCache = new Map<string, { at: number; value: unknown }>();
 /**
  * What `build` made, kept under `key` for ten minutes, or for `keptMs` when
  * a list has to follow something that changes sooner. Null when it fails, and
- * that is kept too.
+ * that is kept too: as long as an answer, or for `nothingKeptMs`.
  */
 async function cachedList<T = CrawlerContent>(
   key: string,
   build: () => Promise<T | null>,
   keptMs: number = LIST_CACHE_TTL_MS,
+  nothingKeptMs: number = keptMs,
 ): Promise<T | null> {
   const hit = listCache.get(key);
-  if (hit && Date.now() - hit.at < keptMs) return hit.value as T | null;
+  if (hit && Date.now() - hit.at < (hit.value === null ? nothingKeptMs : keptMs)) return hit.value as T | null;
   let value: T | null = null;
   try {
     value = await build();
@@ -1702,14 +1708,19 @@ async function cachedList<T = CrawlerContent>(
 /**
  * The rows behind a page's words, kept like the lists above. Null when the
  * database did not answer within two seconds, or there is none: the page then
- * keeps its fixed words and says nothing about the rows.
+ * keeps its fixed words and says nothing about the rows, and asks again after
+ * half a minute.
  */
 function rowsFor<T>(key: string, read: () => Promise<T>): Promise<T | null> {
-  return cachedList<T>(key, () =>
-    withLimit(LIVE_READ_LIMIT_MS, async () => {
-      if (!(await db.getDb())) throw new Error("no database");
-      return read();
-    }),
+  return cachedList<T>(
+    key,
+    () =>
+      withLimit(LIVE_READ_LIMIT_MS, async () => {
+        if (!(await db.getDb())) throw new Error("no database");
+        return read();
+      }),
+    LIST_CACHE_TTL_MS,
+    LIVE_RETRY_MS,
   );
 }
 
@@ -1997,15 +2008,19 @@ export async function getGuidelinesContent(): Promise<CrawlerContent | null> {
   return guidelinesContent(rows);
 }
 
-/** /community/guidelines, for one reading of the agreements, or for none. */
+/** /community/guidelines, for one reading of the agreements, or for none. Stored text is decoded once and escaped. */
 export function guidelinesContent(rows: readonly ListedAgreement[] | null): CrawlerContent {
   const url = `${SITE}/community/guidelines`;
 
-  const byCategory = new Map<string, ListedAgreement[]>();
-  for (const r of rows ?? []) {
-    const key = r.category || "General";
-    if (!byCategory.has(key)) byCategory.set(key, []);
-    byCategory.get(key)!.push(r);
+  const agreements = (rows ?? []).map((r) => ({
+    title: plain(r.title),
+    description: plain(r.description),
+    category: plain(r.category) || "General",
+  }));
+  const byCategory = new Map<string, typeof agreements>();
+  for (const a of agreements) {
+    if (!byCategory.has(a.category)) byCategory.set(a.category, []);
+    byCategory.get(a.category)!.push(a);
   }
 
   const sections = [...byCategory.entries()]
@@ -2016,8 +2031,8 @@ export function guidelinesContent(rows: readonly ListedAgreement[] | null): Craw
           ${items
             .map(
               (a) => `
-          <h3>${escapeHtml(a.title ?? "")}</h3>
-          ${a.description ? textToHtml(String(a.description)) : ""}`,
+          <h3>${escapeHtml(a.title)}</h3>
+          ${a.description ? textToHtml(a.description) : ""}`,
             )
             .join("\n")}
         </section>`,
@@ -2043,10 +2058,10 @@ export function guidelinesContent(rows: readonly ListedAgreement[] | null): Craw
     ? itemList(
         "Community agreements",
         url,
-        rows.map((a) => ({
+        agreements.map((a) => ({
           "@type": "CreativeWork",
-          name: a.title ?? "",
-          description: a.description ? String(a.description).slice(0, 300) : undefined,
+          name: a.title,
+          description: a.description.slice(0, 300) || undefined,
           url,
         })),
       )
@@ -2117,13 +2132,16 @@ export function toolsContent(rows: readonly ListedTool[] | null): CrawlerContent
 // What stands on the page changes with the first proposal somebody raises, and
 // the machine's settings change by vote. Both are read when the page is asked
 // for. With no answer the words keep what is true in every state and say
-// nothing about either.
+// nothing about either. When only the settings cannot be read, the built-in
+// defaults stand in for them, as they do in the page's own panel
+// (readEvolutionSettings in server/routes/assembly.ts).
 
 /** A proposal as the words print it: its title, where it stands, and whether it is a walkthrough. */
 export type ListedProposal = {
   title: string;
   status: string | null;
   lastCallStartedAt?: Date | string | null;
+  restingSince?: Date | string | null;
   isExample?: boolean | number | null;
 };
 
@@ -2135,7 +2153,7 @@ const PROPOSALS_READ = 25;
 
 /** The section of the page a proposal stands in. */
 function assemblyStage(p: ListedProposal): string {
-  if (p.status === "signaling") return p.lastCallStartedAt ? "Last call" : "Forming";
+  if (p.status === "signaling") return p.restingSince ? "Resting" : p.lastCallStartedAt ? "Last call" : "Forming";
   return p.status === "in_governance" ? "Deciding" : "Record";
 }
 
@@ -2166,7 +2184,11 @@ function proposalsHtml(rows: readonly ListedProposal[]): string {
         ${walkthroughs}`;
 }
 
-/** /assembly, for one reading of the proposals and the settings, or for none. */
+/**
+ * /assembly, for one reading of the proposals and the settings, or for none.
+ * The sentence that a person checks each step goes once the community has voted
+ * the sign-off away: the line on the sign-off then says the opposite.
+ */
 export function assemblyContent(reading: AssemblyReading | null): CrawlerContent {
   const words = PAGE_WORDS["/assembly"];
   const s = reading?.settings;
@@ -2192,7 +2214,7 @@ export function assemblyContent(reading: AssemblyReading | null): CrawlerContent
           <li>Record: the full trail of every ratified change stays public: the conversation, the vote, and what changed.</li>
         </ul>
         <h2>The Evolution Engine</h2>
-        <p>${quoted(words.grows)} ${quoted(words.automation)}</p>
+        <p>${quoted(words.grows)} ${quoted(words.automation)}${s?.launchRequireApproval === false ? "" : ` ${quoted(words.personChecks)}`}</p>
         ${settings}
         <p>Ideas start in the <a href="/community">community forum</a>. Read <a href="/governance">how governance works</a> or see the <a href="/tokenomics">token model</a> behind voting voice.</p>
       </article>

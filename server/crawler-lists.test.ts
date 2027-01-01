@@ -617,6 +617,17 @@ describe("/community/guidelines", () => {
     expect(everything(g)).not.toContain("Give credit");
   });
 
+  it("escapes once what a member wrote: title, text and category", async () => {
+    rows.agreements = [{ ...honesty, title: "Rest &amp; <b>care</b>", description: "Less than &lt; 2 hours &amp; rest", category: "Care & rest" }];
+    const g = (await guidelines())!;
+    const text = words(g);
+    expect(text).toContain("<h3>Rest &amp; &lt;b&gt;care&lt;/b&gt;</h3>");
+    expect(text).toContain("Less than &lt; 2 hours &amp; rest");
+    expect(text).toContain("<h2>Care &amp; rest</h2>");
+    expect(text).not.toMatch(/<b>|&amp;(?:amp|lt|gt|quot);/);
+    expect(items(g.jsonld)[0]).toMatchObject({ name: "Rest & <b>care</b>", description: "Less than < 2 hours & rest" });
+  });
+
   it("asks for the rows the page asks for", async () => {
     await guidelines();
     expect(rows.asked).toEqual([["agreements", "newest", "ratified", 50]]);
@@ -701,6 +712,27 @@ describe("/tools", () => {
     expect(router).toContain("limit: z.number().max(50).default(20)");
   });
 
+  it("a read that failed is asked again after half a minute, and an answer is kept for ten", async () => {
+    let now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      rows.tools = null as never;
+      expect(words((await resolved("/tools"))!)).not.toContain("<li>");
+      rows.tools = [hypha];
+      now += 29_000;
+      expect(words((await resolved("/tools"))!)).not.toContain("<li>");
+      expect(rows.asked).toHaveLength(1);
+      now += 2_000;
+      expect(words((await resolved("/tools"))!)).toContain(hypha.shortSummary);
+      expect(rows.asked).toHaveLength(2);
+      now += 9 * 60_000;
+      expect(words((await resolved("/tools"))!)).toContain(hypha.shortSummary);
+      expect(rows.asked).toHaveLength(2);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("reads approved tools only, and three columns of each", () => {
     const source = readFileSync(resolve(__dirname, "db.ts"), "utf8");
     const read = source.slice(source.indexOf("export async function getToolsSnapshot"), source.indexOf("export async function getAssemblyProposalsSnapshot"));
@@ -735,10 +767,10 @@ describe("/assembly", () => {
   });
 
   it("with the first real proposal, names it and the section it stands in", async () => {
-    rows.proposals = [raised, { ...raised, title: "B", lastCallStartedAt: "2027-01-01" }, { ...raised, title: "C", status: "in_governance" }, { ...raised, title: "D", status: "implemented" }, example];
+    rows.proposals = [raised, { ...raised, title: "B", lastCallStartedAt: "2027-01-01" }, { ...raised, title: "C", status: "in_governance" }, { ...raised, title: "D", status: "implemented" }, { ...raised, title: "E", restingSince: "2027-01-01" }, example];
     const text = words((await resolved("/assembly"))!);
     expect(text).toContain("<li>Shorten the harvest &amp; rest &lt;i&gt;form&lt;/i&gt; (Forming).</li>");
-    for (const line of ["B (Last call).", "C (Deciding).", "D (Record)."]) expect(text).toContain(`<li>${line}</li>`);
+    for (const line of ["B (Last call).", "C (Deciding).", "D (Record).", "E (Resting)."]) expect(text).toContain(`<li>${line}</li>`);
     expect(text).toContain("Walkthrough proposals marked Example stand beside them.");
     expect(text).not.toContain(ALL_EXAMPLES);
     expect(text).not.toContain(example.title);
@@ -763,6 +795,10 @@ describe("/assembly", () => {
     const later = words((await resolved("/assembly"))!);
     for (const line of ["level 3 of 3. The Game builds and ships its own new features", "waits 48 hours", "The community has voted this off.", "3 failed ships in a row"]) expect(later).toContain(line);
     expect(later).not.toMatch(/24 hours|New features still wait/);
+    // With the sign-off voted away, no sentence still says a person checks each step.
+    expect(now).toContain("Right now a person still checks each step");
+    expect(later).toContain("let the Game evolve on its own.");
+    expect(later).not.toContain("a person still checks each step");
   });
 
   it.each(["no database", "a read that fails"])("with %s, says nothing of the proposals or the settings and keeps the rest", async (why) => {
@@ -779,6 +815,7 @@ describe("/assembly", () => {
     const read = source.slice(source.indexOf("export async function getAssemblyProposalsSnapshot"), source.indexOf("export async function getOpenBountiesSnapshot"));
     expect(read).toContain('inArray(proposals.status, ["signaling", "in_governance", "passed", "implemented", "declined"])');
     expect(read).toContain(".orderBy(asc(proposals.isExample), desc(proposals.updatedAt))");
+    expect(read).toContain("restingSince: proposals.restingSince,");
     const router = readFileSync(resolve(__dirname, "routes/assembly.ts"), "utf8");
     expect(router).toContain('.where(eq(proposals.status, "signaling"))');
     expect(router).toContain("IN ('passed', 'implemented', 'declined')");

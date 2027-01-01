@@ -1,5 +1,6 @@
 /**
- * The seven paths on /connect: the title and the sentence on each card.
+ * The seven paths on /connect: the title and the sentence on each card, and
+ * for the treasury the line above its title, which says what a visitor signs.
  *
  * The page (client/src/pages/Connect.tsx) draws its cards from this list, and
  * the words served for it (server/_core/crawler-content.ts) print the same
@@ -24,6 +25,7 @@ export const CONNECT_CARDS = {
   // intent (2026-09-27, FUNDING_ENGINE_PLAN v1.2).
   finance: {
     title: "The Cooperative Treasury",
+    subtitle: "Sign a letter of intent",
     description: `I, or an organization I represent, want to pool resources with land projects through the ${COOP.name}`,
   },
   live: {
