@@ -24,11 +24,25 @@ vi.mock("./lib/recordExists", async (importOriginal) => {
   const real = await importOriginal<typeof import("./lib/recordExists")>();
   return { ...real, recordStanding: vi.fn(real.recordStanding) };
 });
+// The page's words and the limit, each the real one behind a spy, for the cases
+// about how long a visitor waits.
+vi.mock("./_core/crawler-content", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./_core/crawler-content")>();
+  return { ...real, resolveCrawlerContent: vi.fn(real.resolveCrawlerContent) };
+});
+vi.mock("./lib/timeLimit", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./lib/timeLimit")>();
+  return { ...real, withLimit: vi.fn(real.withLimit) };
+});
 import { recordStanding } from "./lib/recordExists";
+import { resolveCrawlerContent } from "./_core/crawler-content";
+import { withLimit } from "./lib/timeLimit";
 import { serveStatic } from "./_core/vite";
 import { COOKIE_NAME } from "@shared/const";
 
 const asked = vi.mocked(recordStanding);
+const words = vi.mocked(resolveCrawlerContent);
+const limits = vi.mocked(withLimit);
 
 const SHELL_MARKER = 'name="fixture-shell"';
 const SHELL = `<!doctype html>
@@ -68,7 +82,7 @@ beforeAll(async () => {
 });
 
 afterEach(() => {
-  asked.mockClear();
+  for (const spy of [asked, words, limits]) spy.mockClear();
 });
 
 afterAll(async () => {
@@ -216,11 +230,40 @@ describe("the question itself", () => {
     expect((await get("/watch/999999991")).status).toBe(200);
   });
 
-  it("leaves the page at 200 when it is late, and a browser waits a tenth of a second at most", async () => {
+  it("leaves the page at 200 when it is late, alone or with the page's words", async () => {
     asked.mockImplementationOnce(late);
-    const from = performance.now();
     expect((await get("/watch/999999991", BROWSER)).status).toBe(200);
-    expect(performance.now() - from).toBeLessThan(2_000);
+    asked.mockImplementationOnce(late);
+    words.mockImplementationOnce(late);
+    expect((await get("/watch/999999991", BROWSER)).status).toBe(200);
+  });
+
+  it("is asked side by side with the page's words, so nobody waits for one and then the other", async () => {
+    // Each question looks, before it answers, whether the other was asked too.
+    const turn = () => new Promise<void>((done) => setImmediate(done));
+    const seen: string[] = [];
+    words.mockImplementationOnce(async () => {
+      await turn();
+      if (asked.mock.calls.length === 1) seen.push("the words saw the record asked about");
+      return null;
+    });
+    asked.mockImplementationOnce(async () => {
+      await turn();
+      if (words.mock.calls.length === 1) seen.push("the record saw the words asked for");
+      return "missing";
+    });
+    expect((await get("/watch/999999991", BROWSER)).status).toBe(404);
+    expect(seen.sort()).toEqual(["the record saw the words asked for", "the words saw the record asked about"]);
+  });
+
+  it.each([
+    ["a person's browser a tenth of a second", BROWSER, 100],
+    ["a program four seconds", { "user-agent": CRAWLER }, 4_000],
+  ])("has the same limit as the page's words: %s", async (_who, headers, ms) => {
+    // The limits are read from the calls, so a busy machine changes nothing.
+    words.mockResolvedValueOnce(null);
+    expect((await get("/watch/999999991", headers)).status).toBe(404);
+    expect(limits.mock.calls.map(([limit]) => limit)).toEqual([ms, ms]);
   });
 
   it("takes the page's own words, picture and canonical away when the record is missing", async () => {

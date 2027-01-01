@@ -26,10 +26,10 @@ export type RecordStanding = "exists" | "missing" | "unknown";
 const known = (exists: boolean): RecordStanding => (exists ? "exists" : "missing");
 
 /**
- * Every name the quests on /quest go by: the slug, the number or id, and the
- * title. The page at /quest/:slug draws the whole quest board whatever the slug
- * says, and no page of the site links there, so the lists the board is drawn
- * from say which names are a quest's.
+ * Every name the quests on /quest go by: the slug, the number or id, a crew
+ * quest's stable key (`questId`), and the title. The page at /quest/:slug draws
+ * the whole quest board whatever the slug says, and no page of the site links
+ * there, so the lists the board is drawn from say which names are a quest's.
  */
 const QUEST_NAMES: ReadonlySet<string> = new Set(
   (
@@ -38,10 +38,11 @@ const QUEST_NAMES: ReadonlySet<string> = new Set(
       ...seasonalQuestsData,
       ...EPIC_QUESTS,
       ...liveMultiplayerQuests(),
-    ] as ReadonlyArray<{ id?: number | string; slug?: string; title: string }>
+    ] as ReadonlyArray<{ id?: number | string; questId?: string; slug?: string; title: string }>
   ).flatMap((quest) => [
     ...(quest.slug ? [quest.slug] : []),
     ...(quest.id === undefined ? [] : [String(quest.id), `quest-${quest.id}`]),
+    ...(quest.questId ? [quest.questId] : []),
     toSlug(quest.title),
   ]),
 );

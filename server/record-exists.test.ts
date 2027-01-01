@@ -17,6 +17,7 @@ import { MULTIPLAYER_QUESTS } from "@shared/multiplayerQuests";
 import { FIRST_BOARD_WEEK, hasSessionBoard, LAST_BOARD_WEEK } from "@shared/sessionBoard";
 import { isYoutubeVideoId } from "@shared/youtubeVideoId";
 import { blogPosts } from "../client/src/data/blogPosts";
+import { songFromSlug as songThePlayerFinds } from "../client/src/utils/songSlug";
 import { NEVER_JUDGED, RECORD_FAMILIES, recordStanding } from "./lib/recordExists";
 
 /** Routes whose records only the database knows. Each one's standing is "unknown". */
@@ -97,7 +98,7 @@ describe("the names each family knows", () => {
     for (const slug of ["made-up-song", "We-Are-The-Land", "constructor"]) expect(await recordStanding(`/hymn-book/${slug}`), slug).toBe("missing");
   });
 
-  it("knows every quest the board draws, by slug, by number and by title", async () => {
+  it("knows every quest the board draws, by slug, by number or key, and by title", async () => {
     for (const name of [
       "fire", "0", "quest-0", // the first
       "saving-seeds", "2", "Saving-Seeds", // a rite
@@ -111,7 +112,9 @@ describe("the names each family knows", () => {
     }
     // A crew quest counts once players can see it. A draft reads like a quest nobody wrote.
     for (const quest of MULTIPLAYER_QUESTS) {
-      expect(await recordStanding(`/quest/${quest.slug}`), quest.slug).toBe(quest.status === "live" ? "exists" : "missing");
+      for (const name of [quest.slug, quest.questId]) {
+        expect(await recordStanding(`/quest/${name}`), name).toBe(quest.status === "live" ? "exists" : "missing");
+      }
     }
   });
 
@@ -167,6 +170,15 @@ describe("the address is read the way the page reads it", () => {
     }
     // The list holds both kinds, so neither answer passes for all of them.
     expect([...standings].sort()).toEqual(["exists", "missing"]);
+  });
+
+  it("goes by the rule each page's own file holds", () => {
+    // The rules above are written out here, so each page's file is held to the same words.
+    const page = (name: string) => readFileSync(new URL(`../client/src/pages/${name}.tsx`, import.meta.url), "utf8");
+    expect(page("SessionBoard")).toContain("const week = Number(params.week);\n  if (!hasSessionBoard(week)) return <NoBoard />;");
+    expect(page("Watch")).toContain('const videoId = params?.videoId ?? "";\n  const valid = isYoutubeVideoId(videoId);');
+    expect(page("HymnPlayer")).toContain("const song = params.slug ? songFromSlug(params.slug) : null");
+    expect(songThePlayerFinds).toBe(songFromSlug);
   });
 
   it("says unknown for an address that cannot be decoded", async () => {
