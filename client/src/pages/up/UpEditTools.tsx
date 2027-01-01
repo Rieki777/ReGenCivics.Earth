@@ -8,7 +8,7 @@
  * or a finger; "Words here" lists the same pieces for a keyboard or a
  * screen reader, with the ones that don't show just now.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
@@ -200,8 +200,9 @@ function PieceForm({ piece, isAdmin, onDone }: { piece: Piece; isAdmin: boolean;
 /** Every piece this page shows, in reading order, then the ones that belong to it and don't show now. */
 function PageList({ known, location, onOpen }: { known: ReadonlyMap<string, Piece>; location: string; onOpen: (key: string) => void }) {
   const unsaved = unsavedOf(useAuth().user?.id);
-  const [shown, setShown] = useState<string[]>([]);
-  useEffect(() => setShown(keysOnPage()), [location, known]);
+  // Read before the first draw: a row that changed lists just after it took the focus with it (2026-12-31).
+  const [shown, setShown] = useState(keysOnPage);
+  useLayoutEffect(() => setShown(keysOnPage()), [location, known]);
   const page = pageAt(location);
   const others = UP_WORD_FIELDS.filter((f) => (f.page ? f.page === page : f.path === location) && !shown.includes(f.key)).map((f) => f.key);
   const rows = (keys: string[]) =>

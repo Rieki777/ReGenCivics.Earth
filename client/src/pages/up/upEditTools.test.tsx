@@ -182,6 +182,17 @@ describe("editing on the page", () => {
     expect(later).not.toContain("Games: Line under the list");
   });
 
+  it("knows which words are on the page from its first draw, so no row moves under a keyboard's focus", async () => {
+    await open();
+    await press(button("Edit this page"));
+    const lists: number[] = [];
+    const seen = new MutationObserver(() => lists.push(box.querySelectorAll(".up-edit-list")[1]?.querySelectorAll("li").length ?? -1));
+    seen.observe(box, { childList: true, subtree: true });
+    await press(button("Words here"));
+    seen.disconnect();
+    expect(new Set(lists).size).toBe(1);
+  });
+
   it("is still on after a reload, without taking the focus", async () => {
     await open();
     await press(button("Edit this page"));
