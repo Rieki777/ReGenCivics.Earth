@@ -10,8 +10,8 @@
  *
  * A sentence that lives in a module both sides can import is not copied here.
  * Those are imported where they are used: shared/fund.ts, shared/bountyCopy.ts,
- * shared/glossaryTerms.ts, shared/connectPaths.ts, shared/evolutionWords.ts
- * and the page copy in client/src/data/pageCopy.ts.
+ * shared/glossaryTerms.ts, shared/connectPaths.ts, shared/evolutionWords.ts,
+ * shared/customGamePrice.ts and the page copy in client/src/data/pageCopy.ts.
  */
 
 /** One sentence, or a few that stand together, and the file under client/src that shows them. */
@@ -19,6 +19,7 @@ export type PageQuote = { file: string; text: string };
 
 const from = (file: string, text: string): PageQuote => ({ file, text });
 
+const APPLY = "components/apply/ApplySignedOut.tsx";
 const TOOLS = "pages/ToolsLibrary.tsx";
 const HEAL = "pages/HealTheLand.tsx";
 const LAND = "pages/Land.tsx";
@@ -29,6 +30,11 @@ const CUSTOM_GAMES = "pages/CustomGames.tsx";
 
 /** By the address whose served words carry them. A page may quote another page. */
 export const PAGE_WORDS = {
+  "/": {
+    kinds: from(APPLY, "ecovillages, food forests, intentional communities and regenerative farms."),
+    /** After the cohort's size, which both sides read from shared/applicationWindow.ts. */
+    season: from(APPLY, "land projects spends thirteen weeks designing how each one is governed, owned and funded."),
+  },
   "/game": {
     anyOrder: from("pages/Game.tsx", "Do quests in any order that calls to you"),
   },
@@ -67,7 +73,7 @@ export const PAGE_WORDS = {
   "/land": {
     design: from(LAND, "We help you design the economic, financial, and governance Game your land project needs to thrive."),
     gather: from(LAND, "Then you gather all nine forms of capital through crowdpooling with your season cohort."),
-    kinds: from("components/apply/ApplySignedOut.tsx", "ecovillages, food forests, intentional communities and regenerative farms"),
+    kinds: from(APPLY, "ecovillages, food forests, intentional communities and regenerative farms"),
   },
   "/team": {
     noFaces: from("pages/Team.tsx", "Many people have helped build this infrastructure. No single face is more important than another, so we list none."),

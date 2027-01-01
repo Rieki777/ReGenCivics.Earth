@@ -74,6 +74,7 @@ import {
 } from "./lib/liveFacts";
 import { HUB_LLMS_LAST_RESORT, hubLlmsModel, hubProse, renderHubLlms } from "./lib/llmsHub";
 import { renderLlmsModel } from "./lib/llmsShape";
+import { HUB_FIRST_PAINT_PATHS, hubFirstPaintHtml } from "./_core/hub-first-paint";
 import { headOf, linkTo, linksOf, proseOf, sectionsOf, shapeProblems } from "./test-fixtures/llmsTxt";
 
 // Each test reads every rendered state, so a busy machine gets room.
@@ -1206,7 +1207,10 @@ describe("links", () => {
     const table = crawler.slice(crawler.indexOf("const PAGE_CONTENT"), crawler.indexOf("export function getStaticPageContent("));
     const fixed = new Set(Array.from(table.matchAll(/^  "(\/[a-z0-9/-]*)": \{$/gm), (match) => match[1]));
     expect(fixed.size).toBeGreaterThan(20);
-    expect(fixed.has("/fund")).toBe(true);
+    expect(fixed.has("/opportunity")).toBe(true);
+    // /fund has no entry: the server draws the page itself.
+    expect(fixed.has("/fund")).toBe(false);
+    for (const drawn of HUB_FIRST_PAINT_PATHS) expect(hubFirstPaintHtml(drawn), drawn).toBeDefined();
     const resolver = crawler.slice(crawler.indexOf("export async function resolveCrawlerContent("));
     expect(resolver.length).toBeGreaterThan(200);
     const builtWhenAsked = (at: string): boolean => {
@@ -1214,7 +1218,7 @@ describe("links", () => {
       if (/^\/learn\/[a-z0-9-]+$/.test(at)) return resolver.includes("/^\\/learn\\/([a-z0-9-]+)$/");
       return resolver.includes(`reqPath === ${JSON.stringify(at)}`);
     };
-    const hasWords = (at: string): boolean => fixed.has(at) || builtWhenAsked(at) || BLOG_SLUGS.has(at.replace(/^\/blog\//, ""));
+    const hasWords = (at: string): boolean => fixed.has(at) || (HUB_FIRST_PAINT_PATHS as readonly string[]).includes(at) || builtWhenAsked(at) || BLOG_SLUGS.has(at.replace(/^\/blog\//, ""));
 
     const pages = new Set(
       linksOf(hub(state({ villageOs: LINKS_ON })))
