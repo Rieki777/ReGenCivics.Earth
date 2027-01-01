@@ -75,7 +75,13 @@ export const RECORDS: RecordFixture[] = [
 export const addressOf = (route: string, name: string) => route.replace(/:\w+/, () => encodeURIComponent(name).replace(/%40/g, "@"));
 
 /** The outer table, the joined one, and the end every question has: one indexed key, and one row. */
-const QUESTION = / from `(\w+)`(?: (?:left|inner) join `(\w+)` on [^?]+?)? where `(?:\w+`\.`)?(?:id|slug|publicSlug|handle|season)` = \? limit \?$/;
+const QUESTION = / from `(\w+)`(?: (?:left|inner) join `(\w+)` on ([^?]+?))? where `(?:\w+`\.`)?(?:id|slug|publicSlug|handle|season)` = \? limit \?$/;
+
+/** What each joined table is joined by. Any other join finds another record's row. */
+const JOINED_BY: Record<string, string> = {
+  applications: "`applications`.`id` = `campaigns`.`applicationId`",
+  player_profiles: "`player_profiles`.`userId` = `users`.`id`",
+};
 
 export type Asked = { table: string; key: string; sql: string };
 
@@ -86,8 +92,8 @@ export function recordDatabase() {
   const rows = new Map(RECORDS.flatMap((r) => Object.entries(r.rows).map(([key, row]) => [`${r.table} ${key}`, row] as const)));
 
   const db = drizzle(async (sql, params) => {
-    const [, from, joined] = QUESTION.exec(sql) ?? [];
-    if (!from || params.at(-1) !== 1) throw new Error(`no record question: ${sql}`);
+    const [, from, joined, by] = QUESTION.exec(sql) ?? [];
+    if (!from || params.at(-1) !== 1 || (joined && by !== JOINED_BY[joined])) throw new Error(`no record question: ${sql}`);
     const table = joined ? `${from}+${joined}` : from;
     const key = String(params.at(-2));
     state.asked.push({ table, key, sql });

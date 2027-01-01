@@ -254,6 +254,18 @@ describe("how long an answer is held", () => {
     expect(database.asked).toHaveLength(502);
   });
 
+  it("holds an address asked again as the newest", async () => {
+    const first = 600_000 + fresh() * 1_000;
+    const ask = (i: number) => databaseStanding("/events/:id", String(first + i));
+    for (let i = 0; i < MOST_HELD; i++) await ask(i);
+    at(HOLD_MS.missing);
+    await ask(0); // no longer held, so asked again
+    await ask(500); // one leaves, and it is the second
+    expect(database.asked).toHaveLength(502);
+    await ask(0);
+    expect(database.asked).toHaveLength(502);
+  });
+
   it("holds no name longer than a slug can be", async () => {
     expect(await databaseStanding("/tools/:slug", "x".repeat(300))).toBe("missing");
     expect(await databaseStanding("/tools/:slug", "x".repeat(301))).toBe("unknown");

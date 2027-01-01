@@ -9,8 +9,8 @@
  * server/record-questions.test.ts.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { inArray } from "drizzle-orm";
-import { applications, bounties, campaigns, forumPosts } from "../drizzle/schema";
+import { eq, inArray } from "drizzle-orm";
+import { applications, bounties, campaigns, forumPosts, playerProfiles, users } from "../drizzle/schema";
 import { getDb } from "./db";
 import { EXAMPLE_BOUNTY_REPO } from "./lib/exampleBounties";
 import { recordStanding } from "./lib/recordExists";
@@ -21,7 +21,7 @@ const OWNER = 986_451;
 const insertedId = (result: unknown) => Number((result as Array<{ insertId: number }>)[0].insertId);
 
 describe.skipIf(!process.env.DATABASE_URL)("the questions on a real schema", () => {
-  const made = { bounties: [] as number[], posts: [] as number[], campaigns: [] as number[], applications: [] as number[] };
+  const made = { bounties: [] as number[], posts: [] as number[], campaigns: [] as number[], applications: [] as number[], users: [] as number[] };
 
   async function bounty(githubRepo: string | null) {
     const id = insertedId(await (await getDb())!.insert(bounties).values({ sourceType: "call_task", title: "A record question", body: "What needs doing.", tier: "small", workStatus: "accepted", githubRepo }));
@@ -45,6 +45,13 @@ describe.skipIf(!process.env.DATABASE_URL)("the questions on a real schema", () 
     made.applications.push(id);
     return id;
   }
+  async function member(handle: string) {
+    const id = insertedId(await (await getDb())!.insert(users).values({ openId: handle, name: "A record question", handle }));
+    made.users.push(id);
+    return id;
+  }
+  const profile = async (userId: number) =>
+    insertedId(await (await getDb())!.insert(playerProfiles).values({ userId, displayName: "A record question" }));
 
   beforeAll(async () => {
     // Without a database every question is "unknown". This says so first.
@@ -57,6 +64,10 @@ describe.skipIf(!process.env.DATABASE_URL)("the questions on a real schema", () 
     if (made.posts.length) await db.delete(forumPosts).where(inArray(forumPosts.id, made.posts));
     if (made.campaigns.length) await db.delete(campaigns).where(inArray(campaigns.id, made.campaigns));
     if (made.applications.length) await db.delete(applications).where(inArray(applications.id, made.applications));
+    if (made.users.length) {
+      await db.delete(playerProfiles).where(inArray(playerProfiles.userId, made.users));
+      await db.delete(users).where(inArray(users.id, made.users));
+    }
   });
 
   it.each(RECORDS)("$route from $table runs, and finds nobody by a made-up name", async ({ route, madeUp }) => {
@@ -68,6 +79,20 @@ describe.skipIf(!process.env.DATABASE_URL)("the questions on a real schema", () 
     expect(await recordStanding(`/bounties/${await bounty(EXAMPLE_BOUNTY_REPO)}`)).toBe("missing");
     expect(await recordStanding(`/community/post/${await post(false)}`)).toBe("exists");
     expect(await recordStanding(`/community/post/${await post(true)}`)).toBe("missing");
+  });
+
+  it("finds a member by their handle once they have a player profile, whatever its own number", async () => {
+    const handle = `record-question-${Date.now()}`;
+    const id = await member(handle);
+    const number = await profile(id);
+    // Were the two numbers the same, a join by the wrong one would pass.
+    if (number === id) {
+      await (await getDb())!.delete(playerProfiles).where(eq(playerProfiles.id, number));
+      expect(await profile(id)).not.toBe(id);
+    }
+    await member(`${handle}-new`);
+    for (const name of [handle, `@${handle.toUpperCase()}`]) expect(await recordStanding(`/profile/${name}`), name).toBe("exists");
+    expect(await recordStanding(`/profile/${handle}-new`)).toBe("missing");
   });
 
   it("finds a project by its application and by its campaign, once one of them is public", async () => {
