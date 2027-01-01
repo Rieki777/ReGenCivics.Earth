@@ -755,7 +755,8 @@
   cursor: not-allowed;
 }
 /* Pressed, and waiting for its answer. */
-.up-btn[aria-busy="true"] {
+.up-btn[aria-busy="true"],
+.up-nav-signin[aria-busy="true"] {
   opacity: 0.7;
   cursor: progress;
 }

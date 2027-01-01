@@ -198,7 +198,7 @@ describe("Join pressed before the app is there", () => {
     const page = document.body.appendChild(document.createElement("div"));
     page.innerHTML = html;
     page.querySelectorAll('script[nonce="{{NONCE}}"]').forEach((s) => new Function(s.textContent!)());
-    return { button: page.querySelector<HTMLButtonElement>("[data-up-early]")!, clear: () => page.remove() };
+    return { button: page.querySelector<HTMLButtonElement>("main [data-up-early]")!, clear: () => page.remove() };
   };
   const arrive = async (isIn: boolean) => {
     await act(async () => root.unmount());

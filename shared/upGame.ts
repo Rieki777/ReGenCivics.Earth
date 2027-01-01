@@ -279,7 +279,7 @@ export const UP_EMBASSIES: readonly UpEmbassy[] = [
     slug: "amora",
     name: "Amora",
     place: "Dominicalito, Costa Rica",
-    line: "A regenerative village on Costa Rica's Pacific coast, and the first village to run Village OS, the open toolkit villages use to run themselves.",
+    line: "A regenerative village on Costa Rica's Pacific coast, and the first village to run Village OS by ReGen Civics, the open toolkit villages use to run themselves.",
     status: "Brings the Village OS circles, roles and village memory into United Planet, so Upgrades have a living village to land in.",
   },
   {
