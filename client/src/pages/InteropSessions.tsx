@@ -700,7 +700,7 @@ export default function InteropSessions() {
     <PageWrapper>
       <SEO
         title="Interoperability Circle | ReGen Civics"
-        description="Two ways to build with us: ReGen Civics Season Two for land projects, and the weekly Interoperability Circle for the people building the tools underneath them. Pick the Circle's time here."
+        description="Two ways to build with us: ReGen Civics Season Two for land projects, and the Interoperability Circle for the people building the tools underneath them."
         url="https://regencivics.earth/interop-sessions"
       />
       <InteropSessionsBody />

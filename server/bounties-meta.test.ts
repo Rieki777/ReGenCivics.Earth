@@ -13,7 +13,7 @@ import type { AddressInfo } from "node:net";
 import express from "express";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { serveStatic } from "./_core/vite";
-import { BOUNTIES_META } from "../shared/bountyCopy";
+import { BOUNTIES_META, WHAT_A_BOUNTY_IS } from "../shared/bountyCopy";
 import { SITE_DESCRIPTION } from "../shared/siteCopy";
 
 const root = resolve(__dirname, "..");
@@ -39,11 +39,14 @@ afterAll(async () => {
 });
 
 describe("/bounties in search results and link previews", () => {
-  it.each(["/bounties", "/bounties/12"])("%s has its own title and description", async (path) => {
+  it.each([
+    ["/bounties", BOUNTIES_META],
+    ["/bounties/12", { title: "A bounty: ReGen Civics", description: WHAT_A_BOUNTY_IS }],
+  ])("%s has its own title and description", async (path, head) => {
     const html = await (await fetch(`${base}${path}`)).text();
     const description = html.match(/<meta name="description" content="([^"]*)"/)?.[1]?.replace(/&#0?39;|&#x27;/g, "'");
-    expect(html).toContain(`<title>${BOUNTIES_META.title}</title>`);
-    expect(description).toBe(BOUNTIES_META.description);
+    expect(html).toContain(`<title>${head.title}</title>`);
+    expect(description).toBe(head.description);
     expect(description).not.toBe(SITE_DESCRIPTION);
   });
 
