@@ -23,7 +23,7 @@ export const EXTERNAL_TOOLS: ExternalTool[] = [
     url: "https://app.hypha.earth/",
     tagline: "Governance and DAO tooling",
     description:
-      "Where ReGen Civics proposals and votes live. We use Hypha for the Fund governance and for ratifying game variable changes.",
+      "Where ReGen Civics proposals and votes live. We use Hypha to ratify changes to the game's variables.",
   },
   {
     slug: "localscale",

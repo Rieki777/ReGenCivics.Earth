@@ -816,7 +816,7 @@ export default function Land() {
                         Liminal Village
                       </a>
                     </h4>
-                    <p className="text-sm text-white/70">Portugal - Regenerative Ecovillage</p>
+                    <p className="text-sm text-white/70">Italy - Regenerative Ecovillage</p>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2 mb-3">
