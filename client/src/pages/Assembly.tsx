@@ -102,8 +102,9 @@ export default function Assembly() {
         <div className="bg-[#7dd87d]/10 border border-[#7dd87d]/35 rounded-2xl p-4">
           <p className="text-white/85 text-sm leading-relaxed safe-prose">
             <strong className="text-white">This is the Game's community-governed space.</strong>{" "}
-            Anyone in the community can raise a proposal, signal where they stand, and help decide
-            what advances to an on-chain vote. The Fund is governed separately.
+            Anyone can read along. Members from Co-Creator up raise proposals, and members signal where they stand
+            and help decide what advances to an on-chain vote. The cooperative would be governed by its
+            own members once it forms.
           </p>
         </div>
       </section>

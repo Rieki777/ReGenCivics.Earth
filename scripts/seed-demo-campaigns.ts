@@ -832,14 +832,14 @@ const DEMO_CAMPAIGNS: DemoCampaign[] = [
       },
       {
         key: "planting-weekend-1", kind: "shift", capitalType: "experiential",
-        name: "Glen planting weekend (November)", unit: "people",
+        name: "Glen planting weekend", unit: "people",
         description: "Two days planting whips in the lower glen. Bothy accommodation, hot meals, and all tools provided.",
         quantityWanted: 25, estimatedValue: 3750, groupClaimable: true,
         shiftStartDays: 24, shiftHours: 14,
       },
       {
         key: "planting-weekend-2", kind: "shift", capitalType: "experiential",
-        name: "Corridor planting weekend (December)", unit: "people",
+        name: "Corridor planting weekend", unit: "people",
         description: "Planting the burn-side corridor that links the two mature woods. The most important trees on the map.",
         quantityWanted: 25, estimatedValue: 3750, groupClaimable: true,
         shiftStartDays: 52, shiftHours: 14,

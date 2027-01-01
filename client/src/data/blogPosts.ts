@@ -775,25 +775,19 @@ Before starting your application, gather:
 
 Our application form is designed to be completed in one sitting, though you can save drafts and return later.
 
-**Step 1: Project Basics** - Enter your project name, location, and size. Use our built-in hectares-to-acres converter if needed.
+**Step 1: Basic Information** - Your project's name, type, location and vision.
 
-**Step 2: Community Details** - Tell us about your current community (number of people and households) and your vision for full build-out.
+**Step 2: Land and Team** - Where you stand with the land, and who is on your core team.
 
-**Step 3: Vision and Goals** - Describe what you are creating and why it matters. Be specific about your regenerative practices.
+**Step 3: Values and Alignment** - Your regenerative practices, how you make decisions, and how you work with the wider community.
 
-**Step 4: Team and Experience** - Introduce your core team members and highlight relevant experience.
+**Step 4: Commitment and Resources** - Your team's time, at least one day a week during a season, and what funding or resources you need.
 
-**Step 5: Financial and Timeline** - Share your current funding status, capital needs, and project timeline.
-
-**Step 6: Mixed Use (if applicable)** - Indicate if your project includes residential, commercial, or industrial components.
-
-**Step 7: Review and Submit** - Double-check everything before submitting.
+**Step 5: Additional Information** - All optional: your website, a video, documents and the tools you use.
 
 ## After You Apply
 
-Once submitted, you will receive a confirmation email. Our review team evaluates applications on a rolling basis. Projects that pass our initial quality check will be invited to participate in the community governance process.
-
-Remember: passing our quality check does not guarantee selection. Final participation is determined by community governance, typically requiring 90% unity among active participants.
+Once you send it, you get a confirmation email. We review applications as they come in and email you our decision. If your project is accepted, what you wrote about the land, the people, how you work together and your funding shows on our map. Your notes to us stay with our team.
 
 ## Tips for a Strong Application
 
