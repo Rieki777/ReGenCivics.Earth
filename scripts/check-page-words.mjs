@@ -55,19 +55,40 @@ const wrapped = (html) => html.replace(BLOCK, (_all, words) => `
     <div id="__crawler_content__" style="position:absolute;left:-99999px;top:auto;width:1px;height:1px;overflow:hidden;" aria-hidden="true">${words}</div>
   `);
 
+/** Headers that describe the bytes on the way. The text is passed on as it was read. */
+const passedOn = (headers) => Object.fromEntries(Object.entries(headers).filter(([k]) => !/^(content-encoding|content-length|transfer-encoding)$/.test(k)));
+const LIVE = BASE.startsWith("https:");
+
 /**
- * What the server answers to this browser's own question, to be passed on. On a
- * local http address without the order to ask for everything over https, which
- * WebKit follows for localhost too and then finds no stylesheet.
+ * A tab's own question for a page. The live site gets it from the browser as it
+ * is: what stands in front of the site answers a request that names a browser
+ * and is sent by something else with a page of its own. On a local http address
+ * the order to ask for everything over https is left out, which WebKit follows
+ * for localhost too and then finds no stylesheet.
  */
 async function ask(route) {
+  if (LIVE) return route.continue();
   const res = await route.fetch();
-  const headers = Object.fromEntries(Object.entries(res.headers()).filter(([k]) => !/^(content-encoding|content-length|transfer-encoding)$/.test(k)));
-  if (BASE.startsWith("http:") && headers["content-security-policy"]) headers["content-security-policy"] = headers["content-security-policy"].replace(/;?\s*upgrade-insecure-requests/, "");
-  return { status: res.status(), headers, body: await res.text() };
+  const headers = passedOn(res.headers());
+  if (headers["content-security-policy"]) headers["content-security-policy"] = headers["content-security-policy"].replace(/;?\s*upgrade-insecure-requests/, "");
+  const given = { status: res.status(), headers, body: await res.text() };
+  await route.fulfill(given);
+  return given;
 }
 
-/** A tab at `width`. `answer`: what it is given for the page itself. `waiting`: the app's scripts come empty, so its loading screen stays. */
+/** One answer of the server to this browser, to be given to several tabs. */
+async function oneAnswer(browser, address) {
+  let given;
+  const { context, page } = await open(browser, { width: 1280, javaScriptEnabled: false, answer: async (route) => { given = await ask(route); } });
+  try {
+    const res = await page.goto(BASE + address, { waitUntil: "commit" });
+    return given ?? { status: res.status(), headers: passedOn(await res.allHeaders()), body: await res.text() };
+  } finally {
+    await context.close();
+  }
+}
+
+/** A tab at `width`. `answer`: what it does with the question for the page itself. `waiting`: the app's scripts come empty, so its loading screen stays. */
 async function open(browser, { width, javaScriptEnabled = true, answer = ask, waiting = false }) {
   const phone = width < 700;
   const context = await browser.newContext({
@@ -86,7 +107,7 @@ async function open(browser, { width, javaScriptEnabled = true, answer = ask, wa
       stopped.add(request.url());
       return route.abort();
     }
-    if (request.resourceType() === "document" && !request.frame().parentFrame()) return answer(route).then((given) => route.fulfill(given), () => route.abort());
+    if (request.resourceType() === "document" && !request.frame().parentFrame()) return answer(route).catch(() => route.abort());
     if (waiting && /\/assets\/.*\.js$/.test(new URL(request.url()).pathname)) return route.fulfill({ status: 200, contentType: "text/javascript", body: "" });
     return route.continue().catch(() => {});
   });
@@ -225,10 +246,10 @@ async function withScripts(name, browser) {
     for (const width of WIDTHS) {
       const label = `${name} ${width} with JavaScript ${address}`;
       const shot = (what) => SHOTS && path.join(SHOTS, `${what}-${address.split("/").pop()}-${name}-${width}.png`);
-      let sent; // one answer of the server for every tab, so all show one quote
-      const asSent = async (route) => (sent ??= await ask(route));
-      const asBefore = async (route) => { const given = await asSent(route); return { ...given, body: wrapped(given.body) }; };
       try {
+        const sent = await oneAnswer(browser, address); // for every tab, so all show one quote
+        const asSent = (route) => route.fulfill(sent);
+        const asBefore = (route) => route.fulfill({ ...sent, body: wrapped(sent.body) });
         const now = await loadingScreen(browser, address, width, asSent);
         const before = await loadingScreen(browser, address, width, asBefore);
         // Firefox can draw one unchanged page a pixel or two differently from load
@@ -307,20 +328,21 @@ async function noSignal(browser) {
 }
 
 console.log(`${BASE}  ${new Date().toISOString()}`);
-for (const name of ENGINES) {
+// Each browser by itself, side by side.
+await Promise.all(ENGINES.map(async (name) => {
   let browser;
   try {
     browser = await playwright[name].launch(option(`exe-${name}`) ? { executablePath: option(`exe-${name}`) } : {});
   } catch (e) {
     report(name, { [`did not start: ${String(e).split("\n")[0]}`]: false });
-    continue;
+    return;
   }
   console.log(`${name} ${browser.version()}`);
   await withoutScripts(name, browser);
   await withScripts(name, browser);
   if (name === "chromium") await noSignal(browser);
   await browser.close();
-}
+}));
 
 console.log(failures.length ? `\n${failures.length} failed:\n${failures.map((f) => `  ${f}`).join("\n")}` : "\nAll passed.");
 process.exit(failures.length ? 1 : 0);
