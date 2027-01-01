@@ -241,7 +241,7 @@ const POOL_STEPS: { title: string; body: string; icon: LucideIcon }[] = [
   },
   {
     title: "Co-own",
-    body: "The treasury holds a shared stake in member land projects, so each project co-owns a piece of the others.",
+    body: "The treasury would hold a shared stake in member land projects, so each project co-owns a piece of the others.",
     icon: Network,
   },
   {
@@ -443,7 +443,7 @@ const RISK_QA: { q: string; a: string }[] = [
   {
     q: "If a project doesn't reach maturity",
     a:
-      "The land is the floor. Every month the treasury holds a stake in a project is a month of planting fruiting " +
+      "The land is the floor. Every month the treasury held a stake in a project would be a month of planting fruiting " +
       "trees, building soil and infrastructure, and growing community. If a project can't carry on, the land is " +
       "still there, and the people from that project are welcome in other projects across the network, where they " +
       "keep contributing.",
@@ -1135,9 +1135,9 @@ export default function Opportunity() {
                   </p>
                   <p className={P}>
                     The cooperative treasury is how we pool our resources into the network of land projects. The
-                    treasury holds a shared stake in the land projects the members choose to back, and every member owns
-                    a share of the cooperative. So each land project in the network co-owns a piece of every other one,
-                    and each has a reason to help the others thrive.
+                    treasury would hold a shared stake in the land projects the members choose to back, and every member
+                    would own a share of the cooperative. So each land project in the network would co-own a piece of
+                    every other one, and each would have a reason to help the others thrive.
                   </p>
                 </div>
                 <ol className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
@@ -1769,10 +1769,10 @@ export default function Opportunity() {
 
                   <FAQItem question="What does co-owning each other's projects mean?">
                     <p>
-                      The treasury holds a shared stake in the land projects it backs, and every member, including every
-                      member land project, owns a share of the cooperative. Through it, each project co-owns a piece of
-                      the others. When one project thrives the whole network is stronger, and every project has a
-                      reason to help the others.
+                      The treasury would hold a shared stake in the land projects it backs, and every member, including
+                      every member land project, would own a share of the cooperative. Through it, each project would
+                      co-own a piece of the others. When one project thrives the whole network is stronger, so every
+                      project would have a reason to help the others.
                     </p>
                   </FAQItem>
 

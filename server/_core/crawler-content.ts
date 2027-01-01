@@ -336,7 +336,7 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
         <p>${escapeHtml(COOP.statement)}</p>
         <p>${escapeHtml(COOP.whereItStands)} Land projects, people, organizations and funders can <a href="/loi">sign a letter of intent</a> to commit financial capital, for any amount. ${escapeHtml(COOP.loiPromise)}</p>
         <h2>How land projects co-own each other</h2>
-        <p>The cooperative treasury is how land projects and people pool their resources into the network of land projects. The treasury holds a shared stake in the land projects the members choose to back, and every member owns a share of the cooperative, so each land project in the network co-owns a piece of every other one.</p>
+        <p>The cooperative treasury is how land projects and people pool their resources into the network of land projects. The treasury would hold a shared stake in the land projects the members choose to back, and every member would own a share of the cooperative, so each land project in the network would co-own a piece of every other one.</p>
         <h2>How the treasury would be used</h2>
         <p>The proposed split is 60% to shared stakes in operating land projects, 30% to the alliance organizations that build what land projects need, and 10% to young companies building tools for the transition. The founding members set the real split. Land projects are chosen through a first look, a site visit, a financial review, an impact check, a council review and a member vote, one member one vote.</p>
         <h2>${escapeHtml(COOP_LINEAGE_HEADING)}</h2>

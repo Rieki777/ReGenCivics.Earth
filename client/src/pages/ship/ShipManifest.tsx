@@ -225,7 +225,7 @@ function InventoryOverview() {
   return (
     <PageWrapper className="ship-page">
       <SEO
-        title="The ReGen Ship — Inventory"
+        title="The ReGen Ship: Inventory"
         description="Everything aboard the ReGen Ship and where she keeps it: the full inventory of the 2006 Fleetwood Revolution LE land yacht."
         url="/ship/inventory"
       />
@@ -412,7 +412,7 @@ function InventoryDetail({ slug }: { slug: string }) {
   return (
     <PageWrapper className="ship-page">
       <SEO
-        title={item ? `${item.name} — Ship's Inventory` : "Ship's Inventory"}
+        title={item ? `${item.name}: Ship's Inventory` : "Ship's Inventory"}
         description={item?.description || "A kit aboard the ReGen Ship and what is inside it."}
         url={`/ship/inventory/${slug}`}
       />
