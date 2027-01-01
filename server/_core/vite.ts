@@ -58,7 +58,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
  * values alike. `canonical` and `ogImage` are server-built from BASE_URL and a
  * matched numeric id, never from user text, but they get the same treatment so
  * there is no "which of these is safe" question to get wrong later. A
- * placeholder such as {{NONCE}} in a value stays text too (page-words.ts).
+ * "{{" in a value stays text too (page-words.ts).
  *
  * `robots` is given only for a page the app itself keeps out of search (its
  * SEO component writes "noindex, nofollow" once the page loads). The shell

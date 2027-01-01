@@ -4,9 +4,10 @@
  *
  * The served words stand in the open (ADR-106), so they have to be the page's
  * own. This draws the real index and every article, and asks that every piece
- * of served text and every served link is on the page, and that every heading,
- * paragraph, list item and table cell of the page is in the served words. A
- * sentence written into one of the two alone fails here.
+ * of served text stands on the page, in the page's order and no more often,
+ * that every served link is on it, and that every heading, paragraph, list item
+ * and table cell of the page is in the served words. A sentence written into
+ * one of the two alone fails here, and so does one served twice.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
@@ -61,12 +62,19 @@ describe.each(SERVED)("%s", (address, words) => {
     return div;
   };
 
-  it("serves no text and no link the page does not show", () => {
+  it("serves no text and no link the page does not show, in the page's order, each piece once", () => {
     const shown = page(address);
     const text = flat(shown.textContent);
     const said = pieces(served());
     expect(said.length).toBeGreaterThan(10);
     expect(said.filter((piece) => !text.includes(piece))).toEqual([]);
+    // Each piece stands after the one before it, so a repeat or a shuffle finds no place.
+    let at = 0;
+    for (const piece of said) {
+      const found = text.indexOf(piece, at);
+      expect(found, piece).toBeGreaterThanOrEqual(at);
+      at = found + piece.length;
+    }
     expect(links(served()).filter((href) => !links(shown).includes(href))).toEqual([]);
   });
 

@@ -123,6 +123,10 @@ describe("the block", () => {
     expect(block).toContain('<script nonce="{{NONCE}}">document.documentElement.classList.add("words-wait")</script>');
   });
 
+  it("prints dark words on a white of their own, whatever the page behind them is", () => {
+    expect(block).toMatch(/@media print\{#__crawler_content__,#__crawler_content__ a\{color:#1a2e1a;background:#fff\}\}/);
+  });
+
   it("puts the rules and the script ahead of the words, so they are folded before they are drawn", () => {
     const words = block.indexOf('<div id="__crawler_content__">');
     expect(block.indexOf("</style>")).toBeLessThan(words);
@@ -169,6 +173,13 @@ describe("the seven Learn addresses", () => {
 });
 
 describe("what a browser makes of the served page", () => {
+  it("the app takes the block away as it starts, ahead of its first drawing", () => {
+    const main = fs.readFileSync(path.join(ROOT, "client/src/main.tsx"), "utf8");
+    const taken = main.match(/for \(const id of \[([^\]]*)\]\) \{\s*document\.getElementById\(id\)\?\.remove\(\);/);
+    expect(taken?.[1]).toContain('"__crawler_content__"');
+    expect(taken!.index).toBeLessThan(main.indexOf("whenStyled(() =>"));
+  });
+
   const drawn = (html: string, options: Record<string, unknown>) => {
     // A console of its own: jsdom lacks matchMedia, which another inline script asks for.
     const { window } = new JSDOM(html, { virtualConsole: new VirtualConsole(), ...options });
@@ -181,13 +192,15 @@ describe("what a browser makes of the served page", () => {
   });
 
   it("a page kept whole and opened with no signal keeps its words folded, though the app never arrives", async () => {
-    // The service worker keeps no page of ours: no HTML in its list and no
-    // page to fall back to (vite.config.ts). A page a browser has kept another
-    // way carries its own folding line. Here it opens with its inline scripts
-    // running and nothing of the app, its stylesheet or its fonts loading.
+    // The service worker keeps no page of ours: no HTML in its list, no page to
+    // fall back to, and no rule that picks requests for a page (vite.config.ts).
+    // A page a browser has kept another way carries its own folding line. Here
+    // it opens with its inline scripts running and nothing of the app, its
+    // stylesheet or its fonts loading.
     const worker = fs.readFileSync(path.join(ROOT, "vite.config.ts"), "utf8");
     expect(worker).toMatch(/^\s*navigateFallback: null,$/m);
     expect(worker).toMatch(/^\s*globPatterns: \["assets\/\*\*\/\*\.\{js,css\}"\],$/m);
+    expect(worker).not.toMatch(/\.mode\b|\.destination\b/);
     for (const address of LEARN) {
       expect(drawn((await get(address, CHROME)).body, { runScripts: "dangerously" }), address).toEqual({ words: false, root: true });
     }

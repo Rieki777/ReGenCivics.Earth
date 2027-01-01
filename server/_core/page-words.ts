@@ -24,9 +24,8 @@ export function escapeHtml(s: string): string {
 }
 
 /**
- * The server fills its placeholders in the finished page, so a "{{" in
- * somebody's words is written as two character references. It reads the same,
- * in text and in an attribute's value.
+ * A "{{" in a page's words is written as two character references, so it reads
+ * as the text it is, in text and in an attribute's value.
  */
 export const keepBraces = (html: string): string => html.replaceAll("{{", "&#123;&#123;");
 
@@ -39,8 +38,8 @@ export const pageWordsOn = (): boolean => process.env.PAGE_WORDS?.trim().toLower
 const WORDS = "#__crawler_content__";
 
 // A plain reading page on the body's own green. A wide table scrolls inside
-// its figure, a list of nothing but links is easy to press, and printed words
-// are dark, because paper has no green.
+// its figure and a list of nothing but links is easy to press. Printed words
+// are dark on a white of their own, because a browser can print the green too.
 const STYLE = `<style>${[
   `${WORDS}{box-sizing:border-box;max-width:44rem;margin:0 auto;padding:2rem 1.25rem 4rem;color:#e8f5e8;font:400 1.0625rem/1.65 Georgia,"Times New Roman",serif;overflow-wrap:break-word}`,
   `${WORDS} h1{font-size:1.9rem;line-height:1.2;margin:0 0 1rem}`,
@@ -59,7 +58,7 @@ const STYLE = `<style>${[
   `${WORDS} table{min-width:36rem;border-collapse:collapse}`,
   `${WORDS} caption{text-align:left;padding:0 0 .5rem}`,
   `${WORDS} td,${WORDS} th{padding:.5rem .75rem;border-top:1px solid #7dd87d55;text-align:left;vertical-align:top}`,
-  `@media print{${WORDS},${WORDS} a{color:#1a2e1a}}`,
+  `@media print{${WORDS},${WORDS} a{color:#1a2e1a;background:#fff}}`,
   `html.words-wait ${WORDS}{display:none}`,
 ].join("")}</style>`;
 
