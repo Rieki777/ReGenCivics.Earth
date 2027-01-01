@@ -9,7 +9,7 @@
  * off-screen aria-hidden div injected before <div id="root">. Humans get the
  * React app; crawlers get the prose. Same HTML for everyone, so no cloaking.
  *
- * Five content sources:
+ * Six content sources:
  *   1. PAGE_CONTENT: hand-written prose for stable marketing/info routes.
  *      Keep in sync with the live page copy when pages change substantially.
  *      A fixed entry says nothing about live sessions.
@@ -41,6 +41,9 @@
  *      live sessions. /schedule goes by the dated sessions themselves. It
  *      lists the ones the events table holds, which a paused series' are not
  *      among, and it says the pause when the switches answer.
+ *   6. /map, in crawler-map.ts: each accepted land project by name and place,
+ *      with a link to its own page, from the rows of the public project list
+ *      (GET /api/federation/projects.json).
  */
 import * as db from "../db";
 import { jsonLdAuthor, landProjectTeamAttribution, TEAM_USER_NAME } from "../lib/team-user";
@@ -1019,7 +1022,7 @@ const PROJECT_CACHE_MAX = 200;
 const projectCache = new Map<string, { at: number; value: CrawlerContent | null }>();
 
 /** Stored campaign text is entity-encoded once (sanitizeInput): decode, then escape. */
-function plain(s: string | null | undefined): string {
+export function plain(s: string | null | undefined): string {
   return decodeBasicEntities(String(s ?? "")).trim();
 }
 
@@ -2269,6 +2272,11 @@ export async function resolveCrawlerContent(reqPath: string): Promise<CrawlerCon
   if (reqPath === "/community/guidelines") return getGuidelinesContent();
   if (reqPath === "/campaigns") return getCampaignsListContent();
   if (reqPath === "/bounties") return getBountiesListContent();
+  if (reqPath === "/map") {
+    // Loaded on demand, like the Season pages: the map's words have their own file, which reads this one.
+    const map = await import("./crawler-map");
+    return map.getMapContent();
+  }
   if (reqPath === "/learn") return getLearnIndexContent();
   const learnMatch = reqPath.match(/^\/learn\/([a-z0-9-]+)$/);
   if (learnMatch) return getLearnContent(learnMatch[1]);
