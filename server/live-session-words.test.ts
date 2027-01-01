@@ -16,11 +16,16 @@ import { blogPosts } from "@/data/blogPosts";
 
 const html = readFileSync(path.resolve(__dirname, "../client/index.html"), "utf8");
 
-/** A sentence about live sessions, or one that sends the reader to them. */
+/** A sentence about live sessions, one that gives them a rhythm, or one that sends the reader to them. */
 const ABOUT_SESSIONS =
-  /\b(?:open|live|community|weekly|season)(?:\s+(?:two|2|access|online))?\s+(?:sessions?|calls?|gatherings?|episodes?)\b|\/(?:season-)?schedule\b|\bschedule page\b|\bfollow\b[^.]*\blive\b/i;
-/** It leaves open whether there is one: "if", "when", "any", or where the season stands. */
-const LEAVES_IT_OPEN = /\b(?:if|when|any)\b|\bwhere\b[^.]*\bstands\b/i;
+  /\b(?:open|live|community|weekly|season)(?:\s+(?:two|2|access|online))?\s+(?:sessions?|calls?|gatherings?|episodes?)\b|\b(?:sessions?|calls?|gatherings?)\b[^.]*\bevery\b|\/(?:season-)?schedule\b|\bschedule page\b|\bfollow\b[^.]*\blive\b/i;
+/**
+ * It leaves open whether there is one, in a form the site uses: "if one has a
+ * date", "any that have a date", "when there are any", or where the season
+ * stands. A lone "if", "when" or "any" is not enough: a promise can hold one too.
+ */
+const LEAVES_IT_OPEN =
+  /\bif\b[^.]*\bhas a date\b|\bany\b[^.]*\bthat have a date\b|\bwhen there are any\b|\bwhere\b[^.]*\bstands\b/i;
 
 /** The sentences in a text that promise a live session. A line break ends a sentence too. */
 function promises(text: string): string[] {
@@ -39,6 +44,10 @@ describe("what counts as a promise", () => {
     "[View Open Session Schedule](/schedule)",
     "[Apply](/apply), or [follow the current season live](/schedule).",
     "Weekly online gatherings for the regenerative community.",
+    "Join any of our weekly community sessions, every Saturday.",
+    "You can join by attending our community sessions when they meet each Saturday.",
+    "Our monthly Open Access calls are free; bring any question.",
+    "You can join by completing quests, or by coming to our sessions every Saturday.",
   ])("finds: %s", (text) => {
     expect(promises(text)).toHaveLength(1);
   });
@@ -47,6 +56,7 @@ describe("what counts as a promise", () => {
     "The Schedule page lists any live sessions that have a date.",
     "If an Open Session has a date on the [Schedule](/schedule), you can ask there too.",
     "See where the current season stands on the [Schedule](/schedule).",
+    "- Attending community calls, when there are any",
     "Complete quests and earn tokens.",
   ])("passes: %s", (text) => {
     expect(promises(text)).toEqual([]);
@@ -68,8 +78,11 @@ describe("the page code", () => {
 
   it("answers how to join, and says where a session with a date is listed", () => {
     const answer = words.find((text) => text.startsWith("You can join by"));
-    expect(answer).toMatch(/completing quests/);
-    expect(answer).toMatch(/any live sessions that have a date\./);
+    // The whole answer, so no promise can stand between two sentences that hold.
+    expect(answer).toBe(
+      "You can join by completing quests, or by applying to bring your land project into the next season. " +
+        "Visit our Team page to learn about open roles. The Schedule page lists any live sessions that have a date.",
+    );
   });
 
   it("describes no event or series of events: a file cannot know that one is on", () => {
