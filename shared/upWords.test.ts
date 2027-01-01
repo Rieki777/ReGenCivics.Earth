@@ -41,9 +41,11 @@ describe("what an editor can change", () => {
     expect(open).toEqual([gameNoteKey("egypt-eclipse")]);
   });
 
-  it("never offers consent, privacy, sign-in or error wording", () => {
-    const about = /\b(consent|privacy|private|sign in|signed in|delete|didn't load|try again)\b/i;
-    expect(UP_WORD_FIELDS.filter((f) => about.test(f.draft ?? "")).map((f) => f.key)).toEqual([]);
+  it("never offers an editor consent, privacy, sign-in or error wording", () => {
+    const about = /\b(consent|privacy|private|read it|reads it|nobody sees|sees? who|sign in|signed in|delete|didn't load|try again)\b/i;
+    expect(UP_WORD_FIELDS.filter((f) => about.test(f.draft ?? "") && !f.admin).map((f) => f.key)).toEqual([]);
+    // One such promise is on the list, for an admin: who reads a recommendation.
+    expect(UP_WORD_FIELDS.filter((f) => about.test(f.draft ?? "")).map((f) => f.key)).toEqual(["page.council.recommendedText"]);
   });
 
   it("holds an opening to what keeps the Join button on an iPhone's first screen", () => {

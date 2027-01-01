@@ -8,8 +8,9 @@
  * Not here, on purpose: consent, privacy, sign-in, errors, the Partner letter,
  * anything about a person, and the lines that say a page is loading or empty.
  *
- * `admin` marks words about Stars, money or partnership. Only an admin changes
- * those, because they are answered for outside this site.
+ * `admin` marks words about Stars, money or partnership, and a promise about who
+ * reads what somebody writes. Only an admin changes those, because they are
+ * answered for outside this site.
  */
 import { UP_STAR_AWARDS, UP_TEAM_SIZE } from "./upGame";
 import { NO_UP_WORDS, type UpWords } from "./upWords";
@@ -178,7 +179,7 @@ const PAGES = {
       invited: title("How someone joins: first way", "Invited"),
       invitedText: { ...text("How someone joins: first way, its words", "The Quest's Steward or United Planet invites people for what they know and what they've already done."), limit: 200 },
       recommended: title("How someone joins: second way", "Recommended"),
-      recommendedText: { ...text("How someone joins: second way, its words", "Any Gaian can suggest someone. Only the people who invite read it."), limit: 200 },
+      recommendedText: { ...text("How someone joins: second way, its words", "Any Gaian can suggest someone. Only the people who invite read it.", { admin: true }), limit: 200 },
       standing: title("How someone joins: third way", "Standing"),
       standingText: { ...text("How someone joins: third way, its words", "Put yourself forward, and let others stand behind you. It shows the people who invite who is trusted."), limit: 200 },
       money: title("How someone joins: about money", "Money buys no voice", { admin: true }),
