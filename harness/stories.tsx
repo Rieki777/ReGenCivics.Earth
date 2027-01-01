@@ -9,6 +9,9 @@ import { Calendar, PenLine, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { mockData } from "./trpc-stub";
 import { joinLandingHtml } from "../server/lib/joinRedirect";
+import { learnArticleWords } from "../server/_core/learn-words";
+import { pageWords } from "../server/_core/page-words";
+import { getLearnArticle } from "@shared/learnContent";
 import { PublicationReview, ComposeBox } from "@/components/HarvestCompose";
 import { QuestGameIntro } from "@/components/QuestGameIntro";
 import { RegenIntroGate } from "@/components/RegenIntroGate";
@@ -623,6 +626,11 @@ function Letter({ html }: { html: string }) {
   const css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
   const body = html.match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1] ?? "";
   return <div className="-m-6 bg-[#f5f5f5]"><style>{css}</style><div dangerouslySetInnerHTML={{ __html: body }} /></div>;
+}
+
+/** A page's words as somebody without JavaScript sees them (server/_core/page-words.ts), on the body's green from client/index.html. */
+function PageWords({ words }: { words: string }) {
+  return <div className="-m-6 bg-[#1a472a]" dangerouslySetInnerHTML={{ __html: pageWords(words) }} />;
 }
 
 /** The server's own /join page (server/lib/joinRedirect.ts): its styles and its main, inside the harness. */
@@ -5462,6 +5470,11 @@ export const STORIES: Record<string, Story> = {
     title: "/sign-in: a lot of links asked for from one connection, so how long to wait",
     setup: () => { signInAt({ returnTo: SIGN_IN_PLACE })(); emailLinkAnswers("busy"); },
     render: () => <SignIn />,
+  },
+  "learn-words-no-scripts": {
+    title: "A Learn article without JavaScript: the words the server sends, with a table",
+    theme: "dark",
+    render: () => <PageWords words={learnArticleWords(getLearnArticle("how-to-start-an-ecovillage")!)} />,
   },
   "up-signin-wait": {
     title: "United Planet: the same wait, in its own sign-in dialog",
