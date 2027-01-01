@@ -1356,6 +1356,9 @@ test("validateFacts refuses a broken file", () => {
   delete broken.states["season2-paused"].whenFalse;
   broken.hosts[0].mayBePrivate = ["sign-in"];
   broken.hosts[0].routeExamples["/blog/:slug"] = "/learn/not-a-blog-post";
+  broken.hosts[0].neverJudged["/checkin/:token"] = "";
+  broken.hosts[0].neverJudged["/checkin"] = "A page with no parameter.";
+  broken.hosts[1].neverJudged = ["/checkin/:token"];
   broken.offerings[0].host = "nowhere";
   broken.offerings[1].description = { kind: "none" };
   broken.offerings[2].pages = [];
@@ -1389,6 +1392,9 @@ test("validateFacts refuses a broken file", () => {
   assert.match(problems, /needs whenTrue and whenFalse/);
   assert.match(problems, /mayBePrivate must be a list of paths/);
   assert.match(problems, /"\/learn\/not-a-blog-post" is not an address of the route \/blog\/:slug/);
+  assert.match(problems, /neverJudged: \/checkin\/:token needs a reason/);
+  assert.match(problems, /neverJudged: "\/checkin" is not a route pattern with a parameter/);
+  assert.match(problems, /neverJudged must map a route pattern to the reason/);
   assert.match(problems, /host must be one of the hosts in this file, and "nowhere" is none of them/);
   assert.match(problems, /a description of kind none needs waitsOn/);
   assert.match(problems, /needs pages: a list of paths/);
@@ -1974,6 +1980,10 @@ test("made-up addresses: one for each family of routes that take a parameter", (
     { family: "/watch", pattern: "/watch/:videoId", path: "/watch/999999991", private: false },
     { family: "/season2/week", pattern: "/season2/week/:week", path: "/season2/week/999999991", private: false },
   ]);
+  // A route on the never judged list gets no probe, and its neighbours keep theirs.
+  const fewer = lib.madeUpAddresses(patterns, ["/admin", "/profile"], ["/checkin", "/campaign/:id/manage"], ["/checkin/:token"]);
+  assert.deepEqual(fewer, made.filter((m) => m.pattern !== "/checkin/:token"));
+  assert.equal(fewer.length, made.length - 1);
   // With no list of private screens, no family is excused.
   assert.equal(lib.madeUpAddresses(patterns, ["/admin", "/profile"]).some((m) => m.private), false);
   assert.deepEqual(lib.madeUpAddresses(["/", "/about"]), []);
@@ -1982,15 +1992,26 @@ test("made-up addresses: one for each family of routes that take a parameter", (
 test("made-up addresses: the real route list gives probes for the public families", () => {
   const routes = lib.readRoutePatterns(read("../../shared/appRoutes.ts"));
   const hub = facts.hosts.find((host) => host.id === "hub");
-  const made = lib.madeUpAddresses(routes.patterns, hub.privateAreas, hub.mayBePrivate);
+  const never = Object.keys(hub.neverJudged);
+  const made = lib.madeUpAddresses(routes.patterns, hub.privateAreas, hub.mayBePrivate, never);
   const paths = made.map((m) => m.path);
   for (const path of ["/blog/zz-llm-audit-not-here", "/learn/zz-llm-audit-not-here", "/project/zz-llm-audit-not-here", "/community/post/999999991"]) {
     assert.ok(paths.includes(path), `${path} is probed`);
   }
   assert.equal(paths.some((p) => p.startsWith("/admin") || p.startsWith("/messages") || p.startsWith("/profile")), false);
   assert.equal(new Set(made.map((m) => m.family)).size, made.length);
-  // The public record families must answer 404. Only the two private hand-offs may be excused by a noindex mark.
-  assert.deepEqual(made.filter((m) => m.private).map((m) => m.pattern).sort(), ["/bridge/hypha/:bridgeKey", "/checkin/:token"]);
+  // Three routes are never judged, and every one is a route the hub has. Nothing under them is asked.
+  assert.deepEqual([...never].sort(), ["/bridge/hypha/:bridgeKey", "/checkin/:token", "/community/tag/:tag"]);
+  for (const pattern of never) {
+    assert.ok(routes.patterns.includes(pattern), `${pattern} is a route of the hub`);
+    assert.equal(made.some((m) => m.path.startsWith(pattern.slice(0, pattern.indexOf(":")))), false, `${pattern} is not probed`);
+  }
+  // The list takes away those three probes and no other.
+  const all = lib.madeUpAddresses(routes.patterns, hub.privateAreas, hub.mayBePrivate);
+  assert.deepEqual(all.filter((m) => !never.includes(m.pattern)), made);
+  assert.equal(all.length, made.length + never.length);
+  // Every family that is asked is a public one and must answer 404.
+  assert.deepEqual(made.filter((m) => m.private), []);
   for (const pattern of ["/blog/:slug", "/project/:key", "/events/:id", "/quest/:slug", "/tools/:slug", "/community/post/:id"]) {
     assert.equal(made.find((m) => m.pattern === pattern)?.private, false, `${pattern} is public`);
   }

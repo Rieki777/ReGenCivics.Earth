@@ -14,6 +14,7 @@ import {
 import { newsletterLegalFooterHtml } from "./letterHtml";
 import { NEWSLETTER_POSTAL_ADDRESS } from "./letterLayout";
 import { gistBullets, recapSectionsHtml, type RecapItem } from "./recapDigest";
+import { hasSessionBoard } from "./sessionBoard";
 import { SITE_ORIGIN } from "./siteContext";
 import {
   chapterStamp,
@@ -71,7 +72,7 @@ function shell(opts: {
 }): string {
   const origin = opts.origin ?? SITE_ORIGIN;
   const chapters = chaptersEmailSection(opts.chapters, opts.videoId);
-  const opener = opts.week
+  const opener = opts.week && hasSessionBoard(opts.week)
     ? blockButton(`${origin}/season2/week/${opts.week}`, `Open the Week ${opts.week} board`)
     : blockButton(`https://youtu.be/${opts.videoId}`, "Watch the recording");
   const body = `

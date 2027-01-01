@@ -236,11 +236,8 @@ function buildPostHtml(shell, post) {
     datePublished: post.date,
     url,
     mainEntityOfPage: { "@type": "WebPage", "@id": url },
-    publisher: {
-      "@type": "Organization",
-      name: "ReGen Civics",
-      url: SITE,
-    },
+    // The organisation every page's code describes, by its address (ORG_ID in shared/entities.ts).
+    publisher: { "@id": `${SITE}/#organization` },
   };
 
   // Only the JSON-LD is genuinely new. Everything else in the head already

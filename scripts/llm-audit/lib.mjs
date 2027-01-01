@@ -1918,6 +1918,14 @@ export function validateFacts(facts) {
         else if (typeof path !== "string" || !matchesRoutePattern(pattern, path)) say(where, `routeExamples: "${path}" is not an address of the route ${pattern}`);
       }
     }
+    if (host?.neverJudged !== undefined) {
+      const entries = host.neverJudged && typeof host.neverJudged === "object" && !Array.isArray(host.neverJudged) ? Object.entries(host.neverJudged) : null;
+      if (!entries) say(where, "neverJudged must map a route pattern to the reason no made-up address is asked there");
+      for (const [pattern, reason] of entries ?? []) {
+        if (!pattern.startsWith("/") || !pattern.includes(":")) say(where, `neverJudged: "${pattern}" is not a route pattern with a parameter`);
+        else if (!isText(reason)) say(where, `neverJudged: ${pattern} needs a reason`);
+      }
+    }
     (host?.mustContain ?? []).forEach((rule, j) => checkMust(`${where}.mustContain[${j}]`, rule));
     (host?.neverSay ?? []).forEach((rule, j) => checkNever(`${where}.neverSay[${j}]`, rule));
   }
@@ -2577,10 +2585,14 @@ const MADE_UP_NUMBER = "999999991";
  * A family whose probed route is on it is marked private: its made-up address
  * may answer with a page that asks not to be indexed. Every other family is
  * public and must answer 404.
+ *
+ * neverJudged lists the routes whose addresses answer the same whether or not
+ * a record stands behind them (facts.json). They get no probe.
  */
-export function madeUpAddresses(patterns, privateMarks = [], mayBePrivate = []) {
+export function madeUpAddresses(patterns, privateMarks = [], mayBePrivate = [], neverJudged = []) {
   const families = new Map();
   for (const pattern of patterns) {
+    if (neverJudged.includes(pattern)) continue;
     const segments = pattern.split("/");
     const first = segments.findIndex((segment) => segment.startsWith(":"));
     if (first < 0) continue;

@@ -1,3 +1,4 @@
+import { FIRST_BOARD_WEEK, LAST_BOARD_WEEK } from "./sessionBoard";
 import { describe, expect, it } from "vitest";
 import { buildEditedRecordingEmailHtml, buildSessionNotesEmailHtml, editedRecordingSubject } from "./editedCutEmail";
 import { parseDescriptionChapters } from "./youtubeChapters";
@@ -32,6 +33,20 @@ describe("edited recording email", () => {
     expect(html).toContain("https://regencivics.earth/season2/week/2");
     expect(html).toContain("Manage email preferences");
     expect(html).not.toContain("—");
+  });
+});
+
+describe("the first button", () => {
+  const opener = (week: number | null) =>
+    buildEditedRecordingEmailHtml({ week, title: "Selection Day", videoId: "JS8YoJE1PUI", chapters: [], prefsUrl: "https://regencivics.earth/email-preferences?token=abc" });
+
+  it("opens the board of a week that has one, and the recording for every other", () => {
+    expect(opener(FIRST_BOARD_WEEK)).toContain(`/season2/week/${FIRST_BOARD_WEEK}"`);
+    expect(opener(LAST_BOARD_WEEK)).toContain(`/season2/week/${LAST_BOARD_WEEK}"`);
+    for (const week of [FIRST_BOARD_WEEK - 1, LAST_BOARD_WEEK + 1, null]) {
+      expect(opener(week), String(week)).not.toContain("/season2/week/");
+      expect(opener(week), String(week)).toContain("Watch the recording");
+    }
   });
 });
 
