@@ -52,6 +52,10 @@ describe("the hub's first paint (ADR-89)", () => {
     errors.mockRestore();
   });
 
+  it("draws no structured data: the page code around it carries the site's, once", () => {
+    for (const path of ["/", "/fund"]) expect(hubFirstPaintHtml(path), path).not.toMatch(/ld\+json|schema\.org/);
+  });
+
   it("draws the cooperative page whole", () => {
     const html = hubFirstPaintHtml("/fund");
     expect(html).toBeDefined();

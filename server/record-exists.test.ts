@@ -117,7 +117,8 @@ function asThePageReads(route: string, path: string): string | null {
   renderToStaticMarkup(
     createElement(
       Router,
-      { ssrPath: path },
+      // wouter asks for children among the props; the route below is what it draws.
+      { ssrPath: path, children: null },
       createElement(Route, {
         path: route,
         children: (params: Record<string, string>) => {

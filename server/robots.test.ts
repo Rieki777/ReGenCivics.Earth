@@ -30,7 +30,7 @@
  *     opening comment. No group carries the shared training token. The plan
  *     row says when that group is added.
  *
- * The same file answers on core.regencivics.earth, and United Planet's pages
+ * United Planet's pages
  * answer under regencivics.earth/up as well as on their own host, so the
  * cases look at those pages too, and the welcome names regencivics.earth
  * alone. up.regencivics.earth answers a robots.txt of its own
@@ -893,7 +893,7 @@ describe("client/public/robots.txt: AI training", () => {
   });
 
   it("says the welcome for regencivics.earth by name, and names no other host", () => {
-    // core.regencivics.earth serves this same file, and United Planet's pages
+    // United Planet's pages
     // answer under regencivics.earth/up beside the hub's. The welcome is
     // regencivics.earth's own, so the sentence names that host, and no line
     // of the file names either of the other two.

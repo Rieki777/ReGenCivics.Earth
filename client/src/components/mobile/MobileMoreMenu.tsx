@@ -13,7 +13,7 @@
  * Body scroll is locked while open.
  */
 import { useEffect, useState } from "react";
-import { X, ChevronDown, Search, SkipBack, SkipForward, Play, Pause, Music, ListMusic, Plus, Sparkles, LogIn } from "lucide-react";
+import { X, ChevronDown, Search, SkipBack, SkipForward, Play, Pause, Music, ListMusic, Plus, Sparkles, LogIn, User } from "lucide-react";
 import { MOBILE_MENU_SECTIONS, MOBILE_MENU_FOOTER } from "@/config/mobileMenu";
 import { MenuCard } from "./MenuCard";
 import { NextQuestCard } from "./NextQuestCard";
@@ -23,6 +23,7 @@ import { Link } from "wouter";
 import { useAudio } from "@/contexts/AudioContext";
 import { useReGenGuide } from "@/contexts/ReGenGuideContext";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { AskWhoAgain } from "@/components/AskWhoAgain";
 import { trpc } from "@/lib/trpc";
 import { cdnImg } from "@/lib/utils";
 import { AuthDialog } from "@/components/AuthDialog";
@@ -37,7 +38,7 @@ export function MobileMoreMenu({ open: openProp, onClose: onCloseProp }: Props =
   const tint = useSeasonTint();
   const audio = useAudio();
   const guide = useReGenGuide();
-  const { user, isAuthenticated, loading: authLoading } = useAuth();
+  const { user, isAuthenticated, loading: authLoading, answerUnknown, question } = useAuth();
   const { data: userProfile } = trpc.userProfiles.getMe.useQuery(undefined, {
     enabled: !!user && isAuthenticated,
     staleTime: 300_000,
@@ -116,7 +117,7 @@ export function MobileMoreMenu({ open: openProp, onClose: onCloseProp }: Props =
           <X className="w-5 h-5" />
         </button>
 
-        {/* Auth control: avatar (signed in) or Sign In button (signed out) */}
+        {/* Auth control: avatar (signed in), Sign In button (signed out), or a way to ask again */}
         <div className="absolute top-4 right-4 z-10">
           {authLoading ? (
             <div className="w-10 h-10 rounded-full bg-[#7dd87d]/20 animate-pulse" />
@@ -142,6 +143,14 @@ export function MobileMoreMenu({ open: openProp, onClose: onCloseProp }: Props =
                 {user.name?.charAt(0).toUpperCase() ?? "U"}
               </div>
             </Link>
+          ) : answerUnknown ? (
+            <AskWhoAgain
+              question={question}
+              className="flex items-center gap-1.5 bg-[#0d2818]/90 text-white hover:bg-[#0d2818] font-bold rounded-full px-4 py-2 text-sm shadow-lg transition-colors"
+              style={{ fontFamily: "var(--font-accent)" }}
+            >
+              {(_words, short) => <><User className="w-4 h-4" />{short}</>}
+            </AskWhoAgain>
           ) : (
             <button
               onClick={() => setAuthDialogOpen(true)}

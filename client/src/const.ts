@@ -1,4 +1,4 @@
-import { normalizeReturnTo } from "@shared/oauthReturnTo";
+import { CHURCH_ORIGIN, CHURCH_PATH_BASE, normalizeReturnTo } from "@shared/oauthReturnTo";
 export { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
 
 /**
@@ -12,11 +12,21 @@ export { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
  * during the OAuth hop.
  */
 function withReturnTo(base: string, returnTo?: string | null): string {
-  const target = resolveReturnTo(returnTo);
+  const target = fromThisSite(returnTo, resolveReturnTo(returnTo));
   if (!target) return base;
   const url = new URL(base, window.location.origin);
   url.searchParams.set("returnTo", target);
   return url.pathname + url.search;
+}
+
+/**
+ * On the church's site every path is the church's, and sign-in comes back to
+ * regencivics.earth, so the path says so (CHURCH_PATH_BASE). With no page named,
+ * the church's home. An explicit null still carries nothing.
+ */
+function fromThisSite(asked: string | null | undefined, target: string | null): string | null {
+  if (asked === null || typeof window === "undefined" || window.location.origin !== CHURCH_ORIGIN) return target;
+  return normalizeReturnTo(CHURCH_PATH_BASE + (target ?? "/"));
 }
 
 function resolveReturnTo(returnTo?: string | null): string | null {

@@ -13,7 +13,6 @@ import { HeroPageLoader } from "@/components/HeroPageLoader";
 import { PageWrapper } from "@/components/PageWrapper";
 import PageBackground from "@/components/PageBackground";
 import { SEO, pageSEO } from "@/components/SEO";
-import { JsonLD, schemas } from "@/components/JsonLD";
 import { BannerDisplay } from "@/components/BannerDisplay";
 import { ImagePreloader } from "@/components/ImagePreloader";
 import { ProgressiveOnboarding } from "@/components/ProgressiveOnboarding";
@@ -58,9 +57,6 @@ export function HomeFrame({ loading, children }: { loading: boolean; children: R
       ]}
     >
       <SEO {...pageSEO.home} breadcrumbs={[{ name: "Home", url: "/" }]} />
-      {/* Brand entity structured data for search (Organization + WebSite). */}
-      <JsonLD data={schemas.organization()} />
-      <JsonLD data={schemas.website()} />
 
       {/* Editable Banner */}
       <BannerDisplay bannerKey="main-banner" />

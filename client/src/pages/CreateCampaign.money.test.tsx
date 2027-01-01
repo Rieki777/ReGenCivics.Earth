@@ -252,7 +252,7 @@ describe("CreateCampaign sends the money choice", () => {
     fireEvent.click(screen.getByRole("button", { name: /Equipment$/ }));
     fireEvent.change(screen.getAllByLabelText("Needed from (optional)")[0], { target: { value: "2026-11-01" } });
     fireEvent.change(screen.getAllByLabelText("Needed until (optional)")[0], { target: { value: "2027-02-28" } });
-    expect(screen.getByText(/^Needed 1 Nov( 2026)? to 28 Feb 2027\. Give or lend\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Needed 1 Nov( 2026)? to 28 Feb( 2027)?\. Give or lend\.$/)).toBeInTheDocument();
     // A role starts on a date, and one is remote.
     fireEvent.click(screen.getByRole("button", { name: /Roles$/ }));
     fireEvent.change(screen.getAllByLabelText("Starts on (optional)")[0], { target: { value: "2026-10-05" } });

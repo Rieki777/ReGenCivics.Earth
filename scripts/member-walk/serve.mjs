@@ -7,7 +7,8 @@
  * and a database on this machine; it refuses any other. Letters go to a small
  * mailbox here instead of the mail service: the mail library takes its address
  * from RESEND_BASE_URL, so the site's own code sends them as it always does
- * and nothing in it knows. stay-home.mjs refuses every other way out.
+ * and nothing in it knows. Files people upload go to storage.mjs the same way.
+ * stay-home.mjs refuses every other way out.
  *
  * The site's pictures live in storage this machine has no key to, so a small
  * door in front of the server fetches them from the live site, which
@@ -24,7 +25,8 @@ import https from "node:https";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { PEOPLE } from "./people.mjs";
-import { BASE, LIVE_SITE, MAIL, OUT, SECRET, madeForWalks } from "./settings.mjs";
+import { BASE, LIVE_SITE, MAIL, OUT, SECRET, STORAGE, madeForWalks } from "./settings.mjs";
+import { fileStorage, storageSettings } from "./storage.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const command = process.argv.slice(2);
@@ -65,10 +67,14 @@ const mailbox = http.createServer((req, res) => {
 });
 await new Promise((r) => mailbox.listen(Number(new URL(MAIL).port), "127.0.0.1", r));
 
+// ── What people upload ──────────────────────────────────────────────────────
+const storage = fileStorage();
+await new Promise((r) => storage.listen(Number(new URL(STORAGE).port), "127.0.0.1", r));
+
 // ── The door ────────────────────────────────────────────────────────────────
 const SERVER_PORT = 3997;
 const door = http.createServer((req, res) => {
-  // Stored pictures come from the live site: there is no storage here. The
+  // Stored pictures come from the live site: the storage here starts empty. The
   // site's own (/img/480/~/..., ADR-98) come from the site under test.
   if (/^\/(api\/img\?|img\/(?!\d+\/~\/))/.test(req.url ?? "")) {
     // Handed over from here, as on the real site. A redirect looked the same to
@@ -110,6 +116,7 @@ const server = spawn(process.execPath, ["--import", pathToFileURL(path.join(here
     JWT_SECRET: SECRET,
     RESEND_API_KEY: "re_member_walk",
     RESEND_BASE_URL: MAIL,
+    ...storageSettings(STORAGE),
     STARTUP_EMAIL_LIMIT: "500",
     EMAIL_RATE_LIMIT_PER_HOUR: "1000",
     OWNER_USER_ID: String(PEOPLE.admin.id),
@@ -137,6 +144,7 @@ const code = await new Promise((r) => child.on("exit", (c) => r(c ?? 1)));
 stopped = true;
 server.kill();
 mailbox.close();
+storage.close();
 door.close();
 fs.writeFileSync(path.join(OUT, "letters.json"), JSON.stringify(letters.map(({ html, ...l }) => l), null, 2));
 console.log(`${letters.length} letter(s) stayed in the mailbox here.`);

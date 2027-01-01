@@ -138,7 +138,8 @@ describe.each(FAMILIES)("$family", ({ real, madeUp, noRoute }) => {
   });
 
   it("gives a made-up one the whole answer an unknown route gets", async () => {
-    for (const headers of [{}, { "user-agent": CRAWLER }, BROWSER]) {
+    const readers: Record<string, string>[] = [{}, { "user-agent": CRAWLER }, BROWSER];
+    for (const headers of readers) {
       const unknownRoute = await get(noRoute, headers);
       expect(unknownRoute.status).toBe(404);
       expect(unknownRoute.body).toContain(`<link rel="canonical" href="${SITE}"`);

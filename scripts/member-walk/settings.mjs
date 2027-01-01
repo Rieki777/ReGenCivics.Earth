@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 
 export const BASE = "http://localhost:3999";
 export const MAIL = "http://127.0.0.1:3998";
+/** What people upload (storage.mjs). */
+export const STORAGE = "http://127.0.0.1:3996";
 /** Signs the walk's own sessions. It protects nothing: the site it opens lives for one run. */
 export const SECRET = process.env.JWT_SECRET || "ci-test-secret";
 export const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), "out");

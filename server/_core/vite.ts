@@ -11,7 +11,7 @@ import { fileURLToPath } from "url";
 import { createServer as createViteServer } from "vite";
 import viteConfig from "../../vite.config";
 import { resolveCrawlerContent, escapeHtml, wrapForInjection, type CrawlerContent } from "./crawler-content";
-import { isCoreHost, isCorePage, getCorePageContent } from "./core-crawler";
+import { isCoreErrand, isCoreHost, isCorePage, getCorePageContent } from "./core-crawler";
 import { applyUpShell, getUpPageContent, UP_OG_IMAGE } from "./up-crawler";
 import { upUpgradeShare } from "../lib/upUpgradeShare";
 import { startUpWords, upWordsForPage } from "../lib/upWords";
@@ -704,8 +704,9 @@ export function serveStatic(app: Express, buildDir?: string) {
       description: meta.description,
       canonical: pageCanonical,
       ogImage,
-      // Only a page the app itself keeps out of search sets this.
-      robots: crawlerContent?.robots,
+      // Only a page the app itself keeps out of search sets this, and the
+      // church's two pages that are nobody's to find.
+      robots: onCoreHost && isCoreErrand(reqPath) ? "noindex, follow" : crawlerContent?.robots,
     });
 
     // Inject crawler content: JSON-LD into <head>, prose before <div id="root">
