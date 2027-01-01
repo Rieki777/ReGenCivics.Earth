@@ -28,6 +28,7 @@
  */
 import { z } from "zod";
 import { intakeStatus, type IntakeStatus } from "./applicationWindow";
+import { CUSTOM_GAME_PRICE } from "./customGamePrice";
 import { stripHiddenText } from "./hiddenText";
 
 /** Hosting never depends on giving. A test pins this; changing it is a Legal question first. */
@@ -329,11 +330,11 @@ export const VILLAGE_OS_OFFER = {
     title: "A custom build with our team",
     tag: "A paid build",
     /** At a glance. The milestone sentence stays in lines. */
-    priceBadge: "A paid build, $20,000",
+    priceBadge: `A paid build, ${CUSTOM_GAME_PRICE}`,
     blurb: CUSTOM_CONTRACT_LINE,
     lines: [
       "For a project that wants its Game designed and built with the core team over a season.",
-      "It is a $20,000 build, paid in milestones. You own the result completely.",
+      `It is a ${CUSTOM_GAME_PRICE} build, paid in milestones. You own the result completely.`,
     ],
   } satisfies OfferCard,
   customButton: "See custom builds",

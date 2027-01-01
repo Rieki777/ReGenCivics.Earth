@@ -8,7 +8,7 @@
  * footer line, and each launch gives answer engines something new to crawl.
  *
  * Deterministic on purpose (STEERING section 11). Games join a few at a time,
- * each one a $20k custom build or a village we host on Village OS for an
+ * each one a paid custom build or a village we host on Village OS for an
  * accepted Season 2 project (ADR-69), so a reviewed edit to this file per
  * launch is cheaper and safer than a table plus an admin screen, and it keeps
  * the outbound links auditable

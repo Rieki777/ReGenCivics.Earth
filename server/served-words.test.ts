@@ -57,7 +57,7 @@ const words = (c: CrawlerContent | null) => c?.bodyHtml.match(/<div id="__crawle
 
 /** Every address this file speaks of. */
 const ADDRESSES = [
-  "/game", "/quest", "/governance", "/assembly", "/tokenomics", "/bionomics", "/glossary", "/land", "/apply", "/team", "/tools",
+  "/", "/game", "/quest", "/governance", "/assembly", "/tokenomics", "/bionomics", "/glossary", "/land", "/apply", "/team", "/tools",
   "/heal-the-land", "/ally", "/marketplace", "/custom-games", "/calculator", "/community", "/connect", "/ship", "/ship/terms",
 ] as const;
 type Address = (typeof ADDRESSES)[number];
@@ -205,6 +205,7 @@ describe("entries that lost a sentence and quote none", () => {
 
 /** What each entry said before, which its page does not say. */
 const GONE: [Address, RegExp[]][] = [
+  ["/", [/Founded in/i, /We run a/, /back land projects through/i, /restoration projects/i, /for any amount/i, /earn \$ReGen/i]],
   ["/game", [/accept quests/i, /peer review/i, /social proof/i, /future earnings/i]],
   ["/quest", [/peers verify/i, /submit evidence/i, /proof required/i]],
   ["/governance", [/rooted in land/i, /machine governance pipeline/i, /recorded on chain/i, /Members raise proposals/]],
@@ -220,7 +221,7 @@ const GONE: [Address, RegExp[]][] = [
   ["/connect", [/Finance the Renaissance/, /fund or institution/i]],
   ["/ally", [/searching for clients/i, /href="\/network"/]],
   ["/marketplace", [/People share what/]],
-  ["/custom-games", [/the route in for projects/i, /games already in the network/i, /\$\s?\d|20,000/]],
+  ["/custom-games", [/the route in for projects/i, /games already in the network/i]],
   ["/calculator", [/a proposal is submitted/i]],
   ["/community", [/find <a href="\/community\/seeking-team">people seeking teams<\/a>, or/]],
   ["/ship", [/10%/, /community ownership/i, /buys her back/i]],
