@@ -13,12 +13,7 @@ import { AnimatedSection } from "@/components/AnimatedSection";
 import { SEO } from "@/components/SEO";
 import { PageWrapper } from "@/components/PageWrapper";
 import { trpc } from "@/lib/trpc";
-
-const SEASON_DESCRIPTIONS: Record<string, string> = {
-  "Season 2": "13 weeks of hands-on incubation for regenerative land projects. Each episode builds on the last, covering governance, finance, community building, and more.",
-  "Season 1": "The first cohort of ReGen Civics. Where it all started.",
-  "Open": "Open community sessions, launch events, and other gatherings outside the seasonal calendar.",
-};
+import { SEASON_DESCRIPTIONS } from "@shared/eventSeries";
 
 export default function EventSeries() {
   const [, params] = useRoute("/series/:season");

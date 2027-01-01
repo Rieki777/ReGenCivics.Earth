@@ -10,7 +10,8 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { createServer as createViteServer } from "vite";
 import viteConfig from "../../vite.config";
-import { resolveCrawlerContent, escapeHtml, wrapForInjection, type CrawlerContent } from "./crawler-content";
+import { resolveCrawlerContent, wrapForInjection, type CrawlerContent } from "./crawler-content";
+import { escapeHtml, keepBraces, keepJsonBraces, pageWords, pageWordsOn } from "./page-words";
 import { isCoreErrand, isCoreHost, isCorePage, getCorePageContent } from "./core-crawler";
 import { applyUpShell, getUpPageContent, UP_OG_IMAGE, withoutShellJsonLd } from "./up-crawler";
 import { upUpgradeShare } from "../lib/upUpgradeShare";
@@ -20,6 +21,7 @@ import { withFirstSign } from "./first-sign";
 import { isReader } from "./readers";
 import { withLimit } from "../lib/timeLimit";
 import { recordStanding, type RecordStanding } from "../lib/recordExists";
+import { pageHead } from "../lib/pageHead";
 import { hubFirstPaintHeadScript, hubFirstPaintHtml, startAppAfterFirstPaint } from "./hub-first-paint";
 import { COOKIE_NAME } from "@shared/const";
 import { isBareRoute } from "@shared/bareRoutes";
@@ -55,7 +57,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
  * Everything interpolated here is escaped now, element text and attribute
  * values alike. `canonical` and `ogImage` are server-built from BASE_URL and a
  * matched numeric id, never from user text, but they get the same treatment so
- * there is no "which of these is safe" question to get wrong later.
+ * there is no "which of these is safe" question to get wrong later. A
+ * "{{" in a value stays text too (page-words.ts).
  *
  * `robots` is given only for a page the app itself keeps out of search (its
  * SEO component writes "noindex, nofollow" once the page loads). The shell
@@ -68,10 +71,11 @@ export function injectMetaTags(
   shell: string,
   meta: { title: string; description: string; canonical: string; ogImage: string; robots?: string },
 ): string {
-  const title = escapeHtml(meta.title);
-  const desc = escapeHtml(meta.description);
-  const canonical = escapeHtml(meta.canonical);
-  const ogImage = escapeHtml(meta.ogImage);
+  const asText = (value: string) => keepBraces(escapeHtml(value));
+  const title = asText(meta.title);
+  const desc = asText(meta.description);
+  const canonical = asText(meta.canonical);
+  const ogImage = asText(meta.ogImage);
   const robots = meta.robots ? escapeHtml(meta.robots) : null;
 
   // Non-global replaces on purpose: the shell carries exactly one of each tag
@@ -118,7 +122,7 @@ export function injectMetaTags(
  *
  * JSON-LD carries the same kind of text. JSON.stringify leaves "<" alone, so a
  * "</script>" in it would close the element early; "<" becomes its JSON escape,
- * which parses to the same string.
+ * which parses to the same string, and so does a "{{" (page-words.ts).
  */
 export function injectCrawlerContent(
   html: string,
@@ -126,7 +130,7 @@ export function injectCrawlerContent(
 ): string {
   let out = html;
   if (content.jsonld) {
-    const ld = JSON.stringify(content.jsonld).replace(/</g, "\\u003c");
+    const ld = keepJsonBraces(JSON.stringify(content.jsonld).replace(/</g, "\\u003c"));
     out = out.replace(
       /<\/head>/i,
       () => `<script type="application/ld+json">${ld}</script></head>`,
@@ -373,7 +377,6 @@ export function serveStatic(app: Express, buildDir?: string) {
     "/fund":        { title: `${COOP.name}: ${COOP.statusLabel}`, description: COOP.statementShort, image: `${BASE_URL}/og/fund.jpg` },
     "/game":        { title: "The Infinite Game: ReGen Civics", description: "A real-world game for the ReGenerative Renaissance. Complete quests, earn $ReGen tokens, and help build the world we all want to live in.", image: `${BASE_URL}/og/game.jpg` },
     "/quest":       { title: "Quests: ReGen Civics", description: "Rites of passage, seasonal practices, and community challenges. Complete quests, earn tokens, and deepen your regenerative path.", image: `${BASE_URL}/og/quest.jpg` },
-    // Also what /bounties/:id shows, by prefix.
     "/bounties":    BOUNTIES_META,
     "/schedule":    { title: "Events & Sessions: ReGen Civics", description: "ReGen Civics community sessions: the dates of any ahead, and recordings of past ones, free to watch.", image: `${BASE_URL}/og/schedule.jpg` },
     "/community":   { title: "Community: ReGen Civics", description: "A growing network of regenerators, land projects, and organizations building the ReGenerative Renaissance together.", image: `${BASE_URL}/og/community.jpg` },
@@ -381,7 +384,7 @@ export function serveStatic(app: Express, buildDir?: string) {
     "/map":         { title: "Regenerative Land Map: ReGen Civics", description: "Explore a living map of regenerative land projects and organizations across the globe.", image: `${BASE_URL}/og/map.jpg` },
     "/opportunity": { title: `The ${COOP.treasuryLabel}: ${COOP.name} | ReGen Civics`, description: COOP.statementShort, image: `${BASE_URL}/og/opportunity.jpg` },
     "/blog":        { title: "Blog: ReGen Civics", description: "Insights, stories, and updates from the ReGenerative Renaissance." },
-    "/connect":     { title: "Connect: ReGen Civics", description: "Join the conversation. Find us on WhatsApp, Discord, and beyond.", image: `${BASE_URL}/og/connect.jpg` },
+    "/connect":     { title: "Connect: ReGen Civics", description: "This short form helps us know what types of opportunities to connect with you about, so all our communications are relevant to you.", image: `${BASE_URL}/og/connect.jpg` },
     "/apply":       { title: "Apply: ReGen Civics Incubator", description: "Apply to have your land project supported through the ReGen Civics incubator.", image: `${BASE_URL}/og/apply.jpg` },
     // Alliance Partners, not land projects: its own preview (ADR-73). Longest prefix wins.
     "/apply/alliance": { title: ALLIANCE_SHARE.title, description: ALLIANCE_SHARE.description, image: `${BASE_URL}${ALLIANCE_SHARE.image}` },
@@ -429,8 +432,8 @@ export function serveStatic(app: Express, buildDir?: string) {
     "/investor":    INTEREST_META,
     "/investor/contact": { title: "Partner Contact: ReGen Civics", description: "Get in touch with the ReGen Civics team about partnerships." },
     "/loi":         INTEREST_META,
-    "/tools":       { title: "Regen Civilization Tools Library", description: "Every tool the ReGenerative Renaissance needs. Software, hardware, governance, currency, food systems.", image: `${BASE_URL}/og/tools.jpg` },
-    "/heal-the-land": { title: "Heal the Land, Heal Ourselves | Church of the Regenerative Earth", description: "A community healing ministry offering free food, gardening days, and land residency. For land project sponsors: free Game Building." },
+    "/tools":       { title: "Regen Civilization Tools Library", description: "A curated collection of tools that regenerative land projects and communities actually use.", image: `${BASE_URL}/og/tools.jpg` },
+    "/heal-the-land": { title: "Heal the Land, Heal Ourselves | Church of the Regenerative Earth", description: "By bringing life back to the ecosystems around us, we bring life back into ourselves. Food outreach, gardening days, and land residency through the Church of the Regenerative Earth." },
     "/ship":        { title: "The ReGen Ship: Sail Cascadia, Plant As You Go", description: "Visiting the most beautiful places on earth in reverence and regeneration.", image: `${BASE_URL}/images/ship/ship-zion-redrock-hero.jpg` },
     "/network":     { title: "The Network of Regenerative Games: ReGen Civics", description: "Land projects running their own coordination game, built with ReGen Civics and owned outright by the project." },
     "/custom-games": { title: "Custom Games for Land Projects: ReGen Civics", description: "Your own coordination game: your domain, your brand, your data. Built with ReGen Civics, owned 100% by your project." },
@@ -452,10 +455,9 @@ export function serveStatic(app: Express, buildDir?: string) {
   // Entries that describe one page and are not passed down to the pages under
   // it. A week's live board, a play and the form to submit one each set a
   // title and a description of their own once they have loaded, and the
-  // parent's words are about the parent. Until those pages have a head of
-  // their own here they keep the general one, as they did before the four
-  // entries above were added, and each of the four titles is carried by one
-  // page.
+  // parent's words are about the parent. Theirs are in shared/pageHeads.ts
+  // with every other page that has no entry above, and the page handler below
+  // puts them over whatever the address inherits here.
   const OWN_PAGE_ONLY = new Set(["/season2", "/season-schedule", "/showcase", "/plays"]);
 
   let indexHtmlCache: string | null = null;
@@ -543,10 +545,10 @@ export function serveStatic(app: Express, buildDir?: string) {
     //
     // Layer 2, identity: for a route space where we know the complete set of
     // valid values, is this particular one real? /learn is answered here, and
-    // the other spaces the code knows by server/lib/recordExists.ts, asked
-    // below beside the page's words. /campaign/:id and /community/post/:id are
-    // not judged, because only the database knows, which is why the layers are
-    // separate: layer 1 would otherwise need a list of every id in the system.
+    // every other space by server/lib/recordExists.ts, asked below beside the
+    // page's words: some by a list in the code, and the ones only the database
+    // knows, such as /community/post/:id, by one question to it. The layers
+    // are separate because layer 1 asks nothing of anybody.
     //
     // The reserved-slug redirect in index.ts runs before this and 301s
     // /learn/regenerative-economics, so anything still arriving with a /learn/
@@ -596,7 +598,11 @@ export function serveStatic(app: Express, buildDir?: string) {
     // may open what others cannot see. The question is asked below, where the
     // hub's words are, so it is never about a page of United Planet's or the
     // church's.
-    const judged = !hasSession && !unknownRoute && !unknownLearnSlug && !notFoundScreen;
+    // Nor is an article's hidden preview judged: its owner reads it by the
+    // token in the address (blog.getPublished).
+    const isPreview = reqPath.startsWith("/blog/")
+      && new URLSearchParams(_req.originalUrl.split("?").slice(1).join("?")).has("preview");
+    const judged = !hasSession && !unknownRoute && !unknownLearnSlug && !notFoundScreen && !isPreview;
 
     // Dynamic OG images for content pages
     let ogImage = meta.image ?? DEFAULT_META.image;
@@ -664,9 +670,22 @@ export function serveStatic(app: Express, buildDir?: string) {
       ]);
     }
     const missingRecord = standing === "missing";
-    // A missing record gets the answer an unknown route gets, with no words of a record.
-    if (missingRecord) crawlerContent = null;
+    // A missing record gets the answer an unknown route gets, with no words of
+    // a record, and no card that carries its number or key.
+    if (missingRecord) {
+      crawlerContent = null;
+      ogImage = meta.image ?? DEFAULT_META.image;
+    }
     const isNotFound = unknownRoute || unknownLearnSlug || notFoundScreen || missingRecord;
+
+    // A page with a head of its own (shared/pageHeads.ts) answers with that in
+    // place of the one its address inherited above. An address with no page
+    // behind it keeps the inherited one.
+    const ownHead = upPath === null && !onCoreHost && !isNotFound ? pageHead(reqPath) : null;
+    if (ownHead) {
+      meta = { ...meta, title: ownHead.title, description: ownHead.description };
+      if (ownHead.image) ogImage = `${BASE_URL}${ownHead.image}`;
+    }
 
     // A page that does not exist must not nominate itself as canonical.
     // Unknown Learn slugs point at the hub, which is the real page for that
@@ -731,7 +750,13 @@ export function serveStatic(app: Express, buildDir?: string) {
     const withPicture = first ? shaped.replace("</title>", () => `</title>\n    ${first}`) : shaped;
     // Something to see within a second, where the page itself isn't drawn here.
     const withSign = hub && !hubFirstPaint ? withFirstSign(withPicture, _req, { bare: isBareRoute(reqPath) }) : withPicture;
-    const withContent = crawlerContent ? injectCrawlerContent(withSign, crawlerContent) : withSign;
+    // Words that are the page's own go in the open, for a visitor without a
+    // session (ADR-106, page-words.ts). A browser that runs scripts folds them
+    // until the app takes them away. PAGE_WORDS=off brings the wrapping back.
+    const open = crawlerContent?.words && hub && !isNotFound && !hasSession && !isBareRoute(reqPath) && pageWordsOn()
+      ? { ...crawlerContent, bodyHtml: pageWords(crawlerContent.words) }
+      : crawlerContent;
+    const withContent = open ? injectCrawlerContent(withSign, open) : withSign;
 
     // Per-request CSP nonce substitution. Same applyNonce helper used
     // by the dedicated /offline.html and / handlers above.

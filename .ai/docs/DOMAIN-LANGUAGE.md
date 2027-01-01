@@ -143,7 +143,7 @@ Source of truth for any future edit: `shared/capitals.ts`.
 
 **Voice weight**. How much a vote counts. Computed from RGVoice (Game) or RCVoice (Fund).
 
-**HEIST framework**. The impact measurement frame. Health, Equity, Impact, Sovereignty, Trust. Used in fundraising copy and impact reporting.
+**HEIST framework**. The impact measurement frame: Holistic Ecosystemic Impact and Sustainability Tracking, as `/glossary` gives it (`shared/glossaryTerms.ts`). Used in fundraising copy and impact reporting.
 
 ---
 

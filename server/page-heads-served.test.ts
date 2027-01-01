@@ -7,7 +7,8 @@
  * the site's general card. Each now has its own entry, and this file holds
  * each one to the title and the description its own page sets once it has
  * loaded, read from the page's file. An entry is for its own page: a play, the
- * form to submit one and a week's live board keep the general head.
+ * form to submit one and a week's board have heads of their own
+ * (shared/pageHeads.ts), held by server/own-titles-served.test.ts.
  *
  * It also reads the pages whose words follow the live sessions, as served
  * when the switches cannot be read (there is no database here): they keep
@@ -204,12 +205,13 @@ describe("the four titles", () => {
     }
   });
 
-  it.each(UNDER)("%s, a page under one of them, keeps the general head and does not take its parent's", (path) => {
-    // Each of these sets a title of its own once it has loaded. Until it has
-    // one here too it answers as it did before the four entries were added.
+  it.each(UNDER)("%s, a page under one of them, has its own head and takes neither its parent's nor the home page's", (path) => {
+    const parent = path.startsWith("/plays/") ? "/plays" : "/season2";
     expect(served[path].status).toBe(200);
-    expect(title(served[path].html)).toBe(homeTitle());
-    expect(meta(served[path].html, "name", "description")).toBe(homeDescription());
+    for (const other of [parent, "/"]) {
+      expect(title(served[path].html), other).not.toBe(title(served[other].html));
+      expect(meta(served[path].html, "name", "description"), other).not.toBe(meta(served[other].html, "name", "description"));
+    }
     expect(meta(served[path].html, "property", "og:image")).toBe(meta(served["/"].html, "property", "og:image"));
     expect(served[path].html).toContain(`<link rel="canonical" href="https://regencivics.earth${path}"`);
   });
@@ -221,9 +223,9 @@ describe("the four titles", () => {
     }
   });
 
-  it("an older entry still reaches the pages under it, as /bounties does", () => {
-    expect(title(served["/bounties/12"].html)).toBe(title(served["/bounties"].html));
-    expect(title(served["/bounties"].html)).not.toBe(homeTitle());
+  it("a bounty's page has a title beside the board's", () => {
+    expect(title(served["/bounties/12"].html)).toBe("A bounty: ReGen Civics");
+    expect(title(served["/bounties"].html)).toBe("Bounties: ReGen Civics");
   });
 });
 

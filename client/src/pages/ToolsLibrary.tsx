@@ -104,7 +104,7 @@ export default function ToolsLibrary() {
     <div className="min-h-screen bg-gradient-to-b from-[#0d2818] via-[#1a472a] to-[#0d2818]">
       <SEO
         title="Tools Library | ReGen Civics"
-        description="Browse regenerative tools for land management, governance, finance, and community building. Find the right tools for your project."
+        description="A curated collection of tools that regenerative land projects and communities actually use."
         image="/og/tools.webp"
         url="/tools"
       />

@@ -8,10 +8,15 @@
  * (scripts/prerender-blog.mjs): content lives in a <noscript> block plus an
  * off-screen aria-hidden div injected before <div id="root">. Humans get the
  * React app; crawlers get the prose. Same HTML for everyone, so no cloaking.
+ * The Learn pages also give their words without that wrapping, and the page
+ * handler puts those in the open (page-words.ts, ADR-106).
  *
- * Six content sources:
+ * Seven content sources:
  *   1. PAGE_CONTENT: hand-written prose for stable marketing/info routes.
- *      Keep in sync with the live page copy when pages change substantially.
+ *      The page is the source. A sentence a page shows is imported from the
+ *      module the page reads, or stands in page-quotes.ts with the file it was
+ *      copied from, and server/served-words.test.ts fails when the page has
+ *      moved on without it.
  *      A fixed entry says nothing about live sessions.
  *   2. Learn hub articles: rendered from shared/learnContent, the same
  *      module the React page reads, so the crawler HTML and the human page
@@ -44,10 +49,18 @@
  *   6. /map, in crawler-map.ts: each accepted land project by name and place,
  *      with a link to its own page, from the rows of the public project list
  *      (GET /api/federation/projects.json).
+ *   7. Lists from rows: /campaigns, /bounties, /community/guidelines, /tools
+ *      and /assembly, each kept ten minutes. The last three keep their fixed
+ *      words when the database does not answer, and say nothing of the rows.
  */
 import * as db from "../db";
 import { jsonLdAuthor, landProjectTeamAttribution, TEAM_USER_NAME } from "../lib/team-user";
 import { COOP, COOP_LINEAGE_HEADING } from "../../shared/fund";
+import { CONNECT_CARDS } from "../../shared/connectPaths";
+import { automaticStopLine, signOffLine, tierLine, tierMeaning, waitingPeriodLine, type EvolutionSettings } from "../../shared/evolutionWords";
+import { GLOSSARY_TERMS } from "../../shared/glossaryTerms";
+import { pageCopy } from "../../client/src/data/pageCopy";
+import { PAGE_WORDS, type PageQuote } from "./page-quotes";
 import { NEEDS_SECTION, SITE_TAGLINE } from "../../shared/siteCopy";
 import { CROWDPOOLING_WORDING } from "../lib/content-canon";
 import { HOW_A_BOUNTY_STARTS, QUESTS_MEANWHILE, WHAT_A_BOUNTY_IS } from "../../shared/bountyCopy";
@@ -90,26 +103,15 @@ import {
   servedLinesWithoutCode,
   type NotEligibleCopy,
 } from "../../shared/villageOsOffer";
-import {
-  LEARN_ARTICLES,
-  getLearnArticle,
-  parseInline,
-  stripInline,
-  type LearnArticle,
-  type LearnSection,
-} from "@shared/learnContent";
+import { LEARN_ARTICLES, getLearnArticle, stripInline, type LearnArticle } from "@shared/learnContent";
 import { ORG_REF, WEBSITE_REF } from "@shared/entities";
 import { CONNECT_NOTE } from "@shared/machinePages";
+import { learnArticleWords, learnIndexWords } from "./learn-words";
+import { escapeHtml, keepBraces } from "./page-words";
+
+export { escapeHtml };
 
 const SITE = "https://regencivics.earth";
-
-export function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
 
 // Plain text / light markdown to paragraphs. Forum content is user text;
 // escape everything, then restore simple paragraph structure.
@@ -124,6 +126,11 @@ export type CrawlerContent = {
   title?: string;
   description?: string;
   bodyHtml: string;
+  /**
+   * The same words without the wrapping, on a page whose words are the page's
+   * own. A visitor without a session is served them in the open (page-words.ts).
+   */
+  words?: string;
   jsonld?: object;
   /**
    * The page's canonical path when it differs from the request path. A
@@ -143,7 +150,8 @@ export type CrawlerContent = {
 // Wrap content the same way the blog prerender does: visible to no-JS
 // crawlers via <noscript>, present in the DOM for HTML-fetching bots via
 // the off-screen div, invisible to humans once React mounts.
-export function wrapForInjection(innerHtml: string): string {
+export function wrapForInjection(words: string): string {
+  const innerHtml = keepBraces(words);
   return `
     <noscript>${innerHtml}</noscript>
     <div id="__crawler_content__" style="position:absolute;left:-99999px;top:auto;width:1px;height:1px;overflow:hidden;" aria-hidden="true">${innerHtml}</div>
@@ -222,6 +230,47 @@ export const NETWORK_PAGE_WORDS = {
   intakeLink: "Start the intake",
 } as const;
 
+/** A page's own sentence (page-quotes.ts), as it goes into the words. */
+function quoted(quote: PageQuote): string {
+  return escapeHtml(quote.text);
+}
+
+/**
+ * /glossary: the terms served, in this order, each with the definition the
+ * page brings along (shared/glossaryTerms.ts). A name that is not in that list
+ * fails when this module loads. The page also reads the terms the community has
+ * approved, and one of those replaces a built-in term of the same name. These
+ * words do not read them.
+ */
+const SERVED_GLOSSARY: { term: string; definition: string; url?: string }[] = [
+  "ReGenerative Renaissance",
+  "Infinite Game",
+  "Ecovillage",
+  "Bioregion",
+  "HEIST Framework",
+  "9 Forms of Capital",
+  "Health Capital",
+  "Crowd-Pooling",
+  "Quest",
+  "Hypha DAO",
+  "Base Blockchain",
+].map((name) => {
+  const entry = GLOSSARY_TERMS.find((e) => e.term === name);
+  if (!entry) throw new Error(`/glossary no longer has the term ${name}`);
+  // Two terms have an article of their own on this site, and the page links it.
+  const article = entry.relatedLink?.startsWith("/learn/") ? entry.relatedLink : undefined;
+  return { term: entry.term, definition: entry.definition, url: article && `${SITE}${article}` };
+});
+
+/** Three terms the page does not have yet. */
+const MORE_GLOSSARY: { term: string; definition: string; url?: string }[] = [
+  { term: "Intentional community", definition: "A group of people who choose to live together or share resources around common values, spanning ecovillages, cohousing, land cooperatives, and community land trusts." },
+  { term: "Regenerative finance (ReFi)", definition: "Financial systems designed to fund the restoration of ecosystems and communities." },
+  { term: "Regenerative ikigai", definition: "The intersection of what you love, what you are good at, what the world needs, and what you can be paid for, applied to planetary restoration." },
+];
+
+const GLOSSARY = [...SERVED_GLOSSARY, ...MORE_GLOSSARY];
+
 const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
   "/": {
     html: `
@@ -273,12 +322,11 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
         <p>Unlike finite games played to win, infinite games are played to continue playing. We design systems for lasting positive impact that compounds across generations.</p>
         <h2>How to play</h2>
         <ul>
-          <li>Browse the <a href="/quest">quest board</a> and accept quests that match your interests and skills.</li>
+          <li>Browse the <a href="/quest">quest board</a>. ${quoted(PAGE_WORDS["/game"].anyOrder)}.</li>
           <li>Complete the actions and submit proof: photos, stories, data.</li>
-          <li>Receive peer review and gratitude from the community.</li>
-          <li>Earn tokens when your work is verified.</li>
         </ul>
-        <p>Gratitude is tracked as a form of social proof: when someone thanks a contributor, that raises their reputation and future earnings. See <a href="/tokenomics">tokenomics</a>, <a href="/game-mechanics">game mechanics</a>, and <a href="/bounties">the bounties marketplace</a>.</p>
+        <p>${escapeHtml(QUESTS_MEANWHILE)}</p>
+        <p>See <a href="/tokenomics">tokenomics</a>, <a href="/game-mechanics">game mechanics</a>, and <a href="/bounties">the bounties marketplace</a>.</p>
       </article>
     `,
   },
@@ -289,7 +337,7 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
         <p>${escapeHtml(COOP.statement)}</p>
         <p>${escapeHtml(COOP.whereItStands)} Land projects, people, organizations and funders can <a href="/loi">sign a letter of intent</a> to commit financial capital, for any amount. ${escapeHtml(COOP.loiPromise)}</p>
         <h2>How land projects co-own each other</h2>
-        <p>The cooperative treasury is how land projects and people pool their resources into the network of land projects. The treasury holds a shared stake in the land projects the members choose to back, and every member owns a share of the cooperative, so each land project in the network co-owns a piece of every other one.</p>
+        <p>The cooperative treasury is how land projects and people pool their resources into the network of land projects. The treasury would hold a shared stake in the land projects the members choose to back, and every member would own a share of the cooperative, so each land project in the network would co-own a piece of every other one.</p>
         <h2>How the treasury would be used</h2>
         <p>The proposed split is 60% to shared stakes in operating land projects, 30% to the alliance organizations that build what land projects need, and 10% to young companies building tools for the transition. The founding members set the real split. Land projects are chosen through a first look, a site visit, a financial review, an impact check, a council review and a member vote, one member one vote.</p>
         <h2>${escapeHtml(COOP_LINEAGE_HEADING)}</h2>
@@ -305,9 +353,9 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
   "/governance": {
     html: `
       <article>
-        <h1>Governance: voice rooted in land and contribution</h1>
-        <p>ReGen Civics uses voice-based governance: decision power in the Game flows from verified contribution. RGVoice is the Game's governance token. It governs the ReGen Game (quests, community, game economics), and it is earned through participation, never purchased. Decisions run through the Hypha DAO framework on the Base network, so they are recorded on chain. ${escapeHtml(COOP.coopTokens.rcvoice)}</p>
-        <p>Members raise proposals, the community deliberates in the <a href="/community">forum</a>, and ratified decisions execute through our machine governance pipeline. Anyone can review <a href="/proposals">community proposals</a> or the live <a href="/assembly">assembly</a>. The result is governance that stays accountable to the people doing the regenerative work and to the land itself.</p>
+        <h1>${quoted(PAGE_WORDS["/governance"].heading)}</h1>
+        <p>ReGen Civics uses voice-based governance: decision power in the Game flows from verified contribution. RGVoice is the Game's governance token. It governs the ReGen Game (quests, community, game economics), and it is earned through participation, never purchased. ${quoted(PAGE_WORDS["/governance"].whereVotesHappen)} ${escapeHtml(COOP.coopTokens.rcvoice)}</p>
+        <p>${quoted(PAGE_WORDS["/governance"].proposals)} Anyone can read the proposals in <a href="/assembly">the Assembly</a> and the conversations in <a href="/community">the forum</a>. The result is governance that stays accountable to the people doing the regenerative work and to the land itself.</p>
       </article>
     `,
   },
@@ -317,12 +365,12 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
         <h1>Tokenomics: the four ReGen Civics tokens</h1>
         <p>ReGen Civics has four tokens. Two belong to the Game and are in use today. Two come from the earlier fund design. ${escapeHtml(COOP.tokensNote)}</p>
         <ul>
-          <li><strong>$ReGen</strong>: tracks contributions in the ReGen Game. Earned through quests, bounties, and verified regenerative work.</li>
+          <li><strong>$ReGen</strong>: tracks contributions in the ReGen Game. ${quoted(PAGE_WORDS["/tokenomics"].regenEarned)}.</li>
           <li><strong>RGVoice</strong>: governance voice in the ReGen Game. Earned through participation, never purchased.</li>
           <li><strong>$RCivics</strong>: ${escapeHtml(COOP.coopTokens.rcivics)}</li>
           <li><strong>RCVoice</strong>: ${escapeHtml(COOP.coopTokens.rcvoice)}</li>
         </ul>
-        <p>Tokens operate on the Base network (Coinbase's L2) via the Hypha DAO framework, keeping fees minimal. Contributions are recorded in an append-only ledger, and private balances bridge one way to public on-chain tokens through a claim process. See the <a href="/game">game</a>, <a href="/governance">governance</a>, and <a href="/bionomics">bionomics</a> for how the Game's tokens work.</p>
+        <p>${quoted(PAGE_WORDS["/tokenomics"].recorded)} ${quoted(PAGE_WORDS["/tokenomics"].onHypha)} See the <a href="/game">game</a>, <a href="/governance">governance</a>, and <a href="/bionomics">bionomics</a> for how the Game's tokens work.</p>
       </article>
     `,
   },
@@ -330,8 +378,10 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
     html: `
       <article>
         <h1>Bionomics: an economy modelled on living systems</h1>
-        <p>Bionomics is our name for an economic system that works the way ecosystems work: value flows in cycles, waste becomes food, diversity creates resilience, and health compounds. In practice this means contribution scores, gratitude tokens, seasonal harvests, and bioregional value flows that reward work which heals land and community rather than extracts from them.</p>
-        <p>We measure success across nine forms of capital: financial, social, intellectual, material, living, cultural, spiritual, experiential, and health. The first eight are Ethan Roland and Gregory Landua's 8 Forms of Capital. The ninth, health capital, is ours: body vitality, wellness, movement, rest, and care, which the original eight have no place for. Money is one form of wealth among nine, and our accounting reflects that. See <a href="/learn/nine-forms-of-capital">the nine forms of capital</a>, <a href="/tokenomics">tokenomics</a> for the token mechanics, and <a href="/glossary">the glossary</a> for the full vocabulary.</p>
+        <p>Bionomics is our name for an economic system that works the way ecosystems work: value flows in cycles, waste becomes food, diversity creates resilience, and health compounds.</p>
+        <p>${quoted(PAGE_WORDS["/bionomics"].fourReturns)}</p>
+        <p>${quoted(PAGE_WORDS["/bionomics"].vouchersAhead)}</p>
+        <p>See <a href="/learn/nine-forms-of-capital">the nine forms of capital</a>, <a href="/tokenomics">tokenomics</a> for the token mechanics, and <a href="/glossary">the glossary</a> for the full vocabulary.</p>
       </article>
     `,
   },
@@ -339,18 +389,10 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
     html: `
       <article>
         <h1>Glossary: the vocabulary of the Regenerative Renaissance</h1>
-        <p><strong>Regenerative Renaissance:</strong> a cultural and economic shift where human systems work with natural systems. Where sustainability maintains the status quo, regeneration actively rebuilds and restores degraded ecosystems, communities, and economies.</p>
-        <p><strong>Infinite Game:</strong> a game played to continue playing rather than to win. ReGen Civics designs its game, tools, and governance for impact that compounds across generations.</p>
-        <p><strong>Ecovillage:</strong> an intentional community designed around ecological regeneration, shared governance, and local economy, typically on rural land with food production and shared infrastructure.</p>
-        <p><strong>Intentional community:</strong> a group of people who choose to live together or share resources around common values, spanning ecovillages, cohousing, land cooperatives, and community land trusts.</p>
-        <p><strong>Bioregion:</strong> a geographic area defined by natural boundaries such as watersheds and ecosystems rather than political lines. Bioregionalism organizes economy and governance at this scale.</p>
-        <p><strong>Regenerative finance (ReFi):</strong> financial systems designed to fund the restoration of ecosystems and communities.</p>
-        <p><strong>HEIST framework:</strong> Holistic Ecosystemic Impact and Sustainability Toolkit, our method for evaluating land projects across whole systems, interconnections, measurable outcomes, and long-term viability.</p>
-        <p><strong>Nine forms of capital:</strong> financial, social, intellectual, material, living, cultural, spiritual, experiential, and health. The first eight come from Ethan Roland and Gregory Landua's 8 Forms of Capital (2011). ReGen Civics added health capital, meaning body vitality, wellness, movement, rest, and care. See <a href="/learn/nine-forms-of-capital">why we added a ninth</a>.</p>
-        <p><strong>Crowdpooling:</strong> ${escapeHtml(CROWDPOOLING)}</p>
-        <p><strong>Quest:</strong> a structured action producing measurable regenerative impact, completed by players, verified by peers, and rewarded in $ReGen tokens.</p>
-        <p><strong>Gratitude economy:</strong> a system where thanks is tracked as social proof, raising the reputation and future earnings of contributors.</p>
-        <p><strong>Regenerative ikigai:</strong> the intersection of what you love, what you are good at, what the world needs, and what you can be paid for, applied to planetary restoration.</p>
+        ${GLOSSARY.map((g) => {
+          const more = g.url ? ` <a href="${g.url.slice(SITE.length)}">Read more</a>.` : "";
+          return `<p><strong>${escapeHtml(g.term)}:</strong> ${escapeHtml(g.definition)}${more}</p>`;
+        }).join("\n        ")}
       </article>
     `,
     jsonld: {
@@ -358,51 +400,27 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
       "@type": "DefinedTermSet",
       name: "ReGen Civics Glossary",
       url: `${SITE}/glossary`,
-      hasDefinedTerm: [
-        { "@type": "DefinedTerm", name: "Regenerative Renaissance", description: "A cultural and economic shift where human systems work with natural systems, actively rebuilding and restoring degraded ecosystems, communities, and economies." },
-        { "@type": "DefinedTerm", name: "Infinite Game", description: "A game played to continue playing rather than to win; systems designed for impact that compounds across generations." },
-        { "@type": "DefinedTerm", name: "Ecovillage", description: "An intentional community designed around ecological regeneration, shared governance, and local economy." },
-        { "@type": "DefinedTerm", name: "Intentional community", description: "A group of people who choose to live together or share resources around common values." },
-        { "@type": "DefinedTerm", name: "Bioregion", description: "A geographic area defined by natural boundaries such as watersheds and ecosystems rather than political lines." },
-        { "@type": "DefinedTerm", name: "Regenerative finance (ReFi)", description: "Financial systems designed to fund the restoration of ecosystems and communities." },
-        { "@type": "DefinedTerm", name: "HEIST framework", description: "Holistic Ecosystemic Impact and Sustainability Toolkit for evaluating regenerative land projects." },
-        { "@type": "DefinedTerm", name: "Nine forms of capital", description: "Financial, social, intellectual, material, living, cultural, spiritual, experiential, and health capital. The first eight are Ethan Roland and Gregory Landua's 8 Forms of Capital; ReGen Civics added health capital, meaning body vitality, wellness, movement, rest, and care.", url: `${SITE}/learn/nine-forms-of-capital` },
-        { "@type": "DefinedTerm", name: "Health capital", description: "The physical and emotional vitality a person holds, and the work that builds it in others: movement, rest, bodywork, nutrition, recovery, and care. The ninth form of capital, added by ReGen Civics to the standard eight.", url: `${SITE}/learn/nine-forms-of-capital` },
-        { "@type": "DefinedTerm", name: "Crowdpooling", description: CROWDPOOLING },
-        { "@type": "DefinedTerm", name: "Quest", description: "A structured action producing measurable regenerative impact, verified by peers and rewarded in tokens." },
-        { "@type": "DefinedTerm", name: "Gratitude economy", description: "A system where thanks is tracked as social proof, raising contributor reputation and earnings." },
-        { "@type": "DefinedTerm", name: "Regenerative ikigai", description: "The intersection of what you love, what you are good at, what the world needs, and what you can be paid for, applied to planetary restoration." },
-      ],
+      hasDefinedTerm: GLOSSARY.map((g) => ({
+        "@type": "DefinedTerm",
+        name: g.term,
+        description: g.definition,
+        ...(g.url ? { url: g.url } : {}),
+      })),
     },
   },
-  "/assembly": {
-    html: `
-      <article>
-        <h1>The Assembly: community governance for the Game</h1>
-        <p>The Assembly is the community-governed space of the ReGen Civics Game. Anyone in the community can raise a proposal, signal where they stand, and help decide what advances to an on-chain vote on <a href="/governance">Hypha on Base</a>.</p>
-        <h2>How a proposal moves</h2>
-        <ul>
-          <li>Forming: the idea gathers signals and a synthesized read of the forum conversation.</li>
-          <li>Last call: a final window for late objections before the vote opens.</li>
-          <li>Deciding: the binding vote runs on Hypha on Base.</li>
-          <li>Record: the full trail of every ratified change stays public: the conversation, the vote, and what changed.</li>
-        </ul>
-        <h2>The Evolution Engine</h2>
-        <p>The Game grows by the hands of the people playing it. When a proposal passes, our own automation can take it from there: build it, ship it, and let the Game evolve. Every machine-built change waits 24 hours in the open before going live, any Steward can pause it in that window, a person signs off on each ship while the system earns trust, and two failed ships in a row pull the machine back a level automatically. The community votes on how much room the machine gets.</p>
-        <p>Walkthrough proposals marked Example show each stage with realistic content. Real decisions live alongside them and in the <a href="/community">community forum</a>. Read <a href="/governance">how governance works</a> or see the <a href="/tokenomics">token model</a> behind voting voice.</p>
-      </article>
-    `,
-  },
+  // No "/assembly" here: what it says of the proposals and of the Evolution
+  // Engine comes from rows, so it is built when it is asked for
+  // (assemblyContent, below).
   "/apply": {
     html: `
       <article>
         <h1>Apply to the ReGen Civics incubator</h1>
-        <p>The incubator (also called the Season 2 accelerator) is a 13-week program for regenerative land projects: ecovillages, farms, restoration projects, and intentional communities that want governance structures, economic design, and a crowdpool launch with their cohort. Season 2 began in September 2026. ${escapeHtml(APPLICATIONS_FIXED)}</p>
+        <p>The incubator is a 13-week program for regenerative land projects: ecovillages, farms, restoration projects, and intentional communities that want governance structures, economic design, and a crowdpool launch with their cohort. Season 2 began in September 2026. ${escapeHtml(APPLICATIONS_FIXED)}</p>
         <h2>What the program covers</h2>
         <ul>
           ${SEASON2_CURRICULUM.map((ep) => `<li>Week ${ep.week}: ${escapeHtml(ep.title)}.</li>`).join("\n          ")}
         </ul>
-        <p><strong>What support do projects get?</strong> Governance frameworks, token economics design, crowdpool preparation, marketing support, legal templates, and access to the alliance network. <strong>Do projects retain ownership?</strong> Yes, always. Read <a href="/seasons">how seasons work</a> and <a href="/blog/how-to-apply-for-season-2">the application guide</a>, then apply on this page.</p>
+        <p><strong>What support do projects get?</strong> Governance frameworks, token economics design, crowdpool preparation, legal templates, and access to the alliance network. <strong>Do projects retain ownership?</strong> Yes, always. Read <a href="/seasons">how seasons work</a> and <a href="/blog/how-to-apply-for-season-2">the application guide</a>, then apply on this page.</p>
       </article>
     `,
   },
@@ -428,8 +446,9 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
     html: `
       <article>
         <h1>Land projects in the ReGen Civics network</h1>
-        <p>ReGen Civics supports regenerative land projects around the world: ecovillages, regenerative farms, agroforestry projects, watershed restoration efforts, and intentional communities, each working to heal soil, water, biodiversity, and community while building a durable local economy.</p>
-        <p>If you have land and want to build community or regenerate it, the incubator exists for exactly that: <a href="/apply">apply for the next season</a>. Explore projects on the <a href="/map">living map</a> or back one through <a href="/crowd-pooling">crowdpooling</a>. ${escapeHtml(CROWDPOOLING)}</p>
+        <p>${quoted(PAGE_WORDS["/land"].design)} ${quoted(PAGE_WORDS["/land"].gather)}</p>
+        <p>ReGen Civics supports regenerative land projects around the world: ${quoted(PAGE_WORDS["/land"].kinds)}, each working to heal soil, water, biodiversity, and community while building a durable local economy.</p>
+        <p>If you have land and want to build community or regenerate it, the incubator exists for exactly that. ${escapeHtml(APPLICATIONS_FIXED)} <a href="/apply">Apply here</a>. Explore projects on the <a href="/map">living map</a>, or see <a href="/crowd-pooling">how crowdpooling works</a>. ${escapeHtml(CROWDPOOLING)}</p>
       </article>
     `,
   },
@@ -452,7 +471,7 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
       <article>
         <h1>The ReGen Civics community</h1>
         <p>The community forum is where regenerators, land projects, and alliance partners coordinate the Regenerative Renaissance: sharing what works on the land, forming teams, asking hard questions about governance and finance, and celebrating completed quests. All discussions are public and readable by anyone; each post serves its full thread content at /community/post/{id}.</p>
-        <p>Browse <a href="/community/members">the member directory</a>, find <a href="/community/seeking-team">people seeking teams</a>, or read <a href="/community/guidelines">the community guidelines</a>. Joining is free: create a profile and start contributing.</p>
+        <p>Browse <a href="/community/members">the member directory</a> or read <a href="/community/guidelines">the community guidelines</a>. Once you sign in, you can also find <a href="/community/seeking-team">people seeking teams</a>. Joining is free: create a profile and start contributing.</p>
       </article>
     `,
   },
@@ -460,7 +479,7 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
     html: `
       <article>
         <h1>The people behind ReGen Civics</h1>
-        <p>ReGen Civics is built by a distributed community of contributors: community builders, developers, land stewards, game designers, and movement catalysts. The project is led by Rye (Rieki Cordon), founder and movement builder, who has spent years building regenerative economic tools since the SEEDS movement. The team works non-hierarchically, coordinating through the same governance and quest systems the platform offers to everyone else.</p>
+        <p>ReGen Civics is built by a distributed community of contributors: community builders, developers, land stewards, game designers, and movement catalysts. ${quoted(PAGE_WORDS["/team"].noFaces)} The team works non-hierarchically, coordinating through the same governance and quest systems the platform offers to everyone else.</p>
       </article>
     `,
   },
@@ -468,25 +487,21 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
     html: `
       <article>
         <h1>Quests: regenerative actions with real rewards</h1>
-        <p>Quests are structured actions that produce measurable regenerative impact: gut health protocols, food forest planting, community building, ecological restoration, knowledge sharing. Each quest describes the actions, the proof required, and the $ReGen token reward. Players submit evidence, peers verify it, and verified work earns tokens and gratitude.</p>
+        ${pageCopy.quest.announcement ? `<p>${escapeHtml(pageCopy.quest.announcement)}</p>` : ""}
+        <p>Quests are structured actions that produce measurable regenerative impact: gut health protocols, food forest planting, community building, ecological restoration, knowledge sharing. ${escapeHtml(QUESTS_MEANWHILE)}</p>
         <p>Quests range from personal healing practices to multi-week land projects. Browse the board, pick what matches your skills and place, and start playing the <a href="/game">Infinite Game</a>.</p>
       </article>
     `,
   },
-  "/tools": {
-    html: `
-      <article>
-        <h1>The Regen Civilization Tools Library</h1>
-        <p>A curated library of every kind of tool the Regenerative Renaissance needs: software for governance and coordination, hardware for land work, currency and finance systems, food system designs, and community process guides. Each entry explains what the tool does, who it serves, and how to start using it. The library is community-maintained; anyone can <a href="/tools/submit">submit a tool</a>.</p>
-      </article>
-    `,
-  },
+  // No "/tools" here: it lists the tools in the library, so it is built from
+  // the rows when it is asked for (toolsContent, below).
+
   "/ship": {
     html: `
       <article>
         <h1>The ReGen Ship: sail Cascadia, plant as you go</h1>
         <p>The ReGen Ship is a regenerative pirate ship you can book for a voyage: a 40-foot land yacht (2006 Fleetwood Revolution LE) with wood and stone trim, two bedrooms, two bathrooms, a full galley, Starlink, and spring water in her tanks. Built for a couple, up to four aboard in comfort, or five when at least three are children. She sails Cascadia: Crater Lake, Mount Shasta, hot springs, waterfalls, food forests, and the land projects of the ReGen Civics network.</p>
-        <p>Every voyage carries a treasure chest of seeds. Everywhere you go, you plant, turning pine plantations back toward the food forests this land once knew. She anchors at The Sanctuary in Ashland, Oregon, and 10% of every voyage buys her back into community ownership through the Church of the Regenerative Earth.</p>
+        <p>Every voyage carries a treasure chest of seeds. Everywhere you go, you plant, turning pine plantations back toward the food forests this land once knew. She anchors at The Sanctuary in Ashland, Oregon.</p>
         <h2>Voyages</h2>
         <ul>
           <li>The Standard Sail: one week through the Cascadia highlights.</li>
@@ -501,8 +516,15 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
     html: `
       <article>
         <h1>Heal the Land, Heal Ourselves</h1>
-        <p>A community healing ministry of the Church of the Regenerative Earth, partnered with ReGen Civics. We offer free food, community gardening days, and land residency opportunities: healing people through healing land. For land project sponsors, we offer free Game Building support to bring the quest system to your land.</p>
-        <p>The ministry practices regenerative spirituality: ceremony, stewardship, and reciprocity with the living world, guided by community elders and indigenous wisdom keepers.</p>
+        <p>A community healing ministry of the Church of the Regenerative Earth, partnered with ReGen Civics.</p>
+        <ul>
+          <li><strong>Food Outreach.</strong> ${quoted(PAGE_WORDS["/heal-the-land"].food)}</li>
+          <li><strong>Gardening Days.</strong> ${quoted(PAGE_WORDS["/heal-the-land"].gardening)}</li>
+          <li><strong>Land Residency.</strong> ${quoted(PAGE_WORDS["/heal-the-land"].residency)}</li>
+        </ul>
+        <p>${quoted(PAGE_WORDS["/heal-the-land"].beliefs)}</p>
+        <h2>For Land Project Sponsors</h2>
+        <p>${quoted(PAGE_WORDS["/heal-the-land"].sponsors)} <a href="/land#heal-program">Partner with Us</a>.</p>
       </article>
     `,
   },
@@ -570,13 +592,7 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
         <p>${escapeHtml(CONNECT_NOTE)} More than one path can apply, and the form can be filled in more than once.</p>
         <h2>The seven paths</h2>
         <ul>
-          <li><strong>Land Partner.</strong> I steward or own land and would like to explore joining the Alliance.</li>
-          <li><strong>Create with ReGens.</strong> I want to co-create with one or more of the Alliance organizations.</li>
-          <li><strong>Alliance Partner.</strong> I represent an organization and want to explore joining the Alliance.</li>
-          <li><strong>Finance the Renaissance.</strong> I represent a fund or institution interested in systemic regeneration.</li>
-          <li><strong>Live.</strong> I want to co-create with one or more of the ReGen land projects.</li>
-          <li><strong>Role in ReGen Civics.</strong> Apply for a role directly.</li>
-          <li><strong>Something else.</strong> A unique way to contribute.</li>
+          ${Object.values(CONNECT_CARDS).map((card) => `<li><strong>${escapeHtml(card.title)}${card.title.endsWith("?") ? "" : ":"}</strong> ${"subtitle" in card ? `${escapeHtml(card.subtitle)}. ` : ""}${escapeHtml(card.description)}</li>`).join("\n          ")}
         </ul>
         <p>If you already have an account you can continue an existing application. See also <a href="/apply">applying to the incubator</a>, <a href="/loi">the cooperative treasury</a> and <a href="/schedule">the schedule</a>.</p>
       </article>
@@ -586,14 +602,15 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
   // No "/play" here: its last lines depend on whether an Open Access call is
   // ahead, so it is built when it is asked for (playContent, below).
 
-  // "How to join" gives the page's first step in the page's own words
-  // (ALLY_PAGE_WORDS). The page's other steps are not here: one of them is a
-  // swap with ReGen Civics, and its words are not this file's to write.
+  // "How to join" gives the page's first and third steps in the page's own
+  // words (ALLY_PAGE_WORDS and page-quotes.ts). The page's other steps are not
+  // here: one of them is a swap with ReGen Civics, and its words are not this
+  // file's to write.
   "/ally": {
     html: `
       <article>
         <h1>The Alliance Network: for organizations supporting land projects</h1>
-        <p>An alliance of organizations weaving a support network for regenerative land projects worldwide. Each organization brings something the others cannot, and pooled, that becomes real capacity for land projects. Instead of searching for clients one at a time, a partner reaches a pipeline of regenerative land projects that need what they already offer.</p>
+        <p>An alliance of organizations weaving a support network for regenerative land projects worldwide. Each organization brings something the others cannot, and pooled, that becomes real capacity for land projects. ${quoted(PAGE_WORDS["/ally"].pipeline)}</p>
         <h2>What joining gives an organization</h2>
         <ul>
           <li>Connection to land projects across the network.</li>
@@ -602,8 +619,8 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
           <li>${escapeHtml(ALLY_PAGE_WORDS.fundraiseTitle)}: joint grant applications, pooled resources for shared infrastructure, and collective impact reports that larger funders can read.</li>
         </ul>
         <h2>How to join</h2>
-        <p><a href="/apply/alliance">${escapeHtml(ALLY_PAGE_WORDS.applyLink)}</a>. ${escapeHtml(ALLY_PAGE_WORDS.applyStep)} The alliance is looking for organizations across every domain needed to support regenerative land projects.</p>
-        <p>See <a href="/network">the land projects your organization could support</a>, <a href="/crowd-pooling">crowd pooling</a>, <a href="/tools">the tools directory</a>, or <a href="/team">the people building this</a>.</p>
+        <p><a href="/apply/alliance">${escapeHtml(ALLY_PAGE_WORDS.applyLink)}</a>. ${escapeHtml(ALLY_PAGE_WORDS.applyStep)} ${quoted(PAGE_WORDS["/ally"].collaborate)} The alliance is looking for organizations across every domain needed to support regenerative land projects.</p>
+        <p>See <a href="/land">the land projects your organization could support</a>, <a href="/crowd-pooling">crowd pooling</a>, <a href="/tools">the tools directory</a>, or <a href="/team">the people building this</a>.</p>
       </article>
     `,
   },
@@ -653,7 +670,7 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
           <li><strong>Late return.</strong> 50 dollars an hour for the first 12 hours, then 600 dollars a day.</li>
           <li><strong>Her quirks.</strong> Rented as she is. A 2006; the leveling jacks are partly manual.</li>
         </ul>
-        <p>The box above is the quick read. The full agreement on the page is what governs, and it should be read before sailing. Booking and current rates are at <a href="/ship/book">book a voyage</a>.</p>
+        <p>The list above is the quick read. The full agreement on the page is what governs, and it should be read before sailing. Booking and current rates are at <a href="/ship/book">book a voyage</a>.</p>
       </article>
     `,
   },
@@ -689,7 +706,8 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
         <p>Without a structure that can hold new people, every person who joins adds weight to the same two or three who carry the risk. More members should mean more capacity; instead it means more to hold, more to explain, more to chase. Structure is what turns willing people into contributing people, so the work spreads and the founders stop being the single point of failure.</p>
         <h2>Running in production</h2>
         <p>Amora is a regenerative village rising in Costa Rica and the first client. Their game runs today: four paths into the village, quests with consent-based crediting, a Gratitude currency, twelve stages of growth, a living map where every building traces back to a funded build or a claimed quest, and Maia, their own AI guide.</p>
-        <p>See <a href="/network">the games already in the network</a>, or <a href="/season2">Season Two</a>, which is the route in for projects that want the structure before the software.</p>
+        <h2>Build it yourselves</h2>
+        <p>${quoted(PAGE_WORDS["/custom-games"].openSource)} ${quoted(PAGE_WORDS["/custom-games"].hosting)} See <a href="${VILLAGE_OS_PATH}">Village OS</a>, <a href="/season2">Season Two</a>, or <a href="/network">the network of games</a>.</p>
       </article>
     `,
   },
@@ -710,7 +728,7 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
         <p><strong>It is experimental, and the figures are not guaranteed rewards.</strong> The values are estimates to help someone think through their contributions holistically. It is impossible to fully quantify the intangible, and the argument for the tool is that if everyone uses the same one the results are more equitable. The calculator itself is evolved by proposals through the game.</p>
         <h2>What it counts</h2>
         <p>Financial capital covers direct contribution, funds raised or facilitated, revenue generated and costs saved, each with its own crediting standard. The other eight forms of capital are stepped through in turn, and a running total is carried across all nine.</p>
-        <p>Once a value is calculated, a proposal is submitted on Hypha. See <a href="/game-mechanics">game mechanics</a> for how contribution is valued in the wider game. Help given through a land project's crowdpooling campaign goes through that campaign's page and is recorded in the project's own token.</p>
+        <p>${escapeHtml(pageCopy.calculator.footer.body)} See <a href="/game-mechanics">game mechanics</a> for how contribution is valued in the wider game. Help given through a land project's crowdpooling campaign goes through that campaign's page and is recorded in the project's own token.</p>
       </article>
     `,
   },
@@ -719,7 +737,7 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
     html: `
       <article>
         <h1>The Connection Hub: what you offer and what you need</h1>
-        <p>Where regenerators find each other. People share what they can offer the community and what they could use help with, across skills, resources, time, knowledge, land and capital, and can mark themselves as seeking collaborators or looking to join a project.</p>
+        <p>${quoted(PAGE_WORDS["/marketplace"].share)} Members can list skills, resources, time, knowledge, land and capital, and can mark themselves as seeking collaborators or looking to join a project.</p>
         <p>Entries are shared from a member profile. Exchange also happens on LocalScale.org, which the hub links out to.</p>
         <p>Related ways to be matched to work: <a href="/bounties">open bounties</a>, <a href="/quest">the quest board</a> and <a href="/play">the player paths</a>.</p>
       </article>
@@ -734,96 +752,9 @@ export function getStaticPageContent(reqPath: string): CrawlerContent | null {
 }
 
 // ── Learn hub: rendered from the shared content module ───────────────────────
-// The React page (client/src/pages/LearnArticle.tsx) renders the same
-// LearnArticle objects. One content source, two renderers, so what GPTBot
-// fetches and what a human reads are the same words by construction.
-
-function inlineToHtml(text: string): string {
-  return parseInline(text)
-    .map((t) =>
-      t.type === "link"
-        ? `<a href="${escapeHtml(t.href)}">${escapeHtml(t.label)}</a>`
-        : escapeHtml(t.value),
-    )
-    .join("");
-}
-
-function sectionToHtml(s: LearnSection): string {
-  const paras = (s.paragraphs || []).map((p) => `<p>${inlineToHtml(p)}</p>`).join("\n");
-  const bullets = s.bullets?.length
-    ? `<ul>${s.bullets.map((b) => `<li>${inlineToHtml(b)}</li>`).join("")}</ul>`
-    : "";
-  const table = s.table
-    ? `<figure>
-        <table>
-          <caption>${escapeHtml(s.table.caption)}</caption>
-          <thead><tr>${s.table.columns.map((c) => `<th>${escapeHtml(c)}</th>`).join("")}</tr></thead>
-          <tbody>${s.table.rows
-            .map((r) => `<tr>${r.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`)
-            .join("")}</tbody>
-        </table>
-        <figcaption>Source: ${
-          s.table.sourceUrl
-            ? `<a href="${escapeHtml(s.table.sourceUrl)}">${escapeHtml(s.table.source)}</a>`
-            : escapeHtml(s.table.source)
-        }</figcaption>
-      </figure>`
-    : "";
-  const figure = s.figure
-    ? `<figure>
-        <p><strong>${escapeHtml(s.figure.value)}</strong> ${escapeHtml(s.figure.label)}</p>
-        <figcaption>Source: ${
-          s.figure.sourceUrl
-            ? `<a href="${escapeHtml(s.figure.sourceUrl)}">${escapeHtml(s.figure.source)}</a>`
-            : escapeHtml(s.figure.source)
-        }</figcaption>
-      </figure>`
-    : "";
-  return `<section>
-      <h2>${escapeHtml(s.heading)}</h2>
-      ${paras}
-      ${bullets}
-      ${table}
-      ${figure}
-    </section>`;
-}
-
-function learnArticleHtml(a: LearnArticle): string {
-  const related = a.related
-    .map((slug) => getLearnArticle(slug))
-    .filter((x): x is LearnArticle => Boolean(x));
-
-  return `
-    <article>
-      <h1>${escapeHtml(a.title)}</h1>
-      <p><strong>${escapeHtml(stripInline(a.answer))}</strong></p>
-      <p>By ${escapeHtml(a.author)}, ${escapeHtml(a.authorTitle)}.
-        Published <time datetime="${a.published}">${a.published}</time>.
-        Updated <time datetime="${a.updated}">${a.updated}</time>.</p>
-      ${a.sections.map(sectionToHtml).join("\n")}
-      <section>
-        <h2>Questions people ask</h2>
-        ${a.faqs.map((f) => `<h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p>`).join("\n")}
-      </section>
-      <section>
-        <h2>Next step</h2>
-        <ul>${a.nextSteps
-          .map(
-            (n) =>
-              `<li><a href="${escapeHtml(n.href)}">${escapeHtml(n.label)}</a>: ${escapeHtml(n.blurb)}</li>`,
-          )
-          .join("")}</ul>
-      </section>
-      ${
-        related.length
-          ? `<section><h2>Related</h2><ul>${related
-              .map((r) => `<li><a href="/learn/${r.slug}">${escapeHtml(r.title)}</a></li>`)
-              .join("")}</ul></section>`
-          : ""
-      }
-    </article>
-  `;
-}
+// The words are written by learn-words.ts from the objects the React pages
+// draw. They go out in the open (ADR-106), so each entry also carries them
+// without the wrapping: `words`.
 
 function learnArticleJsonLd(a: LearnArticle): object {
   const url = `${SITE}/learn/${a.slug}`;
@@ -871,24 +802,13 @@ function learnArticleJsonLd(a: LearnArticle): object {
 }
 
 function getLearnIndexContent(): CrawlerContent {
-  const inner = `
-    <article>
-      <h1>Learn: practical answers for land projects and communities</h1>
-      <p>Plain answers to the questions people ask before starting a community, funding a land project, or choosing how a group makes decisions. Written from what we run: a 13-week incubator for regenerative land projects, crowdpooling that accounts for what people bring to them, and a game that tracks contribution across nine forms of capital.</p>
-      <ul>
-        ${LEARN_ARTICLES.map(
-          (a) =>
-            `<li><a href="/learn/${a.slug}">${escapeHtml(a.title)}</a>: ${escapeHtml(stripInline(a.answer))}</li>`,
-        ).join("\n")}
-      </ul>
-      <p>Start with <a href="/apply">the incubator</a>, <a href="/crowd-pooling">crowdpooling</a>, or <a href="/community">the community forum</a>.</p>
-    </article>
-  `;
+  const words = learnIndexWords();
   return {
     title: "Learn: Land, Community, Funding, Governance | ReGen Civics",
     description:
       "Practical answers on starting a community on your land, intentional community structures and funding, ecovillages, governance models, crowd pooling, and the nine forms of capital.",
-    bodyHtml: wrapForInjection(inner),
+    bodyHtml: wrapForInjection(words),
+    words,
     jsonld: {
       "@context": "https://schema.org",
       "@type": "CollectionPage",
@@ -912,10 +832,12 @@ function getLearnIndexContent(): CrawlerContent {
 function getLearnContent(slug: string): CrawlerContent | null {
   const article = getLearnArticle(slug);
   if (!article) return null;
+  const words = learnArticleWords(article);
   return {
     title: `${article.metaTitle} | ReGen Civics`,
     description: article.metaDescription,
-    bodyHtml: wrapForInjection(learnArticleHtml(article)),
+    bodyHtml: wrapForInjection(words),
+    words,
     jsonld: learnArticleJsonLd(article),
   };
 }
@@ -1664,15 +1586,16 @@ const listCache = new Map<string, { at: number; value: unknown }>();
 /**
  * What `build` made, kept under `key` for ten minutes, or for `keptMs` when
  * a list has to follow something that changes sooner. Null when it fails, and
- * that is kept too.
+ * that is kept too: as long as an answer, or for `nothingKeptMs`.
  */
 async function cachedList<T = CrawlerContent>(
   key: string,
   build: () => Promise<T | null>,
   keptMs: number = LIST_CACHE_TTL_MS,
+  nothingKeptMs: number = keptMs,
 ): Promise<T | null> {
   const hit = listCache.get(key);
-  if (hit && Date.now() - hit.at < keptMs) return hit.value as T | null;
+  if (hit && Date.now() - hit.at < (hit.value === null ? nothingKeptMs : keptMs)) return hit.value as T | null;
   let value: T | null = null;
   try {
     value = await build();
@@ -1681,6 +1604,25 @@ async function cachedList<T = CrawlerContent>(
   }
   listCache.set(key, { at: Date.now(), value });
   return value;
+}
+
+/**
+ * The rows behind a page's words, kept like the lists above. Null when the
+ * database did not answer within two seconds, or there is none: the page then
+ * keeps its fixed words and says nothing about the rows, and asks again after
+ * half a minute.
+ */
+function rowsFor<T>(key: string, read: () => Promise<T>): Promise<T | null> {
+  return cachedList<T>(
+    key,
+    () =>
+      withLimit(LIVE_READ_LIMIT_MS, async () => {
+        if (!(await db.getDb())) throw new Error("no database");
+        return read();
+      }),
+    LIST_CACHE_TTL_MS,
+    LIVE_RETRY_MS,
+  );
 }
 
 /** ItemList wrapper, the shape a browsing agent extracts a listing from. */
@@ -1941,68 +1883,246 @@ export async function getBountiesListContent(): Promise<CrawlerContent | null> {
 // pages need rewriting by Rye and counsel first; the extractor is ready for
 // them the moment they do.
 
+/** An agreement as the words print it. */
+type ListedAgreement = { title?: string | null; description?: string | null; category?: string | null };
+
+/** How many agreements the words list. The page asks for as many (agreements.list). */
+const AGREEMENTS_LISTED = 50;
+
 /**
  * /community/guidelines: the community agreements, from rows.
  *
  * Built from the table rather than written, because the page says in its own
  * words that these "evolve as the community does": they are proposed and voted
- * on, so a frozen copy would be a promise the community did not make. Only
- * active agreements are listed, for the same reason.
+ * on, so a frozen copy would be a promise the community did not make.
+ *
+ * The rows are the ones the page shows under "Active Agreements": status
+ * "ratified", newest first (client/src/pages/CommunityGuidelines.tsx). No row
+ * has ever had a status called "active". An open proposal is not an agreement
+ * yet and is not listed. With no answer from the database the words say
+ * nothing about how many there are, and there is no list.
  */
 export async function getGuidelinesContent(): Promise<CrawlerContent | null> {
-  return cachedList("guidelines", async () => {
-    const rows = await db.listCommunityAgreements("votes", "active", 50);
-    const url = `${SITE}/community/guidelines`;
+  const rows = await rowsFor<ListedAgreement[]>("guidelines", () =>
+    db.listCommunityAgreements("newest", "ratified", AGREEMENTS_LISTED),
+  );
+  return guidelinesContent(rows);
+}
 
-    const byCategory = new Map<string, any[]>();
-    for (const r of rows as any[]) {
-      const key = r.category || "General";
-      if (!byCategory.has(key)) byCategory.set(key, []);
-      byCategory.get(key)!.push(r);
-    }
+/** /community/guidelines, for one reading of the agreements, or for none. Stored text is decoded once and escaped. */
+export function guidelinesContent(rows: readonly ListedAgreement[] | null): CrawlerContent {
+  const url = `${SITE}/community/guidelines`;
 
-    const sections = [...byCategory.entries()]
-      .map(
-        ([category, items]) => `
+  const agreements = (rows ?? []).map((r) => ({
+    title: plain(r.title),
+    description: plain(r.description),
+    category: plain(r.category) || "General",
+  }));
+  const byCategory = new Map<string, typeof agreements>();
+  for (const a of agreements) {
+    if (!byCategory.has(a.category)) byCategory.set(a.category, []);
+    byCategory.get(a.category)!.push(a);
+  }
+
+  const sections = [...byCategory.entries()]
+    .map(
+      ([category, items]) => `
         <section>
           <h2>${escapeHtml(category)}</h2>
           ${items
             .map(
               (a) => `
-          <h3>${escapeHtml(a.title ?? "")}</h3>
-          ${a.description ? textToHtml(String(a.description)) : ""}`,
+          <h3>${escapeHtml(a.title)}</h3>
+          ${a.description ? textToHtml(a.description) : ""}`,
             )
             .join("\n")}
         </section>`,
-      )
-      .join("\n");
+    )
+    .join("\n");
 
-    const lead = rows.length
-      ? `${rows.length} ${rows.length === 1 ? "agreement is" : "agreements are"} active.`
-      : `No agreements are active yet.`;
+  const lead = !rows
+    ? ""
+    : rows.length
+      ? `${rows.length} ${rows.length === 1 ? "agreement is" : "agreements are"} active. `
+      : "No agreements are active yet. ";
 
-    const inner = `
+  const inner = `
       <article>
         <h1>Community agreements</h1>
-        <p>The Gathering Grove is a space for people building a regenerative world, and these agreements keep it honest, generous and worth showing up for. ${lead} They evolve as the community does: anyone signed in can propose a change, and the community votes.</p>
+        <p>The Gathering Grove is a space for people building a regenerative world, and these agreements keep it honest, generous and worth showing up for. ${lead}They evolve as the community does: anyone signed in can propose a change, and the community votes.</p>
         ${sections}
         <p>The forum is open to read without an account: <a href="${SITE}/community">the Gathering Grove</a>.</p>
       </article>
     `;
 
-    const jsonld = itemList(
-      "Community agreements",
-      url,
-      (rows as any[]).map((a) => ({
-        "@type": "CreativeWork",
-        name: a.title ?? "",
-        description: a.description ? String(a.description).slice(0, 300) : undefined,
+  const jsonld = rows
+    ? itemList(
+        "Community agreements",
         url,
-      })),
-    );
+        agreements.map((a) => ({
+          "@type": "CreativeWork",
+          name: a.title,
+          description: a.description.slice(0, 300) || undefined,
+          url,
+        })),
+      )
+    : undefined;
 
-    return { title: "Community agreements", bodyHtml: wrapForInjection(inner), jsonld };
-  });
+  return { title: "Community agreements", bodyHtml: wrapForInjection(inner), jsonld };
+}
+
+// ── /tools: the library, from its rows ───────────────────────────────────────
+// The page's opening sentence, then each approved tool by name with its
+// one-line summary and a link to its own page here. Until 2026-12-31 this was
+// a fixed paragraph about kinds of tool the library does not hold.
+
+/** A tool as the words print it. */
+export type ListedTool = { name: string; slug: string; shortSummary: string | null };
+
+/** How many tools the words list: as many as the page does before anybody filters it (tools.list). */
+const TOOLS_LISTED = 20;
+
+/** /tools as it stands now. One wait on the database when the list is due. */
+export async function getToolsContent(): Promise<CrawlerContent | null> {
+  return toolsContent(await rowsFor<ListedTool[]>("tools", () => db.getToolsSnapshot(TOOLS_LISTED)));
+}
+
+/** /tools, for one reading of the library, or for none. Stored text is decoded once and escaped. */
+export function toolsContent(rows: readonly ListedTool[] | null): CrawlerContent {
+  const tools = (rows ?? []).map((tool) => ({
+    name: plain(tool.name),
+    summary: plain(tool.shortSummary),
+    path: `/tools/${encodeURIComponent(tool.slug)}`,
+  }));
+  const list = tools.length
+    ? `<h2>The tools</h2>
+        <ul>
+          ${tools
+            .map((tool) => `<li><a href="${tool.path}">${escapeHtml(tool.name)}</a>${tool.summary ? `: ${escapeHtml(tool.summary)}` : ""}</li>`)
+            .join("\n          ")}
+        </ul>`
+    : "";
+
+  const inner = `
+      <article>
+        <h1>The Regen Civilization Tools Library</h1>
+        <p>${quoted(PAGE_WORDS["/tools"].intro)}</p>
+        ${list}
+        <p><a href="/tools/submit">Submit a tool</a>. ${quoted(PAGE_WORDS["/tools"].account)} Each one is reviewed before it is added.</p>
+      </article>
+    `;
+
+  const jsonld = tools.length
+    ? itemList(
+        "Regen Civilization Tools Library",
+        `${SITE}/tools`,
+        tools.map((tool) => ({
+          "@type": "Thing",
+          name: tool.name,
+          description: tool.summary || undefined,
+          url: `${SITE}${tool.path}`,
+        })),
+      )
+    : undefined;
+
+  // No title and no description here: /tools has its own in the route table (server/_core/vite.ts).
+  return { bodyHtml: wrapForInjection(inner), jsonld };
+}
+
+// ── /assembly: the proposals and the Evolution Engine, from rows ─────────────
+// What stands on the page changes with the first proposal somebody raises, and
+// the machine's settings change by vote. Both are read when the page is asked
+// for. With no answer the words keep what is true in every state and say
+// nothing about either. When only the settings cannot be read, the built-in
+// defaults stand in for them, as they do in the page's own panel
+// (readEvolutionSettings in server/routes/assembly.ts).
+
+/** A proposal as the words print it: its title, where it stands, and whether it is a walkthrough. */
+export type ListedProposal = {
+  title: string;
+  status: string | null;
+  lastCallStartedAt?: Date | string | null;
+  restingSince?: Date | string | null;
+  isExample?: boolean | number | null;
+};
+
+/** What was read for /assembly. */
+export type AssemblyReading = { proposals: readonly ListedProposal[]; settings: EvolutionSettings };
+
+/** How many proposals are read. Those the community raised come first (db.getAssemblyProposalsSnapshot). */
+const PROPOSALS_READ = 25;
+
+/** The section of the page a proposal stands in. */
+function assemblyStage(p: ListedProposal): string {
+  if (p.status === "signaling") return p.restingSince ? "Resting" : p.lastCallStartedAt ? "Last call" : "Forming";
+  return p.status === "in_governance" ? "Deciding" : "Record";
+}
+
+/** /assembly as it stands now. One wait on the database when the reading is due. */
+export async function getAssemblyContent(): Promise<CrawlerContent | null> {
+  return assemblyContent(
+    await rowsFor<AssemblyReading>("assembly", async () => {
+      // Loaded on demand, like the Village OS switches: no other route here needs the Assembly's router.
+      const { readEvolutionSettings } = await import("../routes/assembly");
+      const [proposals, settings] = await Promise.all([db.getAssemblyProposalsSnapshot(PROPOSALS_READ), readEvolutionSettings()]);
+      return { proposals, settings };
+    }),
+  );
+}
+
+/** What the words say of the proposals on the page today. */
+function proposalsHtml(rows: readonly ListedProposal[]): string {
+  if (!rows.length) return "<p>No proposal is on the page today.</p>";
+  const raised = rows.filter((p) => !p.isExample);
+  if (!raised.length) {
+    return "<p>Every proposal on the page today is a walkthrough marked Example. Real ones appear beside them when the community raises them.</p>";
+  }
+  const walkthroughs = raised.length < rows.length ? "<p>Walkthrough proposals marked Example stand beside them.</p>" : "";
+  return `<h2>Raised by the community</h2>
+        <ul>
+          ${raised.map((p) => `<li>${escapeHtml(plain(p.title))} (${assemblyStage(p)}).</li>`).join("\n          ")}
+        </ul>
+        ${walkthroughs}`;
+}
+
+/**
+ * /assembly, for one reading of the proposals and the settings, or for none.
+ * The sentence that a person checks each step goes once the community has voted
+ * the sign-off away: the line on the sign-off then says the opposite.
+ */
+export function assemblyContent(reading: AssemblyReading | null): CrawlerContent {
+  const words = PAGE_WORDS["/assembly"];
+  const s = reading?.settings;
+  const settings = s
+    ? `<p>${escapeHtml(tierLine(s.tier))}. ${escapeHtml(tierMeaning(s.tier))}</p>
+        <ul>
+          <li>${escapeHtml(waitingPeriodLine(s.launchWindowHours))}</li>
+          <li>${escapeHtml(signOffLine(s.launchRequireApproval))}</li>
+          <li>${escapeHtml(automaticStopLine(s.circuitBreakerFailures))}</li>
+        </ul>`
+    : "";
+
+  const inner = `
+      <article>
+        <h1>The Assembly: community governance for the Game</h1>
+        <p>The Assembly is the community-governed space of the ReGen Civics Game. ${quoted(words.whoDecides)}</p>
+        ${reading ? proposalsHtml(reading.proposals) : ""}
+        <h2>How a proposal moves</h2>
+        <ul>
+          <li>Forming: the idea gathers signals and a synthesized read of the forum conversation.</li>
+          <li>Last call: a final window for late objections before the vote opens.</li>
+          <li>Deciding: the binding vote runs on Hypha on Base.</li>
+          <li>Record: the full trail of every ratified change stays public: the conversation, the vote, and what changed.</li>
+        </ul>
+        <h2>The Evolution Engine</h2>
+        <p>${quoted(words.grows)} ${quoted(words.automation)}${s?.launchRequireApproval === false ? "" : ` ${quoted(words.personChecks)}`}</p>
+        ${settings}
+        <p>Ideas start in the <a href="/community">community forum</a>. Read <a href="/governance">how governance works</a> or see the <a href="/tokenomics">token model</a> behind voting voice.</p>
+      </article>
+    `;
+
+  // No title and no description here: /assembly has its own in the route table (server/_core/vite.ts).
+  return { bodyHtml: wrapForInjection(inner) };
 }
 
 // ── Village OS: /village-os and /village-os/host ─────────────────────────────
@@ -2267,6 +2387,8 @@ export async function resolveCrawlerContent(reqPath: string): Promise<CrawlerCon
     return reqPath === "/season2" ? season.getSeason2Content() : season.getSeasonScheduleContent();
   }
   if (reqPath === "/community/guidelines") return getGuidelinesContent();
+  if (reqPath === "/tools") return getToolsContent();
+  if (reqPath === "/assembly") return getAssemblyContent();
   if (reqPath === "/campaigns") return getCampaignsListContent();
   if (reqPath === "/bounties") return getBountiesListContent();
   if (reqPath === "/map") {

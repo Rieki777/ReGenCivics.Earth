@@ -814,12 +814,14 @@ export default function Navigation({ firstPaint = false }: { firstPaint?: boolea
             </>
           )}
 
-          {/* Their places on a phone, while nobody knows and after. Under 360px
-              they give way, or the menu button would leave the screen. */}
+          {/* Their places on a phone, while nobody knows and after: 44px each,
+              and the first thing to give way when the words of the header run
+              wider, in another font or on a narrow screen. With a fixed width
+              they pushed the page 7px past the screen (2027-01-01). */}
           {keepRoom && !isAuthenticated && (
             <>
-              <span aria-hidden="true" className="lg:hidden w-[44px] min-[360px]:shrink-0" />
-              <div className="lg:hidden min-[360px]:shrink-0"><BellSlot /></div>
+              <span aria-hidden="true" className="lg:hidden min-w-0 shrink basis-11" />
+              <span aria-hidden="true" className="lg:hidden min-w-0 shrink basis-11" />
             </>
           )}
 

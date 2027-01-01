@@ -13,6 +13,13 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2027-01-01 (hub): sentences that had stopped being true
+
+- **The cooperative** on /opportunity is written as what it would hold and who would own it, since it is in formation.
+- **/assembly** says who raises a proposal (Co-Creator and up), no longer names "the Fund", and no longer says both that the sign-off on machine builds can be voted away and that it can't.
+- **The guide to applying** has the form's own five steps, and says how a decision reaches the applicant.
+- Liminal Village is in Italy, four open roles no longer name a quarter of 2026, and the tools page says what Hypha is used for.
+
 ## 2027-01-01 (hub): the church's own search files and sign-in, nobody told to sign in without an answer, and a big file in the member walk
 
 - **The church's host** (core.regencivics.earth) has its own `sitemap.xml` with its seven public pages and its own `robots.txt`. It gave the hub's files before, with 156 hub addresses. Its `/feed.xml` leads to the hub's feed, and the thank-you and reconciliation pages are kept out of search.
