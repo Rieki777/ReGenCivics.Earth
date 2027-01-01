@@ -37,7 +37,16 @@ function nodesIn(value: unknown): Node[] {
   return [value as Node, ...Object.values(value).flatMap(nodesIn)];
 }
 
-const nodes = blocks.flatMap((text) => nodesIn(JSON.parse(text)));
+/** A block that does not parse holds nothing here, and the first case below names it. */
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+const nodes = blocks.flatMap((text) => nodesIn(parsed(text)));
 const ofType = (type: string) => nodes.filter((n) => ([] as unknown[]).concat(n["@type"]).includes(type));
 const [organization] = ofType("Organization");
 const [website] = ofType("WebSite");
