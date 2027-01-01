@@ -313,3 +313,37 @@ describe("an ordinary visit", () => {
     expect(screen.queryByRole("link", { name: /Carry on|Back to/ })).toBeNull();
   });
 });
+
+describe("a sign-in that began on the church's site", () => {
+  const CHURCH_PLACE = "/church/donate/reconciliation?year=2026";
+
+  it("offers the church's home, and trying again keeps the page", async () => {
+    arrive({ problem: "cancelled", returnTo: CHURCH_PLACE });
+    const dialog = await screen.findByRole("dialog");
+    expect(googleReturnTo()).toBe(CHURCH_PLACE);
+    expect(within(dialog).queryByRole("link", { name: /Carry on/ })).toBeNull();
+    expect(within(dialog).getByRole("link", { name: "Back to the church's site" })).toHaveAttribute("href", "https://core.regencivics.earth/");
+  });
+
+  it.each([
+    [CHURCH_PLACE, "https://core.regencivics.earth/donate/reconciliation?year=2026"],
+    ["/church", "https://core.regencivics.earth/"],
+    ["/church//evil.example", "https://core.regencivics.earth/"],
+    ["/church/api/oauth/google", "https://core.regencivics.earth/"],
+  ])("once they are in, %s opens on the church's host", async (place, lands) => {
+    const real = window.location;
+    const replace = vi.fn();
+    window.history.replaceState({}, "", `/sign-in?returnTo=${encodeURIComponent(place)}`);
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { href: real.href, pathname: real.pathname, search: real.search, hash: real.hash, origin: real.origin, replace },
+    });
+    try {
+      auth.isAuthenticated = true;
+      render(<SignIn />);
+      await waitFor(() => expect(replace).toHaveBeenCalledWith(lands));
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: real });
+    }
+  });
+});

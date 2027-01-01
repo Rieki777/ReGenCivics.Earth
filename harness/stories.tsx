@@ -83,6 +83,7 @@ import BountyDetail from "@/pages/BountyDetail";
 import Community from "@/pages/Community";
 import Messages from "@/pages/Messages";
 import { MobileMoreMenu } from "@/components/mobile/MobileMoreMenu";
+import Navigation from "@/components/Navigation";
 import { AudioProvider } from "@/contexts/AudioContext";
 import { ReGenGuideProvider } from "@/contexts/ReGenGuideContext";
 import AdminModeration from "@/pages/AdminModeration";
@@ -5418,6 +5419,19 @@ export const STORIES: Record<string, Story> = {
     theme: "dark",
     setup: () => { mockData["auth.me"] = SIGNED_IN; },
     render: () => <AudioProvider><ReGenGuideProvider><MobileMoreMenu open onClose={() => {}} /></ReGenGuideProvider></AudioProvider>,
+  },
+  // auth.me gave no answer: nobody is told to sign in, and a button asks again (2027-01-01).
+  "home-menu-no-answer": {
+    title: "The Home menu on a phone, when nobody knows who is there",
+    theme: "dark",
+    setup: () => { mockData["auth.me.error"] = true; },
+    render: () => <AudioProvider><ReGenGuideProvider><MobileMoreMenu open onClose={() => {}} /></ReGenGuideProvider></AudioProvider>,
+  },
+  "header-no-answer": {
+    title: "The header, when nobody knows who is there",
+    theme: "dark",
+    setup: () => { mockData["auth.me.error"] = true; },
+    render: () => <LanguageProvider><AudioProvider><div className="relative min-h-[420px]"><Navigation /></div></AudioProvider></LanguageProvider>,
   },
   "messages-refused": {
     title: "/messages: Message pressed beside somebody who muted them",
