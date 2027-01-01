@@ -17,7 +17,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import * as communityLinks from "../shared/communityLinks";
 import { CROWDPOOLING_WORDING } from "../shared/crowdpoolCopy";
-import { ORG, ORG_ACCOUNTS, ORG_ID, ORG_REF, WEBSITE_ID, WEBSITE_REF } from "../shared/entities";
+import { ORG, ORG_ACCOUNTS, ORG_ID, ORG_MARKUP_NAMES, ORG_REF, WEBSITE_ID, WEBSITE_REF } from "../shared/entities";
 import { COOP } from "../shared/fund";
 import { SITE_DESCRIPTION } from "../shared/siteCopy";
 
@@ -92,14 +92,15 @@ describe("one organisation and one website", () => {
     expect(address("hub-website-id")).toBe(WEBSITE_ID);
   });
 
-  it("both carry the name and the home shared/entities.ts gives, and the organisation the site's own sentence", () => {
-    for (const node of [organization, website]) expect(node).toMatchObject({ name: ORG.name, url: ORG.home });
+  it("both carry the names and the home shared/entities.ts gives, and the organisation the site's own sentence", () => {
+    expect(organization).toMatchObject({ ...ORG_MARKUP_NAMES, url: ORG.home });
+    expect(website).toMatchObject({ name: ORG.name, url: ORG.home });
     expect(organization.description).toBe(SITE_DESCRIPTION);
   });
 
-  it("gives no year, second name, person or parent: shared/entities.ts has none to give", () => {
+  it("gives no year, legal name, person or parent: shared/entities.ts has none to give", () => {
     const keys = nodes.flatMap((n) => Object.keys(n));
-    for (const key of ["foundingDate", "alternateName", "legalName", "founder", "parentOrganization", "employee"]) {
+    for (const key of ["foundingDate", "legalName", "founder", "parentOrganization", "employee"]) {
       expect(keys, key).not.toContain(key);
     }
     expect(ofType("Person")).toEqual([]);
