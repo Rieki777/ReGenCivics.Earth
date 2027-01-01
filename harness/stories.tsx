@@ -193,6 +193,10 @@ import { UpWordsProvider } from "@/pages/up/UpWords";
 import { UP_WORD_FIELDS } from "@shared/upWordFields";
 import type { UpWords } from "@shared/upWords";
 import UpHowItWorks from "@/pages/up/UpHowItWorks";
+import UpGames from "@/pages/up/UpGames";
+import UpEmbassies from "@/pages/up/UpEmbassies";
+import UpEditTools from "@/pages/up/UpEditTools";
+import { UpWordsFromPage } from "@/pages/up/UpWordsFromPage";
 import UpInvite from "@/pages/up/UpInvite";
 import UpNav from "@/pages/up/UpNav";
 import "@/pages/core/core.css";
@@ -1379,7 +1383,21 @@ const UP_LONGEST_WORDS: UpWords = Object.fromEntries(
   }),
 );
 
-function UpStory({ path, children }: { path: string; children: ReactNode }) {
+/** An editor on a page, with the button to edit it, or already editing it. */
+function upEditing(opts: { on?: boolean; isAdmin?: boolean } = {}) {
+  upSignedIn(opts.isAdmin ? { curator: true } : {});
+  upOverview();
+  upWordsEditing(opts);
+  mockData["upWords.newestForEditor"] = { words: {} };
+  if (opts.on) sessionStorage.setItem("up-editing", "1");
+  else sessionStorage.removeItem("up-editing");
+}
+/** The page with its nav, footer and editing tools reading the words as the app gives them (UpApp.tsx). */
+function UpEditStory({ path, children }: { path: string; children: ReactNode }) {
+  return <UpWordsFromPage><UpStory path={path} tools={<UpEditTools />}>{children}</UpStory></UpWordsFromPage>;
+}
+
+function UpStory({ path, tools, children }: { path: string; tools?: ReactNode; children: ReactNode }) {
   const { hook } = memoryLocation({ path, static: true });
   return (
     <div className="-m-6">
@@ -1390,6 +1408,7 @@ function UpStory({ path, children }: { path: string; children: ReactNode }) {
               <UpNav />
               <main className="up-main">{children}</main>
               <UpFooter />
+              {tools}
             </div>
           </UpSignInProvider>
         </Router>
@@ -5048,9 +5067,79 @@ export const STORIES: Record<string, Story> = {
     render: () => <UpStory path="/leagues/air"><UpWordsProvider value={UP_LONGEST_WORDS}><UpLeague league="air" /></UpWordsProvider></UpStory>,
   },
   "up-home-longest-words": {
-    title: "United Planet: the home page's Quest ring with every line as long as it can be",
+    title: "United Planet: the home page, and the footer, with every piece as long as it can be",
     setup: () => { upSignedOut(); upOverview(); },
-    render: () => <UpStory path="/"><UpWordsProvider value={UP_LONGEST_WORDS}><UpHome /></UpWordsProvider></UpStory>,
+    render: () => <UpWordsProvider value={UP_LONGEST_WORDS}><UpStory path="/"><UpHome /></UpStory></UpWordsProvider>,
+  },
+  "up-how-longest-words": {
+    title: "United Planet: how the game works, with every piece as long as it can be",
+    setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/how-it-works"><UpWordsProvider value={UP_LONGEST_WORDS}><UpHowItWorks /></UpWordsProvider></UpStory>,
+  },
+  "up-games": {
+    title: "United Planet: the twelve games of 2027",
+    setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/games"><UpGames /></UpStory>,
+  },
+  "up-games-longest-words": {
+    title: "United Planet: the games, with every piece as long as it can be",
+    setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/games"><UpWordsProvider value={UP_LONGEST_WORDS}><UpGames /></UpWordsProvider></UpStory>,
+  },
+  "up-embassies": {
+    title: "United Planet: the Embassies",
+    setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/embassies"><UpEmbassies /></UpStory>,
+  },
+  "up-embassies-longest-words": {
+    title: "United Planet: the Embassies, with every piece as long as it can be",
+    setup: () => { upSignedOut(); upOverview(); },
+    render: () => <UpStory path="/embassies"><UpWordsProvider value={UP_LONGEST_WORDS}><UpEmbassies /></UpWordsProvider></UpStory>,
+  },
+  "up-passport-longest-words": {
+    title: "United Planet: a passport, with every piece as long as it can be",
+    setup: () => { upSignedIn(); upOverview(); upRecord(); mockData["bioregions.list"] = UP_BIOREGIONS; mockData["upCouncil.games.list"] = UP_PAST_GAMES; },
+    render: () => <UpStory path="/passport"><UpWordsProvider value={UP_LONGEST_WORDS}><UpPassport /></UpWordsProvider></UpStory>,
+  },
+  "up-edit-offered": {
+    title: "United Planet: a page an editor can edit, before they start",
+    setup: () => upEditing(),
+    render: () => <UpEditStory path="/embassies"><UpEmbassies /></UpEditStory>,
+  },
+  "up-edit-page": {
+    title: "United Planet: an admin editing a page, with every piece outlined",
+    setup: () => upEditing({ on: true, isAdmin: true }),
+    render: () => <UpEditStory path="/how-it-works"><UpHowItWorks /></UpEditStory>,
+  },
+  "up-edit-quest": {
+    title: "United Planet: an editor editing a Quest's page",
+    setup: () => { upEditing({ on: true }); upNoCouncil(); },
+    render: () => <UpEditStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpEditStory>,
+  },
+  "up-edit-piece": {
+    title: "United Planet: one piece of a page being written, with its versions, and the page showing it",
+    setup: () => { upEditing({ on: true }); upNoCouncil(); },
+    render: () => <UpEditStory path="/quests/nutritious-food"><UpQuest slug="nutritious-food" /></UpEditStory>,
+  },
+  "up-edit-held": {
+    title: "United Planet: an editor's words held back for naming Stars",
+    setup: () => { upEditing({ on: true }); mockData["upWords.save.result"] = { ok: false, claim: "Stars", subject: true, canSave: false }; },
+    render: () => <UpEditStory path="/embassies"><UpEmbassies /></UpEditStory>,
+  },
+  "up-edit-list": {
+    title: "United Planet: every piece of a page in a list, for a keyboard",
+    setup: () => upEditing({ on: true }),
+    render: () => <UpEditStory path="/games"><UpGames /></UpEditStory>,
+  },
+  "up-edit-latest": {
+    title: "United Planet: the latest changes, over a page, as an admin",
+    setup: () => upEditing({ on: true, isAdmin: true }),
+    render: () => <UpEditStory path="/embassies"><UpEmbassies /></UpEditStory>,
+  },
+  "up-words-pages": {
+    title: "United Planet: the Words tab, the pages",
+    setup: () => { upSignedIn(); upWordsEditing(); },
+    render: () => <UpStory path="/curate"><section className="up-hero"><div className="up-wrap"><UpCurateWords /></div></section></UpStory>,
   },
   "up-council": {
     title: "United Planet: a Quest's Council, signed out",

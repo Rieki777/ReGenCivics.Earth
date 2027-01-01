@@ -10,6 +10,7 @@ import { blocksToUtcHours, UP_DAY_PARTS, UP_WEEKDAYS, UP_WEEKDAYS_SHORT, utcHour
 import { CopyField, ElementLabel, ElementMark, formatLocalMeeting, useUpSignIn, useUpUrl } from "./upUi";
 import { UpBioregionField } from "./UpBioregionField";
 import { MyContributions, useMyContributions } from "./UpContributions";
+import { Word } from "./UpWords";
 
 type Form = {
   league: UpLeagueKey | null;
@@ -66,12 +67,9 @@ export default function UpPassport() {
     return (
       <section className="up-hero">
         <div className="up-wrap">
-          <p className="up-eyebrow">Your passport</p>
-          <h1 className="up-h1">One passport for the whole game</h1>
-          <p className="up-lead">
-            Your League, your character, the Upgrades you want to work on, your teams and your Stars, in one place. Citizenship of United Planet
-            is community membership, never a legal nationality.
-          </p>
+          <p className="up-eyebrow"><Word k="page.passport.eyebrow" /></p>
+          <h1 className="up-h1"><Word k="page.passport.title" /></h1>
+          <p className="up-lead"><Word k="page.passport.lead" /></p>
           <button type="button" className="up-btn" onClick={() => signIn.open("Sign in to make your United Planet passport.")}>
             Sign in to make your passport
           </button>
@@ -188,7 +186,7 @@ function PassportBody({ userName }: { userName: string }) {
     <>
       <section className="up-hero">
         <div className="up-wrap">
-          <p className="up-eyebrow">Your passport</p>
+          <p className="up-eyebrow"><Word k="page.passport.eyebrow" /></p>
           <h1 className="up-h1">Welcome, {firstName}</h1>
           <div className="up-score" style={{ maxWidth: 720 }}>
             <div className="up-stat"><span className="up-stat-value">{data?.stars.total ?? 0}</span><span className="up-stat-label">Stars</span></div>
@@ -222,7 +220,7 @@ function PassportBody({ userName }: { userName: string }) {
       {data && data.teams.length > 0 && (
         <section className="up-section" id="teams" aria-labelledby="up-p-teams">
           <div className="up-wrap">
-            <h2 className="up-h2" id="up-p-teams">Your Upgrade teams</h2>
+            <h2 className="up-h2" id="up-p-teams"><Word k="page.passport.teamsTitle" /></h2>
             <div className="up-grid up-grid-2">
               {data.teams.map((t) => (
                 <TeamCard key={t.id} team={t} onLeave={() => leave.mutate({ teamId: t.id })} leaving={leave.isPending} />
@@ -235,11 +233,11 @@ function PassportBody({ userName }: { userName: string }) {
       <section className="up-section" aria-labelledby="up-p-form">
         <div className="up-wrap">
           <form className="up-card" onSubmit={submit} style={{ maxWidth: 880 }}>
-            <h2 className="up-h2" id="up-p-form">Who you are in the game</h2>
+            <h2 className="up-h2" id="up-p-form"><Word k="page.passport.formTitle" /></h2>
 
             <fieldset className="up-field" style={{ border: 0, padding: 0, margin: "0 0 18px" }}>
               <legend className="up-label">Your element</legend>
-              <span className="up-hint" style={{ display: "block", marginBottom: 6 }}>The League you played in, or the one that calls you.</span>
+              <span className="up-hint" style={{ display: "block", marginBottom: 6 }}><Word k="page.passport.elementHint" /></span>
               <div className="up-choices">
                 {UP_LEAGUES.map((l) => (
                   <button
@@ -259,7 +257,7 @@ function PassportBody({ userName }: { userName: string }) {
             <fieldset className="up-field" style={{ border: 0, padding: 0, margin: "0 0 18px" }}>
               <legend className="up-label">Your character</legend>
               <span className="up-hint" style={{ display: "block", marginBottom: 6 }}>
-                What you bring to a team. Teams form with a mix, the way a good quest party does.
+                <Word k="page.passport.characterHint" />
               </span>
               <div className="up-choices">
                 {ARCHETYPES.map((a) => (
@@ -393,7 +391,7 @@ function PassportBody({ userName }: { userName: string }) {
 
       <section className="up-section" aria-labelledby="up-p-quests">
         <div className="up-wrap">
-          <h2 className="up-h2" id="up-p-quests">Quests you've joined</h2>
+          <h2 className="up-h2" id="up-p-quests"><Word k="page.passport.questsTitle" /></h2>
           {!data || data.quests.length === 0 ? (
             <p className="up-p">None yet. <Link href="/quests">Choose the one that calls you</Link>.</p>
           ) : (
@@ -411,7 +409,7 @@ function PassportBody({ userName }: { userName: string }) {
 
       <section className="up-section" aria-labelledby="up-p-signals">
         <div className="up-wrap">
-          <h2 className="up-h2" id="up-p-signals">Upgrades you want to work on</h2>
+          <h2 className="up-h2" id="up-p-signals"><Word k="page.passport.upgradesTitle" /></h2>
           {!data || data.signals.length === 0 ? (
             <p className="up-p">
               None yet. <Link href="/quests">Choose a Quest</Link> and signal the Upgrades that call you.
@@ -435,8 +433,8 @@ function PassportBody({ userName }: { userName: string }) {
         <div className="up-wrap up-measure">
           <div className="up-grid up-grid-2">
             <div className="up-card">
-              <h2 className="up-h2" id="up-p-invite">Bring someone in</h2>
-              <p className="up-p">Send your personal link to someone who belongs in the game. When they make their passport, it counts for you.</p>
+              <h2 className="up-h2" id="up-p-invite"><Word k="page.passport.inviteTitle" /></h2>
+              <p className="up-p"><Word k="page.passport.inviteText" /></p>
               {data?.passport ? (
                 <CopyField id="up-join-link" label="Your personal link" value={url(`/join/${data.passport.inviteCode}`)} />
               ) : (
@@ -445,7 +443,7 @@ function PassportBody({ userName }: { userName: string }) {
             </div>
             <div className="up-card">
               <h2 className="up-h2">Your Stars</h2>
-              <p className="up-small up-muted">Stars recognise contribution. They can't be transferred, exchanged or cashed in.</p>
+              <p className="up-small up-muted"><Word k="page.passport.starsText" /></p>
               {!data || data.stars.entries.length === 0 ? (
                 <p className="up-p">No Stars yet.</p>
               ) : (

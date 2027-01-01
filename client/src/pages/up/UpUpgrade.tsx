@@ -8,6 +8,8 @@ import { UP_SITE_NAME } from "@shared/upMeta";
 import { CopyField, StatusBadge, useUpSignIn, useUpUrl } from "./upUi";
 import UpNotFound from "./UpNotFound";
 import { formatTimecode } from "@shared/upTranscript";
+import { upgradeWordKey } from "@shared/upWords";
+import { Marked } from "./UpWords";
 import { DidNotLoad, didNotLoad } from "./UpDidNotLoad";
 
 export default function UpUpgrade({ slug }: { slug: string }) {
@@ -66,8 +68,8 @@ export default function UpUpgrade({ slug }: { slug: string }) {
     <section className="up-hero">
       <div className="up-wrap">
         <p className="up-eyebrow">Upgrade</p>
-        <h1 className="up-h1">{u.title}</h1>
-        <p className="up-lead">{u.story}</p>
+        <h1 className="up-h1"><Marked k={upgradeWordKey(u.id, "title")}>{u.title}</Marked></h1>
+        <p className="up-lead"><Marked k={upgradeWordKey(u.id, "story")}>{u.story}</Marked></p>
         <div className="up-row" style={{ marginBottom: 20 }}>
           <StatusBadge status={u.status} />
           {u.questSlugs.map((s) => {

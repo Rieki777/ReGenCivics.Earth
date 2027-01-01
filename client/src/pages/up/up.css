@@ -2708,6 +2708,9 @@
   max-width: none;
   margin-bottom: 16px;
 }
+.up-words-page {
+  margin-top: 10px;
+}
 .up-words-find {
   margin: 18px 0 0;
 }
@@ -3090,4 +3093,155 @@
 .up-confirm .up-h3,
 .up-confirm .up-ok {
   margin: 0;
+}
+
+/* ── Editing on the page itself (UpEditTools.tsx) ─────────────────────────── */
+
+/* The words' own colour: a yellow outline vanished on the Air League's yellow. */
+.up-editable {
+  outline: 2px dashed currentcolor;
+  outline-offset: 3px;
+  border-radius: 4px;
+  cursor: pointer;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  scroll-margin-top: 96px;
+}
+.up-editable:hover,
+.up-editable-now {
+  outline-style: solid;
+}
+.up-edit-start {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 45;
+  min-height: 44px;
+  box-shadow: 0 0 0 3px var(--up-ink), 0 6px 24px rgb(0 0 0 / 0.5);
+}
+.up-edit-bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 45;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: var(--up-card);
+  border-top: 2px solid var(--up-line);
+}
+.up-edit-bar .up-small {
+  margin: 0;
+}
+.up-edit-bar .up-row {
+  gap: 8px;
+}
+/* Three buttons in one row on a phone 360 wide. */
+.up-edit-bar .up-btn-small {
+  padding-inline: 14px;
+}
+.up-edit-keys {
+  display: none;
+}
+/* The last lines of the footer stay clear of what is pinned over them. */
+.up-root:has(.up-edit-start) .up-footer {
+  padding-bottom: 96px;
+}
+.up-root:has(.up-edit-bar) .up-footer {
+  padding-bottom: 160px;
+}
+.up-edit-panel {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 50;
+  max-height: 72vh;
+  max-height: 72dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: var(--up-card);
+  border-top: 2px solid var(--up-line);
+  border-radius: 16px 16px 0 0;
+}
+.up-edit-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex-wrap: nowrap;
+  padding: 14px 0 10px;
+  background: var(--up-card);
+}
+.up-edit-head .up-h3 {
+  margin: 0;
+}
+.up-edit-versions {
+  margin-top: 16px;
+}
+.up-edit-later {
+  margin-top: 20px;
+}
+.up-edit-list {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.up-edit-list li {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.up-edit-row {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--up-line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--up-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.up-edit-row:hover {
+  background: var(--up-panel);
+}
+.up-edit-row-label {
+  font-weight: 700;
+}
+.up-edit-row-words {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--up-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.up-edit-row .up-badge {
+  justify-self: start;
+}
+@media (max-width: 899px) {
+  /* A panel takes the foot of a phone's screen, where the bar is. */
+  .up-edit-bar-behind {
+    display: none;
+  }
+}
+@media (min-width: 900px) {
+  .up-edit-keys {
+    display: inline;
+  }
+  .up-edit-bar {
+    padding: 12px 24px;
+  }
+  .up-edit-panel {
+    /* Only as tall as it needs, from the foot up: it covered the heading being written. */
+    inset: auto 16px 84px auto;
+    width: 420px;
+    max-height: calc(100vh - 172px);
+    border: 2px solid var(--up-line);
+    border-radius: 14px;
+  }
 }

@@ -11,10 +11,10 @@
 import fs from "fs";
 import path from "path";
 import { getUpLeague, UP_EMBASSIES, UP_GAMES_2027, UP_LEAGUES, upQuestsInLeague, type UpLeagueKey } from "@shared/upGame";
-import { UP_SITE_DESCRIPTION, UP_SITE_NAME, upPageMeta } from "@shared/upMeta";
+import { UP_SITE_NAME, upPageMeta } from "@shared/upMeta";
 import { UP_ORIGIN, upBrandImg } from "@shared/upRoutes";
 import { formatDateRange } from "../../client/src/pages/up/upMarks";
-import { leagueInWords, NO_UP_WORDS, questInWords, UP_WORDS_TAG, type UpWords } from "@shared/upWords";
+import { embassyInWords, gameInWords, leagueInWords, NO_UP_WORDS, questInWords, UP_WORDS_TAG, type UpWords } from "@shared/upWords";
 import { escapeHtml } from "./crawler-content";
 
 export type UpPageContent = { title: string; description: string; bodyHtml: string; jsonld?: object };
@@ -32,12 +32,12 @@ function questList(words: UpWords): string {
 function pageList(appPath: string, words: UpWords): string {
   if (appPath === "/" || appPath === "/quests") return `<p>We don't predict the future. We remember it.</p>${questList(words)}`;
   if (appPath === "/games") {
-    const games = UP_GAMES_2027.map((g) =>
+    const games = UP_GAMES_2027.map((g) => gameInWords(g, words)).map((g) =>
       `<li>${escapeHtml(g.title)}: ${escapeHtml(g.place)}, ${escapeHtml(formatDateRange(g.start, g.end))}.${g.note ? ` ${escapeHtml(g.note)}` : ""}</li>`);
     return `<ol>${games.join("")}</ol>`;
   }
   if (appPath === "/embassies") {
-    const places = UP_EMBASSIES.map((e) => `<li>${escapeHtml(e.name)}, ${escapeHtml(e.place)}: ${escapeHtml(e.line)} ${escapeHtml(e.status)}</li>`);
+    const places = UP_EMBASSIES.map((e) => embassyInWords(e, words)).map((e) => `<li>${escapeHtml(e.name)}, ${escapeHtml(e.place)}: ${escapeHtml(e.line)} ${escapeHtml(e.status)}</li>`);
     return `<ul>${places.join("")}</ul>`;
   }
   const league = getUpLeague(appPath.match(/^\/leagues\/([^/]+)$/)?.[1]);
@@ -45,14 +45,14 @@ function pageList(appPath: string, words: UpWords): string {
 }
 
 /** Who this site is, on the home page: search engines read a site's name from there. */
-const UP_WEBSITE = {
+const upWebsite = (description: string) => ({
   "@context": "https://schema.org",
   "@type": "WebSite",
   name: UP_SITE_NAME,
   url: `${UP_ORIGIN}/`,
-  description: UP_SITE_DESCRIPTION,
+  description,
   inLanguage: "en-GB",
-};
+});
 
 /** Meta and prose for a UP app path (relative to the UP root), in the words an editor changed where there are any. */
 export function getUpPageContent(appPath: string, upgrade?: { title: string; story: string } | null, words: UpWords = NO_UP_WORDS): UpPageContent {
@@ -62,7 +62,7 @@ export function getUpPageContent(appPath: string, upgrade?: { title: string; sto
     title: meta.title,
     description: meta.description,
     bodyHtml: intro + pageList(appPath, words),
-    ...(appPath === "/" ? { jsonld: UP_WEBSITE } : {}),
+    ...(appPath === "/" ? { jsonld: upWebsite(meta.description) } : {}),
   };
 }
 

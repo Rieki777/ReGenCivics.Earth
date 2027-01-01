@@ -5,31 +5,27 @@
  */
 
 import { afterThe, getUpLeague, getUpQuest } from "./upGame";
+import { pageWord, type UpPageWordKey } from "./upPageWords";
 import { matchesUpRoute } from "./upRoutes";
 import { leagueInWords, NO_UP_WORDS, questInWords, type UpWords } from "./upWords";
 
 export const UP_SITE_NAME = "United Planet · UP.Game";
-export const UP_SITE_DESCRIPTION =
-  "United Planet's game: 16 Gaian Quests in four elemental Leagues, the Upgrades surfaced in 43 UP Games, and the teams forming to take them on.";
+/** As the code has it. An editor may have changed it: upPageMeta("/", null, words) has today's. */
+export const UP_SITE_DESCRIPTION = pageWord("page.home.share");
 
 /**
  * How this site and ReGen Civics relate, for a line that names this site from
  * outside it: the tail of the footer's own sentence, "This site is a gift from
- * ReGen Civics, built on its open tools." (client/src/pages/up/UpFooter.tsx).
- * shared/machinePages.test.ts holds the two together.
+ * ReGen Civics, built on its open tools." (page.footer.gift in
+ * shared/upPageWords.ts). shared/machinePages.test.ts holds the two together.
  */
 export const UP_GIFT_NOTE = "A gift from ReGen Civics, built on its open tools.";
 
 // ── Sentences this site's own files for machines quote ──────────────────────
-// Typed once here and printed by server/lib/upMachineFiles.ts. Each one a page
-// shows is held to that page, word for word, by server/upMachineFiles.test.ts.
-
-/** The footer's line on how this site and ReGen Civics relate (client/src/pages/up/UpFooter.tsx). */
-export const UP_GIFT_LINE = "This site is a gift from ReGen Civics, built on its open tools.";
-
-/** The footer's other paragraph: what Stars and citizenship are here (client/src/pages/up/UpFooter.tsx). */
-export const UP_FOOTER_NOTE =
-  "Stars recognise contribution. In 2027 they can't be transferred, exchanged or cashed in, and no money moves on this site. United Planet citizenship is community membership, never a legal nationality.";
+// The footer's two paragraphs, the games page's line under its dates and its
+// button are words an editor or an admin can change, so they are typed once in
+// shared/upPageWords.ts. The page and server/lib/upMachineFiles.ts both read
+// them there, with whatever an editor has changed.
 
 /**
  * Said right after the site's description in a file for machines, while the
@@ -37,12 +33,6 @@ export const UP_FOOTER_NOTE =
  * from a game replace them.
  */
 export const UP_SAMPLES_NOTE = "The Upgrades on the site today are samples, until the first ones come out of a game.";
-
-/** The games page's line under its list of dates (client/src/pages/up/UpGames.tsx). */
-export const UP_GAMES_DATES_NOTE = "Target dates. Each Quest game aims to be backed by its partners before it runs.";
-
-/** The games page's button to the form on United Planet's own site (client/src/pages/up/UpGames.tsx). */
-export const UP_APPLY_LABEL = "Apply to play";
 
 /** The headings of the link lists in this site's llms.txt. The last is the footer's own name for its list of links. */
 export const UP_FILE_SECTIONS = {
@@ -52,11 +42,12 @@ export const UP_FILE_SECTIONS = {
   elsewhere: "United Planet elsewhere",
 } as const;
 
-const PAGES: Record<string, [string, string]> = {
-  "/quests": ["The 16 Gaian Quests", "Sixteen Gaian Quests in four elemental Leagues, United Planet's counterpart to the Sustainable Development Goals, designed from the achieved future."],
-  "/games": ["UP Games in 2027", "Twelve UP Games in 2027, from Future Quests at Davos in January to Ubiquitous Energy in Ethiopia in November."],
-  "/how-it-works": ["How the game works", "The seven moves of the World Game, from Imagine to Tell, with one collective score for each Quest."],
-  "/embassies": ["Planetary Embassies", "Places of transformation that join United Planet as members and host its games."],
+/** Each page's name, and its description: a key where an editor can change it. */
+const PAGES: Record<string, [string, string | { word: UpPageWordKey }]> = {
+  "/quests": ["The 16 Gaian Quests", { word: "page.quests.share" }],
+  "/games": ["UP Games in 2027", { word: "page.games.share" }],
+  "/how-it-works": ["How the game works", { word: "page.how.share" }],
+  "/embassies": ["Planetary Embassies", { word: "page.embassies.share" }],
   "/passport": ["Your passport", "Your United Planet passport: your League, your character, your Upgrades and your Stars."],
   "/curate": ["Curate", "Curators look after United Planet's Upgrades and invitations."],
   "/contributions": ["Contributions to confirm", "Where a Quest's Steward and United Planet's curators confirm what people did."],
@@ -131,9 +122,9 @@ export function upPageMeta(appPath: string, upgrade?: { title: string; story: st
     return { heading: "Upgrade", title: `Upgrade · ${UP_SITE_NAME}`, description: "A story of an achieved future from the UP Games, and the Gaians who want to work on it." };
   }
   if (appPath.startsWith("/invite/") || appPath.startsWith("/join/")) {
-    return { heading: "An invitation", title: `An invitation · ${UP_SITE_NAME}`, description: UP_SITE_DESCRIPTION };
+    return { heading: "An invitation", title: `An invitation · ${UP_SITE_NAME}`, description: pageWord("page.home.share", words) };
   }
   const page = PAGES[appPath];
-  if (page) return { heading: page[0], title: `${page[0]} · ${UP_SITE_NAME}`, description: page[1] };
-  return { heading: "United Planet", title: UP_SITE_NAME, description: UP_SITE_DESCRIPTION };
+  if (page) return { heading: page[0], title: `${page[0]} · ${UP_SITE_NAME}`, description: typeof page[1] === "string" ? page[1] : pageWord(page[1].word, words) };
+  return { heading: "United Planet", title: UP_SITE_NAME, description: pageWord("page.home.share", words) };
 }

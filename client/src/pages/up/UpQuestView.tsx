@@ -2,11 +2,11 @@ import { Fragment, type ReactNode } from "react";
 import { Link } from "wouter";
 import { getUpGame, getUpLeague, upQuestStage, type UpQuest } from "@shared/upGame";
 import { upQuestIsTold } from "@shared/upQuestFuture";
-import { questInWords, questOpening } from "@shared/upWords";
+import { questInWords, questLineKey, questOpening, questOpeningKey } from "@shared/upWords";
 import { ElementLabel } from "./upMarks";
 import { QuestRingStill } from "./upRing";
 import { UpJoinQuestView, type JoinQuest } from "./UpJoinQuestView";
-import { useUpWords } from "./UpWords";
+import { Marked, useUpWords, Word } from "./UpWords";
 import type { MissionData } from "./upOrbit";
 
 /**
@@ -63,7 +63,7 @@ export function UpQuestView({
   const heading = failed
     ? "Its missions"
     : !none
-      ? "Join one of its missions"
+      ? <Word k="page.quest.missionsTitle" />
       : game
         ? "Its missions are still to come"
         : "Its missions and its game are still to come";
@@ -80,25 +80,23 @@ export function UpQuestView({
               </Link>
             </p>
             <h1 className="up-h1">{quest.name}</h1>
-            <p className="up-quest-line">{questInWords(quest, words).line}</p>
+            <p className="up-quest-line"><Marked k={questLineKey(quest.slug)}>{questInWords(quest, words).line}</Marked></p>
             {opening && (
               <>
                 {opening.draft && <p className="up-small up-quest-label">An example of its achieved future</p>}
-                <p className="up-lead up-quest-telling">{opening.telling}</p>
+                <p className="up-lead up-quest-telling"><Marked k={questOpeningKey(quest.slug)}>{opening.telling}</Marked></p>
               </>
             )}
             {!told && !opening && (
-              <p className="up-lead up-quest-telling">
-                Nobody has told this future yet. Its first stories arrive with the Quest's launch, and one of them could be yours.
-              </p>
+              <p className="up-lead up-quest-telling"><Word k="page.quest.untold" /></p>
             )}
             {/* The button comes before the launch line: with that above it, the
                 button fell below what an iPhone shows with Safari's bars open. */}
             <UpJoinQuestView {...join}>
               {told ? (
-                <a href="#up-q-upgrades" className="up-more-link">See its missions</a>
+                <a href="#up-q-upgrades" className="up-more-link"><Word k="page.quest.seeMissions" /></a>
               ) : (
-                <Link href="/games" className="up-more-link">Find a game to tell it in</Link>
+                <Link href="/games" className="up-more-link"><Word k="page.quest.findGame" /></Link>
               )}
             </UpJoinQuestView>
             <div className="up-row up-quest-stage">
@@ -112,12 +110,9 @@ export function UpQuestView({
 
       <section className="up-band up-quest-missions" aria-labelledby="up-q-upgrades">
         <div className="up-wrap">
-          <p className="up-eyebrow">Start here</p>
+          <p className="up-eyebrow"><Word k="page.quest.missionsEyebrow" /></p>
           <h2 className="up-display" id="up-q-upgrades">{heading}</h2>
-          <p className="up-p up-muted">
-            Each mission is an Upgrade: a story of an achieved future, told in a game. Join one and you're a Mission Player, and in this Quest
-            too. A curator forms teams from each mission's players, mixing the five characters and the elements.
-          </p>
+          <p className="up-p up-muted"><Word k="page.quest.missionsText" /></p>
           {failed ? (
             failed
           ) : !upgrades ? (

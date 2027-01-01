@@ -4,7 +4,7 @@
  * Every word is United Planet's own, read from the modules its pages read:
  * titles and descriptions through upPageMeta(), the 2027 games from
  * shared/upGame.ts, and the footer's and the games page's sentences from
- * shared/upMeta.ts. Words an editor changed are passed in, so the file says
+ * shared/upPageWords.ts. Words an editor changed are passed in, so the file says
  * what the pages say. Nothing here reads a file, a database, a request or the
  * clock.
  *
@@ -20,11 +20,7 @@
  */
 import { UP_GAMES_2027, UP_LEAGUE_KEYS, UP_LINKS, UP_QUEST_SLUGS } from "@shared/upGame";
 import {
-  UP_APPLY_LABEL,
   UP_FILE_SECTIONS,
-  UP_FOOTER_NOTE,
-  UP_GAMES_DATES_NOTE,
-  UP_GIFT_LINE,
   UP_SAMPLES_NOTE,
   UP_SITE_DESCRIPTION,
   UP_SITE_NAME,
@@ -32,8 +28,9 @@ import {
   upPageIsPersonal,
   upPageMeta,
 } from "@shared/upMeta";
+import { pageWord } from "@shared/upPageWords";
 import { UP_NAV, UP_ORIGIN } from "@shared/upRoutes";
-import { NO_UP_WORDS, type UpWords } from "@shared/upWords";
+import { gameInWords, NO_UP_WORDS, type UpWords } from "@shared/upWords";
 import { formatDateRange } from "../../client/src/pages/up/upMarks";
 import { oneLine, renderLlmsModel, type LlmsBlock, type LlmsLink, type LlmsModel, type LlmsSection } from "./llmsShape";
 
@@ -78,8 +75,8 @@ function pageLink(path: string, words: UpWords, withNote = true): LlmsLink[] {
 }
 
 /** One line for each 2027 game, as the games page's own words for a reader without JavaScript give it. */
-function gameLines(): string[] {
-  return UP_GAMES_2027.map((game) =>
+function gameLines(words: UpWords): string[] {
+  return UP_GAMES_2027.map((game) => gameInWords(game, words)).map((game) =>
     oneLine(`${game.title}: ${game.place}, ${formatDateRange(game.start, game.end)}.${game.note ? ` ${game.note}` : ""}`),
   ).filter(Boolean);
 }
@@ -88,10 +85,10 @@ function gameLines(): string[] {
 const hostLabel = (address: string): string => new URL(address).hostname.replace(/^www\./, "");
 
 /** United Planet's own sites, and the games page's own button between them. */
-function elsewhereLinks(): LlmsLink[] {
+function elsewhereLinks(words: UpWords): LlmsLink[] {
   return [
     { label: hostLabel(UP_LINKS.game), url: UP_LINKS.game },
-    { label: UP_APPLY_LABEL, url: UP_LINKS.apply },
+    { label: oneLine(pageWord("page.games.apply", words)), url: UP_LINKS.apply },
     { label: hostLabel(UP_LINKS.nation), url: UP_LINKS.nation },
   ];
 }
@@ -101,16 +98,16 @@ export function upLlmsModel(words: UpWords = NO_UP_WORDS): LlmsModel {
   const home = upPageMeta(HOME, null, words);
   const body: LlmsBlock[] = [
     { kind: "p", text: UP_SAMPLES_NOTE },
-    { kind: "p", text: UP_GIFT_LINE },
-    { kind: "p", text: UP_FOOTER_NOTE },
-    { kind: "list", lead: `${oneLine(upPageMeta("/games", null, words).heading)}:`, items: gameLines(), after: UP_GAMES_DATES_NOTE },
+    { kind: "p", text: oneLine(pageWord("page.footer.gift", words)) },
+    { kind: "p", text: oneLine(pageWord("page.footer.note", words)) },
+    { kind: "list", lead: `${oneLine(upPageMeta("/games", null, words).heading)}:`, items: gameLines(words), after: oneLine(pageWord("page.games.dates", words)) },
   ];
   const sections: LlmsSection[] = [
     // The home page's description is the summary above, so its link carries no note.
     { title: UP_FILE_SECTIONS.pages, links: [...pageLink(HOME, words, false), ...navPaths().flatMap((path) => pageLink(path, words))] },
     { title: UP_FILE_SECTIONS.leagues, links: leaguePaths().flatMap((path) => pageLink(path, words)) },
     { title: UP_FILE_SECTIONS.quests, links: questPaths().flatMap((path) => pageLink(path, words)) },
-    { title: UP_FILE_SECTIONS.elsewhere, links: elsewhereLinks() },
+    { title: UP_FILE_SECTIONS.elsewhere, links: elsewhereLinks(words) },
   ];
   return { title: oneLine(home.title), summary: oneLine(home.description), body, sections };
 }

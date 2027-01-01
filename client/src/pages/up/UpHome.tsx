@@ -2,14 +2,14 @@ import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { DidNotLoad, didNotLoad } from "./UpDidNotLoad";
-import { UP_GAIAN_OATH, UP_LINKS, UP_STAR_AWARDS, getUpQuest, upNextGame } from "@shared/upGame";
+import { UP_LINKS, getUpQuest, upNextGame } from "@shared/upGame";
 import { upFeaturedMissions } from "@shared/upSeats";
-import { questInWords } from "@shared/upWords";
+import { gameInWords, questInWords } from "@shared/upWords";
 import { formatDateRange, upImg, useMySignals, useUpSignIn } from "./upUi";
 import { MissionCard, PassportCard, QuestRing, SeatLegend } from "./upOrbit";
 import { UpHomeHero } from "./UpHomeHero";
 import { UpHomeSignedIn } from "./UpHomeSignedIn";
-import { useUpWords } from "./UpWords";
+import { useUpWords, Word } from "./UpWords";
 
 /** Whether the server drew the first paint for a visitor without a session (server/_core/up-first-paint.tsx). Read once, before the app removes it. */
 const SERVED_SIGNED_OUT = typeof document !== "undefined" && Boolean(document.querySelector("#up-first-paint[data-signed-out]"));
@@ -65,15 +65,12 @@ export default function UpHome() {
     <section className="up-section up-quests-orbit" id="up-quests" aria-labelledby="up-quests-h">
       <div className="up-wrap up-split">
         <div>
-          <p className="up-eyebrow">Four elements · sixteen Quests</p>
+          <p className="up-eyebrow"><Word k="page.home.ringEyebrow" /></p>
           <h2 className="up-display" id="up-quests-h">
-            Sixteen Quests circle one planet. <span>Choose the one that calls you.</span>
+            <Word k="page.home.ringTitle" /> <span><Word k="page.home.ringTitleTwo" /></span>
           </h2>
-          <p className="up-lead">
-            Every team that has played an element makes up its League, and each League holds four Quests: missions held in the commons,
-            designed from the achieved future. Pick a Quest on the ring to see where it plays.
-          </p>
-          <Link href="/quests" className="up-btn up-btn-ghost">All 16 Quests</Link>
+          <p className="up-lead"><Word k="page.home.ringText" /></p>
+          <Link href="/quests" className="up-btn up-btn-ghost"><Word k="page.home.ringButton" /></Link>
         </div>
         <QuestRing missionCount={missionCount} />
       </div>
@@ -86,16 +83,16 @@ export default function UpHome() {
           <div className="up-ticket-main">
             <p className="up-ticket-kicker">{next.playing ? "Playing now" : "Boarding"} · {next.game.title}</p>
             <h2 className="up-ticket-place" id="up-ticket-h">{next.game.place}</h2>
-            <p className="up-ticket-note">{next.game.note ?? nextQuest?.line ?? "The next UP Game."}</p>
+            <p className="up-ticket-note">{gameInWords(next.game, words).note ?? nextQuest?.line ?? "The next UP Game."}</p>
             <dl className="up-ticket-meta">
               <div><dt>Dates</dt><dd>{formatDateRange(next.game.start, next.game.end)}</dd></div>
               {!isDavos && <div><dt>Quest</dt><dd>{nextQuest?.name ?? "Every Quest"}</dd></div>}
             </dl>
             <div className="up-row up-ticket-cta">
               <a className="up-btn" href={isDavos ? UP_LINKS.futureQuests : UP_LINKS.apply}>
-                {isDavos ? "Future Quests on up.game" : "Apply to play"}
+                {isDavos ? "Future Quests on up.game" : <Word k="page.games.apply" />}
               </a>
-              <Link href="/games" className="up-more-link up-ticket-link">All twelve games in 2027</Link>
+              <Link href="/games" className="up-more-link up-ticket-link"><Word k="page.games.all" /></Link>
             </div>
           </div>
           <div className="up-ticket-stub">
@@ -139,10 +136,9 @@ export default function UpHome() {
         <div className="up-wrap">
           <div className="up-section-head">
             <div>
-              <h2 className="up-display" id="up-missions-h">Missions forming now</h2>
+              <h2 className="up-display" id="up-missions-h"><Word k="page.home.missionsTitle" /></h2>
               <p className="up-p up-muted">
-                {origin} Join one and you're a Mission Player: a curator forms teams from each
-                mission's players, mixing the five characters and the elements.
+                {origin} <Word k="page.home.missionsText" />
               </p>
             </div>
             <SeatLegend />
@@ -165,8 +161,8 @@ export default function UpHome() {
             <p className="up-p up-muted">Missions appear here as they are named at UP Games.</p>
           )}
           <p className="up-row up-band-links">
-            <Link href="/quests" className="up-more-link">Every mission, by Quest</Link>
-            <Link href="/how-it-works" className="up-more-link">How a team forms</Link>
+            <Link href="/quests" className="up-more-link"><Word k="page.home.missionsAll" /></Link>
+            <Link href="/how-it-works" className="up-more-link"><Word k="page.home.missionsHow" /></Link>
           </p>
         </div>
       </section>
@@ -183,16 +179,13 @@ export default function UpHome() {
             signals={me.data?.signals.length ?? 0}
           />
           <div>
-            <p className="up-eyebrow">Your passport</p>
-            <h2 className="up-display" id="up-passport-h">Your place in the game, worth showing</h2>
-            <p className="up-lead">
-              Your element, your character, and your Stars drawn as a constellation that grows with every act. Each person you bring in with
-              your personal link adds {UP_STAR_AWARDS.invitationAccepted} Stars.
-            </p>
+            <p className="up-eyebrow"><Word k="page.home.passportEyebrow" /></p>
+            <h2 className="up-display" id="up-passport-h"><Word k="page.home.passportTitle" /></h2>
+            <p className="up-lead"><Word k="page.home.passportText" /></p>
             <ol className="up-steps">
-              <li><span>01</span>Choose your element and your character</li>
-              <li><span>02</span>Join the missions that call you</li>
-              <li><span>03</span>Meet your team when a curator forms it</li>
+              <li><span>01</span><Word k="page.home.step1" /></li>
+              <li><span>02</span><Word k="page.home.step2" /></li>
+              <li><span>03</span><Word k="page.home.step3" /></li>
             </ol>
             {passportCta}
           </div>
@@ -201,16 +194,13 @@ export default function UpHome() {
 
       <section className="up-band" aria-labelledby="up-archive-h">
         <div className="up-wrap">
-          <h2 className="up-eyebrow" id="up-archive-h">The archive of the future</h2>
-          <p className="up-archive-lead">
-            Every UP Game is filmed: Gaians living a thriving future, in the past tense. Gaia, United Planet's collective intelligence,
-            learns from this archive.
-          </p>
+          <h2 className="up-eyebrow" id="up-archive-h"><Word k="page.home.archiveTitle" /></h2>
+          <p className="up-archive-lead"><Word k="page.home.archiveText" /></p>
           <div className="up-archive-grid">
-            <div><p className="up-archive-num">43</p><p className="up-archive-label">UP Games played</p></div>
-            <div><p className="up-archive-num">28</p><p className="up-archive-label">countries</p></div>
-            <div><p className="up-archive-num">1,000+</p><p className="up-archive-label">Gaians from 100+ nations</p></div>
-            <div><p className="up-archive-num">~4,000</p><p className="up-archive-label">hours filmed</p></div>
+            <div><p className="up-archive-num"><Word k="page.home.games" /></p><p className="up-archive-label"><Word k="page.home.gamesLabel" /></p></div>
+            <div><p className="up-archive-num"><Word k="page.home.countries" /></p><p className="up-archive-label"><Word k="page.home.countriesLabel" /></p></div>
+            <div><p className="up-archive-num"><Word k="page.home.gaians" /></p><p className="up-archive-label"><Word k="page.home.gaiansLabel" /></p></div>
+            <div><p className="up-archive-num"><Word k="page.home.hours" /></p><p className="up-archive-label"><Word k="page.home.hoursLabel" /></p></div>
           </div>
           {/* Out of sight until the counts are in: it said 0 of everything while they loaded, or didn't. */}
           <p className="up-live-score" style={overview.data ? undefined : { visibility: "hidden" }}>
@@ -227,8 +217,8 @@ export default function UpHome() {
       <section className="up-oath-block" aria-labelledby="up-oath-h">
         <div className="up-pattern" aria-hidden="true" style={{ backgroundImage: `url(${upImg("up-icon-reverse.png", 128)})` }} />
         <div className="up-wrap">
-          <h2 className="up-eyebrow" id="up-oath-h">The Gaian Oath</h2>
-          <p className="up-oath-text">“{UP_GAIAN_OATH}”</p>
+          <h2 className="up-eyebrow" id="up-oath-h"><Word k="page.home.oathTitle" /></h2>
+          <p className="up-oath-text">“<Word k="page.home.oath" />”</p>
           <div className="up-row up-oath-cta">{passportCta}</div>
         </div>
       </section>

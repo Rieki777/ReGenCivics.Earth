@@ -15,6 +15,9 @@
  * - A save says which words it replaces. If they have moved on, nothing is
  *   saved and the editor is told whose words are there.
  * - Words that read as a promise about money are saved by an admin or not at all.
+ * - The words about Stars, money and partnership are an admin's alone (`admin`
+ *   in shared/upPageWords.ts), whatever they say, and an editor can't bring
+ *   those subjects up in a page's other words.
  */
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
@@ -24,7 +27,7 @@ import { isAdminRole } from "@shared/adminRole";
 import type { UpUpgradeStatus } from "@shared/upGame";
 import { checkUpWords, getUpWordField, readUpgradeWordKey, UP_UPGRADE_FIELDS } from "@shared/upWordFields";
 import { upUpgrades, upWordEditors, upWordVersions, users } from "../../drizzle/schema";
-import { moneyClaimIn } from "../lib/moneyClaims";
+import { heldWords } from "../lib/moneyClaims";
 import { asStringArray, firstName, requireDb, type UpDb } from "../lib/upAccess";
 import {
   assertWordEditor,
@@ -63,9 +66,12 @@ async function assertWithinReach(db: UpDb, key: string, isAdmin: boolean): Promi
   if (!row || row.status === "retired") throw new TRPCError({ code: "NOT_FOUND", message: "That Upgrade isn't on the site." });
 }
 
-function requireField(key: string) {
+const isAdminsOwn = (key: string) => Boolean(getUpWordField(key)?.admin);
+
+function requireField(key: string, isAdmin: boolean) {
   const field = fieldFor(key);
   if (!field) throw new TRPCError({ code: "BAD_REQUEST", message: "Those words can't be changed here." });
+  if (isAdminsOwn(key) && !isAdmin) throw new TRPCError({ code: "FORBIDDEN", message: "Only an admin can change words about Stars, money or partners." });
   return field;
 }
 
@@ -79,10 +85,12 @@ async function namesOf(db: UpDb, ids: (number | null)[]): Promise<Map<number, st
 /**
  * Words that read as a promise about money wait for an admin, who is asked
  * once more and may then save them. The gate in CI can't see the database.
+ * An editor's words on a page also wait when they name Stars, money or
+ * citizenship.
  */
-function moneyHold(words: string, isAdmin: boolean, sure: boolean) {
-  const claim = isAdmin && sure ? null : moneyClaimIn(words);
-  return claim === null ? null : { ok: false as const, claim, canSave: isAdmin };
+function hold(key: string, words: string, isAdmin: boolean, sure: boolean) {
+  const held = isAdmin && sure ? null : heldWords(key, words, isAdmin);
+  return held && { ok: false as const, ...held, canSave: isAdmin };
 }
 
 /** A save's answer, with a name for whoever got there first. */
@@ -95,8 +103,9 @@ async function answer(db: UpDb, result: SaveResult) {
 
 type Finder = Extract<NextWords<string | null>, (...args: never[]) => unknown>;
 
-async function save(db: UpDb, userId: number, key: string, next: string | null | Finder, was: string | null): Promise<SaveResult> {
-  const field = requireField(key);
+async function save(db: UpDb, user: { id: number; isAdmin: boolean }, key: string, next: string | null | Finder, was: string | null): Promise<SaveResult> {
+  const userId = user.id;
+  const field = requireField(key, user.isAdmin);
   if (field.site) return saveSiteWords(db, { key, draft: field.site.draft, next, was, by: userId });
   const always = <T extends string | null>(words: T): string => {
     if (words === null) throw new TRPCError({ code: "BAD_REQUEST", message: "An Upgrade always has its words." });
@@ -143,7 +152,7 @@ export const upWordsRouter = router({
     const live = new Set(upgrades.map((u) => u.id));
     const seen = (v: WordVersion) => {
       const upgrade = readUpgradeWordKey(v.key);
-      return upgrade ? live.has(upgrade.id) : Boolean(fieldFor(v.key));
+      return upgrade ? live.has(upgrade.id) : Boolean(fieldFor(v.key)) && (isAdmin || !isAdminsOwn(v.key));
     };
     const names = await namesOf(db, [...current, ...recent].map((v) => v.editedBy));
     const shown = (v: WordVersion) => ({ id: v.id, key: v.key, version: v.version, words: v.words, by: v.editedBy ? names.get(v.editedBy) ?? null : null, at: v.at });
@@ -161,8 +170,9 @@ export const upWordsRouter = router({
   versions: protectedProcedure.input(z.object({ key: keySchema })).query(async ({ ctx, input }) => {
     const db = await requireDb();
     await assertWordEditor(db, ctx.user);
-    requireField(input.key);
-    await assertWithinReach(db, input.key, isAdminRole(ctx.user.role ?? null));
+    const isAdmin = isAdminRole(ctx.user.role ?? null);
+    requireField(input.key, isAdmin);
+    await assertWithinReach(db, input.key, isAdmin);
     const rows = await db
       .select({ version: upWordVersions.version, words: upWordVersions.words, editedBy: upWordVersions.editedBy, at: upWordVersions.createdAt })
       .from(upWordVersions)
@@ -179,11 +189,12 @@ export const upWordsRouter = router({
     .mutation(async ({ ctx, input }) => {
       const db = await requireDb();
       await assertWordEditor(db, ctx.user);
-      const checked = checkUpWords(requireField(input.key).rules, input.words);
+      const isAdmin = isAdminRole(ctx.user.role ?? null);
+      const checked = checkUpWords(requireField(input.key, isAdmin).rules, input.words);
       if (checked.problem !== undefined) throw new TRPCError({ code: "BAD_REQUEST", message: checked.problem });
-      const held = moneyHold(checked.words, isAdminRole(ctx.user.role ?? null), input.sure);
+      const held = hold(input.key, checked.words, isAdmin, input.sure);
       if (held) return held;
-      return answer(db, await save(db, ctx.user.id, input.key, checked.words, input.was));
+      return answer(db, await save(db, { id: ctx.user.id, isAdmin }, input.key, checked.words, input.was));
     }),
 
   /** Puts an earlier version back, as a new version. Version 0 is the words in the code. */
@@ -193,22 +204,25 @@ export const upWordsRouter = router({
     .mutation(async ({ ctx, input }) => {
       const db = await requireDb();
       await assertWordEditor(db, ctx.user);
-      const field = requireField(input.key);
+      const isAdmin = isAdminRole(ctx.user.role ?? null);
+      const field = requireField(input.key, isAdmin);
       const gone = () => new TRPCError({ code: "NOT_FOUND", message: "That version isn't there." });
       if (input.version === 0) {
         if (!field.site) throw gone();
-        return answer(db, await save(db, ctx.user.id, input.key, null, input.was));
+        return answer(db, await save(db, { id: ctx.user.id, isAdmin }, input.key, null, input.was));
       }
       // Read inside the save, where the piece is locked, so words an admin is erasing can't slip back.
       const find: Finder = async (tx) => {
         const words = await wordsOfVersion(tx, input.key, input.version);
         if (words === undefined) throw gone();
-        if (words !== null && !isAdminRole(ctx.user.role ?? null) && moneyClaimIn(words)) {
-          throw new TRPCError({ code: "FORBIDDEN", message: "Those words read as a promise about money. Rye checks sentences like this first, so an admin has to put them back." });
+        const held = words === null || isAdmin ? null : heldWords(input.key, words, isAdmin);
+        if (held) {
+          const why = held.subject ? "Those words name Stars, money or citizenship" : "Those words read as a promise about money. Rye checks sentences like this first";
+          throw new TRPCError({ code: "FORBIDDEN", message: `${why}, so an admin has to put them back.` });
         }
         return words;
       };
-      return answer(db, await save(db, ctx.user.id, input.key, find, input.was));
+      return answer(db, await save(db, { id: ctx.user.id, isAdmin }, input.key, find, input.was));
     }),
 
   /** An admin takes an old version's words away for good. */
@@ -217,7 +231,7 @@ export const upWordsRouter = router({
     .input(z.object({ key: keySchema, version: z.number().int().positive() }))
     .mutation(async ({ ctx, input }) => {
       if (!isAdminRole(ctx.user.role ?? null)) throw new TRPCError({ code: "FORBIDDEN", message: "Only admins can erase a version." });
-      requireField(input.key);
+      requireField(input.key, true);
       const done = await eraseVersion(await requireDb(), input.key, input.version);
       if (done === "showing") throw new TRPCError({ code: "BAD_REQUEST", message: "Those words are on the site now. Change them first, then erase this version." });
       if (done === "missing") throw new TRPCError({ code: "NOT_FOUND", message: "That version isn't there." });

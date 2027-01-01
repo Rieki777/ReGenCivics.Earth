@@ -12,10 +12,11 @@ import { getDb } from "./db";
 import { upCouncilMembers, upCouncilRecommendations, upCouncils, upCouncilStanding, upCurators, upUpgrades, users, upWordEditors, upWordVersions } from "../drizzle/schema";
 import { protectedProcedure } from "./_core/trpc";
 import { getUpQuest } from "@shared/upGame";
+import { pageWord } from "@shared/upPageWords";
+import { UP_WORD_FIELDS } from "@shared/upWordFields";
 import { upQuestTelling } from "@shared/upQuestFuture";
-import { questLineKey, questOpeningKey } from "@shared/upWords";
-import { upgradeWordKey } from "@shared/upWordFields";
-import { moneyClaimIn } from "./lib/moneyClaims";
+import { questLineKey, questOpeningKey, upgradeWordKey } from "@shared/upWords";
+import { heldWords, moneyClaimIn } from "./lib/moneyClaims";
 import { forgetUpWords, holdVersions, newestVersions, startUpWords, upWordsForPage } from "./lib/upWords";
 
 const skipIfNoDb = !process.env.DATABASE_URL;
@@ -314,6 +315,38 @@ describe.skipIf(skipIfNoDb)("an editor's words", () => {
     expect(await admin.putBack({ key: LINE, version: 1, was: "Seas we belong to." })).toMatchObject({ ok: true });
   });
 
+  it("about Stars, money and partners are an admin's alone, whatever they say", async () => {
+    const KEY = "page.how.starsTitle";
+    const db = (await getDb())!;
+    await db.delete(upWordVersions).where(eq(upWordVersions.wordKey, KEY));
+    const [admin, editor] = [await as(ADMIN), await as(EDITOR)];
+    const refused = /Only an admin can change words about Stars/;
+    await expect(editor.upWords.save({ key: KEY, words: "Our Stars", was: "Stars" })).rejects.toThrow(refused);
+    expect(await admin.upWords.save({ key: KEY, words: "Our Stars", was: "Stars" })).toEqual({ ok: true, words: "Our Stars" });
+    await expect(editor.upWords.putBack({ key: KEY, version: 0, was: "Our Stars" })).rejects.toThrow(refused);
+    await expect(editor.upWords.versions({ key: KEY })).rejects.toThrow(refused);
+    const keys = async (who: typeof admin) => (await who.upWords.editing()).recent.map((v) => v.key);
+    expect([(await keys(admin)).includes(KEY), (await keys(editor)).includes(KEY)]).toEqual([true, false]);
+    await db.delete(upWordVersions).where(eq(upWordVersions.wordKey, KEY));
+    forgetUpWords();
+  });
+
+  it("can't bring Stars or money up in a page's other words, by saving or by putting back", async () => {
+    const KEY = "page.home.share";
+    const db = (await getDb())!;
+    await db.delete(upWordVersions).where(eq(upWordVersions.wordKey, KEY));
+    const [admin, editor] = [(await as(ADMIN)).upWords, (await as(EDITOR)).upWords];
+    const first = pageWord(KEY);
+    const said = "A game where Stars can be cashed in.";
+    for (const sure of [false, true]) expect(await editor.save({ key: KEY, words: said, was: first, sure })).toEqual({ ok: false, claim: "Stars", subject: true, canSave: false });
+    expect(await admin.save({ key: KEY, words: said, was: first })).toEqual({ ok: true, words: said });
+    expect(await editor.save({ key: KEY, words: "A game for Earth.", was: said })).toMatchObject({ ok: true });
+    await expect(editor.putBack({ key: KEY, version: 1, was: "A game for Earth." })).rejects.toThrow(/name Stars, money or citizenship, so an admin/);
+    expect(await admin.putBack({ key: KEY, version: 1, was: "A game for Earth." })).toMatchObject({ ok: true });
+    await db.delete(upWordVersions).where(eq(upWordVersions.wordKey, KEY));
+    forgetUpWords();
+  });
+
   it("keep a curator from publishing a promise of a return, and leave alone what an admin let through", async () => {
     const db = (await getDb())!;
     const [row] = await db.select({ title: upUpgrades.title, story: upUpgrades.story }).from(upUpgrades).where(eq(upUpgrades.id, live));
@@ -434,6 +467,28 @@ describe("the copy of the words that pages read", () => {
     holdVersions([{ key: LINE, version: 4, words: null }]);
     holdVersions([{ key: LINE, version: 3, words: "The third." }]);
     expect((await upWordsForPage())![LINE]).toBeUndefined();
+  });
+});
+
+describe("words that wait for an admin", () => {
+  it("are read as the page shows them, with what the site fills in", () => {
+    expect(moneyClaimIn("Members get {largest}% profit.")).toBeNull();
+    expect(heldWords("page.how.teamsForm", "Members get {largest}% profit.", false)).toEqual({ claim: "7% profit" });
+    expect(heldWords("page.how.teamsForm", "Members get {largest}% profit.", true)).toEqual({ claim: "7% profit" });
+  });
+
+  it("include an editor's words on a page about Stars, money or citizenship, and no story's", () => {
+    for (const [words, claim] of [["Stars can be cashed in", "Stars"], ["Worth c\u200dash today", "cash"], ["A new currency for Earth", "currency"], ["Into the treasury", "treasury"], ["No money needed", "money"], ["A legal citizenship", "citizenship"]] as const) {
+      expect([words, heldWords("page.home.share", words, false)]).toEqual([words, { claim, subject: true }]);
+      expect([words, heldWords("page.home.share", words, true)]).toEqual([words, null]);
+      for (const story of [LINE, OPENING, "league.air.leads", "upgrade.1.story"]) expect([story, heldWords(story, words, false)]).toEqual([story, null]);
+    }
+    expect(heldWords("game.egypt-eclipse.note", "A partner game, for the total eclipse of 2 August.", false)).toBeNull();
+  });
+
+  it("are none of the words an editor may change today", () => {
+    const open = UP_WORD_FIELDS.filter((f) => f.draft && !f.admin);
+    expect(open.filter((f) => heldWords(f.key, f.draft!, false)).map((f) => f.key)).toEqual([]);
   });
 });
 
