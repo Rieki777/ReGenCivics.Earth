@@ -241,7 +241,7 @@ describe("everything else is served as it was", () => {
   });
 
   it("pages with words that are not in the open carry both copies, byte for byte", async () => {
-    for (const [address, headers] of [["/", GPTBOT], ["/fund", GPTBOT], ["/season2", GPTBOT], ["/", CHURCH], ["/", PLANET]] as const) {
+    for (const [address, headers] of [["/", GPTBOT], ["/glossary", GPTBOT], ["/season2", GPTBOT], ["/", CHURCH], ["/", PLANET]] as const) {
       const { body } = await get(address, headers);
       const inner = body.match(INNER)![1]!;
       expect(inner.length, address).toBeGreaterThan(200);
