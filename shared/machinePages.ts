@@ -68,7 +68,7 @@ export const PAGE_DESCRIPTIONS = {
   "/governance": "Voice-based governance rooted in land and contribution. How ReGen Civics makes decisions, and who has a say.",
   "/assembly":
     "The Game's community-governed space. Raise proposals, signal where you stand, and help decide what advances to an on-chain vote. Home of the Evolution Engine.",
-  "/tools": "Every tool the ReGenerative Renaissance needs. Software, hardware, governance, currency, food systems.",
+  "/tools": "A curated collection of tools that regenerative land projects and communities actually use.",
   "/network": "Land projects running their own coordination game, built with ReGen Civics and owned outright by the project.",
   "/team": "The people behind ReGen Civics. Community builders, developers, land stewards, and movement catalysts.",
 } as const;
