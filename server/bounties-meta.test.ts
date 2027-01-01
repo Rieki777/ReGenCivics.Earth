@@ -27,6 +27,7 @@ beforeAll(async () => {
   vi.spyOn(fs, "readFileSync").mockImplementation(((file: fs.PathOrFileDescriptor, ...rest: unknown[]) =>
     String(file) === builtIndex ? shell : (readFileSync as unknown as (...a: unknown[]) => unknown)(file, ...rest)) as unknown as typeof fs.readFileSync);
   vi.stubEnv("NODE_ENV", "development"); // serveStatic looks in dist/public only in development
+  vi.stubEnv("DATABASE_URL", ""); // no database, so bounty 12 counts as one that may be there
   const app = express();
   serveStatic(app);
   await new Promise<void>((done) => { server = app.listen(0, "127.0.0.1", () => done()); });
