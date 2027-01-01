@@ -250,7 +250,12 @@ describe("a crowd of made-up addresses", () => {
 
   it("asks once for everyone at one address", async () => {
     const same = made();
-    const answers = await Promise.all(Array.from({ length: 8 }, () => get(same, CRAWLER)));
+    database.mode = "hangs";
+    const waiting = Array.from({ length: 8 }, () => get(same, CRAWLER));
+    // Time for all eight to arrive while the one question is out.
+    await new Promise((done) => setTimeout(done, 300));
+    await database.release();
+    const answers = await Promise.all(waiting);
     expect(answers.map(({ status }) => status)).toEqual(Array(8).fill(404));
     expect(database.asked).toHaveLength(1);
   });

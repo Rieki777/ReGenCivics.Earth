@@ -47,7 +47,7 @@ describe.skipIf(!process.env.DATABASE_URL)("the questions on a real schema", () 
   }
 
   beforeAll(async () => {
-    // A name for the error, where there would only be a "missing" that never comes.
+    // Without a database every question is "unknown". This says so first.
     expect(await getDb()).toBeTruthy();
   });
   afterAll(async () => {
