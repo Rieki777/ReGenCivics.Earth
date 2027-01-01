@@ -135,7 +135,7 @@ export default function ApplySuccess() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#f0ebe3] py-12">
-      <SEO title="Application Submitted | ReGen Civics" description="Your land project application has been submitted. We'll be in touch soon." noIndex />
+      <SEO title="Application Submitted | ReGen Civics" description="Where a land project arrives after sending its application." noIndex />
       <BackButton />
       <div className="container max-w-2xl">
         <Card className="gap-0 border-[#1a472a]/10 bg-white p-6 text-[#1a472a] sm:p-10">

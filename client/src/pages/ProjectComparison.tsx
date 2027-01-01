@@ -165,7 +165,7 @@ export default function ProjectComparison() {
       <BackButton />
       <SEO
         title="Compare Campaigns | ReGen Civics"
-        description="Compare crowd pooling campaigns side by side to find the best fit for your contribution."
+        description="Compare crowd pooling campaigns side by side."
       />
       <main className="container py-8">
         {/* Header */}

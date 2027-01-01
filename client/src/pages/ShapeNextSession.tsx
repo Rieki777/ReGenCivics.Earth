@@ -157,7 +157,7 @@ export default function ShapeNextSession() {
     <div className="min-h-screen bg-gradient-to-b from-[#0d2818] to-[#1a472a]">
       <SEO
         title="Shape the Next Session"
-        description="Tell us what you want covered and whether you'll be there."
+        description="Tell us what you want the next session to cover."
         url="/shape-next-session"
       />
 

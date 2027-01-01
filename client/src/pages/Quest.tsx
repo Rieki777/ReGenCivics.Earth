@@ -12,7 +12,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
 import { ExternalLink, Flame, Sprout, Sun, Leaf, Snowflake, Sparkles, Heart, Users, Vote, Coins, BookOpen, TreeDeciduous, Droplets, Home as HomeIcon, Music, Circle, Wind, MessageSquare, GitBranch, Brain, Apple, Play, RotateCcw, ArrowRight, ChevronDown, Copy, Check, ClipboardCopy, Download, ImageIcon, Info, Map, HeartPulse, Clock } from "lucide-react";
 import { SeedOfLifeIcon } from "@/components/SeedOfLifeIcon";
-import { Link } from "wouter";
+import { Link, useParams } from "wouter";
 import { ParallaxSection } from "@/components/ParallaxSection";
 import { QuestProgressTracker, QuestProgressProvider, QuestCompletionBadge, MarkCompleteButton, useQuestProgressContext } from "@/components/QuestProgressTracker";
 import { QuestDetailModal, questDetailsData } from "@/components/QuestDetailModal";
@@ -42,6 +42,8 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip
 import { questData, QUEST_BEST_SEASONS, SEASON_HERO } from "@/data/questData";
 import { JsonLD } from "@/components/JsonLD";
 import { seasonalQuestsData } from "@/data/seasonalQuestsData";
+import { EPIC_QUESTS } from "@/data/epicQuestsData";
+import { questHead } from "@/data/questHead";
 import { pageCopy } from "@/data/pageCopy";
 import { useQuestUnlocks } from "@/hooks/useQuestUnlocks";
 import { LockedQuestCard } from "@/components/LockedQuestCard";
@@ -795,7 +797,14 @@ const QUEST_VISIT_KEY = 'regen_civics_quest_visit_count';
 
 // QUEST_BEST_SEASONS and SEASON_HERO are imported from @/data/questData
 
+/** The quests a name in the address may be: the ones this page draws. */
+const NAMED_QUESTS = [...Object.values(questData).flat(), ...seasonalQuestsData, ...EPIC_QUESTS];
+
 export default function Quest() {
+  // At /quest/:slug the title is the named quest's, as the server answers it (server/lib/pageHead.ts).
+  // The page is the whole board whatever the name, and a quest goes by several, so its one address stays /quest.
+  const { slug } = useParams<{ slug?: string }>();
+  const ownHead = slug ? questHead(slug, NAMED_QUESTS) : null;
   const [selectedQuest, setSelectedQuest] = useState<string | null>(null);
   const [whyQuestsExpanded, setWhyQuestsExpanded] = useState(false);
   const [showQuestArc, setShowQuestArc] = useState(false);
@@ -887,7 +896,7 @@ export default function Quest() {
       }} />
     )}
     <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#faf6f1] pb-24 md:pb-0">
-      <SEO {...pageSEO.quest} breadcrumbs={[{ name: "Home", url: "/" }, { name: "Quests", url: "/quest" }]} />
+      <SEO {...pageSEO.quest} {...ownHead} breadcrumbs={[{ name: "Home", url: "/" }, { name: "Quests", url: "/quest" }]} />
       <JsonLD data={{
         "@context": "https://schema.org",
         "@type": "ItemList",

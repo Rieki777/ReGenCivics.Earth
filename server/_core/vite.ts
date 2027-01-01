@@ -21,6 +21,7 @@ import { withFirstSign } from "./first-sign";
 import { isReader } from "./readers";
 import { withLimit } from "../lib/timeLimit";
 import { recordStanding, type RecordStanding } from "../lib/recordExists";
+import { pageHead } from "../lib/pageHead";
 import { hubFirstPaintHeadScript, hubFirstPaintHtml, startAppAfterFirstPaint } from "./hub-first-paint";
 import { COOKIE_NAME } from "@shared/const";
 import { isBareRoute } from "@shared/bareRoutes";
@@ -376,7 +377,6 @@ export function serveStatic(app: Express, buildDir?: string) {
     "/fund":        { title: `${COOP.name}: ${COOP.statusLabel}`, description: COOP.statementShort, image: `${BASE_URL}/og/fund.jpg` },
     "/game":        { title: "The Infinite Game: ReGen Civics", description: "A real-world game for the ReGenerative Renaissance. Complete quests, earn $ReGen tokens, and help build the world we all want to live in.", image: `${BASE_URL}/og/game.jpg` },
     "/quest":       { title: "Quests: ReGen Civics", description: "Rites of passage, seasonal practices, and community challenges. Complete quests, earn tokens, and deepen your regenerative path.", image: `${BASE_URL}/og/quest.jpg` },
-    // Also what /bounties/:id shows, by prefix.
     "/bounties":    BOUNTIES_META,
     "/schedule":    { title: "Events & Sessions: ReGen Civics", description: "ReGen Civics community sessions: the dates of any ahead, and recordings of past ones, free to watch.", image: `${BASE_URL}/og/schedule.jpg` },
     "/community":   { title: "Community: ReGen Civics", description: "A growing network of regenerators, land projects, and organizations building the ReGenerative Renaissance together.", image: `${BASE_URL}/og/community.jpg` },
@@ -455,10 +455,9 @@ export function serveStatic(app: Express, buildDir?: string) {
   // Entries that describe one page and are not passed down to the pages under
   // it. A week's live board, a play and the form to submit one each set a
   // title and a description of their own once they have loaded, and the
-  // parent's words are about the parent. Until those pages have a head of
-  // their own here they keep the general one, as they did before the four
-  // entries above were added, and each of the four titles is carried by one
-  // page.
+  // parent's words are about the parent. Theirs are in shared/pageHeads.ts
+  // with every other page that has no entry above, and the page handler below
+  // puts them over whatever the address inherits here.
   const OWN_PAGE_ONLY = new Set(["/season2", "/season-schedule", "/showcase", "/plays"]);
 
   let indexHtmlCache: string | null = null;
@@ -678,6 +677,15 @@ export function serveStatic(app: Express, buildDir?: string) {
       ogImage = meta.image ?? DEFAULT_META.image;
     }
     const isNotFound = unknownRoute || unknownLearnSlug || notFoundScreen || missingRecord;
+
+    // A page with a head of its own (shared/pageHeads.ts) answers with that in
+    // place of the one its address inherited above. An address with no page
+    // behind it keeps the inherited one.
+    const ownHead = upPath === null && !onCoreHost && !isNotFound ? pageHead(reqPath) : null;
+    if (ownHead) {
+      meta = { ...meta, title: ownHead.title, description: ownHead.description };
+      if (ownHead.image) ogImage = `${BASE_URL}${ownHead.image}`;
+    }
 
     // A page that does not exist must not nominate itself as canonical.
     // Unknown Learn slugs point at the hub, which is the real page for that

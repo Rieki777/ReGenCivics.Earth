@@ -104,7 +104,7 @@ export function EvolutionEngineSection({ isAuthenticated }: { isAuthenticated: b
           </p>
           <p className="text-white/60">
             Three safety rails always hold, and the community cannot vote them away: a waiting
-            period in the open before anything ships, a person who can approve or pause any machine
+            period in the open before anything ships, a person who can pause any machine
             build, and an automatic stop that pulls the machine back the moment it starts to fail.
           </p>
         </div>
