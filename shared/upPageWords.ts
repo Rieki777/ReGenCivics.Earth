@@ -75,7 +75,7 @@ const PAGES = {
       passportText: lead(
         "Passport: paragraph",
         "Your element, your character, and your Stars drawn as a constellation that grows with every act. Each person you bring in with your personal link adds {invitation} Stars.",
-        { fills: { invitation: stars(UP_STAR_AWARDS.invitationAccepted) } },
+        { admin: true, fills: { invitation: stars(UP_STAR_AWARDS.invitationAccepted) } },
       ),
       step1: title("Passport: first step", "Choose your element and your character"),
       step2: title("Passport: second step", "Join the missions that call you"),

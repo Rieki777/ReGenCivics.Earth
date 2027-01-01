@@ -36,8 +36,8 @@ describe("what an editor can change", () => {
   it("leaves the words about Stars, money and partnership to an admin", () => {
     const about = /\b(stars?|money|partners?|cash|treasury|currency|citizenship)\b/i;
     const open = UP_WORD_FIELDS.filter((f) => f.page && !f.admin && about.test(`${f.label} ${f.draft ?? ""}`)).map((f) => f.key);
-    // Read one by one, 2026-12-31: what a passport holds, and one game's own name for itself.
-    expect(open).toEqual(["page.home.passportText", gameNoteKey("egypt-eclipse")]);
+    // Read one by one, 2026-12-31: one game's own name for itself.
+    expect(open).toEqual([gameNoteKey("egypt-eclipse")]);
   });
 
   it("never offers consent, privacy, sign-in or error wording", () => {
