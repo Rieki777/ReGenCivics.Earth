@@ -61,7 +61,7 @@ export default function BuildersPool() {
     <PageWrapper>
       <SEO
         title="The $ReGen builders' pool"
-        description="Every lunar cycle, ReGen Civics shares a pool of $ReGen across the free modules that villages are running. Here is what this cycle came to."
+        description="How ReGen Civics splits a pool of $ReGen between the free modules that villages run, by how many members open each one. Each cycle is listed here once it settles."
       />
       <div className="max-w-4xl mx-auto px-4 py-10 md:py-16">
         <BackButton />

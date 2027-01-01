@@ -20,6 +20,7 @@ import express from "express";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { APP_ROUTE_PATTERNS, matchesAppRoute } from "../shared/appRoutes";
 import { WHAT_A_BOUNTY_IS } from "../shared/bountyCopy";
+import { COOKIE_NAME } from "../shared/const";
 import { SEASON_DESCRIPTIONS } from "../shared/eventSeries";
 import { PLAYLIST } from "../shared/hymns";
 import { liveMultiplayerQuests } from "../shared/multiplayerQuests";
@@ -107,6 +108,35 @@ const SAME_SCREEN = [
   ["/messages", "/messages/12"],
 ];
 
+/** What the title and the description of each family of records both say, and no other family's do. */
+const OF_A_FAMILY: Record<string, RegExp> = {
+  "/bounties/:id": /\bbounty\b/i,
+  "/bridge/hypha/:bridgeKey": /\bHypha\b/,
+  "/campaign/:id/analytics": /\banalytics\b|^Visits and conversions\b/,
+  "/campaign/:id/manage": /^Manage a campaign$|\brun one campaign\b/,
+  "/checkin/:token": /^Check in\b/i,
+  "/community/c/:slug": /\btopic\b/,
+  "/community/post/:id": /\bforum post\b/,
+  "/community/tag/:tag": /\bDialogues by tag\b|\bcarry one tag\b/,
+  "/community/user/:id": /\bmember's\b/,
+  "/events/:id": /^An event:|^One event\b/,
+  "/gov/:slug": /\bgovernance space\b/,
+  "/gov/:slug/backfield": /^Back Field\b|^Ideas resting\b/,
+  "/messages/:conversationId?": /\bmessages\b/i,
+  "/plays/:slug": /\bplay\b/,
+  "/profile/:handle": /\bplayer's\b/,
+  "/series/:season": /\bseries\b/,
+  "/ship/inventory/:slug": /^Ship's Inventory$|^A kit aboard\b/,
+  "/ship/log/:slug": /\bvoyage\b/,
+  "/tools/:slug": /\btool\b/,
+  "/watch/:videoId": /\bvideo\b/,
+};
+
+/** Every quest with a page. */
+const QUESTS: { id?: number | string; questId?: string; slug?: string; title: string }[] = [
+  ...Object.values(questData).flat(), ...seasonalQuestsData, ...EPIC_QUESTS, ...liveMultiplayerQuests(),
+];
+
 const redirected = new Set(ROUTE_REDIRECTS.map((r) => r.from));
 const routes = APP_ROUTE_PATTERNS.filter((route) => !redirected.has(route) && !isAdmin(route) && !(route in WITHOUT_A_HEAD));
 const addressOf = (route: string) => (route.includes(":") ? SAMPLES[route] : route);
@@ -160,12 +190,16 @@ function fileOf(route: string): string {
   return file ? `client/src/${file}.tsx` : "client/src/App.tsx";
 }
 
-/** Every head a page's file writes out in full. */
-const headsIn = (file: string) =>
+/**
+ * The head of the screen a page is for: the last one its file writes out in
+ * full. The ones above it belong to an early return, as a sign-in door, a
+ * thank-you screen or another mode of the page does.
+ */
+const headIn = (file: string) =>
   source(file).split("<SEO ").slice(1).map((rest) => {
     const tag = rest.slice(0, rest.indexOf("/>"));
     return { title: /\btitle="([^"]*)"/.exec(tag)?.[1], description: /\bdescription="([^"]*)"/.exec(tag)?.[1] };
-  });
+  }).filter((head) => head.title && head.description).at(-1);
 
 /**
  * Pages whose file holds the words in another form: what the file must say.
@@ -196,7 +230,7 @@ describe("each page's own words", () => {
   it.each(Object.entries(PAGE_HEADS))("%s: the head here is the one its page sets", (route, head) => {
     const other = IN_OTHER_WORDS[route];
     if (!other) {
-      expect(headsIn(fileOf(route))).toContainEqual({ title: head.title, description: head.description });
+      expect(headIn(fileOf(route))).toEqual({ title: head.title, description: head.description });
     } else {
       const words = source(other.file ?? fileOf(route));
       for (const held of other.holds) expect(words).toContain(held);
@@ -242,7 +276,9 @@ describe("each page's own words", () => {
 
     // The page asks the same function the same question (client/src/data/questHead.ts).
     expect(source(fileOf("/quest/:slug"))).toContain("<SEO {...pageSEO.quest} {...ownHead} ");
-    expect(source(fileOf("/quest/:slug"))).toContain("useParams<{ slug?: string }>().slug");
+    // It takes the title and the description alone: every name of a quest draws the one board, whose address is /quest.
+    expect(source(fileOf("/quest/:slug"))).toContain("const { slug } = useParams<{ slug?: string }>(); const ownHead = slug ? questHead(slug, NAMED_QUESTS) : null;");
+    expect(source("client/src/components/SEO.tsx")).toContain("image: '/og/quest.jpg', url: '/quest' }");
     expect(pageHead("/quest/saving-seeds")).toEqual({
       title: "Saving Seeds | ReGen Civics",
       description: "Growing plants that know us, and consciously evolving alongside the plants that nourish us.",
@@ -250,11 +286,8 @@ describe("each page's own words", () => {
   });
 
   it("every name a quest goes by has the quest's head, and a name that is no quest's has none", async () => {
-    const quests: { id?: number | string; questId?: string; slug?: string; title: string }[] = [
-      ...Object.values(questData).flat(), ...seasonalQuestsData, ...EPIC_QUESTS, ...liveMultiplayerQuests(),
-    ];
-    expect(quests.length).toBeGreaterThan(40);
-    for (const quest of quests) {
+    expect(QUESTS.length).toBeGreaterThan(40);
+    for (const quest of QUESTS) {
       for (const name of [quest.slug, quest.questId, quest.id].filter((n) => n !== undefined)) {
         expect(await recordStanding(`/quest/${name}`)).toBe("exists");
         expect(pageHead(`/quest/${name}`)?.title, String(name)).toBe(fullPageTitle(quest.title));
@@ -298,7 +331,9 @@ describe("as served", () => {
     }
   });
 
-  it("a record that is not shown reads like one nobody made", async () => {
+  // Here with no database, so the head cannot come from a row. Real rows, hidden ones among them,
+  // are held to an unknown route's whole answer in server/database-records-served.test.ts.
+  it("with no database, two numbers of one family differ in nothing but the number", async () => {
     for (const family of ["/community/post/", "/events/", "/tools/", "/plays/", "/community/c/", "/bounties/", "/ship/log/", "/profile/"]) {
       const one = await get(`${family}8801`);
       const another = await get(`${family}8802`);
@@ -314,6 +349,14 @@ describe("as served", () => {
     }
     // A series only an event can name: the family's title, and nothing typed into the address comes back.
     expect(title((await get("/series/zz-not-here")).html)).toBe(RECORD_HEADS["/series/:season"].title);
+  });
+
+  it("somebody signed in gets the same title and description", async () => {
+    for (const path of ["/board", "/ship/galley", "/events/3", "/quest/saving-seeds"]) {
+      const { html } = await get(path, { cookie: `theme=dark; ${COOKIE_NAME}=made-up` });
+      expect(title(html), path).toBe(pageHead(path)?.title);
+      expect(meta(html, "description"), path).toBe(pageHead(path)?.description);
+    }
   });
 
   it("the church's host and United Planet's keep their own", async () => {
@@ -359,8 +402,34 @@ describe("what a title says", () => {
     ...FOUND.map((path): [string, PageHead] => [path, pageHead(path)!]),
   ];
 
-  it("is under 65 characters", () => {
-    for (const [route, head] of heads) expect(fullPageTitle(head.title).length, `${route}: ${head.title}`).toBeLessThan(65);
+  it("is under 65 characters, three songs aside whose names are long", () => {
+    const titles = [
+      ...heads.map(([, head]) => head.title),
+      ...PLAYLIST.map((song) => pageHead(`/hymn-book/${song.slug}`)!.title),
+      ...QUESTS.map((quest) => quest.title),
+      ...Array.from({ length: LAST_BOARD_WEEK - FIRST_BOARD_WEEK + 1 }, (_, i) => boardWeekLabel(FIRST_BOARD_WEEK + i)),
+    ];
+    const long = titles.map(fullPageTitle).filter((words) => words.length >= 65);
+    expect(long.sort()).toEqual([
+      "Better & Better & Better: Hymns of the ReGeneration | ReGen Civics",
+      "Children of the Earth Tribe: Hymns of the ReGeneration | ReGen Civics",
+      "Wasteland into Wonderland: Hymns of the ReGeneration | ReGen Civics",
+    ]);
+  });
+
+  it("names its own family, and so does its description", () => {
+    expect(Object.keys(OF_A_FAMILY).sort()).toEqual(Object.keys(RECORD_HEADS).sort());
+    for (const [route, head] of Object.entries(RECORD_HEADS)) {
+      for (const words of [head.title, head.description]) {
+        expect(Object.keys(OF_A_FAMILY).filter((family) => OF_A_FAMILY[family].test(words)), `${route}: ${words}`).toEqual([route]);
+      }
+    }
+  });
+
+  it("has a description that holds with no session dated, no cycle settled and only example campaigns on the site", () => {
+    for (const [route, { description }] of heads) {
+      expect(description, route).not.toMatch(/\bthis cycle\b|\bweekly\b|whether you'll be there|\byour contribution\b/i);
+    }
   });
 
   it("promises no live session, no open campaign and no money, and carries no number but a name's", () => {

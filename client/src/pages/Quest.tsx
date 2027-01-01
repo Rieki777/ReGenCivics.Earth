@@ -800,14 +800,11 @@ const QUEST_VISIT_KEY = 'regen_civics_quest_visit_count';
 /** The quests a name in the address may be: the ones this page draws. */
 const NAMED_QUESTS = [...Object.values(questData).flat(), ...seasonalQuestsData, ...EPIC_QUESTS];
 
-/** At /quest/:slug the head is the named quest's, as the server answers it (server/lib/pageHead.ts). The page is the whole board. */
-function headOfNamedQuest(slug: string | undefined) {
-  const head = slug ? questHead(slug, NAMED_QUESTS) : null;
-  return head && { ...head, url: `/quest/${slug}` };
-}
-
 export default function Quest() {
-  const ownHead = headOfNamedQuest(useParams<{ slug?: string }>().slug);
+  // At /quest/:slug the title is the named quest's, as the server answers it (server/lib/pageHead.ts).
+  // The page is the whole board whatever the name, and a quest goes by several, so its one address stays /quest.
+  const { slug } = useParams<{ slug?: string }>();
+  const ownHead = slug ? questHead(slug, NAMED_QUESTS) : null;
   const [selectedQuest, setSelectedQuest] = useState<string | null>(null);
   const [whyQuestsExpanded, setWhyQuestsExpanded] = useState(false);
   const [showQuestArc, setShowQuestArc] = useState(false);
