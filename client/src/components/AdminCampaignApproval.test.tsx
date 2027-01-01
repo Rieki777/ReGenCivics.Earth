@@ -198,7 +198,8 @@ describe("AdminCampaignApproval", () => {
     await openReview();
     fireEvent.mouseDown(screen.getByRole("tab", { name: /Items/ }));
     expect(await screen.findByText("Wood chipper")).toBeInTheDocument();
-    expect(screen.getByText(/Needed 1 Oct to 15 Dec(?: 2026)?\. Give or lend\./)).toBeInTheDocument();
+    // The year is written once it is not this year's any more.
+    expect(screen.getByText(/Needed 1 Oct(?: 2026)? to 15 Dec(?: 2026)?\. Give or lend\./)).toBeInTheDocument();
   });
 
   it("shows the soft money-share note under the money ask, outside the band too, and never blocks", async () => {

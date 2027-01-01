@@ -19,7 +19,7 @@ It takes about ten minutes. Read the table on the run's page. The pictures of ev
 | Person | What they do | File |
 |---|---|---|
 | A new visitor | the welcome, the four paths, a blog post and the team's page and back to the same words, a thread, an account through an emailed link, a first quest | `visitor.mjs` |
-| A member with some history | posts, replies, thanks, messages, a bounty, a vote, their profile, an application, a letter of intent, a tool | `member.mjs` |
+| A member with some history | posts, replies, thanks, messages, a bounty, a vote, their profile, an application with a file of 3 MB, a letter of intent, a tool | `member.mjs` |
 | A land steward | the project's page, its needs, an offer, a new campaign up to review | `steward.mjs` |
 | An admin | every Admin tab and page, an approval and its letter, events, claims, offers | `admin.mjs` |
 
@@ -62,6 +62,7 @@ When a fault reaches a person and the walk missed it, add the step that would ha
 ## How it stays on the machine
 
 - **Letters** go to a small mailbox in `serve.mjs`. The mail library takes its address from `RESEND_BASE_URL`, so the site sends as it always does.
+- **Files people upload** go to a small storage in `storage.mjs`, in memory, gone when the run ends. `serve.mjs` points the site's storage settings at it, so the site stores files as it always does and the real storage is never reached.
 - **Everything else** is refused by `stay-home.mjs`, loaded before the server: it can open no connection to another computer.
-- **Pictures** are the one exception. They live in storage the walk has no key to, so the browser reads them from the live site, as any visitor's does.
+- **Pictures** are the one exception. They live in the real storage, which the walk has no key to, so the browser reads them from the live site, as any visitor's does.
 - **The database** has to be on the same machine and be called `regen_ci`, or have "walk" in its name. The address alone is not enough: a tunnel to the live database answers on your machine too. `fresh.mjs`, `seed.mjs` and `serve.mjs` each refuse any other.

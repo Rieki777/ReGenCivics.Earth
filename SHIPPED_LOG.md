@@ -13,6 +13,14 @@ Add new entries to the top. Format per entry:
 
 ---
 
+## 2027-01-01 (hub): the church's own search files and sign-in, nobody told to sign in without an answer, and a big file in the member walk
+
+- **The church's host** (core.regencivics.earth) has its own `sitemap.xml` with its seven public pages and its own `robots.txt`. It gave the hub's files before, with 156 hub addresses. Its `/feed.xml` leads to the hub's feed, and the thank-you and reconciliation pages are kept out of search.
+- **Signing in on the church's site** comes back to the same page there. It ended on a "not found" page of the hub's. The return still carries a path alone; the host is a constant.
+- **No answer about who is there** (no signal, or server trouble) is its own state in `useAuth` (`answerUnknown`). The header, the phone menus and the footer no longer tell a member to sign in then: an account button asks again. United Planet's bar still does.
+- **The member walk** adds a 3 MB file to an application, reloads and compares it. Uploads go to a small storage in the walk's own memory. Until 2026-12-23 files over about 1.5 MB were refused and nothing noticed.
+- **Lapa do Beijo's country** is Brazil (migration 0315, one field, applied).
+
 ## 2026-12-31 (hub): 13 hosted villages a season, honest hosting words, and downloads that follow the newest release
 
 - **Hosting is covered for 13 villages each season**, the most active, picked again every season. The page used to say "free for accepted Season 2 projects". The ReGen Civics team runs them. The weekly support section, never the hosting card, says CORE is the fiscal sponsor and runs on donations. ADR-104.

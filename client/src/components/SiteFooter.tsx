@@ -25,7 +25,7 @@ import { pictureSet } from "@/lib/utils";
 
 export default function SiteFooter() {
   const [gratitudeOpen, setGratitudeOpen] = useState(false);
-  const { user } = useAuth();
+  const { user, answerUnknown } = useAuth();
 
   // Global open hook: the mobile FAB (WizardRadialMenu) and anything else
   // can open the send-gratitude flow from any page by dispatching
@@ -59,8 +59,9 @@ export default function SiteFooter() {
 
         {/* Primary actions nav for sitelink signals */}
         <nav aria-label="Primary actions" className="flex flex-wrap items-center justify-center gap-4 mb-8">
-          <Link href={user ? "/profile" : "/sign-in"} className="text-[#7dd87d] hover:text-white text-sm font-medium transition-colors py-1.5 px-3">
-            {user ? "Your Profile" : "Sign In"}
+          {/* While nobody knows who this is, nobody is told to sign in: /profile asks again. */}
+          <Link href={user || answerUnknown ? "/profile" : "/sign-in"} className="text-[#7dd87d] hover:text-white text-sm font-medium transition-colors py-1.5 px-3">
+            {user || answerUnknown ? "Your Profile" : "Sign In"}
           </Link>
           <Link href="/apply" className="text-[#7dd87d] hover:text-white text-sm font-medium transition-colors py-1.5 px-3">
             Apply
