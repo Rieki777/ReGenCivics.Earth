@@ -10,9 +10,9 @@
  * - "Explore + Connect" dropdown: Learn + Blog, Community Forum, social links
  */
 
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { ChevronDown, Menu, Users, Calendar, Layers, BookOpen, Calculator, UsersRound, User, LogIn, LogOut, Settings, Sparkles, Globe, Coins, Sprout, Handshake, Heart, MessageCircle, Search, Lightbulb, Wrench, TrendingUp, SlidersHorizontal, Vote, Video } from "lucide-react";
+import { ChevronDown, Menu, Users, Calendar, Layers, BookOpen, Calculator, UsersRound, User, LogIn, LogOut, RotateCw, Settings, Sparkles, Globe, Coins, Sprout, Handshake, Heart, MessageCircle, Search, Lightbulb, Wrench, TrendingUp, SlidersHorizontal, Vote, Video } from "lucide-react";
 import { afterPageIdle } from "@/lib/pageIdle";
 import { QuietBoundary } from "@/components/AfterPageIdle";
 import { earlyTaps, tappedEarly } from "@/lib/firstPaint";
@@ -71,11 +71,29 @@ const loadNavDrawer = () => import("@/components/NavDrawer");
 const NavDrawer = lazy(loadNavDrawer);
 const loadAuthDialog = () => import("@/components/AuthDialog");
 const AuthDialog = lazy(() => loadAuthDialog().then((m) => ({ default: m.AuthDialog })));
+/** As wide as a member's picture and arrow, in the same place. */
+const ACCOUNT_PLACE = "flex h-9 shrink-0 items-center gap-2 rounded-full px-3 text-white hover:bg-[#7dd87d]/20 transition-colors";
+const accountMark = () => (
+  <>
+    <span className="flex w-8 h-8 items-center justify-center rounded-full bg-white/10"><User className="w-5 h-5" /></span>
+    <RotateCw className="w-4 h-4" />
+  </>
+);
+/**
+ * In the account's place while the button that asks again loads, and for good
+ * when it can't come, as with no signal: a link to their page, which asks too.
+ */
+function AccountPlace({ className, children }: { className: string; children: (words: string, short: string) => ReactNode }) {
+  return <a href="/profile" className={className} aria-label="Your account">{children("", "")}</a>;
+}
+// Only for somebody whose answer didn't come, so it is no part of every page's first download.
+const AskWhoAgain = lazy(() =>
+  import("@/components/AskWhoAgain").then((m) => ({ default: m.AskWhoAgain }), () => ({ default: AccountPlace as typeof import("@/components/AskWhoAgain").AskWhoAgain })));
 const NotificationBell = lazy(() => import("@/components/NotificationBell").then((m) => ({ default: m.NotificationBell })));
 
-/** Holds the bell's place (p-2 around a 22px icon) while its chunk loads. */
+/** Holds the bell's place (p-2 around a 22px icon, 44px on touch) while its chunk loads. */
 function BellSlot() {
-  return <span aria-hidden="true" className="inline-block w-[38px] h-[38px]" />;
+  return <span aria-hidden="true" className="inline-block w-[38px] h-[38px] pointer-coarse:w-11 pointer-coarse:h-11" />;
 }
 
 /**
@@ -95,7 +113,12 @@ export default function Navigation({ firstPaint = false }: { firstPaint?: boolea
   // browser finish its layout work inside every scroll event, on every page,
   // for a menu most visits never open (STEERING.md section 13).
   const [drawerMounted, setDrawerMounted] = useState(menuTapped);
-  const { user, isAuthenticated, loading, logout } = useAuth();
+  const { user, isAuthenticated, loading, answerUnknown, question, logout } = useAuth();
+  // Once nobody knew who this is, the header keeps the room a member's bell,
+  // messages and picture take, so nothing in it moves when the answer comes,
+  // whichever it is.
+  const [keepRoom, setKeepRoom] = useState(false);
+  if (answerUnknown && !keepRoom) setKeepRoom(true);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   // Mounted on first open and kept, so closing still animates.
   const [authDialogMounted, setAuthDialogMounted] = useState(false);
@@ -635,6 +658,8 @@ export default function Navigation({ firstPaint = false }: { firstPaint?: boolea
             {/* Language Switcher */}
             <LanguageSwitcher compact />
 
+            {/* Who this is. The box has no shape of its own unless it keeps room. */}
+            <div className={keepRoom ? "flex items-center justify-end gap-0.5 min-[1680px]:gap-1 min-w-[158px] min-[1680px]:min-w-[162px] pointer-coarse:min-w-[172px] min-[1680px]:pointer-coarse:min-w-[176px]" : "contents"}>
             {/* Notification Bell */}
             {isAuthenticated && user && <QuietBoundary><Suspense fallback={<BellSlot />}><NotificationBell /></Suspense></QuietBoundary>}
 
@@ -730,6 +755,10 @@ export default function Navigation({ firstPaint = false }: { firstPaint?: boolea
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
+            ) : answerUnknown ? (
+              <Suspense fallback={<AccountPlace className={ACCOUNT_PLACE}>{accountMark}</AccountPlace>}>
+                <AskWhoAgain question={question} className={ACCOUNT_PLACE}>{accountMark}</AskWhoAgain>
+              </Suspense>
             ) : (
               <Button 
                 variant="ghost" 
@@ -741,6 +770,7 @@ export default function Navigation({ firstPaint = false }: { firstPaint?: boolea
                 Sign In
               </Button>
             )}
+            </div>
           </div>
 
           {/* Cmd+K Search  -  mobile & desktop */}
@@ -781,6 +811,15 @@ export default function Navigation({ firstPaint = false }: { firstPaint?: boolea
               <div className="lg:hidden">
                 <QuietBoundary><Suspense fallback={<BellSlot />}><NotificationBell /></Suspense></QuietBoundary>
               </div>
+            </>
+          )}
+
+          {/* Their places on a phone, while nobody knows and after. Under 360px
+              they give way, or the menu button would leave the screen. */}
+          {keepRoom && !isAuthenticated && (
+            <>
+              <span aria-hidden="true" className="lg:hidden w-[44px] min-[360px]:shrink-0" />
+              <div className="lg:hidden min-[360px]:shrink-0"><BellSlot /></div>
             </>
           )}
 

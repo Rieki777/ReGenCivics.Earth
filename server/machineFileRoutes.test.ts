@@ -16,12 +16,16 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { FOUNDER, ORG } from "@shared/entities";
 import { LIVE_PAUSE_NOTICE, LIVE_PAUSE_ONE } from "@shared/livePause";
 import { NUMBERS_LEAD } from "@shared/machinePages";
+import { SITE_ORIGIN } from "@shared/siteContext";
 import { UP_SITE_NAME } from "@shared/upMeta";
 import { UP_ORIGIN } from "@shared/upRoutes";
 import { questLineKey, type UpWords } from "@shared/upWords";
+import { CORE_SITE_URL } from "@shared/villageOsOffer";
+import { CORE_ROBOTS, CORE_SITEMAP } from "./lib/coreMachineFiles";
 import { unknownFacts, type LiveFacts, type PublishedNumber } from "./lib/liveFacts";
 import { HUB_LLMS_LAST_RESORT, renderHubLlms } from "./lib/llmsHub";
 import {
+  CORE_FILES_CACHE,
   EDGE_HOLD,
   HUB_LLMS_CACHE,
   SHORT_HOLD_CACHE,
@@ -450,7 +454,32 @@ describe("robots.txt, the sitemap and the feed", () => {
     expect(asked.facts).toBe(0);
   });
 
-  it.each([HUB_HOST, CHURCH_HOST, "www.regencivics.earth"])("on %s the three pass on to the handlers registered after", async (host) => {
+  it.each([CHURCH_HOST, "core.localhost:3999", "CORE.RegenCivics.Earth"])("the church's host gets its own robots.txt and sitemap (%s)", async (host) => {
+    const robots = await ask("/robots.txt", { host });
+    expect(robots.status).toBe(200);
+    expect(robots.headers["content-type"]).toBe("text/plain; charset=utf-8");
+    expect(robots.headers["cache-control"]).toBe(CORE_FILES_CACHE);
+    expect(robots.body).toBe(CORE_ROBOTS);
+    expect(robots.body).toContain(`Sitemap: ${CORE_SITE_URL}/sitemap.xml`);
+
+    const sitemap = await ask("/sitemap.xml", { host });
+    expect(sitemap.status).toBe(200);
+    expect(sitemap.headers["content-type"]).toBe("application/xml; charset=utf-8");
+    expect(sitemap.headers["cache-control"]).toBe(CORE_FILES_CACHE);
+    expect(sitemap.body).toBe(CORE_SITEMAP);
+    expect(sitemap.body).not.toContain(`${SITE_ORIGIN}/`);
+    expect(asked.facts).toBe(0);
+  });
+
+  it("the church has no blog, so its feed address leads to the hub's feed", async () => {
+    const feed = await ask("/feed.xml", { host: CHURCH_HOST });
+    expect(feed.status).toBe(301);
+    expect(feed.headers.location).toBe(`${SITE_ORIGIN}/feed.xml`);
+    expect(feed.headers["cache-control"]).toBe("public, max-age=300");
+    expect(feed.body).not.toContain(SENTINEL);
+  });
+
+  it.each([HUB_HOST, "www.regencivics.earth"])("on %s the three pass on to the handlers registered after", async (host) => {
     for (const file of ["/robots.txt", "/sitemap.xml", "/feed.xml"]) {
       const res = await ask(file, { host });
       expect(res.status, file).toBe(200);
@@ -489,6 +518,11 @@ describe("the Host header chooses the file, and nothing else does", () => {
     }
     for (const file of ["/robots.txt", "/sitemap.xml", "/llms-full.txt", "/feed.xml"]) {
       const res = await ask(file, { host: "up.example.invalid" });
+      expect(res.body, file).not.toContain("example.invalid");
+      expect(JSON.stringify(res.headers), file).not.toContain("example.invalid");
+    }
+    for (const file of ["/robots.txt", "/sitemap.xml", "/feed.xml"]) {
+      const res = await ask(file, { host: "core.example.invalid" });
       expect(res.body, file).not.toContain("example.invalid");
       expect(JSON.stringify(res.headers), file).not.toContain("example.invalid");
     }

@@ -306,11 +306,11 @@ export default async function member(screen) {
     if (kept !== PROJECT) throw new Error(`the project's name came back as "${kept}"`);
   }, { after: drafted });
 
+  const next = async (heading) => {
+    await mara.press(mara.button("Next", { exact: true }), "Next");
+    await mara.sees(mara.heading(heading), heading);
+  };
   const filled = await mara.step("Fills in the rest", "the last page, ready to send", async () => {
-    const next = async (heading) => {
-      await mara.press(mara.button("Next", { exact: true }), "Next");
-      await mara.sees(mara.heading(heading), heading);
-    };
     await next("Land & Team");
     await mara.press(page.getByRole("combobox").filter({ hasText: /Select land status|Seeking/ }), "the land status");
     await mara.press(page.getByRole("option", { name: "Leased", exact: true }), "Leased");
@@ -326,17 +326,47 @@ export default async function member(screen) {
     await next("Additional Information");
   }, { after: back });
 
-  await mara.step("Sends the application", "a page that says it arrived", async () => {
+  // The form promises 10 MB. The site refused anything over about 1.5 MB for two
+  // months, and one applicant told us (2026-12-23).
+  const PLAN = { name: "Planting plan.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(3 * 1024 * 1024, "plan ") };
+  PLAN.buffer.write("%PDF-1.4\n");
+  const planListed = async () => {
+    const listed = await mara.sees(mara.link(`View ${PLAN.name}`), "their file in the list");
+    await mara.sees("3.0 MB");
+    return listed;
+  };
+  const attached = await mara.step("Adds a planting plan of 3 MB", "the file in the list, with its name and size", async () => {
+    await mara.attaches(mara.field("Project Documents"), PLAN, "the field for documents");
+    await planListed();
+  }, { after: filled, whole: true });
+
+  // Loaded again, the form opens on its first page. Sending waits for this step
+  // once a file was added, so a fault here isn't counted again as a fault in sending.
+  const returned = await mara.step("Saves the draft and loads the page again", "the draft saved, and the last page a few presses away", async () => {
+    await mara.press(mara.button("Save Draft"), "Save Draft");
+    await mara.seesAtOnce(/^Draft saved/, "Draft saved");
+    await mara.loadsAgain();
+    await mara.sees(page.locator("#projectName"), "the project's name");
+    for (const heading of ["Land & Team", "Values & Alignment", "Commitment & Resources", "Additional Information"]) await next(heading);
+  }, { after: attached });
+
+  await mara.step("Looks for the planting plan and opens it", "the file still in the list, and whole", async () => {
+    const address = await (await planListed()).getAttribute("href");
+    const kept = await fetch(address).then(async (r) => r.ok && PLAN.buffer.equals(Buffer.from(await r.arrayBuffer())));
+    if (!kept) throw new Error("the stored file is not the one they added");
+  }, { after: returned, whole: true });
+
+  const sent = await mara.step("Sends the application", "a page that says it arrived", async () => {
     await mara.press(mara.button("Submit Application"), "Submit Application");
     await page.waitForURL((url) => url.pathname === "/apply/success");
     await mara.seesAtOnce(mara.heading("Application submitted"), "Application submitted");
-  }, { after: filled, whole: true });
+  }, { after: attached ? returned : filled, whole: true });
 
   await mara.step("Follows the link to their application", "that it was sent, and what happens next", async () => {
     await mara.press(mara.link("See your application"), "See your application");
     await mara.sees(mara.heading("Application Status"));
     await mara.sees(page.locator('[aria-current="step"]', { hasText: "Submitted" }), "that it is submitted");
-  }, { after: filled, whole: true });
+  }, { after: sent, whole: true });
 
   const theirs = (url) => url.pathname.startsWith("/api/trpc/") && url.pathname.includes("applications.myApplications");
   const didntLoad = async () => {
@@ -351,7 +381,7 @@ export default async function member(screen) {
     await page.unroute(theirs);
     await mara.press(mara.button("Try again"), "Try again");
     await mara.sees(page.locator('[aria-current="step"]', { hasText: "Submitted" }), "that it is submitted");
-  }, { after: filled });
+  }, { after: sent });
 
   // The phone itself knows here. React Query holds its questions back then, and
   // a page that only asks whether one failed says "No application yet".
@@ -370,13 +400,13 @@ export default async function member(screen) {
       await page.context().setOffline(false);
     }
     await mara.sees(page.locator('[aria-current="step"]', { hasText: "Submitted" }), "that it is submitted");
-  }, { after: filled });
+  }, { after: sent });
 
   await mara.step("Finds the letter about the application", "a copy of the next steps in their inbox", async () => {
     const letter = await mara.letterTo(PEOPLE.member.email, /Application Received/i);
     await mara.reads(letter);
     await mara.sees(page.getByText(PROJECT), "the project's name");
-  }, { after: filled, whole: true });
+  }, { after: sent, whole: true });
 
   const loi = await mara.step("Opens the letter of intent", "their name and address already filled in", async () => {
     await mara.open("/loi");

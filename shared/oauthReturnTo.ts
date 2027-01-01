@@ -107,3 +107,15 @@ export function normalizeReturnTo(raw: string | undefined | null): string | null
   const out = url.pathname + url.search + url.hash;
   return out.length > MAX_RETURN_TO_LENGTH ? null : out;
 }
+
+/** The church's own address, exactly. Only a page served here marks its returns as the church's. */
+export const CHURCH_ORIGIN = "https://core.regencivics.earth";
+
+/**
+ * How a return to the church's site is written while it travels through sign-in.
+ * Google, Apple and the email link all call back to regencivics.earth, and a
+ * returnTo is a path with no host, so the church's pages carry this in front,
+ * as United Planet's carry /up. The server turns it back into CHURCH_ORIGIN
+ * (server/_core/upRedirect.ts). /church alone is already the hub's way there.
+ */
+export const CHURCH_PATH_BASE = "/church";

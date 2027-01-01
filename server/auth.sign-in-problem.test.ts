@@ -305,6 +305,41 @@ describe("a sign-in that began on /sign-in", () => {
   });
 });
 
+describe("a sign-in that began on the church's site", () => {
+  const LEDGER = "/church/donate/reconciliation";
+  const AT_CHURCH = "https://core.regencivics.earth/donate/reconciliation";
+
+  it("comes back to the church's host by Google", async () => {
+    const state = await begin("google", LEDGER);
+    googleAnswers({ status: 200, body: { access_token: "a", id_token: "b" } });
+    const reply = await google({ code: "y", state });
+    expect(reply.location).toBe(AT_CHURCH);
+    expect(String(reply.headers["set-cookie"])).toContain("app_session_id=");
+  });
+
+  it("and by an emailed link", async () => {
+    vi.mocked(db.findAndConsumeEmailToken).mockResolvedValue({ email: "ana@example.test", returnTo: LEDGER } as any);
+    expect((await call("/api/auth/email/verify?token=good")).location).toBe(AT_CHURCH);
+  });
+
+  it("keeps the place through a cancel and a second try", async () => {
+    const { page, returnTo } = arrival(await google({ error: "access_denied", state: await begin("google", LEDGER) }));
+    expect([page, returnTo]).toEqual(["/sign-in", LEDGER]);
+    const state = await begin("google", returnTo!);
+    googleAnswers({ status: 200, body: { access_token: "a", id_token: "b" } });
+    expect((await google({ code: "y", state })).location).toBe(AT_CHURCH);
+  });
+
+  it("takes no host from the request", async () => {
+    const headers = { ...BROWSER, Host: "core.evil.example", "X-Forwarded-Host": "core.evil.example" };
+    for (const [asked, landed] of [[LEDGER, AT_CHURCH], ["//evil.example", "/"], ["https://core.regencivics.earth.evil.example/", "/"]]) {
+      const state = await begin("google", asked);
+      googleAnswers({ status: 200, body: { access_token: "a", id_token: "b" } });
+      expect((await google({ code: "y", state }, headers)).location).toBe(landed);
+    }
+  });
+});
+
 describe("an email link that no longer opens", () => {
   it("used or run out: says so and keeps the place it was sent for", async () => {
     store.rows = [{ returnTo: PLACE }];

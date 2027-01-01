@@ -156,6 +156,11 @@ const corePath = (reqPath: string): string => (reqPath || "/").split("?")[0]!.re
 /** Pages of the church's app that have no words here: the two a person comes to after giving. */
 const CORE_PAGES_WITHOUT_WORDS: readonly string[] = ["/donate/thank-you", "/donate/reconciliation"];
 
+/** Whether a church page is a person's own errand, and stays out of search: thanks after a gift, and the Stewards' books. */
+export function isCoreErrand(reqPath: string): boolean {
+  return CORE_PAGES_WITHOUT_WORDS.includes(corePath(reqPath));
+}
+
 /** Every page the church's app has (client/src/pages/core/CoreApp.tsx; server/core-crawler.test.ts holds the two together). */
 export const CORE_ROUTES: readonly string[] = [...Object.keys(CORE_PAGES), ...CORE_PAGES_WITHOUT_WORDS];
 

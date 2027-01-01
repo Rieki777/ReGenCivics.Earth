@@ -358,7 +358,7 @@ function ApplyHead() {
   return (
     <>
       <SEO {...pageSEO.apply} breadcrumbs={[{ name: "Home", url: "/" }, { name: "Apply", url: "/apply" }]} />
-      <JsonLD data={schemas.faqPage([
+      <JsonLD data={schemas.faqPage("/apply", [
         { question: "Who can apply to ReGen Civics?", answer: "Any regenerative land project (ecovillages, food forests, intentional communities, regenerative farms) can apply. Projects at any stage are welcome." },
         { question: "When do applications open?", answer: APPLICATIONS_STATUS },
         { question: "Is there a fee to apply?", answer: "No. There is no fee to apply to the ReGen Civics program." },

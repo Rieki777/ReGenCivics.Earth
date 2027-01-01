@@ -7,15 +7,18 @@
  *   blog feed and /llms-full.txt are no files of United Planet's, and answer
  *   404 there.
  * - The church's host (a host name that starts "core."): the hub's llms.txt
- *   without the link to a person's own site.
- * - Every other host: the hub's llms.txt (server/lib/llmsHub.ts).
- * On the last two, /llms-full.txt answers a redirect to /llms.txt, and
- * robots.txt, the sitemap and the blog feed pass on to the handlers
- * registered after this one.
+ *   without the link to a person's own site, and the church's own robots.txt
+ *   and sitemap.xml (server/lib/coreMachineFiles.ts). The church has no blog,
+ *   so the feed's address leads to the hub's feed, as /blog there leads to
+ *   the hub's blog.
+ * - Every other host: the hub's llms.txt (server/lib/llmsHub.ts). robots.txt,
+ *   the sitemap and the blog feed pass on to the handlers registered after
+ *   this one.
+ * On the last two, /llms-full.txt answers a redirect to /llms.txt.
  *
  * The host is read from the Host header with the two helpers the page shell
  * uses (server/_core/vite.ts), so a page and the file it points at agree. The
- * header chooses among three fixed answers and is never printed: every
+ * header chooses among fixed answers and is never printed: every
  * address in a file comes from a constant.
  *
  * Every llms.txt answers 200. A part of the live state that was not read
@@ -30,13 +33,16 @@
  *   front of the site is asked to store no copy: the answer comes from memory,
  *   and a stored copy would only be older.
  * - United Planet's three files change at a deploy, or when an editor changes
- *   a page's words, and may be kept five minutes.
+ *   a page's words, and may be kept five minutes. The church's two change at a
+ *   deploy, and may be kept as long.
  */
 import type { Express, Response } from "express";
+import { SITE_ORIGIN } from "@shared/siteContext";
 import { isUpHostname } from "@shared/upRoutes";
 import { NO_UP_WORDS, type UpWords } from "@shared/upWords";
 import { isCoreHost } from "../_core/core-crawler";
 import { logger } from "../_core/logger";
+import { CORE_ROBOTS, CORE_SITEMAP } from "./coreMachineFiles";
 import { isFullyKnown, readLiveFacts, unknownFacts, type LiveFacts } from "./liveFacts";
 import { HUB_LLMS_LAST_RESORT, renderHubLlms } from "./llmsHub";
 import { UP_LLMS_LAST_RESORT, UP_SITEMAP_LAST_RESORT, renderUpLlms, renderUpRobots, renderUpSitemap } from "./upMachineFiles";
@@ -56,9 +62,11 @@ export const HUB_LLMS_CACHE = "public, max-age=240, must-revalidate";
 export const SHORT_HOLD_CACHE = "public, max-age=30, must-revalidate";
 /** United Planet's llms.txt, robots.txt and sitemap.xml. */
 export const UP_FILES_CACHE = "public, max-age=300, must-revalidate";
+/** The church's robots.txt and sitemap.xml. */
+export const CORE_FILES_CACHE = UP_FILES_CACHE;
 /** Sent as CDN-Cache-Control with every hub llms.txt: a cache in front of the site stores no copy. */
 export const EDGE_HOLD = "no-store";
-/** The redirect from /llms-full.txt, and the two addresses that are no files of United Planet's. */
+/** The two redirects, and the two addresses that are no files of United Planet's. */
 const MOVED_OR_ABSENT_CACHE = "public, max-age=300";
 
 const LLMS_PATH = "/llms.txt";
@@ -155,13 +163,12 @@ function sendFile(res: Response, type: string, cache: string, text: string, edge
   res.send(text);
 }
 
-/** /llms-full.txt has moved to /llms.txt. The address is relative, so the reader stays on the host it asked. */
-function sendMoved(res: Response): void {
+function sendMoved(res: Response, to: string): void {
   res.status(301);
-  res.setHeader("Location", LLMS_PATH);
+  res.setHeader("Location", to);
   res.setHeader("Content-Type", PLAIN_TEXT);
   res.setHeader("Cache-Control", MOVED_OR_ABSENT_CACHE);
-  res.send(`Moved to ${LLMS_PATH}`);
+  res.send(`Moved to ${to}`);
 }
 
 function sendAbsent(res: Response): void {
@@ -175,7 +182,8 @@ function sendAbsent(res: Response): void {
  * Registers the five addresses. It goes ahead of the handlers for the hub's
  * own sitemap, robots.txt and feed, because the router gives a path to the
  * first handler registered for it: on United Planet's host every one of the
- * five is answered here, and on the other hosts three of them pass on.
+ * five is answered here, and so they are on the church's. On the other hosts
+ * three of them pass on.
  * Each answers GET and HEAD.
  */
 export function registerMachineFileRoutes(app: Express, deps: MachineFileDeps = {}): void {
@@ -207,21 +215,28 @@ export function registerMachineFileRoutes(app: Express, deps: MachineFileDeps = 
 
   app.get("/llms-full.txt", (req, res) => {
     if (hostKindOf(req.headers.host) === "up") sendAbsent(res);
-    else sendMoved(res);
+    // Relative, so the reader stays on the host it asked.
+    else sendMoved(res, LLMS_PATH);
   });
 
   app.get("/robots.txt", (req, res, next) => {
-    if (hostKindOf(req.headers.host) !== "up") return next();
-    sendFile(res, PLAIN_TEXT, UP_FILES_CACHE, renderUpRobots());
+    const kind = hostKindOf(req.headers.host);
+    if (kind === "up") sendFile(res, PLAIN_TEXT, UP_FILES_CACHE, renderUpRobots());
+    else if (kind === "core") sendFile(res, PLAIN_TEXT, CORE_FILES_CACHE, CORE_ROBOTS);
+    else next();
   });
 
   app.get("/sitemap.xml", (req, res, next) => {
-    if (hostKindOf(req.headers.host) !== "up") return next();
-    sendFile(res, XML, UP_FILES_CACHE, firstThatRenders([renderUpSitemap], UP_SITEMAP_LAST_RESORT).text);
+    const kind = hostKindOf(req.headers.host);
+    if (kind === "up") sendFile(res, XML, UP_FILES_CACHE, firstThatRenders([renderUpSitemap], UP_SITEMAP_LAST_RESORT).text);
+    else if (kind === "core") sendFile(res, XML, CORE_FILES_CACHE, CORE_SITEMAP);
+    else next();
   });
 
   app.get("/feed.xml", (req, res, next) => {
-    if (hostKindOf(req.headers.host) !== "up") return next();
-    sendAbsent(res);
+    const kind = hostKindOf(req.headers.host);
+    if (kind === "up") sendAbsent(res);
+    else if (kind === "core") sendMoved(res, `${SITE_ORIGIN}/feed.xml`);
+    else next();
   });
 }
