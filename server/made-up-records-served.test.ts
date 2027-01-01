@@ -72,6 +72,8 @@ let port = 0;
 let buildDir = "";
 
 beforeAll(async () => {
+  // No database stands behind this file, also where the run has one: getDb reads the address when it is asked.
+  vi.stubEnv("DATABASE_URL", "");
   buildDir = fs.mkdtempSync(path.join(os.tmpdir(), "made-up-records-"));
   fs.writeFileSync(path.join(buildDir, "index.html"), SHELL);
   const app = express();
@@ -87,6 +89,7 @@ afterEach(() => {
 });
 
 afterAll(async () => {
+  vi.unstubAllEnvs();
   if (server) await new Promise<void>((done) => server.close(() => done()));
   if (buildDir) fs.rmSync(buildDir, { recursive: true, force: true });
 });

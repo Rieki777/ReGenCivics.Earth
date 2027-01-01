@@ -8,7 +8,7 @@
  * router, so the server reads a name the way the page does. What the server
  * answers is in server/made-up-records-served.test.ts.
  */
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -36,6 +36,10 @@ const LEFT_ALONE: Record<string, string> = {
 type AuditHost = { id: string; neverJudged: Record<string, string>; routeExamples: Record<string, string> };
 const facts = JSON.parse(readFileSync(new URL("../scripts/llm-audit/facts.json", import.meta.url), "utf8")) as { hosts: AuditHost[] };
 const hub = facts.hosts.find((host) => host.id === "hub")!;
+
+// No database stands behind this file, also where the run has one: getDb reads the address when it is asked.
+beforeAll(() => { vi.stubEnv("DATABASE_URL", ""); });
+afterAll(() => { vi.unstubAllEnvs(); });
 
 describe("the table and the app's routes", () => {
   const withParameter = APP_ROUTE_PATTERNS.filter((route) => route.includes(":"));
