@@ -25,6 +25,7 @@ import {
   editedRecordingSubject,
   sessionNotesSubject,
 } from "../../shared/editedCutEmail";
+import { hasSessionBoard } from "../../shared/sessionBoard";
 import { coerceChapters, type YoutubeChapter } from "../../shared/youtubeChapters";
 
 const log = logger("edited-cut-email");
@@ -220,7 +221,7 @@ async function deliverEditedLetter(
   rememberCount(chapters.length);
   const label = await labelFor(rec, opts?.cutTitle);
   const subject = editedRecordingSubject(label.week, label.title);
-  const weekBoardHref = label.week ? `${APP_BASE_URL}/season2/week/${label.week}` : null;
+  const weekBoardHref = label.week && hasSessionBoard(label.week) ? `${APP_BASE_URL}/season2/week/${label.week}` : null;
   const digest = await loadRecapDigest({
     recordingId: rec.id,
     summary: rec.aiSummary || rec.overview,
@@ -288,7 +289,7 @@ async function deliverSessionNotes(
   const chapters = fresh.chapters.length ? fresh.chapters : coerceChapters(rec.chaptersJson);
   const summary = (rec.aiSummary || rec.overview || "").trim();
   const label = await labelFor(rec);
-  const weekBoardHref = label.week ? `${APP_BASE_URL}/season2/week/${label.week}` : null;
+  const weekBoardHref = label.week && hasSessionBoard(label.week) ? `${APP_BASE_URL}/season2/week/${label.week}` : null;
   const digest = await loadRecapDigest({
     recordingId: rec.id,
     summary,
