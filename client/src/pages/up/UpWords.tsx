@@ -21,11 +21,13 @@ export const UpMarksProvider = UpMarksContext.Provider;
 /**
  * Words an editor can change, whatever drew them. Adds nothing to the page
  * until an editor is editing it, so the server's drawing and the app's stay
- * the same. A press on the mark opens those words (UpEditTools.tsx).
+ * the same. A press on the mark opens those words (UpEditTools.tsx). It is a
+ * <data> because up.css styles the spans inside some headings, and a heading
+ * marked with one changed its look while it was being edited (2026-12-31).
  */
 export function Marked({ k, children }: { k: string; children: ReactNode }) {
   const mayEdit = useContext(UpMarksContext);
-  return mayEdit?.(k) ? <span className="up-editable" data-up-word={k}>{children}</span> : <>{children}</>;
+  return mayEdit?.(k) ? <data className="up-editable" value={k} data-up-word={k}>{children}</data> : <>{children}</>;
 }
 
 /** One piece of a page's wording (shared/upPageWords.ts). `fill` draws what the site fills in, where plain words won't do. */

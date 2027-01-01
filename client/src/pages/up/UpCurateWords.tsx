@@ -112,7 +112,7 @@ function PageCard({ page }: { page: Group }) {
       <p className="up-small up-muted">
         {page.pieces.length} pieces, {changed === 0 ? "none changed yet" : `${changed} changed`}.
       </p>
-      <div className="up-row">
+      <div className="up-row up-words-page">
         <button
           type="button"
           className="up-btn up-btn-small"

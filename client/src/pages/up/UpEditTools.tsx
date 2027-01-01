@@ -5,7 +5,7 @@
  * written. Nothing is saved until they press Save.
  *
  * Only an editor's app loads this file (UpApp.tsx). An outline is for a mouse
- * or a finger; "Words on this page" lists the same pieces for a keyboard or a
+ * or a finger; "Words here" lists the same pieces for a keyboard or a
  * screen reader, with the ones that don't show just now.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -99,7 +99,7 @@ export default function UpEditTools() {
   if (!here) return null;
   if (!on) {
     return (
-      <button ref={startButton} type="button" className="up-btn up-btn-small up-edit-start" aria-keyshortcuts="Control+Shift+E Meta+Shift+E" onClick={() => turn(true)}>
+      <button ref={startButton} type="button" className="up-btn up-btn-small up-edit-start no-touch-extend" aria-keyshortcuts="Control+Shift+E Meta+Shift+E" onClick={() => turn(true)}>
         Edit this page
       </button>
     );
@@ -116,7 +116,7 @@ export default function UpEditTools() {
           Press any outlined words to change them.<span className="up-edit-keys"> Ctrl+Shift+E starts and stops.</span>
         </p>
         <div className="up-row">
-          <button ref={listButton} type="button" className="up-btn up-btn-small up-btn-ghost" onClick={() => setPanel({ view: "list" })}>Words on this page</button>
+          <button ref={listButton} type="button" className="up-btn up-btn-small up-btn-ghost" onClick={() => setPanel({ view: "list" })}>Words here</button>
           <button type="button" className="up-btn up-btn-small up-btn-ghost" onClick={() => setPanel({ view: "latest" })}>Latest changes</button>
           <button type="button" className="up-btn up-btn-small" onClick={() => turn(false)}>Done</button>
         </div>
@@ -146,7 +146,7 @@ function EditPanel({ panel, setPanel, location, isAdmin, onClose }: { panel: Pan
   if (editing.isLoading) body = <p className="up-muted" role="status">Opening the site's words.</p>;
   else if (!editing.data || !lists) {
     body = <p className="up-p" role="alert">That didn't load. <button type="button" className="up-btn up-btn-small up-btn-ghost" onClick={() => editing.refetch()}>Try again</button></p>;
-  } else if (panel.view === "latest") body = <Latest data={editing.data} pieces={lists} />;
+  } else if (panel.view === "latest") body = <Latest data={editing.data} pieces={lists} titled={false} />;
   else if (panel.view === "list") body = <PageList known={known} location={location} onOpen={(k) => setPanel({ view: "piece", key: k, from: "list" })} />;
   else if (!piece || piece.retired) body = <p className="up-p">These words can't be changed here.</p>;
   else {
@@ -229,7 +229,7 @@ function PageList({ known, location, onOpen }: { known: ReadonlyMap<string, Piec
           <ul className="up-list up-edit-list">{later}</ul>
         </>
       )}
-      <p className="up-small"><Link href="/curate">Every word of the site</Link></p>
+      <p className="up-small up-words-see"><Link href="/curate">Every word of the site</Link></p>
     </>
   );
 }

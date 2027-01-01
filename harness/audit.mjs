@@ -301,6 +301,25 @@ const BEFORE = {
     await page.getByRole("button", { name: "Save", exact: true }).first().click();
     await page.getByText("too long for the page.", { exact: false }).waitFor();
   },
+  // Editing on the page itself: one piece written over, with its versions open, then the two lists.
+  "up-edit-piece": async (page) => {
+    await page.locator(".up-quest-telling [data-up-word]").first().click();
+    await page.getByRole("textbox").first().fill("We found our way back to the land, and ate well.");
+    await page.getByRole("button", { name: "Earlier versions" }).click();
+    await page.waitForTimeout(200);
+  },
+  "up-edit-list": async (page) => {
+    await page.getByRole("button", { name: "Words here" }).click();
+    await page.getByRole("heading", { name: "Not showing here just now" }).waitFor();
+  },
+  "up-edit-latest": async (page) => {
+    await page.getByRole("button", { name: "Latest changes" }).click();
+    await page.waitForTimeout(200);
+  },
+  "up-words-pages": async (page) => {
+    await page.getByRole("button", { name: "Pages", exact: true }).click();
+    await page.waitForTimeout(200);
+  },
   "up-words-leagues": async (page) => {
     await page.getByRole("button", { name: "Leagues", exact: true }).click();
     await page.getByRole("searchbox", { name: "Find words" }).fill("air");

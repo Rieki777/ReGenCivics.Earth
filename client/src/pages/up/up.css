@@ -2708,6 +2708,9 @@
   max-width: none;
   margin-bottom: 16px;
 }
+.up-words-page {
+  margin-top: 10px;
+}
 .up-words-find {
   margin: 18px 0 0;
 }
@@ -3134,6 +3137,10 @@
 }
 .up-edit-bar .up-row {
   gap: 8px;
+}
+/* Three buttons in one row on a phone 360 wide. */
+.up-edit-bar .up-btn-small {
+  padding-inline: 14px;
 }
 .up-edit-keys {
   display: none;

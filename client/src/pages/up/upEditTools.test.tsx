@@ -121,7 +121,7 @@ describe("editing on the page", () => {
   it("starts and stops on Ctrl+Shift+E, and the focus follows", async () => {
     await open();
     await key(document, { key: "E", ctrlKey: true, shiftKey: true });
-    expect(document.activeElement).toBe(button("Words on this page"));
+    expect(document.activeElement).toBe(button("Words here"));
     await key(document, { key: "e", metaKey: true, shiftKey: true });
     expect(document.activeElement).toBe(button("Edit this page"));
     await key(document, { key: "e", ctrlKey: true });
@@ -150,7 +150,7 @@ describe("editing on the page", () => {
     await press(button("Save"));
     expect(state.saves).toEqual([{ key: "page.games.title", words: "Thirteen games", was: "Twelve games, each a chapter of the story", sure: false }]);
     expect(box.querySelector("[role=dialog]")).toBeNull();
-    expect(document.activeElement).toBe(button("Words on this page"));
+    expect(document.activeElement).toBe(button("Words here"));
   });
 
   it("puts the page back on Escape, and keeps what was written for when it is opened again", async () => {
@@ -160,8 +160,8 @@ describe("editing on the page", () => {
     await write("Thirteen games");
     await key(box.querySelector("textarea")!, { key: "Escape" });
     expect(title()).toBe("Twelve games, each a chapter of the story");
-    expect(document.activeElement).toBe(button("Words on this page"));
-    await press(button("Words on this page"));
+    expect(document.activeElement).toBe(button("Words here"));
+    await press(button("Words here"));
     const row = [...box.querySelectorAll(".up-edit-row")].find((r) => r.textContent!.startsWith("Games: Heading"))!;
     expect(row.textContent).toContain("Not saved yet");
     await press(row);
@@ -174,7 +174,7 @@ describe("editing on the page", () => {
   it("lists every piece of the page for a keyboard, with the ones that don't show just now", async () => {
     await open();
     await press(button("Edit this page"));
-    await press(button("Words on this page"));
+    await press(button("Words here"));
     const [now, later] = [...box.querySelectorAll(".up-edit-list")].map((l) => [...l.querySelectorAll(".up-edit-row-label")].map((r) => r.textContent));
     expect(now).toEqual(["Games: Heading", "Games: Link to this page"]);
     expect(later).toContain("Games: What a shared link says");

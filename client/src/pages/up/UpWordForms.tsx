@@ -396,17 +396,19 @@ export function Versions({ piece, canErase, onPutBack }: { piece: Piece; canEras
   );
 }
 
-export function Latest({ data, pieces }: { data: Editing; pieces: ReturnType<typeof allPieces> }) {
+/** `titled` is false where what holds it has named it already. */
+export function Latest({ data, pieces, titled = true }: { data: Editing; pieces: ReturnType<typeof allPieces>; titled?: boolean }) {
   const putBack = usePutBack();
   const known = useMemo(() => new Map(Object.values(pieces).flat().flatMap((g) => g.pieces.map((p) => [p.key, p] as const))), [pieces]);
   const rows = data.recent.flatMap((change) => {
     const piece = known.get(change.key);
     return piece && !piece.retired ? [{ change, piece, latest: piece.changed?.id === change.id }] : [];
   });
-  const heading = useRef<HTMLHeadingElement>(null);
+  // The pressed Undo goes with its change, so the focus goes back to the top of them.
+  const top = useRef<HTMLElement>(null);
   return (
-    <section className="up-card up-council-form" aria-labelledby="up-w-latest">
-      <h3 className="up-h3" id="up-w-latest" ref={heading} tabIndex={-1}>Latest changes</h3>
+    <section className={titled ? "up-card up-council-form" : undefined} aria-labelledby={titled ? "up-w-latest" : undefined} aria-label={titled ? undefined : "The changes, newest first"} ref={top} tabIndex={-1}>
+      {titled && <h3 className="up-h3" id="up-w-latest">Latest changes</h3>}
       {rows.length === 0 ? (
         <p className="up-muted">Nobody has changed any words yet.</p>
       ) : (
@@ -423,7 +425,7 @@ export function Latest({ data, pieces }: { data: Editing; pieces: ReturnType<typ
                   disabled={putBack.busy}
                   aria-label={`Undo the change to ${piece.of}: ${piece.label}`}
                   onClick={async () => {
-                    if (await putBack.run(piece, change.version - 1)) heading.current?.focus();
+                    if (await putBack.run(piece, change.version - 1)) top.current?.focus();
                   }}
                 >
                   Undo
