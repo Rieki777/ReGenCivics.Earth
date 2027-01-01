@@ -16,7 +16,8 @@
  *   saved and the editor is told whose words are there.
  * - Words that read as a promise about money are saved by an admin or not at all.
  * - The words about Stars, money and partnership are an admin's alone (`admin`
- *   in shared/upPageWords.ts), whatever they say.
+ *   in shared/upPageWords.ts), whatever they say, and an editor can't bring
+ *   those subjects up in a page's other words.
  */
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
@@ -26,7 +27,7 @@ import { isAdminRole } from "@shared/adminRole";
 import type { UpUpgradeStatus } from "@shared/upGame";
 import { checkUpWords, getUpWordField, readUpgradeWordKey, UP_UPGRADE_FIELDS } from "@shared/upWordFields";
 import { upUpgrades, upWordEditors, upWordVersions, users } from "../../drizzle/schema";
-import { moneyClaimIn } from "../lib/moneyClaims";
+import { heldWords } from "../lib/moneyClaims";
 import { asStringArray, firstName, requireDb, type UpDb } from "../lib/upAccess";
 import {
   assertWordEditor,
@@ -84,10 +85,12 @@ async function namesOf(db: UpDb, ids: (number | null)[]): Promise<Map<number, st
 /**
  * Words that read as a promise about money wait for an admin, who is asked
  * once more and may then save them. The gate in CI can't see the database.
+ * An editor's words on a page also wait when they name Stars, money or
+ * citizenship.
  */
-function moneyHold(words: string, isAdmin: boolean, sure: boolean) {
-  const claim = isAdmin && sure ? null : moneyClaimIn(words);
-  return claim === null ? null : { ok: false as const, claim, canSave: isAdmin };
+function hold(key: string, words: string, isAdmin: boolean, sure: boolean) {
+  const held = isAdmin && sure ? null : heldWords(key, words, isAdmin);
+  return held && { ok: false as const, ...held, canSave: isAdmin };
 }
 
 /** A save's answer, with a name for whoever got there first. */
@@ -189,7 +192,7 @@ export const upWordsRouter = router({
       const isAdmin = isAdminRole(ctx.user.role ?? null);
       const checked = checkUpWords(requireField(input.key, isAdmin).rules, input.words);
       if (checked.problem !== undefined) throw new TRPCError({ code: "BAD_REQUEST", message: checked.problem });
-      const held = moneyHold(checked.words, isAdmin, input.sure);
+      const held = hold(input.key, checked.words, isAdmin, input.sure);
       if (held) return held;
       return answer(db, await save(db, { id: ctx.user.id, isAdmin }, input.key, checked.words, input.was));
     }),
@@ -212,8 +215,10 @@ export const upWordsRouter = router({
       const find: Finder = async (tx) => {
         const words = await wordsOfVersion(tx, input.key, input.version);
         if (words === undefined) throw gone();
-        if (words !== null && !isAdmin && moneyClaimIn(words)) {
-          throw new TRPCError({ code: "FORBIDDEN", message: "Those words read as a promise about money. Rye checks sentences like this first, so an admin has to put them back." });
+        const held = words === null || isAdmin ? null : heldWords(input.key, words, isAdmin);
+        if (held) {
+          const why = held.subject ? "Those words name Stars, money or citizenship" : "Those words read as a promise about money. Rye checks sentences like this first";
+          throw new TRPCError({ code: "FORBIDDEN", message: `${why}, so an admin has to put them back.` });
         }
         return words;
       };

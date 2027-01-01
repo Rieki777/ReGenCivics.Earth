@@ -308,6 +308,12 @@ const BEFORE = {
     await page.getByRole("button", { name: "Earlier versions" }).click();
     await page.waitForTimeout(200);
   },
+  "up-edit-held": async (page) => {
+    await page.locator("h1 [data-up-word]").click();
+    await page.getByRole("textbox").first().fill("Places that pay in Stars");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByText("only an admin writes about Stars", { exact: false }).waitFor();
+  },
   "up-edit-list": async (page) => {
     await page.getByRole("button", { name: "Words here" }).click();
     await page.getByRole("heading", { name: "Not showing here just now" }).waitFor();
