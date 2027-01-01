@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { computeCampaignProgress } from "@shared/campaignProgress";
 import { CROWDPOOL_READINESS } from "@shared/crowdpoolReadiness";
@@ -98,6 +98,7 @@ describe("AdminCampaignApproval", () => {
     routes = [];
     items = baseItems;
   });
+  afterEach(() => vi.useRealTimers());
 
   it("sends review notes with an approval", async () => {
     await openReview();
@@ -194,11 +195,14 @@ describe("AdminCampaignApproval", () => {
     expect(screen.queryByText(/Pledged|Financial Target|Total Value/)).toBeNull();
   });
 
+  // The page leaves out the year when it is this one, so this test has a day of its own.
+  // Without it, it failed on every branch from midnight UTC on 1 January 2027.
   it("lists each need by its own title, with its window and modes", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-05T12:00:00Z") });
     await openReview();
     fireEvent.mouseDown(screen.getByRole("tab", { name: /Items/ }));
     expect(await screen.findByText("Wood chipper")).toBeInTheDocument();
-    expect(screen.getByText(/Needed 1 Oct to 15 Dec(?: 2026)?\. Give or lend\./)).toBeInTheDocument();
+    expect(screen.getByText(/Needed 1 Oct to 15 Dec\. Give or lend\./)).toBeInTheDocument();
   });
 
   it("shows the soft money-share note under the money ask, outside the band too, and never blocks", async () => {
