@@ -314,6 +314,22 @@ describe.skipIf(skipIfNoDb)("an editor's words", () => {
     expect(await admin.putBack({ key: LINE, version: 1, was: "Seas we belong to." })).toMatchObject({ ok: true });
   });
 
+  it("about Stars, money and partners are an admin's alone, whatever they say", async () => {
+    const KEY = "page.how.starsTitle";
+    const db = (await getDb())!;
+    await db.delete(upWordVersions).where(eq(upWordVersions.wordKey, KEY));
+    const [admin, editor] = [await as(ADMIN), await as(EDITOR)];
+    const refused = /Only an admin can change words about Stars/;
+    await expect(editor.upWords.save({ key: KEY, words: "Our Stars", was: "Stars" })).rejects.toThrow(refused);
+    expect(await admin.upWords.save({ key: KEY, words: "Our Stars", was: "Stars" })).toEqual({ ok: true, words: "Our Stars" });
+    await expect(editor.upWords.putBack({ key: KEY, version: 0, was: "Our Stars" })).rejects.toThrow(refused);
+    await expect(editor.upWords.versions({ key: KEY })).rejects.toThrow(refused);
+    const keys = async (who: typeof admin) => (await who.upWords.editing()).recent.map((v) => v.key);
+    expect([(await keys(admin)).includes(KEY), (await keys(editor)).includes(KEY)]).toEqual([true, false]);
+    await db.delete(upWordVersions).where(eq(upWordVersions.wordKey, KEY));
+    forgetUpWords();
+  });
+
   it("keep a curator from publishing a promise of a return, and leave alone what an admin let through", async () => {
     const db = (await getDb())!;
     const [row] = await db.select({ title: upUpgrades.title, story: upUpgrades.story }).from(upUpgrades).where(eq(upUpgrades.id, live));

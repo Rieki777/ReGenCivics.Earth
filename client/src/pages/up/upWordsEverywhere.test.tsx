@@ -2,8 +2,11 @@
  * Every place that shows a piece an editor can change shows the editor's words
  * (ADR-93). Each piece is marked, each page that shows any is drawn, and none
  * of the words in the code may be left over. A page that reads a Quest or a
- * League past questInWords or leagueInWords fails here.
+ * League past questInWords or leagueInWords fails here, and so does a piece on
+ * the list that no page reads.
  */
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { act, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -12,7 +15,9 @@ import { memoryLocation } from "wouter/memory-location";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { UP_LEAGUE_KEYS, UP_QUESTS } from "@shared/upGame";
 import { UP_ROUTE_PATTERNS } from "@shared/upRoutes";
+import { pageWord, UP_PAGE_KEYS, UP_PAGES, type UpPageWordKey } from "@shared/upPageWords";
 import { UP_WORD_FIELDS } from "@shared/upWordFields";
+import { questOpeningKey, type UpWords } from "@shared/upWords";
 import { getUpPageContent } from "../../../../server/_core/up-crawler";
 import { upFirstPaintHtml } from "../../../../server/_core/up-first-paint";
 
@@ -35,9 +40,14 @@ vi.mock("@/lib/trpc", () => {
 });
 
 import { QuestRing } from "./upOrbit";
+import UpEmbassies from "./UpEmbassies";
+import UpFooter from "./UpFooter";
+import UpGames from "./UpGames";
 import UpHome from "./UpHome";
+import UpHowItWorks from "./UpHowItWorks";
 import UpLeague from "./UpLeague";
 import UpPartner from "./UpPartner";
+import UpPassport from "./UpPassport";
 import UpQuest from "./UpQuest";
 import UpQuests from "./UpQuests";
 import { UpSignInProvider } from "./upUi";
@@ -47,13 +57,19 @@ import { UpWordsProvider } from "./UpWords";
 
 /** Every piece marked with its own key, so a page shows which it read. */
 const marked = Object.fromEntries(UP_WORD_FIELDS.map((f) => [f.key, `[${f.key}]`]));
-const inCode = UP_WORD_FIELDS.flatMap((f) => (f.draft ? [f.draft] : []));
+/** As a page would show them. A page's short pieces ("Stars", "28") are ordinary words in other places too, so only the long ones tell. */
+const inCode = UP_WORD_FIELDS.flatMap((f) => {
+  if (!f.draft) return [];
+  if (!f.page) return [f.draft];
+  const words = f.key.startsWith("page.") ? pageWord(f.key as UpPageWordKey) : f.draft;
+  return words.length >= 30 ? [words] : [];
+});
 const textOf = (html: string) => new DOMParser().parseFromString(html, "text/html").body.textContent ?? "";
 const leftovers = (text: string) => inCode.filter((words) => text.includes(words));
 const shown = (text: string) => UP_WORD_FIELDS.map((f) => f.key).filter((key) => text.includes(`[${key}]`));
 
 /** A page as the app draws it, once its first effects have run. */
-async function drawn(path: string, page: ReactElement): Promise<string> {
+async function drawn(path: string, page: ReactElement, words: UpWords = marked): Promise<string> {
   const box = document.createElement("div");
   document.body.append(box);
   const root = createRoot(box);
@@ -62,7 +78,7 @@ async function drawn(path: string, page: ReactElement): Promise<string> {
     root.render(
       <Router hook={hook}>
         <UpSignInProvider>
-          <UpWordsProvider value={marked}>{page}</UpWordsProvider>
+          <UpWordsProvider value={words}>{page}</UpWordsProvider>
         </UpSignInProvider>
       </Router>,
     ),
@@ -84,6 +100,11 @@ describe("an editor's words, everywhere they show", () => {
       "/": <UpHome />,
       "/quests": <UpQuests />,
       "/partner": <UpPartner />,
+      "/games": <UpGames />,
+      "/how-it-works": <UpHowItWorks />,
+      "/embassies": <UpEmbassies />,
+      "/passport": <UpPassport />,
+      "the footer": <UpFooter />,
       ...Object.fromEntries(UP_LEAGUE_KEYS.map((l) => [`/leagues/${l}`, <UpLeague key={l} league={l} />])),
       ...Object.fromEntries(UP_QUESTS.map((q) => [`/quests/${q.slug}`, <UpQuest key={q.slug} slug={q.slug} />])),
     };
@@ -94,9 +115,23 @@ describe("an editor's words, everywhere they show", () => {
       expect([path, shown(text).length > 0]).toEqual([path, true]);
       shown(text).forEach((key) => seen.add(key));
     }
+    // A Quest nobody has told yet shows two pieces that no other page does.
+    const { [questOpeningKey("gender-harmony")]: _told, ...untold } = marked;
+    shown(await drawn("/quests/gender-harmony", <UpQuest slug="gender-harmony" />, untold)).forEach((key) => seen.add(key));
+    // The missions' own heading waits for missions, and the server draws it before any have loaded.
+    shown(textOf(upFirstPaintHtml("", "/quests/nutritious-food", { words: marked }) ?? "")).forEach((key) => seen.add(key));
     // And between them they show every piece an editor can change.
-    expect(UP_WORD_FIELDS.map((f) => f.key).filter((key) => !seen.has(key))).toEqual([]);
+    // Apart from a page's share line, and the passport of someone signed in.
+    const elsewhere = (key: string) => key.endsWith(".share") || (key.startsWith("page.passport.") && !["eyebrow", "title", "lead"].some((n) => key.endsWith(`.${n}`)));
+    expect(UP_WORD_FIELDS.map((f) => f.key).filter((key) => !seen.has(key) && !elsewhere(key))).toEqual([]);
   }, 60_000);
+
+  it("and every piece of a page's wording is read by a page, or by what describes it", () => {
+    const here = import.meta.dirname;
+    const source = [...readdirSync(here).filter((f) => f.endsWith(".tsx") && !f.includes(".test.")).map((f) => path.join(here, f)), path.resolve(here, "../../../../shared/upMeta.ts")].map((f) => readFileSync(f, "utf8")).join("\n");
+    const keys = UP_PAGE_KEYS.flatMap((page) => Object.keys(UP_PAGES[page].words).map((name) => `page.${page}.${name}`));
+    expect(keys.filter((key) => !source.includes(`"${key}"`))).toEqual([]);
+  });
 
   it("show on the ring, whichever Quest it opens on", () => {
     const ring = textOf(renderToStaticMarkup(<Router ssrPath="/"><UpWordsProvider value={marked}><QuestRing missionCount={() => 1} /></UpWordsProvider></Router>));

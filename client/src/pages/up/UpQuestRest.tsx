@@ -9,6 +9,7 @@ import { UP_COUNCIL_ROLES, UP_LINKS, afterThe, getUpGame, upDaysUntil, type UpQu
 import { councilCountLine, UP_COUNCIL_KIND_LABEL, type UpCouncilKind } from "@shared/upCouncil";
 import { CouncilCircle } from "./UpCouncilArt";
 import { formatDateRange } from "./upMarks";
+import { Word } from "./UpWords";
 
 export type QuestPerson = { id: number; name: string; kind: UpCouncilKind; councilRole: string | null; organisation: string | null };
 
@@ -29,13 +30,13 @@ function QuestGame({ quest, now }: { quest: UpQuest; now: Date }) {
       <div className="up-ticket-main">
         <p className="up-ticket-kicker">The {afterThe(quest.name)} game</p>
         <h3 className="up-ticket-place">{game.place}</h3>
-        <p className="up-ticket-note">Six days to design this future and live inside it.</p>
+        <p className="up-ticket-note"><Word k="page.quest.gameText" /></p>
         <dl className="up-ticket-meta">
           <div><dt>Dates</dt><dd>{formatDateRange(game.start, game.end)}</dd></div>
         </dl>
         <div className="up-row up-ticket-cta">
-          {!over && <a className="up-btn" href={UP_LINKS.apply}>Apply to play</a>}
-          <Link href="/games" className="up-more-link up-ticket-link">All twelve games in 2027</Link>
+          {!over && <a className="up-btn" href={UP_LINKS.apply}><Word k="page.games.apply" /></a>}
+          <Link href="/games" className="up-more-link up-ticket-link"><Word k="page.games.all" /></Link>
         </div>
       </div>
       <div className="up-ticket-stub">
@@ -86,8 +87,8 @@ export function UpQuestRest({
       {showGame && (
         <section className="up-section up-quest-part" aria-labelledby="up-q-game">
           <div className="up-wrap">
-            <p className="up-eyebrow">Then, in person</p>
-            <h2 className="up-display" id="up-q-game">{getUpGame(quest.gameSlug) ? "Play it for six days" : "Its game is still to be set"}</h2>
+            <p className="up-eyebrow"><Word k="page.quest.gameEyebrow" /></p>
+            <h2 className="up-display" id="up-q-game">{getUpGame(quest.gameSlug) ? <Word k="page.quest.gameTitle" /> : "Its game is still to be set"}</h2>
             <QuestGame quest={quest} now={now} />
           </div>
         </section>
@@ -97,14 +98,12 @@ export function UpQuestRest({
         <div className="up-wrap up-split up-quest-council">
           <CouncilCircle names={(people ?? []).map((p) => p.name)} />
           <div>
-            <p className="up-eyebrow">The people</p>
-            <h2 className="up-display" id="up-q-council">Twelve places around Gaia</h2>
+            <p className="up-eyebrow"><Word k="page.quest.councilEyebrow" /></p>
+            <h2 className="up-display" id="up-q-council"><Word k="page.quest.councilTitle" /></h2>
             <p className="up-p">
-              A <strong>Quest Steward</strong>, someone with deep expertise, leads the launch. The founding Council is up to twelve people,
-              invited by the Steward or by United Planet. They curate this Quest's Upgrades and invite teams to take them on. Gaia is the
-              thirteenth member: she speaks for the living planet and never votes.
+              <Word k="page.quest.councilText" fill={{ "Quest Steward": <strong>Quest Steward</strong> }} />
             </p>
-            <p className="up-p">You can put yourself forward for a place, or recommend someone you trust.</p>
+            <p className="up-p"><Word k="page.quest.councilInvite" /></p>
             {failed ?? <p className="up-council-count">{people ? councilCountLine(people.length) : "Opening the Council."}</p>}
             {people && people.length > 0 && (
               <ul className="up-quest-people" aria-label="Council Members so far">
@@ -115,7 +114,7 @@ export function UpQuestRest({
                 ))}
               </ul>
             )}
-            {(people || failed) && <Link href={councilHref} className="up-btn up-btn-ghost up-quest-meet">Meet this Council</Link>}
+            {(people || failed) && <Link href={councilHref} className="up-btn up-btn-ghost up-quest-meet"><Word k="page.quest.councilButton" /></Link>}
           </div>
         </div>
       </section>
@@ -124,15 +123,12 @@ export function UpQuestRest({
         <section className={`up-quest-partner up-quest-${quest.league}`} aria-labelledby="up-q-partner">
           <div className="up-wrap up-split">
             <div>
-              <p className="up-eyebrow">For organisations</p>
-              <h2 className="up-display" id="up-q-partner">Become a Quest Partner</h2>
+              <p className="up-eyebrow"><Word k="page.quest.partnerEyebrow" /></p>
+              <h2 className="up-display" id="up-q-partner"><Word k="page.quest.partnerTitle" /></h2>
             </div>
             <div>
-              <p className="up-lead">
-                A Quest Partner is an organisation that anchors the Quest for a year, sits on its Council and, ideally, co-hosts its UP Game. Its
-                support goes into mapping everything the archive holds on this Quest, into its Quest agent and into its documentary episode.
-              </p>
-              <a className="up-btn up-btn-lg" href={partnerMail}>Write to United Planet</a>
+              <p className="up-lead"><Word k="page.quest.partnerText" /></p>
+              <a className="up-btn up-btn-lg" href={partnerMail}><Word k="page.quest.partnerButton" /></a>
             </div>
           </div>
         </section>

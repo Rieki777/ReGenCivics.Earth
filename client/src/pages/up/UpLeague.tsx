@@ -1,10 +1,10 @@
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { getUpLeague, upQuestsInLeague } from "@shared/upGame";
-import { leagueInWords, questInWords } from "@shared/upWords";
+import { leagueInWords, leagueKey, questInWords, questLineKey } from "@shared/upWords";
 import { ElementLabel, UpgradeCard, useMySignals } from "./upUi";
 import { DidNotLoad, didNotLoad } from "./UpDidNotLoad";
-import { useUpWords } from "./UpWords";
+import { Marked, useUpWords, Word } from "./UpWords";
 import UpNotFound from "./UpNotFound";
 
 export default function UpLeague({ league: key }: { league: string }) {
@@ -24,12 +24,15 @@ export default function UpLeague({ league: key }: { league: string }) {
         <div className="up-wrap">
           <p className="up-eyebrow"><ElementLabel league={league.key}>{league.day}</ElementLabel></p>
           <h1 className="up-h1">{league.name}</h1>
-          <p className="up-lead">{league.holds}. {league.dayLine} {league.leads}</p>
+          <p className="up-lead">
+            <Marked k={leagueKey(league.key, "holds")}>{league.holds}</Marked>. <Marked k={leagueKey(league.key, "dayLine")}>{league.dayLine}</Marked>{" "}
+            <Marked k={leagueKey(league.key, "leads")}>{league.leads}</Marked>
+          </p>
           <div className="up-grid up-grid-4">
             {quests.map((q) => (
               <div key={q.slug} className={`up-card up-card-${league.key}`}>
                 <h2 className="up-h3"><Link href={`/quests/${q.slug}`} className="up-heading-link">{q.name}</Link></h2>
-                <p className="up-muted up-small" style={{ margin: 0 }}>{questInWords(q, words).line}</p>
+                <p className="up-muted up-small" style={{ margin: 0 }}><Marked k={questLineKey(q.slug)}>{questInWords(q, words).line}</Marked></p>
               </div>
             ))}
           </div>
@@ -37,7 +40,7 @@ export default function UpLeague({ league: key }: { league: string }) {
       </section>
       <section className="up-section" aria-labelledby="up-l-upgrades">
         <div className="up-wrap">
-          <h2 className="up-h2" id="up-l-upgrades">Upgrades in the {league.name}</h2>
+          <h2 className="up-h2" id="up-l-upgrades"><Word k="page.league.upgradesTitle" fill={{ League: league.name }} /></h2>
           {didNotLoad(overview) ? (
             <DidNotLoad query={overview} focusId="up-l-upgrades">These Upgrades didn't load.</DidNotLoad>
           ) : !upgrades ? (

@@ -9,7 +9,7 @@ import { unpressed } from "@/lib/pressFailed";
 import { trpc } from "@/lib/trpc";
 import { takeJoinCode } from "./upJoinKey";
 import { usePendingAfterSignIn } from "./usePendingAfterSignIn";
-import { UpWordsFromPage } from "./UpWordsFromPage";
+import { UpWordsFromPage, useUpEditing } from "./UpWordsFromPage";
 import { upPageMeta } from "@shared/upMeta";
 
 /**
@@ -32,12 +32,13 @@ import Embassies from "./UpEmbassies";
 import Passport from "./UpPassport";
 import Invite from "./UpInvite";
 import Join from "./UpJoin";
-import Curate from "./UpCurate";
 import Council from "./UpCouncil";
 import Confirm from "./UpConfirm";
 import NotFound from "./UpNotFound";
 
-// Two private pages a handful of people ever open, so nobody else loads them.
+// Pages and tools a handful of people ever open, so nobody else loads them.
+const Curate = lazy(() => import("./UpCurate"));
+const EditTools = lazy(() => import("./UpEditTools"));
 const CouncilInvitation = lazy(() => import("./UpCouncilInvitation"));
 const Partner = lazy(() => import("./UpPartner"));
 
@@ -134,6 +135,12 @@ function UpRoutes() {
   );
 }
 
+/** "Edit this page", for United Planet's editors. Everyone else's app never asks for it. */
+function UpEditing() {
+  const { canEdit } = useUpEditing();
+  return canEdit ? <Suspense fallback={null}><EditTools /></Suspense> : null;
+}
+
 export default function UpApp({ base = "" }: { base?: string }) {
   useUpIdentity();
   useRemoveFirstPaint();
@@ -141,19 +148,20 @@ export default function UpApp({ base = "" }: { base?: string }) {
     <UpBaseContext.Provider value={base}>
       <Router base={base}>
         <UpSignInProvider>
-          <div className="up-root">
-            <a href="#up-main" className="up-skip-link">Skip to main content</a>
-            <UpPageChange />
-            <UpNav />
-            <main id="up-main" className="up-main">
-              <UpWordsFromPage>
+          <UpWordsFromPage>
+            <div className="up-root">
+              <a href="#up-main" className="up-skip-link">Skip to main content</a>
+              <UpPageChange />
+              <UpNav />
+              <main id="up-main" className="up-main">
                 <Suspense fallback={<div style={{ minHeight: "70vh" }} aria-hidden="true" />}>
                   <UpRoutes />
                 </Suspense>
-              </UpWordsFromPage>
-            </main>
-            <UpFooter />
-          </div>
+              </main>
+              <UpFooter />
+              <UpEditing />
+            </div>
+          </UpWordsFromPage>
         </UpSignInProvider>
       </Router>
     </UpBaseContext.Provider>

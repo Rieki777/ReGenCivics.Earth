@@ -1,20 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { getUpLeague, getUpQuest, UP_LEAGUES, UP_QUESTS } from "./upGame";
+import { getUpGame, getUpLeague, getUpQuest, UP_EMBASSIES, UP_GAMES_2027, UP_LEAGUES, UP_MOVES, UP_QUESTS, UP_STAR_AWARDS, UP_TEN_WAYS } from "./upGame";
+import { upPageMeta } from "./upMeta";
+import { pageWord, UP_PAGE_KEYS, UP_PAGES, wordParts } from "./upPageWords";
 import { upQuestTelling } from "./upQuestFuture";
 import { checkUpWords, getUpWordField, readUpgradeWordKey, UP_UPGRADE_FIELDS, UP_WORD_FIELDS, upgradeWordKey } from "./upWordFields";
-import { leagueInWords, leagueKey, NO_UP_WORDS, questInWords, questLineKey, questOpening, questOpeningKey } from "./upWords";
+import { embassyInWords, embassyKey, gameInWords, gameNoteKey, leagueInWords, leagueKey, moveInWords, moveKey, NO_UP_WORDS, questInWords, questLineKey, questOpening, questOpeningKey, tenWays, wayKey } from "./upWords";
 
 const line = getUpWordField(questLineKey("nutritious-food"))!;
 const story = UP_UPGRADE_FIELDS.story;
 
 describe("what an editor can change", () => {
-  it("is every Quest's opening and line, and every League's three lines, and nothing else", () => {
+  it("is every Quest's opening and line, every League's three lines, and the pages' own wording, and nothing else", () => {
     const keys = UP_WORD_FIELDS.map((f) => f.key);
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys.sort()).toEqual(
       [
         ...UP_QUESTS.flatMap((q) => [questOpeningKey(q.slug), questLineKey(q.slug)]),
         ...UP_LEAGUES.flatMap((l) => (["holds", "leads", "dayLine"] as const).map((p) => leagueKey(l.key, p))),
+        ...UP_PAGE_KEYS.flatMap((page) => Object.keys(UP_PAGES[page].words).map((name) => `page.${page}.${name}`)),
+        ...UP_MOVES.flatMap((m) => [moveKey(m.key, "line"), moveKey(m.key, "here")]),
+        ...UP_TEN_WAYS.map((_, i) => wayKey(i + 1)),
+        ...UP_GAMES_2027.map((g) => gameNoteKey(g.slug)),
+        ...UP_EMBASSIES.flatMap((e) => [embassyKey(e.slug, "line"), embassyKey(e.slug, "status")]),
       ].sort(),
     );
     for (const key of ["quest.nutritious-food.name", "quest.nutritious-food.stage", "quest.no-such-quest.line", "partner.letter", "__proto__", "constructor"]) {
@@ -24,6 +31,18 @@ describe("what an editor can change", () => {
 
   it("has no words in the code that an editor couldn't save back unchanged", () => {
     for (const f of UP_WORD_FIELDS) if (f.draft !== null) expect([f.key, checkUpWords(f, f.draft)]).toEqual([f.key, { words: f.draft }]);
+  });
+
+  it("leaves the words about Stars, money and partnership to an admin", () => {
+    const about = /\b(stars?|money|partners?|cash|treasury|currency|citizenship)\b/i;
+    const open = UP_WORD_FIELDS.filter((f) => f.page && !f.admin && about.test(`${f.label} ${f.draft ?? ""}`)).map((f) => f.key);
+    // Read one by one, 2026-12-31: what a passport holds, and one game's own name for itself.
+    expect(open).toEqual(["page.home.passportText", gameNoteKey("egypt-eclipse")]);
+  });
+
+  it("never offers consent, privacy, sign-in or error wording", () => {
+    const about = /\b(consent|privacy|private|sign in|signed in|delete|didn't load|try again)\b/i;
+    expect(UP_WORD_FIELDS.filter((f) => about.test(f.draft ?? "")).map((f) => f.key)).toEqual([]);
   });
 
   it("holds an opening to what keeps the Join button on an iPhone's first screen", () => {
@@ -68,6 +87,12 @@ describe("checking an editor's words", () => {
     expect(checkUpWords(line, "Growers 👩‍🌾 everywhere")).toEqual({ words: "Growers 👩‍🌾 everywhere" });
   });
 
+  it("keeps what the site fills in, and refuses a bracket it can't fill", () => {
+    const earn = getUpWordField("page.how.starsEarn")!;
+    expect(checkUpWords(earn, "You get {passport} for your passport.")).toEqual({ words: "You get {passport} for your passport." });
+    for (const bad of ["You get {pasport}.", "You get {passport.", "You get passport}."]) expect(checkUpWords(earn, bad).problem).toMatch(/\{passport\}.*Check the curly brackets/);
+  });
+
   it("refuses nothing at all, and more than the page holds", () => {
     expect(checkUpWords(line, " \n ").problem).toBe("Write something first.");
     expect(checkUpWords(line, "a".repeat(line.limit))).toEqual({ words: "a".repeat(line.limit) });
@@ -95,5 +120,28 @@ describe("a page reading the edited words", () => {
     expect(questOpening(food.slug, { [questOpeningKey(food.slug)]: "We ate well." })).toEqual({ telling: "We ate well.", draft: false });
     expect(questOpening("gender-harmony", NO_UP_WORDS)).toBeNull();
     expect(questOpening("gender-harmony", { [questOpeningKey("gender-harmony")]: "We found balance." })).toEqual({ telling: "We found balance.", draft: false });
+  });
+
+  it("fills in the site's own numbers and names, wherever an editor puts them", () => {
+    expect(pageWord("page.home.passportText")).toContain(`adds ${UP_STAR_AWARDS.invitationAccepted} Stars.`);
+    expect(pageWord("page.home.passportText", { "page.home.passportText": "{invitation} Stars for each friend." })).toBe(`${UP_STAR_AWARDS.invitationAccepted} Stars for each friend.`);
+    expect(pageWord("page.footer.gift")).toBe("This site is a gift from ReGen Civics, built on its open tools.");
+    expect(wordParts("{a}{b} {c", { a: "1" })).toEqual([{ fill: "a" }, "{b}", " {c"]);
+  });
+
+  it("shows the lists in an editor's words, one piece at a time", () => {
+    const words = { [moveKey("tell", "here")]: "Told at every game.", [wayKey(10)]: "Listen first", [gameNoteKey("immersive-futures-usa")]: "In California.", [embassyKey("amora", "status")]: "Hosts a circle." };
+    const tell = UP_MOVES.find((m) => m.key === "tell")!;
+    expect(moveInWords(tell, words)).toEqual({ ...tell, here: "Told at every game." });
+    expect(tenWays(words).map((w) => w.way)).toEqual([...UP_TEN_WAYS.slice(0, 9), "Listen first"]);
+    expect(gameInWords(getUpGame("immersive-futures-usa")!, words).note).toBe("In California.");
+    expect(gameInWords(getUpGame("egypt-eclipse")!, words)).toBe(getUpGame("egypt-eclipse"));
+    const amora = UP_EMBASSIES.find((e) => e.slug === "amora")!;
+    expect(embassyInWords(amora, words)).toEqual({ ...amora, status: "Hosts a circle." });
+  });
+
+  it("describes a page to search engines and share previews in the same words", () => {
+    expect(upPageMeta("/games", null, { "page.games.share": "Thirteen games." }).description).toBe("Thirteen games.");
+    for (const path of ["/", "/join/abc"]) expect(upPageMeta(path, null, { "page.home.share": "A game for Earth." }).description).toBe("A game for Earth.");
   });
 });

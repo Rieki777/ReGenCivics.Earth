@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { UP_LINKS } from "@shared/upGame";
 import { upImg } from "./upUi";
+import { Word } from "./UpWords";
 
 export default function UpFooter() {
   return (
@@ -18,12 +19,9 @@ export default function UpFooter() {
             <a href={`mailto:${UP_LINKS.email}`}>{UP_LINKS.email}</a>
           </nav>
         </div>
+        <p className="up-small"><Word k="page.footer.note" /></p>
         <p className="up-small">
-          Stars recognise contribution. In 2027 they can't be transferred, exchanged or cashed in, and no money moves on this site. United Planet
-          citizenship is community membership, never a legal nationality.
-        </p>
-        <p className="up-small">
-          This site is a gift from <a href="https://regencivics.earth">ReGen Civics</a>, built on its open tools.
+          <Word k="page.footer.gift" fill={{ "ReGen Civics": <a href="https://regencivics.earth">ReGen Civics</a> }} />
         </p>
       </div>
     </footer>

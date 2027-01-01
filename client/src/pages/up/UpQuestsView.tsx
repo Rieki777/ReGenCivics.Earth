@@ -1,8 +1,8 @@
 import { Link } from "wouter";
 import { UP_LEAGUES, upQuestsInLeague, upQuestStage } from "@shared/upGame";
-import { leagueInWords, questInWords } from "@shared/upWords";
+import { leagueInWords, leagueKey, questInWords, questLineKey } from "@shared/upWords";
 import { ElementLabel } from "./upMarks";
-import { useUpWords } from "./UpWords";
+import { Marked, useUpWords, Word } from "./UpWords";
 
 /** What is known of a Quest's count: null while it is on its way, "unknown" when it didn't load. */
 type UpgradeCount = number | null | "unknown";
@@ -26,12 +26,9 @@ export function UpQuestsView({ upgradeCount }: { upgradeCount: (questSlug: strin
   return (
     <section className="up-hero">
       <div className="up-wrap">
-        <p className="up-eyebrow">The 16 Gaian Quests</p>
-        <h1 className="up-h1">Collective missions, held in the commons</h1>
-        <p className="up-lead">
-          No organisation owns a Quest. Each one gathers what Gaians tell of its future in UP Games, and opens once it has the support it needs.
-          Choose one to see its Upgrades and signal the ones you want to work on.
-        </p>
+        <p className="up-eyebrow"><Word k="page.quests.eyebrow" /></p>
+        <h1 className="up-h1"><Word k="page.quests.title" /></h1>
+        <p className="up-lead"><Word k="page.quests.lead" /></p>
         <div className="up-stack" style={{ gap: 28 }}>
           {UP_LEAGUES.map((l) => leagueInWords(l, words)).map((league) => (
             <section key={league.key} aria-labelledby={`up-l-${league.key}`}>
@@ -40,7 +37,9 @@ export function UpQuestsView({ upgradeCount }: { upgradeCount: (questSlug: strin
                   <ElementLabel league={league.key}>{league.name}</ElementLabel>
                 </Link>
               </h2>
-              <p className="up-p up-muted">{league.holds}. {league.leads}</p>
+              <p className="up-p up-muted">
+                <Marked k={leagueKey(league.key, "holds")}>{league.holds}</Marked>. <Marked k={leagueKey(league.key, "leads")}>{league.leads}</Marked>
+              </p>
               <div className="up-grid up-grid-2">
                 {upQuestsInLeague(league.key).map((q) => (
                   <div key={q.slug} className={`up-card up-card-${league.key}`}>
@@ -50,7 +49,7 @@ export function UpQuestsView({ upgradeCount }: { upgradeCount: (questSlug: strin
                       </h3>
                       <span className={`up-badge ${q.stage === "launching" ? "up-badge-launch" : "up-badge-later"}`}>{upQuestStage(q).badge}</span>
                     </div>
-                    <p className="up-muted" style={{ margin: "0 0 6px" }}>{questInWords(q, words).line}</p>
+                    <p className="up-muted" style={{ margin: "0 0 6px" }}><Marked k={questLineKey(q.slug)}>{questInWords(q, words).line}</Marked></p>
                     <p className="up-small" style={{ margin: 0 }}>
                       {countLine(upgradeCount(q.slug))}
                     </p>

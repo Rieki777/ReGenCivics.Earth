@@ -7,9 +7,10 @@
  * Stars, an Upgrade's status or Quests, the Partner letter, and consent,
  * privacy, sign-in and error wording.
  */
-import { UP_LEAGUES, UP_QUESTS } from "./upGame";
+import { UP_EMBASSIES, UP_GAMES_2027, UP_LEAGUES, UP_MOVES, UP_QUESTS, UP_TEN_WAYS } from "./upGame";
+import { UP_PAGE_KEYS, UP_PAGES, type UpPageKey } from "./upPageWords";
 import { UP_QUEST_FUTURES } from "./upQuestFuture";
-import { leagueKey, questLineKey, questOpeningKey } from "./upWords";
+import { embassyKey, gameNoteKey, leagueKey, moveKey, questLineKey, questOpeningKey, wayKey } from "./upWords";
 
 export type UpWordField = {
   key: string;
@@ -28,6 +29,12 @@ export type UpWordField = {
   noStop?: true;
   /** A story keeps its line breaks. Everything else is one paragraph. */
   lines?: true;
+  /** The page whose wording it is (upPageWords.ts). A Quest's and a League's own words have none. */
+  page?: UpPageKey;
+  /** Only an admin changes these: words about Stars, money or partnership. */
+  admin?: true;
+  /** What the page fills in between { and }. */
+  fills?: readonly string[];
 };
 
 /**
@@ -41,6 +48,43 @@ export type UpWordField = {
 const OPENING_LIMIT = 300;
 const OPENING_EASY = 240;
 const LINE_LIMIT = 90;
+
+/** A page's own words, and then the lists it shows. */
+const PAGE_LISTS: Partial<Record<UpPageKey, Omit<UpWordField, "path" | "page">[]>> = {
+  how: [
+    ...UP_MOVES.flatMap((m) => [
+      { key: moveKey(m.key, "line"), label: `${m.name}: what it is`, limit: 110, hint: "One sentence.", draft: m.line, ...(m.key === "back" ? { admin: true as const } : {}) },
+      { key: moveKey(m.key, "here"), label: `${m.name}: what this site does with it`, limit: 140, hint: "One or two sentences.", draft: m.here, ...(m.key === "back" ? { admin: true as const } : {}) },
+    ]),
+    ...UP_TEN_WAYS.map((way, i) => ({ key: wayKey(i + 1), label: `Ten ways: number ${i + 1}`, limit: 60, hint: "A few words, with no full stop.", draft: way, noStop: true as const })),
+  ],
+  games: UP_GAMES_2027.map((g) => ({
+    key: gameNoteKey(g.slug),
+    label: `${g.title}: note`,
+    limit: 140,
+    hint: "Under the game's place. Its name, place and dates are kept by the site.",
+    draft: g.note ?? null,
+  })),
+  embassies: UP_EMBASSIES.flatMap((e) => [
+    { key: embassyKey(e.slug, "line"), label: `${e.name}: what it is`, limit: 240, hint: "One or two sentences.", draft: e.line },
+    { key: embassyKey(e.slug, "status"), label: `${e.name}: what it's doing now`, limit: 240, hint: "One or two sentences.", draft: e.status },
+  ]),
+};
+
+const pageFields = (page: UpPageKey): UpWordField[] => [
+  ...Object.entries(UP_PAGES[page].words).map(([name, piece]) => ({
+    key: `page.${page}.${name}`,
+    page,
+    label: piece.label,
+    path: UP_PAGES[page].path,
+    limit: piece.limit,
+    hint: [piece.hint, piece.fills && `The site fills in ${Object.keys(piece.fills).map((f) => `{${f}}`).join(", ")}.`].filter(Boolean).join(" "),
+    draft: piece.words,
+    ...(piece.admin ? { admin: true as const } : {}),
+    ...(piece.fills ? { fills: Object.keys(piece.fills) } : {}),
+  })),
+  ...(PAGE_LISTS[page] ?? []).map((f) => ({ ...f, page, path: UP_PAGES[page].path })),
+];
 
 export const UP_WORD_FIELDS: readonly UpWordField[] = [
   ...UP_QUESTS.flatMap((q): UpWordField[] => [
@@ -75,6 +119,7 @@ export const UP_WORD_FIELDS: readonly UpWordField[] = [
     { key: leagueKey(l.key, "leads"), label: "What happens when it leads", path: `/leagues/${l.key}`, limit: 120, hint: "One sentence.", draft: l.leads },
     { key: leagueKey(l.key, "dayLine"), label: "What its day opens", path: `/leagues/${l.key}`, limit: 120, hint: "One sentence, for its day at a game.", draft: l.dayLine },
   ]),
+  ...UP_PAGE_KEYS.flatMap(pageFields),
 ];
 
 const BY_KEY = new Map(UP_WORD_FIELDS.map((f) => [f.key, f]));
@@ -100,7 +145,7 @@ export const UP_UPGRADE_FIELDS: Record<UpUpgradePart, Pick<UpWordField, "label" 
 /** The server fills in a page's own {{markers}} last, after the words, so words may not hold one. */
 export const hasPageMarks = (words: string): boolean => /\{\{|\}\}/.test(words);
 
-type Checkable = Pick<UpWordField, "limit" | "noStop" | "lines">;
+type Checkable = Pick<UpWordField, "limit" | "noStop" | "lines" | "fills">;
 
 /** Control characters, zero-width marks and text-direction switches: invisible to an editor, and able to disguise words. */
 // eslint-disable-next-line no-control-regex
@@ -122,6 +167,12 @@ export function checkUpWords(field: Checkable, raw: string): { words: string; pr
   if (!words) return { problem: "Write something first." };
   if (/<\/?[a-z!]/i.test(words)) return { problem: "These are plain words, so take out anything in < and > signs." };
   if (hasPageMarks(words)) return { problem: "Take out the double curly brackets: the page uses them itself." };
+  if (field.fills) {
+    const known = field.fills.map((f) => `{${f}}`);
+    if (/[{}]/.test(known.reduce((left, f) => left.replaceAll(f, ""), words))) {
+      return { problem: `The site can only fill in ${known.join(", ")}. Check the curly brackets.` };
+    }
+  }
   if (/\bhttps?:\/\/|\bwww\./i.test(words)) return { problem: "Links can't go in these words. Take the web address out." };
   const over = words.length - field.limit;
   if (over > 0) return { problem: `That's ${over} ${over === 1 ? "character" : "characters"} too long for the page.` };

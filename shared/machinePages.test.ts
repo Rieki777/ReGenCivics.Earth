@@ -33,6 +33,7 @@ import { FEDERATION_FEED_DESCRIPTION, FEDERATION_FEED_PATH, NETWORK_GAMES_FEED_D
 import { redirectFor } from "./redirects";
 import { SITE_ORIGIN } from "./siteContext";
 import { UP_GIFT_NOTE } from "./upMeta";
+import { pageWord } from "./upPageWords";
 import {
   VILLAGE_OS_HEAD,
   VILLAGE_OS_HELD_BACK,
@@ -385,11 +386,9 @@ describe("owner constants the file quotes", () => {
   });
 
   it("the gift note is the tail of the sentence United Planet's footer shows", () => {
-    const footer = read("client/src/pages/up/UpFooter.tsx")
-      .replace(/<[^>]+>/g, "")
-      .replace(/\s+/g, " ");
+    expect(read("client/src/pages/up/UpFooter.tsx")).toContain('<Word k="page.footer.gift"');
     expect(UP_GIFT_NOTE.charAt(0)).toBe("A");
-    expect(footer).toContain(`This site is a${UP_GIFT_NOTE.slice(1)}`);
+    expect(pageWord("page.footer.gift")).toBe(`This site is a${UP_GIFT_NOTE.slice(1)}`);
   });
 
   it("each typed page note is that page's own description in the head the server sends", () => {

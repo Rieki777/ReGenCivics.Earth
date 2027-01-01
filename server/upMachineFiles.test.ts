@@ -12,11 +12,7 @@ import { describe, expect, it } from "vitest";
 import { UP_GAMES_2027, UP_LEAGUE_KEYS, UP_LINKS, UP_QUESTS, UP_QUEST_SLUGS } from "@shared/upGame";
 import { fileWrittenLine } from "@shared/machinePages";
 import {
-  UP_APPLY_LABEL,
   UP_FILE_SECTIONS,
-  UP_FOOTER_NOTE,
-  UP_GAMES_DATES_NOTE,
-  UP_GIFT_LINE,
   UP_GIFT_NOTE,
   UP_SAMPLES_NOTE,
   UP_SITE_DESCRIPTION,
@@ -25,6 +21,7 @@ import {
   upPageIsPersonal,
   upPageMeta,
 } from "@shared/upMeta";
+import { pageWord } from "@shared/upPageWords";
 import { UP_NAV, UP_ORIGIN, UP_ROUTE_PATTERNS } from "@shared/upRoutes";
 import { leagueKey, questLineKey } from "@shared/upWords";
 import { SITE_ORIGIN } from "@shared/siteContext";
@@ -48,11 +45,11 @@ import { isAllowed, parseRobotsTxt } from "./test-fixtures/robotsTxt";
 const ROOT = path.resolve(__dirname, "..");
 const read = (rel: string) => readFileSync(path.join(ROOT, rel), "utf8");
 
-/** A page file as a reader sees its words: tags taken out and spaces folded. */
-const pageWords = (rel: string): string =>
-  read(rel)
-    .replace(/<[^>]+>/g, "")
-    .replace(/\s+/g, " ");
+// The pages and this file read these from one place, so an edit reaches both.
+const UP_GIFT_LINE = pageWord("page.footer.gift");
+const UP_FOOTER_NOTE = pageWord("page.footer.note");
+const UP_GAMES_DATES_NOTE = pageWord("page.games.dates");
+const UP_APPLY_LABEL = pageWord("page.games.apply");
 
 // Built from code points, so this file holds neither dash itself.
 const EN_OR_EM_DASH = new RegExp(`[${String.fromCharCode(0x2013, 0x2014)}]`);
@@ -83,10 +80,22 @@ describe("United Planet's llms.txt: what it opens with", () => {
   });
 
   it("carries the footer's two paragraphs, word for word", () => {
-    const footer = pageWords("client/src/pages/up/UpFooter.tsx");
-    expect(footer).toContain(UP_GIFT_LINE);
-    expect(footer).toContain(UP_FOOTER_NOTE);
+    const footer = read("client/src/pages/up/UpFooter.tsx");
+    for (const key of ["page.footer.gift", "page.footer.note"]) expect(footer).toContain(`<Word k="${key}"`);
     expect(proseOf(TEXT).slice(0, 3)).toEqual([UP_SAMPLES_NOTE, UP_GIFT_LINE, UP_FOOTER_NOTE]);
+  });
+
+  it("says what an admin or an editor has changed them to", () => {
+    const edited = renderUpLlms({
+      "page.footer.gift": "{ReGen Civics} gave us this site.",
+      "page.footer.note": "Stars are a thank you.",
+      "page.games.dates": "All dates are targets.",
+      "page.games.apply": "Ask to play",
+      "page.home.share": "A game for Earth.",
+      "game.immersive-futures-usa.note": "In California.",
+    });
+    for (const line of ["ReGen Civics gave us this site.", "Stars are a thank you.", "All dates are targets.", "[Ask to play](", "> A game for Earth.", "Immersive Futures: USA, 29 August to 4 September 2027. In California."]) expect(edited).toContain(line);
+    for (const old of [UP_GIFT_LINE, UP_FOOTER_NOTE, UP_GAMES_DATES_NOTE, UP_APPLY_LABEL, UP_SITE_DESCRIPTION]) expect(edited).not.toContain(old);
   });
 
   it("the note the hub prints beside this site's name is the tail of the footer's line", () => {
@@ -128,7 +137,7 @@ describe("United Planet's llms.txt: the 2027 games", () => {
     expect(all[lead + 1]).toBe("");
     expect(all.slice(lead + 2, lead + 2 + lines.length)).toEqual(lines.map((line) => `- ${line}`));
     expect(all.slice(lead + 2 + lines.length, lead + 4 + lines.length)).toEqual(["", UP_GAMES_DATES_NOTE]);
-    expect(pageWords("client/src/pages/up/UpGames.tsx")).toContain(UP_GAMES_DATES_NOTE);
+    expect(read("client/src/pages/up/UpGames.tsx")).toContain('<Word k="page.games.dates" />');
   });
 
   it("marks no game as played: the file reads no clock, and the dates say when each one is", () => {
@@ -215,7 +224,7 @@ describe("United Planet's llms.txt: its pages", () => {
       { label: new URL(UP_LINKS.nation).hostname, url: UP_LINKS.nation, note: null },
     ]);
     // The button's words are the games page's own, on the address that page gives it.
-    expect(read("client/src/pages/up/UpGames.tsx")).toContain(`href={UP_LINKS.apply}>${UP_APPLY_LABEL}</a>`);
+    expect(read("client/src/pages/up/UpGames.tsx")).toContain('href={UP_LINKS.apply}><Word k="page.games.apply" /></a>');
     const outside = (TEXT.match(ADDRESS) ?? []).filter((url) => !isOwn(url));
     expect(outside).toEqual([UP_LINKS.game, UP_LINKS.apply, UP_LINKS.nation]);
     const hosts = new Set([new URL(UP_LINKS.game).host, new URL(UP_LINKS.nation).host]);
