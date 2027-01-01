@@ -50,7 +50,6 @@ import { HeroPageLoader } from "@/components/HeroPageLoader";
 import { AnimatedSection } from "@/components/AnimatedSection";
 import { SeedOfLifeIcon } from "@/components/SeedOfLifeIcon";
 import { SEO, pageSEO } from "@/components/SEO";
-import { JsonLD, schemas } from "@/components/JsonLD";
 import { MobileTableOfContents, type TocSection } from "@/components/MobileTableOfContents";
 import TakePartJourney from "@/components/InvestorJourney";
 import { SHADE_TO_EDGES, WordShade } from "@/components/WordShade";
@@ -100,13 +99,6 @@ const PRINCIPLE_ICONS: Record<string, React.ElementType> = {
 function capitalBlurb(capital: CapitalType): string {
   if (capital === "financial") return "Money, the most familiar of the nine, and what a letter of intent commits.";
   return CAPITAL_LABELS[capital].blurb;
-}
-
-/** "a, b and c": the nine capitals as one plain-language list. */
-function listCapitals(): string {
-  const names = CAPITAL_TYPES.map((c) => CAPITAL_LABELS[c].label.toLowerCase());
-  const list = `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  return list.charAt(0).toUpperCase() + list.slice(1);
 }
 
 const AUDIENCES: {
@@ -215,25 +207,6 @@ export default function Fund() {
       ]}
     >
       <SEO {...pageSEO.fund} breadcrumbs={[{ name: "Home", url: "/" }, { name: "The Cooperative", url: "/fund" }]} />
-      <JsonLD data={schemas.faqPage([
-        { question: `What is the ${COOP.name}?`, answer: COOP.statement },
-        {
-          question: "Who is the cooperative for?",
-          answer:
-            "For land projects and the people who back and work with them. They would pool their resources in one treasury, co-own each other's projects, and govern it one member, one vote.",
-        },
-        {
-          question: "How would the cooperative be governed?",
-          answer: `One member, one vote. Members would elect a small board that rotates, and the network would hire the people who run the day-to-day work. ${COOP.designPrinciplesNote}`,
-        },
-        {
-          question: "What are the nine forms of capital?",
-          answer: `${listCapitals()}. The cooperative is being designed to recognize contributions in all nine.`,
-        },
-        { question: "Does the cooperative accept money?", answer: `Not yet. ${COOP.launch} ${COOP.notAnOffer}` },
-        { question: "How can I take part?", answer: `Sign a letter of intent on this site, for any amount. ${COOP.loiPromise}` },
-        { question: "Is the cooperative part of the church?", answer: COOP.entities },
-      ])} />
 
       <MobileTableOfContents
         sections={COOP_SECTIONS}
