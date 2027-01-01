@@ -8,6 +8,8 @@
  * (scripts/prerender-blog.mjs): content lives in a <noscript> block plus an
  * off-screen aria-hidden div injected before <div id="root">. Humans get the
  * React app; crawlers get the prose. Same HTML for everyone, so no cloaking.
+ * The Learn pages also give their words without that wrapping, and the page
+ * handler puts those in the open (page-words.ts, ADR-106).
  *
  * Seven content sources:
  *   1. PAGE_CONTENT: hand-written prose for stable marketing/info routes.
@@ -105,26 +107,15 @@ import {
   servedLinesWithoutCode,
   type NotEligibleCopy,
 } from "../../shared/villageOsOffer";
-import {
-  LEARN_ARTICLES,
-  getLearnArticle,
-  parseInline,
-  stripInline,
-  type LearnArticle,
-  type LearnSection,
-} from "@shared/learnContent";
+import { LEARN_ARTICLES, getLearnArticle, stripInline, type LearnArticle } from "@shared/learnContent";
 import { ORG_REF, WEBSITE_REF } from "@shared/entities";
 import { CONNECT_NOTE } from "@shared/machinePages";
+import { learnArticleWords, learnIndexWords } from "./learn-words";
+import { escapeHtml, keepBraces } from "./page-words";
+
+export { escapeHtml };
 
 const SITE = "https://regencivics.earth";
-
-export function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
 
 // Plain text / light markdown to paragraphs. Forum content is user text;
 // escape everything, then restore simple paragraph structure.
@@ -139,6 +130,11 @@ export type CrawlerContent = {
   title?: string;
   description?: string;
   bodyHtml: string;
+  /**
+   * The same words without the wrapping, on a page whose words are the page's
+   * own. A visitor without a session is served them in the open (page-words.ts).
+   */
+  words?: string;
   jsonld?: object;
   /**
    * The page's canonical path when it differs from the request path. A
@@ -158,7 +154,8 @@ export type CrawlerContent = {
 // Wrap content the same way the blog prerender does: visible to no-JS
 // crawlers via <noscript>, present in the DOM for HTML-fetching bots via
 // the off-screen div, invisible to humans once React mounts.
-export function wrapForInjection(innerHtml: string): string {
+export function wrapForInjection(words: string): string {
+  const innerHtml = keepBraces(words);
   return `
     <noscript>${innerHtml}</noscript>
     <div id="__crawler_content__" style="position:absolute;left:-99999px;top:auto;width:1px;height:1px;overflow:hidden;" aria-hidden="true">${innerHtml}</div>
@@ -752,96 +749,9 @@ export function getStaticPageContent(reqPath: string): CrawlerContent | null {
 }
 
 // ── Learn hub: rendered from the shared content module ───────────────────────
-// The React page (client/src/pages/LearnArticle.tsx) renders the same
-// LearnArticle objects. One content source, two renderers, so what GPTBot
-// fetches and what a human reads are the same words by construction.
-
-function inlineToHtml(text: string): string {
-  return parseInline(text)
-    .map((t) =>
-      t.type === "link"
-        ? `<a href="${escapeHtml(t.href)}">${escapeHtml(t.label)}</a>`
-        : escapeHtml(t.value),
-    )
-    .join("");
-}
-
-function sectionToHtml(s: LearnSection): string {
-  const paras = (s.paragraphs || []).map((p) => `<p>${inlineToHtml(p)}</p>`).join("\n");
-  const bullets = s.bullets?.length
-    ? `<ul>${s.bullets.map((b) => `<li>${inlineToHtml(b)}</li>`).join("")}</ul>`
-    : "";
-  const table = s.table
-    ? `<figure>
-        <table>
-          <caption>${escapeHtml(s.table.caption)}</caption>
-          <thead><tr>${s.table.columns.map((c) => `<th>${escapeHtml(c)}</th>`).join("")}</tr></thead>
-          <tbody>${s.table.rows
-            .map((r) => `<tr>${r.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`)
-            .join("")}</tbody>
-        </table>
-        <figcaption>Source: ${
-          s.table.sourceUrl
-            ? `<a href="${escapeHtml(s.table.sourceUrl)}">${escapeHtml(s.table.source)}</a>`
-            : escapeHtml(s.table.source)
-        }</figcaption>
-      </figure>`
-    : "";
-  const figure = s.figure
-    ? `<figure>
-        <p><strong>${escapeHtml(s.figure.value)}</strong> ${escapeHtml(s.figure.label)}</p>
-        <figcaption>Source: ${
-          s.figure.sourceUrl
-            ? `<a href="${escapeHtml(s.figure.sourceUrl)}">${escapeHtml(s.figure.source)}</a>`
-            : escapeHtml(s.figure.source)
-        }</figcaption>
-      </figure>`
-    : "";
-  return `<section>
-      <h2>${escapeHtml(s.heading)}</h2>
-      ${paras}
-      ${bullets}
-      ${table}
-      ${figure}
-    </section>`;
-}
-
-function learnArticleHtml(a: LearnArticle): string {
-  const related = a.related
-    .map((slug) => getLearnArticle(slug))
-    .filter((x): x is LearnArticle => Boolean(x));
-
-  return `
-    <article>
-      <h1>${escapeHtml(a.title)}</h1>
-      <p><strong>${escapeHtml(stripInline(a.answer))}</strong></p>
-      <p>By ${escapeHtml(a.author)}, ${escapeHtml(a.authorTitle)}.
-        Published <time datetime="${a.published}">${a.published}</time>.
-        Updated <time datetime="${a.updated}">${a.updated}</time>.</p>
-      ${a.sections.map(sectionToHtml).join("\n")}
-      <section>
-        <h2>Questions people ask</h2>
-        ${a.faqs.map((f) => `<h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p>`).join("\n")}
-      </section>
-      <section>
-        <h2>Next step</h2>
-        <ul>${a.nextSteps
-          .map(
-            (n) =>
-              `<li><a href="${escapeHtml(n.href)}">${escapeHtml(n.label)}</a>: ${escapeHtml(n.blurb)}</li>`,
-          )
-          .join("")}</ul>
-      </section>
-      ${
-        related.length
-          ? `<section><h2>Related</h2><ul>${related
-              .map((r) => `<li><a href="/learn/${r.slug}">${escapeHtml(r.title)}</a></li>`)
-              .join("")}</ul></section>`
-          : ""
-      }
-    </article>
-  `;
-}
+// The words are written by learn-words.ts from the objects the React pages
+// draw. They go out in the open (ADR-106), so each entry also carries them
+// without the wrapping: `words`.
 
 function learnArticleJsonLd(a: LearnArticle): object {
   const url = `${SITE}/learn/${a.slug}`;
@@ -889,24 +799,13 @@ function learnArticleJsonLd(a: LearnArticle): object {
 }
 
 function getLearnIndexContent(): CrawlerContent {
-  const inner = `
-    <article>
-      <h1>Learn: practical answers for land projects and communities</h1>
-      <p>Plain answers to the questions people ask before starting a community, funding a land project, or choosing how a group makes decisions. Written from what we run: a 13-week incubator for regenerative land projects, crowdpooling that accounts for what people bring to them, and a game that tracks contribution across nine forms of capital.</p>
-      <ul>
-        ${LEARN_ARTICLES.map(
-          (a) =>
-            `<li><a href="/learn/${a.slug}">${escapeHtml(a.title)}</a>: ${escapeHtml(stripInline(a.answer))}</li>`,
-        ).join("\n")}
-      </ul>
-      <p>Start with <a href="/apply">the incubator</a>, <a href="/crowd-pooling">crowdpooling</a>, or <a href="/community">the community forum</a>.</p>
-    </article>
-  `;
+  const words = learnIndexWords();
   return {
     title: "Learn: Land, Community, Funding, Governance | ReGen Civics",
     description:
       "Practical answers on starting a community on your land, intentional community structures and funding, ecovillages, governance models, crowd pooling, and the nine forms of capital.",
-    bodyHtml: wrapForInjection(inner),
+    bodyHtml: wrapForInjection(words),
+    words,
     jsonld: {
       "@context": "https://schema.org",
       "@type": "CollectionPage",
@@ -930,10 +829,12 @@ function getLearnIndexContent(): CrawlerContent {
 function getLearnContent(slug: string): CrawlerContent | null {
   const article = getLearnArticle(slug);
   if (!article) return null;
+  const words = learnArticleWords(article);
   return {
     title: `${article.metaTitle} | ReGen Civics`,
     description: article.metaDescription,
-    bodyHtml: wrapForInjection(learnArticleHtml(article)),
+    bodyHtml: wrapForInjection(words),
+    words,
     jsonld: learnArticleJsonLd(article),
   };
 }

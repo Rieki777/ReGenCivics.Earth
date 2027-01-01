@@ -144,6 +144,15 @@ export function getLearnArticle(slug: string): LearnArticle | undefined {
   return LEARN_ARTICLES.find((a) => a.slug === slug);
 }
 
+/** The /learn index around its list of articles. `closing` takes the same inline links a paragraph does. */
+export const LEARN_INDEX = {
+  heading: "Practical answers for land projects and communities",
+  opening:
+    "Plain answers to the questions people ask before starting a community, funding a land project, or choosing how a group makes decisions. Written from what we run: a 13-week incubator for regenerative land projects and a game that tracks contribution across nine forms of capital.",
+  closing:
+    "Start with [the incubator](/apply), [the cooperative we're designing](/fund), or [the community forum](/community).",
+};
+
 /** Short blurb per article for the /learn index and internal link lists. */
 export function learnSummary(article: LearnArticle): string {
   return stripInline(article.answer);

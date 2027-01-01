@@ -8,7 +8,7 @@ import { BookOpen, ArrowRight } from "lucide-react";
 import { SEO } from "@/components/SEO";
 import { PageTransition } from "@/components/PageTransition";
 import { AnimatedSection } from "@/components/AnimatedSection";
-import { LEARN_ARTICLES, learnSummary } from "@shared/learnContent";
+import { LEARN_ARTICLES, LEARN_INDEX, learnSummary, parseInline } from "@shared/learnContent";
 
 export default function Learn() {
   return (
@@ -33,13 +33,10 @@ export default function Learn() {
               className="text-3xl md:text-5xl font-bold text-white mb-4"
               style={{ fontFamily: "var(--font-display)" }}
             >
-              Practical answers for land projects and communities
+              {LEARN_INDEX.heading}
             </h1>
             <p className="text-white/60 text-base md:text-lg max-w-2xl mx-auto safe-prose">
-              Plain answers to the questions people ask before starting a community, funding a
-              land project, or choosing how a group makes decisions. Written from what we run: a
-              13-week incubator for regenerative land projects and a game that tracks contribution
-              across nine forms of capital.
+              {LEARN_INDEX.opening}
             </p>
           </div>
         </section>
@@ -71,19 +68,15 @@ export default function Learn() {
 
           <div className="max-w-3xl mx-auto mt-10 text-center">
             <p className="text-white/60 text-sm safe-prose">
-              Start with{" "}
-              <Link href="/apply" className="text-[#7dd87d] hover:underline">
-                the incubator
-              </Link>
-              ,{" "}
-              <Link href="/fund" className="text-[#7dd87d] hover:underline">
-                the cooperative we're designing
-              </Link>
-              , or{" "}
-              <Link href="/community" className="text-[#7dd87d] hover:underline">
-                the community forum
-              </Link>
-              .
+              {parseInline(LEARN_INDEX.closing).map((token, i) =>
+                token.type === "link" ? (
+                  <Link key={i} href={token.href} className="text-[#7dd87d] hover:underline">
+                    {token.label}
+                  </Link>
+                ) : (
+                  token.value
+                ),
+              )}
             </p>
           </div>
         </section>
