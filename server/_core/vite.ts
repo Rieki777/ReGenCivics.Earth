@@ -12,7 +12,7 @@ import { createServer as createViteServer } from "vite";
 import viteConfig from "../../vite.config";
 import { resolveCrawlerContent, escapeHtml, wrapForInjection, type CrawlerContent } from "./crawler-content";
 import { isCoreErrand, isCoreHost, isCorePage, getCorePageContent } from "./core-crawler";
-import { applyUpShell, getUpPageContent, UP_OG_IMAGE } from "./up-crawler";
+import { applyUpShell, getUpPageContent, UP_OG_IMAGE, withoutShellJsonLd } from "./up-crawler";
 import { upUpgradeShare } from "../lib/upUpgradeShare";
 import { startUpWords, upWordsForPage } from "../lib/upWords";
 import { upFirstPaintHtml } from "./up-first-paint";
@@ -691,7 +691,8 @@ export function serveStatic(app: Express, buildDir?: string) {
       ? `${BASE_URL}${crawlerContent.canonicalPath}`
       : canonical;
 
-    const injected = injectMetaTags(indexHtmlCache, {
+    // The church is described by its own entry alone, on every address of its host.
+    const injected = injectMetaTags(onCoreHost ? withoutShellJsonLd(indexHtmlCache) : indexHtmlCache, {
       title: meta.title,
       description: meta.description,
       canonical: pageCanonical,

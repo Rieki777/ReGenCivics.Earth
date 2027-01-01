@@ -131,13 +131,23 @@ export function readUpCssText(assetsDir: string, css: string): string | null {
 }
 
 /**
+ * The structured data in the shell, which describes the hub. A page of another
+ * body, United Planet's or the church's, goes without it and carries its own.
+ */
+const SHELL_JSONLD = /\s*<script type="application\/ld\+json">[\s\S]*?<\/script>/g;
+
+export function withoutShellJsonLd(shell: string): string {
+  return shell.replace(SHELL_JSONLD, "");
+}
+
+/**
  * What the hub's head says about the hub, none of it true of United Planet:
  * its organisation, course and questions as structured data, its author,
  * keywords and accounts, its blog feed, its icons, and the app it installs as.
  * AI assistants read all of it on every UP page until 2026-12-23.
  */
 const HUB_ONLY: readonly RegExp[] = [
-  /\s*<script type="application\/ld\+json">[\s\S]*?<\/script>/g,
+  SHELL_JSONLD,
   /\s*<meta name="(?:title|keywords|author|googlebot|bingbot|geo\.region|geo\.placename|twitter:site|twitter:creator)"[^>]*>/g,
   /\s*<meta property="article:publisher"[^>]*>/g,
   /\s*<link rel="alternate" type="application\/rss\+xml"[^>]*>/g,

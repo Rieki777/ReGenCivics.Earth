@@ -258,7 +258,7 @@ describe("/campaigns and example campaigns", () => {
       name: "Land project campaigns",
       description: CROWDPOOLING_WORDING,
       url: "https://regencivics.earth/campaigns",
-      isPartOf: { "@type": "WebSite", name: "ReGen Civics", url: "https://regencivics.earth" },
+      isPartOf: { "@id": "https://regencivics.earth/#website" },
     });
     const ld = JSON.stringify(c!.jsonld);
     expect(ld).not.toMatch(/ItemList|numberOfItems|itemListElement|"Project"/);
