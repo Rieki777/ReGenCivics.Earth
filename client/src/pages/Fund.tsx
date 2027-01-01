@@ -478,9 +478,12 @@ export default function Fund() {
                   <Link href="/opportunity">Read the full picture</Link>
                 </Button>
               </div>
-              {/* The second door, for land, skills and time: the label /loi gives
-                  it, with what it means whole under it. */}
+              {/* The second door: who it is for and its label, both in /loi's
+                  words, with what it means whole under it. */}
               <div className="mt-8 pt-6 border-t border-white/15">
+                <p className="text-white font-semibold text-base" style={BODY_STYLE}>
+                  Bring land, skills or time
+                </p>
                 <Link
                   href="/loi?path=interest"
                   className="inline-flex items-center gap-2 min-h-[44px] text-lg text-amber-300 hover:text-amber-200 font-semibold underline-offset-2 hover:underline"

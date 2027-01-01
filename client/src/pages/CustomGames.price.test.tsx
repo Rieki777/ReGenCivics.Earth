@@ -124,8 +124,11 @@ describe("where a program meets it", () => {
 describe("nobody types it", () => {
   const PRICE = /\$\s?20,000|\$20k\b|["'`]20000["'`]/i;
   const ABOUT_A_BUILD = /\b(?:game|build|builds|village|milestones?|kickoff|handoff)\b|price:/i;
-  const PARTS = /half at kickoff|50% (?:at )?kickoff/i;
-  const typed = (line: string) => (PRICE.test(line) && ABOUT_A_BUILD.test(line)) || PARTS.test(line);
+  /** A line with the amount and nothing else, as the pricing card had it. */
+  const ALONE = /^[\s"'`{(]*\$\s?20(?:,000|k)[\s"'`}),;]*$/i;
+  const PARTS = /half at kickoff|\b\d{1,3}%.{0,20}\b(?:kickoff|first (?:playable )?draft|handoff)\b/i;
+  const typed = (line: string) =>
+    (PRICE.test(line) && ABOUT_A_BUILD.test(line)) || ALONE.test(line.replace(/<[^<>]*>/g, "")) || PARTS.test(line);
 
   const files = ["client/src", "server", "shared"].flatMap((dir) =>
     (readdirSync(resolve(ROOT, dir), { recursive: true }) as string[])
@@ -140,6 +143,12 @@ describe("nobody types it", () => {
       'priceBadge: "A paid build, $20,000",',
       "each one a $20k custom build or a village we host",
       "explain the milestones (half at kickoff, a quarter at first draft, a quarter at handoff)",
+      // The pricing card as it was: the amount alone on its line, then a row for each payment.
+      "                $20,000",
+      "<strong>$20,000</strong>",
+      '                  { pct: "50%", label: "at kickoff" },',
+      '                  { pct: "25%", label: "at first draft" },',
+      '                  { pct: "25%", label: "at handoff" },',
     ]) expect(typed(line), line).toBe(true);
     // A tool's price and a cost on another page are not ours.
     for (const line of ["'Grain Mill': 20000,", "most of the money would come back, and 3% or $20,000 (whichever"]) expect(typed(line), line).toBe(false);

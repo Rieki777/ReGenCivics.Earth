@@ -125,11 +125,13 @@ describe("a plain fetch of /fund", () => {
     expect(fundHtml.match(/<h1\b/g)).toHaveLength(1);
   });
 
-  it("has the door for land, skills and time, by the name /loi gives it, with what it means right under it", () => {
+  it("has the second door: who it is for and its name as /loi gives them, with what it means right under it", () => {
     const doors = linksOf(bodyOf(fundHtml)).filter((link) => link.href === "/loi?path=interest");
     expect(doors).toEqual([{ href: "/loi?path=interest", label: "Tell us you're interested" }]);
-    expect(read("client/src/pages/LOI.tsx")).toMatch(/id="interest-heading"[^>]*>\s*Tell us you're interested\s*</);
-    expect(fund).toContain(`Tell us you're interested ${COOP.interestPromise}`);
+    const loi = read("client/src/pages/LOI.tsx");
+    expect(loi).toMatch(/id="interest-heading"[^>]*>\s*Tell us you're interested\s*</);
+    expect(loi).toMatch(/value: "interest",\s*title: "Bring land, skills or time",/);
+    expect(fund).toContain(`Bring land, skills or time Tell us you're interested ${COOP.interestPromise}`);
   });
 
   it("links the letter, the full picture, the nine forms and the disclaimers", () => {
@@ -203,10 +205,12 @@ describe("no founding year where a program reads about ReGen Civics", () => {
     "shared/siteContext.ts",
     ...fs.readdirSync(path.resolve(__dirname, "../shared/learn")).map((name) => `shared/learn/${name}`),
   ];
-  const YEAR = /\b(?:founded|established|started|launched|born|began|created)\s+in\s+(?:early\s+|late\s+)?20(?:1\d|2[0-5])\b|\bsince\s+20(?:1\d|2[0-5])\b|foundingDate/i;
+  const YEAR = /\b(?:founded|formed|established|started|launched|born|began|created)\s+(?:in\s+)?(?:early\s+|late\s+)?20(?:1\d|2[0-5])\b|\bsince\s+20(?:1\d|2[0-5])\b|foundingDate/i;
 
   it("the pattern catches the sentence that was there", () => {
     expect("Founded in 2023, ReGen Civics grew out of the SEEDS regenerative economy movement.").toMatch(YEAR);
+    expect("ReGen Civics was formed in 2022.").toMatch(YEAR);
+    expect("Founded 2023").toMatch(YEAR);
     expect('foundingDate: "2023",').toMatch(YEAR);
   });
 
