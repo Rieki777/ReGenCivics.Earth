@@ -1,3 +1,8 @@
+/** The eleven-character form of a YouTube video id. It says nothing about whether the video exists. */
+export function isYoutubeVideoId(id: string): boolean {
+  return /^[a-zA-Z0-9_-]{11}$/.test(id);
+}
+
 /**
  * Extract a YouTube video id from common URL shapes or a bare 11-char id.
  * Used for safe recording↔event matching (exact id only — no fuzzy titles).

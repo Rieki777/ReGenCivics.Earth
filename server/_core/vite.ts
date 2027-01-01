@@ -19,6 +19,7 @@ import { upFirstPaintHtml } from "./up-first-paint";
 import { withFirstSign } from "./first-sign";
 import { isReader } from "./readers";
 import { withLimit } from "../lib/timeLimit";
+import { recordStanding, type RecordStanding } from "../lib/recordExists";
 import { hubFirstPaintHeadScript, hubFirstPaintHtml, startAppAfterFirstPaint } from "./hub-first-paint";
 import { COOKIE_NAME } from "@shared/const";
 import { isBareRoute } from "@shared/bareRoutes";
@@ -541,10 +542,11 @@ export function serveStatic(app: Express, buildDir?: string) {
     // server/app-routes.test.ts, which fails if the two drift.
     //
     // Layer 2, identity: for a route space where we know the complete set of
-    // valid values, is this particular one real? /learn is the only such space
-    // today. /campaign/:id and /community/post/:id cannot be checked here
-    // because only the database knows, which is why the layers are separate:
-    // layer 1 would otherwise need a list of every id in the system.
+    // valid values, is this particular one real? /learn is answered here, and
+    // the other spaces the code knows by server/lib/recordExists.ts, asked
+    // below beside the page's words. /campaign/:id and /community/post/:id are
+    // not judged, because only the database knows, which is why the layers are
+    // separate: layer 1 would otherwise need a list of every id in the system.
     //
     // The reserved-slug redirect in index.ts runs before this and 301s
     // /learn/regenerative-economics, so anything still arriving with a /learn/
@@ -589,21 +591,12 @@ export function serveStatic(app: Express, buildDir?: string) {
     // in the app's table. As an address it is a page that does not exist, and
     // it says so in its status line like any other.
     const notFoundScreen = upPath === null && reqPath === "/404";
-    const isNotFound = unknownRoute || unknownLearnSlug || notFoundScreen;
-
-    // A page that does not exist must not nominate itself as canonical.
-    // Unknown Learn slugs point at the hub, which is the real page for that
-    // space; anything else points at the site root.
-    // A UP page is the same page on both its addresses, and names the up. one.
-    // A church page names the church's. Until 2026-12-26 each named an address
-    // on the hub, where all but the home page are 404s.
-    const siteOrigin = upPath !== null ? UP_ORIGIN : onCoreHost ? CORE_SITE_URL : BASE_URL;
-    const sitePath = upPath ?? reqPath;
-    const canonical = unknownLearnSlug
-      ? `${BASE_URL}/learn`
-      : unknownRoute || notFoundScreen || sitePath === "/"
-        ? siteOrigin
-        : `${siteOrigin}${sitePath}`;
+    const hasSession = new RegExp(`(?:^|;\\s*)${COOKIE_NAME}=`).test(String(_req.headers.cookie ?? ""));
+    // A record is judged for a visitor without a session: somebody signed in
+    // may open what others cannot see. The question is asked below, where the
+    // hub's words are, so it is never about a page of United Planet's or the
+    // church's.
+    const judged = !hasSession && !unknownRoute && !unknownLearnSlug && !notFoundScreen;
 
     // Dynamic OG images for content pages
     let ogImage = meta.image ?? DEFAULT_META.image;
@@ -625,6 +618,7 @@ export function serveStatic(app: Express, buildDir?: string) {
     // HTML without executing JS, so without this they see an empty shell.
     // Never block page serving on it.
     let crawlerContent: CrawlerContent | null = null;
+    let standing: RecordStanding = "unknown";
 
     // HOST FIRST, then path. core.regencivics.earth is a different institution
     // from regencivics.earth, and until 2026-08-30 nothing on the server knew
@@ -660,10 +654,34 @@ export function serveStatic(app: Express, buildDir?: string) {
         jsonld: corePage.jsonld,
       };
     } else if (!onCoreHost) {
-      try {
-        crawlerContent = await withLimit(waitsForWords(_req), () => resolveCrawlerContent(reqPath));
-      } catch { /* serve the plain shell on any failure */ }
+      // Two questions side by side, each within the same limit, so the page
+      // waits no longer for two than for one. Words that fail leave the plain
+      // shell, and a standing that fails is unknown.
+      const limit = waitsForWords(_req);
+      [crawlerContent, standing] = await Promise.all([
+        withLimit(limit, () => resolveCrawlerContent(reqPath)).catch(() => null),
+        judged ? withLimit(limit, () => recordStanding(reqPath)).catch(() => "unknown" as const) : ("unknown" as const),
+      ]);
     }
+    const missingRecord = standing === "missing";
+    // A missing record gets the answer an unknown route gets, with no words of a record.
+    if (missingRecord) crawlerContent = null;
+    const isNotFound = unknownRoute || unknownLearnSlug || notFoundScreen || missingRecord;
+
+    // A page that does not exist must not nominate itself as canonical.
+    // Unknown Learn slugs point at the hub, which is the real page for that
+    // space; anything else points at the site root.
+    // A UP page is the same page on both its addresses, and names the up. one.
+    // A church page names the church's. Until 2026-12-26 each named an address
+    // on the hub, where all but the home page are 404s.
+    const siteOrigin = upPath !== null ? UP_ORIGIN : onCoreHost ? CORE_SITE_URL : BASE_URL;
+    const sitePath = upPath ?? reqPath;
+    const canonical = unknownLearnSlug
+      ? `${BASE_URL}/learn`
+      : unknownRoute || notFoundScreen || missingRecord || sitePath === "/"
+        ? siteOrigin
+        : `${siteOrigin}${sitePath}`;
+
     if (crawlerContent?.title) meta = { ...meta, title: crawlerContent.title };
     if (crawlerContent?.description) meta = { ...meta, description: crawlerContent.description };
 
@@ -687,7 +705,6 @@ export function serveStatic(app: Express, buildDir?: string) {
     // United Planet's home and Quest pages are drawn as HTML before the app
     // loads (server/_core/up-first-paint.tsx). A signed-in visitor's home
     // differs, and a swap would jump, so theirs is not drawn.
-    const hasSession = new RegExp(`(?:^|;\\s*)${COOKIE_NAME}=`).test(String(_req.headers.cookie ?? ""));
     const upFirstPaint = upPath !== null
       ? upFirstPaintHtml(isUpHostname(_req.headers.host) ? "" : UP_PATH_BASE, upPath, { signedIn: hasSession, words: upWords ?? undefined })
       : undefined;

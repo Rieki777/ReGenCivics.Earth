@@ -1,0 +1,183 @@
+/**
+ * Which addresses name a record that exists (server/lib/recordExists.ts).
+ *
+ * The table is held to shared/appRoutes.ts, so a new route with a parameter
+ * needs a place in it or a reason here. The address is held to the app's own
+ * router, so the server reads a name the way the page does. What the server
+ * answers is in server/made-up-records-served.test.ts.
+ */
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Route, Router } from "wouter";
+import { APP_ROUTE_PATTERNS } from "@shared/appRoutes";
+import { songFromSlug, PLAYLIST } from "@shared/hymns";
+import { MULTIPLAYER_QUESTS } from "@shared/multiplayerQuests";
+import { FIRST_BOARD_WEEK, hasSessionBoard, LAST_BOARD_WEEK } from "@shared/sessionBoard";
+import { isYoutubeVideoId } from "@shared/youtubeVideoId";
+import { blogPosts } from "../client/src/data/blogPosts";
+import { NEVER_JUDGED, RECORD_FAMILIES, recordStanding } from "./lib/recordExists";
+
+/** Routes whose records only the database knows. Each one's standing is "unknown". */
+const ASKS_THE_DATABASE = [
+  "/blog/:slug",
+  "/bounties/:id",
+  "/campaign/:id",
+  "/campaign/:id/analytics",
+  "/campaign/:id/manage",
+  "/community/c/:slug",
+  "/community/post/:id",
+  "/community/user/:id",
+  "/events/:id",
+  "/gov/:slug",
+  "/gov/:slug/backfield",
+  "/plays/:slug",
+  "/project/:key",
+  "/series/:season",
+  "/ship/inventory/:slug",
+  "/ship/log/:slug",
+  "/tools/:slug",
+];
+
+/** Routes this table leaves alone, each with its reason. */
+const LEFT_ALONE: Record<string, string> = {
+  "/admin/application/:id": "The admin area, behind sign-in.",
+  "/learn/:slug": "server/_core/vite.ts has its own rule for an article nobody wrote, and its own canonical.",
+  "/messages/:conversationId?": "A member's private messages, behind sign-in.",
+  "/profile/:handle": "A member's own area, which the audit leaves alone too (privateAreas in scripts/llm-audit/facts.json).",
+};
+
+type AuditHost = { id: string; neverJudged: Record<string, string>; routeExamples: Record<string, string> };
+const facts = JSON.parse(readFileSync(new URL("../scripts/llm-audit/facts.json", import.meta.url), "utf8")) as { hosts: AuditHost[] };
+const hub = facts.hosts.find((host) => host.id === "hub")!;
+
+describe("the table and the app's routes", () => {
+  const withParameter = APP_ROUTE_PATTERNS.filter((route) => route.includes(":"));
+
+  it("gives every route with a parameter a place, and names no route the app lacks", () => {
+    const placed = [...Object.keys(RECORD_FAMILIES), ...Object.keys(NEVER_JUDGED), ...ASKS_THE_DATABASE, ...Object.keys(LEFT_ALONE)];
+    expect([...new Set(placed)].sort()).toEqual([...withParameter].sort());
+    // One place each. The blog has two: the files hold some posts and the database the rest.
+    expect(placed.filter((route, i) => placed.indexOf(route) !== i)).toEqual(["/blog/:slug"]);
+    for (const reason of [...Object.values(NEVER_JUDGED), ...Object.values(LEFT_ALONE)]) expect(reason.length).toBeGreaterThan(20);
+  });
+
+  it("says unknown for every route outside the families, whatever name the address carries", async () => {
+    for (const route of withParameter.filter((r) => !(r in RECORD_FAMILIES))) {
+      for (const name of ["made-up-name-xyz", "999999991", "1"]) {
+        expect(await recordStanding(route.replace(/:\w+\??/, name)), route).toBe("unknown");
+      }
+    }
+    for (const route of APP_ROUTE_PATTERNS.filter((r) => !r.includes(":"))) expect(await recordStanding(route), route).toBe("unknown");
+    expect(await recordStanding("/totally-made-up-route")).toBe("unknown");
+  });
+
+  it("is held to the audit: the same three families are never judged, and no stored example is missing", async () => {
+    expect(Object.keys(hub.neverJudged).sort()).toEqual(Object.keys(NEVER_JUDGED).sort());
+    for (const example of Object.values(hub.routeExamples)) expect(await recordStanding(example), example).not.toBe("missing");
+  });
+});
+
+describe("the names each family knows", () => {
+  it("has a board for each week the page has one for", async () => {
+    for (let week = FIRST_BOARD_WEEK; week <= LAST_BOARD_WEEK; week++) expect(await recordStanding(`/season2/week/${week}`)).toBe("exists");
+    for (const week of [0, 1, LAST_BOARD_WEEK + 1, 2.5, -3, "four", 999999991]) {
+      expect(await recordStanding(`/season2/week/${week}`), String(week)).toBe("missing");
+    }
+  });
+
+  it("goes by the eleven-character form of a film's id", async () => {
+    for (const id of ["dQw4w9WgXcQ", "IiGZBOB8QlM", "a_b-c_d-e_f"]) expect(await recordStanding(`/watch/${id}`)).toBe("exists");
+    for (const id of ["999999991", "dQw4w9WgXc", "dQw4w9WgXcQQ", "dQw4w9WgXc!"]) expect(await recordStanding(`/watch/${id}`), id).toBe("missing");
+  });
+
+  it("knows every song on the playlist, by the slug the player reads", async () => {
+    for (const song of PLAYLIST) expect(await recordStanding(`/hymn-book/${song.slug}`)).toBe("exists");
+    for (const slug of ["made-up-song", "We-Are-The-Land", "constructor"]) expect(await recordStanding(`/hymn-book/${slug}`), slug).toBe("missing");
+  });
+
+  it("knows every quest the board draws, by slug, by number and by title", async () => {
+    for (const name of [
+      "fire", "0", "quest-0", // the first
+      "saving-seeds", "2", "Saving-Seeds", // a rite
+      "fasting", "13", // a routine quest, which has no slug of its own
+      "love-to-heal-your-body", "food-foresting", "honey-moon", "epic-block-food-forest",
+    ]) {
+      expect(await recordStanding(`/quest/${name}`), name).toBe("exists");
+    }
+    for (const name of ["zz-llm-audit-not-here", "15", "quest-15", "quest-undefined", "undefined"]) {
+      expect(await recordStanding(`/quest/${name}`), name).toBe("missing");
+    }
+    // A crew quest counts once players can see it. A draft reads like a quest nobody wrote.
+    for (const quest of MULTIPLAYER_QUESTS) {
+      expect(await recordStanding(`/quest/${quest.slug}`), quest.slug).toBe(quest.status === "live" ? "exists" : "missing");
+    }
+  });
+
+  it("knows a post the files hold, and leaves every other one unknown", async () => {
+    for (const post of blogPosts) expect(await recordStanding(`/blog/${post.slug}`)).toBe("exists");
+    expect(await recordStanding("/blog/made-up-post")).toBe("unknown");
+  });
+});
+
+/** The parameter the app's router hands the page at this address, or null where the route does not fit. */
+function asThePageReads(route: string, path: string): string | null {
+  let read: string | null = null;
+  renderToStaticMarkup(
+    createElement(
+      Router,
+      { ssrPath: path },
+      createElement(Route, {
+        path: route,
+        children: (params: Record<string, string>) => {
+          read = Object.entries(params).find(([key]) => key !== "0")![1];
+          return null;
+        },
+      } as never),
+    ),
+  );
+  return read;
+}
+
+describe("the address is read the way the page reads it", () => {
+  const PAGES: Array<[route: string, draws: (name: string) => boolean, addresses: string[]]> = [
+    ["/season2/week/:week", (name) => hasSessionBoard(Number(name)), [
+      "/season2/week/4", "/season2/week/4/", "/season2/week/%34", "/season2/week/04", "/season2/week/4%20", "/Season2/Week/4",
+      "/season2/week/+4", "/season2/week/%2B4", "/season2/week/99", "/season2/week/99/", "/season2/week/%39%39",
+    ]],
+    ["/watch/:videoId", isYoutubeVideoId, [
+      "/watch/dQw4w9WgXcQ", "/watch/dQw4w9WgXcQ/", "/watch/%64Qw4w9WgXcQ", "/Watch/dQw4w9WgXcQ", "/watch/dQw4w9WgXcQ%20",
+      "/watch/dQw4w9WgXc%2F", "/watch/%2564Qw4w9WgXcQ", "/watch/made-up", "/watch/%C3%A9%C3%A9",
+    ]],
+    ["/hymn-book/:slug", (name) => songFromSlug(name) !== null, [
+      "/hymn-book/we-are-the-land", "/hymn-book/we-are-the-land/", "/hymn-book/we%2Dare%2Dthe%2Dland", "/HYMN-BOOK/we-are-the-land",
+      "/hymn-book/we-are-the-land%0A", "/hymn-book/We-Are-The-Land", "/hymn-book/we%252Dare%252Dthe%252Dland", "/hymn-book/%2F",
+    ]],
+  ];
+
+  it.each(PAGES)("under %s", async (route, draws, addresses) => {
+    const standings = new Set<string>();
+    for (const address of addresses) {
+      const name = asThePageReads(route, address);
+      expect(name, address).not.toBeNull();
+      const standing = await recordStanding(address);
+      expect(standing, address).toBe(draws(name!) ? "exists" : "missing");
+      standings.add(standing);
+    }
+    // The list holds both kinds, so neither answer passes for all of them.
+    expect([...standings].sort()).toEqual(["exists", "missing"]);
+  });
+
+  it("says unknown for an address that cannot be decoded", async () => {
+    for (const address of ["/hymn-book/%E0%A4%A", "/watch/%", "/watch/%zz", "/season2/week/4%", "/quest/%C3", "/%/made-up"]) {
+      expect(await recordStanding(address), address).toBe("unknown");
+    }
+  });
+
+  it("leaves an address of another shape unknown", async () => {
+    for (const address of ["/watch", "/watch/", "/watch/one/two", "/watch/made-up//", "/x/watch/made-up", "/hymn-book"]) {
+      expect(await recordStanding(address), address).toBe("unknown");
+    }
+  });
+});

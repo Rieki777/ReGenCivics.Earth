@@ -5,11 +5,12 @@
  */
 import { useParams } from "wouter";
 import VideoWithTutor from "@/components/VideoWithTutor";
+import { isYoutubeVideoId } from "@shared/youtubeVideoId";
 
 export default function Watch() {
   const params = useParams<{ videoId: string }>();
   const videoId = params?.videoId ?? "";
-  const valid = /^[a-zA-Z0-9_-]{11}$/.test(videoId);
+  const valid = isYoutubeVideoId(videoId);
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
