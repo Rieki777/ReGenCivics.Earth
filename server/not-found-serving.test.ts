@@ -31,6 +31,7 @@ const SHELL_MARKER = 'name="fixture-shell"';
 const SHELL = `<!doctype html>
 <html lang="en">
   <head>
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta ${SHELL_MARKER} content="yes" />
     <title>Fixture shell</title>
     <meta name="description" content="Fixture shell." />
@@ -216,6 +217,9 @@ describe("the church's host has the church's pages, and no others", () => {
     expect(res.body).toContain(`<link rel="canonical" href="${own}"`);
     expect(res.body).toContain(`<meta property="og:url" content="${own}"`);
     expect(res.body).toMatch(/<title>[^<]*Church of the Regenerative Earth/);
+    // Thanks after a gift and the Stewards' books are nobody's to find.
+    const errand = ["/donate/thank-you", "/donate/reconciliation"].includes(pathname);
+    expect(res.body).toContain(`<meta name="robots" content="${errand ? "noindex, follow" : "index, follow"}`);
   });
 
   it.each(["/fund", "/loi", "/quest", "/apply", "/community/post/12", `/blog/${POST_SLUG}`])(
