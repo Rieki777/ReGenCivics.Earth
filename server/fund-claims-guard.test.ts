@@ -143,7 +143,7 @@ describe("traction numbers on summary surfaces", () => {
     }
   });
 
-  it("holds both files of crawler words on both lists", () => {
+  it("holds the two files of crawler words that speak of the cooperative on both lists", () => {
     // The Season pages' words have a file of their own, and it speaks of the
     // cooperative. Taken off either list, the gate would still print its tick.
     for (const file of ["server/_core/crawler-content.ts", "server/_core/crawler-season.ts"]) {
