@@ -2,7 +2,9 @@
  * Which addresses name a record that exists (server/lib/recordExists.ts).
  *
  * The table is held to shared/appRoutes.ts, so a new route with a parameter
- * needs a place in it or a reason here. The address is held to the app's own
+ * needs a place in it or a reason here. There is no database in this file, so
+ * a family that asks it says "unknown": its questions are in
+ * server/record-questions.test.ts. The address is held to the app's own
  * router, so the server reads a name the way the page does. What the server
  * answers is in server/made-up-records-served.test.ts.
  */
@@ -19,34 +21,16 @@ import { isYoutubeVideoId } from "@shared/youtubeVideoId";
 import { blogPosts } from "../client/src/data/blogPosts";
 import { songFromSlug as songThePlayerFinds } from "../client/src/utils/songSlug";
 import { NEVER_JUDGED, RECORD_FAMILIES, recordStanding } from "./lib/recordExists";
-
-/** Routes whose records only the database knows. Each one's standing is "unknown". */
-const ASKS_THE_DATABASE = [
-  "/blog/:slug",
-  "/bounties/:id",
-  "/campaign/:id",
-  "/campaign/:id/analytics",
-  "/campaign/:id/manage",
-  "/community/c/:slug",
-  "/community/post/:id",
-  "/community/user/:id",
-  "/events/:id",
-  "/gov/:slug",
-  "/gov/:slug/backfield",
-  "/plays/:slug",
-  "/project/:key",
-  "/series/:season",
-  "/ship/inventory/:slug",
-  "/ship/log/:slug",
-  "/tools/:slug",
-];
+import { DATABASE_FAMILIES } from "./lib/recordQuestions";
 
 /** Routes this table leaves alone, each with its reason. */
 const LEFT_ALONE: Record<string, string> = {
   "/admin/application/:id": "The admin area, behind sign-in.",
+  "/campaign/:id/analytics": "A steward's page about their own campaign, behind sign-in.",
+  "/campaign/:id/manage": "A steward's page about their own campaign, behind sign-in.",
+  "/gov/:slug/backfield": "A working page of a governance space, and the page has no words of its own for a space nobody made.",
   "/learn/:slug": "server/_core/vite.ts has its own rule for an article nobody wrote, and its own canonical.",
   "/messages/:conversationId?": "A member's private messages, behind sign-in.",
-  "/profile/:handle": "A member's own area, which the audit leaves alone too (privateAreas in scripts/llm-audit/facts.json).",
 };
 
 type AuditHost = { id: string; neverJudged: Record<string, string>; routeExamples: Record<string, string> };
@@ -57,10 +41,9 @@ describe("the table and the app's routes", () => {
   const withParameter = APP_ROUTE_PATTERNS.filter((route) => route.includes(":"));
 
   it("gives every route with a parameter a place, and names no route the app lacks", () => {
-    const placed = [...Object.keys(RECORD_FAMILIES), ...Object.keys(NEVER_JUDGED), ...ASKS_THE_DATABASE, ...Object.keys(LEFT_ALONE)];
+    const placed = [...Object.keys(RECORD_FAMILIES), ...Object.keys(NEVER_JUDGED), ...Object.keys(LEFT_ALONE)];
     expect([...new Set(placed)].sort()).toEqual([...withParameter].sort());
-    // One place each. The blog has two: the files hold some posts and the database the rest.
-    expect(placed.filter((route, i) => placed.indexOf(route) !== i)).toEqual(["/blog/:slug"]);
+    expect(placed.filter((route, i) => placed.indexOf(route) !== i)).toEqual([]);
     for (const reason of [...Object.values(NEVER_JUDGED), ...Object.values(LEFT_ALONE)]) expect(reason.length).toBeGreaterThan(20);
   });
 
@@ -72,6 +55,10 @@ describe("the table and the app's routes", () => {
     }
     for (const route of APP_ROUTE_PATTERNS.filter((r) => !r.includes(":"))) expect(await recordStanding(route), route).toBe("unknown");
     expect(await recordStanding("/totally-made-up-route")).toBe("unknown");
+  });
+
+  it("says unknown for every record the database knows, where there is no database", async () => {
+    for (const route of Object.keys(DATABASE_FAMILIES)) expect(await recordStanding(route.replace(/:\w+/, "999999991")), route).toBe("unknown");
   });
 
   it("is held to the audit: the same three families are never judged, and no stored example is missing", async () => {
@@ -118,7 +105,7 @@ describe("the names each family knows", () => {
     }
   });
 
-  it("knows a post the files hold, and leaves every other one unknown", async () => {
+  it("knows a post the files hold, and leaves every other one to the database", async () => {
     for (const post of blogPosts) expect(await recordStanding(`/blog/${post.slug}`)).toBe("exists");
     expect(await recordStanding("/blog/made-up-post")).toBe("unknown");
   });

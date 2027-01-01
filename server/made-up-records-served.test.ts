@@ -5,7 +5,8 @@
  * A made-up song, board, film or quest gets the answer an unknown route gets:
  * status 404, the app in the body, and a head that names the home page. A real
  * one is served as before. server/record-exists.test.ts holds the table of
- * records; this file holds the answer, and who is asked about.
+ * records; this file holds the answer, and who is asked about. The families the
+ * database knows are in server/database-records-served.test.ts.
  *
  * It brings a small shell of its own, as server/not-found-serving.test.ts
  * does, so it needs no build.
@@ -201,7 +202,7 @@ describe("how the address is written", () => {
   });
 });
 
-describe("families with no answer yet, or none to give", () => {
+describe("families whose standing is unknown: nobody judges them, or there is no database to ask", () => {
   it.each([
     "/blog/made-up-post",
     "/tools/made-up-tool",

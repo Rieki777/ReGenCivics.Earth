@@ -543,10 +543,10 @@ export function serveStatic(app: Express, buildDir?: string) {
     //
     // Layer 2, identity: for a route space where we know the complete set of
     // valid values, is this particular one real? /learn is answered here, and
-    // the other spaces the code knows by server/lib/recordExists.ts, asked
-    // below beside the page's words. /campaign/:id and /community/post/:id are
-    // not judged, because only the database knows, which is why the layers are
-    // separate: layer 1 would otherwise need a list of every id in the system.
+    // every other space by server/lib/recordExists.ts, asked below beside the
+    // page's words: some by a list in the code, and the ones only the database
+    // knows, such as /community/post/:id, by one question to it. The layers
+    // are separate because layer 1 asks nothing of anybody.
     //
     // The reserved-slug redirect in index.ts runs before this and 301s
     // /learn/regenerative-economics, so anything still arriving with a /learn/
@@ -596,7 +596,11 @@ export function serveStatic(app: Express, buildDir?: string) {
     // may open what others cannot see. The question is asked below, where the
     // hub's words are, so it is never about a page of United Planet's or the
     // church's.
-    const judged = !hasSession && !unknownRoute && !unknownLearnSlug && !notFoundScreen;
+    // Nor is an article's hidden preview judged: its owner reads it by the
+    // token in the address (blog.getPublished).
+    const isPreview = reqPath.startsWith("/blog/")
+      && new URLSearchParams(_req.originalUrl.split("?").slice(1).join("?")).has("preview");
+    const judged = !hasSession && !unknownRoute && !unknownLearnSlug && !notFoundScreen && !isPreview;
 
     // Dynamic OG images for content pages
     let ogImage = meta.image ?? DEFAULT_META.image;
@@ -664,8 +668,12 @@ export function serveStatic(app: Express, buildDir?: string) {
       ]);
     }
     const missingRecord = standing === "missing";
-    // A missing record gets the answer an unknown route gets, with no words of a record.
-    if (missingRecord) crawlerContent = null;
+    // A missing record gets the answer an unknown route gets, with no words of
+    // a record, and no card that carries its number or key.
+    if (missingRecord) {
+      crawlerContent = null;
+      ogImage = meta.image ?? DEFAULT_META.image;
+    }
     const isNotFound = unknownRoute || unknownLearnSlug || notFoundScreen || missingRecord;
 
     // A page that does not exist must not nominate itself as canonical.
