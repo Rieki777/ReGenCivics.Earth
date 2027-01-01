@@ -10,7 +10,7 @@
  * - "Explore + Connect" dropdown: Learn + Blog, Community Forum, social links
  */
 
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { ChevronDown, Menu, Users, Calendar, Layers, BookOpen, Calculator, UsersRound, User, LogIn, LogOut, RotateCw, Settings, Sparkles, Globe, Coins, Sprout, Handshake, Heart, MessageCircle, Search, Lightbulb, Wrench, TrendingUp, SlidersHorizontal, Vote, Video } from "lucide-react";
 import { afterPageIdle } from "@/lib/pageIdle";
@@ -19,7 +19,6 @@ import { earlyTaps, tappedEarly } from "@/lib/firstPaint";
 import { useEarlySearch } from "@/hooks/useEarlySearch";
 
 import { useAuth } from "@/_core/hooks/useAuth";
-import { AskWhoAgain } from "@/components/AskWhoAgain";
 import { trpc } from "@/lib/trpc";
 import { SeedOfLifeIcon } from "@/components/SeedOfLifeIcon";
 import { FlowerOfLifeIcon } from "@/components/FlowerOfLifeIcon";
@@ -72,6 +71,24 @@ const loadNavDrawer = () => import("@/components/NavDrawer");
 const NavDrawer = lazy(loadNavDrawer);
 const loadAuthDialog = () => import("@/components/AuthDialog");
 const AuthDialog = lazy(() => loadAuthDialog().then((m) => ({ default: m.AuthDialog })));
+/** As wide as a member's picture and arrow, in the same place. */
+const ACCOUNT_PLACE = "flex h-9 shrink-0 items-center gap-2 rounded-full px-3 text-white hover:bg-[#7dd87d]/20 transition-colors";
+const accountMark = () => (
+  <>
+    <span className="flex w-8 h-8 items-center justify-center rounded-full bg-white/10"><User className="w-5 h-5" /></span>
+    <RotateCw className="w-4 h-4" />
+  </>
+);
+/**
+ * In the account's place while the button that asks again loads, and for good
+ * when it can't come, as with no signal: a link to their page, which asks too.
+ */
+function AccountPlace({ className, children }: { className: string; children: (words: string, short: string) => ReactNode }) {
+  return <a href="/profile" className={className} aria-label="Your account">{children("", "")}</a>;
+}
+// Only for somebody whose answer didn't come, so it is no part of every page's first download.
+const AskWhoAgain = lazy(() =>
+  import("@/components/AskWhoAgain").then((m) => ({ default: m.AskWhoAgain }), () => ({ default: AccountPlace as typeof import("@/components/AskWhoAgain").AskWhoAgain })));
 const NotificationBell = lazy(() => import("@/components/NotificationBell").then((m) => ({ default: m.NotificationBell })));
 
 /** Holds the bell's place (p-2 around a 22px icon, 44px on touch) while its chunk loads. */
@@ -739,18 +756,9 @@ export default function Navigation({ firstPaint = false }: { firstPaint?: boolea
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : answerUnknown ? (
-              // As wide as a member's picture and arrow, in the same place.
-              <AskWhoAgain
-                question={question}
-                className="flex h-9 shrink-0 items-center gap-2 rounded-full px-3 text-white hover:bg-[#7dd87d]/20 transition-colors"
-              >
-                {() => (
-                  <>
-                    <span className="flex w-8 h-8 items-center justify-center rounded-full bg-white/10"><User className="w-5 h-5" /></span>
-                    <RotateCw className="w-4 h-4" />
-                  </>
-                )}
-              </AskWhoAgain>
+              <Suspense fallback={<AccountPlace className={ACCOUNT_PLACE}>{accountMark}</AccountPlace>}>
+                <AskWhoAgain question={question} className={ACCOUNT_PLACE}>{accountMark}</AskWhoAgain>
+              </Suspense>
             ) : (
               <Button 
                 variant="ghost" 

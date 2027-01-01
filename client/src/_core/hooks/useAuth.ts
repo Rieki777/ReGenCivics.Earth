@@ -1,6 +1,6 @@
-import { honest, type Question } from "@/components/DidNotLoad";
 import { getLoginUrl } from "@/const";
 import { dropApplyCopy } from "@/lib/applyCopy";
+import { honest, type Question } from "@/lib/question";
 import { trpc } from "@/lib/trpc";
 import { TRPCClientError } from "@trpc/client";
 import { useCallback, useEffect, useMemo } from "react";
