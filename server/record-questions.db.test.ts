@@ -10,10 +10,10 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq, inArray } from "drizzle-orm";
-import { applications, bounties, campaigns, forumPosts, playerProfiles, users } from "../drizzle/schema";
+import { applications, bounties, campaigns, events, forumCategories, forumPosts, playerProfiles, regenTools, users } from "../drizzle/schema";
 import { getDb } from "./db";
 import { EXAMPLE_BOUNTY_REPO } from "./lib/exampleBounties";
-import { recordStanding } from "./lib/recordExists";
+import { recordAnswer, recordStanding } from "./lib/recordExists";
 import { RECORDS, addressOf } from "./test-fixtures/record-database";
 import { createApprovedApplication } from "./test-fixtures/crowdpool";
 
@@ -21,7 +21,7 @@ const OWNER = 986_451;
 const insertedId = (result: unknown) => Number((result as Array<{ insertId: number }>)[0].insertId);
 
 describe.skipIf(!process.env.DATABASE_URL)("the questions on a real schema", () => {
-  const made = { bounties: [] as number[], posts: [] as number[], campaigns: [] as number[], applications: [] as number[], users: [] as number[] };
+  const made = { bounties: [] as number[], posts: [] as number[], campaigns: [] as number[], applications: [] as number[], users: [] as number[], events: [] as number[], tools: [] as number[], topics: [] as number[] };
 
   async function bounty(githubRepo: string | null) {
     const id = insertedId(await (await getDb())!.insert(bounties).values({ sourceType: "call_task", title: "A record question", body: "What needs doing.", tier: "small", workStatus: "accepted", githubRepo }));
@@ -64,6 +64,9 @@ describe.skipIf(!process.env.DATABASE_URL)("the questions on a real schema", () 
     if (made.posts.length) await db.delete(forumPosts).where(inArray(forumPosts.id, made.posts));
     if (made.campaigns.length) await db.delete(campaigns).where(inArray(campaigns.id, made.campaigns));
     if (made.applications.length) await db.delete(applications).where(inArray(applications.id, made.applications));
+    if (made.events.length) await db.delete(events).where(inArray(events.id, made.events));
+    if (made.tools.length) await db.delete(regenTools).where(inArray(regenTools.id, made.tools));
+    if (made.topics.length) await db.delete(forumCategories).where(inArray(forumCategories.id, made.topics));
     if (made.users.length) {
       await db.delete(playerProfiles).where(inArray(playerProfiles.userId, made.users));
       await db.delete(users).where(inArray(users.id, made.users));
@@ -79,6 +82,22 @@ describe.skipIf(!process.env.DATABASE_URL)("the questions on a real schema", () 
     expect(await recordStanding(`/bounties/${await bounty(EXAMPLE_BOUNTY_REPO)}`)).toBe("missing");
     expect(await recordStanding(`/community/post/${await post(false)}`)).toBe("exists");
     expect(await recordStanding(`/community/post/${await post(true)}`)).toBe("missing");
+  });
+
+  it("gives the name of a public event, tool and topic, and none of a cancelled event or a tool in review", async () => {
+    const db = (await getDb())!;
+    const startTime = new Date("2031-01-07T19:00:00Z");
+    for (const status of ["upcoming", "cancelled"] as const) made.events.push(insertedId(await db.insert(events).values({ title: `Record question ${status}`, startTime, status })));
+    expect(await recordAnswer(`/events/${made.events[0]}`)).toEqual({ standing: "exists", name: "Record question upcoming" });
+    expect(await recordAnswer(`/events/${made.events[1]}`)).toEqual({ standing: "exists" });
+
+    const slug = `record-question-${Date.now()}`;
+    for (const status of ["approved", "pending"] as const) made.tools.push(insertedId(await db.insert(regenTools).values({ name: `Record question ${status}`, slug: `${slug}-${status}`, websiteUrl: "https://example.com", status })));
+    expect(await recordAnswer(`/tools/${slug}-approved`)).toEqual({ standing: "exists", name: "Record question approved" });
+    expect(await recordAnswer(`/tools/${slug}-pending`)).toEqual({ standing: "missing" });
+
+    made.topics.push(insertedId(await db.insert(forumCategories).values({ name: "Record question topic", slug })));
+    expect(await recordAnswer(`/community/c/${slug}`)).toEqual({ standing: "exists", name: "Record question topic" });
   });
 
   it("finds a member by their handle once they have a player profile, whatever its own number", async () => {

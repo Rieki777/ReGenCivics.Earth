@@ -20,7 +20,7 @@ import { upFirstPaintHtml } from "./up-first-paint";
 import { withFirstSign } from "./first-sign";
 import { isReader } from "./readers";
 import { withLimit } from "../lib/timeLimit";
-import { recordStanding, type RecordStanding } from "../lib/recordExists";
+import { recordAnswer, type RecordAnswer } from "../lib/recordExists";
 import { pageHead } from "../lib/pageHead";
 import { hubFirstPaintHeadScript, hubFirstPaintHtml, startAppAfterFirstPaint } from "./hub-first-paint";
 import { COOKIE_NAME } from "@shared/const";
@@ -624,7 +624,7 @@ export function serveStatic(app: Express, buildDir?: string) {
     // HTML without executing JS, so without this they see an empty shell.
     // Never block page serving on it.
     let crawlerContent: CrawlerContent | null = null;
-    let standing: RecordStanding = "unknown";
+    let record: RecordAnswer = { standing: "unknown" };
 
     // HOST FIRST, then path. core.regencivics.earth is a different institution
     // from regencivics.earth, and until 2026-08-30 nothing on the server knew
@@ -664,12 +664,12 @@ export function serveStatic(app: Express, buildDir?: string) {
       // waits no longer for two than for one. Words that fail leave the plain
       // shell, and a standing that fails is unknown.
       const limit = waitsForWords(_req);
-      [crawlerContent, standing] = await Promise.all([
+      [crawlerContent, record] = await Promise.all([
         withLimit(limit, () => resolveCrawlerContent(reqPath)).catch(() => null),
-        judged ? withLimit(limit, () => recordStanding(reqPath)).catch(() => "unknown" as const) : ("unknown" as const),
+        judged ? withLimit(limit, () => recordAnswer(reqPath)).catch(() => record) : record,
       ]);
     }
-    const missingRecord = standing === "missing";
+    const missingRecord = record.standing === "missing";
     // A missing record gets the answer an unknown route gets, with no words of
     // a record, and no card that carries its number or key.
     if (missingRecord) {
@@ -680,8 +680,10 @@ export function serveStatic(app: Express, buildDir?: string) {
 
     // A page with a head of its own (shared/pageHeads.ts) answers with that in
     // place of the one its address inherited above. An address with no page
-    // behind it keeps the inherited one.
-    const ownHead = upPath === null && !onCoreHost && !isNotFound ? pageHead(reqPath) : null;
+    // behind it keeps the inherited one. The name of a public event, tool, play
+    // or topic came with the answer above, and is escaped with the rest of the
+    // head (injectMetaTags).
+    const ownHead = upPath === null && !onCoreHost && !isNotFound ? pageHead(reqPath, record.name) : null;
     if (ownHead) {
       meta = { ...meta, title: ownHead.title, description: ownHead.description };
       if (ownHead.image) ogImage = `${BASE_URL}${ownHead.image}`;

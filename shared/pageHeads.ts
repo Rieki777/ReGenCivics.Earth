@@ -103,10 +103,14 @@ export const PAGE_HEADS: Readonly<Record<string, PageHead>> = {
 
 /**
  * One head for a whole family of addresses, by the route as shared/appRoutes.ts
- * writes it. The record's own name is in the database, and the page sets it
- * once it has loaded. The server does not ask for it here, so an address whose
- * record is hidden reads like one nobody made. Where the code knows the name,
- * server/lib/pageHead.ts gives that in place of these.
+ * writes it. An event, a tool, a play and a forum topic that are public answer
+ * with their own name in the title (server/lib/pageHead.ts), and with this
+ * title when the database gives no answer in time. Every other family answers
+ * with these words, and most of their pages set the record's name once loaded.
+ * The name of a cancelled event, or of a record that is not public, is not read
+ * into an answer. One hidden a moment ago can keep its name for the ten minutes
+ * its answer is held. Where the code knows the name, server/lib/pageHead.ts
+ * gives that in place of these.
  */
 export const RECORD_HEADS: Readonly<Record<string, PageHead>> = {
   "/bounties/:id": { title: "A bounty: ReGen Civics", description: WHAT_A_BOUNTY_IS },
