@@ -458,7 +458,7 @@ export const blueprintDraftSchema = z.strictObject({
     hosting: hostingEnum.optional(),
     adminEmails: z.array(z.string().email().max(255)).max(10).optional(),
     timelineEstimate: z.string().max(255).optional(),
-    /** Intake-only: their explicit yes to the $20,000 investment. */
+    /** Intake-only: their explicit yes to the price (shared/customGamePrice.ts). */
     budgetConfirmed: z.boolean().optional(),
     /** Intake-only: how they found us. */
     referralSource: z.string().max(255).optional(),

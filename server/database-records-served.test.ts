@@ -263,7 +263,7 @@ describe("a crowd of made-up addresses", () => {
   it("finds a record thirty seconds after its address was missing", async () => {
     const id = 900_000_000 + fresh();
     expect((await get(`/events/${id}`)).status).toBe(404);
-    database.rows.set(`events ${id}`, [id]);
+    database.rows.set(`events ${id}`, [id, "upcoming", "Made a moment ago"]);
     vi.setSystemTime(now + 29_999);
     expect((await get(`/events/${id}`)).status).toBe(404);
     vi.setSystemTime(now + 30_000);

@@ -12,6 +12,12 @@
  * answer 404 while the database is away. Here "missing" means the database
  * answered. No database, an error, or more questions out than MOST_OUT is
  * "unknown", and a late answer is the caller's to give up on.
+ *
+ * The question about an event, a tool, a play and a forum topic reads the name
+ * in the same SELECT, for the page's title (server/lib/pageHead.ts). The name
+ * comes back only with a record the site lists for everybody at the time of the
+ * question, and is held as long as that answer (HOLD_MS). Nothing else of a
+ * record leaves this file.
  */
 import { and, eq, exists, sql } from "drizzle-orm";
 import {
@@ -35,16 +41,19 @@ import { isPublicProject } from "@shared/projectStatus";
 import { getDb } from "../db";
 import { isExampleBounty } from "./exampleBounties";
 import { isPublicCampaign, publicCampaignSql } from "./project-steward";
-import type { RecordStanding } from "./recordExists";
+import type { RecordAnswer } from "./recordExists";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
+/** Whether a signed-out reader sees the record, with its name where the title may carry it. */
+type Shown = boolean | { name: string };
+
 /** What to look for, and the one SELECT that says whether a signed-out reader sees it. */
-type Question = { key: string | number; shown: (db: Db) => Promise<boolean> };
+type Question = { key: string | number; shown: (db: Db) => Promise<Shown> };
 
 /** `reads` gives null for a name the page itself calls no record, so nothing is asked about it. */
 const family =
-  <Key extends string | number>(reads: (name: string) => Key | null, shown: (db: Db, key: Key) => Promise<boolean>) =>
+  <Key extends string | number>(reads: (name: string) => Key | null, shown: (db: Db, key: Key) => Promise<Shown>) =>
   (name: string): Question | null => {
     const key = reads(name);
     return key === null ? null : { key, shown: (db) => shown(db, key) };
@@ -68,30 +77,31 @@ export const DATABASE_FAMILIES = {
     const [row] = await db.select({ id: bounties.id, githubRepo: bounties.githubRepo }).from(bounties).where(eq(bounties.id, id)).limit(1);
     return !!row && !isExampleBounty(row);
   }),
-  // events.getById: every event has its page, a cancelled one too
+  // events.getById: every event has its page, a cancelled one too. The
+  // schedule lists no cancelled event (events.list), so that one gives no name.
   "/events/:id": family((name) => rowId(parseInt(name, 10)), async (db, id) => {
-    const [row] = await db.select({ id: events.id }).from(events).where(eq(events.id, id)).limit(1);
-    return !!row;
+    const [row] = await db.select({ id: events.id, status: events.status, name: events.title }).from(events).where(eq(events.id, id)).limit(1);
+    return !!row && (row.status === "cancelled" || { name: row.name });
   }),
   // tools.getBySlug
   "/tools/:slug": family((name) => name, async (db, slug) => {
-    const [row] = await db.select({ id: regenTools.id, status: regenTools.status }).from(regenTools).where(eq(regenTools.slug, slug)).limit(1);
-    return row?.status === "approved";
+    const [row] = await db.select({ id: regenTools.id, status: regenTools.status, name: regenTools.name }).from(regenTools).where(eq(regenTools.slug, slug)).limit(1);
+    return row?.status === "approved" && { name: row.name };
   }),
   // plays.getBySlug
   "/plays/:slug": family((name) => name, async (db, slug) => {
-    const [row] = await db.select({ id: plays.id, status: plays.status }).from(plays).where(eq(plays.slug, slug)).limit(1);
-    return row?.status === "approved";
+    const [row] = await db.select({ id: plays.id, status: plays.status, name: plays.name }).from(plays).where(eq(plays.slug, slug)).limit(1);
+    return row?.status === "approved" && { name: row.name };
   }),
   // forum.postById
   "/community/post/:id": family((name) => rowId(parseInt(name)), async (db, id) => {
     const [row] = await db.select({ id: forumPosts.id, isHidden: forumPosts.isHidden }).from(forumPosts).where(eq(forumPosts.id, id)).limit(1);
     return !!row && !row.isHidden;
   }),
-  // forum.categoryBySlug
+  // forum.categoryBySlug. Every topic is listed for everybody (forum.categories).
   "/community/c/:slug": family((name) => name, async (db, slug) => {
-    const [row] = await db.select({ id: forumCategories.id }).from(forumCategories).where(eq(forumCategories.slug, slug)).limit(1);
-    return !!row;
+    const [row] = await db.select({ id: forumCategories.id, name: forumCategories.name }).from(forumCategories).where(eq(forumCategories.slug, slug)).limit(1);
+    return !!row && { name: row.name };
   }),
   // forum.userProfile
   "/community/user/:id": family((name) => rowId(parseInt(name)), async (db, id) => {
@@ -210,24 +220,26 @@ export const HOLD_MS = { exists: 10 * 60_000, missing: 30_000 } as const;
 /** No slug is longer than its column, and the widest column holds 300. */
 const LONGEST_NAME = 300;
 
-const held = new Map<string, { standing: "exists" | "missing"; until: number }>();
+const held = new Map<string, { answer: RecordAnswer; until: number }>();
 /** The questions out now. A question keeps its place until the database answers it, however late. */
-const out = new Map<string, Promise<RecordStanding>>();
+const out = new Map<string, Promise<RecordAnswer>>();
 
-async function ask(route: DatabaseFamily, question: Question, address: string): Promise<RecordStanding> {
+async function ask(route: DatabaseFamily, question: Question, address: string): Promise<RecordAnswer> {
   try {
     const db = await getDb();
-    if (!db) return "unknown";
-    const standing = (await question.shown(db)) ? "exists" : "missing";
+    if (!db) return { standing: "unknown" };
+    const shown = await question.shown(db);
+    const standing = shown ? "exists" : "missing";
+    const answer: RecordAnswer = typeof shown === "object" ? { standing, name: shown.name } : { standing };
     held.delete(address);
-    held.set(address, { standing, until: Date.now() + HOLD_MS[standing] });
+    held.set(address, { answer, until: Date.now() + HOLD_MS[standing] });
     if (held.size > MOST_HELD) held.delete(held.keys().next().value!);
-    return standing;
+    return answer;
   } catch (err) {
     // The family and the code only: the message repeats the name the visitor typed.
     const { code, cause } = err as { code?: string; cause?: { code?: string } };
     console.warn(`[record-questions] ${route} not answered:`, cause?.code ?? code ?? "error");
-    return "unknown";
+    return { standing: "unknown" };
   }
 }
 
@@ -237,19 +249,19 @@ export function forgetStanding(route: DatabaseFamily, name: string): void {
   if (question) held.delete(`${route} ${question.key}`);
 }
 
-/** The standing of the record `name` in one family: as held, as being asked, or asked now. */
-export async function databaseStanding(route: DatabaseFamily, name: string): Promise<RecordStanding> {
+/** The answer about the record `name` in one family: as held, as being asked, or asked now. */
+export async function databaseAnswer(route: DatabaseFamily, name: string): Promise<RecordAnswer> {
   const question = DATABASE_FAMILIES[route](name);
-  if (!question) return "missing";
-  if (String(question.key).length > LONGEST_NAME) return "unknown";
+  if (!question) return { standing: "missing" };
+  if (String(question.key).length > LONGEST_NAME) return { standing: "unknown" };
 
   const address = `${route} ${question.key}`;
   const known = held.get(address);
-  if (known && Date.now() < known.until) return known.standing;
+  if (known && Date.now() < known.until) return known.answer;
 
   const asked = out.get(address);
   if (asked) return asked;
-  if (out.size >= MOST_OUT) return "unknown";
+  if (out.size >= MOST_OUT) return { standing: "unknown" };
   const answer = ask(route, question, address).finally(() => out.delete(address));
   out.set(address, answer);
   return answer;

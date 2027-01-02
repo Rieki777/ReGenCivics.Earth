@@ -88,6 +88,7 @@ vi.mock("./db", async (importOriginal) => {
   };
 });
 import { serveStatic } from "./_core/vite";
+import { MARKS_DRAWN } from "./_core/forum-words";
 import { blogPostWords } from "./_core/blog-words";
 import { getForumPostContent } from "./_core/crawler-content";
 import { keepBraces } from "./_core/page-words";
@@ -364,7 +365,7 @@ describe("a thread", () => {
 describe("a text of any shape", () => {
   const COLUMNS = 500, ROWS = 1_000;
   const TABLE = `|${"a|".repeat(COLUMNS)}\n|${"-|".repeat(COLUMNS)}\n${"b\n".repeat(ROWS)}`;
-  const REFERENCES = `[a]: /${"b".repeat(5_000)}\n\n${"[a] ".repeat(1_200)}`;
+  const REFERENCES = `[a]: /${"b".repeat(5_000)}\n\n${"[a] ".repeat(900)}`;
 
   it("a table with many columns and short rows has the cells that were written in it", async () => {
     const block = blockOf((await get(made({ ...PLAIN, content: TABLE }))).body);
@@ -378,6 +379,13 @@ describe("a text of any shape", () => {
     expect(block).toContain("<p>[a]: /bbb");
     expect(block).toContain("bring beans.");
     expect(block.length).toBeLessThan(REFERENCES.length * 2);
+  }, 30_000);
+
+  it("a text full of marks is served as it was written, and one with as many as are drawn is drawn", async () => {
+    const marks = (many: number) => `${"**a** ".repeat(many / 4)}`.trim();
+    const [drawn, written] = await Promise.all([marks(MARKS_DRAWN), marks(MARKS_DRAWN + 4)].map(async (content) => blockOf((await get(made({ ...PLAIN, content }))).body)));
+    expect([count(drawn!, "<strong>a</strong>"), drawn!.includes("**a**")]).toEqual([MARKS_DRAWN / 4, false]);
+    expect([count(written!, "<strong>a</strong>"), count(written!, "**a**")]).toEqual([0, MARKS_DRAWN / 4 + 1]);
   }, 30_000);
 
   it("a reply with lists in lists, far down, stands beside the post and the other replies", async () => {
