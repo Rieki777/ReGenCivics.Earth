@@ -1,10 +1,11 @@
 /**
- * The Learn pages' words in the page itself (ADR-106, server/_core/page-words.ts),
- * read over HTTP through the page handler (serveStatic in server/_core/vite.ts).
+ * A page's words in the page itself (ADR-106, server/_core/page-words.ts), on
+ * the Learn pages, read over HTTP through the page handler (serveStatic in server/_core/vite.ts).
  *
  * The shell is the site's own client/index.html, so this needs no build. What
  * a browser draws from it is checked by scripts/check-page-words.mjs, and that
  * the words are the page's own by client/src/pages/Learn.words.test.tsx.
+ * Blog posts, forum posts and /village-os are in server/open-words.test.ts.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import express from "express";
@@ -217,7 +218,7 @@ describe("everything else is served as it was", () => {
     ["the home page", "/", GPTBOT],
     ["the cooperative's page", "/fund", GPTBOT],
     ["the Season page", "/season2", GPTBOT],
-    ["a page for hosts", "/village-os", GPTBOT],
+    ["a page for hosts", "/village-os/host", GPTBOT],
     ["a week's board, which fills the screen itself", "/season2/week/4", GPTBOT],
     ["a page that does not exist", "/zz-not-a-page", GPTBOT],
     ["an article nobody wrote", "/learn/zz-not-here", GPTBOT],

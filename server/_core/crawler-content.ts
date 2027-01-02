@@ -8,8 +8,9 @@
  * (scripts/prerender-blog.mjs): content lives in a <noscript> block plus an
  * off-screen aria-hidden div injected before <div id="root">. Humans get the
  * React app; crawlers get the prose. Same HTML for everyone, so no cloaking.
- * The Learn pages also give their words without that wrapping, and the page
- * handler puts those in the open (page-words.ts, ADR-106).
+ * The Learn pages, forum posts and /village-os also give their words without
+ * that wrapping, and the page handler puts those in the open (page-words.ts,
+ * ADR-106).
  *
  * Seven content sources:
  *   1. PAGE_CONTENT: hand-written prose for stable marketing/info routes.
@@ -107,14 +108,15 @@ import { LEARN_ARTICLES, getLearnArticle, stripInline, type LearnArticle } from 
 import { ORG_REF, WEBSITE_REF } from "@shared/entities";
 import { CONNECT_NOTE } from "@shared/machinePages";
 import { learnArticleWords, learnIndexWords } from "./learn-words";
+import { forumPostWords } from "./forum-words";
 import { escapeHtml, keepBraces } from "./page-words";
 
 export { escapeHtml };
 
 const SITE = "https://regencivics.earth";
 
-// Plain text / light markdown to paragraphs. Forum content is user text;
-// escape everything, then restore simple paragraph structure.
+// Plain text / light markdown to paragraphs, for a project's words. They are
+// user text; escape everything, then restore simple paragraph structure.
 function textToHtml(text: string): string {
   return escapeHtml(text)
     .split(/\n{2,}/)
@@ -861,33 +863,26 @@ export async function getForumPostContent(id: number): Promise<CrawlerContent | 
         db.getUsersByIds(authorIds),
         db.listForumCategories(),
       ]);
-      const categorySlug = cats.find((c) => c.id === post.categoryId)?.slug;
-      const team = landProjectTeamAttribution(categorySlug);
+      const category = cats.find((c) => c.id === post.categoryId);
+      const team = landProjectTeamAttribution(category?.slug);
       const authorName = (uid: number) => authors[uid]?.name || "Anonymous";
       const postAuthorName = team?.authorName || authorName(post.authorId);
       const url = `${SITE}/community/post/${id}`;
       const iso = (d: Date | string | null | undefined) =>
         d ? new Date(d).toISOString() : undefined;
 
-      const repliesHtml = replies
-        .map(
-          (r) => `
-          <section>
-            <h3>Reply from ${escapeHtml(authorName(r.authorId))}</h3>
-            ${textToHtml(r.content)}
-          </section>`,
-        )
-        .join("\n");
-
-      const inner = `
-        <article>
-          <h1>${escapeHtml(post.title)}</h1>
-          <p>Posted by ${escapeHtml(postAuthorName)} in the ReGen Civics community forum.</p>
-          ${textToHtml(post.content)}
-          ${replies.length ? `<h2>${replies.length} ${replies.length === 1 ? "reply" : "replies"}</h2>` : ""}
-          ${repliesHtml}
-        </article>
-      `;
+      // As the page shows it to a signed-out visitor, without the replies past the first fifty (forum-words.tsx).
+      const words = forumPostWords({
+        title: post.title,
+        authorName: postAuthorName,
+        category,
+        content: post.content,
+        replies: replies.map((r) => ({
+          authorName: authorName(r.authorId),
+          isOp: r.authorId === post.authorId,
+          content: r.content,
+        })),
+      });
 
       const jsonld = {
         "@context": "https://schema.org",
@@ -914,7 +909,8 @@ export async function getForumPostContent(id: number): Promise<CrawlerContent | 
       value = {
         title: `${post.title} | ReGen Civics Community`,
         description: desc,
-        bodyHtml: wrapForInjection(inner),
+        bodyHtml: wrapForInjection(words),
+        words,
         jsonld,
       };
     }
@@ -2206,14 +2202,14 @@ function servedNotesHtml(lines: readonly string[], codeIsOpen = true): string {
   return notes.map((line) => `<li>${escapeHtml(line)}</li>`).join("");
 }
 
-/** A door and what the page offers to do next from it. */
+/** A door, what the page offers to do next from it, and its notes. */
 function offerDoorHtml(card: OfferDoor, next: string, codeIsOpen = true): string {
   return `
         <section>
           <h3>${escapeHtml(card.title)}</h3>
           <p><strong>${escapeHtml(card.priceBadge ?? card.tag)}.</strong></p>
-          <ul>${servedNotesHtml(card.lines, codeIsOpen)}</ul>
           ${next}
+          <ul>${servedNotesHtml(card.lines, codeIsOpen)}</ul>
         </section>`;
 }
 
@@ -2257,14 +2253,15 @@ export function villageOsContent(flags: VillageOsFlags = VILLAGE_OS_CLOSED): Cra
           <ul>${selfLinks.map((link) => `<li>${link}</li>`).join("")}</ul>`
     : "";
 
-  const inner = `
+  const words = `
       <article>
-        <h1>${escapeHtml(VILLAGE_OS_HEAD.name)}: ${escapeHtml(o.heroTitle)}</h1>
+        <p>${escapeHtml(VILLAGE_OS_HEAD.name)}</p>
+        <h1>${escapeHtml(o.heroTitle)}</h1>
         <p>${escapeHtml(VILLAGE_OS_HEAD.line)}</p>
         <p>${linkTo(AMORA_VILLAGE_URL, o.amoraLine)}</p>
         <h2>${escapeHtml(o.standardLabel)}</h2>
         <ul>${o.standardModules.map((mod) => `<li><strong>${escapeHtml(mod.name)}.</strong> ${escapeHtml(mod.line)}</li>`).join("")}</ul>
-        <h2>${escapeHtml(o.title)}</h2>
+        <h2>${escapeHtml(o.gatesTitle)}</h2>
         ${offerDoorHtml(o.self, selfNext, repoUrl !== null)}
         ${offerDoorHtml(o.hosted, `<p>${linkTo(VILLAGE_OS_HOST_PATH, o.hostedButton)}</p>`)}
         ${offerDoorHtml(o.custom, `<p>${linkTo("/custom-games", o.customButton)}</p>`)}
@@ -2294,7 +2291,8 @@ export function villageOsContent(flags: VillageOsFlags = VILLAGE_OS_CLOSED): Cra
   return {
     title: VILLAGE_OS_HEAD.title,
     description: VILLAGE_OS_HEAD.description,
-    bodyHtml: wrapForInjection(inner),
+    bodyHtml: wrapForInjection(words),
+    words,
     jsonld,
   };
 }

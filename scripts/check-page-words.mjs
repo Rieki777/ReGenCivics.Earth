@@ -1,9 +1,11 @@
 /**
- * The Learn pages' words in the page itself (ADR-106), in real browsers against
- * a running server: a local build, or the live site right after a release.
+ * The pages with their words in the page itself (ADR-106), in real browsers
+ * against a running server: a local build, or the live site right after a
+ * release. A few addresses of each family, or every one with --all.
  *
  *   node scripts/check-page-words.mjs http://localhost:3999
  *   node scripts/check-page-words.mjs https://regencivics.earth --shots out/
+ *   node scripts/check-page-words.mjs https://regencivics.earth --pages blog --all
  *
  * Without JavaScript the words are there to read. With it the loading screen
  * is the one that came with the off-screen copy, pixel for pixel, and once the
@@ -15,7 +17,14 @@
  * It only asks for pages. Anything else a page would send, and every request
  * to another company, is stopped.
  *
+ * A forum post's words come from the database. A browser without JavaScript that
+ * was faster than they were asks once more by itself, and the look is at what it
+ * ends on. A server without a database has no threads: leave them out there
+ * with --pages learn,blog,village.
+ *
  * Options:
+ *   --pages learn,blog,forum,village    which families
+ *   --all                               every address of them, from the site's sitemap
  *   --engines chromium,firefox,webkit   which browsers; one that does not start is a failure
  *   --exe-firefox <path>, --exe-webkit <path>, --exe-chromium <path>   a browser already on this computer
  *   --playwright <folder>               another installed copy of playwright-core to drive them
@@ -34,8 +43,20 @@ const SHOTS = option("shots");
 const READABILITY = option("readability") && fs.readFileSync(option("readability"), "utf8");
 const playwright = createRequire(import.meta.url)(option("playwright") ? path.resolve(option("playwright")) : "playwright");
 
-const ARTICLE = "/learn/how-to-start-an-ecovillage"; // it has a table
-const LEARN = ["/learn", ARTICLE, "/learn/start-a-community-on-your-land", "/learn/intentional-community-structures", "/learn/community-governance-models", "/learn/crowd-pooling", "/learn/nine-forms-of-capital"];
+/** A few addresses of each family: `looked` with JavaScript as well, `read` only without it. `is` picks the rest from the sitemap. */
+const FAMILIES = {
+  learn: { looked: ["/learn/how-to-start-an-ecovillage"], read: ["/learn"], is: /^\/learn(\/|$)/ }, // it has a table
+  blog: { looked: ["/blog/the-regen-ship"], read: ["/blog/what-makes-land-project-good-investment", "/blog/great-american-chestnut-abundance"], is: /^\/blog\/./ }, // designed blocks, a table, both
+  forum: { looked: ["/community/post/700"], read: ["/community/post/607"], is: /^\/community\/post\/\d+$/ },
+  village: { looked: ["/village-os"], read: [], is: /^\/village-os$/ },
+};
+const WANTED = (option("pages") ?? Object.keys(FAMILIES).join(",")).split(",").map((name) => {
+  if (!FAMILIES[name]) throw new Error(`--pages: no family ${name}`);
+  return FAMILIES[name];
+});
+/** One picture of each kind is enough to keep. */
+const isShown = (address) => WANTED.some((family) => family.looked[0] === address);
+const isThread = (address) => FAMILIES.forum.is.test(address);
 const WIDTHS = [390, 1280];
 const BLOCK = /<style>#__crawler_content__[\s\S]*?<div id="__crawler_content__">([\s\S]*?)<\/div>(?=<div id="root">)/;
 
@@ -58,6 +79,8 @@ const wrapped = (html) => html.replace(BLOCK, (_all, words) => `
 /** Headers that describe the bytes on the way. The text is passed on as it was read. */
 const passedOn = (headers) => Object.fromEntries(Object.entries(headers).filter(([k]) => !/^(content-encoding|content-length|transfer-encoding)$/.test(k)));
 const LIVE = BASE.startsWith("https:");
+const WITHOUT = WANTED.flatMap((family) => [...family.looked, ...family.read]);
+const WITH = WANTED.flatMap((family) => family.looked);
 
 /**
  * A tab's own question for a page. The live site gets it from the browser as it
@@ -115,6 +138,8 @@ async function open(browser, { width, javaScriptEnabled = true, answer = ask, wa
   const errors = [];
   page.on("console", (m) => {
     if (m.type() !== "error" || stopped.has(m.location().url) || [...stopped].some((u) => m.text().includes(u))) return;
+    // A form's checks (zod) ask once whether they may compile themselves. Firefox writes the answer down.
+    if (/blocked a JavaScript eval/.test(m.text()) && /\/assets\/schemas-/.test(m.location().url)) return;
     errors.push(`${m.text().slice(0, 200)} ${m.location().url}`.trim());
   });
   page.on("pageerror", (e) => {
@@ -157,31 +182,34 @@ const readable = () => {
 };
 
 async function withoutScripts(name, browser) {
-  for (const address of LEARN) {
+  for (const address of WITHOUT) {
     for (const width of WIDTHS) {
       const { context, page } = await open(browser, { width, javaScriptEnabled: false });
       try {
         const res = await page.goto(BASE + address, { waitUntil: "load" });
+        await page.locator("#__crawler_content__").waitFor({ state: "attached", timeout: 10_000 }).catch(() => {}); // none at all fails below
+        await page.waitForLoadState("load");
         const r = await page.evaluate(readable);
-        if (SHOTS && address === ARTICLE) {
-          await page.screenshot({ path: path.join(SHOTS, `no-scripts-${name}-${width}.png`) });
+        const kept = (what) => path.join(SHOTS, `${what}-${address.split("/").pop()}-${name}-${width}.png`);
+        if (SHOTS && isShown(address)) await page.screenshot({ path: kept("no-scripts") });
+        if (SHOTS && r.table) {
           await page.locator("figure table").first().scrollIntoViewIfNeeded();
-          await page.screenshot({ path: path.join(SHOTS, `no-scripts-table-${name}-${width}.png`) });
+          await page.screenshot({ path: kept("no-scripts-table") });
         }
         await page.emulateMedia({ media: "print" });
         await page.waitForTimeout(600); // the hub's stylesheet leaves every colour change a moment
         const printed = await page.evaluate(readable); // on the backgrounds as a browser prints them when asked to
-        if (SHOTS && address === ARTICLE) await page.screenshot({ path: path.join(SHOTS, `no-scripts-print-${name}-${width}.png`) });
+        if (SHOTS && isShown(address)) await page.screenshot({ path: kept("no-scripts-print") });
         report(`${name} ${width} without JavaScript ${address}`, {
           "answered 200": res.status() === 200,
-          "the words are there": r.words > 300,
+          "the words are there": r.words > (isThread(address) ? 10 : 300),
           "contrast 4.5 or more": r.contrast >= 4.5,
           "one h1": r.h1 === 1,
           "no sideways scroll": r.wide <= width,
           "the loading screen leaves": !r.root,
           "a wide table scrolls in its own box": !r.table || r.table[0] <= width,
           "printed contrast 4.5 or more": printed.contrast >= 4.5,
-        }, `words ${r.words}, lowest contrast ${r.contrast}, printed ${printed.contrast}${r.table ? `, table ${r.table.join(" of ")}` : ""}`);
+        }, `words ${r.words}, lowest contrast ${r.contrast}, printed ${printed.contrast}${r.table ? `, table ${r.table.join(" of ")}` : ""}${page.url() === BASE + address ? "" : ", asked once more"}`);
       } catch (e) {
         report(`${name} ${width} without JavaScript ${address}`, { [String(e).split("\n")[0]]: false });
       } finally {
@@ -191,10 +219,9 @@ async function withoutScripts(name, browser) {
   }
 }
 
-/** The sentences the server sent. In a list of links, the sentence after "title: ", which the app sets on a line of its own. */
-const sentencesIn = (words) => [...words.matchAll(/<(?:p|li|h2|h3|td)>([\s\S]*?)<\/(?:p|li|h2|h3|td)>/g)]
-  .map((m) => m[1].replace(/^\s*<a [^>]*>[^<]*<\/a>: /, "").replace(/<[^>]+>/g, "").replace(/&#123;/g, "{").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim())
-  .filter((s) => s.length > 60 && !/^By .* Published/.test(s));
+const asText = (html) => html.replace(/&#x27;/g, "'").replace(/&#123;/g, "{").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+/** The sentences the server sent: what stands between two tags. In a list of links, ": " leads to the sentence, which the app sets on a line of its own. */
+const sentencesIn = (words) => words.split(/<[^>]+>/).map((part) => asText(part).replace(/\s+/g, " ").replace(/^ ?: /, "").trim()).filter((part) => part.length > 60);
 const flat = (text) => (text ?? "").replace(/\s+/g, " ");
 const often = (text, part) => flat(text).split(part).length - 1;
 
@@ -225,7 +252,9 @@ async function startedApp(browser, address, width, answer, shot) {
     await page.goto(BASE + address, { waitUntil: "commit" });
     await page.waitForFunction(() => document.querySelector("#main-content h1") && !document.getElementById("__crawler_content__"), null, { timeout: 90_000 });
     await page.waitForTimeout(2_500);
-    const seen = await page.evaluate(() => ({ h1: document.querySelectorAll("h1").length, y: scrollY, screen: document.body.innerText }));
+    // Its notes are folded, and the served words have them.
+    if (address === "/village-os") await page.evaluate(() => { for (const fold of document.querySelectorAll('#main-content button[aria-expanded="false"]')) fold.click(); });
+    const seen = await page.evaluate(() => ({ h1: document.querySelectorAll("h1").length, y: scrollY, screen: document.body.innerText, page: document.getElementById("main-content").innerText }));
     if (shot) await page.screenshot({ path: shot });
     await page.emulateMedia({ media: "print" });
     const print = await page.evaluate(() => document.body.innerText);
@@ -242,12 +271,15 @@ async function startedApp(browser, address, width, answer, shot) {
 }
 
 async function withScripts(name, browser) {
-  for (const address of ["/learn", ARTICLE]) {
+  for (const address of WITH) {
     for (const width of WIDTHS) {
       const label = `${name} ${width} with JavaScript ${address}`;
       const shot = (what) => SHOTS && path.join(SHOTS, `${what}-${address.split("/").pop()}-${name}-${width}.png`);
       try {
-        const sent = await oneAnswer(browser, address); // for every tab, so all show one quote
+        // For every tab, so all show one quote. A thread's answer is the one that waits for its words.
+        const sent = await oneAnswer(browser, isThread(address) ? `${address}?words=wait` : address);
+        const words = sent.body.match(BLOCK)?.[1];
+        if (!words) throw new Error("the page does not carry its words in the open");
         const asSent = (route) => route.fulfill(sent);
         const asBefore = (route) => route.fulfill({ ...sent, body: wrapped(sent.body) });
         const now = await loadingScreen(browser, address, width, asSent);
@@ -263,12 +295,12 @@ async function withScripts(name, browser) {
         }
         if (SHOTS) for (const [what, screen] of [["loading-as-sent", now], ["loading-wrapped", before]]) fs.writeFileSync(shot(what), screen.picture);
         const app = await startedApp(browser, address, width, asSent, shot("app"));
-        const words = sent.body.match(BLOCK)?.[1];
-        if (!words) throw new Error("the page does not carry its words in the open");
         // A sentence can stand twice in an article's own words. It stands as often in what the app draws.
-        const own = words.replace(/<[^>]+>/g, " ").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+        // /village-os says some of its sentences in a note and in a step, and the served words keep to one.
+        const own = asText(words.replace(/<[^>]+>/g, " "));
+        const most = (sentence) => Math.max(1, often(own, sentence), address === "/village-os" ? often(app.page, sentence) : 0);
         const sentences = sentencesIn(words);
-        const tally = (text) => ({ missing: sentences.filter((s) => often(text, s) === 0).length, twice: sentences.filter((s) => often(text, s) > Math.max(1, often(own, s))).length });
+        const tally = (text) => ({ missing: sentences.filter((s) => often(text, s) === 0).length, twice: sentences.filter((s) => often(text, s) > most(s)).length });
         const [screen, print, reader] = [app.screen, app.print, app.reader ?? ""].map(tally);
         const readerWords = flat(app.reader).split(" ").length;
         report(label, {
@@ -280,9 +312,9 @@ async function withScripts(name, browser) {
           "the block is gone and one h1 is left": app.h1 === 1,
           "the page stands at its top": app.y === 0,
           [`no console error: ${app.errors.join(" | ").slice(0, 400)}`]: app.errors.length === 0,
-          "the screen says each sentence once": sentences.length > 4 && screen.missing === 0 && screen.twice === 0,
+          "the screen says each sentence once": sentences.length > (isThread(address) ? 0 : 4) && screen.missing === 0 && screen.twice === 0,
           "print says each sentence once": print.missing === 0 && print.twice === 0,
-          "the reader view says no sentence twice": !READABILITY || (reader.twice === 0 && readerWords > 200),
+          "the reader view says no sentence twice": !READABILITY || (reader.twice === 0 && readerWords > (isThread(address) ? 20 : 200)),
         }, `loading screen drawn ${pictures[0].length > 1 ? `${pictures[0].length} times` : "once"}; ${sentences.length} sentences; on the screen ${screen.missing} missing and ${screen.twice} twice, in print ${print.missing} and ${print.twice}; reader view ${READABILITY ? `${readerWords} words, ${reader.missing} sentences left out, ${reader.twice} twice` : "not asked (--readability)"}; console errors ${app.errors.length}`);
       } catch (e) {
         report(label, { [String(e).split("\n")[0]]: false });
@@ -293,15 +325,16 @@ async function withScripts(name, browser) {
 
 /** With the real service worker: what it has kept, and what a second visit with no signal gets. */
 async function noSignal(browser) {
+  const first = WITH[0];
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await context.addInitScript(() => { try { localStorage.setItem("regen-intro-seen", "true"); } catch { /* a page of an error */ } });
   await context.route("**/*", (route) => (mayAsk(route.request()) ? route.continue() : route.abort()));
   const page = await context.newPage();
   const label = "chromium 390 no signal, with the service worker running";
   try {
-    await page.goto(BASE + ARTICLE, { waitUntil: "load" });
+    await page.goto(BASE + first, { waitUntil: "load" });
     await page.waitForFunction(() => navigator.serviceWorker.ready.then((r) => r.active?.state === "activated" && !!navigator.serviceWorker.controller), null, { timeout: 90_000 });
-    await page.goto(BASE + "/learn", { waitUntil: "load" });
+    await page.goto(BASE + (WITHOUT[1] ?? first), { waitUntil: "load" });
     const kept = await page.evaluate(async () => {
       const found = { files: 0, pages: [] };
       for (const name of await caches.keys()) {
@@ -315,11 +348,11 @@ async function noSignal(browser) {
       return found;
     });
     await context.setOffline(true);
-    const answered = await page.goto(BASE + ARTICLE, { timeout: 15_000 }).then((r) => r?.status() ?? 0, (e) => String(e).match(/ERR_\w+/)?.[0] ?? "no answer");
+    const answered = await page.goto(BASE + first, { timeout: 15_000 }).then((r) => r?.status() ?? 0, (e) => String(e).match(/ERR_\w+/)?.[0] ?? "no answer");
     const shown = typeof answered === "number"
       ? await page.evaluate(() => { const w = document.getElementById("__crawler_content__"); return !!w && getComputedStyle(w).display !== "none"; })
       : false;
-    report(label, { "it runs": kept.files > 0, "it keeps no page": kept.pages.length === 0, "no words lie open": !shown }, `${kept.files} files kept, ${kept.pages.length} of them pages; the article with no signal: ${answered}`);
+    report(label, { "it runs": kept.files > 0, "it keeps no page": kept.pages.length === 0, "no words lie open": !shown }, `${kept.files} files kept, ${kept.pages.length} of them pages; ${first} with no signal: ${answered}`);
   } catch (e) {
     report(label, { [String(e).split("\n")[0]]: false });
   } finally {
@@ -327,7 +360,25 @@ async function noSignal(browser) {
   }
 }
 
+/** A post that shows words saved on the page itself keeps the wrapping (server/lib/editedPosts.ts), so it has nothing to look at here. */
+async function leaveOutSavedPosts() {
+  for (const address of WITHOUT.filter((a) => FAMILIES.blog.is.test(a))) {
+    const input = encodeURIComponent(JSON.stringify({ json: { slug: address.split("/").pop() } }));
+    const answer = await fetch(`${BASE}/api/trpc/blog.getOverride?input=${input}`).then((r) => r.json()).catch(() => null);
+    if (!answer?.result?.data?.json) continue;
+    for (const list of [WITHOUT, WITH]) if (list.includes(address)) list.splice(list.indexOf(address), 1);
+    console.log(`– ${address} shows words saved on the page, and keeps the wrapping`);
+  }
+}
+
 console.log(`${BASE}  ${new Date().toISOString()}`);
+if (args.includes("--all")) {
+  const sitemap = await (await fetch(`${BASE}/sitemap.xml`)).text();
+  const listed = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
+  const more = WANTED.flatMap((family) => listed.filter((address) => family.is.test(address)));
+  for (const list of [WITHOUT, WITH]) list.push(...more.filter((address) => !list.includes(address)));
+}
+await leaveOutSavedPosts();
 // Each browser by itself, side by side.
 await Promise.all(ENGINES.map(async (name) => {
   let browser;

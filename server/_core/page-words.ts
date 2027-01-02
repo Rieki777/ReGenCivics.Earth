@@ -40,7 +40,7 @@ const WORDS = "#__crawler_content__";
 // A plain reading page on the body's own green. A wide table scrolls inside
 // its figure and a list of nothing but links is easy to press. Printed words
 // are dark on a white of their own, because a browser can print the green too.
-const STYLE = `<style>${[
+const RULES = [
   `${WORDS}{box-sizing:border-box;max-width:44rem;margin:0 auto;padding:2rem 1.25rem 4rem;color:#e8f5e8;font:400 1.0625rem/1.65 Georgia,"Times New Roman",serif;overflow-wrap:break-word}`,
   `${WORDS} h1{font-size:1.9rem;line-height:1.2;margin:0 0 1rem}`,
   `${WORDS} h2{font-size:1.4rem;line-height:1.3;margin:2rem 0 .5rem}`,
@@ -60,7 +60,18 @@ const STYLE = `<style>${[
   `${WORDS} td,${WORDS} th{padding:.5rem .75rem;border-top:1px solid #7dd87d55;text-align:left;vertical-align:top}`,
   `@media print{${WORDS},${WORDS} a{color:#1a2e1a;background:#fff}}`,
   `html.words-wait ${WORDS}{display:none}`,
-].join("")}</style>`;
+];
+
+// For words that hold a quotation, a small heading, a line across or a picture. The rest do without.
+const MORE = /<(?:blockquote|h4|hr|img)\b/;
+const MORE_RULES = [
+  `${WORDS} blockquote{margin:0 0 1rem;padding-left:1rem;border-left:3px solid #7dd87d}`,
+  `${WORDS} h4{font-weight:700;margin:1.25rem 0 .5rem}`,
+  `${WORDS} hr{margin:1.5rem 0;border-top:1px solid #7dd87d55}`,
+  `${WORDS} img{display:block;max-width:100%;height:auto;margin:0 0 1rem}`,
+];
+
+const styleFor = (words: string) => `<style>${[...RULES, ...(MORE.test(words) ? MORE_RULES : [])].join("")}</style>`;
 
 // Without scripts the app never comes, so its loading screen leaves the room to the words.
 const NO_SCRIPTS = "<noscript><style>#root{display:none}</style></noscript>";
@@ -68,5 +79,24 @@ const FOLD = `<script nonce="{{NONCE}}">document.documentElement.classList.add("
 
 /** The block that stands in front of <div id="root">. `words` is finished HTML, its text already escaped. */
 export function pageWords(words: string): string {
-  return `${STYLE}${NO_SCRIPTS}${FOLD}<div id="__crawler_content__">${keepBraces(words)}</div>`;
+  return `${styleFor(words)}${NO_SCRIPTS}${FOLD}<div id="__crawler_content__">${keepBraces(words)}</div>`;
+}
+
+/** Asks for a page that waits for its words as long as a program does (waitsForWords in server/_core/vite.ts). */
+export const WAIT_FOR_WORDS = "words=wait";
+
+/**
+ * For a page whose words come from the database and were not there in the
+ * moment a browser is given. With scripts the app draws the page and none of
+ * this is looked at. Without them the browser asks once more, by itself, for
+ * the page that waits; on the page that waited, the words the app has for this
+ * and a way to ask again.
+ *
+ * `path` is the page's address without its query.
+ */
+export function wordsNotHere(path: string, { waited }: { waited: boolean }): string {
+  const again = `${keepBraces(escapeHtml(path))}?${WAIT_FOR_WORDS}`;
+  return `<noscript><style>#root{display:none}</style>${
+    waited ? "" : `<meta http-equiv="refresh" content="0;url=${again}">`
+  }<p style="margin:0;padding:2rem 1.25rem;color:#e8f5e8;font:400 1.0625rem/1.65 Georgia,serif">This thread didn't load. <a href="${again}" style="color:#9de89d;text-decoration:underline">Try again</a></p></noscript>`;
 }
