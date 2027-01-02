@@ -63,7 +63,7 @@ export function blogPostWords(slug: string): string | null {
     words = `
     <article>
       <h1>${escapeHtml(post.title)}</h1>
-      <p><time datetime="${escapeHtml(postDateTime(post.date) ?? post.date)}">${escapeHtml(formatPostDate(post.date))}</time> <span>${escapeHtml(post.readTime)}</span> <span>By ${escapeHtml(post.author)}</span></p>
+      <p><time datetime="${escapeHtml(postDateTime(post.date) ?? post.date)}">${escapeHtml(formatPostDate(post.date))}</time><br>${escapeHtml(post.readTime)}<br>By ${escapeHtml(post.author)}</p>
       ${articleParts(post.content)
         .map((part) => (part.type === "component" ? blockWords(part.key, slug) : markdownWords(part.text, ours)))
         .join("\n      ")}

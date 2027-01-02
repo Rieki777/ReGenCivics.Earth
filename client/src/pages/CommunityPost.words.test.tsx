@@ -36,7 +36,10 @@ async function page(post: Post): Promise<HTMLElement> {
       <Route path="/community/post/:id"><CommunityPost /></Route>
     </Router>,
   );
-  return document.getElementById("main-content")!;
+  const shown = document.getElementById("main-content")!.cloneNode(true) as HTMLElement;
+  // Structured data is text in the page's code that nobody sees.
+  for (const script of shown.querySelectorAll("script, style")) script.remove();
+  return shown;
 }
 
 function served(post: Post): HTMLElement {

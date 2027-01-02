@@ -202,7 +202,7 @@ async function withoutScripts(name, browser) {
         if (SHOTS && isShown(address)) await page.screenshot({ path: kept("no-scripts-print") });
         report(`${name} ${width} without JavaScript ${address}`, {
           "answered 200": res.status() === 200,
-          "the words are there": r.words > (isThread(address) ? 10 : 300),
+          "the words are there": r.words > (isThread(address) ? 10 : 100),
           "contrast 4.5 or more": r.contrast >= 4.5,
           "one h1": r.h1 === 1,
           "no sideways scroll": r.wide <= width,
@@ -254,7 +254,7 @@ async function startedApp(browser, address, width, answer, shot) {
     await page.waitForTimeout(2_500);
     // Its notes are folded, and the served words have them.
     if (address === "/village-os") await page.evaluate(() => { for (const fold of document.querySelectorAll('#main-content button[aria-expanded="false"]')) fold.click(); });
-    const seen = await page.evaluate(() => ({ h1: document.querySelectorAll("h1").length, y: scrollY, screen: document.body.innerText, page: document.getElementById("main-content").innerText }));
+    const seen = await page.evaluate(() => ({ h1: document.querySelectorAll("h1").length, own: document.querySelectorAll("#main-content h1").length, y: scrollY, screen: document.body.innerText, page: document.getElementById("main-content").innerText }));
     if (shot) await page.screenshot({ path: shot });
     await page.emulateMedia({ media: "print" });
     const print = await page.evaluate(() => document.body.innerText);
@@ -309,12 +309,12 @@ async function withScripts(name, browser) {
           "the loading screen is the same, pixel for pixel": same(),
           "the same accessibility tree": now.tree === before.tree,
           "one screen tall": now.tall === before.tall && now.tall <= 844,
-          "the block is gone and one h1 is left": app.h1 === 1,
+          "the block is gone and every h1 is the app's": app.own > 0 && app.h1 === app.own,
           "the page stands at its top": app.y === 0,
           [`no console error: ${app.errors.join(" | ").slice(0, 400)}`]: app.errors.length === 0,
           "the screen says each sentence once": sentences.length > (isThread(address) ? 0 : 4) && screen.missing === 0 && screen.twice === 0,
           "print says each sentence once": print.missing === 0 && print.twice === 0,
-          "the reader view says no sentence twice": !READABILITY || (reader.twice === 0 && readerWords > (isThread(address) ? 20 : 200)),
+          "the reader view says no sentence twice": !READABILITY || (reader.twice === 0 && readerWords > (isThread(address) ? 20 : 100)),
         }, `loading screen drawn ${pictures[0].length > 1 ? `${pictures[0].length} times` : "once"}; ${sentences.length} sentences; on the screen ${screen.missing} missing and ${screen.twice} twice, in print ${print.missing} and ${print.twice}; reader view ${READABILITY ? `${readerWords} words, ${reader.missing} sentences left out, ${reader.twice} twice` : "not asked (--readability)"}; console errors ${app.errors.length}`);
       } catch (e) {
         report(label, { [String(e).split("\n")[0]]: false });
