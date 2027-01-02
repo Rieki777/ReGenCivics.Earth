@@ -23,7 +23,7 @@ import path from "node:path";
 // all, and some answer in its place.
 vi.mock("./lib/recordExists", async (importOriginal) => {
   const real = await importOriginal<typeof import("./lib/recordExists")>();
-  return { ...real, recordStanding: vi.fn(real.recordStanding) };
+  return { ...real, recordAnswer: vi.fn(real.recordAnswer) };
 });
 // The page's words and the limit, each the real one behind a spy, for the cases
 // about how long a visitor waits.
@@ -35,13 +35,13 @@ vi.mock("./lib/timeLimit", async (importOriginal) => {
   const real = await importOriginal<typeof import("./lib/timeLimit")>();
   return { ...real, withLimit: vi.fn(real.withLimit) };
 });
-import { recordStanding } from "./lib/recordExists";
+import { recordAnswer } from "./lib/recordExists";
 import { resolveCrawlerContent } from "./_core/crawler-content";
 import { withLimit } from "./lib/timeLimit";
 import { serveStatic } from "./_core/vite";
 import { COOKIE_NAME } from "@shared/const";
 
-const asked = vi.mocked(recordStanding);
+const asked = vi.mocked(recordAnswer);
 const words = vi.mocked(resolveCrawlerContent);
 const limits = vi.mocked(withLimit);
 
@@ -255,7 +255,7 @@ describe("the question itself", () => {
     asked.mockImplementationOnce(async () => {
       await turn();
       if (words.mock.calls.length === 1) seen.push("the record saw the words asked for");
-      return "missing";
+      return { standing: "missing" };
     });
     expect((await get("/watch/999999991", BROWSER)).status).toBe(404);
     expect(seen.sort()).toEqual(["the record saw the words asked for", "the words saw the record asked about"]);
@@ -279,7 +279,7 @@ describe("the question itself", () => {
     expect(there.body).toContain("__crawler_content__");
     expect(there.body).toContain("/season2/hero.jpg");
     expect(there.body).toContain(`<link rel="canonical" href="${SITE}/season2"`);
-    asked.mockResolvedValueOnce("missing");
+    asked.mockResolvedValueOnce({ standing: "missing" });
     const gone = await get("/season2", headers);
     expect(gone.status).toBe(404);
     expect(gone.body).not.toContain("__crawler_content__");

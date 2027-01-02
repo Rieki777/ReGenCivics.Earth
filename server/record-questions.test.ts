@@ -16,9 +16,11 @@ vi.mock("./db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./db")>()),
   getDb: () => made.getDb!(),
 }));
-import { recordStanding } from "./lib/recordExists";
-import { DATABASE_FAMILIES, HOLD_MS, MOST_HELD, MOST_OUT, databaseStanding } from "./lib/recordQuestions";
+import { recordAnswer, recordStanding } from "./lib/recordExists";
+import { DATABASE_FAMILIES, HOLD_MS, MOST_HELD, MOST_OUT, databaseAnswer, type DatabaseFamily } from "./lib/recordQuestions";
 import { RECORDS, addressOf, recordDatabase } from "./test-fixtures/record-database";
+
+const databaseStanding = async (route: DatabaseFamily, name: string) => (await databaseAnswer(route, name)).standing;
 
 let database = recordDatabase();
 /** A number no other question has used. */
@@ -60,6 +62,18 @@ describe("the questions", () => {
       expect(sql).not.toContain("*");
     }
     if (route !== "/profile/:handle") for (const name of Object.values(hidden)) expect(Object.keys(rows)).toContain(name.match(/^c?(\d+)/)?.[1] ?? name);
+  });
+
+  it("gives the name of a public event, tool, play and topic with its standing, and of nothing else", async () => {
+    const names: Record<string, string> = {
+      "/events/:id": "Seed Swap by the River", "/tools/:slug": "Gitcoin", "/plays/:slug": "The Kibbutz Play", "/community/c/:slug": "General Discussion",
+    };
+    for (const { route, real, hidden, madeUp } of RECORDS) {
+      expect(await recordAnswer(addressOf(route, real)), route).toEqual(route in names ? { standing: "exists", name: names[route] } : { standing: "exists" });
+      for (const name of [...Object.values(hidden), madeUp(fresh())]) expect(await recordAnswer(addressOf(route, name)), `${route} ${name}`).toEqual({ standing: "missing" });
+    }
+    expect(await recordAnswer("/events/4")).toEqual({ standing: "exists" }); // cancelled
+    expect(await recordAnswer("/events/5")).toEqual({ standing: "exists", name: "Harvest Supper" }); // over, and still listed
   });
 
   it("holds a project to the page's rule: its application's standing, or one public campaign", async () => {
@@ -133,10 +147,14 @@ describe("the names and the rules are the page's and its query's", () => {
     // When one of these queries changes its filter, the question here has to change with it.
     for (const [file, rules] of Object.entries({
       "server/routes/bounties.ts": ["if (!bounty || isExampleBounty(bounty)) return null;", "z.object({ bountyId: z.number().int().positive() })"],
-      "server/routes/events.ts": ['.where(eq(events.id, input.id))\n        .limit(1);\n      if (!event) throw new TRPCError({ code: "NOT_FOUND"', ".where(eq(events.season, input.season))"],
+      "server/routes/events.ts": ['.where(eq(events.id, input.id))\n        .limit(1);\n      if (!event) throw new TRPCError({ code: "NOT_FOUND"', ".where(eq(events.season, input.season))",
+        // The schedule lists no cancelled event, so no title names one.
+        "? all.filter(e => !isCancelledStatus(e.status))\n        : all.filter(e => !isCancelledStatus(e.status) && e.status !== \"completed\");"],
+      // The forum lists every topic for everybody.
+      "server/routes/forum.ts": ["categories: publicProcedure.query(async () => {", "const categories = await db.listForumCategories();"],
       "server/routes/tools.ts": ["WHERE t.slug = ${input.slug} AND t.status = 'approved'"],
       "server/routes/plays.ts": ["WHERE p.slug = ${input.slug} AND p.status = 'approved'"],
-      "server/db.ts": [": and(eq(forumPosts.id, id), eq(forumPosts.isHidden, false));", "from(forumCategories).where(eq(forumCategories.slug, slug)).limit(1)", "where(eq(users.handle, handle.toLowerCase())).limit(1)"],
+      "server/db.ts": ["const rows = await db.select().from(forumCategories).orderBy(forumCategories.sortOrder);\n  return rows;", ": and(eq(forumPosts.id, id), eq(forumPosts.isHidden, false));", "from(forumCategories).where(eq(forumCategories.slug, slug)).limit(1)", "where(eq(users.handle, handle.toLowerCase())).limit(1)"],
       "server/routes/governance.ts": ["getTenantBySlug: publicProcedure\n    .input(z.object({ slug: z.string().min(2).max(80) }))", "from(governanceTenants).where(eq(governanceTenants.slug, input.slug)).limit(1);\n      if (rows.length === 0) return null;"],
       "server/routes/ship.ts": ['if (!b || b.status !== "completed" || b.homecomingHidden) return null;', "z.object({ slug: z.string().min(4).max(80) })", "and(eq(shipInventoryItems.slug, input.slug), eq(shipInventoryItems.isVisible, true))", "z.object({ slug: z.string().min(1).max(160) })"],
       "server/lib/project-page.ts": ["const appPublic = isPublicProject(app?.status);\n  if (!appPublic && visible.length === 0 && !isSteward) throw notFound();", "if (c.applicationId) applicationId = c.applicationId;", "if (!row) throw notFound();"],
@@ -218,7 +236,7 @@ describe("how long an answer is held", () => {
     const id = String(700_000 + fresh());
     expect(HOLD_MS).toEqual({ missing: 30_000, exists: 600_000 });
     expect(await databaseStanding("/events/:id", id)).toBe("missing");
-    database.rows.set(`events ${id}`, [Number(id)]);
+    database.rows.set(`events ${id}`, [Number(id), "upcoming", "Made a moment ago"]);
     at(29_999);
     expect(await databaseStanding("/events/:id", id)).toBe("missing");
     expect(database.asked).toHaveLength(1);
@@ -229,7 +247,7 @@ describe("how long an answer is held", () => {
 
   it("holds exists ten minutes, counted from the answer", async () => {
     const id = String(700_000 + fresh());
-    database.rows.set(`events ${id}`, [Number(id)]);
+    database.rows.set(`events ${id}`, [Number(id), "upcoming", "Made a moment ago"]);
     expect(await databaseStanding("/events/:id", id)).toBe("exists");
     database.rows.delete(`events ${id}`);
     at(599_999);
