@@ -293,11 +293,10 @@ export default function VillageOs() {
             <header className="grid items-center gap-6 md:grid-cols-[220px_1fr] md:gap-10">
               <VillageSeal />
               <div>
-                <p className="mb-3 text-[13px] font-bold uppercase tracking-[0.2em] text-[#7dd87d]">{VILLAGE_OS_HEAD.name}</p>
+                <p className="mb-3 text-[13px] font-bold uppercase tracking-[0.2em] text-[#7dd87d]">Village OS</p>
                 <h1 className="mb-4 text-4xl font-bold leading-tight text-white md:text-6xl" style={display}>
                   {o.heroTitle}
                 </h1>
-                <p className="mb-3 max-w-2xl text-lg font-semibold leading-relaxed text-white">{VILLAGE_OS_HEAD.line}</p>
                 <p className="max-w-2xl text-lg leading-relaxed text-[#f0ebe3]/90">{o.lede}</p>
                 <a
                   href={AMORA_VILLAGE_URL}
@@ -330,8 +329,8 @@ export default function VillageOs() {
           </AnimatedSection>
 
           <AnimatedSection>
-            <section className="mt-12" aria-label={o.gatesTitle}>
-              <h2 className="mb-4 text-3xl font-bold text-white" style={display}>{o.gatesTitle}</h2>
+            <section className="mt-12" aria-label="Three gates">
+              <h2 className="mb-4 text-3xl font-bold text-white" style={display}>Three gates</h2>
               <div className="grid gap-3">
                 {([o.self, o.hosted, o.custom] as OfferCard[]).map((card) => (
                   <article

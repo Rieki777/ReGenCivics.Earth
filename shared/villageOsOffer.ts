@@ -269,8 +269,6 @@ export const VILLAGE_OS_OFFER = {
    * is in the lede and is not one of the four.
    */
   standardLabel: "Games come standard with:",
-  /** Over the three ways to get it. */
-  gatesTitle: "Three gates",
   standardModules: [
     { name: "Quests", line: "Post work, claim it, submit it, and consent to release recognition." },
     { name: "Gratitude", line: "Recognition sends, lunar cycles, and the value pool distributed at each close." },

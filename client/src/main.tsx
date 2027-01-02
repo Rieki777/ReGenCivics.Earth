@@ -169,14 +169,13 @@ const trpcClient = trpc.createClient({
 
 // ── Crawler prose cleanup ───────────────────────────────────────────────────
 // The server puts each key page's words before #root, for readers that run no
-// scripts. On pages whose words are the page's own (Learn, blog posts, forum
-// posts, /village-os) they stand in the open, folded by a one-line script
-// until this runs (server/_core/page-words.ts). Elsewhere they are an
+// scripts. On the Learn pages they stand in the open, folded by a one-line
+// script until this runs (server/_core/page-words.ts). Elsewhere they are an
 // off-screen, aria-hidden copy (server/_core/crawler-content.ts,
 // scripts/prerender-blog.mjs). The app draws the same words with its own <h1>,
 // so drop the block here: people, printing and a browser's reader view get one
 // text and one outline, and the HTML that programs fetch is unchanged.
-for (const id of ["__crawler_content__", "__words_noscript__", "__prerendered_blog_post__"]) {
+for (const id of ["__crawler_content__", "__prerendered_blog_post__"]) {
   document.getElementById(id)?.remove();
 }
 

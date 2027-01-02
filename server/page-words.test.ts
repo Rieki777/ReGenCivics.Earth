@@ -1,11 +1,10 @@
 /**
- * A page's words in the page itself (ADR-106, server/_core/page-words.ts), on
- * the Learn pages, read over HTTP through the page handler (serveStatic in server/_core/vite.ts).
+ * The Learn pages' words in the page itself (ADR-106, server/_core/page-words.ts),
+ * read over HTTP through the page handler (serveStatic in server/_core/vite.ts).
  *
  * The shell is the site's own client/index.html, so this needs no build. What
  * a browser draws from it is checked by scripts/check-page-words.mjs, and that
  * the words are the page's own by client/src/pages/Learn.words.test.tsx.
- * Blog posts, forum posts and /village-os are in server/open-words.test.ts.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import express from "express";
@@ -23,7 +22,7 @@ vi.mock("./_core/crawler-content", async (importOriginal) => {
   return { ...real, resolveCrawlerContent: vi.fn(real.resolveCrawlerContent) };
 });
 import { resolveCrawlerContent, wrapForInjection, type CrawlerContent } from "./_core/crawler-content";
-import { escapeHtml, pageWords, wordsNotHere } from "./_core/page-words";
+import { escapeHtml, pageWords } from "./_core/page-words";
 import { serveStatic } from "./_core/vite";
 import { COOKIE_NAME } from "@shared/const";
 import { LEARN_ARTICLES } from "@shared/learnContent";
@@ -114,7 +113,7 @@ describe("the block", () => {
     expect(block).toContain('<div id="__crawler_content__"><article>');
     expect(block).not.toMatch(/aria-hidden|hidden=|style="/);
     // The one noscript holds a style and none of the words.
-    expect(block.match(/<noscript[\s\S]*?<\/noscript>/g)).toEqual(['<noscript id="__words_noscript__"><style>#root{display:none}</style></noscript>']);
+    expect(block.match(/<noscript>[\s\S]*?<\/noscript>/g)).toEqual(["<noscript><style>#root{display:none}</style></noscript>"]);
   });
 
   it("has one rule that folds the words, and the rule needs the class the script sets", () => {
@@ -177,10 +176,7 @@ describe("what a browser makes of the served page", () => {
   it("the app takes the block away as it starts, ahead of its first drawing", () => {
     const main = fs.readFileSync(path.join(ROOT, "client/src/main.tsx"), "utf8");
     const taken = main.match(/for \(const id of \[([^\]]*)\]\) \{\s*document\.getElementById\(id\)\?\.remove\(\);/);
-    // Everything on the block that carries an id, in both forms of it: the words, and the noscript that hides the app's root.
-    const ids = [pageWords(""), wordsNotHere("/community/post/1", { waited: false }), wordsNotHere("/community/post/1", { waited: true })].map((html) => Array.from(html.matchAll(/ id="([^"]+)"/g), (m) => m[1]!));
-    expect(ids).toEqual([["__words_noscript__", "__crawler_content__"], ["__words_noscript__"], ["__words_noscript__"]]);
-    for (const id of ids[0]!) expect(taken?.[1]).toContain(`"${id}"`);
+    expect(taken?.[1]).toContain('"__crawler_content__"');
     expect(taken!.index).toBeLessThan(main.indexOf("whenStyled(() =>"));
   });
 
@@ -221,7 +217,7 @@ describe("everything else is served as it was", () => {
     ["the home page", "/", GPTBOT],
     ["the cooperative's page", "/fund", GPTBOT],
     ["the Season page", "/season2", GPTBOT],
-    ["a page for hosts", "/village-os/host", GPTBOT],
+    ["a page for hosts", "/village-os", GPTBOT],
     ["a week's board, which fills the screen itself", "/season2/week/4", GPTBOT],
     ["a page that does not exist", "/zz-not-a-page", GPTBOT],
     ["an article nobody wrote", "/learn/zz-not-here", GPTBOT],

@@ -267,9 +267,7 @@ function buildPostHtml(shell, post) {
     );
 
   // The prerendered article is hidden visually (hydration overwrites
-  // it), but crawlers and LLMs see it before any JS runs. Where the post's own
-  // words go in the open, the server puts them in this one's place
-  // (withBlogWords in server/_core/blog-words.tsx).
+  // it), but crawlers and LLMs see it before any JS runs.
   const article = `
     <noscript>
       <article>

@@ -84,8 +84,8 @@ describe("/village-os", () => {
 
   it("opens with whose Village OS this is and the page's own heading, then the software in one sentence", () => {
     const text = words(villageOsContent(OFF));
-    expect(text).toContain(`<p>${VILLAGE_OS_HEAD.name}</p>`);
-    expect(text).toContain(`<h1>${o.heroTitle}</h1>`);
+    expect(text).toContain(`<h1>${VILLAGE_OS_HEAD.name}: ${o.heroTitle}</h1>`);
+    expect(text).toContain("<h1>Village OS by ReGen Civics: ");
     expect(text).toMatch(/<\/h1>\s*<p>Free and open source software for running a village: a land project, a co-op, a community of any size\.<\/p>/);
     expect(text).toContain(`<p>${VILLAGE_OS_HEAD.line}</p>`);
     // The first time the words say Village OS, they say whose.
@@ -104,9 +104,8 @@ describe("/village-os", () => {
       const notes = state === "on" ? servedLines(card.lines) : servedLinesWithoutCode(card.lines);
       expect(notes.length, card.title).toBeGreaterThan(0);
       for (const line of notes) expect(text, line).toContain(`<li>${escapeHtml(line)}</li>`);
-      // And no other note: the last list of the door, under its links, is exactly those.
-      const door = text.slice(text.indexOf(`<h3>${escapeHtml(card.title)}</h3>`)).split("</section>")[0]!;
-      const listed = door.split("<ul>").at(-1)!;
+      // And no other note: the card's list is exactly those.
+      const listed = text.slice(text.indexOf(`<h3>${escapeHtml(card.title)}</h3>`)).match(/<ul>(.*?)<\/ul>/s)?.[1] ?? "";
       expect(listed.split("<li>").length - 1, card.title).toBe(notes.length);
     }
     expect(text).toContain(`<strong>${o.self.tag}.</strong>`);
