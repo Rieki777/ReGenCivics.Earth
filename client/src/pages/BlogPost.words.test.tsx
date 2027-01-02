@@ -88,6 +88,10 @@ describe.each(blogPosts.map((post) => post.slug))("/blog/%s", (slug) => {
     expect(parts.length).toBeGreaterThan(5);
     expect(parts.filter((part) => !kept.includes(part))).toEqual([]);
     expect(links(article).filter((href) => !links(words).includes(href))).toEqual([]);
+
+    // And each as what it is there. The title is the one h1, so a large heading of the article is an h2.
+    const kinds = (root: ParentNode) => Array.from(root.querySelectorAll("h1, h2, h3, h4, li, blockquote, th, td"), (e) => [e.tagName, tight(e.textContent).replace(/^(\d)(?=[A-Z])/, "")]);
+    expect(kinds(words).slice(1)).toEqual(kinds(article).map(([tag, said]) => [tag === "H1" ? "H2" : tag, said]));
   });
 
   it("has one h1, the page's title, no name of a block left standing, and no dress", async () => {
@@ -95,6 +99,8 @@ describe.each(blogPosts.map((post) => post.slug))("/blog/%s", (slug) => {
     expect(Array.from(words.querySelectorAll("h1"), (h) => flat(h.textContent))).toEqual([flat((await page(slug)).querySelector("h1")!.textContent)]);
     expect(words.textContent).not.toMatch(/\[[A-Z_]{4,}\]/);
     expect(words.querySelectorAll("[class], [style], [id], svg, button, div")).toHaveLength(0);
+    // Two links side by side are two words.
+    expect(blogPostWords(slug)).not.toContain("</a><a");
     for (const picture of words.querySelectorAll("img")) expect(picture.getAttribute("loading")).toBe("lazy");
   });
 });

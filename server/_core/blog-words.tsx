@@ -32,13 +32,14 @@ const UNDRESSED: sanitizeHtml.IOptions = {
   nonTextTags: ["svg", "script", "style"],
 };
 
-/** A box that holds words and no other box is a paragraph, and two labels side by side are two words. */
+/** A box that holds words and no other box is a paragraph, and two labels or two links side by side are two words. */
 function undressed(html: string): string {
   const paragraphs = html
     .replace(/<div[^>]*>((?:[^<]|<\/?(?:span|strong|em|br)\b[^>]*>)*)<\/div>/g, "<p>$1</p>")
     // The number in a circle, which the list says itself.
     .replace(/<span[^>]*>\d+<\/span>/g, "")
-    .replace(/<\/span>\s*(?=<span)/g, "</span> ");
+    .replace(/<\/span>\s*(?=<span)/g, "</span> ")
+    .replace(/<\/a>(?=<a\b)/g, "</a> ");
   return sanitizeHtml(paragraphs, UNDRESSED).replace(/<p>\s*<\/p>/g, "").replace(/<table>[\s\S]*?<\/table>/g, "<figure>$&</figure>");
 }
 

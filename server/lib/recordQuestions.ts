@@ -231,6 +231,12 @@ async function ask(route: DatabaseFamily, question: Question, address: string): 
   }
 }
 
+/** For a record that was changed a moment ago: the next visitor's question is asked anew. */
+export function forgetStanding(route: DatabaseFamily, name: string): void {
+  const question = DATABASE_FAMILIES[route](name);
+  if (question) held.delete(`${route} ${question.key}`);
+}
+
 /** The standing of the record `name` in one family: as held, as being asked, or asked now. */
 export async function databaseStanding(route: DatabaseFamily, name: string): Promise<RecordStanding> {
   const question = DATABASE_FAMILIES[route](name);

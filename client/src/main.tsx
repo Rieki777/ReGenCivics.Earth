@@ -176,7 +176,7 @@ const trpcClient = trpc.createClient({
 // scripts/prerender-blog.mjs). The app draws the same words with its own <h1>,
 // so drop the block here: people, printing and a browser's reader view get one
 // text and one outline, and the HTML that programs fetch is unchanged.
-for (const id of ["__crawler_content__", "__prerendered_blog_post__"]) {
+for (const id of ["__crawler_content__", "__words_noscript__", "__prerendered_blog_post__"]) {
   document.getElementById(id)?.remove();
 }
 

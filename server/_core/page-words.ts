@@ -73,8 +73,11 @@ const MORE_RULES = [
 
 const styleFor = (words: string) => `<style>${[...RULES, ...(MORE.test(words) ? MORE_RULES : [])].join("")}</style>`;
 
-// Without scripts the app never comes, so its loading screen leaves the room to the words.
-const NO_SCRIPTS = "<noscript><style>#root{display:none}</style></noscript>";
+// Without scripts the app never comes, so its loading screen leaves the room to
+// the words. The id is for client/src/main.tsx, which takes this away with the
+// words: a page somebody saved shows what the app had drawn.
+const NO_ROOT = '<noscript id="__words_noscript__"><style>#root{display:none}</style>';
+const NO_SCRIPTS = `${NO_ROOT}</noscript>`;
 const FOLD = `<script nonce="{{NONCE}}">document.documentElement.classList.add("words-wait")</script>`;
 
 /** The block that stands in front of <div id="root">. `words` is finished HTML, its text already escaped. */
@@ -89,14 +92,16 @@ export const WAIT_FOR_WORDS = "words=wait";
  * For a page whose words come from the database and were not there in the
  * moment a browser is given. With scripts the app draws the page and none of
  * this is looked at. Without them the browser asks once more, by itself, for
- * the page that waits; on the page that waited, the words the app has for this
- * and a way to ask again.
+ * the page that waits, and until that is there the page says that the thread is
+ * on its way. On the page that waited: the words the app has for a thread that
+ * did not come, and a way to ask again.
  *
  * `path` is the page's address without its query.
  */
 export function wordsNotHere(path: string, { waited }: { waited: boolean }): string {
   const again = `${keepBraces(escapeHtml(path))}?${WAIT_FOR_WORDS}`;
-  return `<noscript><style>#root{display:none}</style>${
-    waited ? "" : `<meta http-equiv="refresh" content="0;url=${again}">`
-  }<p style="margin:0;padding:2rem 1.25rem;color:#e8f5e8;font:400 1.0625rem/1.65 Georgia,serif">This thread didn't load. <a href="${again}" style="color:#9de89d;text-decoration:underline">Try again</a></p></noscript>`;
+  const [refresh, line, press] = waited
+    ? ["", "This thread didn't load.", "Try again"]
+    : [`<meta http-equiv="refresh" content="0;url=${again}">`, "This thread is on its way.", "Open it"];
+  return `${NO_ROOT}${refresh}<p style="margin:0;padding:2rem 1.25rem;color:#e8f5e8;font:400 1.0625rem/1.65 Georgia,serif">${line} <a href="${again}" style="color:#9de89d;text-decoration:underline">${press}</a></p></noscript>`;
 }

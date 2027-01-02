@@ -16,6 +16,7 @@ import { logPictureFailure } from "../lib/pictureFailure";
 import { linkPreview } from "../lib/linkPreview";
 import { maybePostVideoSummary } from "../lib/videoSummary";
 import { pingIndexNow } from "../lib/indexnow";
+import { forgetForumPost } from "../lib/forgetForumPost";
 import { isAdminRole } from "@shared/adminRole";
 import { getOrCreateTeamUserId, LAND_PROJECTS_CATEGORY_SLUG, landProjectTeamAttribution } from "../lib/team-user";
 import {
@@ -653,6 +654,7 @@ export const forumRouter = router({
       const updateData: any = { title: cleanTitle, content: cleanContent };
       if (input.generatedImageUrl !== undefined) updateData.generatedImageUrl = input.generatedImageUrl;
       await db.updateForumPost(input.id, updateData);
+      forgetForumPost(input.id);
       // Re-parse mentions; only handles new to this post notify (unique key
       // in forum_mentions makes the re-parse idempotent).
       handleForumPostEdited({
@@ -675,6 +677,7 @@ export const forumRouter = router({
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Not authorized' });
       }
       await db.deleteForumPost(input.id);
+      forgetForumPost(input.id);
       return { success: true };
     }),
 
@@ -695,6 +698,7 @@ export const forumRouter = router({
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Not authorized to delete this reply' });
       }
       await db.deleteForumReply(input.id);
+      forgetForumPost(reply.postId);
       return { success: true };
     }),
 
@@ -1199,6 +1203,8 @@ export const moderationRouter = router({
     }))
     .mutation(async ({ input }) => {
       await db.setForumHidden(input.target, input.id, input.hidden);
+      const postId = input.target === "post" ? input.id : (await db.getForumReply(input.id))?.postId;
+      if (postId) forgetForumPost(postId);
       return { ok: true };
     }),
 

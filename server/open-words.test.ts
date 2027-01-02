@@ -35,6 +35,8 @@ const forum = vi.hoisted(() => ({
   /** Posts whose words were saved on the page. */
   edited: [] as string[],
   editsFail: false,
+  /** How often a post was read for its words. */
+  read: 0,
 }));
 const posts = forum.posts as Record<number, Post>;
 
@@ -47,13 +49,27 @@ vi.mock("./db", async (importOriginal) => {
     ...(await importOriginal<typeof import("./db")>()),
     // What the forum's own functions give for a visitor who is no admin.
     getForumPostSnapshot: async (id: number) => {
+      forum.read += 1;
+      // Read as it stands now, and answered later.
+      const post = visible(id);
       await new Promise((done) => setTimeout(done, forum.takes));
       if (forum.gone) throw Object.assign(new Error("gone"), { code: "ECONNRESET" });
-      const post = visible(id);
       return post ? { id, title: post.title, content: post.content, authorId: 1, categoryId: 1, createdAt: new Date(0) } : null;
     },
     listForumReplies: async (id: number) =>
-      (posts[id]?.replies ?? []).filter((r) => !r.hidden).map((r, i) => ({ id: i, postId: id, authorId: 2, content: r.content, createdAt: new Date(0) })),
+      (posts[id]?.replies ?? []).map((r, i) => ({ ...r, id: id * 1_000 + i, postId: id, authorId: 2, createdAt: new Date(0) })).filter((r) => !r.hidden),
+    // What the forum's own buttons change.
+    isUserBanned: async () => false,
+    isForumModerator: async () => false,
+    getForumPost: async (id: number) => (posts[id] ? { id, authorId: 1 } : null),
+    getForumReply: async (id: number) => ({ id, postId: Math.floor(id / 1_000), authorId: 2 }),
+    setForumHidden: async (target: "post" | "reply", id: number, hidden: boolean) => {
+      const at = target === "post" ? posts[id]! : posts[Math.floor(id / 1_000)]!.replies![id % 1_000]!;
+      at.hidden = hidden;
+    },
+    updateForumPost: async (id: number, data: { title: string; content: string }) => void Object.assign(posts[id]!, data),
+    deleteForumPost: async (id: number) => void delete posts[id],
+    deleteForumReply: async (id: number) => void posts[Math.floor(id / 1_000)]!.replies!.splice(id % 1_000, 1),
     getUsersByIds: async () => ({ 1: { id: 1, name: "Ana Ribeiro" }, 2: { id: 2, name: "Kai Moana" } }),
     listForumCategories: async () => [{ id: 1, name: "General", slug: "general" }],
     // The real questions, answered at the driver's edge.
@@ -73,8 +89,10 @@ vi.mock("./db", async (importOriginal) => {
 });
 import { serveStatic } from "./_core/vite";
 import { blogPostWords } from "./_core/blog-words";
+import { getForumPostContent } from "./_core/crawler-content";
 import { keepBraces } from "./_core/page-words";
 import { forgetEditedPosts } from "./lib/editedPosts";
+import { forumRouter, moderationRouter } from "./routes/forum";
 // @ts-expect-error plain .mjs module, typed loosely on purpose
 import { buildPostHtml, loadPosts } from "../scripts/prerender-blog.mjs";
 // @ts-expect-error plain .mjs module, typed loosely on purpose
@@ -128,7 +146,7 @@ const made = (post: Post): string => {
 };
 
 beforeEach(() => {
-  Object.assign(forum, { takes: 0, gone: false, edited: [], editsFail: false });
+  Object.assign(forum, { takes: 0, gone: false, edited: [], editsFail: false, read: 0 });
   forgetEditedPosts();
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -300,13 +318,13 @@ describe("a thread", () => {
       expect(b.status).toBe(404);
       expect(a.body).not.toMatch(/nobody sees/);
       expect(inTheOpen(a.body)).toBe(false);
-      expect(a.body).not.toContain("didn't load");
+      expect(a.body).not.toMatch(/didn't load|on its way/);
       expect(a.body).toBe(b.body);
     }
     // Somebody signed in is not judged, and gets no words of it either.
     const signedIn = await get(hidden, SESSION);
     expect(signedIn.status).toBe(200);
-    expect(signedIn.body).not.toMatch(/nobody sees|didn't load/);
+    expect(signedIn.body).not.toMatch(/nobody sees|didn't load|on its way/);
   });
 
   it("is read by the questions that leave out what a moderator has hidden", () => {
@@ -343,10 +361,107 @@ describe("a thread", () => {
   });
 });
 
+describe("a text of any shape", () => {
+  const COLUMNS = 500, ROWS = 1_000;
+  const TABLE = `|${"a|".repeat(COLUMNS)}\n|${"-|".repeat(COLUMNS)}\n${"b\n".repeat(ROWS)}`;
+  const REFERENCES = `[a]: /${"b".repeat(5_000)}\n\n${"[a] ".repeat(1_200)}`;
+
+  it("a table with many columns and short rows has the cells that were written in it", async () => {
+    const block = blockOf((await get(made({ ...PLAIN, content: TABLE }))).body);
+    expect([count(block, "<th>"), count(block, "<td>")]).toEqual([COLUMNS, ROWS]);
+    expect(block).toContain("bring beans.");
+    expect(block.length).toBeLessThan(TABLE.length * 20);
+  }, 30_000);
+
+  it("one address used many times is served as it was written", async () => {
+    const block = blockOf((await get(made({ ...PLAIN, content: REFERENCES }))).body);
+    expect(block).toContain("<p>[a]: /bbb");
+    expect(block).toContain("bring beans.");
+    expect(block.length).toBeLessThan(REFERENCES.length * 2);
+  }, 30_000);
+
+  it("a reply with lists in lists, far down, stands beside the post and the other replies", async () => {
+    const deep = `${"+ ".repeat(1_500)}a`;
+    const document: Document = new JSDOM((await get(made({ ...PLAIN, replies: [{ content: deep }, { content: "We'll bring beans." }] }))).body).window.document;
+    expect(document.title).toContain(PLAIN.title);
+    const replies = [...document.querySelectorAll("#__crawler_content__ section")];
+    expect(replies.map((r) => r.querySelector("p:last-child")!.textContent)).toEqual([deep, "We'll bring beans."]);
+    expect(document.querySelector("#__crawler_content__")!.textContent).toContain("We gather seeds from every bed.");
+  }, 30_000);
+});
+
+describe("a thread's words in memory", () => {
+  const ADMIN = { user: { id: 9, role: "admin", name: "Admin" }, req: { headers: {} }, res: {} } as never;
+  const [forumAs, moderationAs] = [forumRouter.createCaller(ADMIN), moderationRouter.createCaller(ADMIN)];
+  it("are drawn once for everybody who asks at the same time, and then held", async () => {
+    forum.takes = 100;
+    const address = made(PLAIN);
+    const answers = await Promise.all(Array.from({ length: 8 }, () => get(address)));
+    for (const { body } of answers) expect(body).toBe(answers[0]!.body);
+    expect(inTheOpen(answers[0]!.body)).toBe(true);
+    await get(address);
+    expect(forum.read).toBe(1);
+  });
+
+  it("leave their place to no address without a post, and a question that failed is asked again", async () => {
+    made(PLAIN);
+    const here = n;
+    await getForumPostContent(here);
+    await Promise.all(Array.from({ length: 600 }, (_, i) => getForumPostContent(5_000_000 + i)));
+    forum.read = 0;
+    expect((await getForumPostContent(here))?.words).toContain("bring beans.");
+    expect(forum.read).toBe(0);
+
+    made(PLAIN);
+    forum.gone = true;
+    expect(await getForumPostContent(n)).toBeNull();
+    forum.gone = false;
+    expect((await getForumPostContent(n))?.words).toContain("bring beans.");
+  });
+
+  it("follow the forum's own buttons: hidden, put back, edited and removed", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {}); // the letters to followers, which have no database here
+    const address = made({ ...PLAIN, replies: [{ content: "A first reply." }, { content: "A second reply." }] });
+    const id = n;
+    const now = async () => {
+      const { status, body } = await get(address);
+      return { status, said: [PLAIN.title, "New words.", "A first reply.", "A second reply."].filter((part) => body.includes(part)) };
+    };
+    const whole = { status: 200, said: [PLAIN.title, "A first reply.", "A second reply."] };
+    expect(await now()).toEqual(whole);
+    await moderationAs.setHidden({ target: "reply", id: id * 1_000, hidden: true });
+    expect(await now()).toEqual({ status: 200, said: [PLAIN.title, "A second reply."] });
+    await moderationAs.setHidden({ target: "reply", id: id * 1_000, hidden: false });
+    expect(await now()).toEqual(whole);
+    await forumAs.deleteReply({ id: id * 1_000 + 1 });
+    expect(await now()).toEqual({ status: 200, said: [PLAIN.title, "A first reply."] });
+    await forumAs.updatePost({ id, title: PLAIN.title, content: "New words." });
+    expect(await now()).toEqual({ status: 200, said: [PLAIN.title, "New words.", "A first reply."] });
+    await moderationAs.setHidden({ target: "post", id, hidden: true });
+    expect(await now()).toEqual({ status: 404, said: [] });
+    await moderationAs.setHidden({ target: "post", id, hidden: false });
+    expect((await now()).status).toBe(200);
+    await forumAs.deletePost({ id });
+    expect(await now()).toEqual({ status: 404, said: [] });
+  });
+
+  it("are not kept when the post changed while they were being read", async () => {
+    forum.takes = 100;
+    made({ ...PLAIN });
+    const early = getForumPostContent(n);
+    await moderationAs.setHidden({ target: "post", id: n, hidden: true });
+    expect((await early)?.words).toContain("bring beans.");
+    forum.read = 0;
+    expect(await getForumPostContent(n)).toBeNull();
+    expect(forum.read).toBe(1);
+  });
+});
+
 describe("a thread whose words are not at hand", () => {
   const LINE = "This thread didn't load.";
+  const ON_ITS_WAY = "This thread is on its way.";
   const again = (address: string) => `<meta http-equiv="refresh" content="0;url=${address}?words=wait">`;
-  const noScripts = (html: string) => html.match(/<noscript><style>#root\{display:none\}<\/style>([\s\S]*?)<\/noscript>/)?.[1] ?? "";
+  const noScripts = (html: string) => html.match(/<noscript id="__words_noscript__"><style>#root\{display:none\}<\/style>([\s\S]*?)<\/noscript>/)?.[1] ?? "";
 
   it("a browser has the page at once, and one without scripts is sent to the page that waits", async () => {
     forum.takes = 600;
@@ -356,7 +471,10 @@ describe("a thread whose words are not at hand", () => {
     expect(inTheOpen(first.body)).toBe(false);
     // All of it stands where a browser that runs scripts looks at nothing.
     expect(noScripts(first.body)).toContain(again(address));
-    expect(first.body.replace(/<noscript>[\s\S]*?<\/noscript>/g, "")).not.toMatch(/http-equiv="refresh"|didn't load/);
+    expect(noScripts(first.body)).toContain(ON_ITS_WAY);
+    expect(noScripts(first.body)).toContain(`<a href="${address}?words=wait"`);
+    expect(first.body).not.toContain(LINE);
+    expect(first.body.replace(/<noscript[\s\S]*?<\/noscript>/g, "")).not.toMatch(/http-equiv="refresh"|on its way/);
     const second = await get(`${address}?words=wait`, CHROME);
     expect(inTheOpen(second.body)).toBe(true);
     expect(second.body).toContain("We'll bring beans.");
@@ -368,7 +486,7 @@ describe("a thread whose words are not at hand", () => {
     forum.takes = 600;
     const { body } = await get(made(PLAIN));
     expect(inTheOpen(body)).toBe(true);
-    expect(body).not.toMatch(/words=wait|didn't load/);
+    expect(body).not.toMatch(/words=wait|didn't load|on its way/);
   });
 
   it("when none come at all the page says so, offers to ask again, and sends nobody round in a circle", async () => {
@@ -377,6 +495,7 @@ describe("a thread whose words are not at hand", () => {
     const { status, body } = await get(`${address}?words=wait`, CHROME);
     expect(status).toBe(200);
     expect(noScripts(body)).toContain(LINE);
+    expect(body).not.toContain(ON_ITS_WAY);
     expect(noScripts(body)).toContain(`<a href="${address}?words=wait"`);
     expect(body).not.toContain('http-equiv="refresh"');
   });
@@ -384,7 +503,7 @@ describe("a thread whose words are not at hand", () => {
   it("says none of it to somebody signed in, with the switch off, or on another page", async () => {
     forum.takes = 400;
     const quiet = [await get(made(PLAIN), SESSION), await getOff(made(PLAIN), CHROME), await get("/newsletter", CHROME)];
-    for (const { body } of quiet) expect(body).not.toMatch(/words=wait|didn't load/);
+    for (const { body } of quiet) expect(body).not.toMatch(/words=wait|didn't load|on its way/);
   });
 
   it("the line is the one the page itself has for a thread that did not come", () => {

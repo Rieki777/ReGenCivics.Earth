@@ -847,12 +847,38 @@ function getLearnContent(slug: string): CrawlerContent | null {
 // ── Forum posts: DB-driven, cached ──────────────────────────────────────────
 const FORUM_CACHE_TTL_MS = 10 * 60 * 1000;
 const FORUM_CACHE_MAX = 500;
-const forumCache = new Map<number, { at: number; value: CrawlerContent | null }>();
+const forumCache = new Map<number, { at: number; value: CrawlerContent }>();
+/** Posts being read and drawn now. Everybody who asks meanwhile gets the same answer. */
+const forumDrawing = new Map<number, Promise<CrawlerContent | null>>();
 
 export async function getForumPostContent(id: number): Promise<CrawlerContent | null> {
   const cached = forumCache.get(id);
   if (cached && Date.now() - cached.at < FORUM_CACHE_TTL_MS) return cached.value;
+  const running = forumDrawing.get(id);
+  if (running) return running;
 
+  const drawing = drawForumPost(id);
+  forumDrawing.set(id, drawing);
+  const value = await drawing;
+  // A post that was forgotten meanwhile (forgetForumWords) is not kept.
+  if (forumDrawing.get(id) !== drawing) return value;
+  forumDrawing.delete(id);
+  // Only a post that is there takes a place.
+  if (value) {
+    forumCache.delete(id);
+    if (forumCache.size >= FORUM_CACHE_MAX) forumCache.delete(forumCache.keys().next().value!);
+    forumCache.set(id, { at: Date.now(), value });
+  }
+  return value;
+}
+
+/** The next visitor to this post gets its words as they are then (server/lib/forgetForumPost.ts). */
+export function forgetForumWords(id: number): void {
+  forumCache.delete(id);
+  forumDrawing.delete(id);
+}
+
+async function drawForumPost(id: number): Promise<CrawlerContent | null> {
   let value: CrawlerContent | null = null;
   try {
     const post = await db.getForumPostSnapshot(id);
@@ -918,13 +944,6 @@ export async function getForumPostContent(id: number): Promise<CrawlerContent | 
     console.warn(`[crawler-content] forum post ${id} render failed:`, (err as Error)?.message);
     value = null;
   }
-
-  // Simple bounded cache: evict oldest entry when full.
-  if (forumCache.size >= FORUM_CACHE_MAX) {
-    const oldest = forumCache.keys().next().value;
-    if (oldest !== undefined) forumCache.delete(oldest);
-  }
-  forumCache.set(id, { at: Date.now(), value });
   return value;
 }
 

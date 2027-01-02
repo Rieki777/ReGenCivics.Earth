@@ -29,7 +29,22 @@ const components: Components = {
 };
 
 const ALLOWED = [...BARE, "h1", "br", "hr", "pre", "table", "a", "img"];
-const PLUGINS = [remarkGfm];
+
+type Part = { type: string; children?: Part[]; align?: readonly unknown[] | null };
+
+/** A row of a table holds the cells that were written in it, as far as the header goes. Nothing is filled up. */
+const cellsAsWritten = () => (tree: unknown) => {
+  const parts = [tree as Part];
+  for (const part of parts) {
+    if (part.type === "table" && part.align) {
+      for (const row of part.children ?? []) row.children?.splice(part.align.length);
+      part.align = null;
+    }
+    for (const child of part.children ?? []) parts.push(child);
+  }
+};
+
+const PLUGINS = [remarkGfm, cellsAsWritten];
 
 export type LinkAndPicture = Required<Pick<Components, "a" | "img">>;
 

@@ -158,6 +158,18 @@ describe.each(POSTS)("%s", (_name, post) => {
     expect(leading.filter((href) => !addresses(words).includes(href))).toEqual([]);
   });
 
+  it("serves each heading, item, quotation and cell as what it is on the page", async () => {
+    const shown = await page(post);
+    for (const box of shown.querySelectorAll(".forum-markdown .aspect-video")) box.remove();
+    const words = served(post);
+    // The thread's own list and heading, which the page draws in its own way.
+    words.querySelector("article > ul.links:first-child")!.remove();
+    for (const heading of words.querySelectorAll("article > h2")) if (heading.textContent!.startsWith("Replies (")) heading.remove();
+    const kinds = (root: ParentNode) => Array.from(root.querySelectorAll("h1, h2, h3, h4, h5, h6, li, blockquote, th, td"), (e) => [e.tagName, flat(e.textContent)]);
+    // The title is the one h1, so a large heading of a member's is an h2.
+    expect(kinds(words).filter(([tag]) => tag !== "H1")).toEqual(written(shown).flatMap(kinds).map(([tag, text]) => [tag === "H1" ? "H2" : tag, text]));
+  });
+
   it("carries the page's labels, and one h1", async () => {
     const shown = await page(post);
     const words = served(post);
@@ -192,6 +204,30 @@ describe("what a member writes", () => {
     const films = [...words.querySelectorAll('a[href*="youtu"], a[href*="vimeo"]')].slice(0, 3);
     expect(films.map((a) => a.textContent)).toEqual(["Watch our swap", "YouTube", "Vimeo"]);
   });
+
+  const links = (content: string) => Array.from(served({ title: "T", authorName: "Ana", content, replies: [] }).querySelectorAll("a[rel]"), (a) => [a.getAttribute("href"), a.textContent]);
+
+  it.each([
+    ["https://other.example/youtu.be/aaaaaaaaaaa", null],
+    ["https://youtu.be.other.example/youtu.be/aaaaaaaaaaa", null],
+    ["https://youtube.com@other.example/youtu.be/aaaaaaaaaaa", null],
+    ["https://other.example/?vimeo.com/76979871", null],
+    ["https://m.youtube.com/watch?v=dQw4w9WgXcQ", "YouTube"],
+    ["https://player.vimeo.com/video/76979871", "Vimeo"],
+    ["https://www.loom.com/share/0123456789abcdef", "Loom"],
+    ["https://regen.wistia.com/medias/abc123", "Wistia"],
+    ["https://example.org/our-swap.mp4", "Video"],
+  ])("%s goes by the name of a film service only when it leads there", (address, name) => {
+    expect(links(address)).toEqual([[address, name ?? address]]);
+  });
+
+  it("an address of ours that reads like a film's keeps the words it was given", () => {
+    expect(links("[httpx/vimeo.com/76979871](httpx/vimeo.com/76979871)")).toEqual([["httpx/vimeo.com/76979871", "httpx/vimeo.com/76979871"]]);
+  });
+
+  it("a link around a picture, or around nothing, is left out, and one around marked words stays", () => {
+    expect(links("[![pic](https://example.org/x.png)](https://example.org) [](https://example.org) [**bold**](https://example.org/b)")).toEqual([["https://example.org/b", "bold"]]);
+  });
 });
 
 describe("a long thread", () => {
@@ -212,5 +248,17 @@ describe("a long thread", () => {
     expect(new Set(paragraphs)).toEqual(new Set(["A paragraph of the post."]));
     expect(paragraphs.join("").length).toBeLessThan(POST_TEXT_SERVED);
     expect(words.textContent).not.toContain("The last one.");
+  });
+
+  it("stops at a whole word of a very long paragraph, so an address leads where it was meant to or is not there", () => {
+    const text = (content: string) => served({ title: "Long", authorName: "Ana", content, replies: [] });
+    const address = "https://example.community/rules";
+    const cut = text(`${"a ".repeat(POST_TEXT_SERVED / 2 - 10)}${address} more words`);
+    expect(cut.querySelectorAll("a[rel]")).toHaveLength(0);
+    expect(flat(cut.querySelectorAll("article > p")[1]!.textContent)).toBe("a ".repeat(POST_TEXT_SERVED / 2 - 10).trim());
+    // The word that ends where the limit stands is whole.
+    const whole = text(`${"a ".repeat((POST_TEXT_SERVED - address.length - 1) / 2)}${address} more words`);
+    expect(whole.querySelector("a[rel]")!.getAttribute("href")).toBe(address);
+    expect(whole.textContent).not.toContain("more words");
   });
 });

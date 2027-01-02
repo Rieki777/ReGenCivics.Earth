@@ -87,11 +87,13 @@ const WITH = WANTED.flatMap((family) => family.looked);
  * is: what stands in front of the site answers a request that names a browser
  * and is sent by something else with a page of its own. On a local http address
  * the order to ask for everything over https is left out, which WebKit follows
- * for localhost too and then finds no stylesheet.
+ * for localhost too and then finds no stylesheet. Chromium leaves out of such a
+ * question that it opens a page, and the server gives a browser its first
+ * answer by that line (waitsForWords in server/_core/vite.ts), so it is put in.
  */
 async function ask(route) {
   if (LIVE) return route.continue();
-  const res = await route.fetch();
+  const res = await route.fetch({ headers: { ...route.request().headers(), "sec-fetch-mode": "navigate" } });
   const headers = passedOn(res.headers());
   if (headers["content-security-policy"]) headers["content-security-policy"] = headers["content-security-policy"].replace(/;?\s*upgrade-insecure-requests/, "");
   const given = { status: res.status(), headers, body: await res.text() };
