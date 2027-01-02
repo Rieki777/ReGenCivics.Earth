@@ -9,6 +9,7 @@ import { Calendar, PenLine, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { mockData } from "./trpc-stub";
 import { joinLandingHtml } from "../server/lib/joinRedirect";
+import { forumPostWords } from "../server/_core/forum-words";
 import { learnArticleWords } from "../server/_core/learn-words";
 import { pageWords } from "../server/_core/page-words";
 import { getLearnArticle } from "@shared/learnContent";
@@ -5475,6 +5476,21 @@ export const STORIES: Record<string, Story> = {
     title: "A Learn article without JavaScript: the words the server sends, with a table",
     theme: "dark",
     render: () => <PageWords words={learnArticleWords(getLearnArticle("how-to-start-an-ecovillage")!)} />,
+  },
+  "forum-words-no-scripts": {
+    title: "A thread without JavaScript: a quotation, a table, code, a long address and a reply",
+    theme: "dark",
+    render: () => (
+      <PageWords
+        words={forumPostWords({
+          title: "Seed swap at Hill Farm this spring",
+          authorName: "Ana Ribeiro",
+          category: { name: "General", slug: "general" },
+          content: `We gather seeds from **every bed** this autumn.\n\n> Bring what you saved and take what you need.\n\n| Seed | Beds | Who keeps it |\n| - | - | - |\n| Squash | 4 | Kai |\n| Beans | 9 | Ana |\n\n#### Labels\n\n\`\`\`\nname, bed, the year it was saved, and who saved it, all on one line of the label\n\`\`\`\n\n---\n\nWhat we did last year: https://example.org/${"seed-swap-".repeat(12)}`,
+          replies: [{ authorName: "Kai Moana", isOp: false, content: "We'll bring squash and bean seeds.\n\n1. from the lower beds\n2. from the barn" }],
+        })}
+      />
+    ),
   },
   "up-signin-wait": {
     title: "United Planet: the same wait, in its own sign-in dialog",

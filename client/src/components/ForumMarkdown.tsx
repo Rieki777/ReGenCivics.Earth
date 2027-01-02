@@ -11,7 +11,7 @@ import { useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { Components } from 'react-markdown';
-import { sanitizeForClient } from '@/utils/sanitize';
+import { forumMarkdown, safeForumHref } from '@/utils/forumText';
 import VideoEmbed, { parseVideoUrl } from '@/components/VideoEmbed';
 
 function flattenChildText(children: any): string {
@@ -46,18 +46,7 @@ const markdownComponents: Components = {
     <p className="mb-3 last:mb-0 leading-relaxed">{children}</p>
   ),
   a: ({ href, children }) => {
-    // URL protocol validation: only allow http/https/mailto, block javascript: and data: etc.
-    let safeHref: string | undefined = href;
-    if (href) {
-      try {
-        const parsed = new URL(href, typeof window !== 'undefined' ? window.location.href : 'https://regencivics.earth');
-        if (!['http:', 'https:', 'mailto:'].includes(parsed.protocol)) {
-          safeHref = '#';
-        }
-      } catch {
-        safeHref = '#';
-      }
-    }
+    const safeHref = safeForumHref(href);
 
     // Video embed: if the URL is a recognised video source, render the
     // VideoEmbed component inline instead of a plain link. If the link text
@@ -163,39 +152,14 @@ interface ForumMarkdownProps {
   className?: string;
 }
 
-/**
- * Convert bare URLs to markdown links so they render as clickable links.
- * Skips URLs already inside a markdown link [text](url) or angle-bracket <url>.
- *
- * Uses a capture-group approach instead of a negative lookbehind because
- * lookbehind (?<! ... ) was not supported in Safari until 16.4 (March 2023)
- * and throws a SyntaxError at module-evaluation time on earlier iOS versions,
- * which white-screens the forum for those users.
- */
-function linkifyBareUrls(text: string): string {
-  // Capture the character before each URL. If it is "](" or "<" the URL
-  // is already inside a link construct, so re-emit it unchanged.
-  return text.replace(
-    /(]\(|<)?(https?:\/\/[^\s\)\]>]+)/g,
-    (_, prefix, url) => {
-      if (prefix) return prefix + url;
-      return `[${url}](${url})`;
-    }
-  );
-}
-
 export function ForumMarkdown({ content, className = '' }: ForumMarkdownProps) {
   // Parsing is the expensive part. Reusing the same element until the text
   // changes lets React skip it when the parent re-renders for other reasons.
-  const rendered = useMemo(() => {
-    const sanitized = sanitizeForClient(content);
-    const processed = linkifyBareUrls(sanitized);
-    return (
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-        {processed}
-      </ReactMarkdown>
-    );
-  }, [content]);
+  const rendered = useMemo(() => (
+    <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+      {forumMarkdown(content)}
+    </ReactMarkdown>
+  ), [content]);
   return (
     <div className={`forum-markdown ${className}`}>
       {rendered}

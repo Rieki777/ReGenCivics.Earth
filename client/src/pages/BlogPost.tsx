@@ -12,8 +12,6 @@ import AutoplayVideo from '@/components/AutoplayVideo';
 import { SEO } from '@/components/SEO';
 import { JsonLD, schemas } from '@/components/JsonLD';
 import { getBlogPost, blogPosts } from '@/data/blogPosts';
-import { FoodProductionInfographic } from '@/components/FoodProductionInfographic';
-import { AnimalPopulationInfographic } from '@/components/AnimalPopulationInfographic';
 import { BackButton } from "@/components/BackButton";
 import { renderInlineMarkdown } from "@/components/BlogInlineMarkdown";
 import { RelatedContent, relatedContentMap } from "@/components/RelatedContent";
@@ -24,30 +22,13 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { BlurImage } from "@/components/BlurImage";
 import { ShareButton } from "@/components/ShareButton";
-import { NineFormsOfCapital, FraudWarningCallout, ClaimSeedsCTA } from "@/components/blog/SeedsContributionBlocks";
-import { ShipQuestSteps, ShipArticleCTA, ShipPullQuote } from "@/components/blog/ShipArticleBlocks";
-import { WatchTgsCurrie, WatchTgsHamant, SteeringEmotions, ArticleQuestCTA } from "@/components/blog/PlaysArticleBlocks";
+import { SPECIAL_MARKERS, articleParts } from "@/components/blog/articleParts";
 import { useThrottledScroll } from "@/hooks/useThrottledScroll";
 import { extractYoutubeVideoId } from "@shared/youtubeVideoId";
 import { pictureSet } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { formatPostDate, postDateTime } from "@/lib/postDate";
 import { POST_PICTURE_DRAWN } from "@shared/firstPictures";
-
-const SPECIAL_MARKERS: Record<string, React.ReactElement> = {
-  '[FOOD_PRODUCTION_INFOGRAPHIC]': <FoodProductionInfographic />,
-  '[ANIMAL_POPULATION_INFOGRAPHIC]': <AnimalPopulationInfographic />,
-  '[CLAIM_SEEDS_BUTTON]': <ClaimSeedsCTA />,
-  '[NINE_FORMS_OF_CAPITAL]': <NineFormsOfCapital />,
-  '[FRAUD_WARNING]': <FraudWarningCallout />,
-  '[SHIP_QUEST_STEPS]': <ShipQuestSteps />,
-  '[SHIP_PULLQUOTE]': <ShipPullQuote />,
-  '[SHIP_CTA]': <ShipArticleCTA />,
-  '[WATCH_TGS_CURRIE]': <WatchTgsCurrie />,
-  '[WATCH_TGS_HAMANT]': <WatchTgsHamant />,
-  '[STEERING_EMOTIONS]': <SteeringEmotions />,
-  '[PLAY_QUEST_CTA]': <ArticleQuestCTA />,
-};
 
 // Module level on purpose: built inside the render, these were new component
 // types every time, so each re-render unmounted and remounted the whole article.
@@ -76,42 +57,9 @@ const REMARK_PLUGINS = [remarkGfm];
 
 /** The article text. Memoized on its content, because parsing the markdown is the page's most expensive render. */
 const ArticleBody = React.memo(function ArticleBody({ content }: { content: string }) {
-  const hasMarkers = Object.keys(SPECIAL_MARKERS).some(
-    marker => content.includes(marker)
-  );
-
-  if (!hasMarkers) {
-    // No special markers: render entire content as one block (preserves list numbering)
-    return (
-      <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={MD_COMPONENTS}>
-        {content}
-      </ReactMarkdown>
-    );
-  }
-
-  // Has special markers: accumulate consecutive non-marker paragraphs into
-  // a single markdown chunk so that multi-item numbered lists stay in one
-  // <ol> and increment correctly.
-  const paragraphs = content.split('\n\n');
-  const segments: Array<{ type: 'markdown'; text: string } | { type: 'component'; key: string }> = [];
-
-  for (const para of paragraphs) {
-    const trimmed = para.trim();
-    if (SPECIAL_MARKERS[trimmed] !== undefined) {
-      segments.push({ type: 'component', key: trimmed });
-    } else {
-      const last = segments[segments.length - 1];
-      if (last && last.type === 'markdown') {
-        last.text += '\n\n' + para;
-      } else {
-        segments.push({ type: 'markdown', text: para });
-      }
-    }
-  }
-
   return (
     <>
-      {segments.map((seg, i) => {
+      {articleParts(content).map((seg, i) => {
         if (seg.type === 'component') {
           return <React.Fragment key={i}>{SPECIAL_MARKERS[seg.key]}</React.Fragment>;
         }

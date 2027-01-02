@@ -8,8 +8,8 @@
  * its two switches, opens every folded note so all of its words are on the
  * screen, and holds the served words to it:
  *
- *   - every sentence the server serves is a sentence the page shows, apart
- *     from the three lines that name the software and the offer;
+ *   - every sentence the server serves is a sentence the page shows, in the
+ *     page's order and no more often;
  *   - every link the server serves is a link the page shows, and the four that
  *     point into the repository are served only when the page shows them;
  *   - every amount the page states is in the served words, and no other;
@@ -109,9 +109,6 @@ const STATES: [string, Flags][] = [
 /** The four addresses the code link switch opens. */
 const REPO_LINKS = [VILLAGE_OS_SETUP_PROMPT_URL, VILLAGE_OS_STARTER_KIT_URL, VILLAGE_OS_GUIDE_URL, VILLAGE_OS_REPO_URL];
 
-/** The three lines the server adds to name the software and the offer. They are the module's own. */
-const NAMING_LINES = [`${VILLAGE_OS_HEAD.name}: ${o.heroTitle}`, VILLAGE_OS_HEAD.line, o.title];
-
 const flat = (text: string) => text.replace(/\s+/g, " ").trim();
 
 /** The page as a signed-out visitor can read it: drawn, with every folded note opened. */
@@ -161,7 +158,15 @@ describe.each(STATES)("/village-os served words against the page, with %s", (_st
     const served = servedWords(flags);
     expect(served.pieces.length).toBeGreaterThan(30);
     const added = served.pieces.filter((piece) => !onPage(page.text, piece));
-    expect(added).toEqual(NAMING_LINES);
+    expect(added).toEqual([]);
+    // Each stands after the one before it, so a repeat or a shuffle finds no place.
+    let at = 0;
+    for (const piece of served.pieces) {
+      const words = page.text.indexOf(piece, at) < 0 ? piece.replace(/\.$/, "") : piece;
+      const found = page.text.indexOf(words, at);
+      expect(found, piece).toBeGreaterThanOrEqual(at);
+      at = found + words.length;
+    }
   });
 
   it("serves no link the page does not show, and follows the code link switch", async () => {
@@ -250,7 +255,7 @@ describe("/village-os served words and the weekly calls", () => {
       expect(served.text).not.toContain(WEEKLY);
       expect(served.text).not.toContain(o.circle.paused);
       expect(served.text).not.toMatch(/each week|weekly|join the call|on pause/i);
-      expect(served.pieces.filter((piece) => !onPage(page.text, piece))).toEqual(NAMING_LINES);
+      expect(served.pieces.filter((piece) => !onPage(page.text, piece))).toEqual([]);
       cleanup();
     }
   });

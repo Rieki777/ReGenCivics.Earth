@@ -101,6 +101,9 @@ const platformLabels: Partial<Record<VideoSource['type'], string>> = {
   loom: 'Loom',
 };
 
+/** The word in the corner of a film's box. A post's words on the server lead to the film by it (server/_core/forum-words.tsx). */
+export const filmPlace = (type: VideoSource['type']): string => platformLabels[type] ?? 'Video';
+
 /** "vimeo.com/76979871": what to call a film nobody gave a title. */
 function addressOf(url: string): string {
   try {
@@ -187,7 +190,7 @@ function Film({ url, title, className = '' }: VideoEmbedProps) {
           onPress={() => setIsPlaying(true)}
         >
           {!video.thumbnailUrl && <span className="mt-3 line-clamp-2 max-w-[85%] break-words text-center text-sm font-semibold text-white">{which}</span>}
-          <span className="absolute bottom-3 left-3 rounded bg-black/60 px-2 py-1 text-xs text-white">{platform ?? 'Video'}</span>
+          <span className="absolute bottom-3 left-3 rounded bg-black/60 px-2 py-1 text-xs text-white">{filmPlace(video.type)}</span>
         </FilmButton>
       )}
     </div>

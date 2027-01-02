@@ -11,7 +11,8 @@ import { fileURLToPath } from "url";
 import { createServer as createViteServer } from "vite";
 import viteConfig from "../../vite.config";
 import { resolveCrawlerContent, wrapForInjection, type CrawlerContent } from "./crawler-content";
-import { escapeHtml, keepBraces, keepJsonBraces, pageWords, pageWordsOn } from "./page-words";
+import { blogPostWords, withBlogWords } from "./blog-words";
+import { escapeHtml, keepBraces, keepJsonBraces, pageWords, pageWordsOn, WAIT_FOR_WORDS, wordsNotHere } from "./page-words";
 import { isCoreErrand, isCoreHost, isCorePage, getCorePageContent } from "./core-crawler";
 import { applyUpShell, getUpPageContent, UP_OG_IMAGE, withoutShellJsonLd } from "./up-crawler";
 import { upUpgradeShare } from "../lib/upUpgradeShare";
@@ -20,6 +21,7 @@ import { upFirstPaintHtml } from "./up-first-paint";
 import { withFirstSign } from "./first-sign";
 import { isReader } from "./readers";
 import { withLimit } from "../lib/timeLimit";
+import { postIsEdited } from "../lib/editedPosts";
 import { recordAnswer, type RecordAnswer } from "../lib/recordExists";
 import { pageHead } from "../lib/pageHead";
 import { hubFirstPaintHeadScript, hubFirstPaintHtml, startAppAfterFirstPaint } from "./hub-first-paint";
@@ -222,9 +224,20 @@ function lowPriorityScripts(html: string): string {
  * one who asks. A program waits, but not for a database that has gone, and so
  * does whatever doesn't say that it is a browser opening a page: a link
  * preview without a name would lose the page's title.
+ *
+ * A browser that runs no scripts has nothing to draw the page with. The page it
+ * is given without words sends it on to the one that waits (wordsNotHere in
+ * page-words.ts), so nobody else waits for it.
  */
-const waitsForWords = (req: { headers: Request["headers"] }): number =>
-  req.headers["sec-fetch-mode"] === "navigate" && !isReader(String(req.headers["user-agent"] ?? "")) ? 100 : 4_000;
+const isBrowser = (req: { headers: Request["headers"] }): boolean =>
+  req.headers["sec-fetch-mode"] === "navigate" && !isReader(String(req.headers["user-agent"] ?? ""));
+const asksToWait = (req: { originalUrl: string }): boolean => req.originalUrl.split("?")[1] === WAIT_FOR_WORDS;
+const waitsForWords = (req: { headers: Request["headers"]; originalUrl: string }): number =>
+  isBrowser(req) && !asksToWait(req) ? 100 : 4_000;
+
+/** Somebody signed in, as far as a page can tell before anybody is asked. */
+const hasSessionCookie = (req: { headers: Request["headers"] }): boolean =>
+  new RegExp(`(?:^|;\\s*)${COOKIE_NAME}=`).test(String(req.headers.cookie ?? ""));
 
 /**
  * `buildDir` is for tests. server/not-found-serving.test.ts points it at a
@@ -472,7 +485,7 @@ export function serveStatic(app: Express, buildDir?: string) {
   //
   // The blog is the hub's. On United Planet's host a post is no page, and on
   // the church's the handler below leads to its address here.
-  app.get(/^\/blog\/([a-z0-9-]+)\/?$/i, (req, res, next) => {
+  app.get(/^\/blog\/([a-z0-9-]+)\/?$/i, async (req, res, next) => {
     if (isUpHostname(req.headers.host) || isCoreHost(req.headers.host)) return next();
     const slug = req.params[0];
     const filePath = path.resolve(distPath, "blog", slug, "index.html");
@@ -488,6 +501,18 @@ export function serveStatic(app: Express, buildDir?: string) {
       }
     }
     if (!html) return next();
+
+    // The post's own words in the open, for a visitor without a session, as the
+    // handler below does it. A post that shows words saved on the page keeps
+    // its file as it is, and so does one nobody has an answer about in time.
+    if (pageWordsOn() && !hasSessionCookie(req)) {
+      try {
+        const words = blogPostWords(slug);
+        if (words && (await withLimit(waitsForWords(req), () => postIsEdited(slug))) === false) html = withBlogWords(html, words);
+      } catch {
+        // The file as it is.
+      }
+    }
 
     const nonce = (res.locals.nonce as string) || "";
     res.setHeader("Content-Type", "text/html; charset=utf-8");
@@ -593,7 +618,7 @@ export function serveStatic(app: Express, buildDir?: string) {
     // in the app's table. As an address it is a page that does not exist, and
     // it says so in its status line like any other.
     const notFoundScreen = upPath === null && reqPath === "/404";
-    const hasSession = new RegExp(`(?:^|;\\s*)${COOKIE_NAME}=`).test(String(_req.headers.cookie ?? ""));
+    const hasSession = hasSessionCookie(_req);
     // A record is judged for a visitor without a session: somebody signed in
     // may open what others cannot see. The question is asked below, where the
     // hub's words are, so it is never about a page of United Planet's or the
@@ -755,9 +780,13 @@ export function serveStatic(app: Express, buildDir?: string) {
     // Words that are the page's own go in the open, for a visitor without a
     // session (ADR-106, page-words.ts). A browser that runs scripts folds them
     // until the app takes them away. PAGE_WORDS=off brings the wrapping back.
-    const open = crawlerContent?.words && hub && !isNotFound && !hasSession && !isBareRoute(reqPath) && pageWordsOn()
+    const inTheOpen = hub && !isNotFound && !hasSession && !isBareRoute(reqPath) && pageWordsOn();
+    const open = crawlerContent?.words && inTheOpen
       ? { ...crawlerContent, bodyHtml: pageWords(crawlerContent.words) }
-      : crawlerContent;
+      // A thread's words that were not there in time, for a browser that runs no scripts.
+      : !crawlerContent && forumMatch && inTheOpen && isBrowser(_req)
+        ? { bodyHtml: wordsNotHere(reqPath, { waited: asksToWait(_req) }) }
+        : crawlerContent;
     const withContent = open ? injectCrawlerContent(withSign, open) : withSign;
 
     // Per-request CSP nonce substitution. Same applyNonce helper used
