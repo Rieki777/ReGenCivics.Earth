@@ -88,7 +88,7 @@ vi.mock("./db", async (importOriginal) => {
   };
 });
 import { serveStatic } from "./_core/vite";
-import { MARKS_DRAWN } from "./_core/forum-words";
+import { MARKS_DRAWN } from "../client/src/utils/forumText";
 import { blogPostWords } from "./_core/blog-words";
 import { getForumPostContent } from "./_core/crawler-content";
 import { keepBraces } from "./_core/page-words";

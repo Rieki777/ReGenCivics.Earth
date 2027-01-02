@@ -32,6 +32,26 @@ export function forumMarkdown(content: string): string {
   return linkifyBareUrls(sanitizeForClient(content));
 }
 
+/** A text is drawn with up to this many markdown marks in it, and with lists and quotes opened this deep inside each other. */
+export const MARKS_DRAWN = 2_000;
+export const NESTED_DRAWN = 50;
+const MARK = /[*_~`[\]<>|&]/g;
+/** What stands before a line's first word: spaces, quote marks, bullets and numbers. */
+const OPENING = /^(?:[ \t]|>|[-+*](?=[ \t])|\d{1,9}[.)](?=[ \t]))+/gm;
+const OPENER = />|[-+*]|\d+/g;
+
+/** No list goes deeper than its line's bullets and quote marks, or than one level for two spaces. */
+const nested = (opening: string): number => {
+  const openers = opening.match(OPENER)?.length ?? 0;
+  return openers && Math.max(openers, opening.replace(/\t/g, "    ").length / 2);
+};
+
+/** Whether a text is drawn from its markdown. One with more in it reads as it was written, on the page and in the served words. */
+export function drawnFromMarkdown(content: string): boolean {
+  if ((content.match(MARK)?.length ?? 0) > MARKS_DRAWN) return false;
+  return (content.match(OPENING) ?? []).every((opening) => nested(opening) <= NESTED_DRAWN);
+}
+
 /** URL protocol validation: only http, https and mailto lead anywhere; javascript:, data: and the rest become "#". */
 export function safeForumHref(href: string | undefined): string | undefined {
   if (!href) return href;

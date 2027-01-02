@@ -11,7 +11,8 @@ import { useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { Components } from 'react-markdown';
-import { forumMarkdown, safeForumHref } from '@/utils/forumText';
+import { drawnFromMarkdown, forumMarkdown, safeForumHref } from '@/utils/forumText';
+import { decodeEntities } from '@/utils/sanitize';
 import VideoEmbed, { parseVideoUrl } from '@/components/VideoEmbed';
 
 function flattenChildText(children: any): string {
@@ -147,6 +148,21 @@ const markdownComponents: Components = {
   ),
 };
 
+/** A table up to this many cells is filled up to its header's width. A larger one holds the cells that were written in it. */
+const CELLS_FILLED = 2_000;
+type Part = { type: string; children?: Part[]; align?: readonly unknown[] | null };
+const tablesAsWritten = () => (tree: unknown) => {
+  const parts = [tree as Part];
+  for (const part of parts) {
+    if (part.type === 'table' && part.align && part.align.length * (part.children?.length ?? 0) > CELLS_FILLED) {
+      for (const row of part.children ?? []) row.children?.splice(part.align.length);
+      part.align = null;
+    }
+    for (const child of part.children ?? []) parts.push(child);
+  }
+};
+const PLUGINS = [remarkGfm, tablesAsWritten];
+
 interface ForumMarkdownProps {
   content: string;
   className?: string;
@@ -155,11 +171,13 @@ interface ForumMarkdownProps {
 export function ForumMarkdown({ content, className = '' }: ForumMarkdownProps) {
   // Parsing is the expensive part. Reusing the same element until the text
   // changes lets React skip it when the parent re-renders for other reasons.
-  const rendered = useMemo(() => (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+  const rendered = useMemo(() => (drawnFromMarkdown(content) ? (
+    <ReactMarkdown remarkPlugins={PLUGINS} components={markdownComponents}>
       {forumMarkdown(content)}
     </ReactMarkdown>
-  ), [content]);
+  ) : (
+    <p className="leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{decodeEntities(content)}</p>
+  )), [content]);
   return (
     <div className={`forum-markdown ${className}`}>
       {rendered}

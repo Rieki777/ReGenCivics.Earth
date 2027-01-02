@@ -16,7 +16,7 @@
 import type { ReactNode } from "react";
 import type { ExtraProps } from "react-markdown";
 import { filmPlace, parseVideoUrl } from "../../client/src/components/VideoEmbed";
-import { forumMarkdown, safeForumHref } from "../../client/src/utils/forumText";
+import { drawnFromMarkdown, forumMarkdown, safeForumHref } from "../../client/src/utils/forumText";
 import { decodeEntities } from "../../client/src/utils/sanitize";
 import { markdownWords, type LinkAndPicture } from "./markdown-words";
 import { escapeHtml } from "./page-words";
@@ -66,14 +66,10 @@ const membersText: LinkAndPicture = {
 /** The HTML of a text is at most this many times as long as the text, and a little. */
 const MOST_PER_CHARACTER = 20;
 
-/** A text is drawn with up to this many markdown marks in it. One with more is served as it was written. */
-export const MARKS_DRAWN = 2_000;
-const MARK = /[*_~`[\]<>|&]/g;
-
 /** One text, drawn by itself. */
 function written(content: string): string {
   try {
-    if ((content.match(MARK)?.length ?? 0) > MARKS_DRAWN) throw new Error("as it was written");
+    if (!drawnFromMarkdown(content)) throw new Error("as it was written");
     const html = markdownWords(forumMarkdown(content), membersText);
     if (html.length <= content.length * MOST_PER_CHARACTER + 1_000) return html;
   } catch {
