@@ -15,8 +15,9 @@
  *
  * The question about an event, a tool, a play and a forum topic reads the name
  * in the same SELECT, for the page's title (server/lib/pageHead.ts). The name
- * comes back only with a record the site lists for everybody. Nothing else of
- * a record leaves this file, and a hidden one leaves none of its name.
+ * comes back only with a record the site lists for everybody at the time of the
+ * question, and is held as long as that answer (HOLD_MS). Nothing else of a
+ * record leaves this file.
  */
 import { and, eq, exists, sql } from "drizzle-orm";
 import {

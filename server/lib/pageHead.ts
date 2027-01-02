@@ -80,12 +80,18 @@ function shortName(name: string, room: number): string {
   return `${(end * 2 >= start.length ? start.slice(0, end) : start).replace(/[\s,.;:|/&\p{Pd}]+$/u, "")}…`;
 }
 
-/** The family's head with the record's own name in the title. Its description stays the family's. */
+/** A character that prints, and is more than the ellipsis a cut leaves. */
+const PRINTS = /[^\s…\p{Default_Ignorable_Code_Point}]/u;
+
+/**
+ * The family's head with the record's own name in the title, when the name has
+ * something to read in it. Its description stays the family's.
+ */
 function withName(route: string, head: PageHead | undefined, name: string | undefined): PageHead | null {
   if (!head) return null;
   const after = AFTER_THE_NAME[route];
   const short = name && after ? shortName(name, LONGEST_TITLE - after.length) : "";
-  return short ? { ...head, title: `${short}${after}` } : head;
+  return PRINTS.test(short) ? { ...head, title: `${short}${after}` } : head;
 }
 
 const FAMILIES = [...new Set([...Object.keys(NAMED), ...Object.keys(RECORD_HEADS)])].map(

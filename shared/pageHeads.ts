@@ -106,10 +106,11 @@ export const PAGE_HEADS: Readonly<Record<string, PageHead>> = {
  * writes it. An event, a tool, a play and a forum topic that are public answer
  * with their own name in the title (server/lib/pageHead.ts), and with this
  * title when the database gives no answer in time. Every other family answers
- * with these words, and the page sets the record's name once it has loaded.
- * The name of a cancelled event, or of a record that is not public, is never
- * given. Where the code knows the name, server/lib/pageHead.ts gives that in
- * place of these.
+ * with these words, and most of their pages set the record's name once loaded.
+ * The name of a cancelled event, or of a record that is not public, is not read
+ * into an answer. One hidden a moment ago can keep its name for the ten minutes
+ * its answer is held. Where the code knows the name, server/lib/pageHead.ts
+ * gives that in place of these.
  */
 export const RECORD_HEADS: Readonly<Record<string, PageHead>> = {
   "/bounties/:id": { title: "A bounty: ReGen Civics", description: WHAT_A_BOUNTY_IS },

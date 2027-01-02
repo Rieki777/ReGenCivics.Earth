@@ -217,8 +217,14 @@ describe.each(NAMED)("$route", (family) => {
     expect(title(await get(recordNamed(family, "&amp;".repeat(room)), CRAWLER))).toBe(`${"&".repeat(room)}${after}`);
   });
 
-  it("keeps the family's title when a name is empty", async () => {
-    for (const empty of ["", "  ", "\u202E"]) expect(title(await get(recordNamed(family, empty), CRAWLER))).toBe(ofTheFamily.title);
+  it("keeps the family's title when a name has nothing to read in it", async () => {
+    // A zero-width space, and marks alone that are cut down to the ellipsis.
+    const unseen = String.fromCharCode(0x200b);
+    for (const empty of ["", "  ", "\u202E", unseen, `${unseen} ${unseen}`, "-".repeat(60), "&amp;".repeat(60)]) {
+      expect(title(await get(recordNamed(family, empty), CRAWLER)), JSON.stringify(empty)).toBe(ofTheFamily.title);
+    }
+    // A short name of marks prints, and its page shows it.
+    expect(title(await get(recordNamed(family, "?!"), CRAWLER))).toBe(`?!${after}`);
   });
 
   it("keeps the family's title with no database, one that fails and one that is late", async () => {
