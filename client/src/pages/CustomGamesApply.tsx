@@ -31,6 +31,7 @@ import { trpc } from "@/lib/trpc";
 import { analytics } from "@/lib/analytics";
 import { companionBool } from "@shared/companions";
 import { BLUEPRINT_VERSION, type BlueprintDraft } from "@shared/customGameBlueprint";
+import { CUSTOM_GAME_PAYMENTS_IN_WORDS, CUSTOM_GAME_PRICE } from "@shared/customGamePrice";
 import { VILLAGE_OS_OFFER, VILLAGE_OS_PATH } from "@shared/villageOsOffer";
 import { ArrowRight, CheckCircle2, Loader2, Sprout } from "lucide-react";
 
@@ -317,7 +318,7 @@ const SECTIONS: Array<{ title: string; intro?: string; fields: FieldDef[] }> = [
         hintLink: { href: VILLAGE_OS_PATH, text: VILLAGE_OS_OFFER.board.link },
       },
       { key: "timelineHopes", label: "When are you hoping to be live?", kind: "text" },
-      { key: "budgetConfirmed", label: "I understand a custom game is a $20,000 build, paid in milestones: half at kickoff, a quarter at first playable draft, a quarter at handoff.", kind: "checkbox", required: true },
+      { key: "budgetConfirmed", label: `I understand a custom game is a ${CUSTOM_GAME_PRICE} build, paid in milestones: ${CUSTOM_GAME_PAYMENTS_IN_WORDS}.`, kind: "checkbox", required: true },
       { key: "referralSource", label: "How did you find us?", kind: "text" },
     ],
   },
@@ -356,7 +357,7 @@ const SYLVA_FIELD_KEYS = SECTIONS.flatMap((s) => s.fields.map((f) => f.key));
 /** Trusted grounding so Sylva can answer product questions with real facts. */
 const SYLVA_CONTEXT = [
   "This is the Custom Games application on regencivics.earth. A land project gets its own coordination game: a web app on their domain, in their brand, holding their data, guiding their personas through paths.",
-  "Facts you can share if asked: the build costs $20,000, paid in milestones (50% kickoff, 25% first playable draft, 25% handoff). They own the finished game completely: code, data, keys, no subscription required.",
+  `Facts you can share if asked: the build costs ${CUSTOM_GAME_PRICE}, paid in milestones (${CUSTOM_GAME_PAYMENTS_IN_WORDS}). They own the finished game completely: code, data, keys, no subscription required.`,
   "Delivery takes 3 to 6 months depending on their team's availability; a firm estimate comes at contract. Hosting by our team goes through Village OS at regencivics.earth/village-os: each season we cover the hosting of 13 villages, the 13 most active, and this season accepted Season 2 projects can ask. Asking is not a promise of a place. There is no monthly hosting price, so never quote one.",
   "Village OS itself is free and open source, and anybody can take the code today and run their own village without us: no application, no waiting, no payment. The code, the setup guide and the starter kit are at regencivics.earth/village-os. Say so when somebody can't pay for a build, or would rather build it themselves.",
   "After they submit: we review, then an intro call, then they receive their Blueprint doc, the rendered design of their game, and from there contract and kickoff.",

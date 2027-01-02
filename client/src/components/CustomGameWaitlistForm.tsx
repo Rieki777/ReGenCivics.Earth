@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { analytics } from "@/lib/analytics";
+import { CUSTOM_GAME_PRICE } from "@shared/customGamePrice";
 
 interface FormState {
   fullName: string;
@@ -247,7 +248,7 @@ export function CustomGameWaitlistForm({ onClose }: { onClose?: () => void }) {
           className="mt-1 accent-[#7dd87d] flex-shrink-0"
         />
         <span className="text-white/70 text-sm leading-relaxed group-hover:text-white/90 transition-colors">
-          I understand a Custom Land Game build is $20,000 USD, and I'm ready to have a conversation about it. *
+          I understand a Custom Land Game build is {CUSTOM_GAME_PRICE} USD, and I'm ready to have a conversation about it. *
         </span>
       </label>
 

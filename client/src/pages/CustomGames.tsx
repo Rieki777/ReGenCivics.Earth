@@ -44,6 +44,13 @@ import { StickyThumbCta } from "@/components/StickyThumbCta";
 import { SEO } from "@/components/SEO";
 import { JsonLD, schemas } from "@/components/JsonLD";
 import { ORG_REF } from "@shared/entities";
+import {
+  CUSTOM_GAME_PAYMENTS,
+  CUSTOM_GAME_PAYMENTS_LINE,
+  CUSTOM_GAME_PRICE,
+  CUSTOM_GAME_PRICE_BUYS,
+  CUSTOM_GAME_PRICE_NUMBER,
+} from "@shared/customGamePrice";
 import { CustomGameWaitlistForm } from "@/components/CustomGameWaitlistForm";
 import { PageWrapper } from "@/components/PageWrapper";
 import { analytics } from "@/lib/analytics";
@@ -428,10 +435,10 @@ const serviceSchema = {
   areaServed: "Worldwide",
   offers: {
     "@type": "Offer",
-    price: "20000",
+    price: CUSTOM_GAME_PRICE_NUMBER,
     priceCurrency: "USD",
     description:
-      "Fully owned, self-hosted coordination game. Milestone payments: 50% at kickoff, 25% at first draft, 25% at handoff. Optional retainers after handoff, from $2,000 per month.",
+      `Fully owned, self-hosted coordination game. Milestone payments: ${CUSTOM_GAME_PAYMENTS_LINE}. Optional retainers after handoff, from $2,000 per month.`,
   },
 };
 
@@ -448,7 +455,7 @@ export default function CustomGames() {
       <div className="min-h-screen bg-gradient-to-b from-[#0d2818] via-[#1a472a] to-[#0d2818]">
         <SEO
           title="Custom Games for Land Projects | ReGen Civics"
-          description="Get a complete coordination game for your land project: persona paths, quests, community currency, governance, and money transparency. Built on the same foundation as Amora, owned 100% by you. $20,000, delivered in 3 to 6 months."
+          description={`Get a complete coordination game for your land project: persona paths, quests, community currency, governance, and money transparency. Built on the same foundation as Amora, owned 100% by you. ${CUSTOM_GAME_PRICE}, delivered in 3 to 6 months.`}
           keywords="custom coordination game, land project software, community governance tools, ecovillage onboarding, community currency, regenerative community platform"
         />
         <JsonLD data={serviceSchema} />
@@ -829,7 +836,7 @@ export default function CustomGames() {
                   You own it. <span className="italic text-[#d4a574]">All of it.</span>
                 </h2>
                 <p className="text-white/80 text-lg leading-relaxed mb-8 max-w-2xl">
-                  The $20,000 buys the whole thing. When we hand your game off,
+                  The {CUSTOM_GAME_PRICE} buys the whole thing. When we hand your game off,
                   it's yours the way your land is yours.
                 </p>
 
@@ -911,18 +918,11 @@ export default function CustomGames() {
 
             <div className="rounded-3xl border border-[#7dd87d]/30 bg-[#7dd87d]/5 p-8 md:p-10 text-center">
               <div className="text-5xl md:text-6xl font-bold text-[#7dd87d] mb-2" style={display}>
-                $20,000
+                {CUSTOM_GAME_PRICE}
               </div>
-              <p className="text-white/75 mb-8">
-                Your complete game, fully owned, self-hosted, delivered in 3 to
-                6 months.
-              </p>
+              <p className="text-white/75 mb-8">{CUSTOM_GAME_PRICE_BUYS}</p>
               <div className="grid grid-cols-3 gap-3 max-w-md mx-auto">
-                {[
-                  { pct: "50%", label: "at kickoff" },
-                  { pct: "25%", label: "at first draft" },
-                  { pct: "25%", label: "at handoff" },
-                ].map((m) => (
+                {CUSTOM_GAME_PAYMENTS.map((m) => (
                   <div key={m.label} className="rounded-xl border border-[#7dd87d]/20 bg-[#0d2818]/50 py-4 px-2">
                     <div className="text-2xl font-bold text-white" style={display}>
                       {m.pct}

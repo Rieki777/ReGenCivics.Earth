@@ -20,6 +20,7 @@
  * submits on its own.
  */
 
+import { CUSTOM_GAME_PAYMENTS_IN_WORDS, CUSTOM_GAME_PRICE } from "./customGamePrice";
 import type { VoiceGender } from "./voices";
 
 // ── Persona display metadata (client-safe) ───────────────────────────────────
@@ -360,7 +361,7 @@ export const COMPANION_FORMS: Record<CompanionFormId, CompanionFormConfig> = {
     title: "Design your game",
     entryLabel: "Design your game with Sylva",
     completion:
-      "You are ready to review once you have a real picture across the whole design: who they are and their role, the project's name, place, and land situation, the vision in their own words, which personas apply, how coordination works today and what hurts most, what the game must accomplish, their currency name, their guide's name and voice, who will admin and how many hours a week the team has, their hosting choice, and their explicit yes to the $20,000 investment. Take your time, react to their stories, and let the conversation breathe. Gaps are fine; say plainly what you never heard so the review screen shows it honestly. When you set readyForReview true, remind them the review screen below holds everything you wrote down, and nothing sends until they send it.",
+      `You are ready to review once you have a real picture across the whole design: who they are and their role, the project's name, place, and land situation, the vision in their own words, which personas apply, how coordination works today and what hurts most, what the game must accomplish, their currency name, their guide's name and voice, who will admin and how many hours a week the team has, their hosting choice, and their explicit yes to the ${CUSTOM_GAME_PRICE} price. Take your time, react to their stories, and let the conversation breathe. Gaps are fine; say plainly what you never heard so the review screen shows it honestly. When you set readyForReview true, remind them the review screen below holds everything you wrote down, and nothing sends until they send it.`,
     fields: [
       // 1. Who are you (applicant.*)
       {
@@ -475,10 +476,10 @@ export const COMPANION_FORMS: Record<CompanionFormId, CompanionFormConfig> = {
       { key: "timelineHopes", label: "When are you hoping to have your game live?", type: "text" },
       {
         key: "budgetConfirmed",
-        label: "A custom game is a $20,000 investment, paid in milestones. Is that within reach for your project?",
+        label: `A custom game is a ${CUSTOM_GAME_PRICE} build, paid in milestones. Is that within reach for your project?`,
         type: "boolean",
         required: true,
-        guidance: "Only set to yes when they clearly confirm the $20,000 investment works for them. If they hesitate or ask about it, explain the milestones (half at kickoff, a quarter at first draft, a quarter at handoff) and ask again. Never infer a yes.",
+        guidance: `Only set to yes when they clearly confirm the ${CUSTOM_GAME_PRICE} price works for them. If they hesitate or ask about it, explain the milestones (${CUSTOM_GAME_PAYMENTS_IN_WORDS}) and ask again. Never infer a yes.`,
       },
       { key: "referralSource", label: "How did you find us?", type: "text" },
       // 12. Integrations (integrations.*, provider names only, never keys)

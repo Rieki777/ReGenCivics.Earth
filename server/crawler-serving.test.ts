@@ -139,12 +139,17 @@ describe.skipIf(!built)("crawler content over HTTP", () => {
   });
 
   it("serves the cooperative, in COOP's words, at /fund and /loi", async () => {
-    for (const route of ["/fund", "/loi"]) {
-      const html = await (await fetch(`${base}${route}`)).text();
+    // /loi in the words beside the page, /fund in the page the server draws
+    // (server/home-and-fund-words.test.ts counts those).
+    const loi = await (await fetch(`${base}/loi`)).text();
+    const fund = await (await fetch(`${base}/fund`)).text();
+    const drawn = fund.match(/<div id="hub-first-paint"[\s\S]*?(?=<div id="root">)/)?.[0] ?? "";
+    for (const [route, html, block] of [["/loi", loi, crawlerBlock(loi)], ["/fund", drawn.replace(/&#x27;/g, "'"), drawn]] as const) {
       expect(html, route).toContain(COOP.statement);
       expect(html, route).toContain(COOP.notAnOffer);
-      expectNoFundClaims(route, crawlerBlock(html));
+      expectNoFundClaims(route, block);
     }
+    expect(fund).not.toContain('id="__crawler_content__"');
   });
 
   it("keeps fund, return and traction language out of the token, governance, glossary and land prose", async () => {

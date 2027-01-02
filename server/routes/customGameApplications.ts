@@ -49,7 +49,7 @@ function deepSanitizeStrings<T>(value: T): T {
  * Simple qualification score, 0 to 100. Deterministic on the draft so reviewers
  * can sort the queue by readiness:
  *  - land status:      owned 30, leased 25, committed 15, seeking 5
- *  - budget confirmed: 30 (explicit yes to the $20,000 investment)
+ *  - budget confirmed: 30 (explicit yes to the price, shared/customGamePrice.ts)
  *  - team hours/week:  >=10 -> 20, >=5 -> 12, >=1 -> 5
  *  - timeline:         named a near-term window 20, said anything 10
  */
@@ -82,7 +82,7 @@ export const customGameApplicationsRouter = router({
       applicantEmail: z.string().email().max(255),
       applicantRole: z.enum(["founder", "investor", "core-team"]),
       projectName: z.string().min(1).max(255),
-      /** Explicit human confirmation of the $20,000 investment; feeds the score. */
+      /** Explicit human confirmation of the price (shared/customGamePrice.ts); feeds the score. */
       budgetConfirmed: z.boolean(),
       blueprintDraft: blueprintDraftSchema,
       /** The Sylva conversation, saved so the generation session writes in their voice. Empty when they typed the form. */

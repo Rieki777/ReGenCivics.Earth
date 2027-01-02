@@ -17,7 +17,9 @@
  *      module the page reads, or stands in page-quotes.ts with the file it was
  *      copied from, and server/served-words.test.ts fails when the page has
  *      moved on without it.
- *      A fixed entry says nothing about live sessions.
+ *      A fixed entry says nothing about live sessions. /fund has no entry:
+ *      the server draws that page itself (hub-first-paint.tsx). "/" is drawn
+ *      too, in part, and keeps an entry for the rest.
  *   2. Learn hub articles: rendered from shared/learnContent, the same
  *      module the React page reads, so the crawler HTML and the human page
  *      cannot drift apart.
@@ -57,6 +59,7 @@ import * as db from "../db";
 import { jsonLdAuthor, landProjectTeamAttribution, TEAM_USER_NAME } from "../lib/team-user";
 import { COOP, COOP_LINEAGE_HEADING } from "../../shared/fund";
 import { CONNECT_CARDS } from "../../shared/connectPaths";
+import { CUSTOM_GAME_PAYMENTS_LINE, CUSTOM_GAME_PRICE, CUSTOM_GAME_PRICE_BUYS } from "../../shared/customGamePrice";
 import { automaticStopLine, signOffLine, tierLine, tierMeaning, waitingPeriodLine, type EvolutionSettings } from "../../shared/evolutionWords";
 import { GLOSSARY_TERMS } from "../../shared/glossaryTerms";
 import { pageCopy } from "../../client/src/data/pageCopy";
@@ -72,6 +75,7 @@ import {
   APPLICATIONS_CLOSED_LINE,
   APPLICATIONS_HEADLINE,
   APPLICATIONS_STATUS,
+  COHORT_SIZE,
   CROWDPOOL_ROUND_LINE,
   NEXT_SEASON_LINE,
 } from "../../shared/applicationWindow";
@@ -272,48 +276,39 @@ const MORE_GLOSSARY: { term: string; definition: string; url?: string }[] = [
 const GLOSSARY = [...SERVED_GLOSSARY, ...MORE_GLOSSARY];
 
 const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
+  // The server draws the home page for a visitor without a session
+  // (hub-first-paint.tsx), and these words stand beside it, named as a summary.
+  // The drawn page leaves out what opens on a tap (the cards' "More" text, the
+  // needs section) and the footer, so the cooperative's statement, the
+  // disclaimer and the links to /apply, /crowd-pooling, /quest, /loi, /game,
+  // /community and /glossary reach a plain fetch from here alone. When the
+  // server draws those three, this entry can go.
   "/": {
     html: `
       <article>
         <h1>ReGen Civics: tools and a game for the Regenerative Renaissance</h1>
+        <p>This is a summary of the home page, for readers without JavaScript.</p>
         <p>${escapeHtml(SITE_TAGLINE)} ${escapeHtml(NEEDS_SECTION.body)}</p>
-        <p>ReGen Civics builds the tools and runs the in-real-life game that regenerative land projects use today: ecovillages, regenerative farms, intentional communities, and restoration projects healing their land and bioregions. We run a 13-week incubator, coordinate crowdpooling for land projects, and operate a quest-based game where anyone can contribute to real-world regeneration and earn tokens for verified work.</p>
-        <p>Founded in 2023, ReGen Civics grew out of the SEEDS regenerative economy movement. It starts from one idea: healthier lands lead to healthier people.</p>
-        <h2>Four ways in</h2>
+        <p>ReGen Civics builds the tools and runs the in-real-life game that regenerative land projects use today. It starts from one idea: healthier lands lead to healthier people.</p>
+        <p>ReGen Civics grew out of the SEEDS regenerative economy movement.</p>
+        <h2>Ways in</h2>
         <ul>
-          <li><a href="/apply">Land projects</a> apply to the incubator for governance tools, economic design, and a crowdpool launch with their cohort.</li>
-          <li><a href="/crowd-pooling">Contributors</a> back land projects through crowdpooling. ${escapeHtml(CROWDPOOLING)}</li>
+          <li><a href="/apply">Land projects</a> at any stage can apply for a season: ${quoted(PAGE_WORDS["/"].kinds)} A cohort of ${COHORT_SIZE} ${quoted(PAGE_WORDS["/"].season)}</li>
+          <li><a href="/crowd-pooling">Contributors</a>: ${escapeHtml(CROWDPOOLING)}</li>
           <li><a href="/ally">Alliance partners</a> join the network of organizations co-creating the Regenerative Renaissance.</li>
-          <li><a href="/quest">Players</a> complete quests that move healing into the world and earn $ReGen tokens.</li>
+          <li><a href="/quest">Players</a> do quests that move healing into the world.</li>
         </ul>
         <h2>The cooperative treasury, in formation</h2>
         <p>${escapeHtml(COOP.statement)}</p>
-        <p>Anyone can <a href="/loi">sign a letter of intent</a> to commit financial capital, for any amount. ${escapeHtml(COOP.loiPromise)}</p>
+        <p><a href="/loi">Sign a letter of intent</a>. ${escapeHtml(COOP.loiPromise)}</p>
         <p>${escapeHtml(COOP.notAnOffer)}</p>
         <p>Explore <a href="/fund">the cooperative</a>, <a href="/game">the game</a>, <a href="/community">the community forum</a>, and <a href="/glossary">the glossary</a>.</p>
       </article>
     `,
   },
-  "/fund": {
-    html: `
-      <article>
-        <h1>The ${escapeHtml(COOP.name)}: ${escapeHtml(COOP_TAGLINE_LOWER)}</h1>
-        <p><strong>${escapeHtml(COOP.statusLabel)}.</strong> ${escapeHtml(COOP.statement)}</p>
-        <h2>How it is being designed to work</h2>
-        <p>${escapeHtml(COOP.designPrinciplesNote)}</p>
-        ${COOP_PRINCIPLES_HTML}
-        <h2>Where it stands</h2>
-        <p>${escapeHtml(COOP.launch)} ${escapeHtml(COOP.whereItStands)}</p>
-        <p>${escapeHtml(COOP.entities)}</p>
-        <h2>Tokens</h2>
-        <p>${escapeHtml(COOP.tokensNote)} ${escapeHtml(COOP.coopTokens.rcivics)} ${escapeHtml(COOP.coopTokens.rcvoice)}</p>
-        <h2>Sign a letter of intent</h2>
-        <p>Land projects, people, organizations and funders can <a href="/loi">sign a letter of intent</a> to commit financial capital, for any amount. ${escapeHtml(COOP.loiPromise)} People bringing land, skills or time can <a href="/loi?path=interest">tell us they're interested</a>. ${escapeHtml(COOP.interestPromise)}</p>
-        <p>${escapeHtml(COOP.notAnOffer)}</p>
-        <p>Read <a href="/opportunity">the full picture</a>, <a href="/learn/nine-forms-of-capital">the nine forms of capital</a>, and <a href="/disclaimers">the disclaimers</a>.</p>
-      </article>
-    `,
-  },
+  // No "/fund" here on purpose. The server draws that page whole
+  // (hub-first-paint.tsx), every sentence of COOP it shows and both of its
+  // doors, so a copy beside it would say the same words twice to a program.
   "/game": {
     html: `
       <article>
@@ -706,6 +701,8 @@ const PAGE_CONTENT: Record<string, { html: string; jsonld?: object }> = {
         <p>Without a structure that can hold new people, every person who joins adds weight to the same two or three who carry the risk. More members should mean more capacity; instead it means more to hold, more to explain, more to chase. Structure is what turns willing people into contributing people, so the work spreads and the founders stop being the single point of failure.</p>
         <h2>Running in production</h2>
         <p>Amora is a regenerative village rising in Costa Rica and the first client. Their game runs today: four paths into the village, quests with consent-based crediting, a Gratitude currency, twelve stages of growth, a living map where every building traces back to a funded build or a claimed quest, and Maia, their own AI guide.</p>
+        <h2>Pricing</h2>
+        <p><strong>${escapeHtml(CUSTOM_GAME_PRICE)}.</strong> ${escapeHtml(CUSTOM_GAME_PRICE_BUYS)} You pay ${escapeHtml(CUSTOM_GAME_PAYMENTS_LINE)}.</p>
         <h2>Build it yourselves</h2>
         <p>${quoted(PAGE_WORDS["/custom-games"].openSource)} ${quoted(PAGE_WORDS["/custom-games"].hosting)} See <a href="${VILLAGE_OS_PATH}">Village OS</a>, <a href="/season2">Season Two</a>, or <a href="/network">the network of games</a>.</p>
       </article>

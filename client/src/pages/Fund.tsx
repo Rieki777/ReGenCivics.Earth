@@ -13,6 +13,12 @@
  * action point to the letter of intent and the copy names the pooling and the
  * co-ownership. The long form lives on /opportunity.
  *
+ * The server draws this page for a visitor without a session, and that drawing
+ * is all a reader without JavaScript gets: server/_core/crawler-content.ts has
+ * no words of its own for /fund. So the door for land, skills and time
+ * (/loi?path=interest) and the link to /disclaimers have to stand here.
+ * server/home-and-fund-words.test.ts holds both.
+ *
  * Every sentence that describes the cooperative comes from COOP in
  * shared/fund.ts, verbatim. The few sentences written here (audience cards,
  * FAQ answers, the capital intro) stay in the conditional tense, because the
@@ -472,8 +478,28 @@ export default function Fund() {
                   <Link href="/opportunity">Read the full picture</Link>
                 </Button>
               </div>
+              {/* The second door: who it is for and its label, both in /loi's
+                  words, with what it means whole under it. */}
+              <div className="mt-8 pt-6 border-t border-white/15">
+                <p className="text-white font-semibold text-base" style={BODY_STYLE}>
+                  Bring land, skills or time
+                </p>
+                <Link
+                  href="/loi?path=interest"
+                  className="inline-flex items-center gap-2 min-h-[44px] text-lg text-amber-300 hover:text-amber-200 font-semibold underline-offset-2 hover:underline"
+                >
+                  Tell us you're interested
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </Link>
+                <p className="text-white/75 text-base leading-relaxed mt-1 max-w-xl mx-auto safe-prose" style={BODY_STYLE}>
+                  {COOP.interestPromise}
+                </p>
+              </div>
               <p className="text-white/60 text-xs md:text-sm leading-relaxed mt-8 max-w-xl mx-auto safe-prose">
-                {COOP.notAnOffer}
+                {COOP.notAnOffer}{" "}
+                <Link href="/disclaimers" className="text-amber-200 underline underline-offset-2 hover:text-amber-100">
+                  Read the disclaimers
+                </Link>
               </p>
             </div>
           </AnimatedSection>
